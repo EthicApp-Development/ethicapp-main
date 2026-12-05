@@ -125,6 +125,7 @@ anonymized account.
 | `external_service_jobs.user_id`, `external_service_results.user_id` | AI service work the teacher triggered or wrote, such as chat messages forwarded to Polyadic. | Strings of the payloads replaced by the step. |
 | `user_erasure_requests.user_id` | AI Additions erasure. | Recorded: one `user-forgotten` request per service, since the teacher's chat messages may have reached Polyadic. |
 | `upload_deletion_requests.user_id` | Files freed by the forgetting. | Recorded: the deleted cases' directories and the profile images. |
+| `institution_text_versions.published_by` | Administrators only: who published a version of an installation text (V48). | Kept (append-only, no foreign key). |
 | `user_passkeys.user_id` | Credentials. | Deleted by the step. |
 | `activity_report_exports.actor_user_id`, `effective_user_id` | Audit of report exports the teacher made. | Kept, ids only (#553 tracks their retention). `design_id` becomes NULL if a deleted design had exports, which cannot happen since exports need an activity. |
 | `ethical_cases_authors.user_id` | Links an author entry to the account. | Kept; the entry's email is erased (below) and its name stays. |

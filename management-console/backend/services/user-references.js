@@ -106,6 +106,11 @@ export const USER_REFERENCES = Object.freeze([
   reference('user_erasure_requests', 'user_id', null, true, aiServices, recorded),
   // Files a forgotten account freed, for ethicapp to delete (V32, #877).
   reference('upload_deletion_requests', 'user_id', null, true, administration, recorded),
+  // The installation's published texts name their publisher by id, without
+  // a foreign key (V48, #1247): the append-only history must outlive the
+  // account. An account that published a text is not a sign-up nobody used,
+  // so a row blocks its deletion, as ai_service_policy_versions does.
+  reference('institution_text_versions', 'published_by', null, true, administration, kept),
   // Rows the deletion removes with the account (V10).
   reference('user_passkeys', 'user_id', cascade, false, accountData, deleted),
   // The pseudonym numbers of an activity's students on the teacher's
