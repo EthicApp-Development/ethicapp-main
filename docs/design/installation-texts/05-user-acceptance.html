@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aceptación de textos en la página de un usuario</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1d4ed8}a:hover{color:#1e3a8a}
+</style>
+</head>
+<body>
+<div style="display: flex; flex-wrap: wrap; min-height: 900px; background: #f5f6f8; font-family: Nunito, system-ui, sans-serif; color: #212529; font-size: 16px">
+<nav aria-label="Consola" style="flex: 1 1 240px; background: #141820; color: #f8f9fa; padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<div style="font-weight: 700; font-size: 22px; padding: 8px 6px">EthicApp</div>
+<div style="color: #adb5bd; font-size: 14px; margin: 8px 6px 10px">Consola de administración</div>
+<a href="05-user-acceptance.html" aria-current="page" style="color: #ffffff; background: #2f6fed; text-decoration: none; padding: 10px 12px; border-radius: 6px">Usuarios</a>
+<a href="#" style="color: #dce3ea; text-decoration: none; padding: 10px 12px; border-radius: 6px">Institución</a>
+<a href="01-document-list.html" style="color: #dce3ea; text-decoration: none; padding: 10px 12px; border-radius: 6px">Textos legales</a>
+<a href="#" style="color: #dce3ea; text-decoration: none; padding: 10px 12px; border-radius: 6px">Servicios de IA</a>
+<a href="#" style="color: #dce3ea; text-decoration: none; padding: 10px 12px; border-radius: 6px">Diagnóstico</a>
+<a href="#" style="color: #dce3ea; text-decoration: none; padding: 10px 12px; border-radius: 6px">Perfil</a>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<p style="margin: 0; font-size: 14px"><a href="#">Usuarios</a> <span style="color: #5c636a">/ estudiante1@ejemplo.es</span></p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700">Estudiante Uno</h1>
+<span style="background: #e9ecef; color: #343a40; border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 600">Estudiante</span>
+<span style="background: #d1e7dd; color: #0a3622; border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 600">Cuenta activa</span>
+</div>
+<div style="background: #ffffff; border: 1px solid #dee2e6; border-radius: 8px; padding: 20px; box-sizing: border-box; color: #5c636a">Datos de la cuenta, contraseña y acciones existentes (sin cambios en esta épica).</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 700">Aceptación de textos legales</h2>
+<div style="background: #ffffff; border: 1px solid #dee2e6; border-radius: 8px; overflow-x: auto">
+<table style="width: 100%; border-collapse: collapse; min-width: 720px">
+<thead><tr style="text-align: left; color: #5c636a; font-size: 14px">
+<th scope="col" style="padding: 12px 16px; border-bottom: 1px solid #dee2e6">Documento</th><th scope="col" style="padding: 12px 16px; border-bottom: 1px solid #dee2e6">Versión aceptada</th><th scope="col" style="padding: 12px 16px; border-bottom: 1px solid #dee2e6">Fecha</th><th scope="col" style="padding: 12px 16px; border-bottom: 1px solid #dee2e6">Dónde</th><th scope="col" style="padding: 12px 16px; border-bottom: 1px solid #dee2e6">Estado</th>
+</tr></thead>
+<tbody>
+
+<tr>
+<td style="padding: 14px 16px; border-bottom: 1px solid #eef0f2; font-weight: 700">Política de privacidad</td>
+<td style="padding: 14px 16px; border-bottom: 1px solid #eef0f2">Versión 2</td>
+<td style="padding: 14px 16px; border-bottom: 1px solid #eef0f2">10 dic 2026, 08:14</td>
+<td style="padding: 14px 16px; border-bottom: 1px solid #eef0f2; color: #5c636a">Inicio de sesión</td>
+<td style="padding: 14px 16px; border-bottom: 1px solid #eef0f2">
+
+<span style="background: #fff3cd; color: #664d03; border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 600">Pendiente: versión 3</span>
+</td>
+</tr>
+
+<tr>
+<td style="padding: 14px 16px; border-bottom: 1px solid #eef0f2; font-weight: 700">Aviso de registro</td>
+<td style="padding: 14px 16px; border-bottom: 1px solid #eef0f2">Versión 1</td>
+<td style="padding: 14px 16px; border-bottom: 1px solid #eef0f2">6 dic 2026, 11:02</td>
+<td style="padding: 14px 16px; border-bottom: 1px solid #eef0f2; color: #5c636a">Creación de cuenta</td>
+<td style="padding: 14px 16px; border-bottom: 1px solid #eef0f2">
+<span style="background: #d1e7dd; color: #0a3622; border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 600">Al día</span>
+
+</td>
+</tr>
+
+<tr>
+<td style="padding: 14px 16px; border-bottom: 1px solid #eef0f2; font-weight: 700">Términos de uso</td>
+<td style="padding: 14px 16px; border-bottom: 1px solid #eef0f2">Texto incluido (v2026.11.23)</td>
+<td style="padding: 14px 16px; border-bottom: 1px solid #eef0f2">6 dic 2026, 11:02</td>
+<td style="padding: 14px 16px; border-bottom: 1px solid #eef0f2; color: #5c636a">Creación de cuenta</td>
+<td style="padding: 14px 16px; border-bottom: 1px solid #eef0f2">
+<span style="background: #d1e7dd; color: #0a3622; border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 600">Al día</span>
+
+</td>
+</tr>
+
+</tbody>
+</table>
+</div>
+<p style="margin: 0; color: #5c636a; font-size: 14px; max-width: 760px">Una aceptación pendiente se pide en el próximo inicio de sesión. Al anonimizar la cuenta, este registro se conserva sin datos personales.</p>
+</div>
+</main>
+</div>
+</body>
+</html>

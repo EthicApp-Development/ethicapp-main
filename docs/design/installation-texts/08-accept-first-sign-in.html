@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aceptar en el primer inicio de sesión</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1d4ed8}a:hover{color:#1e3a8a}
+</style>
+</head>
+<body>
+<div style="min-height: 860px; background: #eef1f6; font-family: Nunito, system-ui, sans-serif; color: #212529; font-size: 16px; display: flex; justify-content: center; padding: 40px 16px; box-sizing: border-box">
+<main style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px">
+<div style="text-align: center"><div style="font-weight: 700; font-size: 26px">EthicApp</div><div style="color: #5c636a">Universidad de Valladolid</div></div>
+<div style="background: #ffffff; border: 1px solid #dee2e6; border-radius: 8px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+<h1 style="margin: 0; font-size: 24px; font-weight: 700">Antes de empezar</h1>
+<p style="margin: 0; color: #5c636a">Un administrador creó tu cuenta. Antes de entrar por primera vez necesitamos que leas y aceptes la Política de privacidad de esta instalación.</p>
+<section aria-label="Política de privacidad" style="border: 1px solid #dee2e6; border-radius: 6px; padding: 16px; max-height: 300px; overflow-y: auto; line-height: 1.5">
+<h2 style="margin: 0 0 6px; font-size: 18px; font-weight: 700">Información sobre protección de datos</h2>
+<p style="margin: 0 0 10px">De conformidad con la normativa vigente en materia de protección de datos personales, la Universidad de Valladolid, como responsable del tratamiento, tratará los datos que facilite en EthicApp para gestionar su participación en actividades docentes de análisis y discusión de casos de ética, bajo la base jurídica que le habilita el art. 6.1.e del RGPD.</p>
+<h2 style="margin: 0 0 6px; font-size: 18px; font-weight: 700">Conservación</h2>
+<p style="margin: 0 0 10px">Las cuentas de estudiantes se anonimizan periódicamente. Las copias de seguridad se conservan una semana.</p>
+<h2 style="margin: 0 0 6px; font-size: 18px; font-weight: 700">Sus derechos</h2>
+<p style="margin: 0">Puede ejercer sus derechos de acceso, rectificación, supresión, limitación y oposición a través de delegado.proteccion.datos@uva.es.</p>
+</section>
+<p style="margin: 0; font-size: 14px; color: #5c636a">Versión 3 · publicada el 16 de diciembre de 2026 · <a href="#">Abrir en una página aparte</a></p>
+<div style="display: flex; gap: 10px; align-items: flex-start; min-height: 44px"><input id="ok" type="checkbox" style="width: 22px; height: 22px; margin-top: 2px"><label for="ok">He leído y acepto la Política de privacidad.</label></div>
+<div data-if="ok" style="display: none"><a href="01-document-list.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 6px; text-decoration: none; font-weight: 600; font: inherit; font-weight: 600; box-sizing: border-box; background: #2f6fed; color: #ffffff; border: 1px solid #2f6fed; width: 100%">Aceptar y continuar</a></div>
+<div data-if="notOk" style="display: none"><button type="button" disabled style="display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 6px; text-decoration: none; font-weight: 600; font: inherit; font-weight: 600; box-sizing: border-box; background: #e9ecef; color: #495057; border: 1px solid #ced4da; width: 100%">Aceptar y continuar</button></div>
+<a href="06-sign-up.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 6px; text-decoration: none; font-weight: 600; font: inherit; font-weight: 600; box-sizing: border-box; background: #ffffff; color: #1d4ed8; border: 1px solid #1d4ed8; width: 100%">No acepto: cerrar sesión</a>
+<p style="margin: 0; font-size: 14px; color: #5c636a">Si no aceptas, no podrás entrar a la aplicación. Para consultas o para cerrar tu cuenta, escribe a delegado.proteccion.datos@uva.es.</p>
+</div>
+</main>
+</div>
+<script>
+// Mockup only: nothing is saved or sent.
+var box = document.getElementById('ok');
+function update() {
+  var vals = { ok: box.checked, notOk: !box.checked };
+  document.querySelectorAll('[data-if]').forEach(function (el) { el.style.display = vals[el.dataset.if] ? 'contents' : 'none'; });
+}
+box.addEventListener('change', update);
+update();
+</script>
+</body>
+</html>
