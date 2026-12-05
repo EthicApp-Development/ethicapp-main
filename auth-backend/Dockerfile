@@ -20,6 +20,9 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
+# npm test also runs the frontend's helper tests (frontend/src/**/*.node-test.mjs),
+# some of which import frontend dependencies (markdown-it, react-dom).
+COPY --from=frontend-builder /app/frontend/node_modules ./frontend/node_modules
 RUN npm test && touch /tmp/backend-tests-passed
 
 # -----------------------------

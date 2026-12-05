@@ -1,0 +1,148 @@
+import { describe, test, mock, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+import supertest from 'supertest';
+
+const dbMock = { query: mock.fn() };
+
+mock.module('../config/database.js', { defaultExport: dbMock });
+
+const { default: institutionTextsRoutes } = await import('./institution-texts.routes.js');
+
+const app = express();
+app.use('/', institutionTextsRoutes);
+app.use((err, req, res, next) => {
+  res.status(500).json({ error: err.message });
+});
+
+const PUBLISHED_AT = new Date('2026-12-05T10:30:00.000Z');
+
+function mockRows(rows) {
+  dbMock.query.mock.mockImplementation(() => Promise.resolve({ rowCount: rows.length, rows }));
+}
+
+describe('GET /texts/:documentKey/:locale', () => {
+  beforeEach(() => {
+    dbMock.query.mock.resetCalls();
+    dbMock.query.mock.restore();
+  });
+
+  test('says the bundled text applies when the document and locale have no row', async () => {
+    mockRows([]);
+
+    const res = await supertest(app).get('/texts/privacy/es_CL');
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, {
+      documentKey: 'privacy',
+      locale: 'es_CL',
+      source: 'bundled',
+      content: null,
+      id: null,
+      version: null,
+      publishedAt: null
+    });
+  });
+
+  test('returns the current version of the installation text with its identity', async () => {
+    mockRows([{ id: '17', version: 3, content: '## Aviso\n\nTexto.', published_at: PUBLISHED_AT }]);
+
+    const res = await supertest(app).get('/texts/sign-up-notice/en_US');
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, {
+      documentKey: 'sign-up-notice',
+      locale: 'en_US',
+      source: 'installation',
+      content: '## Aviso\n\nTexto.',
+      id: 17,
+      version: 3,
+      publishedAt: '2026-12-05T10:30:00.000Z'
+    });
+  });
+
+  test('says the bundled text applies after a return to it, and names that row', async () => {
+    mockRows([{ id: '18', version: 4, content: null, published_at: PUBLISHED_AT }]);
+
+    const res = await supertest(app).get('/texts/terms/es_CL');
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, {
+      documentKey: 'terms',
+      locale: 'es_CL',
+      source: 'bundled',
+      content: null,
+      id: 18,
+      version: 4,
+      publishedAt: '2026-12-05T10:30:00.000Z'
+    });
+  });
+
+  test('reads the highest version of institution 1 for the document and locale, and nothing about the publisher', async () => {
+    mockRows([]);
+
+    await supertest(app).get('/texts/cookie-notice/en_US');
+
+    assert.equal(dbMock.query.mock.calls.length, 1);
+    const [sql, params] = dbMock.query.mock.calls[0].arguments;
+    assert.match(sql, /FROM institution_text_versions/);
+    assert.match(sql, /ORDER BY version DESC\s+LIMIT 1/);
+    assert.doesNotMatch(sql, /published_by|change_reason/);
+    assert.deepEqual(params, [1, 'cookie-notice', 'en_US']);
+  });
+
+  test('is cacheable only with revalidation, and answers 304 when the text has not changed', async () => {
+    mockRows([{ id: '17', version: 3, content: 'Texto.', published_at: PUBLISHED_AT }]);
+
+    const first = await supertest(app).get('/texts/privacy/es_CL');
+    assert.equal(first.status, 200);
+    assert.equal(first.headers['cache-control'], 'no-cache');
+    assert.ok(first.headers.etag);
+
+    const unchanged = await supertest(app)
+      .get('/texts/privacy/es_CL')
+      .set('If-None-Match', first.headers.etag);
+    assert.equal(unchanged.status, 304);
+
+    mockRows([{ id: '19', version: 4, content: 'Texto nuevo.', published_at: PUBLISHED_AT }]);
+    const changed = await supertest(app)
+      .get('/texts/privacy/es_CL')
+      .set('If-None-Match', first.headers.etag);
+    assert.equal(changed.status, 200);
+    assert.notEqual(changed.headers.etag, first.headers.etag);
+    assert.equal(changed.body.version, 4);
+  });
+
+  for (const path of [
+    '/texts/imprint/es_CL',
+    '/texts/privacy/es_ES',
+    '/texts/privacy/es',
+    '/texts/PRIVACY/es_CL',
+    '/texts/privacy/ES_CL',
+    '/texts/__proto__/es_CL',
+    '/texts/privacy'
+  ]) {
+    test(`answers 404 without reading the database for ${path}`, async () => {
+      mockRows([]);
+
+      const res = await supertest(app).get(path).set('Accept-Language', 'es-CL');
+
+      assert.equal(res.status, 404);
+      assert.equal(dbMock.query.mock.calls.length, 0);
+    });
+  }
+
+  test('localizes the 404 message', async () => {
+    const res = await supertest(app).get('/texts/imprint/es_CL').set('Accept-Language', 'es-CL');
+
+    assert.equal(res.body.error, 'No existe ese documento o idioma');
+  });
+
+  test('passes a database failure on, so the frontend shows the bundled text', async () => {
+    dbMock.query.mock.mockImplementation(() => Promise.reject(new Error('relation does not exist')));
+
+    const res = await supertest(app).get('/texts/privacy/es_CL');
+
+    assert.equal(res.status, 500);
+  });
+});

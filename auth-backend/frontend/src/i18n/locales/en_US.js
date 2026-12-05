@@ -64,11 +64,6 @@ const enUS = {
     privacyAcceptancePrefix: 'I have read and accept the',
     privacyPolicy: 'Privacy Policy',
     privacyAcceptanceSuffix: '.',
-    privacyNoticePartOne: 'Your data will be used to manage your account and platform usage.',
-    privacyNoticePartTwo:
-      'Data use for research purposes will only occur with your explicit consent in specific studies.',
-    privacyNoticePartThreePrefix: 'Read more in our',
-    privacyNoticePartThreeSuffix: '.',
     alreadyHaveAccount: 'Already have an account?',
     signInLink: 'Sign in',
     sent: {
@@ -148,6 +143,9 @@ const enUS = {
   },
   legal: {
     back: 'Back',
+    // The date an installation published its own version of the text.
+    publishedAt: 'Last updated: {{date}}',
+    linkOpensInNewTab: 'opens in a new tab',
     fallbacks: {
       institutionName: 'the institution operating this EthicApp installation',
       privacyContact: 'the institution data privacy contact'

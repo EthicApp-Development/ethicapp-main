@@ -134,11 +134,12 @@ describe('bundled texts', () => {
   const files = [
     ...LOCALES.map((locale) => `legal/privacy/${locale}.md`),
     ...LOCALES.map((locale) => `legal/terms/${locale}.md`),
-    ...LOCALES.map((locale) => `notices/cookie/${locale}.md`)
+    ...LOCALES.map((locale) => `notices/cookie/${locale}.md`),
+    ...LOCALES.map((locale) => `notices/sign-up/${locale}.md`)
   ];
 
   test('cover every bundled Markdown file', () => {
-    const onDisk = ['legal/privacy', 'legal/terms', 'notices/cookie']
+    const onDisk = ['legal/privacy', 'legal/terms', 'notices/cookie', 'notices/sign-up']
       .flatMap((dir) => readdirSync(path.join(CONTENT_DIR, dir)).map((name) => `${dir}/${name}`))
       .filter((name) => name.endsWith('.md'))
       .sort();

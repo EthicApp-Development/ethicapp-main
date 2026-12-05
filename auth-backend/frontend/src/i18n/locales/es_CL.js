@@ -64,11 +64,6 @@ const esCL = {
     privacyAcceptancePrefix: 'He leído y acepto la',
     privacyPolicy: 'Política de Privacidad',
     privacyAcceptanceSuffix: '.',
-    privacyNoticePartOne: 'Tus datos se utilizarán para gestionar tu cuenta y el uso de la plataforma.',
-    privacyNoticePartTwo:
-      'El uso de datos con fines de investigación se realizará únicamente con tu consentimiento explícito en el contexto de estudios específicos.',
-    privacyNoticePartThreePrefix: 'Consulta más información en nuestra',
-    privacyNoticePartThreeSuffix: '.',
     alreadyHaveAccount: '¿Ya tienes cuenta?',
     signInLink: 'Iniciar sesión',
     sent: {
@@ -150,6 +145,9 @@ const esCL = {
   },
   legal: {
     back: 'Volver',
+    // The date an installation published its own version of the text.
+    publishedAt: 'Última actualización: {{date}}',
+    linkOpensInNewTab: 'se abre en una pestaña nueva',
     fallbacks: {
       institutionName: 'la institución operadora de esta instalación de EthicApp',
       privacyContact: 'el contacto institucional de protección de datos'

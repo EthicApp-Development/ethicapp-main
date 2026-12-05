@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import PasswordField from './PasswordField';
 import PasswordRules from './PasswordRules';
 import RegisterSentNotice from './RegisterSentNotice';
+import MarkdownArticle from '../common/MarkdownArticle';
 import TextField from '../common/TextField';
 import SelectField from '../common/SelectField';
 import { register } from '../../api/authApi';
@@ -11,6 +12,7 @@ import RecaptchaField from '../common/RecaptchaField';
 import { recaptchaProvider, recaptchaSiteKey } from '../../config/env';
 import { useI18n } from '../../app/i18n-context';
 import { emptyRegisterDraft, useRegisterDraft } from '../../app/register-draft-context';
+import { useEffectiveText } from '../../hooks/useEffectiveText';
 import { usePasswordPolicy } from '../../hooks/usePasswordPolicy';
 import { checkPassword } from '../../utils/passwordPolicy';
 
@@ -36,6 +38,11 @@ function RegisterForm({ onSentChange = () => {} }) {
     { value: 'M', label: t('register.genderOptions.male') },
     { value: 'O', label: t('register.genderOptions.other') }
   ];
+
+  // The sign-up data protection notice: the installation's text, or the
+  // bundled one (epic #1245). `signUpNotice.id` and `.version` identify what
+  // was shown.
+  const signUpNotice = useEffectiveText('sign-up-notice');
 
   const passwordPolicy = usePasswordPolicy();
   const passwordChecks = useMemo(
@@ -314,15 +321,9 @@ function RegisterForm({ onSentChange = () => {} }) {
               {errors.acceptPrivacy}
             </div>
           ) : null}
-          <p className="small text-muted">
-            {t('register.privacyNoticePartOne')}
-            {' '}
-            {t('register.privacyNoticePartTwo')}
-            {' '}
-            {t('register.privacyNoticePartThreePrefix')}{' '}
-            <Link to="/privacy">{t('register.privacyPolicy')}</Link>
-            {t('register.privacyNoticePartThreeSuffix')}
-          </p>
+          <div className="small text-muted">
+            <MarkdownArticle markdown={signUpNotice.markdown} allowSitePaths={signUpNotice.bundled} />
+          </div>
         </div>
       </div>
 

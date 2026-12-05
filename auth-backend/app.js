@@ -17,6 +17,7 @@ import viewRoutes from './routes/view.routes.js';
 import authRoutes from './routes/auth.routes.js';
 import adminUserAccountRoutes from './routes/admin-user-account.routes.js';
 import adminUserPasswordRoutes from './routes/admin-user-password.routes.js';
+import institutionTextsRoutes from './routes/institution-texts.routes.js';
 
 const app = express();
 const { Strategy: LocalStrategy } = passportLocal;
@@ -142,6 +143,7 @@ app.use('/api/auth', csrfProtection);
 app.use('/api/auth', authRoutes);
 app.use('/api/auth', adminUserAccountRoutes);
 app.use('/api/auth', adminUserPasswordRoutes);
+app.use('/api/auth', institutionTextsRoutes);
 
 // --------------------------------------------------
 // Health check
