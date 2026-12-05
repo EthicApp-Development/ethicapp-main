@@ -156,7 +156,7 @@ const esCL = {
     },
     privacy: {
       title: 'Política de Privacidad',
-      updatedAt: 'Última actualización: 4 de noviembre de 2026'
+      updatedAt: 'Última actualización: 5 de diciembre de 2026'
     },
     terms: {
       title: 'Términos de Uso',

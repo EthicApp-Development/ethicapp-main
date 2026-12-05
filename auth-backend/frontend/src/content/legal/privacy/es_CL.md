@@ -27,7 +27,7 @@ Los datos personales se tratarán con las siguientes finalidades:
 
 El uso de los datos con fines de investigación se realizará únicamente cuando el usuario haya otorgado su consentimiento explícito mediante un proceso de consentimiento informado.
 
-Dicho consentimiento se recabará conforme a los protocolos institucionales y éticos de la Universidad de Valladolid.
+Dicho consentimiento se recabará conforme a los protocolos institucionales y éticos de {{institutionName}}.
 
 Siempre que sea posible, los datos utilizados en investigación serán tratados de forma anonimizada o seudonimizada.
 
@@ -43,17 +43,20 @@ Siempre que sea posible, los datos utilizados en investigación serán tratados 
 
 ### Anonimización periódica de cuentas de estudiantes
 
-Las cuentas de estudiantes se anonimizan periódicamente en las siguientes fechas:
-
-- 1 de enero
-- 1 de julio
+{{#if anonymizationDates}}
+Las cuentas de estudiantes se anonimizan periódicamente, con fecha {{anonymizationDates}} de cada año.
+{{else}}
+Las cuentas de estudiantes se anonimizan periódicamente.
+{{/if}}
 
 Al anonimizarse la cuenta de un estudiante:
 
 - La cuenta se desactiva y sus sesiones abiertas dejan de ser válidas
 - Se anonimizan sus datos personales, como el nombre, los apellidos, el correo electrónico y el género
 - Sus respuestas escritas se sustituyen por un texto de reemplazo
+{{#if aiServices}}
 - Se solicita a los servicios de inteligencia artificial de la plataforma la supresión de los textos del estudiante que conservan
+{{/if}}
 - Las actividades y los registros pedagógicos se conservan, asociados a la cuenta anonimizada
 
 Para volver a usar la plataforma, el estudiante debe crear una cuenta nueva.
@@ -75,9 +78,15 @@ El cierre de la cuenta de un docente tiene los siguientes efectos:
 - Los demás casos y diseños, y las actividades con las respuestas de sus estudiantes, se transfieren a otro docente que designen los responsables de la plataforma o permanecen asociados a la cuenta anonimizada
 - El nombre del docente se conserva en la atribución de autoría de sus casos y diseños, incluida la de las copias realizadas por otros docentes, porque las licencias de ese contenido la exigen
 - Los textos y documentos PDF de los casos que mencionan al docente se conservan sin cambios, porque EthicApp no puede transformar ese contenido, según establecen los [Términos de Uso](/terms)
+{{#if aiServices}}
 - Se solicita a los servicios de inteligencia artificial de la plataforma la supresión de los textos del docente que conservan
+{{/if}}
 
+{{#if aiServices}}
 La supresión en los servicios de inteligencia artificial y la eliminación de los archivos de los materiales eliminados se completan en segundo plano, después del cierre de la cuenta.
+{{else}}
+La eliminación de los archivos de los materiales eliminados se completa en segundo plano, después del cierre de la cuenta.
+{{/if}}
 
 ### Copias de seguridad
 
@@ -85,7 +94,7 @@ Sin perjuicio de lo anterior, el sistema mantiene copias de seguridad diarias de
 
 ## 6. Ubicación y almacenamiento de los datos
 
-Todos los datos se almacenan en infraestructuras gestionadas por la Universidad de Valladolid.
+Todos los datos se almacenan en infraestructuras gestionadas por {{institutionName}}.
 
 ## 7. Destinatarios de los datos
 

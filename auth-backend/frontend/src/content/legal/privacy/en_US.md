@@ -27,7 +27,7 @@ Personal data will be processed for the following purposes:
 
 Data use for research purposes will only occur when the user has provided explicit consent through an informed consent process.
 
-Such consent will be collected in accordance with institutional and ethical protocols of the University of Valladolid.
+Such consent will be collected in accordance with institutional and ethical protocols of {{institutionName}}.
 
 Whenever possible, data used for research will be anonymized or pseudonymized.
 
@@ -43,17 +43,20 @@ Whenever possible, data used for research will be anonymized or pseudonymized.
 
 ### Periodic anonymization of student accounts
 
-Student accounts are anonymized periodically on the following dates:
-
-- January 1
-- July 1
+{{#if anonymizationDates}}
+Student accounts are anonymized periodically, on {{anonymizationDates}} of each year.
+{{else}}
+Student accounts are anonymized periodically.
+{{/if}}
 
 When a student account is anonymized:
 
 - The account is disabled and its open sessions stop being valid
 - The student's personal data is anonymized, such as first and last name, email address, and gender
 - The student's written responses are replaced with placeholder text
+{{#if aiServices}}
 - The platform's artificial intelligence services are asked to erase the student's texts they keep
+{{/if}}
 - Activities and pedagogical records are kept, linked to the anonymized account
 
 To use the platform again, the student must create a new account.
@@ -75,9 +78,15 @@ Closing a teacher account has the following effects:
 - The remaining cases and designs, and the activities with their students' responses, are transferred to another teacher designated by platform administrators or remain linked to the anonymized account
 - The teacher's name is kept in the authorship attribution of their cases and designs, including in copies made by other teachers, because the licenses of that content require it
 - Case texts and PDF documents that mention the teacher are kept unchanged, because EthicApp cannot transform that content, as stated in the [Terms of Use](/terms)
+{{#if aiServices}}
 - The platform's artificial intelligence services are asked to erase the teacher's texts they keep
+{{/if}}
 
+{{#if aiServices}}
 Erasure in the artificial intelligence services and deletion of the files of deleted materials are completed in the background, after the account is closed.
+{{else}}
+Deletion of the files of deleted materials is completed in the background, after the account is closed.
+{{/if}}
 
 ### Backups
 
@@ -85,7 +94,7 @@ In addition, the system keeps daily backups with a maximum retention period of o
 
 ## 6. Data location and storage
 
-All data is stored in infrastructure managed by the University of Valladolid.
+All data is stored in infrastructure managed by {{institutionName}}.
 
 ## 7. Data recipients
 
