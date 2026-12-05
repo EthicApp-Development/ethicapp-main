@@ -17,6 +17,7 @@ import { csrfTokenHandler } from '../middleware/csrfProtection.js';
 import { initializeSessionPolicy } from '../middleware/sessionPolicy.js';
 import { getPasswordPolicy, isStrongPassword } from '../services/password-policy.js';
 import passwordResetService from '../services/password-reset.service.js';
+import { hasAiAdditionsConnection, parseAnonymizationSchedule } from '../services/installation-facts.js';
 import {
   NEW_ACCOUNT_REFUSALS,
   hasRequiredNewAccountFields,
@@ -301,7 +302,12 @@ router.get('/institution', async (req, res, next) => {
 
     return res.status(200).json({
       name: String(institutionResult.rows[0]?.name || '').trim(),
-      privacyContact: formatInstitutionContact(contactResult.rows[0])
+      privacyContact: formatInstitutionContact(contactResult.rows[0]),
+      // What the bundled legal texts state about this installation (#1246).
+      anonymizationDates: parseAnonymizationSchedule(
+        process.env.STUDENT_ANONYMIZATION_WINDOW_SCHEDULE
+      ),
+      aiServices: await hasAiAdditionsConnection(db)
     });
   } catch (error) {
     return next(error);

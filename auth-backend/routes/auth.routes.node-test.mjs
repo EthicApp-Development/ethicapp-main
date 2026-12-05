@@ -117,7 +117,7 @@ describe('Auth Routes', () => {
     assert.strictEqual(dbMock.query.mock.calls.length, 0);
   });
 
-  test('GET /institution - returns the configured institution name', async () => {
+  function mockInstitutionQueries({ aiConnection = false } = {}) {
     dbMock.query.mock.mockImplementation((sql) => {
       if (sql.includes('FROM institutional_contacts')) {
         return Promise.resolve({
@@ -130,6 +130,12 @@ describe('Auth Routes', () => {
         });
       }
 
+      if (sql.includes('FROM ai_additions_connection')) {
+        return Promise.resolve(
+          aiConnection ? { rowCount: 1, rows: [{ exists: 1 }] } : { rowCount: 0, rows: [] }
+        );
+      }
+
       if (sql.includes('FROM institution')) {
         return Promise.resolve({
           rowCount: 1,
@@ -139,17 +145,69 @@ describe('Auth Routes', () => {
 
       return Promise.resolve({ rowCount: 0, rows: [] });
     });
+  }
 
-    const res = await supertest(app)
-      .get('/institution');
+  async function withAnonymizationSchedule(value, run) {
+    const previous = process.env.STUDENT_ANONYMIZATION_WINDOW_SCHEDULE;
+    if (value === undefined) {
+      delete process.env.STUDENT_ANONYMIZATION_WINDOW_SCHEDULE;
+    } else {
+      process.env.STUDENT_ANONYMIZATION_WINDOW_SCHEDULE = value;
+    }
 
-    assert.strictEqual(res.status, 200);
-    assert.deepStrictEqual(res.body, {
-      name: 'Universidad de Prueba',
-      privacyContact: 'Privacy Officer <privacy@example.com>'
+    try {
+      await run();
+    } finally {
+      if (previous === undefined) {
+        delete process.env.STUDENT_ANONYMIZATION_WINDOW_SCHEDULE;
+      } else {
+        process.env.STUDENT_ANONYMIZATION_WINDOW_SCHEDULE = previous;
+      }
+    }
+  }
+
+  test('GET /institution - returns the configured institution name', async () => {
+    mockInstitutionQueries();
+
+    await withAnonymizationSchedule(undefined, async () => {
+      const res = await supertest(app)
+        .get('/institution');
+
+      assert.strictEqual(res.status, 200);
+      assert.deepStrictEqual(res.body, {
+        name: 'Universidad de Prueba',
+        privacyContact: 'Privacy Officer <privacy@example.com>',
+        anonymizationDates: [],
+        aiServices: false
+      });
+      assert.match(dbMock.query.mock.calls[0].arguments[0], /FROM institution/);
+      assert.match(dbMock.query.mock.calls[1].arguments[0], /FROM institutional_contacts/);
     });
-    assert.match(dbMock.query.mock.calls[0].arguments[0], /FROM institution/);
-    assert.match(dbMock.query.mock.calls[1].arguments[0], /FROM institutional_contacts/);
+  });
+
+  test('GET /institution - returns the configured anonymization dates and the AI Additions connection', async () => {
+    mockInstitutionQueries({ aiConnection: true });
+
+    await withAnonymizationSchedule('07-01,01-01', async () => {
+      const res = await supertest(app)
+        .get('/institution');
+
+      assert.strictEqual(res.status, 200);
+      assert.deepStrictEqual(res.body.anonymizationDates, ['01-01', '07-01']);
+      assert.strictEqual(res.body.aiServices, true);
+    });
+  });
+
+  test('GET /institution - returns no anonymization dates for a malformed schedule', async () => {
+    mockInstitutionQueries();
+
+    await withAnonymizationSchedule('30 June', async () => {
+      const res = await supertest(app)
+        .get('/institution');
+
+      assert.strictEqual(res.status, 200);
+      assert.deepStrictEqual(res.body.anonymizationDates, []);
+    });
   });
 
   test('POST /login - invalid credentials when user is not found', async () => {

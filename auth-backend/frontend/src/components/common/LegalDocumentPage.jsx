@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../../app/i18n-context';
 import { useInstitutionMetadata } from '../../hooks/useInstitutionMetadata';
 import { DEFAULT_LOCALE } from '../../i18n/languages';
+import { formatAnonymizationDates, renderLegalTemplate } from '../../utils/legalTemplate';
 import MarkdownArticle from './MarkdownArticle';
 
 const ETHICAPP_LOGO_SRC = '/images/logos/ethicapp-logo.svg';
@@ -12,13 +13,6 @@ const markdownLoaders = import.meta.glob('../../content/legal/**/*.md', {
   query: '?raw',
   import: 'default'
 });
-
-function interpolateTemplateVariables(markdown, variables) {
-  return markdown.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key) => {
-    const value = variables[key];
-    return value === undefined || value === null ? '' : String(value);
-  });
-}
 
 function LegalDocumentPage({
   documentKey,
@@ -38,9 +32,11 @@ function LegalDocumentPage({
     () => ({
       institutionName: institutionMetadata.name || t('legal.fallbacks.institutionName'),
       privacyContact: institutionMetadata.privacyContact || t('legal.fallbacks.privacyContact'),
+      anonymizationDates: formatAnonymizationDates(institutionMetadata.anonymizationDates, locale),
+      aiServices: institutionMetadata.aiServices,
       ...markdownVariables
     }),
-    [institutionMetadata, markdownVariables, t]
+    [institutionMetadata, locale, markdownVariables, t]
   );
 
   useEffect(() => {
@@ -59,7 +55,7 @@ function LegalDocumentPage({
       }
 
       const rawMarkdown = await loader();
-      const interpolated = interpolateTemplateVariables(rawMarkdown, resolvedMarkdownVariables);
+      const interpolated = renderLegalTemplate(rawMarkdown, resolvedMarkdownVariables);
 
       if (!ignore) {
         setMarkdownContent(interpolated);

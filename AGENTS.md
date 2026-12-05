@@ -326,6 +326,7 @@ Use this policy for all new i18n-related changes in this repository.
 - Legal/static content:
   - Privacy and terms are maintained as locale-specific markdown under `src/content/legal/`.
   - Rendering is done through reusable legal/markdown components in `src/components/common/`.
+  - The bundled texts must hold for any installation: they name no institution and state no installation fact. What varies comes from `GET /api/auth/institution` as template values: `{{name}}` is replaced, and `{{#if name}}`, `{{else}}`, `{{/if}}`, each alone on its line, keep or drop lines (`src/utils/legalTemplate.js`, tested against the bundled files).
 - Backend (`auth-backend/routes/auth.routes.js`):
   - API messages must be localized (no hardcoded single-language responses).
   - Request locale must be inferred/normalized from `preferred_locale` and/or browser headers (`Accept-Language`) using the canonical policy.

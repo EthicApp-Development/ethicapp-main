@@ -325,7 +325,7 @@ release tag as the deployed images. The key variables for this capability are:
 
 | Variable | Purpose |
 | --- | --- |
-| `STUDENT_ANONYMIZATION_WINDOW_SCHEDULE` | Operator/scheduler metadata for planned window dates. Defaults to `01-01,07-01` but should be configured before deployment. |
+| `STUDENT_ANONYMIZATION_WINDOW_SCHEDULE` | Planned window dates, as comma-separated `MM-DD` values (for example `06-30`). No default. `auth-backend` also reads it: the bundled privacy policy states these dates, or says only that anonymization is periodic when it is unset. |
 | `STUDENT_ANONYMIZATION_WINDOW_TIMEZONE` | Timezone used by the operator or scheduler for those dates. |
 | `STUDENT_ANONYMIZATION_DRY_RUN` | Runs the job without modifying account or response data. |
 | `STUDENT_ANONYMIZATION_PLACEHOLDER_TEXT` | Replacement text for student free-text fields and AI service payloads. Defaults to `******`. The management console reads it too, for forgetting on demand; keep the same value in both services. |

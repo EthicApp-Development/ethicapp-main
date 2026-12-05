@@ -3,7 +3,12 @@ import { fetchInstitution } from '../api/authApi';
 
 const EMPTY_METADATA = {
   name: '',
-  privacyContact: ''
+  privacyContact: '',
+  // `MM-DD` dates the installation configures for the periodic anonymization
+  // of student accounts; empty when it configures none.
+  anonymizationDates: [],
+  // Whether the installation has an AI Additions connection.
+  aiServices: false
 };
 
 export function useInstitutionMetadata() {
@@ -20,7 +25,11 @@ export function useInstitutionMetadata() {
 
         setMetadata({
           name: String(institution?.name || '').trim(),
-          privacyContact: String(institution?.privacyContact || '').trim()
+          privacyContact: String(institution?.privacyContact || '').trim(),
+          anonymizationDates: Array.isArray(institution?.anonymizationDates)
+            ? institution.anonymizationDates
+            : [],
+          aiServices: institution?.aiServices === true
         });
       })
       .catch(() => {
