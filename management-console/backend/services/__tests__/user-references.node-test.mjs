@@ -57,6 +57,7 @@ describe('user references', () => {
         'ethical_cases.creator',
         'external_service_jobs.user_id',
         'external_service_results.user_id',
+        'institution_text_versions.published_by',
         'jigsaw_users.userid',
         'sessions.creator',
         'sesusers.uid',
