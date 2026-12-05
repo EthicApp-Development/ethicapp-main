@@ -61,7 +61,7 @@ docker network create "$NETWORK" >/dev/null
 docker run --detach --name "$PREFIX-stub" --network "$NETWORK" \
   --network-alias auth-backend --network-alias ethicapp-student \
   --volume "$WORK/stub.conf:/etc/nginx/conf.d/default.conf:ro" \
-  nginx:1.28-alpine >/dev/null
+  nginx:1.30-alpine >/dev/null
 
 # check <description> <status> <content-type prefix> <fragment> <curl args...>
 check() {
