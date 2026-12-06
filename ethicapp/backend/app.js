@@ -54,7 +54,8 @@ import { ErrorReply } from "redis";
 import {
     hydrateLegacySession,
     exposeLegacySession,
-    requireLegacyAuth
+    requireLegacyAuth,
+    requireSameOriginWrites,
 } from "./middleware/index.js";
 
 let app = express();
@@ -90,6 +91,10 @@ app.set("layout", "./layouts/teacher-app");
 // JSON handling for requests
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Writes that a browser sends from another site are refused before the
+// session is read (see middleware/requireSameOriginWrites.js).
+app.use(requireSameOriginWrites);
 
 // Initialize the logger
 // Get UTC date and time
