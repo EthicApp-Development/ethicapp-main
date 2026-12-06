@@ -4,7 +4,6 @@ import dotenv from "dotenv";
 dotenv.config({ path: "../.env" });
 
 import express from "express";
-import cors from "cors";
 import logger from "morgan";
 import cookieParser from "cookie-parser";
 
@@ -67,15 +66,8 @@ app.set("trust proxy", 1);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-//const allowedOrigins = process.env.ALLOWED_ORIGINS.split(",");
-const corsOptions = {
-    origin: function (origin, callback) {
-        callback(null, true); // Permite todos los orígenes
-    },
-    credentials: true,
-};
-
-app.use(cors(corsOptions));
+// No CORS headers: the pages that call this backend are served from its own
+// origin, behind the NGINX edge, so no other origin is given access.
 
 // Asset handling: only the public asset directories are served (#706).
 const assetPath = path.join(__dirname, "../frontend/assets");
