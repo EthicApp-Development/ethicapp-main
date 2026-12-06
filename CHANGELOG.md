@@ -43,6 +43,24 @@ than this file; see their GitHub Releases.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v2026.12.06.1] - 2026-12-06
+
+Every Node.js service is built and runs on Node.js 26 (epic #1260), and the `ethicapp-student` image build runs the service's tests.
+
+Partial release: the `ethicapp`, `auth-backend`, `ethicapp-student`, `management-console` and `external-mock-service` images. `nginx` and `db-migrations` have no change and stay on `v2026.12.06`.
+
+### Changed
+
+- The five images are built from `node:26` (`ethicapp`) and `node:26-alpine` (the other four), Node.js v26.14.0 at build time. `ethicapp` and `external-mock-service` move from Node.js 24; `auth-backend`, `ethicapp-student` and `management-console` from Node.js 22. No dependency needed an update (#1261, #1262, #1263, #1264, #1265).
+- Every `package.json` declares `"engines": {"node": ">=26 <27"}` and every `.nvmrc` says 26. npm warns about another version and does not refuse it (#1261, #1262, #1263, #1264, #1265).
+- Building the `ethicapp-student` image runs the frontend and the backend test suites, and fails when a test fails. Its build context is the repository root, and its runtime image no longer contains the backend test files (#1274).
+
+### Deployment
+
+- No migration and no change in the environment contract.
+- A deployment moves the five images to this tag and keeps `nginx` and `db-migrations` on `v2026.12.06`.
+- A build of `ethicapp-student` outside `docker compose` and `scripts/ghcr-build-push.sh` uses `docker build -f ethicapp-student/Dockerfile .` from the repository root (#1274).
+
 ## [v2026.12.06] - 2026-12-06
 
 An installation manages its own legal texts from the management console, and users accept them again when a new version asks for it (epic #1245). The release also updates the dependencies with open advisories and moves the nginx image to the 1.30 branch.
@@ -1008,6 +1026,7 @@ Earliest published image set of ethicapp-main in the registry, built from 32b294
 - A GitHub workflow publishes the service images to GHCR, and a canonical environment contract (`config/env.contract.yml`) describes the deployment variables.
 - Production Compose runs separate Redis instances for sessions and for cache, configured with `REDIS_SESSION_*` and `REDIS_CACHE_*` and falling back to `REDIS_*`.
 
+[v2026.12.06.1]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.06.1
 [v2026.12.06]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.06
 [v2026.11.23]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.11.23
 [v2026.11.16]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.11.16
