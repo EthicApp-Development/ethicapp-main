@@ -77,7 +77,7 @@
 -- by their defaults.
 
 ALTER TABLE institution_text_versions
-ADD COLUMN IF NOT EXISTS requires_acceptance boolean NOT NULL DEFAULT true,
+ADD COLUMN IF NOT EXISTS requires_acceptance boolean NOT NULL DEFAULT TRUE,
 ADD COLUMN IF NOT EXISTS bundled_revision integer NULL;
 
 ALTER TABLE institution_text_versions
@@ -230,7 +230,7 @@ AS $$
     ),
     period AS (
         SELECT
-            coalesce((SELECT bundled FROM latest), true) AS bundled_in_force,
+            coalesce((SELECT bundled FROM latest), TRUE) AS bundled_in_force,
             coalesce((SELECT version FROM latest), 0) AS started_at_version,
             coalesce((SELECT bundled_revision FROM latest), 1) AS started_at_revision
     ),
@@ -283,5 +283,5 @@ AS $$
         END
         FROM latest_acceptance,
             text_acceptance_baseline(p_document_key, p_locale, p_shipped_revision) AS baseline
-    ), false)
+    ), FALSE)
 $$;
