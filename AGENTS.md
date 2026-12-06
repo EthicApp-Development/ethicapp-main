@@ -62,6 +62,7 @@ Some service image builds run backend tests as part of their Dockerfile stages. 
 - `docker compose build ethicapp` runs `npm test` in `ethicapp/backend` before building the final image.
 - `docker compose build auth-backend` runs `npm test` in `auth-backend` before building the final image.
 - `docker compose build management-console` runs `npm test` in `management-console/backend` before building the final image.
+- `docker compose build ethicapp-student` runs `npm test` in `ethicapp-student/frontend` and in `ethicapp-student/backend` before building the final image.
 
 Focused backend test commands:
 
@@ -69,6 +70,8 @@ Focused backend test commands:
 cd ethicapp/backend && npm test
 cd auth-backend && npm test
 cd management-console/backend && npm test
+cd ethicapp-student/backend && npm test
+cd ethicapp-student/frontend && npm test
 ```
 
 The legacy teacher frontend has its own `node:test` suite for helpers, services and component controllers, run with fakes and no browser. The `ethicapp` image build does not run it:

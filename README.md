@@ -261,13 +261,16 @@ Current coverage includes:
 
 ### 8.2. Docker build test stages
 
-The production image builds for these services run backend tests during Docker build:
+The production image builds for these services run tests during Docker build:
 
 ```bash
 docker compose build ethicapp
 docker compose build auth-backend
 docker compose build management-console
+docker compose build ethicapp-student
 ```
+
+The first three run their backend suite. `ethicapp-student` runs its backend suite and its frontend suite.
 
 If those tests fail, the image build fails. This keeps the local Compose build path aligned with the minimum verification expected before merging backend changes.
 
