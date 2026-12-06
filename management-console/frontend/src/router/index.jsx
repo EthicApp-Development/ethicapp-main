@@ -2,6 +2,9 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 import ManagementLayout from '../components/layout/ManagementLayout.jsx';
 import AiServicesPage from '../pages/AiServicesPage.jsx';
 import DiagnosticsPage from '../pages/DiagnosticsPage.jsx';
+import InstallationTextEditorPage from '../pages/InstallationTextEditorPage.jsx';
+import InstallationTextHistoryPage from '../pages/InstallationTextHistoryPage.jsx';
+import InstallationTextsPage from '../pages/InstallationTextsPage.jsx';
 import InstitutionPage from '../pages/InstitutionPage.jsx';
 import ProfilePage from '../pages/ProfilePage.jsx';
 import UserCreatePage from '../pages/UserCreatePage.jsx';
@@ -42,6 +45,30 @@ const router = createBrowserRouter([
     element: (
       <ManagementLayout>
         <InstitutionPage />
+      </ManagementLayout>
+    )
+  },
+  {
+    path: '/texts',
+    element: (
+      <ManagementLayout>
+        <InstallationTextsPage />
+      </ManagementLayout>
+    )
+  },
+  {
+    path: '/texts/:documentKey/:locale',
+    element: (
+      <ManagementLayout>
+        <InstallationTextEditorPage />
+      </ManagementLayout>
+    )
+  },
+  {
+    path: '/texts/:documentKey/:locale/history',
+    element: (
+      <ManagementLayout>
+        <InstallationTextHistoryPage />
       </ManagementLayout>
     )
   },

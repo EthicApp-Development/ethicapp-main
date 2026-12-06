@@ -10,6 +10,7 @@ import aiServicesRoutes from './routes/ai-services.routes.js';
 import csrfRoutes from './routes/csrf.routes.js';
 import healthRoutes from './routes/health.routes.js';
 import institutionRoutes from './routes/institution.routes.js';
+import installationTextsRoutes from './routes/installation-texts.routes.js';
 import runtimeConfigRoutes from './routes/runtime-config.routes.js';
 import profileRoutes from './routes/profile.routes.js';
 import viewRoutes from './routes/view.routes.js';
@@ -48,6 +49,7 @@ app.use('/mng/assets', express.static(path.join(__dirname, '../frontend/dist/ass
 app.use(csrfRoutes);
 app.use('/mng/api', csrfProtection);
 app.use(institutionRoutes);
+app.use(installationTextsRoutes);
 app.use(profileRoutes);
 app.use(usersRoutes);
 app.use(userForgettingRoutes);
