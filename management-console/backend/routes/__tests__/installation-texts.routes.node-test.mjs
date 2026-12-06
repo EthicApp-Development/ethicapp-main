@@ -113,7 +113,8 @@ function createTestApp({
   passkeys = [],
   failListing = false,
   writeError = null,
-  figuresError = null
+  figuresError = null,
+  identityError = null
 } = {}) {
   const fake = createFakeStore({ writeError });
   fake.calls.acceptanceFigures = [];
@@ -133,6 +134,12 @@ function createTestApp({
     recordAuditEvent: async (event) => {
       audits.push(event);
       return { id: audits.length };
+    },
+    bundledTextIdentity: async () => {
+      if (identityError) {
+        throw identityError;
+      }
+      return { revision: 3, sha256: 'a'.repeat(64) };
     },
     acceptanceFigures: async (target) => {
       fake.calls.acceptanceFigures.push(target);
@@ -180,6 +187,43 @@ const ENDPOINTS = [
 ];
 
 describe('management-console installation texts routes', () => {
+  describe('acceptance choice and bundled revision (#1250)', () => {
+    it('passes a minor change on to the store', async () => {
+      const { app, calls } = createTestApp();
+
+      await withServer(app, async (baseUrl) => {
+        const response = await fetch(
+          `${baseUrl}${BASE}/privacy/es_CL/versions`,
+          jsonRequest('POST', { ...PUBLISH_BODY, requiresAcceptance: false })
+        );
+        assert.equal(response.status, 201);
+        const invalid = await fetch(
+          `${baseUrl}${BASE}/privacy/es_CL/versions`,
+          jsonRequest('POST', { ...PUBLISH_BODY, requiresAcceptance: 'no' })
+        );
+        assert.equal(invalid.status, 400);
+        assert.equal((await invalid.json()).error, 'INVALID_REQUIRES_ACCEPTANCE');
+      });
+
+      assert.deepEqual(calls.publishVersion.map((call) => call.requiresAcceptance), [false]);
+    });
+
+    it('writes no return to the bundled text while auth-backend cannot name the bundled revision', async () => {
+      const { app, calls } = createTestApp({ identityError: new Error('AUTH_BACKEND_BUNDLED_TEXT_502') });
+
+      await withServer(app, async (baseUrl) => {
+        const response = await fetch(
+          `${baseUrl}${BASE}/privacy/es_CL/reset`,
+          jsonRequest('POST', { expectedVersion: 2, requiresAcceptance: false, ...PASSWORD_CONFIRMATION })
+        );
+        assert.equal(response.status, 503);
+        assert.equal((await response.json()).error, 'BUNDLED_REVISION_UNAVAILABLE');
+      });
+
+      assert.deepEqual(calls.resetToBundled, []);
+    });
+  });
+
   describe('acceptance figures (#1250)', () => {
     it('answers the figures of a document and locale', async () => {
       const { app, calls } = createTestApp();
@@ -316,6 +360,7 @@ describe('management-console installation texts routes', () => {
         content: '## Datos\n\nTexto.',
         changeReason: 'Contacto',
         expectedVersion: 3,
+        requiresAcceptance: true,
         adminUserId: 7
       }]);
       assert.deepEqual(stepUpCalls.password, [VALID_PASSWORD]);
@@ -437,7 +482,10 @@ describe('management-console installation texts routes', () => {
         assert.equal((await response.json()).version, 3);
       });
 
-      assert.deepEqual(calls.resetToBundled, [{ documentKey: 'sign-up-notice', locale: 'es_CL', expectedVersion: 2, adminUserId: 7 }]);
+      // The bundled revision auth-backend ships is recorded with the return (#1250).
+      assert.deepEqual(calls.resetToBundled, [{
+        documentKey: 'sign-up-notice', locale: 'es_CL', expectedVersion: 2, requiresAcceptance: true, adminUserId: 7, bundledRevision: 3
+      }]);
     });
 
     it('requires the confirmation and records its refusal', async () => {

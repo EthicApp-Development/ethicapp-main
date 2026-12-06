@@ -30,8 +30,8 @@ const CHECK_VIOLATION = '23514';
 const FOREIGN_KEY_VIOLATION = '23503';
 const RESTRICT_VIOLATION = '23001';
 const HASH = 'd'.repeat(64);
-// What auth-backend would report as the current bundled file.
-const shipping = (hash = HASH) => ({ currentBundledHash: async () => hash });
+// What auth-backend would report as the shipped bundled file.
+const shipping = (revision = 1) => ({ currentBundledIdentity: async () => ({ revision, sha256: HASH }) });
 
 let pool = null;
 
@@ -80,8 +80,8 @@ async function insertUser(client, { locale = 'es_CL', active = true, confirmed =
 }
 
 // Publishes the next version of a document and locale (content null: a
-// return to the bundled text) and returns its id.
-async function publish(client, documentKey, locale, content) {
+// return to the bundled text, under bundled revision 1) and returns its id.
+async function publish(client, documentKey, locale, content, { requiresAcceptance = true } = {}) {
   const { rows: [current] } = await client.query(
     `
       SELECT coalesce(max(version), 0) AS version
@@ -92,24 +92,34 @@ async function publish(client, documentKey, locale, content) {
   );
   const { rows: [row] } = await client.query(
     `
-      INSERT INTO institution_text_versions (document_key, locale, version, content, published_by)
-      VALUES ($1, $2, $3, $4, 1)
+      INSERT INTO institution_text_versions
+        (document_key, locale, version, content, published_by, requires_acceptance, bundled_revision)
+      VALUES ($1, $2, $3, $4, 1, $5, $6)
       RETURNING id, version
     `,
-    [documentKey, locale, Number(current.version) + 1, content]
+    [documentKey, locale, Number(current.version) + 1, content, requiresAcceptance, content === null ? 1 : null]
   );
   return { id: Number(row.id), version: Number(row.version) };
 }
 
 const INSERT_ACCEPTANCE = `
   INSERT INTO user_text_acceptances
-    (user_id, document_key, locale, text_version_id, bundled_sha256, context, accepted_at)
-  VALUES ($1, $2, $3, $4, $5, $6, coalesce($7, now()))
+    (user_id, document_key, locale, text_version_id, bundled_sha256, context, accepted_at, bundled_revision)
+  VALUES ($1, $2, $3, $4, $5, $6, coalesce($7, now()), $8)
   RETURNING id
 `;
 
-function accept(client, userId, { documentKey = 'privacy', locale = 'es_CL', versionId = null, hash = HASH, context = 'sign_up', at = null } = {}) {
-  return client.query(INSERT_ACCEPTANCE, [userId, documentKey, locale, versionId, hash, context, at]);
+// An acceptance; of the bundled text (a hash) at revision 1 unless given.
+function accept(client, userId, {
+  documentKey = 'privacy',
+  locale = 'es_CL',
+  versionId = null,
+  hash = HASH,
+  revision = hash ? 1 : null,
+  context = 'sign_up',
+  at = null
+} = {}) {
+  return client.query(INSERT_ACCEPTANCE, [userId, documentKey, locale, versionId, hash, context, at, revision]);
 }
 
 test('V50: an acceptance names the exact text: a version row, or the bundled file by its hash', { skip: SKIP_REASON }, async () => {
@@ -139,22 +149,25 @@ test('V50: the checks refuse an acceptance that does not identify its text', { s
     const userId = await insertUser(client);
     const own = await publish(client, 'sign-up-notice', 'es_CL', 'Notice');
     const back = await publish(client, 'sign-up-notice', 'es_CL', null);
-    const params = (overrides) => [userId, 'sign-up-notice', 'es_CL', null, HASH, 'sign_up', null, ...[]].map(
+    const params = (overrides) => [userId, 'sign-up-notice', 'es_CL', null, HASH, 'sign_up', null, 1].map(
       (value, index) => (index in overrides ? overrides[index] : value)
     );
 
     for (const [label, overrides, code] of [
-      ['no version and no hash', { 4: null }, CHECK_VIOLATION],
+      ['no version and no bundled text', { 4: null, 7: null }, CHECK_VIOLATION],
+      ['a bundled revision without the hash', { 4: null }, CHECK_VIOLATION],
+      ['a hash without the bundled revision', { 7: null }, CHECK_VIOLATION],
+      ['a bundled revision of zero', { 7: 0 }, CHECK_VIOLATION],
       ['a malformed hash', { 4: 'ABC' }, CHECK_VIOLATION],
       ['an upper-case hash', { 4: 'D'.repeat(64) }, CHECK_VIOLATION],
       ['an unknown document', { 1: 'cookies' }, CHECK_VIOLATION],
       ['an unknown locale', { 2: 'es_ES' }, CHECK_VIOLATION],
       ['an unknown context', { 5: 'console' }, CHECK_VIOLATION],
       ['the installation\'s text with a hash', { 3: own.id }, CHECK_VIOLATION],
-      ['a return to the bundled text without the hash', { 3: back.id, 4: null }, CHECK_VIOLATION],
-      ['a version of another document', { 1: 'privacy', 3: own.id, 4: null }, CHECK_VIOLATION],
-      ['a version of another locale', { 2: 'en_US', 3: own.id, 4: null }, CHECK_VIOLATION],
-      ['a version that does not exist', { 3: 999999999, 4: null }, FOREIGN_KEY_VIOLATION],
+      ['a return to the bundled text without its revision and hash', { 3: back.id, 4: null, 7: null }, CHECK_VIOLATION],
+      ['a version of another document', { 1: 'privacy', 3: own.id, 4: null, 7: null }, CHECK_VIOLATION],
+      ['a version of another locale', { 2: 'en_US', 3: own.id, 4: null, 7: null }, CHECK_VIOLATION],
+      ['a version that does not exist', { 3: 999999999, 4: null, 7: null }, FOREIGN_KEY_VIOLATION],
       ['an account that does not exist', { 0: 999999999 }, FOREIGN_KEY_VIOLATION]
     ]) {
       const error = await failure(client, INSERT_ACCEPTANCE, params(overrides));
@@ -188,7 +201,30 @@ test('V50: a version an account accepted stays: institution_text_versions is sti
   });
 });
 
-test('#1250: the user page lists the latest acceptance of each document with its status', { skip: SKIP_REASON }, async () => {
+test('V50: requires_acceptance defaults to true, the bundled revision belongs to returns, and both are immutable', {
+  skip: SKIP_REASON
+}, async () => {
+  await inRolledBackTransaction(async (client) => {
+    const own = await publish(client, 'terms', 'en_US', 'Mine');
+    const { rows: [row] } = await client.query(
+      'SELECT requires_acceptance, bundled_revision FROM institution_text_versions WHERE id = $1',
+      [own.id]
+    );
+    assert.deepEqual(row, { requires_acceptance: true, bundled_revision: null });
+
+    const withRevision = await failure(
+      client,
+      `INSERT INTO institution_text_versions (document_key, locale, version, content, published_by, bundled_revision)
+       VALUES ('terms', 'en_US', $1, 'Other', 1, 2)`,
+      [own.version + 1]
+    );
+    assert.equal(withRevision.code, CHECK_VIOLATION);
+    const update = await failure(client, 'UPDATE institution_text_versions SET requires_acceptance = false WHERE id = $1', [own.id]);
+    assert.equal(update.code, RESTRICT_VIOLATION);
+  });
+});
+
+test('#1250: the user page lists the latest acceptance of each document with the rule\'s status', { skip: SKIP_REASON }, async () => {
   await inRolledBackTransaction(async (client) => {
     const userId = await insertUser(client, { locale: 'es' });
     const v1 = await publish(client, 'privacy', 'es_CL', 'One');
@@ -196,46 +232,53 @@ test('#1250: the user page lists the latest acceptance of each document with its
     await accept(client, userId, { documentKey: 'privacy', versionId: v1.id, hash: null, at: '2026-12-06T11:02:00Z' });
     const v2 = await publish(client, 'privacy', 'es_CL', 'Two');
     await accept(client, userId, { documentKey: 'privacy', versionId: v2.id, hash: null, context: 'sign_in', at: '2026-12-10T08:14:00Z' });
-    const v3 = await publish(client, 'privacy', 'es_CL', 'Three');
 
-    const result = await listUserTextAcceptances(client, userId, shipping());
-
+    // A minor publication after the accepted version: still up to date.
+    const v3 = await publish(client, 'privacy', 'es_CL', 'Two, typo fixed', { requiresAcceptance: false });
+    let result = await listUserTextAcceptances(client, userId, shipping());
+    let privacy = result.acceptances.find((item) => item.documentKey === 'privacy');
     assert.equal(result.locale, 'es_CL');
-    const privacy = result.acceptances.find((item) => item.documentKey === 'privacy');
     assert.deepEqual(privacy.accepted, {
       versionId: v2.id,
       version: v2.version,
       bundled: false,
+      bundledRevision: null,
       bundledSha256: null,
       acceptedAt: '2026-12-10T08:14:00.000Z',
       context: 'sign_in'
     });
-    assert.deepEqual(privacy.effective, { versionId: v3.id, version: v3.version, bundled: false, bundledSha256: null });
+    assert.deepEqual(privacy.effective, { versionId: v3.id, version: v3.version, bundled: false, requiresAcceptance: false, bundledRevision: null });
+    assert.equal(privacy.status, 'current');
+
+    // A marked publication: pending.
+    await publish(client, 'privacy', 'es_CL', 'Three');
+    result = await listUserTextAcceptances(client, userId, shipping());
+    privacy = result.acceptances.find((item) => item.documentKey === 'privacy');
     assert.equal(privacy.status, 'pending');
 
     const terms = result.acceptances.find((item) => item.documentKey === 'terms');
     assert.equal(terms.accepted.bundledSha256, HASH);
-    assert.equal(terms.accepted.bundled, true);
+    assert.equal(terms.accepted.bundledRevision, 1);
 
     const notice = result.acceptances.find((item) => item.documentKey === 'sign-up-notice');
     assert.equal(notice.accepted, null);
     assert.equal(notice.status, 'pending');
 
-    // A release that changes the bundled terms: earlier version (terms are
-    // not asked again); accepting the privacy policy's version in force is
-    // unaffected by any bundled file.
-    await accept(client, userId, { documentKey: 'privacy', versionId: v3.id, hash: null, context: 'sign_in', at: '2026-12-17T08:00:00Z' });
-    const later = await listUserTextAcceptances(client, userId, shipping('0'.repeat(64)));
-    assert.equal(later.acceptances.find((item) => item.documentKey === 'privacy').status, 'current');
-    assert.equal(later.acceptances.find((item) => item.documentKey === 'terms').status, 'outdated');
-    assert.equal(
-      (await listUserTextAcceptances(client, userId, shipping())).acceptances.find((item) => item.documentKey === 'terms').status,
-      'current'
+    // The bundled terms behind a raised revision: earlier version (the terms
+    // are not asked again). The terms may have rows from other suites,
+    // rolled back; a marked return makes the case explicit.
+    await publish(client, 'terms', 'es_CL', 'Mine');
+    await publish(client, 'terms', 'es_CL', null);
+    const returnRow = await client.query(
+      "SELECT id FROM institution_text_versions WHERE document_key = 'terms' AND locale = 'es_CL' ORDER BY version DESC LIMIT 1"
     );
+    await accept(client, userId, { documentKey: 'terms', versionId: Number(returnRow.rows[0].id), context: 'sign_in', at: '2026-12-17T08:00:00Z' });
+    assert.equal((await listUserTextAcceptances(client, userId, shipping(1))).acceptances.find((item) => item.documentKey === 'terms').status, 'current');
+    assert.equal((await listUserTextAcceptances(client, userId, shipping(2))).acceptances.find((item) => item.documentKey === 'terms').status, 'outdated');
   });
 });
 
-test('#1250: the figures count accounts by the locale they sign in with, as auth-backend normalizes it', { skip: SKIP_REASON }, async () => {
+test('#1250: the figures count accounts by the locale they sign in with, and those up to date under the rule', { skip: SKIP_REASON }, async () => {
   await inRolledBackTransaction(async (client) => {
     const before = {
       es: await countAccountsAskedToAccept(client, { documentKey: 'privacy', locale: 'es_CL' }),
@@ -257,29 +300,33 @@ test('#1250: the figures count accounts by the locale they sign in with, as auth
     assert.equal(await countAccountsAskedToAccept(client, { documentKey: 'terms', locale: 'es_CL' }), null);
 
     const own = await publish(client, 'sign-up-notice', 'es_CL', 'Notice');
-    const figuresBefore = await getVersionAcceptanceFigures(client, { documentKey: 'sign-up-notice', locale: 'es_CL' }, shipping());
+    const zero = await getVersionAcceptanceFigures(client, { documentKey: 'sign-up-notice', locale: 'es_CL' }, shipping());
+    assert.equal(zero.upToDate, 0);
     await accept(client, spanish[0], { documentKey: 'sign-up-notice', versionId: own.id, hash: null });
     await accept(client, spanish[1], { documentKey: 'sign-up-notice', versionId: own.id, hash: null });
     // A second acceptance of the same version by the same account counts once.
     await accept(client, spanish[1], { documentKey: 'sign-up-notice', versionId: own.id, hash: null, context: 'sign_in' });
-    const back = await publish(client, 'sign-up-notice', 'es_CL', null);
-    await accept(client, spanish[2], { documentKey: 'sign-up-notice', versionId: back.id, hash: HASH, context: 'sign_in' });
-    await client.query('UPDATE users SET active = false WHERE id = $1', [spanish[1]]);
 
-    const figures = await getVersionAcceptanceFigures(client, { documentKey: 'sign-up-notice', locale: 'es_CL' }, shipping());
-
+    // A minor return to the bundled text: those who accepted stay up to date.
+    const back = await publish(client, 'sign-up-notice', 'es_CL', null, { requiresAcceptance: false });
+    await accept(client, spanish[2], { documentKey: 'sign-up-notice', versionId: back.id, context: 'sign_in' });
+    let figures = await getVersionAcceptanceFigures(client, { documentKey: 'sign-up-notice', locale: 'es_CL' }, shipping(1));
     assert.equal(figures.askedAtSignIn, true);
-    assert.equal(figures.accountsAsked, figuresBefore.accountsAsked - 1);
+    assert.equal(figures.accountsAsked, zero.accountsAsked);
+    assert.equal(figures.upToDate, 3);
     assert.deepEqual(figures.versions.slice(0, 2), [
-      { versionId: back.id, version: back.version, bundled: true, effective: true, acceptedBy: 1, acceptedByAccountsAsked: 1 },
-      { versionId: own.id, version: own.version, bundled: false, effective: false, acceptedBy: 2, acceptedByAccountsAsked: 1 }
+      { versionId: back.id, version: back.version, bundled: true, requiresAcceptance: false, effective: true, acceptedBy: 1 },
+      { versionId: own.id, version: own.version, bundled: false, requiresAcceptance: true, effective: false, acceptedBy: 2 }
     ]);
 
-    // Another release ships another bundled notice: the return in force
-    // counts no acceptance of the new file yet.
-    const otherRelease = await getVersionAcceptanceFigures(client, { documentKey: 'sign-up-notice', locale: 'es_CL' }, shipping('0'.repeat(64)));
-    assert.deepEqual(otherRelease.versions[0], {
-      versionId: back.id, version: back.version, bundled: true, effective: true, acceptedBy: 0, acceptedByAccountsAsked: 0
-    });
+    // Bundled revision 2 ships during that bundled period: only an account
+    // that accepts it is up to date.
+    figures = await getVersionAcceptanceFigures(client, { documentKey: 'sign-up-notice', locale: 'es_CL' }, shipping(2));
+    assert.equal(figures.upToDate, 0);
+    await accept(client, spanish[3], { documentKey: 'sign-up-notice', versionId: back.id, revision: 2, context: 'sign_in' });
+    await client.query('UPDATE users SET active = false WHERE id = $1', [spanish[0]]);
+    figures = await getVersionAcceptanceFigures(client, { documentKey: 'sign-up-notice', locale: 'es_CL' }, shipping(2));
+    assert.equal(figures.upToDate, 1);
+    assert.equal(figures.accountsAsked, zero.accountsAsked - 1);
   });
 });

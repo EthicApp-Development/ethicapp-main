@@ -104,9 +104,9 @@ const BUNDLED_HASH = 'c'.repeat(64);
 
 function acceptedTexts(locale = 'en_US') {
   return [
-    { document_key: 'privacy', locale, version_id: null, source: 'bundled', bundled_sha256: BUNDLED_HASH },
-    { document_key: 'terms', locale, version_id: null, source: 'bundled', bundled_sha256: BUNDLED_HASH },
-    { document_key: 'sign-up-notice', locale, version_id: 31, source: 'installation', bundled_sha256: null }
+    { document_key: 'privacy', locale, version_id: null, source: 'bundled', bundled_revision: 1, bundled_sha256: BUNDLED_HASH },
+    { document_key: 'terms', locale, version_id: null, source: 'bundled', bundled_revision: 1, bundled_sha256: BUNDLED_HASH },
+    { document_key: 'sign-up-notice', locale, version_id: 31, source: 'installation', bundled_revision: null, bundled_sha256: null }
   ];
 }
 
@@ -1171,9 +1171,9 @@ describe('Legal text acceptance at sign-in and sign-up (#1250)', () => {
     assert.deepStrictEqual(
       textAcceptanceMock.acceptShownText.mock.calls.map((call) => call.arguments[1]),
       [
-        { userId: 77, context: 'sign_up', shown: { documentKey: 'privacy', locale: 'en_US', versionId: null, source: 'bundled', bundledSha256: BUNDLED_HASH } },
-        { userId: 77, context: 'sign_up', shown: { documentKey: 'terms', locale: 'en_US', versionId: null, source: 'bundled', bundledSha256: BUNDLED_HASH } },
-        { userId: 77, context: 'sign_up', shown: { documentKey: 'sign-up-notice', locale: 'en_US', versionId: 31, source: 'installation', bundledSha256: null } }
+        { userId: 77, context: 'sign_up', shown: { documentKey: 'privacy', locale: 'en_US', versionId: null, source: 'bundled', bundledRevision: 1, bundledSha256: BUNDLED_HASH } },
+        { userId: 77, context: 'sign_up', shown: { documentKey: 'terms', locale: 'en_US', versionId: null, source: 'bundled', bundledRevision: 1, bundledSha256: BUNDLED_HASH } },
+        { userId: 77, context: 'sign_up', shown: { documentKey: 'sign-up-notice', locale: 'en_US', versionId: 31, source: 'installation', bundledRevision: null, bundledSha256: null } }
       ]
     );
     const begin = order.indexOf('BEGIN');

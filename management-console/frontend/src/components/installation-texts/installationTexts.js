@@ -226,8 +226,9 @@ export function describeChanges(summary, t, locale) {
  *
  * For a document asked for at sign-in, the first item says how many accounts
  * must accept the new version at their next sign-in (#1250), or that every
- * account must when the figure could not be read. Other documents (terms of
- * use, cookie notice) say nothing about accepting.
+ * account must when the figure could not be read; for a version the
+ * administrator marked as a minor change, that nobody will be asked. Other
+ * documents (terms of use, cookie notice) say nothing about accepting.
  *
  * @param {object} params
  * @param {Function} params.t
@@ -236,10 +237,24 @@ export function describeChanges(summary, t, locale) {
  * @param {number | null} [params.accountsAsked] The accounts that can sign in
  *   with this locale (countAccountsAskedToAccept), or null when unknown.
  * @param {string} [params.locale] The console's locale, for the number.
+ * @param {boolean} [params.requiresAcceptance] False for a minor change.
  */
-export function publishConsequences({ t, documentKey, currentVersion, accountsAsked = null, locale = 'es_CL' }) {
+export function publishConsequences({
+  t,
+  documentKey,
+  currentVersion,
+  accountsAsked = null,
+  locale = 'es_CL',
+  requiresAcceptance = true
+}) {
+  let acceptance = [];
+  if (isAskedAtSignIn(documentKey)) {
+    acceptance = [requiresAcceptance
+      ? accountsAskedSentence(t, accountsAsked, locale)
+      : t(`${PREFIX}.publish.consequences.noAcceptance`)];
+  }
   return [
-    ...(isAskedAtSignIn(documentKey) ? [accountsAskedSentence(t, accountsAsked, locale)] : []),
+    ...acceptance,
     currentVersion
       ? t(`${PREFIX}.publish.consequences.replacesVersion`, { version: currentVersion })
       : t(`${PREFIX}.publish.consequences.replacesBundled`),
@@ -266,11 +281,15 @@ function accountsAskedSentence(t, accountsAsked, locale) {
 }
 
 /**
- * The "Accepted by" cell of a history row (#1250, mockup 04): "41 de 58
- * cuentas" for the version in force of a document asked for at sign-in,
- * "12 cuentas" otherwise. For the bundled text's own row, the acceptances
- * given before the installation published anything, or "Sin registro" when
- * there are none. '—' while the figures are unknown.
+ * The "Accepted by" cell of a history row (#1250, mockup 04). On the version
+ * in force of a document asked for at sign-in: "41 de 58 cuentas", the
+ * accounts up to date (their latest acceptance is at or after the latest
+ * change that required acceptance) out of those asked; this holds for a
+ * minor version too, which asked nobody and so leaves the figure as it was.
+ * On earlier versions, and for the terms and the cookie notice: "12
+ * cuentas", the accounts that accepted that exact version. For the bundled
+ * text's own row, the acceptances given before the installation published
+ * anything, or "Sin registro" when there are none. '—' while unknown.
  *
  * @param {object | null} figures What GET .../acceptances answered.
  * @param {{ id: number } | null} version The history row; null for the
@@ -291,16 +310,19 @@ export function acceptedByLabel(figures, version, t, locale) {
     return acceptedBy > 0 ? accountsLabel(t, acceptedBy, locale) : t(`${PREFIX}.history.noRecord`);
   }
 
-  // A null count: the bundled text in force, whose current file auth-backend
-  // could not name.
   const row = (figures.versions || []).find((item) => item.versionId === version.id);
-  if (!row || row.acceptedBy === null) {
+  if (!row) {
     return '—';
   }
 
-  if (row.effective && Number.isInteger(figures.accountsAsked)) {
+  if (row.effective && figures.askedAtSignIn) {
+    // Null: the bundled text in force, whose revision auth-backend could not
+    // name.
+    if (!Number.isInteger(figures.upToDate) || !Number.isInteger(figures.accountsAsked)) {
+      return '—';
+    }
     return t(`${PREFIX}.history.${figures.accountsAsked === 1 ? 'acceptedOfOne' : 'acceptedOf'}`, {
-      accepted: formatCount(row.acceptedByAccountsAsked, locale),
+      accepted: formatCount(figures.upToDate, locale),
       total: formatCount(figures.accountsAsked, locale)
     });
   }
@@ -314,9 +336,10 @@ function accountsLabel(t, count, locale) {
 
 // The return to the bundled text, as the history describes it: for a
 // document asked for at sign-in, every account accepts the bundled text at
-// its next sign-in (maintainer's decision of 5 December 2026).
-export function resetTextKeys(documentKey) {
-  const asked = isAskedAtSignIn(documentKey);
+// its next sign-in (maintainer's decision of 5 December 2026), unless the
+// administrator marks the return as a minor change (6 December 2026).
+export function resetTextKeys(documentKey, requiresAcceptance = true) {
+  const asked = isAskedAtSignIn(documentKey) && requiresAcceptance;
   return {
     description: `${PREFIX}.reset.${asked ? 'description' : 'descriptionNotAsked'}`,
     bundledShown: `${PREFIX}.reset.consequences.${asked ? 'bundledShown' : 'bundledShownNotAsked'}`
@@ -330,7 +353,8 @@ const ERROR_KEYS = Object.freeze({
   EMPTY_CONTENT: `${PREFIX}.errors.emptyContent`,
   CONTENT_TOO_LONG: `${PREFIX}.errors.contentTooLong`,
   CHANGE_REASON_TOO_LONG: `${PREFIX}.errors.changeReasonTooLong`,
-  UNKNOWN_DOCUMENT: `${PREFIX}.errors.unknownDocument`
+  UNKNOWN_DOCUMENT: `${PREFIX}.errors.unknownDocument`,
+  BUNDLED_REVISION_UNAVAILABLE: `${PREFIX}.errors.bundledRevisionUnavailable`
 });
 
 // The translation key of a write's error. A refused step-up confirmation

@@ -227,8 +227,9 @@ describe('InstallationTextEditorPage', () => {
     vi.mocked(fetchInstallationTextAcceptances).mockResolvedValue({
       askedAtSignIn: true,
       accountsAsked: 58,
+      upToDate: 0,
       versions: [],
-      bundledWithoutVersion: { acceptedBy: 0, acceptedByAccountsAsked: 0 }
+      bundledWithoutVersion: { acceptedBy: 0 }
     });
 
     await renderAt('/texts/privacy/es_CL');
@@ -250,13 +251,56 @@ describe('InstallationTextEditorPage', () => {
     await confirmWithPassword();
 
     expect(publishInstallationText).toHaveBeenCalledWith(
-      { documentKey: 'privacy', locale: 'es_CL', content: '## Datos\n\nNuevo.', changeReason: 'Contacto actualizado', expectedVersion: 3 },
+      {
+        documentKey: 'privacy',
+        locale: 'es_CL',
+        content: '## Datos\n\nNuevo.',
+        changeReason: 'Contacto actualizado',
+        expectedVersion: 3,
+        requiresAcceptance: true
+      },
       { admin_password: 'admin-secret', recaptcha_token: '' }
     );
     expect(probe().path).toBe('/texts/privacy/es_CL/history');
     expect(byTestId('installation-text-notice').textContent).toContain('Version 4 was published');
     // Shown once: the history entry no longer carries it.
     expect(probe().state).toBeNull();
+  });
+
+  it('publishes a minor change that asks nobody to accept it (#1250)', async () => {
+    vi.mocked(fetchInstallationText).mockResolvedValue(documentWith([textVersion(3, '## Datos\n\nViejo.')]));
+    vi.mocked(publishInstallationText).mockResolvedValue({ version: 4, document: documentWith([]) });
+    vi.mocked(fetchInstallationTextAcceptances).mockResolvedValue({
+      askedAtSignIn: true, accountsAsked: 58, upToDate: 58, versions: [], bundledWithoutVersion: { acceptedBy: 0 }
+    });
+
+    await renderAt('/texts/privacy/es_CL');
+    await typeInto(textarea(), '## Datos\n\nViejo, sin erratas.');
+    await click(byTestId('installation-text-review'));
+
+    const checkbox = container.querySelector('#installation-text-requires-acceptance');
+    expect(checkbox.checked).toBe(true);
+    await click(checkbox);
+    const consequences = [...byTestId('installation-text-consequences').querySelectorAll('li')].map((item) => item.textContent);
+    expect(consequences[0]).toBe(texts.publish.consequences.noAcceptance);
+    expect(consequences.join(' ')).not.toContain('58');
+
+    await click(byTestId('installation-text-publish'));
+    await confirmWithPassword();
+
+    expect(vi.mocked(publishInstallationText).mock.calls[0][0].requiresAcceptance).toBe(false);
+  });
+
+  it('offers no acceptance choice for the terms of use (#1250)', async () => {
+    vi.mocked(fetchInstallationText).mockResolvedValue(documentWith([textVersion(3, '## Términos\n\nViejo.')]));
+
+    await renderAt('/texts/terms/es_CL');
+    await typeInto(textarea(), '## Términos\n\nNuevo.');
+    await click(byTestId('installation-text-review'));
+
+    expect(container.querySelector('#installation-text-requires-acceptance')).toBeNull();
+    expect(byTestId('installation-text-consequences').textContent).not.toMatch(/accept/iu);
+    expect(fetchInstallationTextAcceptances).not.toHaveBeenCalled();
   });
 
   it('keeps the draft when another administrator published first', async () => {
@@ -318,8 +362,8 @@ describe('InstallationTextEditorPage', () => {
 describe('InstallationTextHistoryPage', () => {
   it('lists the versions and returns to the bundled text after the confirmation', async () => {
     vi.mocked(fetchInstallationText).mockResolvedValue(documentWith([
-      textVersion(2, 'Dos.', { changeReason: 'Corrección de contacto' }),
-      textVersion(1, 'Uno.', { publishedBy: { id: 99, name: null } })
+      textVersion(2, 'Dos.', { changeReason: 'Corrección de contacto', requiresAcceptance: true }),
+      textVersion(1, 'Uno.', { publishedBy: { id: 99, name: null }, requiresAcceptance: false })
     ]));
     vi.mocked(resetInstallationText).mockResolvedValue({
       version: 3,
@@ -330,21 +374,23 @@ describe('InstallationTextHistoryPage', () => {
       .mockResolvedValueOnce({
         askedAtSignIn: true,
         accountsAsked: 58,
+        upToDate: 41,
         versions: [
-          { versionId: 20, version: 2, bundled: false, effective: true, acceptedBy: 41, acceptedByAccountsAsked: 41 },
-          { versionId: 10, version: 1, bundled: false, effective: false, acceptedBy: 12, acceptedByAccountsAsked: 10 }
+          { versionId: 20, version: 2, bundled: false, requiresAcceptance: true, effective: true, acceptedBy: 41 },
+          { versionId: 10, version: 1, bundled: false, requiresAcceptance: false, effective: false, acceptedBy: 12 }
         ],
-        bundledWithoutVersion: { acceptedBy: 0, acceptedByAccountsAsked: 0 }
+        bundledWithoutVersion: { acceptedBy: 0 }
       })
       .mockResolvedValueOnce({
         askedAtSignIn: true,
         accountsAsked: 58,
+        upToDate: 0,
         versions: [
-          { versionId: 30, version: 3, bundled: true, effective: true, acceptedBy: 0, acceptedByAccountsAsked: 0 },
-          { versionId: 20, version: 2, bundled: false, effective: false, acceptedBy: 41, acceptedByAccountsAsked: 41 },
-          { versionId: 10, version: 1, bundled: false, effective: false, acceptedBy: 12, acceptedByAccountsAsked: 10 }
+          { versionId: 30, version: 3, bundled: true, requiresAcceptance: true, effective: true, acceptedBy: 0 },
+          { versionId: 20, version: 2, bundled: false, requiresAcceptance: true, effective: false, acceptedBy: 41 },
+          { versionId: 10, version: 1, bundled: false, requiresAcceptance: false, effective: false, acceptedBy: 12 }
         ],
-        bundledWithoutVersion: { acceptedBy: 0, acceptedByAccountsAsked: 0 }
+        bundledWithoutVersion: { acceptedBy: 0 }
       });
 
     await renderAt('/texts/privacy/es_CL/history');
@@ -354,6 +400,8 @@ describe('InstallationTextHistoryPage', () => {
     expect(byTestId('installation-text-accepted-by-2').textContent).toBe('41 of 58 accounts');
     expect(byTestId('installation-text-accepted-by-1').textContent).toBe('12 accounts');
     expect(byTestId('installation-text-accepted-by-bundled').textContent).toBe('No record');
+    expect(byTestId('installation-text-minor-1').textContent).toBe(texts.history.minorChange);
+    expect(byTestId('installation-text-minor-2')).toBeNull();
     expect(byTestId('installation-text-reset').textContent).toContain(texts.reset.description);
 
     await click(buttonByText(texts.reset.action));
@@ -362,7 +410,7 @@ describe('InstallationTextHistoryPage', () => {
     await confirmWithPassword();
 
     expect(resetInstallationText).toHaveBeenCalledWith(
-      { documentKey: 'privacy', locale: 'es_CL', expectedVersion: 2 },
+      { documentKey: 'privacy', locale: 'es_CL', expectedVersion: 2, requiresAcceptance: true },
       { admin_password: 'admin-secret', recaptcha_token: '' }
     );
     expect(byTestId('installation-text-notice').textContent).toContain('version 3 of the history');

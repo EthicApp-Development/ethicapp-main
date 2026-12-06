@@ -4,7 +4,6 @@ import { describe, test } from 'node:test';
 import {
   DOCUMENTS_ACCEPTED_AT_SIGN_IN,
   DOCUMENTS_ACCEPTED_AT_SIGN_UP,
-  acceptsEffectiveVersion,
   isEffectiveText,
   readShownText,
   readSignUpTexts
@@ -29,14 +28,14 @@ describe('text acceptance rules (#1250)', () => {
 
   test('reads the text a client showed', () => {
     assert.deepEqual(readShownText(shown()), {
-      documentKey: 'privacy', locale: 'es_CL', versionId: 12, source: 'installation', bundledSha256: null
+      documentKey: 'privacy', locale: 'es_CL', versionId: 12, source: 'installation', bundledRevision: null, bundledSha256: null
     });
-    assert.deepEqual(readShownText(shown({ version_id: null, source: 'bundled', bundled_sha256: HASH_A })), {
-      documentKey: 'privacy', locale: 'es_CL', versionId: null, source: 'bundled', bundledSha256: HASH_A
+    assert.deepEqual(readShownText(shown({ version_id: null, source: 'bundled', bundled_sha256: HASH_A, bundled_revision: 1 })), {
+      documentKey: 'privacy', locale: 'es_CL', versionId: null, source: 'bundled', bundledRevision: 1, bundledSha256: HASH_A
     });
     // A return to the bundled text has its own row.
-    assert.deepEqual(readShownText(shown({ version_id: 13, source: 'bundled', bundled_sha256: HASH_A })), {
-      documentKey: 'privacy', locale: 'es_CL', versionId: 13, source: 'bundled', bundledSha256: HASH_A
+    assert.deepEqual(readShownText(shown({ version_id: 13, source: 'bundled', bundled_sha256: HASH_A, bundled_revision: 1 })), {
+      documentKey: 'privacy', locale: 'es_CL', versionId: 13, source: 'bundled', bundledRevision: 1, bundledSha256: HASH_A
     });
   });
 
@@ -50,9 +49,11 @@ describe('text acceptance rules (#1250)', () => {
     ['a version id of zero', shown({ version_id: 0 })],
     ['a missing version id', shown({ version_id: undefined })],
     ['an installation text without its version', shown({ version_id: null })],
-    ['the bundled text without the hash of its file', shown({ version_id: null, source: 'bundled' })],
-    ['the bundled text with a malformed hash', shown({ version_id: null, source: 'bundled', bundled_sha256: 'ABC' })],
-    ['an installation text with a hash', shown({ bundled_sha256: HASH_A })]
+    ['the bundled text without the hash of its file', shown({ version_id: null, source: 'bundled', bundled_revision: 1 })],
+    ['the bundled text without its revision', shown({ version_id: null, source: 'bundled', bundled_sha256: HASH_A })],
+    ['the bundled text with a revision of zero', shown({ version_id: null, source: 'bundled', bundled_sha256: HASH_A, bundled_revision: 0 })],
+    ['the bundled text with a malformed hash', shown({ version_id: null, source: 'bundled', bundled_sha256: 'ABC', bundled_revision: 1 })],
+    ['an installation text with a hash', shown({ bundled_sha256: HASH_A, bundled_revision: 1 })]
   ]) {
     test(`refuses ${label}`, () => {
       assert.equal(readShownText(value), null);
@@ -61,8 +62,8 @@ describe('text acceptance rules (#1250)', () => {
 
   const signUpTexts = (locale = 'en_US') => [
     shown({ document_key: 'sign-up-notice', locale, version_id: 4 }),
-    shown({ document_key: 'privacy', locale, version_id: null, source: 'bundled', bundled_sha256: HASH_A }),
-    shown({ document_key: 'terms', locale, version_id: null, source: 'bundled', bundled_sha256: HASH_B })
+    shown({ document_key: 'privacy', locale, version_id: null, source: 'bundled', bundled_sha256: HASH_A, bundled_revision: 1 }),
+    shown({ document_key: 'terms', locale, version_id: null, source: 'bundled', bundled_sha256: HASH_B, bundled_revision: 1 })
   ];
 
   test('reads the three texts of a sign-up in a fixed order', () => {
@@ -82,40 +83,21 @@ describe('text acceptance rules (#1250)', () => {
   });
 
   test('a shown text is the effective one only with the same row, source and bundled file', () => {
-    const installation = (id) => ({ id, source: 'installation', bundledSha256: null });
-    const bundledText = (id, bundledSha256) => ({ id, source: 'bundled', bundledSha256 });
-    const shownInstallation = (versionId) => ({ versionId, source: 'installation', bundledSha256: null });
-    const shownBundled = (versionId, bundledSha256) => ({ versionId, source: 'bundled', bundledSha256 });
+    const installation = (id) => ({ id, source: 'installation', bundledRevision: null, bundledSha256: null });
+    const bundledText = (id, bundledRevision, bundledSha256) => ({ id, source: 'bundled', bundledRevision, bundledSha256 });
+    const shownInstallation = (versionId) => ({ versionId, source: 'installation', bundledRevision: null, bundledSha256: null });
+    const shownBundled = (versionId, bundledRevision, bundledSha256) => ({ versionId, source: 'bundled', bundledRevision, bundledSha256 });
 
     assert.equal(isEffectiveText(shownInstallation(12), installation(12)), true);
-    assert.equal(isEffectiveText(shownBundled(null, HASH_A), bundledText(null, HASH_A)), true);
+    assert.equal(isEffectiveText(shownBundled(null, 1, HASH_A), bundledText(null, 1, HASH_A)), true);
     assert.equal(isEffectiveText(shownInstallation(12), installation(13)), false);
     // The return to the bundled text after version 12.
-    assert.equal(isEffectiveText(shownInstallation(12), bundledText(13, HASH_A)), false);
-    assert.equal(isEffectiveText(shownBundled(null, HASH_A), bundledText(13, HASH_A)), false);
-    assert.equal(isEffectiveText(shownInstallation(13), bundledText(13, HASH_A)), false);
-    // A release changed the bundled file after the page loaded.
-    assert.equal(isEffectiveText(shownBundled(null, HASH_A), bundledText(null, HASH_B)), false);
-    assert.equal(isEffectiveText(shownBundled(13, HASH_A), bundledText(13, HASH_B)), false);
-  });
-
-  test('an acceptance is current only for the deciding row and, for the bundled text, the same file', () => {
-    const installation = (id) => ({ id, source: 'installation', bundledSha256: null });
-    const bundledText = (id, bundledSha256) => ({ id, source: 'bundled', bundledSha256 });
-
-    assert.equal(acceptsEffectiveVersion({ textVersionId: 12, bundledSha256: null }, installation(12)), true);
-    assert.equal(acceptsEffectiveVersion({ textVersionId: null, bundledSha256: HASH_A }, bundledText(null, HASH_A)), true);
-    assert.equal(acceptsEffectiveVersion({ textVersionId: 12, bundledSha256: null }, installation(13)), false);
-    // An acceptance of the bundled text before any publication is outdated
-    // by the first publication, and by a later return to the bundled text.
-    assert.equal(acceptsEffectiveVersion({ textVersionId: null, bundledSha256: HASH_A }, installation(1)), false);
-    assert.equal(acceptsEffectiveVersion({ textVersionId: null, bundledSha256: HASH_A }, bundledText(2, HASH_A)), false);
-    // A release that changes the bundled file asks again, before any
-    // publication and after a return to the bundled text.
-    assert.equal(acceptsEffectiveVersion({ textVersionId: null, bundledSha256: HASH_A }, bundledText(null, HASH_B)), false);
-    assert.equal(acceptsEffectiveVersion({ textVersionId: 2, bundledSha256: HASH_A }, bundledText(2, HASH_B)), false);
-    assert.equal(acceptsEffectiveVersion({ textVersionId: 2, bundledSha256: HASH_A }, bundledText(2, HASH_A)), true);
-    // The installation's text in force is unaffected by the bundled file.
-    assert.equal(acceptsEffectiveVersion({ textVersionId: 12, bundledSha256: null }, installation(12)), true);
+    assert.equal(isEffectiveText(shownInstallation(12), bundledText(13, 1, HASH_A)), false);
+    assert.equal(isEffectiveText(shownBundled(null, 1, HASH_A), bundledText(13, 1, HASH_A)), false);
+    assert.equal(isEffectiveText(shownInstallation(13), bundledText(13, 1, HASH_A)), false);
+    // A release changed the bundled file, or its revision, after the page
+    // loaded: the page showed another text, which is not recorded.
+    assert.equal(isEffectiveText(shownBundled(null, 1, HASH_A), bundledText(null, 1, HASH_B)), false);
+    assert.equal(isEffectiveText(shownBundled(13, 1, HASH_A), bundledText(13, 2, HASH_A)), false);
   });
 });

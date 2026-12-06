@@ -723,7 +723,7 @@ export default {
         unchanged: 'No changes',
         edit: 'Edit',
         history: 'History',
-        acceptanceNote: 'When a new version of the privacy policy or of the sign-up notice is published, or the bundled text is restored, every user must accept it at their next sign-in.'
+        acceptanceNote: 'When a new version of the privacy policy or of the sign-up notice is published, or the bundled text is restored, every user must accept it at their next sign-in, unless you mark it as a minor change.'
       },
       preview: {
         newTabHint: 'opens in a new tab'
@@ -762,6 +762,7 @@ export default {
           mustAcceptOne: '{{count}} active account must accept the new version at its next sign-in. Until then it cannot use the application.',
           mustAcceptNone: 'There are no active accounts in this language today. Every account must accept the new version at its next sign-in.',
           mustAcceptUnknown: 'Every active account must accept the new version at its next sign-in. Until then it cannot use the application.',
+          noAcceptance: 'Users will not be asked to accept this version: it stands as a minor change of the one they accepted.',
           replacesVersion: 'Version {{version}} is no longer shown and stays in the history.',
           replacesBundled: 'The text bundled with EthicApp is no longer shown. You can return to it from the history.',
           visible: 'Users will see the new version in {{where}} the next time they load the page.',
@@ -780,6 +781,7 @@ export default {
           more: 'and {{count}} more'
         },
         backToText: 'Review the text again',
+        requiresAcceptance: 'Ask users to accept this version',
         reasonLabel: 'Reason for the change (optional, kept in the history)',
         reasonCount: '{{count}} / {{limit}} characters',
         cancel: 'Cancel',
@@ -805,6 +807,7 @@ export default {
         accounts: '{{count}} accounts',
         accountsOne: '{{count}} account',
         noRecord: 'No record',
+        minorChange: 'Minor change: no new acceptance',
         versionLabel: 'Version {{version}}',
         current: 'Current',
         returnedToBundled: 'Returned to the bundled text',
@@ -828,6 +831,7 @@ export default {
         title: 'Return to the text bundled with EthicApp',
         description: 'The installation text is no longer shown. Users must accept the bundled text at their next sign-in. Earlier versions stay in this history.',
         descriptionNotAsked: 'The installation text is no longer shown. Earlier versions stay in this history.',
+        requiresAcceptance: 'Ask users to accept the bundled text',
         action: 'Return to the bundled text',
         stepUpTitle: 'Return to the bundled text',
         stepUpDescription: '{{document}} · {{locale}}. Confirm it is you to return to the text bundled with EthicApp.',
@@ -848,6 +852,7 @@ export default {
         contentTooLong: 'The text is longer than 20,000 characters.',
         changeReasonTooLong: 'The reason is longer than 200 characters.',
         unknownDocument: 'This document does not exist.',
+        bundledRevisionUnavailable: 'Could not check which bundled text EthicApp ships, so nothing changed. Try again in a few minutes.',
         saveFailed: 'The action could not be completed. Check the history before trying again.'
       }
     },

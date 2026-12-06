@@ -134,7 +134,7 @@ describe('installation texts input', () => {
   it('keeps the content as written and stores an empty reason as NULL', () => {
     assert.deepEqual(
       parsePublishInput({ content: '  # Title\n\nText  ', changeReason: '  Fix contact  ', expectedVersion: 0 }),
-      { content: '  # Title\n\nText  ', changeReason: 'Fix contact', expectedVersion: 0 }
+      { content: '  # Title\n\nText  ', changeReason: 'Fix contact', expectedVersion: 0, requiresAcceptance: true }
     );
     for (const changeReason of [undefined, null, '', '   \n ']) {
       assert.equal(parsePublishInput({ content: 'Text', changeReason, expectedVersion: 2 }).changeReason, null);
@@ -173,7 +173,14 @@ describe('installation texts input', () => {
         JSON.stringify(body).slice(0, 80)
       );
     }
-    assert.deepEqual(parseResetInput({ expectedVersion: 4 }), { expectedVersion: 4 });
+    assert.deepEqual(parseResetInput({ expectedVersion: 4 }), { expectedVersion: 4, requiresAcceptance: true });
+    // #1250: a minor change asks nobody to accept it again.
+    assert.deepEqual(parseResetInput({ expectedVersion: 4, requiresAcceptance: false }), { expectedVersion: 4, requiresAcceptance: false });
+    assert.equal(parsePublishInput({ content: 'x', expectedVersion: 0, requiresAcceptance: false }).requiresAcceptance, false);
+    for (const value of ['false', 0, null]) {
+      assert.throws(() => parsePublishInput({ content: 'x', expectedVersion: 0, requiresAcceptance: value }), { code: INSTALLATION_TEXT_ERRORS.invalidRequiresAcceptance });
+      assert.throws(() => parseResetInput({ expectedVersion: 0, requiresAcceptance: value }), { code: INSTALLATION_TEXT_ERRORS.invalidRequiresAcceptance });
+    }
     assert.throws(() => parseResetInput({}), { code: INSTALLATION_TEXT_ERRORS.invalidExpectedVersion });
     assert.throws(() => parseResetInput(null), { code: INSTALLATION_TEXT_ERRORS.invalidExpectedVersion });
   });
@@ -275,6 +282,7 @@ describe('installation texts store', () => {
       kind: 'text',
       content: 'Second',
       changeReason: 'Typo',
+      requiresAcceptance: true,
       publishedAt: PUBLISHED_AT,
       publishedBy: { id: 7, name: 'admin@example.org' }
     });
@@ -301,7 +309,7 @@ describe('installation texts store', () => {
       'COMMIT'
     ]);
     const insert = pool.clientCalls.find((call) => call.step === 'INSERT version');
-    assert.deepEqual(insert.params, [1, 'privacy', 'es_CL', 4, PUBLISH.content, 'Contacto actualizado', 7]);
+    assert.deepEqual(insert.params, [1, 'privacy', 'es_CL', 4, PUBLISH.content, 'Contacto actualizado', 7, true, null]);
     assert.deepEqual(auditParams(pool.clientCalls), [
       [7, 'institution_text.publish', null, 'succeeded', null, null, 'privacy', 'es_CL', 4]
     ]);
@@ -366,13 +374,14 @@ describe('installation texts store', () => {
     const pool = createFakePool({ current: { version: 3, content: 'Installation text' } });
 
     const result = await createInstallationTextsStore({ pool }).resetToBundled({
-      adminUserId: 7, documentKey: 'cookie-notice', locale: 'en_US', expectedVersion: 3
+      adminUserId: 7, documentKey: 'cookie-notice', locale: 'en_US', expectedVersion: 3, requiresAcceptance: false, bundledRevision: 2
     });
 
     assert.equal(result.version, 4);
+    // #1250: whether it asks again, and the bundled revision it returns to.
     assert.deepEqual(
       pool.clientCalls.find((call) => call.step === 'INSERT version').params,
-      [1, 'cookie-notice', 'en_US', 4, null, null, 7]
+      [1, 'cookie-notice', 'en_US', 4, null, null, 7, false, 2]
     );
     assert.deepEqual(auditParams(pool.clientCalls), [
       [7, 'institution_text.reset', null, 'succeeded', null, null, 'cookie-notice', 'en_US', 4]

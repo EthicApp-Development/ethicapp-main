@@ -10,22 +10,22 @@ import {
 } from './textAcceptance.js';
 
 const HASH = 'b'.repeat(64);
-const installation = { status: 'installation', id: 31, version: 3, markdown: 'Mine', bundled: false, bundledSha256: null };
-const bundled = { status: 'bundled', id: null, version: null, markdown: 'Bundled', bundled: true, bundledSha256: HASH };
-const returned = { status: 'bundled', id: 32, version: 4, markdown: 'Bundled', bundled: true, bundledSha256: HASH };
+const installation = { status: 'installation', id: 31, version: 3, markdown: 'Mine', bundled: false, bundledRevision: null, bundledSha256: null };
+const bundled = { status: 'bundled', id: null, version: null, markdown: 'Bundled', bundled: true, bundledRevision: 1, bundledSha256: HASH };
+const returned = { status: 'bundled', id: 32, version: 4, markdown: 'Bundled', bundled: true, bundledRevision: 1, bundledSha256: HASH };
 const fallback = { status: 'fallback', id: null, version: null, markdown: 'Bundled', bundled: true };
 const loading = { status: 'loading', id: null, version: null, markdown: '', bundled: false };
 
 describe('shownText (#1250)', () => {
   test('names the row that decided the text, and its source', () => {
     assert.deepEqual(shownText('privacy', 'es_CL', installation), {
-      document_key: 'privacy', locale: 'es_CL', version_id: 31, source: 'installation', bundled_sha256: null
+      document_key: 'privacy', locale: 'es_CL', version_id: 31, source: 'installation', bundled_revision: null, bundled_sha256: null
     });
     assert.deepEqual(shownText('privacy', 'es_CL', bundled), {
-      document_key: 'privacy', locale: 'es_CL', version_id: null, source: 'bundled', bundled_sha256: HASH
+      document_key: 'privacy', locale: 'es_CL', version_id: null, source: 'bundled', bundled_revision: 1, bundled_sha256: HASH
     });
     assert.deepEqual(shownText('privacy', 'es_CL', returned), {
-      document_key: 'privacy', locale: 'es_CL', version_id: 32, source: 'bundled', bundled_sha256: HASH
+      document_key: 'privacy', locale: 'es_CL', version_id: 32, source: 'bundled', bundled_revision: 1, bundled_sha256: HASH
     });
   });
 
@@ -35,6 +35,7 @@ describe('shownText (#1250)', () => {
     assert.equal(shownText('privacy', 'es_CL', undefined), null);
     // The bundled text without the hash of its file is not identified.
     assert.equal(shownText('privacy', 'es_CL', { ...bundled, bundledSha256: null }), null);
+    assert.equal(shownText('privacy', 'es_CL', { ...bundled, bundledRevision: null }), null);
   });
 });
 
@@ -51,9 +52,9 @@ describe('sign-up texts (#1250)', () => {
       terms: bundled,
       'sign-up-notice': returned
     }), [
-      { document_key: 'privacy', locale: 'en_US', version_id: 31, source: 'installation', bundled_sha256: null },
-      { document_key: 'terms', locale: 'en_US', version_id: null, source: 'bundled', bundled_sha256: HASH },
-      { document_key: 'sign-up-notice', locale: 'en_US', version_id: 32, source: 'bundled', bundled_sha256: HASH }
+      { document_key: 'privacy', locale: 'en_US', version_id: 31, source: 'installation', bundled_revision: null, bundled_sha256: null },
+      { document_key: 'terms', locale: 'en_US', version_id: null, source: 'bundled', bundled_revision: 1, bundled_sha256: HASH },
+      { document_key: 'sign-up-notice', locale: 'en_US', version_id: 32, source: 'bundled', bundled_revision: 1, bundled_sha256: HASH }
     ]);
   });
 
@@ -76,14 +77,14 @@ describe('the acceptance screen (#1250)', () => {
 
   test('shows the installation\'s text as sent, and the bundled file once loaded', () => {
     const installationDocument = { source: 'installation', content: 'Mine', id: 31, version: 3, publishedAt: '2026-12-16T10:42:00Z' };
-    const bundledDocument = { source: 'bundled', content: null, id: 32, version: 4, publishedAt: '2026-12-17T10:42:00Z', bundledSha256: HASH };
+    const bundledDocument = { source: 'bundled', content: null, id: 32, version: 4, publishedAt: '2026-12-17T10:42:00Z', bundledRevision: 1, bundledSha256: HASH };
 
     assert.deepEqual(acceptanceText(installationDocument, null), {
-      status: 'installation', markdown: 'Mine', bundled: false, id: 31, version: 3, publishedAt: '2026-12-16T10:42:00Z', bundledSha256: null
+      status: 'installation', markdown: 'Mine', bundled: false, id: 31, version: 3, publishedAt: '2026-12-16T10:42:00Z', bundledRevision: null, bundledSha256: null
     });
     assert.equal(acceptanceText(bundledDocument, null).status, 'loading');
     assert.deepEqual(acceptanceText(bundledDocument, '# Bundled'), {
-      status: 'bundled', markdown: '# Bundled', bundled: true, id: 32, version: 4, publishedAt: '2026-12-17T10:42:00Z', bundledSha256: HASH
+      status: 'bundled', markdown: '# Bundled', bundled: true, id: 32, version: 4, publishedAt: '2026-12-17T10:42:00Z', bundledRevision: 1, bundledSha256: HASH
     });
   });
 });

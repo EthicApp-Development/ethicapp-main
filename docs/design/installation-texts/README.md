@@ -37,6 +37,10 @@ Auth application:
 | `07-accept-new-version.html` | What an existing user gets at sign-in after a new version is published |
 | `08-accept-first-sign-in.html` | The first sign-in of an account created by an administrator |
 
+## Changes after approval
+
+- 6 December 2026, decided by the maintainer after the mockups were approved: the publish confirmation (`03-publish-confirmation.html`) and the return to the bundled text ask whether users must accept the change ("Pedir a los usuarios que acepten esta versión", ticked by default); a minor change asks nobody, and the version history marks it.
+
 ## What the mockups do not settle
 
 - They use inline styles that approximate the console (dark side menu, cards, Bootstrap 5 colors). The pages are built with the console's own components and styles, not with this markup.

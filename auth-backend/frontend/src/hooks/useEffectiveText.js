@@ -11,6 +11,7 @@ const LOADING = Object.freeze({
   id: null,
   version: null,
   publishedAt: null,
+  bundledRevision: null,
   bundledSha256: null
 });
 

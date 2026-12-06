@@ -203,32 +203,47 @@ describe('installation texts helpers', () => {
       .toBe('1 active account must accept the new version at its next sign-in. Until then it cannot use the application.');
   });
 
-  it('counts the accounts that accepted each version (#1250)', () => {
+  it('counts the accounts up to date on the version in force, and who accepted each earlier one (#1250)', () => {
     const t = translator(esCL);
     const figures = {
       askedAtSignIn: true,
       accountsAsked: 58,
+      upToDate: 41,
       versions: [
-        { versionId: 30, version: 3, bundled: false, effective: true, acceptedBy: 43, acceptedByAccountsAsked: 41 },
-        { versionId: 20, version: 2, bundled: false, effective: false, acceptedBy: 12, acceptedByAccountsAsked: 10 },
-        { versionId: 10, version: 1, bundled: false, effective: false, acceptedBy: 1, acceptedByAccountsAsked: 1 }
+        { versionId: 30, version: 3, bundled: false, requiresAcceptance: false, effective: true, acceptedBy: 2 },
+        { versionId: 20, version: 2, bundled: false, requiresAcceptance: true, effective: false, acceptedBy: 12 },
+        { versionId: 10, version: 1, bundled: false, requiresAcceptance: true, effective: false, acceptedBy: 1 }
       ],
-      bundledWithoutVersion: { acceptedBy: 0, acceptedByAccountsAsked: 0 }
+      bundledWithoutVersion: { acceptedBy: 0 }
     };
 
+    // The version in force, a minor one here: the accounts up to date.
     expect(acceptedByLabel(figures, { id: 30 }, t, 'es_CL')).toBe('41 de 58 cuentas');
     expect(acceptedByLabel(figures, { id: 20 }, t, 'es_CL')).toBe('12 cuentas');
     expect(acceptedByLabel(figures, { id: 10 }, t, 'es_CL')).toBe('1 cuenta');
     expect(acceptedByLabel(figures, null, t, 'es_CL')).toBe('Sin registro');
     expect(acceptedByLabel({ ...figures, bundledWithoutVersion: { acceptedBy: 7 } }, null, t, 'es_CL')).toBe('7 cuentas');
-    expect(acceptedByLabel({ ...figures, accountsAsked: null }, { id: 30 }, t, 'es_CL')).toBe('43 cuentas');
+    // The bundled text in force whose revision auth-backend could not name.
+    expect(acceptedByLabel({ ...figures, upToDate: null }, { id: 30 }, t, 'es_CL')).toBe('—');
+    // The terms: who accepted the version, without "of N".
+    expect(acceptedByLabel({ ...figures, askedAtSignIn: false, accountsAsked: null, upToDate: null }, { id: 30 }, t, 'es_CL')).toBe('2 cuentas');
     expect(acceptedByLabel(figures, { id: 99 }, t, 'es_CL')).toBe('—');
     expect(acceptedByLabel(null, { id: 30 }, t, 'es_CL')).toBe('—');
-    // The bundled text in force whose current file auth-backend could not name.
-    expect(acceptedByLabel({ ...figures, versions: [{ ...figures.versions[0], acceptedBy: null, acceptedByAccountsAsked: null }] }, { id: 30 }, t, 'es_CL')).toBe('—');
-    expect(acceptedByLabel({ ...figures, bundledWithoutVersion: { acceptedBy: null, acceptedByAccountsAsked: null } }, null, t, 'es_CL')).toBe('—');
-    expect(acceptedByLabel({ ...figures, accountsAsked: 1, versions: [{ ...figures.versions[0], acceptedByAccountsAsked: 1 }] }, { id: 30 }, translator(enUS), 'en_US'))
+    expect(acceptedByLabel({ ...figures, accountsAsked: 1, upToDate: 1 }, { id: 30 }, translator(enUS), 'en_US'))
       .toBe('1 of 1 account');
+  });
+
+  it('says that a minor change asks nobody (#1250)', () => {
+    for (const [dictionary, acceptWord] of [[esCL, /acept/iu], [enUS, /accept/iu]]) {
+      const t = translator(dictionary);
+      const minor = publishConsequences({ t, documentKey: 'privacy', currentVersion: 3, accountsAsked: 58, requiresAcceptance: false });
+      expect(minor).toHaveLength(4);
+      expect(minor[0]).toBe(t('pages.installationTexts.publish.consequences.noAcceptance'));
+      expect(minor[0]).not.toContain('58');
+      expect(minor[0]).toMatch(acceptWord);
+      expect(t(resetTextKeys('privacy', false).description)).not.toMatch(acceptWord);
+      expect(t(resetTextKeys('privacy', false).bundledShown)).not.toMatch(acceptWord);
+    }
   });
 
   it('says that a return to the bundled text is accepted again only for the documents asked for at sign-in (#1250)', () => {

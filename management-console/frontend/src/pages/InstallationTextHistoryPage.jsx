@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Spinner } from 'react-bootstrap';
+import { Alert, Button, Card, Form, Spinner } from 'react-bootstrap';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { useI18n } from '../app/providers.jsx';
@@ -17,6 +17,7 @@ import {
   documentLabelKey,
   editorPath,
   installationTextErrorKey,
+  isAskedAtSignIn,
   isKnownText,
   localeLabelKey,
   resetTextKeys
@@ -39,6 +40,9 @@ function InstallationTextHistory({ documentKey, locale }) {
   // Who accepted each version (#1250); null while unknown, and the column
   // then shows '—'.
   const [figures, setFigures] = useState(null);
+  // Unticked, the return to the bundled text is a minor change (#1250).
+  const [resetRequiresAcceptance, setResetRequiresAcceptance] = useState(true);
+  const asked = isAskedAtSignIn(documentKey);
 
   const loadFigures = useCallback(async () => {
     try {
@@ -72,7 +76,7 @@ function InstallationTextHistory({ documentKey, locale }) {
   const documentName = t(documentLabelKey(documentKey, 'name'));
   const localeName = t(localeLabelKey(locale));
   const { document } = loadState;
-  const resetKeys = resetTextKeys(documentKey);
+  const resetKeys = resetTextKeys(documentKey, resetRequiresAcceptance);
 
   function editAsDraft(markdown) {
     navigate(editorPath(documentKey, locale), { state: { draft: markdown } });
@@ -95,7 +99,10 @@ function InstallationTextHistory({ documentKey, locale }) {
         ],
         confirmLabel: t('pages.installationTexts.reset.confirm'),
         confirmVariant: 'danger',
-        action: (stepUp) => resetInstallationText({ documentKey, locale, expectedVersion }, stepUp)
+        action: (stepUp) => resetInstallationText(
+          { documentKey, locale, expectedVersion, requiresAcceptance: asked ? resetRequiresAcceptance : true },
+          stepUp
+        )
       });
 
       if (outcome.confirmed) {
@@ -174,6 +181,7 @@ function InstallationTextHistory({ documentKey, locale }) {
         <VersionHistoryTable
           versions={document.versions}
           figures={figures}
+          showAcceptanceMarks={asked}
           bundledAvailable={bundled.status === 'ready'}
           onView={(version) => setPreview({
             title: t('pages.installationTexts.history.previewTitle', { version: version.version }),
@@ -191,6 +199,18 @@ function InstallationTextHistory({ documentKey, locale }) {
             <div>
               <h2 className="h6 fw-semibold mb-1">{t('pages.installationTexts.reset.title')}</h2>
               <p className="small text-body-secondary mb-0">{t(resetKeys.description)}</p>
+              {asked ? (
+                <Form.Check
+                  type="checkbox"
+                  id="installation-text-reset-requires-acceptance"
+                  className="small mt-2 mb-0"
+                  checked={resetRequiresAcceptance}
+                  disabled={busy}
+                  onChange={(event) => setResetRequiresAcceptance(event.target.checked)}
+                  label={t('pages.installationTexts.reset.requiresAcceptance')}
+                  data-testid="installation-text-reset-requires-acceptance"
+                />
+              ) : null}
             </div>
             <Button variant="outline-danger" onClick={resetToBundled} disabled={busy}>
               {t('pages.installationTexts.reset.action')}

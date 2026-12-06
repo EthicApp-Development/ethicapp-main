@@ -8,12 +8,14 @@ import {
   describeChanges,
   documentLabelKey,
   formatPublicationDate,
+  isAskedAtSignIn,
   localeLabelKey,
   publishConsequences,
   summarizeChanges
 } from './installationTexts.js';
 
 const REASON_ID = 'installation-text-change-reason';
+const REQUIRES_ACCEPTANCE_ID = 'installation-text-requires-acceptance';
 
 // What publishing changes, the change from the text users see now and the
 // optional reason. Publishing itself asks for the step-up confirmation in
@@ -27,6 +29,8 @@ function PublishReviewView({
   previousText,
   changeReason,
   accountsAsked = null,
+  requiresAcceptance = true,
+  onChangeRequiresAcceptance = () => {},
   busy,
   onChangeReason,
   onBack,
@@ -63,12 +67,26 @@ function PublishReviewView({
               documentKey,
               currentVersion: current?.version ?? null,
               accountsAsked,
-              locale
+              locale,
+              requiresAcceptance
             }).map((sentence) => (
               <li key={sentence}>{sentence}</li>
             ))}
           </ul>
         </Alert>
+
+        {isAskedAtSignIn(documentKey) ? (
+          <Form.Check
+            type="checkbox"
+            id={REQUIRES_ACCEPTANCE_ID}
+            className="mb-3"
+            checked={requiresAcceptance}
+            disabled={busy}
+            onChange={(event) => onChangeRequiresAcceptance(event.target.checked)}
+            label={t('pages.installationTexts.publish.requiresAcceptance')}
+            data-testid="installation-text-requires-acceptance"
+          />
+        ) : null}
 
         {previousText !== null ? (
           <div className="mb-3">
@@ -126,6 +144,10 @@ PublishReviewView.propTypes = {
   // The accounts a publication asks to accept it (#1250), or null when
   // unknown or not asked.
   accountsAsked: PropTypes.number,
+  // Whether the version asks users to accept it again (#1250); the
+  // checkbox shows for the privacy policy and the sign-up notice only.
+  requiresAcceptance: PropTypes.bool,
+  onChangeRequiresAcceptance: PropTypes.func,
   busy: PropTypes.bool.isRequired,
   onChangeReason: PropTypes.func.isRequired,
   onBack: PropTypes.func.isRequired,

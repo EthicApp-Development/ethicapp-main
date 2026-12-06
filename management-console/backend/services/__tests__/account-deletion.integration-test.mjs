@@ -104,8 +104,8 @@ test('#875: a never-activated account is deleted with its tokens and passkeys, a
   // The texts accepted at sign-up (V50, #1250) never block the deletion.
   await query(
     `
-      INSERT INTO user_text_acceptances (user_id, document_key, locale, bundled_sha256, context)
-      VALUES ($1, 'privacy', 'es_CL', $2, 'sign_up')
+      INSERT INTO user_text_acceptances (user_id, document_key, locale, bundled_revision, bundled_sha256, context)
+      VALUES ($1, 'privacy', 'es_CL', 1, $2, 'sign_up')
     `,
     [user.id, 'e'.repeat(64)]
   );

@@ -35,9 +35,10 @@ import { getPostLoginRedirect } from '../services/role-homes.js';
 //   the step expired or the account changed (deactivated, password changed).
 //
 // POST /api/auth/text-acceptance
-//   Body: `{ document_key, locale, version_id, source, bundled_sha256 }`, the
-//   text the page showed and the person accepted (bundled_sha256 as the step
-//   returned it, for the bundled text), or `{}` when nothing was left.
+//   Body: `{ document_key, locale, version_id, source, bundled_revision,
+//   bundled_sha256 }`, the text the page showed and the person accepted (the
+//   bundled fields as the step returned them, for the bundled text), or `{}`
+//   when nothing was left.
 //   200 { completed: false, documents } with the documents still to accept,
 //   or 200 { completed: true, redirectTo } once the session is established.
 //   409 { error, code: TEXT_CHANGED, documents } when the shown text is no
@@ -62,6 +63,7 @@ function documentResponse(text) {
     id: text.id,
     version: text.version,
     publishedAt: text.publishedAt,
+    bundledRevision: text.bundledRevision,
     bundledSha256: text.bundledSha256,
     changeReason: text.changeReason,
     previousAcceptance: text.previousAcceptance

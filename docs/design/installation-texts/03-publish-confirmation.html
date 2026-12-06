@@ -29,10 +29,12 @@ a{color:#1d4ed8}a:hover{color:#1e3a8a}
 <p style="margin: 0; color: #5c636a">Español · reemplaza a la versión 3, publicada el 16 de diciembre de 2026.</p>
 <div style="background: #fff3cd; border: 1px solid #ffe69c; color: #664d03; border-radius: 6px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
 <div style="font-weight: 700">Qué ocurre al publicar</div>
-<div>58 cuentas activas deberán aceptar la versión nueva en su próximo inicio de sesión. Hasta entonces no podrán entrar a la aplicación.</div>
+<div data-if="asks">58 cuentas activas deberán aceptar la versión nueva en su próximo inicio de sesión. Hasta entonces no podrán entrar a la aplicación.</div>
+<div data-if="minor" style="display: none">No se pedirá a los usuarios que acepten esta versión: queda como un cambio menor de la que aceptaron.</div>
 <div>La versión 3 deja de mostrarse y queda en el historial.</div>
 <div>La publicación queda en el registro de auditoría con tu cuenta, sin el contenido del texto.</div>
 </div>
+<div style="display: flex; gap: 10px; align-items: flex-start; min-height: 44px"><input id="pedir" type="checkbox" checked style="width: 22px; height: 22px; margin-top: 2px"><label for="pedir">Pedir a los usuarios que acepten esta versión<br><span style="color: #5c636a; font-size: 14px">Desmárcalo para un cambio menor, como una errata: nadie tendrá que aceptarlo de nuevo.</span></label></div>
 <div style="display: flex; flex-direction: column; gap: 6px">
 <div style="font-weight: 700">Cambios respecto a la versión 3</div>
 <div style="color: #5c636a">2 secciones modificadas (Conservación, Sus derechos) · 3.412 caracteres (antes 3.180).</div>
@@ -53,5 +55,15 @@ a{color:#1d4ed8}a:hover{color:#1e3a8a}
 </div>
 </main>
 </div>
+<script>
+// Mockup only: nothing is saved or sent.
+var box = document.getElementById('pedir');
+function update() {
+  document.querySelector('[data-if="asks"]').style.display = box.checked ? '' : 'none';
+  document.querySelector('[data-if="minor"]').style.display = box.checked ? 'none' : '';
+}
+box.addEventListener('change', update);
+update();
+</script>
 </body>
 </html>

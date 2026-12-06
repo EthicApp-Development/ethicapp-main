@@ -13,6 +13,7 @@ import { acceptedByLabel, formatPublicationDate, publisherLabel } from './instal
 function VersionHistoryTable({
   versions,
   figures = null,
+  showAcceptanceMarks = false,
   bundledAvailable,
   onView,
   onUseAsDraft,
@@ -45,6 +46,11 @@ function VersionHistoryTable({
                   <Badge bg="success-subtle" text="success-emphasis" pill>
                     {t('pages.installationTexts.history.current')}
                   </Badge>
+                ) : null}
+                {showAcceptanceMarks && version.requiresAcceptance === false ? (
+                  <div className="small text-body-secondary" data-testid={`installation-text-minor-${version.version}`}>
+                    {t('pages.installationTexts.history.minorChange')}
+                  </div>
                 ) : null}
               </td>
               <td>{formatPublicationDate(version.publishedAt, locale, { withTime: true })}</td>
@@ -104,16 +110,19 @@ VersionHistoryTable.propTypes = {
     content: PropTypes.string,
     changeReason: PropTypes.string,
     publishedAt: PropTypes.string,
-    publishedBy: PropTypes.shape({ id: PropTypes.number, name: PropTypes.string })
+    publishedBy: PropTypes.shape({ id: PropTypes.number, name: PropTypes.string }),
+    requiresAcceptance: PropTypes.bool
   })).isRequired,
+  // Whether the document is asked for at sign-in, which marks minor changes.
+  showAcceptanceMarks: PropTypes.bool,
   figures: PropTypes.shape({
     askedAtSignIn: PropTypes.bool,
     accountsAsked: PropTypes.number,
+    upToDate: PropTypes.number,
     versions: PropTypes.arrayOf(PropTypes.shape({
       versionId: PropTypes.number,
       effective: PropTypes.bool,
-      acceptedBy: PropTypes.number,
-      acceptedByAccountsAsked: PropTypes.number
+      acceptedBy: PropTypes.number
     })),
     bundledWithoutVersion: PropTypes.shape({ acceptedBy: PropTypes.number })
   }),

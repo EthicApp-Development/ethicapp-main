@@ -1,0 +1,42 @@
+{
+  "privacy": {
+    "es_CL": {
+      "revision": 1,
+      "sha256": "ed0677cb7577e76f48f27b519805bc622b81e04d3c4afe1c4fbb1bde19a5bffb"
+    },
+    "en_US": {
+      "revision": 1,
+      "sha256": "d219e55301290df16b4add7cd81d03c95556c6be9a8a4cd4374679dcbbed772d"
+    }
+  },
+  "terms": {
+    "es_CL": {
+      "revision": 1,
+      "sha256": "04917063a6350d2fc6f6b19bcaf8fff4110d917e8524674b7e2b4a72358d8b52"
+    },
+    "en_US": {
+      "revision": 1,
+      "sha256": "4a2d94d35c359cb1f992e67e6d9b50fda054ac4ec6748da35b9611bfc0834d38"
+    }
+  },
+  "cookie-notice": {
+    "es_CL": {
+      "revision": 1,
+      "sha256": "510fe8e16e3be9c3fdccaf9565627cfbe6a02557a2e0166549946902207e2d6d"
+    },
+    "en_US": {
+      "revision": 1,
+      "sha256": "b7e8446bbca1d1a44ca0514d5d58230338c52c8ce2a8969451b9c7095c714d98"
+    }
+  },
+  "sign-up-notice": {
+    "es_CL": {
+      "revision": 1,
+      "sha256": "09ab8d4762fc2377105dd7f08fb63bd1d56136707462563cdc5014f48a864dae"
+    },
+    "en_US": {
+      "revision": 1,
+      "sha256": "fc7c0c233939409f4033344529b7d3f73f015c0bd548a6b1727349b7525240dc"
+    }
+  }
+}

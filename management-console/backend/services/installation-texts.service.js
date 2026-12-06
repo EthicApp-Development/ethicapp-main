@@ -45,7 +45,12 @@ export const INSTALLATION_TEXT_ERRORS = Object.freeze({
   invalidExpectedVersion: 'INVALID_EXPECTED_VERSION',
   versionConflict: 'VERSION_CONFLICT',
   unchangedContent: 'UNCHANGED_CONTENT',
-  alreadyBundled: 'ALREADY_BUNDLED'
+  alreadyBundled: 'ALREADY_BUNDLED',
+  // #1250: requiresAcceptance that is not a boolean, and a return to the
+  // bundled text while auth-backend cannot say which bundled revision it
+  // ships.
+  invalidRequiresAcceptance: 'INVALID_REQUIRES_ACCEPTANCE',
+  bundledRevisionUnavailable: 'BUNDLED_REVISION_UNAVAILABLE'
 });
 
 // Reason code of an attempt that failed unexpectedly and was rolled back.
@@ -92,11 +97,23 @@ function parseExpectedVersion(value) {
   return value;
 }
 
-// The fields of a publication: { content, changeReason, expectedVersion }.
-// The content is kept as written. The reason is trimmed, and stored as NULL
-// when empty: the database refuses a blank one.
+// Whether a publication or a return asks every account to accept it again
+// (#1250): true unless the administrator marked it as a minor change.
+function parseRequiresAcceptance(value) {
+  if (value === undefined) {
+    return true;
+  }
+  if (typeof value !== 'boolean') {
+    throw invalid(INSTALLATION_TEXT_ERRORS.invalidRequiresAcceptance);
+  }
+  return value;
+}
+
+// The fields of a publication: { content, changeReason, expectedVersion,
+// requiresAcceptance }. The content is kept as written. The reason is
+// trimmed, and stored as NULL when empty: the database refuses a blank one.
 export function parsePublishInput(body = {}) {
-  const { content, changeReason = null, expectedVersion } = body || {};
+  const { content, changeReason = null, expectedVersion, requiresAcceptance } = body || {};
 
   if (typeof content !== 'string') {
     throw invalid(INSTALLATION_TEXT_ERRORS.invalidContent);
@@ -119,13 +136,18 @@ export function parsePublishInput(body = {}) {
   return {
     content,
     changeReason: reason || null,
-    expectedVersion: parseExpectedVersion(expectedVersion)
+    expectedVersion: parseExpectedVersion(expectedVersion),
+    requiresAcceptance: parseRequiresAcceptance(requiresAcceptance)
   };
 }
 
-// The fields of a return to the bundled text: { expectedVersion }.
+// The fields of a return to the bundled text: { expectedVersion,
+// requiresAcceptance }.
 export function parseResetInput(body = {}) {
-  return { expectedVersion: parseExpectedVersion((body || {}).expectedVersion) };
+  return {
+    expectedVersion: parseExpectedVersion((body || {}).expectedVersion),
+    requiresAcceptance: parseRequiresAcceptance((body || {}).requiresAcceptance)
+  };
 }
 
 // Whether an INSERT failed because the next version was taken or the
@@ -156,6 +178,7 @@ function toVersion(row) {
     kind: row.content === null ? 'bundled' : 'text',
     content: row.content,
     changeReason: row.change_reason,
+    requiresAcceptance: row.requires_acceptance !== false,
     publishedAt: row.published_at,
     publishedBy: publisherOf(row)
   };
@@ -188,6 +211,7 @@ export const DOCUMENT_HISTORY_SQL = `
     v.version,
     v.content,
     v.change_reason,
+    v.requires_acceptance,
     v.published_at,
     ${PUBLISHER_COLUMNS}
   FROM institution_text_versions v
@@ -210,8 +234,9 @@ const CURRENT_VERSION_SQL = `
 
 const INSERT_VERSION_SQL = `
   INSERT INTO institution_text_versions
-    (institution_id, document_key, locale, version, content, change_reason, published_by)
-  VALUES ($1, $2, $3, $4, $5, $6, $7)
+    (institution_id, document_key, locale, version, content, change_reason, published_by,
+     requires_acceptance, bundled_revision)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
   RETURNING id, version
 `;
 
@@ -280,7 +305,17 @@ export function createInstallationTextsStore({ pool = defaultPool, logger = cons
   // Inserts the next version of a document, content NULL for a return to the
   // bundled text, and records the attempt. Resolves to { version } and
   // rejects with an InstallationTextError for a refusal.
-  async function insertNextVersion({ action, adminUserId, documentKey, locale, expectedVersion, content, changeReason }) {
+  async function insertNextVersion({
+    action,
+    adminUserId,
+    documentKey,
+    locale,
+    expectedVersion,
+    content,
+    changeReason,
+    requiresAcceptance = true,
+    bundledRevision = null
+  }) {
     const nextVersion = expectedVersion + 1;
     const auditEvent = {
       adminUserId,
@@ -323,7 +358,9 @@ export function createInstallationTextsStore({ pool = defaultPool, logger = cons
             nextVersion,
             content,
             changeReason,
-            adminUserId
+            adminUserId,
+            requiresAcceptance,
+            content === null ? bundledRevision : null
           ]);
         } catch (error) {
           if (!isConcurrentChange(error)) {
@@ -351,9 +388,10 @@ export function createInstallationTextsStore({ pool = defaultPool, logger = cons
     return outcome;
   }
 
-  // Publishes `content` as the next version. Resolves to
+  // Publishes `content` as the next version, asking every account to
+  // accept it again unless requiresAcceptance is false (#1250). Resolves to
   // { version, document } with the document as getDocument returns it.
-  async function publishVersion({ adminUserId, documentKey, locale, content, changeReason, expectedVersion }) {
+  async function publishVersion({ adminUserId, documentKey, locale, content, changeReason, expectedVersion, requiresAcceptance = true }) {
     const { version } = await insertNextVersion({
       action: ADMIN_AUDIT_ACTIONS.institutionTextPublish,
       adminUserId,
@@ -361,13 +399,15 @@ export function createInstallationTextsStore({ pool = defaultPool, logger = cons
       locale,
       expectedVersion,
       content,
-      changeReason
+      changeReason,
+      requiresAcceptance
     });
     return { version, document: await getDocument({ documentKey, locale }) };
   }
 
-  // Returns the document to the bundled text. Resolves like publishVersion.
-  async function resetToBundled({ adminUserId, documentKey, locale, expectedVersion }) {
+  // Returns the document to the bundled text, recording the bundled
+  // revision auth-backend ships (#1250, V50). Resolves like publishVersion.
+  async function resetToBundled({ adminUserId, documentKey, locale, expectedVersion, requiresAcceptance = true, bundledRevision }) {
     const { version } = await insertNextVersion({
       action: ADMIN_AUDIT_ACTIONS.institutionTextReset,
       adminUserId,
@@ -375,7 +415,9 @@ export function createInstallationTextsStore({ pool = defaultPool, logger = cons
       locale,
       expectedVersion,
       content: null,
-      changeReason: null
+      changeReason: null,
+      requiresAcceptance,
+      bundledRevision
     });
     return { version, document: await getDocument({ documentKey, locale }) };
   }

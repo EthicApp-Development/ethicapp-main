@@ -49,6 +49,8 @@ function InstallationTextEditor({ documentKey, locale }) {
   // How many accounts the publication asks to accept it (#1250); null while
   // unknown, and the confirmation then says every account must.
   const [accountsAsked, setAccountsAsked] = useState(null);
+  // Unticked, the version is a minor change and asks nobody (#1250).
+  const [requiresAcceptance, setRequiresAcceptance] = useState(true);
 
   const handedDraft = typeof location.state?.draft === 'string' ? location.state.draft : null;
 
@@ -193,7 +195,15 @@ function InstallationTextEditor({ documentKey, locale }) {
         }),
         confirmLabel: t('pages.installationTexts.publish.confirm', { version: nextVersion }),
         action: (stepUp) => publishInstallationText(
-          { documentKey, locale, content: draft, changeReason: changeReason.trim(), expectedVersion },
+          {
+            documentKey,
+            locale,
+            content: draft,
+            changeReason: changeReason.trim(),
+            expectedVersion,
+            // Only the documents asked for at sign-in offer the choice.
+            requiresAcceptance: isAskedAtSignIn(documentKey) ? requiresAcceptance : true
+          },
           stepUp
         )
       });
@@ -270,6 +280,8 @@ function InstallationTextEditor({ documentKey, locale }) {
           previousText={current ? current.content : (bundledReady ? bundled.text : null)}
           changeReason={changeReason}
           accountsAsked={accountsAsked}
+          requiresAcceptance={requiresAcceptance}
+          onChangeRequiresAcceptance={setRequiresAcceptance}
           busy={busy}
           onChangeReason={setChangeReason}
           onBack={() => setStep(EDIT)}

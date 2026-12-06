@@ -24,6 +24,7 @@ function response(overrides = {}) {
     id: null,
     version: null,
     publishedAt: null,
+    bundledRevision: 1,
     bundledSha256: HASH,
     ...overrides
   };
@@ -57,6 +58,7 @@ describe('resolveEffectiveText', () => {
       id: 17,
       version: 3,
       publishedAt: '2026-12-05T10:30:00.000Z',
+      bundledRevision: null,
       bundledSha256: null
     });
     assert.deepEqual(bundledCalls, []);
@@ -72,6 +74,7 @@ describe('resolveEffectiveText', () => {
       id: null,
       version: null,
       publishedAt: null,
+      bundledRevision: 1,
       bundledSha256: HASH
     });
     assert.deepEqual(bundledCalls, [['privacy', 'es_CL']]);
@@ -87,6 +90,7 @@ describe('resolveEffectiveText', () => {
       id: 18,
       version: 4,
       publishedAt: '2026-12-06T08:00:00.000Z',
+      bundledRevision: 1,
       bundledSha256: HASH
     });
   });
@@ -116,6 +120,7 @@ describe('resolveEffectiveText', () => {
         id: null,
         version: null,
         publishedAt: null,
+        bundledRevision: null,
         bundledSha256: null
       });
       assert.deepEqual(bundledCalls, [['privacy', 'es_CL']]);
@@ -137,5 +142,8 @@ describe('resolveEffectiveText', () => {
     const { text } = await resolve(async () => response({ bundledSha256: 'not-a-hash' }));
     assert.equal(text.status, 'bundled');
     assert.equal(text.bundledSha256, null);
+    assert.equal(text.bundledRevision, null);
+    const withoutRevision = await resolve(async () => response({ bundledRevision: null }));
+    assert.equal(withoutRevision.text.bundledSha256, null);
   });
 });

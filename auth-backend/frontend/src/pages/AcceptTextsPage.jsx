@@ -102,6 +102,7 @@ function AcceptTextsPage() {
         locale: document.locale,
         version_id: document.id,
         source: document.source,
+        bundled_revision: document.source === 'bundled' ? document.bundledRevision : null,
         bundled_sha256: document.source === 'bundled' ? document.bundledSha256 : null
       }));
     } catch (failure) {

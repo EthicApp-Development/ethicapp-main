@@ -29,16 +29,16 @@ const SHA256_HEX = /^[0-9a-f]{64}$/;
  * GET /api/auth/texts/:documentKey/:locale or from the acceptance step: the
  * document and locale, the institution_text_versions id that decided the
  * text (null when no row exists), whether the installation's text or the
- * bundled one was shown, and for the bundled text the SHA-256 of the file
- * that auth-backend reported with it. A client whose request for the text
+ * bundled one was shown, and for the bundled text the revision and SHA-256
+ * of the file that auth-backend reported with it. A client whose request for the text
  * failed showed the bundled file without knowing the version, and sends
  * nothing: it never gets here.
  *
  * @param {unknown} value `{ document_key, locale, version_id, source,
- *   bundled_sha256 }`.
+ *   bundled_revision, bundled_sha256 }`.
  * @returns {{ documentKey: string, locale: string, versionId: number | null,
- *   source: 'installation' | 'bundled', bundledSha256: string | null } | null}
- *   null when malformed.
+ *   source: 'installation' | 'bundled', bundledRevision: number | null,
+ *   bundledSha256: string | null } | null} null when malformed.
  */
 export function readShownText(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -50,6 +50,7 @@ export function readShownText(value) {
   const versionId = value.version_id;
   const source = value.source;
   const bundledSha256 = value.bundled_sha256 ?? null;
+  const bundledRevision = value.bundled_revision ?? null;
 
   if (!isTextDocumentKey(documentKey) || !isTextLocale(locale) || !TEXT_SOURCES.has(source)) {
     return null;
@@ -60,15 +61,18 @@ export function readShownText(value) {
   }
 
   // The installation's text always has a row; the bundled text is named by
-  // the hash of its file.
-  if (source === 'installation' && (versionId === null || bundledSha256 !== null)) {
+  // the revision and hash of its file.
+  if (source === 'installation' && (versionId === null || bundledSha256 !== null || bundledRevision !== null)) {
     return null;
   }
-  if (source === 'bundled' && !(typeof bundledSha256 === 'string' && SHA256_HEX.test(bundledSha256))) {
+  if (source === 'bundled' && !(
+    typeof bundledSha256 === 'string' && SHA256_HEX.test(bundledSha256)
+    && Number.isSafeInteger(bundledRevision) && bundledRevision >= 1
+  )) {
     return null;
   }
 
-  return { documentKey, locale, versionId, source, bundledSha256 };
+  return { documentKey, locale, versionId, source, bundledRevision, bundledSha256 };
 }
 
 /**
@@ -102,33 +106,22 @@ export function readSignUpTexts(value, locale) {
 
 /**
  * Whether the shown text is the effective one: the same deciding row (or
- * none), the same source and, for the bundled text, the same file. A text
- * published, a return to the bundled text, or a release that changed the
- * bundled file after the page loaded makes it differ.
+ * none), the same source and, for the bundled text, the same file (revision
+ * and hash). A text published, a return to the bundled text, or a release
+ * that changed the bundled file after the page loaded makes it differ, and
+ * the acceptance is refused rather than recorded for a text nobody saw.
+ * Who must accept again is decided elsewhere (V50, text_acceptance_is_current).
  *
- * @param {{ versionId: number | null, source: string, bundledSha256: string | null }} shown
- * @param {{ id: number | null, source: string, bundledSha256: string | null }} effective
- *   As services/text-acceptance.js findCurrentText returns it.
+ * @param {{ versionId: number | null, source: string, bundledRevision: number | null,
+ *   bundledSha256: string | null }} shown
+ * @param {{ id: number | null, source: string, bundledRevision: number | null,
+ *   bundledSha256: string | null }} effective As services/text-acceptance.js
+ *   findCurrentText returns it.
  */
 export function isEffectiveText(shown, effective) {
   return shown.versionId === effective.id
     && shown.source === effective.source
-    && (effective.source !== 'bundled' || shown.bundledSha256 === effective.bundledSha256);
-}
-
-/**
- * Whether an acceptance is of the effective text of its document: the same
- * institution_text_versions row (or none when no row exists) and, while the
- * bundled text applies, the same bundled file. Any change of the effective
- * text asks again: a publication, a return to the bundled text, and a
- * release that changes the bundled file (maintainer's decision, epic #1245).
- * The hash is of the file before the institution's values are filled in, so
- * a change of the institution's name or contact asks nothing.
- *
- * @param {{ textVersionId: number | null, bundledSha256: string | null }} acceptance
- * @param {{ id: number | null, source: string, bundledSha256: string | null }} effective
- */
-export function acceptsEffectiveVersion(acceptance, effective) {
-  return acceptance.textVersionId === effective.id
-    && (effective.source !== 'bundled' || acceptance.bundledSha256 === effective.bundledSha256);
+    && (effective.source !== 'bundled' || (
+      shown.bundledSha256 === effective.bundledSha256 && shown.bundledRevision === effective.bundledRevision
+    ));
 }
