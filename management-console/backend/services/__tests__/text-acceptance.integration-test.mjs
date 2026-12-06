@@ -210,7 +210,7 @@ test('#1250: the user page lists the latest acceptance of each document with its
       acceptedAt: '2026-12-10T08:14:00.000Z',
       context: 'sign_in'
     });
-    assert.deepEqual(privacy.effective, { versionId: v3.id, version: v3.version, bundled: false });
+    assert.deepEqual(privacy.effective, { versionId: v3.id, version: v3.version, bundled: false, bundledSha256: null });
     assert.equal(privacy.status, 'pending');
 
     const terms = result.acceptances.find((item) => item.documentKey === 'terms');
