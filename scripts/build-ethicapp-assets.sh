@@ -7,7 +7,7 @@ docker run --rm \
   -v "$PROJECT_DIR/ethicapp:/app" \
   -v ethicapp_frontend_asset_node_modules:/app/frontend/node_modules \
   -w /app/frontend \
-  node:24 \
+  node:26 \
   sh -lc '
   cd /app/frontend
   if [ ! -d node_modules/esbuild ]; then
