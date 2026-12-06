@@ -19,6 +19,16 @@ const DOCUMENT_TRANSLATION_KEYS = Object.freeze({
 
 const PREFIX = 'pages.installationTexts';
 
+// The documents auth-backend asks every account to accept again at its next
+// sign-in after a publication or a return to the bundled text (#1250,
+// auth-backend/services/text-acceptance-rules.js). The terms of use and the
+// cookie notice are not asked for again.
+export const DOCUMENTS_ASKED_AT_SIGN_IN = Object.freeze(['privacy', 'sign-up-notice']);
+
+export function isAskedAtSignIn(documentKey) {
+  return DOCUMENTS_ASKED_AT_SIGN_IN.includes(documentKey);
+}
+
 export function isKnownText(documentKey, locale) {
   return DOCUMENT_KEYS.includes(documentKey) && TEXT_LOCALES.includes(locale);
 }
@@ -214,23 +224,98 @@ export function describeChanges(summary, t, locale) {
 /**
  * The consequences the publish confirmation lists, as translated sentences.
  *
- * Epic #1245, sub-issue #1250 adds, as the first item, how many accounts
- * must accept the new version at their next sign-in. Until then this list
- * must not say that users will be asked to accept it.
+ * For a document asked for at sign-in, the first item says how many accounts
+ * must accept the new version at their next sign-in (#1250), or that every
+ * account must when the figure could not be read. Other documents (terms of
+ * use, cookie notice) say nothing about accepting.
  *
  * @param {object} params
  * @param {Function} params.t
  * @param {string} params.documentKey
  * @param {number | null} params.currentVersion The current installation text's version, if any.
+ * @param {number | null} [params.accountsAsked] The accounts that can sign in
+ *   with this locale (countAccountsAskedToAccept), or null when unknown.
+ * @param {string} [params.locale] The console's locale, for the number.
  */
-export function publishConsequences({ t, documentKey, currentVersion }) {
+export function publishConsequences({ t, documentKey, currentVersion, accountsAsked = null, locale = 'es_CL' }) {
   return [
+    ...(isAskedAtSignIn(documentKey) ? [accountsAskedSentence(t, accountsAsked, locale)] : []),
     currentVersion
       ? t(`${PREFIX}.publish.consequences.replacesVersion`, { version: currentVersion })
       : t(`${PREFIX}.publish.consequences.replacesBundled`),
     t(`${PREFIX}.publish.consequences.visible`, { where: t(documentLabelKey(documentKey, 'previewWhere')) }),
     t(`${PREFIX}.publish.consequences.audit`)
   ];
+}
+
+function formatCount(count, locale) {
+  return new Intl.NumberFormat(String(locale).replace('_', '-')).format(count);
+}
+
+// "58 cuentas activas deberán aceptar la versión nueva ...", by number.
+function accountsAskedSentence(t, accountsAsked, locale) {
+  if (!Number.isInteger(accountsAsked) || accountsAsked < 0) {
+    return t(`${PREFIX}.publish.consequences.mustAcceptUnknown`);
+  }
+  if (accountsAsked === 0) {
+    return t(`${PREFIX}.publish.consequences.mustAcceptNone`);
+  }
+  return t(`${PREFIX}.publish.consequences.${accountsAsked === 1 ? 'mustAcceptOne' : 'mustAccept'}`, {
+    count: formatCount(accountsAsked, locale)
+  });
+}
+
+/**
+ * The "Accepted by" cell of a history row (#1250, mockup 04): "41 de 58
+ * cuentas" for the version in force of a document asked for at sign-in,
+ * "12 cuentas" otherwise. For the bundled text's own row, the acceptances
+ * given before the installation published anything, or "Sin registro" when
+ * there are none. '—' while the figures are unknown.
+ *
+ * @param {object | null} figures What GET .../acceptances answered.
+ * @param {{ id: number } | null} version The history row; null for the
+ *   bundled text's own row.
+ * @param {Function} t
+ * @param {string} locale
+ */
+export function acceptedByLabel(figures, version, t, locale) {
+  if (!figures) {
+    return '—';
+  }
+
+  if (!version) {
+    const acceptedBy = figures.bundledWithoutVersion?.acceptedBy ?? 0;
+    return acceptedBy > 0 ? accountsLabel(t, acceptedBy, locale) : t(`${PREFIX}.history.noRecord`);
+  }
+
+  const row = (figures.versions || []).find((item) => item.versionId === version.id);
+  if (!row) {
+    return '—';
+  }
+
+  if (row.effective && Number.isInteger(figures.accountsAsked)) {
+    return t(`${PREFIX}.history.${figures.accountsAsked === 1 ? 'acceptedOfOne' : 'acceptedOf'}`, {
+      accepted: formatCount(row.acceptedByAccountsAsked, locale),
+      total: formatCount(figures.accountsAsked, locale)
+    });
+  }
+
+  return accountsLabel(t, row.acceptedBy, locale);
+}
+
+function accountsLabel(t, count, locale) {
+  return t(`${PREFIX}.history.${count === 1 ? 'accountsOne' : 'accounts'}`, { count: formatCount(count, locale) });
+}
+
+// The return to the bundled text, as the history describes it: for a
+// document asked for at sign-in, every account accepts the bundled text at
+// its next sign-in (maintainer's decision of 5 December 2026).
+export function resetTextKeys(documentKey) {
+  const asked = isAskedAtSignIn(documentKey);
+  return {
+    description: `${PREFIX}.reset.${asked ? 'description' : 'descriptionNotAsked'}`,
+    bundledShown: `${PREFIX}.reset.consequences.${asked ? 'bundledShown' : 'bundledShownNotAsked'}`
+  };
 }
 
 const ERROR_KEYS = Object.freeze({

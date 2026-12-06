@@ -26,6 +26,7 @@ function PublishReviewView({
   current,
   previousText,
   changeReason,
+  accountsAsked = null,
   busy,
   onChangeReason,
   onBack,
@@ -56,10 +57,14 @@ function PublishReviewView({
           <Alert.Heading as="h3" className="h6 fw-semibold">
             {t('pages.installationTexts.publish.consequencesTitle')}
           </Alert.Heading>
-          {/* Epic #1245, sub-issue #1250 adds the number of accounts that must
-              accept the new version through publishConsequences. */}
           <ul className="mb-0 ps-3">
-            {publishConsequences({ t, documentKey, currentVersion: current?.version ?? null }).map((sentence) => (
+            {publishConsequences({
+              t,
+              documentKey,
+              currentVersion: current?.version ?? null,
+              accountsAsked,
+              locale
+            }).map((sentence) => (
               <li key={sentence}>{sentence}</li>
             ))}
           </ul>
@@ -118,6 +123,9 @@ PublishReviewView.propTypes = {
   // The text users see now, to summarize the change; null when unknown.
   previousText: PropTypes.string,
   changeReason: PropTypes.string.isRequired,
+  // The accounts a publication asks to accept it (#1250), or null when
+  // unknown or not asked.
+  accountsAsked: PropTypes.number,
   busy: PropTypes.bool.isRequired,
   onChangeReason: PropTypes.func.isRequired,
   onBack: PropTypes.func.isRequired,

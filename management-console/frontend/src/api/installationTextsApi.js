@@ -36,6 +36,14 @@ export function fetchInstallationText(documentKey, locale) {
   return getJson(documentPath(documentKey, locale));
 }
 
+// How many accounts accepted each version, and how many a publication asks
+// to accept at their next sign-in (#1250): { askedAtSignIn, accountsAsked,
+// versions: [{ versionId, version, bundled, effective, acceptedBy,
+// acceptedByAccountsAsked }], bundledWithoutVersion }.
+export function fetchInstallationTextAcceptances(documentKey, locale) {
+  return getJson(`${documentPath(documentKey, locale)}/acceptances`);
+}
+
 // The writes need the administrator's step-up confirmation: `stepUp` is
 // { passkey_assertion } or { admin_password, recaptcha_token } (see
 // components/common/sensitiveActionConfirmation.js). Both resolve to

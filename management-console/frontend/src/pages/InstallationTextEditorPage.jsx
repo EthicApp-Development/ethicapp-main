@@ -3,7 +3,11 @@ import { Alert, Badge, Button, Spinner } from 'react-bootstrap';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { useI18n } from '../app/providers.jsx';
-import { fetchInstallationText, publishInstallationText } from '../api/installationTextsApi.js';
+import {
+  fetchInstallationText,
+  fetchInstallationTextAcceptances,
+  publishInstallationText
+} from '../api/installationTextsApi.js';
 import SensitiveActionConfirmModal from '../components/common/SensitiveActionConfirmModal.jsx';
 import { useSensitiveActionConfirmation } from '../components/common/useSensitiveActionConfirmation.js';
 import PublishReviewView from '../components/installation-texts/PublishReviewView.jsx';
@@ -15,6 +19,7 @@ import {
   editorState,
   historyPath,
   installationTextErrorKey,
+  isAskedAtSignIn,
   isKnownText,
   localeLabelKey
 } from '../components/installation-texts/installationTexts.js';
@@ -41,6 +46,9 @@ function InstallationTextEditor({ documentKey, locale }) {
   const [changeReason, setChangeReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [errorKey, setErrorKey] = useState('');
+  // How many accounts the publication asks to accept it (#1250); null while
+  // unknown, and the confirmation then says every account must.
+  const [accountsAsked, setAccountsAsked] = useState(null);
 
   const handedDraft = typeof location.state?.draft === 'string' ? location.state.draft : null;
 
@@ -57,6 +65,23 @@ function InstallationTextEditor({ documentKey, locale }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!isAskedAtSignIn(documentKey)) {
+      return undefined;
+    }
+    let active = true;
+    fetchInstallationTextAcceptances(documentKey, locale)
+      .then((figures) => {
+        if (active) {
+          setAccountsAsked(Number.isInteger(figures?.accountsAsked) ? figures.accountsAsked : null);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [documentKey, locale]);
 
   const { document } = loadState;
   const current = currentInstallationText(document);
@@ -244,6 +269,7 @@ function InstallationTextEditor({ documentKey, locale }) {
           current={current}
           previousText={current ? current.content : (bundledReady ? bundled.text : null)}
           changeReason={changeReason}
+          accountsAsked={accountsAsked}
           busy={busy}
           onChangeReason={setChangeReason}
           onBack={() => setStep(EDIT)}

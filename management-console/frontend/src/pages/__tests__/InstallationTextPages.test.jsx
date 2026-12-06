@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '../../app/providers.jsx';
 import {
   fetchInstallationText,
+  fetchInstallationTextAcceptances,
   fetchInstallationTexts,
   fetchInstitutionTextValues,
   publishInstallationText,
@@ -20,6 +21,7 @@ import InstallationTextsPage from '../InstallationTextsPage.jsx';
 vi.mock('../../api/installationTextsApi.js', () => ({
   fetchInstallationTexts: vi.fn(),
   fetchInstallationText: vi.fn(),
+  fetchInstallationTextAcceptances: vi.fn(),
   fetchInstitutionTextValues: vi.fn(),
   publishInstallationText: vi.fn(),
   resetInstallationText: vi.fn()
@@ -148,6 +150,7 @@ beforeEach(() => {
   vi.mocked(fetchInstallationText).mockReset();
   vi.mocked(publishInstallationText).mockReset();
   vi.mocked(resetInstallationText).mockReset();
+  vi.mocked(fetchInstallationTextAcceptances).mockReset().mockRejectedValue(new Error('Request failed'));
   vi.mocked(fetchInstitutionTextValues).mockReset().mockResolvedValue({
     name: 'Universidad de Valladolid',
     privacyContact: 'dpo@example.org',
@@ -184,6 +187,7 @@ describe('InstallationTextsPage', () => {
     expect(byTestId('installation-text-row-privacy:es_CL').textContent).toContain('Installation · version 3');
     expect(byTestId('installation-text-row-privacy:es_CL').textContent).toContain('Ana Rojas');
     expect(byTestId('installation-text-row-privacy:en_US').textContent).toContain(texts.list.unchanged);
+    expect(byTestId('installation-text-acceptance-note').textContent).toBe(texts.list.acceptanceNote);
   });
 });
 
@@ -220,13 +224,21 @@ describe('InstallationTextEditorPage', () => {
   it('publishes after the review and the password confirmation', async () => {
     vi.mocked(fetchInstallationText).mockResolvedValue(documentWith([textVersion(3, '## Datos\n\nViejo.')]));
     vi.mocked(publishInstallationText).mockResolvedValue({ version: 4, document: documentWith([]) });
+    vi.mocked(fetchInstallationTextAcceptances).mockResolvedValue({
+      askedAtSignIn: true,
+      accountsAsked: 58,
+      versions: [],
+      bundledWithoutVersion: { acceptedBy: 0, acceptedByAccountsAsked: 0 }
+    });
 
     await renderAt('/texts/privacy/es_CL');
     await typeInto(textarea(), '## Datos\n\nNuevo.');
     await click(byTestId('installation-text-review'));
 
-    expect(byTestId('installation-text-consequences').textContent).toContain('Version 3 is no longer shown');
-    expect(byTestId('installation-text-consequences').textContent).not.toMatch(/accept/iu);
+    expect(fetchInstallationTextAcceptances).toHaveBeenCalledWith('privacy', 'es_CL');
+    const consequences = [...byTestId('installation-text-consequences').querySelectorAll('li')].map((item) => item.textContent);
+    expect(consequences[0]).toBe('58 active accounts must accept the new version at their next sign-in. Until then they cannot use the application.');
+    expect(consequences[1]).toContain('Version 3 is no longer shown');
     expect(byTestId('installation-text-changes').textContent).toContain('1 section changed (Datos)');
 
     await typeInto(container.querySelector('#installation-text-change-reason'), '  Contacto actualizado ');
@@ -314,13 +326,39 @@ describe('InstallationTextHistoryPage', () => {
       document: documentWith([textVersion(3, null), textVersion(2, 'Dos.'), textVersion(1, 'Uno.')])
     });
 
+    vi.mocked(fetchInstallationTextAcceptances)
+      .mockResolvedValueOnce({
+        askedAtSignIn: true,
+        accountsAsked: 58,
+        versions: [
+          { versionId: 20, version: 2, bundled: false, effective: true, acceptedBy: 41, acceptedByAccountsAsked: 41 },
+          { versionId: 10, version: 1, bundled: false, effective: false, acceptedBy: 12, acceptedByAccountsAsked: 10 }
+        ],
+        bundledWithoutVersion: { acceptedBy: 0, acceptedByAccountsAsked: 0 }
+      })
+      .mockResolvedValueOnce({
+        askedAtSignIn: true,
+        accountsAsked: 58,
+        versions: [
+          { versionId: 30, version: 3, bundled: true, effective: true, acceptedBy: 0, acceptedByAccountsAsked: 0 },
+          { versionId: 20, version: 2, bundled: false, effective: false, acceptedBy: 41, acceptedByAccountsAsked: 41 },
+          { versionId: 10, version: 1, bundled: false, effective: false, acceptedBy: 12, acceptedByAccountsAsked: 10 }
+        ],
+        bundledWithoutVersion: { acceptedBy: 0, acceptedByAccountsAsked: 0 }
+      });
+
     await renderAt('/texts/privacy/es_CL/history');
 
     expect(byTestId('installation-text-version-2').textContent).toContain('Corrección de contacto');
     expect(byTestId('installation-text-version-1').textContent).toContain('Account #99');
+    expect(byTestId('installation-text-accepted-by-2').textContent).toBe('41 of 58 accounts');
+    expect(byTestId('installation-text-accepted-by-1').textContent).toBe('12 accounts');
+    expect(byTestId('installation-text-accepted-by-bundled').textContent).toBe('No record');
+    expect(byTestId('installation-text-reset').textContent).toContain(texts.reset.description);
 
     await click(buttonByText(texts.reset.action));
     expect(document.querySelector('.modal').textContent).toContain(texts.reset.consequences.historyKept);
+    expect(document.querySelector('.modal').textContent).toContain(texts.reset.consequences.bundledShown);
     await confirmWithPassword();
 
     expect(resetInstallationText).toHaveBeenCalledWith(
@@ -329,6 +367,7 @@ describe('InstallationTextHistoryPage', () => {
     );
     expect(byTestId('installation-text-notice').textContent).toContain('version 3 of the history');
     expect(byTestId('installation-text-version-3').textContent).toContain(texts.history.returnedToBundled);
+    expect(byTestId('installation-text-accepted-by-3').textContent).toBe('0 of 58 accounts');
     expect(byTestId('installation-text-reset')).toBeNull();
   });
 

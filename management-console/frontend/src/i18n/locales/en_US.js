@@ -721,7 +721,8 @@ export default {
         publishedOn: '{{date}} · {{author}}',
         unchanged: 'No changes',
         edit: 'Edit',
-        history: 'History'
+        history: 'History',
+        acceptanceNote: 'When a new version of the privacy policy or of the sign-up notice is published, or the bundled text is restored, every user must accept it at their next sign-in.'
       },
       preview: {
         newTabHint: 'opens in a new tab'
@@ -756,6 +757,10 @@ export default {
         replacesBundled: 'replaces the text bundled with EthicApp.',
         consequencesTitle: 'What publishing does',
         consequences: {
+          mustAccept: '{{count}} active accounts must accept the new version at their next sign-in. Until then they cannot use the application.',
+          mustAcceptOne: '{{count}} active account must accept the new version at its next sign-in. Until then it cannot use the application.',
+          mustAcceptNone: 'There are no active accounts in this language today. Every account must accept the new version at its next sign-in.',
+          mustAcceptUnknown: 'Every active account must accept the new version at its next sign-in. Until then it cannot use the application.',
           replacesVersion: 'Version {{version}} is no longer shown and stays in the history.',
           replacesBundled: 'The text bundled with EthicApp is no longer shown. You can return to it from the history.',
           visible: 'Users will see the new version in {{where}} the next time they load the page.',
@@ -791,8 +796,14 @@ export default {
           published: 'Published',
           author: 'By',
           reason: 'Reason',
+          acceptedBy: 'Accepted by',
           actions: 'Actions'
         },
+        acceptedOf: '{{accepted}} of {{total}} accounts',
+        acceptedOfOne: '{{accepted}} of {{total}} account',
+        accounts: '{{count}} accounts',
+        accountsOne: '{{count}} account',
+        noRecord: 'No record',
         versionLabel: 'Version {{version}}',
         current: 'Current',
         returnedToBundled: 'Returned to the bundled text',
@@ -814,12 +825,14 @@ export default {
       },
       reset: {
         title: 'Return to the text bundled with EthicApp',
-        description: 'The installation text is no longer shown. Earlier versions stay in this history.',
+        description: 'The installation text is no longer shown. Users must accept the bundled text at their next sign-in. Earlier versions stay in this history.',
+        descriptionNotAsked: 'The installation text is no longer shown. Earlier versions stay in this history.',
         action: 'Return to the bundled text',
         stepUpTitle: 'Return to the bundled text',
         stepUpDescription: '{{document}} · {{locale}}. Confirm it is you to return to the text bundled with EthicApp.',
         consequences: {
-          bundledShown: 'The installation text is no longer shown: users will see the text bundled with EthicApp the next time they load the page.',
+          bundledShown: 'The installation text is no longer shown: users will see the text bundled with EthicApp the next time they load the page, and every account must accept it at its next sign-in.',
+          bundledShownNotAsked: 'The installation text is no longer shown: users will see the text bundled with EthicApp the next time they load the page.',
           historyKept: 'Earlier versions stay in the history, and you can use any of them as a draft.',
           audit: 'The change is recorded in the audit log with your account.'
         },

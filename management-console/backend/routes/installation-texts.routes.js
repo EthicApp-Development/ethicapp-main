@@ -15,6 +15,7 @@ import installationTextsStore, {
   parseTextTarget
 } from '../services/installation-texts.service.js';
 import { createSensitiveActionVerifier } from '../services/sensitive-action.service.js';
+import { getVersionAcceptanceFigures } from '../services/text-acceptance.service.js';
 
 // Installation texts (epic #1245, #1249): list the documents, read one with
 // its history, publish a version and return to the bundled text. Only the
@@ -40,7 +41,8 @@ export function createInstallationTextsRouter({
   requireManagementRoleMiddleware = requireManagementRole,
   store = installationTextsStore,
   verifySensitiveAction = createSensitiveActionVerifier(),
-  recordAuditEvent = (event) => recordAdminAuditEventBestEffort(pool, event)
+  recordAuditEvent = (event) => recordAdminAuditEventBestEffort(pool, event),
+  acceptanceFigures = (target) => getVersionAcceptanceFigures(pool, target)
 } = {}) {
   const router = express.Router();
 
@@ -63,6 +65,26 @@ export function createInstallationTextsRouter({
     try {
       const target = parseTextTarget(req.params.documentKey, req.params.locale);
       return res.status(200).json(await store.getDocument(target));
+    } catch (error) {
+      if (error instanceof InstallationTextError) {
+        return sendTextError(res, error);
+      }
+      return next(error);
+    }
+  });
+
+  // How many accounts accepted each version, and how many a publication or
+  // a return to the bundled text asks to accept at their next sign-in (epic
+  // #1245, #1250; services/text-acceptance.service.js):
+  // 200 { askedAtSignIn, accountsAsked, versions: [{ versionId, version,
+  // bundled, effective, acceptedBy, acceptedByAccountsAsked }],
+  // bundledWithoutVersion: { acceptedBy, acceptedByAccountsAsked } }.
+  // accountsAsked is null for a document that is not asked for again (terms
+  // of use, cookie notice). 404 UNKNOWN_DOCUMENT.
+  router.get(`${DOCUMENT_PATH}/acceptances`, async (req, res, next) => {
+    try {
+      const target = parseTextTarget(req.params.documentKey, req.params.locale);
+      return res.status(200).json(await acceptanceFigures(target));
     } catch (error) {
       if (error instanceof InstallationTextError) {
         return sendTextError(res, error);

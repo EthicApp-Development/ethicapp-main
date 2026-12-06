@@ -99,8 +99,24 @@ function createFakeVerifier({ passkeys = [], failListing = false } = {}) {
   return { calls, verifySensitiveAction };
 }
 
-function createTestApp({ session = { uid: 7, role: 'S' }, passkeys = [], failListing = false, writeError = null } = {}) {
+// The acceptance figures of #1250, as services/text-acceptance.service.js
+// returns them.
+const FIGURES = Object.freeze({
+  askedAtSignIn: true,
+  accountsAsked: 58,
+  versions: [{ versionId: 30, version: 3, bundled: false, effective: true, acceptedBy: 41, acceptedByAccountsAsked: 41 }],
+  bundledWithoutVersion: { acceptedBy: 0, acceptedByAccountsAsked: 0 }
+});
+
+function createTestApp({
+  session = { uid: 7, role: 'S' },
+  passkeys = [],
+  failListing = false,
+  writeError = null,
+  figuresError = null
+} = {}) {
   const fake = createFakeStore({ writeError });
+  fake.calls.acceptanceFigures = [];
   const verifier = createFakeVerifier({ passkeys, failListing });
   const audits = [];
   const app = express();
@@ -117,6 +133,13 @@ function createTestApp({ session = { uid: 7, role: 'S' }, passkeys = [], failLis
     recordAuditEvent: async (event) => {
       audits.push(event);
       return { id: audits.length };
+    },
+    acceptanceFigures: async (target) => {
+      fake.calls.acceptanceFigures.push(target);
+      if (figuresError) {
+        throw figuresError;
+      }
+      return FIGURES;
     }
   }));
   app.use((err, req, res, next) => {
@@ -151,11 +174,47 @@ const PUBLISH_BODY = Object.freeze({
 const ENDPOINTS = [
   ['GET', '', undefined],
   ['GET', '/privacy/es_CL', undefined],
+  ['GET', '/privacy/es_CL/acceptances', undefined],
   ['POST', '/privacy/es_CL/versions', PUBLISH_BODY],
   ['POST', '/privacy/es_CL/reset', { expectedVersion: 3, ...PASSWORD_CONFIRMATION }]
 ];
 
 describe('management-console installation texts routes', () => {
+  describe('acceptance figures (#1250)', () => {
+    it('answers the figures of a document and locale', async () => {
+      const { app, calls } = createTestApp();
+
+      await withServer(app, async (baseUrl) => {
+        const response = await fetch(`${baseUrl}${BASE}/sign-up-notice/en_US/acceptances`);
+        assert.equal(response.status, 200);
+        assert.deepEqual(await response.json(), FIGURES);
+      });
+
+      assert.deepEqual(calls.acceptanceFigures, [{ documentKey: 'sign-up-notice', locale: 'en_US' }]);
+    });
+
+    it('refuses an unknown document without reading figures', async () => {
+      const { app, calls } = createTestApp();
+
+      await withServer(app, async (baseUrl) => {
+        const response = await fetch(`${baseUrl}${BASE}/cookies/es_CL/acceptances`);
+        assert.equal(response.status, 404);
+        assert.equal((await response.json()).error, 'UNKNOWN_DOCUMENT');
+      });
+
+      assert.equal(calls.acceptanceFigures.length, 0);
+    });
+
+    it('answers 500 when the figures cannot be read', async () => {
+      const { app } = createTestApp({ figuresError: new Error('connection lost') });
+
+      await withServer(app, async (baseUrl) => {
+        const response = await fetch(`${baseUrl}${BASE}/privacy/es_CL/acceptances`);
+        assert.equal(response.status, 500);
+      });
+    });
+  });
+
   describe('authorization', () => {
     for (const role of ['P', 'A', '']) {
       it(`rejects role "${role}" on every endpoint without touching data`, async () => {
@@ -168,7 +227,7 @@ describe('management-console installation texts routes', () => {
           }
         });
 
-        assert.equal(calls.listDocuments + calls.getDocument.length, 0);
+        assert.equal(calls.listDocuments + calls.getDocument.length + calls.acceptanceFigures.length, 0);
         assert.equal(calls.publishVersion.length + calls.resetToBundled.length, 0);
         assert.equal(stepUpCalls.password.length, 0);
         assert.equal(audits.length, 0);

@@ -721,7 +721,8 @@ export default {
         publishedOn: '{{date}} · {{author}}',
         unchanged: 'Sin cambios',
         edit: 'Editar',
-        history: 'Historial'
+        history: 'Historial',
+        acceptanceNote: 'Al publicar una versión nueva de la política de privacidad o del aviso de registro, o al volver al texto incluido, cada usuario deberá aceptarla en su próximo inicio de sesión.'
       },
       preview: {
         newTabHint: 'se abre en una pestaña nueva'
@@ -756,6 +757,10 @@ export default {
         replacesBundled: 'reemplaza al texto incluido con EthicApp.',
         consequencesTitle: 'Qué ocurre al publicar',
         consequences: {
+          mustAccept: '{{count}} cuentas activas deberán aceptar la versión nueva en su próximo inicio de sesión. Hasta entonces no podrán entrar a la aplicación.',
+          mustAcceptOne: '{{count}} cuenta activa deberá aceptar la versión nueva en su próximo inicio de sesión. Hasta entonces no podrá entrar a la aplicación.',
+          mustAcceptNone: 'Hoy no hay cuentas activas en este idioma. Cada cuenta deberá aceptar la versión nueva en su próximo inicio de sesión.',
+          mustAcceptUnknown: 'Cada cuenta activa deberá aceptar la versión nueva en su próximo inicio de sesión. Hasta entonces no podrá entrar a la aplicación.',
           replacesVersion: 'La versión {{version}} deja de mostrarse y queda en el historial.',
           replacesBundled: 'El texto incluido con EthicApp deja de mostrarse. Puedes volver a él desde el historial.',
           visible: 'Los usuarios verán la versión nueva en {{where}} desde que carguen la página de nuevo.',
@@ -791,8 +796,14 @@ export default {
           published: 'Publicada',
           author: 'Por',
           reason: 'Motivo',
+          acceptedBy: 'Aceptada por',
           actions: 'Acciones'
         },
+        acceptedOf: '{{accepted}} de {{total}} cuentas',
+        acceptedOfOne: '{{accepted}} de {{total}} cuenta',
+        accounts: '{{count}} cuentas',
+        accountsOne: '{{count}} cuenta',
+        noRecord: 'Sin registro',
         versionLabel: 'Versión {{version}}',
         current: 'Vigente',
         returnedToBundled: 'Vuelta al texto incluido',
@@ -814,12 +825,14 @@ export default {
       },
       reset: {
         title: 'Volver al texto incluido con EthicApp',
-        description: 'Deja de mostrarse el texto propio. Las versiones anteriores se conservan en este historial.',
+        description: 'Deja de mostrarse el texto propio. Los usuarios deberán aceptar el texto incluido en su próximo inicio de sesión. Las versiones anteriores se conservan en este historial.',
+        descriptionNotAsked: 'Deja de mostrarse el texto propio. Las versiones anteriores se conservan en este historial.',
         action: 'Volver al texto incluido',
         stepUpTitle: 'Volver al texto incluido',
         stepUpDescription: '{{document}} · {{locale}}. Confirma que eres tú para volver al texto incluido con EthicApp.',
         consequences: {
-          bundledShown: 'Deja de mostrarse el texto propio: los usuarios verán el texto incluido con EthicApp desde que carguen la página de nuevo.',
+          bundledShown: 'Deja de mostrarse el texto propio: los usuarios verán el texto incluido con EthicApp desde que carguen la página de nuevo, y cada cuenta deberá aceptarlo en su próximo inicio de sesión.',
+          bundledShownNotAsked: 'Deja de mostrarse el texto propio: los usuarios verán el texto incluido con EthicApp desde que carguen la página de nuevo.',
           historyKept: 'Las versiones anteriores se conservan en el historial, y puedes usar cualquiera como borrador.',
           audit: 'El cambio queda en el registro de auditoría con tu cuenta.'
         },
