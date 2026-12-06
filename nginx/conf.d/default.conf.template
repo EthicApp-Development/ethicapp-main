@@ -70,6 +70,10 @@ server {
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    # A content policy in report-only mode: the browser applies nothing and
+    # writes each violation to its console. It becomes Content-Security-Policy
+    # once the pages produce no violations.
+    add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://www.youtube-nocookie.com; object-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
     error_page 500 502 503 504 /_errors/unavailable;
 
     # ---------------------------------------

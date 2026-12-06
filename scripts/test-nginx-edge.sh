@@ -92,7 +92,8 @@ check_headers() {
   curl --silent --output /dev/null --dump-header "$WORK/headers" "$@"
   local header missing=""
   for header in 'X-Request-Id: ' 'X-Content-Type-Options: nosniff' \
-    'X-Frame-Options: SAMEORIGIN' 'Referrer-Policy: strict-origin-when-cross-origin'; do
+    'X-Frame-Options: SAMEORIGIN' 'Referrer-Policy: strict-origin-when-cross-origin' \
+    "Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' "; do
     if [ "$(grep -ciF -- "$header" "$WORK/headers")" != 1 ]; then
       missing="$missing '$header'"
     fi
