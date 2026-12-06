@@ -35,6 +35,7 @@ import {
     UPDATE_UNLOCKED_DESIGN_SQL,
 } from "../helpers/design-update.js";
 import { ensureCasePdfRenderJob } from "../helpers/pdf-render-jobs-helper.js";
+import { phaseFieldsRefusal } from "../helpers/design-phase-fields.js";
 import { phaseDurationRefusal } from "../helpers/phase-duration.js";
 import externalServicesRegistry from "../services/external-services.service.js";
 import {
@@ -524,6 +525,11 @@ router.post("/designs", async (req, res) => {
             return res.status(durationRefusal.status).json(durationRefusal.body);
         }
 
+        const phaseFieldsCheck = phaseFieldsRefusal(design);
+        if (phaseFieldsCheck) {
+            return res.status(phaseFieldsCheck.status).json(phaseFieldsCheck.body);
+        }
+
         const parsedTagIds = parseTagIds(tagIdsSnake.length ? tagIdsSnake : tagIds);
         if (!areTagIdsValid(parsedTagIds)) {
             return res.status(400).json({ status: "err", message: "A design can have at most five semantic tags." });
@@ -653,6 +659,11 @@ router.patch("/designs/:id", async (req, res) => {
         const durationRefusal = phaseDurationRefusal(design);
         if (durationRefusal) {
             return res.status(durationRefusal.status).json(durationRefusal.body);
+        }
+
+        const phaseFieldsCheck = phaseFieldsRefusal(design);
+        if (phaseFieldsCheck) {
+            return res.status(phaseFieldsCheck.status).json(phaseFieldsCheck.body);
         }
 
         const parsedTagIds = parseTagIds(tagIdsSnake.length ? tagIdsSnake : tagIds);

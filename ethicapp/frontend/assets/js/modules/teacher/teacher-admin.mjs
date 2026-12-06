@@ -28,6 +28,7 @@ import { TeacherToastService } from "../../services/teacher-toast.service.js";
 import { TutorModesService } from "../../services/tutor-modes.service.js";
 import UserProfileService from "../../services/user-profile.service.js";
 import SocketService from '../../services/socket.service.js';
+import { guardTranslationInstant } from "../../helpers/translation-id-guard.js";
 import {
     SessionExpiryService,
     sessionExpiredNoticeComponent,
@@ -138,6 +139,15 @@ app.run(function($rootScope) {
         console.error('Failed to load route:', current.originalPath);
     });
 });
+
+// Only names are looked up as translation ids; see
+// helpers/translation-id-guard.js.
+app.config(["$provide", function($provide) {
+    $provide.decorator("$translate", ["$delegate", "$interpolate", function($delegate, $interpolate) {
+        $delegate.instant = guardTranslationInstant($delegate.instant, $interpolate.startSymbol());
+        return $delegate;
+    }]);
+}]);
 
 // Set up language
 app.config(function($translateProvider) {
