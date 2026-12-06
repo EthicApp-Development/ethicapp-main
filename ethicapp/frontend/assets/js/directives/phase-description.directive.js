@@ -1,6 +1,7 @@
 import phaseDescriptionTemplatesRegistry, {
     compactPhaseDescriptionTemplatesRegistry,
 } from "./templates/dashboard/phase-description-templates.registry.js";
+import { groupingAlgorithmLabelKey, phaseModeLabelKey } from "../helpers/phase-labels.js";
 
 let designTransformers = {
     semantic_differential: transformSemanticDifferentialPhase,
@@ -61,6 +62,9 @@ const phaseDescriptionDirective = function() {
                 }
     
                 ctrl.phaseMode = ctrl.phaseDetails.mode;
+                // The labels are translated; only known names are used as keys.
+                ctrl.phaseModeLabelKey = phaseModeLabelKey(ctrl.phaseDetails.mode);
+                ctrl.groupingAlgorithmLabelKey = groupingAlgorithmLabelKey(ctrl.phaseDetails.grouping_algorithm);
     
                 const designType = ctrl.designObject.type;
                 const transformer = designTransformers[designType];
