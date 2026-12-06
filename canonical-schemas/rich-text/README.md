@@ -141,7 +141,8 @@ Each renderer's test suite reads `fixtures.json` and checks every case: `parse(i
 
 Read the file relative to the test module, for example `new URL("../../../../canonical-schemas/rich-text/fixtures.json", import.meta.url)` from `ethicapp/backend/<dir>/__tests__/`.
 
-- **`ethicapp/frontend` and `ethicapp-student/frontend`** run their tests on the host only; their Docker builds run no tests.
+- **`ethicapp/frontend`** runs its tests on the host only; the `ethicapp` Docker build does not run them.
+- **`ethicapp-student/frontend`** tests also run in the `frontend-test` stage of `ethicapp-student/Dockerfile`, which copies `canonical-schemas/rich-text` to the same relative path as in the repository.
 - **`ethicapp/backend`** tests also run in the `backend-test` stage of `ethicapp/Dockerfile`, which copies only `ethicapp/backend` and `ethicapp/common`. The first backend or `ethicapp/common` test that reads the fixtures must add `COPY canonical-schemas/rich-text /canonical-schemas/rich-text` to that stage. The stage runs from `/app/backend`, so the relative path from the test file stays the same as in the repository.
 
 **How the fixtures were made.** The trees were generated with `markdown-it` 15 in its `zero` preset, with only the subset's rules enabled (`list`, `emphasis`, `newline`, `escape`, `entity`, and since version 2 `link` and `autolink`) and `html: false`. For version 2, `validateLink` accepts only the destinations above, and an extra inline rule before `link` keeps `[text]()` literal, since markdown-it does not validate an empty destination. Each case was then reviewed against the rules above, and its links checked against those markdown-it finds with its default validation. A renderer may use any CommonMark-compliant parser, as long as it passes every case.

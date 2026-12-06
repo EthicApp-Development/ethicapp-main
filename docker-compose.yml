@@ -157,8 +157,8 @@ services:
 
   ethicapp-student:
     build:
-      context: ./ethicapp-student
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ethicapp-student/Dockerfile
     env_file:
       - ./.env.shared
       - ./ethicapp-student/.env

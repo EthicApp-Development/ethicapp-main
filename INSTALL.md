@@ -604,7 +604,7 @@ Local `--no-push` builds use `docker buildx --load`, so they support one platfor
 
 ## Verification
 
-The `ethicapp` and `management-console` Dockerfiles run backend tests during image build. If those tests fail, the image is not published.
+The `ethicapp`, `auth-backend`, `management-console` and `ethicapp-student` Dockerfiles run tests during image build. If those tests fail, the image is not published.
 
 Before promoting images to production, run at least:
 

@@ -76,7 +76,7 @@ service_context() {
     ethicapp) echo "." ;;
     external-mock-service) echo "external-mock-service" ;;
     auth-backend) echo "auth-backend" ;;
-    ethicapp-student) echo "ethicapp-student" ;;
+    ethicapp-student) echo "." ;;
     management-console) echo "management-console" ;;
     nginx) echo "nginx" ;;
     db-migrations) echo "database" ;;

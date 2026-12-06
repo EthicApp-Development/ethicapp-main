@@ -25,5 +25,7 @@ npm run dev
 ## Producción
 
 ```bash
-docker build -t ethicapp-student ./ethicapp-student
+docker build -t ethicapp-student -f ethicapp-student/Dockerfile .
 ```
+
+El contexto de construcción es la raíz del repositorio. La construcción ejecuta `npm test` en `frontend` y en `backend`, y falla si alguna prueba falla.
