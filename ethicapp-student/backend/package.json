@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "main": "server.js",
+  "engines": {
+    "node": ">=26 <27"
+  },
   "scripts": {
     "dev": "nodemon server.js",
     "start": "node server.js",
