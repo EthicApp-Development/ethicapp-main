@@ -5,6 +5,7 @@ import RegisterPage from '../pages/RegisterPage';
 import ForgotPasswordPage from '../pages/ForgotPasswordPage';
 import ResetPasswordPage from '../pages/ResetPasswordPage';
 import LogoutPage from '../pages/LogoutPage';
+import AcceptTextsPage from '../pages/AcceptTextsPage';
 
 import NotFoundPage from '../pages/NotFoundPage';
 import PrivacyPolicyPage from '../pages/PrivacyPolicyPage';
@@ -26,6 +27,11 @@ const router = createBrowserRouter([
   {
     path: '/register',
     element: <RegisterPage />
+  },
+  {
+    // The acceptance step of a sign-in with a legal text to accept (#1250).
+    path: '/accept-texts',
+    element: <AcceptTextsPage />
   },
   {
     path: '/forgot',

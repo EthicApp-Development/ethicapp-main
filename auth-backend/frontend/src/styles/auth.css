@@ -218,3 +218,75 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+
+/* A page that shows a legal text to read (the acceptance step, #1250). */
+.auth-shell-wide {
+  max-width: 560px;
+}
+
+/* The sign-up notice of the installation, in its box above the
+   acceptance checkbox (epic #1245, mockup 06). */
+.sign-up-notice-box {
+  margin: 1.25rem 0 1rem;
+  padding: 0.875rem 1rem;
+  max-height: 220px;
+  overflow-y: auto;
+  background: var(--auth-bg);
+  border: 1px solid #dee2e6;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.sign-up-notice-box .legal-markdown-content > :last-child {
+  margin-bottom: 0;
+}
+
+/* The acceptance step of a sign-in (mockups 07 and 08). */
+.text-acceptance {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.text-acceptance-step,
+.text-acceptance-meta,
+.text-acceptance-help {
+  margin: 0;
+  color: var(--auth-muted);
+  font-size: 0.875rem;
+}
+
+.text-acceptance-intro {
+  margin: 0;
+  color: var(--auth-muted);
+}
+
+.text-acceptance-box {
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 1rem;
+  border: 1px solid #dee2e6;
+  border-radius: 0.5rem;
+  line-height: 1.5;
+}
+
+.text-acceptance-box .legal-markdown-content > :last-child {
+  margin-bottom: 0;
+}
+
+.text-acceptance-reason {
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+}
+
+.text-acceptance-check {
+  min-height: 2.75rem;
+}
+
+.text-acceptance-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}

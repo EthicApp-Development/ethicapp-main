@@ -17,6 +17,7 @@ import usersRoutes from './routes/users.routes.js';
 import userAccountRoutes from './routes/user-account.routes.js';
 import userForgettingRoutes from './routes/user-forgetting.routes.js';
 import userPasswordRoutes from './routes/user-password.routes.js';
+import userTextAcceptancesRoutes from './routes/user-text-acceptances.routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -53,6 +54,7 @@ app.use(usersRoutes);
 app.use(userForgettingRoutes);
 app.use(userPasswordRoutes);
 app.use(userAccountRoutes);
+app.use(userTextAcceptancesRoutes);
 app.use(aiServicesRoutes);
 app.use(healthRoutes);
 app.use(viewRoutes);

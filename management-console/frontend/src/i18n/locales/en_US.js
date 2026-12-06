@@ -355,6 +355,42 @@ export default {
           aiServices: 'AI service jobs or results',
           accountData: 'account data'
         }
+      },
+      textAcceptance: {
+        heading: 'Acceptance of legal texts',
+        loadError: 'Could not load which texts this account accepted.',
+        columns: {
+          document: 'Document',
+          version: 'Accepted version',
+          date: 'Date',
+          where: 'Where',
+          status: 'Status'
+        },
+        documents: {
+          privacy: 'Privacy policy',
+          'sign-up-notice': 'Sign-up notice',
+          terms: 'Terms of use',
+          'cookie-notice': 'Cookie notice'
+        },
+        locales: {
+          es_CL: 'Spanish',
+          en_US: 'English'
+        },
+        version: 'Version {{version}}',
+        bundled: 'Text included with EthicApp',
+        bundledHash: 'SHA-256 of the included text: {{hash}}',
+        notAccepted: 'Not accepted',
+        contexts: {
+          sign_up: 'Account creation',
+          sign_in: 'Sign-in'
+        },
+        status: {
+          current: 'Up to date',
+          pendingVersion: 'Pending: version {{version}}',
+          pendingBundled: 'Pending: included text',
+          outdated: 'Earlier version'
+        },
+        footnote: 'A pending acceptance is asked for at the next sign-in. When the account is anonymized, this record is kept without personal data.'
       }
     },
     userForget: {

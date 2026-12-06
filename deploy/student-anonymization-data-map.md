@@ -99,6 +99,7 @@ to `users` that the list does not name.
 | `jigsaw_users.userid` | Pedagogical role assignment. | Retain. No free-text data; the FK points to an anonymized inactive user. | No action needed. |
 | `activity_report_exports.actor_user_id`, `activity_report_exports.effective_user_id`, `activity_report_exports.ip_address`, `activity_report_exports.user_agent`, `activity_report_exports.content_sha256`, `activity_report_exports.metadata` | Audit trail for report export actions. Current production flows are teacher/admin export operations, not student-generated answers. | Out of first student anonymization job. Requires a separate audit-retention policy if operator metadata minimization is desired. | Not covered by the job. |
 | `user_passkeys.*` | WebAuthn credentials for management-console administrator users. | In scope as credentials of the account, should any exist. | Deleted by the step since #877; students and teachers have none today. |
+| `user_text_acceptances` | Which version of each legal text the account accepted, when, and whether at sign-up or sign-in (V50, #1250): the account id, the document and locale, an `institution_text_versions` id or the SHA-256 of the bundled file, a time and a context. | Retain. No personal data: no name, email, IP address or browser. The record of what was accepted outlives the personal data, and its id names the anonymized account. Deleting a never-activated account deletes its rows (`ON DELETE CASCADE`). | No action needed. The management console's user page says so. |
 | `upload_deletion_requests` | One row per file a forgotten account freed (V32): ids, a path relative to the uploads root (`cases/<id>`, `user-profiles/<id>/...`), status, attempts, an upper-case error code. | Retain. No personal data; it records what ethicapp deleted or kept. | No action needed. |
 
 ## Forgetting a Teacher
@@ -127,6 +128,7 @@ anonymized account.
 | `upload_deletion_requests.user_id` | Files freed by the forgetting. | Recorded: the deleted cases' directories and the profile images. |
 | `institution_text_versions.published_by` | Administrators only: who published a version of an installation text (V48). | Kept (append-only, no foreign key). |
 | `user_passkeys.user_id` | Credentials. | Deleted by the step. |
+| `user_text_acceptances.user_id` | The legal texts the teacher accepted (V50). | Kept, ids and versions only. |
 | `activity_report_exports.actor_user_id`, `effective_user_id` | Audit of report exports the teacher made. | Kept, ids only (#553 tracks their retention). `design_id` becomes NULL if a deleted design had exports, which cannot happen since exports need an activity. |
 | `ethical_cases_authors.user_id` | Links an author entry to the account. | Kept; the entry's email is erased (below) and its name stays. |
 | `ethical_cases_tags.assigned_by`, `designs_tags.assigned_by` | Who tagged a case or design. | Kept, ids only; deleted with a deleted case or design. |

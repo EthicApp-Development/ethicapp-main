@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { login } from '../../api/authApi';
 import { useI18n } from '../../app/i18n-context';
+import { useInstitutionMetadata } from '../../hooks/useInstitutionMetadata';
 import TextField from '../common/TextField';
 import PasswordField from './PasswordField';
 
 function LoginForm() {
   const { t } = useI18n();
+  const navigate = useNavigate();
+  const { privacyContact } = useInstitutionMetadata();
   const [searchParams] = useSearchParams();
   const confirmationStatus = searchParams.get('confirmed') || '';
   const notice = searchParams.get('notice') || '';
@@ -69,6 +72,13 @@ function LoginForm() {
         password: formData.password
       });
 
+      // A legal text to accept first (#1250): the session is established
+      // by the acceptance step, not by this sign-in.
+      if (response?.acceptanceRequired === true) {
+        navigate('/accept-texts');
+        return;
+      }
+
       const redirectTo = response?.redirectTo || '/';
       window.location.assign(redirectTo);
     } catch (error) {
@@ -110,6 +120,13 @@ function LoginForm() {
       {notice === 'password_changed' ? (
         <div className="alert alert-success auth-alert" role="alert">
           {t('login.notices.passwordChanged')}
+        </div>
+      ) : null}
+
+      {notice === 'texts_declined' ? (
+        <div className="alert alert-info auth-alert" role="status">
+          {t('login.notices.textsDeclined')}
+          {privacyContact ? ` ${t('login.notices.textsDeclinedContact', { contact: privacyContact })}` : ''}
         </div>
       ) : null}
 

@@ -14,7 +14,6 @@ import recaptchaService from '../services/recaptcha.service.js';
 import authMessages from '../i18n/messages/auth-messages.js';
 import { inferPreferredLocaleFromRequest, normalizePreferredLocale, translateMessage } from '../i18n/locale.js';
 import { csrfTokenHandler } from '../middleware/csrfProtection.js';
-import { initializeSessionPolicy } from '../middleware/sessionPolicy.js';
 import { getPasswordPolicy, isStrongPassword } from '../services/password-policy.js';
 import passwordResetService from '../services/password-reset.service.js';
 import { hasAiAdditionsConnection, parseAnonymizationSchedule } from '../services/installation-facts.js';
@@ -26,6 +25,10 @@ import {
   newAccountFullName,
   readNewAccountFields
 } from '../services/new-account.js';
+import { getPostLoginRedirect, getRoleHome } from '../services/role-homes.js';
+import { establishSignInSession, startTextAcceptanceStep } from '../services/sign-in-session.js';
+import { TextChangedError, acceptShownText, findPendingTexts } from '../services/text-acceptance.js';
+import { ACCEPTANCE_CONTEXTS, readSignUpTexts } from '../services/text-acceptance-rules.js';
 
 const router = express.Router();
 
@@ -45,21 +48,9 @@ function generateResetToken() {
   return crypto.randomBytes(32).toString('hex');
 }
 
-// Where each role lands after signing in, and when a signed-in user opens
-// the sign-in page.
-const ROLE_HOMES = Object.freeze({
-  A: '/student',
-  P: '/home',
-  S: '/mng'
-});
-
-function getRoleHome(role) {
-  return Object.hasOwn(ROLE_HOMES, role) ? ROLE_HOMES[role] : null;
-}
-
-function getPostLoginRedirect(role) {
-  return getRoleHome(role) || '/login';
-}
+// The acceptance page of the auth frontend, where a sign-in with a legal
+// text to accept continues (routes/text-acceptance.routes.js).
+const TEXT_ACCEPTANCE_PAGE = '/auth/accept-texts';
 
 function isUniqueViolation(err) {
   return err && err.code === '23505';
@@ -241,11 +232,11 @@ function duplicateEmailResponse(req) {
   };
 }
 
-async function createSingleUseTokenForEmail(email, purpose = 'password_reset') {
+async function createSingleUseTokenForEmail(email, purpose = 'password_reset', queryable = db) {
   const rawToken = generateResetToken();
   const tokenDigest = sha256Hex(rawToken);
 
-  await db.query(
+  await queryable.query(
     `
       DELETE FROM pass_reset
       WHERE lower(mail) = lower($1)
@@ -253,7 +244,7 @@ async function createSingleUseTokenForEmail(email, purpose = 'password_reset') {
     `,
     [email, purpose]
   );
-  await db.query(
+  await queryable.query(
     `
       INSERT INTO pass_reset (mail, token, ctime, token_purpose)
       VALUES ($1, $2, NOW(), $3)
@@ -314,7 +305,7 @@ router.get('/institution', async (req, res, next) => {
   }
 });
 
-router.post('/login', async (req, res, next) => {
+router.post('/login', async (req, res) => {
   try {
     const username = (req.body.username || '').trim();
     const password = req.body.password || '';
@@ -337,7 +328,8 @@ router.post('/login', async (req, res, next) => {
           active,
           email_confirmed,
           password_bcrypt,
-          session_version
+          session_version,
+          preferred_locale
         FROM users
         WHERE active = true
           AND email_confirmed = true
@@ -362,6 +354,23 @@ router.post('/login', async (req, res, next) => {
       });
     }
 
+    // A legal text the account has not accepted in its effective version
+    // (epic #1245, #1250): the session is not established until it is
+    // accepted. The page continues at the acceptance step.
+    const pendingTexts = await findPendingTexts(db, {
+      userId: user.id,
+      locale: normalizePreferredLocale(user.preferred_locale)
+    });
+
+    if (pendingTexts.length > 0) {
+      await startTextAcceptanceStep(req, user);
+      return res.json({
+        message: t(req, 'textAcceptanceRequired'),
+        acceptanceRequired: true,
+        redirectTo: TEXT_ACCEPTANCE_PAGE
+      });
+    }
+
     await db.query(
       `
         UPDATE users
@@ -371,41 +380,12 @@ router.post('/login', async (req, res, next) => {
       [user.id]
     );
 
-    req.login(
-      {
-        id: user.id,
-        role: user.role,
-        email: user.mail,
-        auth_provider: user.auth_provider || 'local',
-        sessionVersion: Number(user.session_version || 1),
-        is_active: user.active && user.email_confirmed
-      },
-      function (err) {
-        if (err) {
-          return next(err);
-        }
+    await establishSignInSession(req, user);
 
-        initializeSessionPolicy(req, user.role, Date.now(), Number(user.session_version || 1));
-
-        const redirectTo = getPostLoginRedirect(user.role);
-        const sendLoginResponse = () => res.json({
-          message: t(req, 'loginSuccess'),
-          redirectTo
-        });
-
-        if (req.session && typeof req.session.save === 'function') {
-          return req.session.save((saveError) => {
-            if (saveError) {
-              return next(saveError);
-            }
-
-            return sendLoginResponse();
-          });
-        }
-
-        return sendLoginResponse();
-      }
-    );
+    return res.json({
+      message: t(req, 'loginSuccess'),
+      redirectTo: getPostLoginRedirect(user.role)
+    });
   } catch (err) {
     console.error('LOGIN ERROR:', err);
     return res.status(500).json({
@@ -870,12 +850,21 @@ router.delete('/admin/passkeys/:passkeyId', async (req, res) => {
  *   password,
  *   password_confirmation,
  *   recaptcha_token,
- *   preferred_locale (optional)
+ *   preferred_locale (optional),
+ *   accepted_texts: [{ document_key, locale, version_id, source }]
  * }
  *
  * The email identifies the account. The national ID is no longer collected
  * (#1067): an older client that still sends it is not refused, and the value
  * is ignored.
+ *
+ * accepted_texts names the version of the privacy policy, the terms of use
+ * and the sign-up notice that the form showed (epic #1245, #1250), each in
+ * the account's locale, as GET /texts returned it. They are recorded in the
+ * transaction that creates the account. A form that could not load a text
+ * sends none and is refused (signUpTextsNotAccepted); a text published
+ * while the form was open is refused too (signUpTextsChanged), and the form
+ * shows the current one.
  */
 router.post('/register', async (req, res) => {
   try {
@@ -909,6 +898,14 @@ router.post('/register', async (req, res) => {
       });
     }
 
+    const acceptedTexts = readSignUpTexts(req.body.accepted_texts, preferredLocale);
+    if (!acceptedTexts) {
+      return res.status(400).json({
+        error: t(req, 'signUpTextsNotAccepted'),
+        code: 'texts_not_accepted'
+      });
+    }
+
     const existingUserResult = await db.query(
       `
         SELECT id
@@ -929,13 +926,14 @@ router.post('/register', async (req, res) => {
 
     const fullName = newAccountFullName(fields);
 
-    await db.query('BEGIN');
-
     let insertResult;
     let rawConfirmationToken;
+    const client = await db.pool.connect();
 
     try {
-      insertResult = await db.query(
+      await client.query('BEGIN');
+
+      insertResult = await client.query(
         `
             INSERT INTO users
             (firstname, lastname, name, sex, mail, role, preferred_locale, password_bcrypt, auth_provider, active, email_confirmed)
@@ -944,13 +942,31 @@ router.post('/register', async (req, res) => {
             RETURNING id
         `,
         [firstname, lastname, fullName, gender, email, 'A', preferredLocale, passwordBcrypt, 'local']
-        );
+      );
 
-      rawConfirmationToken = await createSingleUseTokenForEmail(email, 'account_confirmation');
-      await db.query('COMMIT');
+      for (const shown of acceptedTexts) {
+        await acceptShownText(client, {
+          userId: insertResult.rows[0].id,
+          shown,
+          context: ACCEPTANCE_CONTEXTS.signUp
+        });
+      }
+
+      rawConfirmationToken = await createSingleUseTokenForEmail(email, 'account_confirmation', client);
+      await client.query('COMMIT');
     } catch (txErr) {
-      await db.query('ROLLBACK');
+      await client.query('ROLLBACK');
+
+      if (txErr instanceof TextChangedError) {
+        return res.status(409).json({
+          error: t(req, 'signUpTextsChanged'),
+          code: 'texts_changed'
+        });
+      }
+
       throw txErr;
+    } finally {
+      client.release();
     }
 
     try {

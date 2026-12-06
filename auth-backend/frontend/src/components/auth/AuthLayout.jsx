@@ -4,12 +4,12 @@ import { useInstitutionMetadata } from '../../hooks/useInstitutionMetadata';
 
 const ETHICAPP_LOGO_SRC = '/images/logos/ethicapp-logo.svg';
 
-function AuthLayout({ title, subtitle = '', children, footer = null }) {
+function AuthLayout({ title, subtitle = '', children, footer = null, wide = false }) {
   const { name: institutionName } = useInstitutionMetadata();
 
   return (
     <main className="auth-page">
-      <div className="auth-shell">
+      <div className={wide ? 'auth-shell auth-shell-wide' : 'auth-shell'}>
         <section className="auth-card">
           <div className="auth-card-body">
             <header className="auth-header">
@@ -51,7 +51,9 @@ AuthLayout.propTypes = {
   title: PropTypes.string.isRequired,
   subtitle: PropTypes.string,
   children: PropTypes.node.isRequired,
-  footer: PropTypes.node
+  footer: PropTypes.node,
+  // A wider card, for a page that shows a legal text to read.
+  wide: PropTypes.bool
 };
 
 export default AuthLayout;

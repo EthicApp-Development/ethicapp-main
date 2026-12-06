@@ -101,6 +101,14 @@ test('#875: a never-activated account is deleted with its tokens and passkeys, a
     "INSERT INTO user_passkeys (user_id, credential_id, credential_public_key) VALUES ($1, $2, '\\x00')",
     [user.id, randomUUID()]
   );
+  // The texts accepted at sign-up (V50, #1250) never block the deletion.
+  await query(
+    `
+      INSERT INTO user_text_acceptances (user_id, document_key, locale, bundled_sha256, context)
+      VALUES ($1, 'privacy', 'es_CL', $2, 'sign_up')
+    `,
+    [user.id, 'e'.repeat(64)]
+  );
 
   const result = await service().deleteNeverActivatedAccount({
     adminUserId: ADMIN_USER_ID,
@@ -112,6 +120,7 @@ test('#875: a never-activated account is deleted with its tokens and passkeys, a
   assert.equal(await userExists(user.id), false);
   assert.deepEqual(await query('SELECT id FROM pass_reset WHERE lower(mail) = lower($1)', [user.mail]), []);
   assert.deepEqual(await query('SELECT id FROM user_passkeys WHERE user_id = $1', [user.id]), []);
+  assert.deepEqual(await query('SELECT id FROM user_text_acceptances WHERE user_id = $1', [user.id]), []);
   assert.deepEqual(await auditEventsFor(user.id), [{
     admin_user_id: ADMIN_USER_ID,
     action: 'account.delete',

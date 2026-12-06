@@ -355,6 +355,42 @@ export default {
           aiServices: 'trabajos o resultados de servicios de IA',
           accountData: 'datos de la cuenta'
         }
+      },
+      textAcceptance: {
+        heading: 'Aceptación de textos legales',
+        loadError: 'No se pudo cargar qué textos aceptó esta cuenta.',
+        columns: {
+          document: 'Documento',
+          version: 'Versión aceptada',
+          date: 'Fecha',
+          where: 'Dónde',
+          status: 'Estado'
+        },
+        documents: {
+          privacy: 'Política de privacidad',
+          'sign-up-notice': 'Aviso de registro',
+          terms: 'Términos de uso',
+          'cookie-notice': 'Aviso de cookies'
+        },
+        locales: {
+          es_CL: 'Español',
+          en_US: 'Inglés'
+        },
+        version: 'Versión {{version}}',
+        bundled: 'Texto incluido con EthicApp',
+        bundledHash: 'SHA-256 del texto incluido: {{hash}}',
+        notAccepted: 'Sin aceptar',
+        contexts: {
+          sign_up: 'Creación de cuenta',
+          sign_in: 'Inicio de sesión'
+        },
+        status: {
+          current: 'Al día',
+          pendingVersion: 'Pendiente: versión {{version}}',
+          pendingBundled: 'Pendiente: texto incluido',
+          outdated: 'Versión anterior'
+        },
+        footnote: 'Una aceptación pendiente se pide en el próximo inicio de sesión. Al anonimizar la cuenta, este registro se conserva sin datos personales.'
       }
     },
     userForget: {

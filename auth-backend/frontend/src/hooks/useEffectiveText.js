@@ -16,16 +16,17 @@ const LOADING = Object.freeze({
 /**
  * The text of a document to show in the current locale, as
  * utils/effectiveText.js resolves it, or `status: 'loading'` until then.
- * Nothing is fetched while `enabled` is false.
+ * Nothing is fetched while `enabled` is false. A new `refreshKey` asks
+ * again, as the sign-up form does when auth-backend says a text changed.
  *
  * @param {string} documentKey
- * @param {{ enabled?: boolean }} [options]
+ * @param {{ enabled?: boolean, refreshKey?: number }} [options]
  * @returns {import('../utils/effectiveText').EffectiveText | typeof LOADING}
  */
-export function useEffectiveText(documentKey, { enabled = true } = {}) {
+export function useEffectiveText(documentKey, { enabled = true, refreshKey = 0 } = {}) {
   const { locale } = useI18n();
   const [result, setResult] = useState({ key: null, text: LOADING });
-  const key = `${documentKey}/${locale}`;
+  const key = `${documentKey}/${locale}/${refreshKey}`;
 
   useEffect(() => {
     if (!enabled) {

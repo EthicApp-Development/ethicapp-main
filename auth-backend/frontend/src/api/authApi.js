@@ -85,6 +85,23 @@ export async function fetchInstitutionText(documentKey, locale) {
   return response.data;
 }
 
+// The acceptance step of a sign-in (epic #1245, #1250): the texts the
+// account must accept before its session is established, with
+// { documents, firstSignIn, createdByAdministrator }. Answers 401 when there
+// is no step (it expired, or the sign-in never stopped at it).
+export async function fetchTextAcceptance() {
+  const response = await authApiClient.get('/text-acceptance', { timeout: 10000 });
+  return response.data;
+}
+
+// Accepts the text the page showed ({ document_key, locale, version_id,
+// source }), or, with no text, completes a step with nothing left. Resolves
+// to { completed: true, redirectTo } or { completed: false, documents }.
+export async function acceptText(shown = {}) {
+  const response = await authApiClient.post('/text-acceptance', shown);
+  return response.data;
+}
+
 // The password strength limits ({ minLength, minSymbols }) that auth-backend
 // enforces, for the live checklists.
 export async function fetchPasswordPolicy() {

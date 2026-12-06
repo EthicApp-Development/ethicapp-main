@@ -6,6 +6,14 @@ import supertest from 'supertest';
 import bcrypt from 'bcrypt';
 
 const dbMock = { query: mock.fn() };
+// POST /register runs its transaction on a client of the pool; the client's
+// queries go to the same mock, so the tests see one list of statements.
+dbMock.pool = {
+  connect: async () => ({
+    query: (...args) => dbMock.query(...args),
+    release: () => {}
+  })
+};
 const recaptchaMock = { verifyRecaptchaToken: mock.fn() };
 const mailMock = {
   sendPasswordResetEmail: mock.fn(),
@@ -30,13 +38,38 @@ mock.module('@simplewebauthn/server', {
   namedExports: simpleWebAuthnServerMock
 });
 
+class TextChangedErrorMock extends Error {}
+const textAcceptanceMock = {
+  findPendingTexts: mock.fn(async () => []),
+  acceptShownText: mock.fn(async () => ({ id: 1 })),
+  TextChangedError: TextChangedErrorMock
+};
+mock.module('../services/text-acceptance.js', { namedExports: textAcceptanceMock });
+
 const { default: authRoutes } = await import('./auth.routes.js');
+
+// The request of the last call, to look at its session and req.login.
+let lastRequest = null;
 
 const app = express();
 app.use(express.json());
 app.use((req, res, next) => {
   req.login = mock.fn((user, cb) => cb());
-  req.session = {};
+  req.session = {
+    csrfToken: 'csrf-before-sign-in',
+    regenerate(cb) {
+      for (const key of Object.keys(this)) {
+        if (typeof this[key] !== 'function') {
+          delete this[key];
+        }
+      }
+      cb();
+    },
+    save(cb) {
+      cb();
+    }
+  };
+  lastRequest = req;
   const testUserId = Number(req.get('X-Test-User-Id') || 0);
   req.user = testUserId
     ? {
@@ -65,7 +98,18 @@ function createUser(overrides = {}) {
   };
 }
 
+// The texts the sign-up form showed: the bundled privacy policy and terms,
+// and version 3 of the installation's sign-up notice.
+function acceptedTexts(locale = 'en_US') {
+  return [
+    { document_key: 'privacy', locale, version_id: null, source: 'bundled' },
+    { document_key: 'terms', locale, version_id: null, source: 'bundled' },
+    { document_key: 'sign-up-notice', locale, version_id: 31, source: 'installation' }
+  ];
+}
+
 function validRegistrationPayload(overrides = {}) {
+  const locale = overrides.preferred_locale === 'es_AR' ? 'es_CL' : 'en_US';
   return {
     firstname: 'John',
     lastname: 'Doe',
@@ -74,6 +118,7 @@ function validRegistrationPayload(overrides = {}) {
     password: 'StrongPassword123!@',
     password_confirmation: 'StrongPassword123!@',
     recaptcha_token: 'valid_token',
+    accepted_texts: acceptedTexts(locale),
     ...overrides
   };
 }
@@ -105,6 +150,10 @@ describe('Auth Routes', () => {
     simpleWebAuthnServerMock.verifyRegistrationResponse.mock.restore();
     simpleWebAuthnServerMock.verifyAuthenticationResponse.mock.resetCalls();
     simpleWebAuthnServerMock.verifyAuthenticationResponse.mock.restore();
+    textAcceptanceMock.findPendingTexts.mock.resetCalls();
+    textAcceptanceMock.findPendingTexts.mock.restore();
+    textAcceptanceMock.acceptShownText.mock.resetCalls();
+    textAcceptanceMock.acceptShownText.mock.restore();
   });
 
   test('POST /login - missing credentials', async () => {
@@ -937,6 +986,241 @@ describe('Auth Routes', () => {
       id: 'credential-123',
       transports: ['internal']
     }]);
+  });
+});
+
+describe('Legal text acceptance at sign-in and sign-up (#1250)', () => {
+  beforeEach(() => {
+    dbMock.query.mock.resetCalls();
+    dbMock.query.mock.restore();
+    recaptchaMock.verifyRecaptchaToken.mock.resetCalls();
+    recaptchaMock.verifyRecaptchaToken.mock.restore();
+    mailMock.sendAccountConfirmationEmail.mock.resetCalls();
+    mailMock.sendAccountConfirmationEmail.mock.restore();
+    textAcceptanceMock.findPendingTexts.mock.resetCalls();
+    textAcceptanceMock.findPendingTexts.mock.restore();
+    textAcceptanceMock.acceptShownText.mock.resetCalls();
+    textAcceptanceMock.acceptShownText.mock.restore();
+    lastRequest = null;
+  });
+
+  async function mockAccount(overrides = {}) {
+    const user = createUser({
+      id: 9,
+      role: 'P',
+      preferred_locale: 'es',
+      session_version: 4,
+      password_bcrypt: await bcrypt.hash('password123', 1),
+      ...overrides
+    });
+    dbMock.query.mock.mockImplementation((sql) => {
+      if (sql.includes('FROM users')) {
+        return Promise.resolve({ rowCount: 1, rows: [user] });
+      }
+      return Promise.resolve({ rowCount: 1, rows: [] });
+    });
+    return user;
+  }
+
+  for (const role of ['A', 'P', 'S']) {
+    test(`POST /login - role ${role} with a text to accept starts the acceptance step, without a session`, async () => {
+      await mockAccount({ role });
+      textAcceptanceMock.findPendingTexts.mock.mockImplementation(async () => [{ documentKey: 'privacy' }]);
+
+      const res = await supertest(app)
+        .post('/login')
+        .send({ username: 'test@example.com', password: 'password123' });
+
+      assert.strictEqual(res.status, 200);
+      assert.deepStrictEqual(res.body, {
+        message: 'Read and accept the updated texts to continue',
+        acceptanceRequired: true,
+        redirectTo: '/auth/accept-texts'
+      });
+      assert.strictEqual(lastRequest.login.mock.calls.length, 0);
+      assert.strictEqual(lastRequest.session.authPolicy, undefined);
+      assert.strictEqual(lastRequest.session.textAcceptance.userId, 9);
+      assert.strictEqual(lastRequest.session.textAcceptance.sessionVersion, 4);
+      // The page goes on posting with the token it already has.
+      assert.strictEqual(lastRequest.session.csrfToken, 'csrf-before-sign-in');
+      // Not a sign-in until the texts are accepted.
+      assert.ok(!dbMock.query.mock.calls.some((call) => call.arguments[0].includes('last_login_at')));
+    });
+  }
+
+  test('POST /login - asks for the texts of the account\'s preferred locale', async () => {
+    await mockAccount({ preferred_locale: 'es-AR' });
+
+    await supertest(app)
+      .post('/login')
+      .send({ username: 'test@example.com', password: 'password123' });
+
+    assert.strictEqual(textAcceptanceMock.findPendingTexts.mock.calls.length, 1);
+    assert.deepStrictEqual(textAcceptanceMock.findPendingTexts.mock.calls[0].arguments[1], {
+      userId: 9,
+      locale: 'es_CL'
+    });
+  });
+
+  test('POST /login - nothing to accept signs in as before', async () => {
+    await mockAccount();
+
+    const res = await supertest(app)
+      .post('/login')
+      .send({ username: 'test@example.com', password: 'password123' });
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.redirectTo, '/home');
+    assert.strictEqual(res.body.acceptanceRequired, undefined);
+    assert.strictEqual(lastRequest.login.mock.calls.length, 1);
+    assert.strictEqual(lastRequest.session.textAcceptance, undefined);
+    assert.strictEqual(lastRequest.session.authPolicy.sessionVersion, 4);
+  });
+
+  test('POST /login - a failed texts check refuses the sign-in', async () => {
+    const consoleError = mock.method(console, 'error', () => {});
+    await mockAccount();
+    textAcceptanceMock.findPendingTexts.mock.mockImplementation(async () => {
+      throw new Error('connection lost');
+    });
+
+    const res = await supertest(app)
+      .post('/login')
+      .send({ username: 'test@example.com', password: 'password123' });
+
+    consoleError.mock.restore();
+    assert.strictEqual(res.status, 500);
+    assert.strictEqual(lastRequest.login.mock.calls.length, 0);
+    assert.strictEqual(lastRequest.session.textAcceptance, undefined);
+  });
+
+  test('POST /login - wrong credentials never reach the texts check', async () => {
+    await mockAccount();
+
+    const res = await supertest(app)
+      .post('/login')
+      .send({ username: 'test@example.com', password: 'wrong-password' });
+
+    assert.strictEqual(res.status, 401);
+    assert.strictEqual(textAcceptanceMock.findPendingTexts.mock.calls.length, 0);
+  });
+
+  function mockSignUpDatabase() {
+    dbMock.query.mock.mockImplementation((sql) => {
+      if (sql.includes('INSERT INTO users')) {
+        return Promise.resolve({ rowCount: 1, rows: [{ id: 77 }] });
+      }
+      return Promise.resolve({ rowCount: 0, rows: [] });
+    });
+  }
+
+  for (const [label, acceptedTextsValue] of [
+    ['without accepted texts (the form could not load them)', undefined],
+    ['with a text missing', acceptedTexts().slice(0, 2)],
+    ['with a text in another locale', acceptedTexts('es_CL')],
+    ['with a text repeated', [...acceptedTexts().slice(0, 2), acceptedTexts()[0]]],
+    ['with an installation text without its version', [
+      ...acceptedTexts().slice(0, 2),
+      { document_key: 'sign-up-notice', locale: 'en_US', version_id: null, source: 'installation' }
+    ]]
+  ]) {
+    test(`POST /register - refused ${label}, before any account is written`, async () => {
+      recaptchaMock.verifyRecaptchaToken.mock.mockImplementationOnce(() => Promise.resolve(true));
+      mockSignUpDatabase();
+
+      const res = await supertest(app)
+        .post('/register')
+        .send(validRegistrationPayload({ accepted_texts: acceptedTextsValue }));
+
+      assert.strictEqual(res.status, 400);
+      assert.strictEqual(res.body.code, 'texts_not_accepted');
+      assert.strictEqual(dbMock.query.mock.calls.length, 0);
+      assert.strictEqual(textAcceptanceMock.acceptShownText.mock.calls.length, 0);
+    });
+  }
+
+  test('POST /register - records the three texts in the transaction that creates the account', async () => {
+    recaptchaMock.verifyRecaptchaToken.mock.mockImplementationOnce(() => Promise.resolve(true));
+    mockSignUpDatabase();
+    const order = [];
+    dbMock.query.mock.mockImplementation((sql) => {
+      order.push(sql.trim().split(/\s+/).slice(0, 3).join(' '));
+      if (sql.includes('INSERT INTO users')) {
+        return Promise.resolve({ rowCount: 1, rows: [{ id: 77 }] });
+      }
+      return Promise.resolve({ rowCount: 0, rows: [] });
+    });
+    textAcceptanceMock.acceptShownText.mock.mockImplementation(async (client, acceptance) => {
+      order.push(`accept ${acceptance.shown.documentKey}`);
+      assert.strictEqual(typeof client.query, 'function');
+      return { id: 1 };
+    });
+    mailMock.sendAccountConfirmationEmail.mock.mockImplementationOnce(() => Promise.resolve());
+
+    const res = await supertest(app)
+      .post('/register')
+      .send(validRegistrationPayload());
+
+    assert.strictEqual(res.status, 201);
+    assert.deepStrictEqual(
+      textAcceptanceMock.acceptShownText.mock.calls.map((call) => call.arguments[1]),
+      [
+        { userId: 77, context: 'sign_up', shown: { documentKey: 'privacy', locale: 'en_US', versionId: null, source: 'bundled' } },
+        { userId: 77, context: 'sign_up', shown: { documentKey: 'terms', locale: 'en_US', versionId: null, source: 'bundled' } },
+        { userId: 77, context: 'sign_up', shown: { documentKey: 'sign-up-notice', locale: 'en_US', versionId: 31, source: 'installation' } }
+      ]
+    );
+    const begin = order.indexOf('BEGIN');
+    const commit = order.indexOf('COMMIT');
+    assert.ok(begin >= 0 && commit > begin);
+    for (const step of ['INSERT INTO users', 'accept privacy', 'accept terms', 'accept sign-up-notice', 'INSERT INTO pass_reset']) {
+      const position = order.indexOf(step);
+      assert.ok(position > begin && position < commit, `${step} inside the transaction`);
+    }
+  });
+
+  test('POST /register - a text published while the form was open is refused and nothing is kept', async () => {
+    recaptchaMock.verifyRecaptchaToken.mock.mockImplementationOnce(() => Promise.resolve(true));
+    mockSignUpDatabase();
+    textAcceptanceMock.acceptShownText.mock.mockImplementation(async (client, acceptance) => {
+      if (acceptance.shown.documentKey === 'terms') {
+        throw new TextChangedErrorMock('terms changed');
+      }
+      return { id: 1 };
+    });
+
+    const res = await supertest(app)
+      .post('/register')
+      .send(validRegistrationPayload());
+
+    assert.strictEqual(res.status, 409);
+    assert.deepStrictEqual(res.body, {
+      error: 'The privacy texts changed while you were signing up. Review them and try again',
+      code: 'texts_changed'
+    });
+    const statements = dbMock.query.mock.calls.map((call) => call.arguments[0].trim());
+    assert.ok(statements.includes('ROLLBACK'));
+    assert.ok(!statements.includes('COMMIT'));
+    assert.strictEqual(mailMock.sendAccountConfirmationEmail.mock.calls.length, 0);
+  });
+
+  test('POST /register - a failure recording a text rolls the account back', async () => {
+    const consoleError = mock.method(console, 'error', () => {});
+    recaptchaMock.verifyRecaptchaToken.mock.mockImplementationOnce(() => Promise.resolve(true));
+    mockSignUpDatabase();
+    textAcceptanceMock.acceptShownText.mock.mockImplementation(async () => {
+      throw new Error('bundled file missing');
+    });
+
+    const res = await supertest(app)
+      .post('/register')
+      .send(validRegistrationPayload());
+
+    consoleError.mock.restore();
+    assert.strictEqual(res.status, 500);
+    const statements = dbMock.query.mock.calls.map((call) => call.arguments[0].trim());
+    assert.ok(statements.includes('ROLLBACK'));
+    assert.ok(!statements.includes('COMMIT'));
   });
 });
 
