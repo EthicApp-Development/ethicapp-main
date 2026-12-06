@@ -63,6 +63,57 @@ describe('admin audit events', () => {
     );
   });
 
+  it('records the installation text an event is about (V49)', () => {
+    const textEvent = {
+      adminUserId: 7,
+      action: ADMIN_AUDIT_ACTIONS.institutionTextPublish,
+      outcome: ADMIN_AUDIT_OUTCOMES.succeeded,
+      textTarget: { documentKey: 'sign-up-notice', locale: 'es_CL', version: 3 }
+    };
+
+    assert.deepEqual(
+      buildAdminAuditEventParams(textEvent),
+      [7, 'institution_text.publish', null, 'succeeded', null, null, 'sign-up-notice', 'es_CL', 3]
+    );
+    assert.equal(
+      buildAdminAuditEventParams({ ...textEvent, action: ADMIN_AUDIT_ACTIONS.institutionTextReset })[1],
+      'institution_text.reset'
+    );
+
+    for (const textTarget of [
+      { documentKey: 'imprint', locale: 'es_CL', version: 1 },
+      { documentKey: 'privacy', locale: 'es_ES', version: 1 },
+      { documentKey: 'privacy', locale: 'es_CL', version: 0 },
+      { documentKey: 'privacy', locale: 'es_CL', version: '2' },
+      { documentKey: 'privacy', locale: 'es_CL' },
+      'privacy'
+    ]) {
+      assert.throws(() => buildAdminAuditEventParams({ ...textEvent, textTarget }), TypeError, JSON.stringify(textTarget));
+    }
+  });
+
+  it('inserts the text target columns only for an event that names a text', async () => {
+    const executor = createExecutor();
+
+    await recordAdminAuditEvent(executor, {
+      adminUserId: 7,
+      action: ADMIN_AUDIT_ACTIONS.institutionTextReset,
+      outcome: ADMIN_AUDIT_OUTCOMES.refused,
+      reasonCode: 'VERSION_CONFLICT',
+      textTarget: { documentKey: 'privacy', locale: 'en_US', version: 5 }
+    });
+
+    assert.match(
+      executor.calls[0].text,
+      /\(admin_user_id, action, target_user_id, outcome, reason_code, target_role, target_document_key, target_locale, target_text_version\)/
+    );
+    assert.match(executor.calls[0].text, /VALUES \(\$1, \$2, \$3, \$4, \$5, \$6, \$7, \$8, \$9\)/);
+    assert.deepEqual(
+      executor.calls[0].params,
+      [7, 'institution_text.reset', null, 'refused', 'VERSION_CONFLICT', null, 'privacy', 'en_US', 5]
+    );
+  });
+
   it('rejects malformed events before anything is written', () => {
     const invalidEvents = [
       { ...validEvent, adminUserId: undefined },

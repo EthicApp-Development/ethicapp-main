@@ -149,6 +149,16 @@ body {
   object-fit: contain;
 }
 
+/* Installation texts (#1249): the preview scrolls beside the editor. */
+.installation-text-preview {
+  max-height: 34rem;
+  overflow-y: auto;
+}
+
+.installation-text-review {
+  max-width: 760px;
+}
+
 @media (max-width: 767.98px) {
   .management-shell,
   .management-shell-collapsed {

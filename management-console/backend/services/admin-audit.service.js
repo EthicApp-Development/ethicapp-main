@@ -3,8 +3,10 @@
 // A row names the administrator and the target account by id, the action,
 // the outcome and, for a refusal or a failure, an upper-case reason code.
 // Forgetting an account also records the role it was for (target_role, V32),
-// since it covers students and teachers. It never carries personal data: no
-// names, emails or free text.
+// since it covers students and teachers. Publishing an installation text, or
+// returning it to the bundled text, has no target account: the row names the
+// document, the locale and the version instead (V49). A row never carries
+// personal data or a text's content: no names, emails or free text.
 //
 // Record an event inside the action's transaction when the action succeeds
 // or is refused, so the row and the change commit together. When the action
@@ -19,7 +21,9 @@ export const ADMIN_AUDIT_ACTIONS = Object.freeze({
   accountDelete: 'account.delete',
   accountForget: 'account.forget',
   accountErasureRetry: 'account.erasure_retry',
-  accountPasswordSet: 'account.password_set'
+  accountPasswordSet: 'account.password_set',
+  institutionTextPublish: 'institution_text.publish',
+  institutionTextReset: 'institution_text.reset'
 });
 
 export const ADMIN_AUDIT_OUTCOMES = Object.freeze({
@@ -34,21 +38,42 @@ const KNOWN_OUTCOMES = new Set(Object.values(ADMIN_AUDIT_OUTCOMES));
 const KNOWN_TARGET_ROLES = new Set(['A', 'P', 'S']);
 const REASON_CODE_PATTERN = /^[A-Z][A-Z0-9_]*$/;
 const REASON_CODE_MAX_LENGTH = 64;
+// The installation texts a row may name (institution_text_versions, V48).
+const KNOWN_TEXT_DOCUMENT_KEYS = new Set(['privacy', 'terms', 'cookie-notice', 'sign-up-notice']);
+const KNOWN_TEXT_LOCALES = new Set(['es_CL', 'en_US']);
+
+const BASE_COLUMNS = 'admin_user_id, action, target_user_id, outcome, reason_code, target_role';
+const TEXT_TARGET_COLUMNS = 'target_document_key, target_locale, target_text_version';
 
 function isPositiveInteger(value) {
   return Number.isInteger(value) && value > 0;
 }
 
-// Validates an event and returns the INSERT parameters. Throws a TypeError
-// for a programming error (unknown action or outcome, invalid ids or reason
-// code), so a wrong call never writes a malformed row.
+// The INSERT parameters of a text target. Throws a TypeError for a malformed
+// one.
+function textTargetParams(textTarget) {
+  const { documentKey, locale, version } = textTarget || {};
+
+  if (!KNOWN_TEXT_DOCUMENT_KEYS.has(documentKey) || !KNOWN_TEXT_LOCALES.has(locale) || !isPositiveInteger(version)) {
+    throw new TypeError('Admin audit textTarget needs a known documentKey and locale and a positive integer version');
+  }
+
+  return [documentKey, locale, version];
+}
+
+// Validates an event and returns the INSERT parameters: six, or nine when
+// the event names an installation text with `textTarget`
+// ({ documentKey, locale, version }, V49). Throws a TypeError for a
+// programming error (unknown action or outcome, invalid ids, reason code or
+// text target), so a wrong call never writes a malformed row.
 export function buildAdminAuditEventParams({
   adminUserId,
   action,
   targetUserId = null,
   outcome,
   reasonCode = null,
-  targetRole = null
+  targetRole = null,
+  textTarget = null
 } = {}) {
   const normalizedAdminUserId = Number(adminUserId);
   const normalizedTargetUserId = targetUserId === null || targetUserId === undefined
@@ -84,7 +109,8 @@ export function buildAdminAuditEventParams({
     throw new TypeError('Admin audit targetRole must be null or an account role');
   }
 
-  return [normalizedAdminUserId, action, normalizedTargetUserId, outcome, reasonCode, targetRole];
+  const params = [normalizedAdminUserId, action, normalizedTargetUserId, outcome, reasonCode, targetRole];
+  return textTarget === null ? params : [...params, ...textTargetParams(textTarget)];
 }
 
 // Inserts one event. `executor` is anything with `query(text, params)`: a
@@ -92,11 +118,13 @@ export function buildAdminAuditEventParams({
 // Resolves to { id, occurredAt }.
 export async function recordAdminAuditEvent(executor, event) {
   const params = buildAdminAuditEventParams(event);
+  const columns = params.length > 6 ? `${BASE_COLUMNS}, ${TEXT_TARGET_COLUMNS}` : BASE_COLUMNS;
+  const placeholders = params.map((_, index) => `$${index + 1}`).join(', ');
   const result = await executor.query(
     `
       INSERT INTO admin_audit_events
-        (admin_user_id, action, target_user_id, outcome, reason_code, target_role)
-      VALUES ($1, $2, $3, $4, $5, $6)
+        (${columns})
+      VALUES (${placeholders})
       RETURNING id, occurred_at
     `,
     params
