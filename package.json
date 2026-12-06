@@ -3,6 +3,9 @@
   "description": "Repository-level development and maintenance scripts for EthicApp",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=26 <27"
+  },
   "scripts": {
     "lint-js": "npx eslint './ethicapp/**/*.js' ./ethicapp/backend/ethicapp",
     "lint-html": "npx htmlhint './ethicapp/frontend/assets/static/**/*.html'",
