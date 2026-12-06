@@ -14,6 +14,7 @@ import installationTextsStore, {
   parseResetInput,
   parseTextTarget
 } from '../services/installation-texts.service.js';
+import { fetchBundledTextHashFromAuthBackend } from '../services/authBackend.service.js';
 import { createSensitiveActionVerifier } from '../services/sensitive-action.service.js';
 import { getVersionAcceptanceFigures } from '../services/text-acceptance.service.js';
 
@@ -42,7 +43,9 @@ export function createInstallationTextsRouter({
   store = installationTextsStore,
   verifySensitiveAction = createSensitiveActionVerifier(),
   recordAuditEvent = (event) => recordAdminAuditEventBestEffort(pool, event),
-  acceptanceFigures = (target) => getVersionAcceptanceFigures(pool, target)
+  acceptanceFigures = (target) => getVersionAcceptanceFigures(pool, target, {
+    currentBundledHash: fetchBundledTextHashFromAuthBackend
+  })
 } = {}) {
   const router = express.Router();
 

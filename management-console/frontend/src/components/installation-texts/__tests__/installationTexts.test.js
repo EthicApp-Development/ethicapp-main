@@ -224,6 +224,9 @@ describe('installation texts helpers', () => {
     expect(acceptedByLabel({ ...figures, accountsAsked: null }, { id: 30 }, t, 'es_CL')).toBe('43 cuentas');
     expect(acceptedByLabel(figures, { id: 99 }, t, 'es_CL')).toBe('—');
     expect(acceptedByLabel(null, { id: 30 }, t, 'es_CL')).toBe('—');
+    // The bundled text in force whose current file auth-backend could not name.
+    expect(acceptedByLabel({ ...figures, versions: [{ ...figures.versions[0], acceptedBy: null, acceptedByAccountsAsked: null }] }, { id: 30 }, t, 'es_CL')).toBe('—');
+    expect(acceptedByLabel({ ...figures, bundledWithoutVersion: { acceptedBy: null, acceptedByAccountsAsked: null } }, null, t, 'es_CL')).toBe('—');
     expect(acceptedByLabel({ ...figures, accountsAsked: 1, versions: [{ ...figures.versions[0], acceptedByAccountsAsked: 1 }] }, { id: 30 }, translator(enUS), 'en_US'))
       .toBe('1 of 1 account');
   });

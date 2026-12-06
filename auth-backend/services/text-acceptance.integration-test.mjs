@@ -14,11 +14,11 @@ import express from 'express';
 import pg from 'pg';
 import supertest from 'supertest';
 
-import { findEffectiveText } from './institution-texts.js';
 import {
   TextChangedError,
   acceptShownText,
   createBundledTextHasher,
+  findCurrentText,
   findPendingTexts
 } from './text-acceptance.js';
 
@@ -87,8 +87,8 @@ async function publish(client, documentKey, locale, content) {
 
 // The text a page showing the effective version would send.
 async function shownEffective(client, documentKey, locale) {
-  const effective = await findEffectiveText(client, documentKey, locale);
-  return { documentKey, locale, versionId: effective.id, source: effective.source };
+  const effective = await findCurrentText(client, documentKey, locale);
+  return { documentKey, locale, versionId: effective.id, source: effective.source, bundledSha256: effective.bundledSha256 };
 }
 
 const hashBundledText = createBundledTextHasher();
@@ -120,7 +120,7 @@ test('#1250: an account accepts the effective texts once, and again after each p
     assert.ok(pending[0].previousAcceptance.acceptedAt);
 
     // An older text is refused and nothing is recorded.
-    const stale = { documentKey: 'privacy', locale: 'es_CL', versionId: published - 1, source: 'bundled' };
+    const stale = { documentKey: 'privacy', locale: 'es_CL', versionId: published - 1, source: 'bundled', bundledSha256: 'a'.repeat(64) };
     await assert.rejects(acceptShownText(client, { userId, shown: stale, context: 'sign_in' }), TextChangedError);
 
     await acceptShownText(client, { userId, shown: await shownEffective(client, 'privacy', 'es_CL'), context: 'sign_in' });
@@ -150,6 +150,17 @@ test('#1250: an account accepts the effective texts once, and again after each p
     ]);
     assert.deepEqual(await findPendingTexts(client, { userId, locale: 'es_CL' }), []);
 
+    // A release that ships another bundled privacy file asks again for it,
+    // and the bundled sign-up notice, unchanged in that release, stays
+    // accepted unless it applies too.
+    const otherRelease = {
+      hashBundledText: async (documentKey, locale) => (documentKey === 'privacy'
+        ? 'f'.repeat(64)
+        : hashBundledText(documentKey, locale))
+    };
+    pending = await findPendingTexts(client, { userId, locale: 'es_CL' }, otherRelease);
+    assert.deepEqual(pending.map((text) => [text.documentKey, text.bundledSha256]), [['privacy', 'f'.repeat(64)]]);
+
     // Another locale is a document of its own.
     assert.equal((await findPendingTexts(client, { userId, locale: 'en_US' })).length, 2);
   });
@@ -176,8 +187,14 @@ test('#1250: POST /register records the three texts with the new account, in its
   const email = `it-1250-${randomUUID()}@example.com`;
   const acceptedTexts = [];
   for (const documentKey of ['privacy', 'terms', 'sign-up-notice']) {
-    const effective = await findEffectiveText(getPool(), documentKey, 'en_US');
-    acceptedTexts.push({ document_key: documentKey, locale: 'en_US', version_id: effective.id, source: effective.source });
+    const effective = await findCurrentText(getPool(), documentKey, 'en_US');
+    acceptedTexts.push({
+      document_key: documentKey,
+      locale: 'en_US',
+      version_id: effective.id,
+      source: effective.source,
+      bundled_sha256: effective.bundledSha256
+    });
   }
   const payload = {
     firstname: 'Integration',
@@ -193,7 +210,7 @@ test('#1250: POST /register records the three texts with the new account, in its
   try {
     // A text that is not the effective one: refused, and no account is left.
     const stale = acceptedTexts.map((text) => (text.document_key === 'terms'
-      ? { ...text, version_id: 999999999, source: 'installation' }
+      ? { ...text, version_id: 999999999, source: 'installation', bundled_sha256: null }
       : text));
     const refused = await supertest(app).post('/register').send({ ...payload, accepted_texts: stale });
     assert.equal(refused.status, 409);

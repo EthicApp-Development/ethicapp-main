@@ -101,7 +101,8 @@ function AcceptTextsPage() {
         document_key: document.documentKey,
         locale: document.locale,
         version_id: document.id,
-        source: document.source
+        source: document.source,
+        bundled_sha256: document.source === 'bundled' ? document.bundledSha256 : null
       }));
     } catch (failure) {
       handleFailure(failure, t('acceptTexts.acceptError'));

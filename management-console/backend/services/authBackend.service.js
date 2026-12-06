@@ -390,3 +390,33 @@ export async function createUserAccountWithAuthBackend({
     welcomeEmailSent: body?.welcome_email_sent === true
   };
 }
+
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+// The hash of the bundled file auth-backend ships for a document and locale
+// (#1250), from its public GET /texts/:documentKey/:locale over the internal
+// network. auth-backend's sign-in check compares acceptances of the bundled
+// text with this same hash, so the console's statuses and figures cannot
+// disagree with what users are asked. Resolves to null when the
+// installation's text applies at auth-backend (a publication between the
+// console's read and this call); rejects when auth-backend cannot be
+// reached or answers without a hash.
+export async function fetchBundledTextHashFromAuthBackend(documentKey, locale) {
+  const response = await fetch(
+    buildUrl(`/texts/${encodeURIComponent(documentKey)}/${encodeURIComponent(locale)}`),
+    { headers: { Accept: 'application/json' } }
+  );
+
+  if (!response.ok) {
+    throw new Error(`AUTH_BACKEND_TEXT_${response.status}`);
+  }
+
+  const body = await response.json();
+  if (body?.source !== 'bundled') {
+    return null;
+  }
+  if (typeof body.bundledSha256 !== 'string' || !SHA256_HEX.test(body.bundledSha256)) {
+    throw new Error('AUTH_BACKEND_TEXT_WITHOUT_HASH');
+  }
+  return body.bundledSha256;
+}

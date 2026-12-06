@@ -74,6 +74,20 @@ export function createBundledTextHasher({ contentRoot = BUNDLED_CONTENT_ROOT, re
 const defaultHashBundledText = createBundledTextHasher();
 
 /**
+ * The effective text of a document in a locale (findEffectiveText), with
+ * `bundledSha256`: the hash of the bundled file this release ships while the
+ * bundled text applies, null for the installation's text. Rejects when the
+ * bundled file cannot be read.
+ */
+export async function findCurrentText(db, documentKey, locale, { hashBundledText = defaultHashBundledText } = {}) {
+  const effective = await findEffectiveText(db, documentKey, locale);
+  return {
+    ...effective,
+    bundledSha256: effective.source === 'bundled' ? await hashBundledText(documentKey, locale) : null
+  };
+}
+
+/**
  * An account's acceptances of some documents in a locale, latest first.
  *
  * @returns {Promise<Array<{ documentKey: string, textVersionId: number | null,
@@ -87,6 +101,7 @@ async function findAcceptances(db, { userId, locale, documentKeys }) {
         a.text_version_id,
         v.version,
         (a.text_version_id IS NULL OR v.content IS NULL) AS bundled,
+        a.bundled_sha256,
         a.accepted_at
       FROM user_text_acceptances a
       LEFT JOIN institution_text_versions v ON v.id = a.text_version_id
@@ -104,6 +119,7 @@ async function findAcceptances(db, { userId, locale, documentKeys }) {
     textVersionId: row.text_version_id === null ? null : Number(row.text_version_id),
     version: row.version === null ? null : Number(row.version),
     bundled: row.bundled === true,
+    bundledSha256: row.bundled_sha256 ? String(row.bundled_sha256).trim() : null,
     acceptedAt: new Date(row.accepted_at).toISOString()
   }));
 }
@@ -121,12 +137,13 @@ async function findChangeReason(db, textVersionId) {
 }
 
 /**
- * The documents of DOCUMENTS_ACCEPTED_AT_SIGN_IN whose effective version, in
- * the account's locale, the account has not accepted, in that order. An
- * account without any acceptance (created by an administrator, or before
- * acceptances were recorded) gets every document.
+ * The documents of DOCUMENTS_ACCEPTED_AT_SIGN_IN whose effective text, in
+ * the account's locale, the account has not accepted, in that order: a new
+ * publication, a return to the bundled text, or a bundled file changed by a
+ * release. An account without any acceptance (created by an administrator,
+ * or before acceptances were recorded) gets every document.
  *
- * Each item is the effective text as findEffectiveText returns it, with the
+ * Each item is the effective text as findCurrentText returns it, with the
  * reason the administrator gave for the deciding row (`changeReason`, or
  * null) and the account's latest acceptance of the document in that locale
  * (`previousAcceptance`: `{ version, bundled, acceptedAt }`, or null).
@@ -134,7 +151,7 @@ async function findChangeReason(db, textVersionId) {
  * @param {{ query: Function }} db
  * @param {{ userId: number, locale: string }} account
  */
-export async function findPendingTexts(db, { userId, locale }) {
+export async function findPendingTexts(db, { userId, locale }, { hashBundledText = defaultHashBundledText } = {}) {
   const acceptances = await findAcceptances(db, {
     userId,
     locale,
@@ -143,7 +160,7 @@ export async function findPendingTexts(db, { userId, locale }) {
   const pending = [];
 
   for (const documentKey of DOCUMENTS_ACCEPTED_AT_SIGN_IN) {
-    const effective = await findEffectiveText(db, documentKey, locale);
+    const effective = await findCurrentText(db, documentKey, locale, { hashBundledText });
     const ofDocument = acceptances.filter((acceptance) => acceptance.documentKey === documentKey);
 
     if (ofDocument.some((acceptance) => acceptsEffectiveVersion(acceptance, effective))) {
@@ -165,8 +182,8 @@ export async function findPendingTexts(db, { userId, locale }) {
 
 /**
  * Records that the account accepted the text it was shown, after checking
- * that the text is the effective one. For the bundled text, the hash of the
- * file this release ships is stored with it.
+ * that the text is the effective one, the bundled file included. For the
+ * bundled text, the hash of the file this release ships is stored with it.
  *
  * Throws TextChangedError when the shown text is not the effective one, and
  * rejects without recording when the bundled file cannot be read.
@@ -183,15 +200,13 @@ export async function acceptShownText(
   { userId, shown, context },
   { hashBundledText = defaultHashBundledText } = {}
 ) {
-  const effective = await findEffectiveText(db, shown.documentKey, shown.locale);
+  const effective = await findCurrentText(db, shown.documentKey, shown.locale, { hashBundledText });
 
   if (!isEffectiveText(shown, effective)) {
     throw new TextChangedError(shown.documentKey, shown.locale);
   }
 
-  const bundledSha256 = effective.source === 'bundled'
-    ? await hashBundledText(shown.documentKey, shown.locale)
-    : null;
+  const { bundledSha256 } = effective;
 
   const result = await db.query(
     `

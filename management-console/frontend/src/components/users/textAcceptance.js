@@ -4,7 +4,8 @@
 const STATUS_BADGES = Object.freeze({
   current: 'success',
   pending: 'warning',
-  outdated: 'secondary'
+  outdated: 'secondary',
+  unknown: 'light'
 });
 
 // The badge variant of an acceptance status.
@@ -45,6 +46,9 @@ export function statusLabel(acceptance) {
   }
   if (acceptance.status === 'outdated') {
     return { key: 'pages.userShow.textAcceptance.status.outdated', params: {} };
+  }
+  if (acceptance.status === 'unknown') {
+    return { key: 'pages.userShow.textAcceptance.status.unknown', params: {} };
   }
   return { key: 'pages.userShow.textAcceptance.status.current', params: {} };
 }

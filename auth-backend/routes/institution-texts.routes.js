@@ -3,7 +3,8 @@ import express from 'express';
 import db from '../config/database.js';
 import authMessages from '../i18n/messages/auth-messages.js';
 import { translateMessage } from '../i18n/locale.js';
-import { findEffectiveText, isTextDocumentKey, isTextLocale } from '../services/institution-texts.js';
+import { isTextDocumentKey, isTextLocale } from '../services/institution-texts.js';
+import { findCurrentText } from '../services/text-acceptance.js';
 
 const router = express.Router();
 
@@ -27,7 +28,9 @@ router.get('/texts/:documentKey/:locale', async (req, res, next) => {
   }
 
   try {
-    const text = await findEffectiveText(db, documentKey, locale);
+    // bundledSha256 names the bundled file while it applies; the sign-up
+    // form sends it back with the acceptance (#1250).
+    const text = await findCurrentText(db, documentKey, locale);
     res.set('Cache-Control', 'no-cache');
     return res.status(200).json(text);
   } catch (error) {

@@ -30,11 +30,12 @@
 -- release (before the installation's name and contact are filled in). It
 -- identifies the bundled text across releases without a release name, which
 -- the code does not carry. A release that changes a bundled file gives it a
--- new hash, and the record keeps telling the two texts apart. Whether such a
--- release asks accounts to accept again is the application's rule: the
--- sign-in check compares text_version_id only, so it does not (only a
--- publication or a return to the bundled text in the management console
--- does).
+-- new hash, and the record keeps telling the two texts apart. The sign-in
+-- check compares the hash too while the bundled text applies, so such a
+-- release asks every account to accept again, as a publication or a return
+-- to the bundled text does (maintainer's decision: any change of the
+-- effective text). A change of the installation's name or contact changes
+-- no hash and asks nothing.
 --
 -- A trigger checks that the version row belongs to the same document and
 -- locale, and that bundled_sha256 is set exactly when the bundled text

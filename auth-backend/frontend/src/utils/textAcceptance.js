@@ -9,18 +9,22 @@ export const SIGN_UP_DOCUMENT_KEYS = Object.freeze(['privacy', 'terms', 'sign-up
 
 /**
  * The text a page showed, as auth-backend reads it, or null when the version
- * is not known: still loading, or `fallback` (the request for the text
- * failed and the bundled file was shown without knowing which version
- * applies). An acceptance is never sent for an unknown version.
+ * is not known: still loading, `fallback` (the request for the text failed
+ * and the bundled file was shown without knowing which version applies), or
+ * a bundled text without the hash of its file. An acceptance is never sent
+ * for an unknown version.
  *
  * @param {string} documentKey
  * @param {string} locale
  * @param {import('./effectiveText').EffectiveText | { status: 'loading' }} text
  * @returns {{ document_key: string, locale: string, version_id: number | null,
- *   source: 'installation' | 'bundled' } | null}
+ *   source: 'installation' | 'bundled', bundled_sha256: string | null } | null}
  */
 export function shownText(documentKey, locale, text) {
   if (!text || (text.status !== 'installation' && text.status !== 'bundled')) {
+    return null;
+  }
+  if (text.status === 'bundled' && !text.bundledSha256) {
     return null;
   }
 
@@ -28,7 +32,8 @@ export function shownText(documentKey, locale, text) {
     document_key: documentKey,
     locale,
     version_id: text.id ?? null,
-    source: text.status
+    source: text.status,
+    bundled_sha256: text.status === 'bundled' ? text.bundledSha256 : null
   };
 }
 
@@ -97,7 +102,8 @@ export function acceptanceText(document, bundledMarkdown) {
       bundled: false,
       id: document.id,
       version: document.version,
-      publishedAt: document.publishedAt
+      publishedAt: document.publishedAt,
+      bundledSha256: null
     };
   }
 
@@ -107,6 +113,7 @@ export function acceptanceText(document, bundledMarkdown) {
     bundled: true,
     id: document.id,
     version: document.version,
-    publishedAt: document.publishedAt
+    publishedAt: document.publishedAt,
+    bundledSha256: document.bundledSha256 ?? null
   };
 }

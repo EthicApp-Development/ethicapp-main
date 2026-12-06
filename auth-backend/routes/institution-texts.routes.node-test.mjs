@@ -1,7 +1,16 @@
 import { describe, test, mock, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import express from 'express';
 import supertest from 'supertest';
+
+// The hash of a bundled file, which the endpoint names while the bundled
+// text applies (#1250).
+function bundledHash(directory, locale) {
+  const file = new URL(`../frontend/src/content/${directory}/${locale}.md`, import.meta.url);
+  return crypto.createHash('sha256').update(readFileSync(file)).digest('hex');
+}
 
 const dbMock = { query: mock.fn() };
 
@@ -40,7 +49,8 @@ describe('GET /texts/:documentKey/:locale', () => {
       content: null,
       id: null,
       version: null,
-      publishedAt: null
+      publishedAt: null,
+      bundledSha256: bundledHash('legal/privacy', 'es_CL')
     });
   });
 
@@ -57,7 +67,8 @@ describe('GET /texts/:documentKey/:locale', () => {
       content: '## Aviso\n\nTexto.',
       id: 17,
       version: 3,
-      publishedAt: '2026-12-05T10:30:00.000Z'
+      publishedAt: '2026-12-05T10:30:00.000Z',
+      bundledSha256: null
     });
   });
 
@@ -74,7 +85,8 @@ describe('GET /texts/:documentKey/:locale', () => {
       content: null,
       id: 18,
       version: 4,
-      publishedAt: '2026-12-05T10:30:00.000Z'
+      publishedAt: '2026-12-05T10:30:00.000Z',
+      bundledSha256: bundledHash('legal/terms', 'es_CL')
     });
   });
 

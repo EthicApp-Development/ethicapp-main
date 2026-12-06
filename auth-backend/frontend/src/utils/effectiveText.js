@@ -20,7 +20,12 @@
  *   null when no row exists, and for `fallback`.
  * @property {number | null} version That row's version number.
  * @property {string | null} publishedAt When that row was published (ISO 8601).
+ * @property {string | null} bundledSha256 For `bundled`, the SHA-256 of the
+ *   bundled file auth-backend ships (#1250), which an acceptance sends back;
+ *   null otherwise, and for `fallback`.
  */
+
+const SHA256_HEX = /^[0-9a-f]{64}$/;
 
 function isPositiveInteger(value) {
   return Number.isSafeInteger(value) && value > 0;
@@ -58,7 +63,10 @@ function readResponse(response, documentKey, locale) {
     return hasText && identity.id !== null ? { ...identity, content: response.content } : null;
   }
   if (response.source === 'bundled' && response.content === null) {
-    return { ...identity, content: null };
+    const bundledSha256 = typeof response.bundledSha256 === 'string' && SHA256_HEX.test(response.bundledSha256)
+      ? response.bundledSha256
+      : null;
+    return { ...identity, content: null, bundledSha256 };
   }
   return null;
 }
@@ -89,7 +97,8 @@ export async function resolveEffectiveText({ documentKey, locale, fetchText, loa
       bundled: false,
       id: answer.id,
       version: answer.version,
-      publishedAt: answer.publishedAt
+      publishedAt: answer.publishedAt,
+      bundledSha256: null
     };
   }
 
@@ -100,6 +109,7 @@ export async function resolveEffectiveText({ documentKey, locale, fetchText, loa
     bundled: true,
     id: answer ? answer.id : null,
     version: answer ? answer.version : null,
-    publishedAt: answer ? answer.publishedAt : null
+    publishedAt: answer ? answer.publishedAt : null,
+    bundledSha256: answer ? answer.bundledSha256 : null
   };
 }

@@ -284,12 +284,17 @@ export function acceptedByLabel(figures, version, t, locale) {
   }
 
   if (!version) {
-    const acceptedBy = figures.bundledWithoutVersion?.acceptedBy ?? 0;
+    const acceptedBy = figures.bundledWithoutVersion?.acceptedBy;
+    if (acceptedBy === null) {
+      return '—';
+    }
     return acceptedBy > 0 ? accountsLabel(t, acceptedBy, locale) : t(`${PREFIX}.history.noRecord`);
   }
 
+  // A null count: the bundled text in force, whose current file auth-backend
+  // could not name.
   const row = (figures.versions || []).find((item) => item.versionId === version.id);
-  if (!row) {
+  if (!row || row.acceptedBy === null) {
     return '—';
   }
 

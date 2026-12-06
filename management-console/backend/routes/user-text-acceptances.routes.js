@@ -2,6 +2,7 @@ import express from 'express';
 
 import { pool } from '../config/database.js';
 import requireManagementRole from '../middleware/requireManagementRole.js';
+import { fetchBundledTextHashFromAuthBackend } from '../services/authBackend.service.js';
 import {
   TEXT_ACCEPTANCE_ERRORS,
   TextAcceptanceError,
@@ -20,7 +21,9 @@ const STATUS_BY_CODE = Object.freeze({
 
 export function createUserTextAcceptancesRouter({
   requireManagementRoleMiddleware = requireManagementRole,
-  listUserTextAcceptancesService = (userId) => listUserTextAcceptances(pool, userId)
+  listUserTextAcceptancesService = (userId) => listUserTextAcceptances(pool, userId, {
+    currentBundledHash: fetchBundledTextHashFromAuthBackend
+  })
 } = {}) {
   const router = express.Router();
 

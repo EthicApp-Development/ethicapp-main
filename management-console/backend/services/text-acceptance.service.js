@@ -7,11 +7,18 @@
 // auth-backend writes the rows and decides at sign-in what an account must
 // accept (auth-backend/services/text-acceptance-rules.js). The rule this
 // module mirrors: an account must accept, at its next sign-in, the
-// effective version of the privacy policy and of the sign-up notice in its
-// preferred locale, where the effective version is the latest
+// effective text of the privacy policy and of the sign-up notice in its
+// preferred locale. The effective text is the latest
 // institution_text_versions row of the document and locale (a return to the
-// bundled text included), or no row at all. A release that changes a
-// bundled file asks nothing.
+// bundled text included), or no row at all; while the bundled text applies,
+// it is also the bundled file this release ships, named by its SHA-256, so a
+// release that changes the file asks again.
+//
+// The current hash comes from auth-backend (currentBundledHash, see
+// services/authBackend.service.js), the one that asks users: the console
+// never computes it on its own. When it cannot be read, the user page says
+// the status is unknown and the figures leave the bundled text's count
+// out, rather than guess.
 
 // The documents auth-backend asks for at sign-in.
 export const DOCUMENTS_ACCEPTED_AT_SIGN_IN = Object.freeze(['privacy', 'sign-up-notice']);
@@ -89,6 +96,21 @@ async function findEffectiveVersions(db) {
 
 const NO_ROW = Object.freeze({ versionId: null, version: null, bundled: true });
 
+// currentBundledHash, asked once per document and locale; a failure gives
+// undefined (unknown).
+function memoizedHashes(currentBundledHash) {
+  const hashes = new Map();
+  return (documentKey, locale) => {
+    const key = `${documentKey}/${locale}`;
+    if (!hashes.has(key)) {
+      hashes.set(key, Promise.resolve()
+        .then(() => currentBundledHash(documentKey, locale))
+        .then((hash) => hash ?? undefined, () => undefined));
+    }
+    return hashes.get(key);
+  };
+}
+
 function compareDocuments(a, b) {
   return DOCUMENT_ORDER.indexOf(a.documentKey) - DOCUMENT_ORDER.indexOf(b.documentKey)
     || LOCALE_ORDER.indexOf(a.locale) - LOCALE_ORDER.indexOf(b.locale);
@@ -103,17 +125,20 @@ function compareDocuments(a, b) {
  * Each item: `{ documentKey, locale, accepted, effective, status }`, where
  * - `accepted` is `{ versionId, version, bundled, bundledSha256, acceptedAt,
  *   context }` or null;
- * - `effective` is `{ versionId, version, bundled }`;
- * - `status` is `current` (the effective version is accepted), `pending`
- *   (asked for at the next sign-in) or `outdated` (an earlier version,
- *   which is not asked for again: the terms of use, the cookie notice, or a
- *   locale the account no longer uses).
+ * - `effective` is `{ versionId, version, bundled, bundledSha256 }`, the
+ *   hash being the current bundled file's while the bundled text applies;
+ * - `status` is `current` (the effective text is accepted), `pending`
+ *   (asked for at the next sign-in), `outdated` (an earlier text, which is
+ *   not asked for again: the terms of use, the cookie notice, or a locale
+ *   the account no longer uses), or `unknown` (the bundled text applies and
+ *   its current hash could not be read from auth-backend).
  *
  * @param {{ query: Function }} db
  * @param {number} userId
+ * @param {{ currentBundledHash: (documentKey: string, locale: string) => Promise<string | null> }} options
  * @returns {Promise<{ locale: string, acceptances: object[] }>}
  */
-export async function listUserTextAcceptances(db, userId) {
+export async function listUserTextAcceptances(db, userId, { currentBundledHash }) {
   if (!Number.isSafeInteger(userId) || userId <= 0) {
     throw new TextAcceptanceError(TEXT_ACCEPTANCE_ERRORS.invalidUserId);
   }
@@ -143,9 +168,18 @@ export async function listUserTextAcceptances(db, userId) {
     [userId]
   );
   const effectiveVersions = await findEffectiveVersions(db);
+  const hashOf = memoizedHashes(currentBundledHash);
 
-  const acceptances = acceptanceResult.rows.map((row) => {
-    const effective = effectiveVersions.get(`${row.document_key}/${row.locale}`) || NO_ROW;
+  // The effective text of a document and locale, with the current bundled
+  // hash while the bundled text applies (undefined when unknown).
+  async function effectiveOf(documentKey, textLocale) {
+    const effective = effectiveVersions.get(`${documentKey}/${textLocale}`) || NO_ROW;
+    return { ...effective, bundledSha256: effective.bundled ? await hashOf(documentKey, textLocale) : null };
+  }
+
+  const acceptances = [];
+  for (const row of acceptanceResult.rows) {
+    const effective = await effectiveOf(row.document_key, row.locale);
     const accepted = {
       versionId: toId(row.text_version_id),
       version: row.version === null ? null : Number(row.version),
@@ -155,22 +189,31 @@ export async function listUserTextAcceptances(db, userId) {
       context: row.context
     };
     const askedAtSignIn = DOCUMENTS_ACCEPTED_AT_SIGN_IN.includes(row.document_key) && row.locale === locale;
-    let status = 'outdated';
+    let status = askedAtSignIn ? 'pending' : 'outdated';
     if (accepted.versionId === effective.versionId) {
-      status = 'current';
-    } else if (askedAtSignIn) {
-      status = 'pending';
+      if (!effective.bundled || accepted.bundledSha256 === effective.bundledSha256) {
+        status = 'current';
+      } else if (effective.bundledSha256 === undefined) {
+        status = 'unknown';
+      }
     }
-    return { documentKey: row.document_key, locale: row.locale, accepted, effective, status };
-  });
+    acceptances.push({
+      documentKey: row.document_key,
+      locale: row.locale,
+      accepted,
+      effective: { ...effective, bundledSha256: effective.bundledSha256 ?? null },
+      status
+    });
+  }
 
   for (const documentKey of DOCUMENTS_ACCEPTED_AT_SIGN_IN) {
     if (!acceptances.some((item) => item.documentKey === documentKey && item.locale === locale)) {
+      const effective = await effectiveOf(documentKey, locale);
       acceptances.push({
         documentKey,
         locale,
         accepted: null,
-        effective: effectiveVersions.get(`${documentKey}/${locale}`) || NO_ROW,
+        effective: { ...effective, bundledSha256: effective.bundledSha256 ?? null },
         status: 'pending'
       });
     }
@@ -192,7 +235,8 @@ function readDocument({ documentKey, locale }) {
  * document that is not asked for at sign-in (the terms of use, the cookie
  * notice): its confirmation must not say anyone will be asked.
  *
- * The same figure applies to a return to the bundled text.
+ * The same figure applies to a return to the bundled text. A publication
+ * or a return asks every one of them, so the figure needs no hash.
  *
  * @param {{ query: Function }} db
  * @param {{ documentKey: string, locale: string }} document
@@ -234,11 +278,20 @@ export async function countAccountsAskedToAccept(db, { documentKey, locale }) {
  * - `bundledWithoutVersion`: `{ acceptedBy, acceptedByAccountsAsked }` for
  *   the bundled text accepted before the installation published anything
  *   (no row), which is the effective text while `versions` is empty.
+ * - `bundledSha256`: the current bundled file's hash while the bundled text
+ *   applies, else null.
+ *
+ * While the bundled text applies (no row, or a return to it in force), its
+ * counts are of the acceptances of the current bundled file only: an
+ * account that accepted the file of an earlier release is asked again. They
+ * are null when that hash cannot be read from auth-backend. Earlier rows
+ * count every acceptance of the row, whatever bundled file it was.
  *
  * @param {{ query: Function }} db
  * @param {{ documentKey: string, locale: string }} document
+ * @param {{ currentBundledHash: (documentKey: string, locale: string) => Promise<string | null> }} options
  */
-export async function getVersionAcceptanceFigures(db, { documentKey, locale }) {
+export async function getVersionAcceptanceFigures(db, { documentKey, locale }, { currentBundledHash }) {
   readDocument({ documentKey, locale });
 
   const askedAtSignIn = DOCUMENTS_ACCEPTED_AT_SIGN_IN.includes(documentKey);
@@ -253,41 +306,74 @@ export async function getVersionAcceptanceFigures(db, { documentKey, locale }) {
     `,
     [INSTITUTION_ID, documentKey, locale]
   );
+  const bundledInForce = versionsResult.rows.length === 0 || versionsResult.rows[0].bundled === true;
+  let bundledSha256 = null;
+  let hashUnknown = false;
+  if (bundledInForce) {
+    try {
+      bundledSha256 = (await currentBundledHash(documentKey, locale)) ?? null;
+    } catch {
+      bundledSha256 = null;
+    }
+    hashUnknown = bundledSha256 === null;
+  }
+
+  const askedFilter = `
+    u.active = true
+    AND u.email_confirmed = true
+    AND ${ACCOUNT_LOCALE_SQL.replaceAll('preferred_locale', 'u.preferred_locale')} = $2
+  `;
   const countsResult = await db.query(
     `
       SELECT
         a.text_version_id,
         count(DISTINCT a.user_id)::int AS accepted_by,
-        count(DISTINCT a.user_id) FILTER (
-          WHERE u.active = true
-            AND u.email_confirmed = true
-            AND ${ACCOUNT_LOCALE_SQL.replaceAll('preferred_locale', 'u.preferred_locale')} = $2
-        )::int AS accepted_by_accounts_asked
+        count(DISTINCT a.user_id) FILTER (WHERE ${askedFilter})::int AS accepted_by_accounts_asked,
+        count(DISTINCT a.user_id) FILTER (WHERE a.bundled_sha256 = $3)::int AS accepted_current,
+        count(DISTINCT a.user_id) FILTER (WHERE a.bundled_sha256 = $3 AND ${askedFilter})::int
+          AS accepted_current_by_accounts_asked
       FROM user_text_acceptances a
       INNER JOIN users u ON u.id = a.user_id
       WHERE a.document_key = $1
         AND a.locale = $2
       GROUP BY a.text_version_id
     `,
-    [documentKey, locale]
+    [documentKey, locale, bundledSha256]
   );
 
   const counts = new Map(countsResult.rows.map((row) => [toId(row.text_version_id), {
-    acceptedBy: Number(row.accepted_by),
-    acceptedByAccountsAsked: Number(row.accepted_by_accounts_asked)
+    all: { acceptedBy: Number(row.accepted_by), acceptedByAccountsAsked: Number(row.accepted_by_accounts_asked) },
+    current: {
+      acceptedBy: Number(row.accepted_current),
+      acceptedByAccountsAsked: Number(row.accepted_current_by_accounts_asked)
+    }
   }]));
   const none = { acceptedBy: 0, acceptedByAccountsAsked: 0 };
+  const unknown = { acceptedBy: null, acceptedByAccountsAsked: null };
+
+  // The counts of a row; for the bundled text in force, of its current file.
+  function countsOf(versionId, inForceBundled) {
+    if (inForceBundled && hashUnknown) {
+      return unknown;
+    }
+    const row = counts.get(versionId);
+    if (!row) {
+      return none;
+    }
+    return inForceBundled ? row.current : row.all;
+  }
 
   return {
     askedAtSignIn,
     accountsAsked: askedAtSignIn ? await countAccountsAskedToAccept(db, { documentKey, locale }) : null,
+    bundledSha256,
     versions: versionsResult.rows.map((row, index) => ({
       versionId: toId(row.id),
       version: Number(row.version),
       bundled: row.bundled === true,
       effective: index === 0,
-      ...(counts.get(toId(row.id)) || none)
+      ...countsOf(toId(row.id), index === 0 && row.bundled === true)
     })),
-    bundledWithoutVersion: counts.get(null) || none
+    bundledWithoutVersion: countsOf(null, versionsResult.rows.length === 0)
   };
 }

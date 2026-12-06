@@ -103,7 +103,7 @@ function TextAcceptancePanel({ userId }) {
                     {item.accepted ? t(`pages.userShow.textAcceptance.contexts.${item.accepted.context}`) : ''}
                   </td>
                   <td>
-                    <Badge pill bg={acceptanceStatusVariant(item.status)} text={item.status === 'pending' ? 'dark' : undefined}>
+                    <Badge pill bg={acceptanceStatusVariant(item.status)} text={item.status === 'pending' || item.status === 'unknown' ? 'dark' : undefined}>
                       {label(statusLabel(item))}
                     </Badge>
                   </td>

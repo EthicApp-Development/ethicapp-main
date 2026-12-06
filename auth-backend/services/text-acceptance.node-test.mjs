@@ -48,6 +48,7 @@ function fakeDatabase({ versions = [], acceptances = [] } = {}) {
             text_version_id: row.text_version_id === null ? null : String(row.text_version_id),
             version: version ? version.version : null,
             bundled: row.text_version_id === null || version.content === null,
+            bundled_sha256: row.bundled_sha256 ?? null,
             accepted_at: row.accepted_at
           };
         });
@@ -73,15 +74,26 @@ const version = (id, documentKey, number, content, extra = {}) => ({
   id, document_key: documentKey, locale: 'es_CL', version: number, content, ...extra
 });
 
-const acceptance = (documentKey, textVersionId, acceptedAt) => ({
-  user_id: 3, document_key: documentKey, locale: 'es_CL', text_version_id: textVersionId, accepted_at: new Date(acceptedAt)
+// An acceptance; one of the bundled text carries the hash of its file.
+const acceptance = (documentKey, textVersionId, acceptedAt, bundledSha256 = BUNDLED_HASH) => ({
+  user_id: 3,
+  document_key: documentKey,
+  locale: 'es_CL',
+  text_version_id: textVersionId,
+  bundled_sha256: bundledSha256,
+  accepted_at: new Date(acceptedAt)
 });
+
+// The bundled files of the release under test all hash to BUNDLED_HASH,
+// unless a test ships another.
+const shipped = (hash = BUNDLED_HASH) => ({ hashBundledText: async () => hash });
+const NEW_HASH = 'e'.repeat(64);
 
 describe('findPendingTexts (#1250)', () => {
   test('an account without any acceptance accepts both documents, bundled ones included', async () => {
     const db = fakeDatabase();
 
-    const pending = await findPendingTexts(db, { userId: 3, locale: 'es_CL' });
+    const pending = await findPendingTexts(db, { userId: 3, locale: 'es_CL' }, shipped());
 
     assert.deepEqual(pending.map((text) => [text.documentKey, text.source, text.id]), [
       ['privacy', 'bundled', null],
@@ -93,10 +105,39 @@ describe('findPendingTexts (#1250)', () => {
   test('nothing is pending once the effective versions are accepted', async () => {
     const db = fakeDatabase({
       versions: [version(1, 'privacy', 1, 'Mine')],
-      acceptances: [acceptance('privacy', 1, '2026-12-10'), acceptance('sign-up-notice', null, '2026-12-06')]
+      acceptances: [acceptance('privacy', 1, '2026-12-10', null), acceptance('sign-up-notice', null, '2026-12-06')]
     });
 
-    assert.deepEqual(await findPendingTexts(db, { userId: 3, locale: 'es_CL' }), []);
+    assert.deepEqual(await findPendingTexts(db, { userId: 3, locale: 'es_CL' }, shipped()), []);
+  });
+
+  test('a release that changes the bundled file asks again for that document only (maintainer\'s decision)', async () => {
+    const db = fakeDatabase({
+      versions: [version(1, 'privacy', 1, 'Mine')],
+      acceptances: [acceptance('privacy', 1, '2026-12-10', null), acceptance('sign-up-notice', null, '2026-12-06')]
+    });
+
+    const pending = await findPendingTexts(db, { userId: 3, locale: 'es_CL' }, shipped(NEW_HASH));
+
+    // The installation's privacy policy in force is unaffected.
+    assert.deepEqual(pending.map((text) => [text.documentKey, text.source, text.id, text.bundledSha256]), [
+      ['sign-up-notice', 'bundled', null, NEW_HASH]
+    ]);
+    // The screen words it as an update of what the account accepted.
+    assert.deepEqual(pending[0].previousAcceptance, { version: null, bundled: true, acceptedAt: '2026-12-06T00:00:00.000Z' });
+  });
+
+  test('a release that changes the bundled file asks again after a return to the bundled text too', async () => {
+    const db = fakeDatabase({
+      versions: [version(1, 'privacy', 1, 'Mine'), version(2, 'privacy', 2, null)],
+      acceptances: [acceptance('privacy', 2, '2026-12-10'), acceptance('sign-up-notice', null, '2026-12-06')]
+    });
+
+    assert.deepEqual(await findPendingTexts(db, { userId: 3, locale: 'es_CL' }, shipped()), []);
+    assert.deepEqual(
+      (await findPendingTexts(db, { userId: 3, locale: 'es_CL' }, shipped(NEW_HASH))).map((text) => [text.documentKey, text.id]),
+      [['privacy', 2], ['sign-up-notice', null]]
+    );
   });
 
   test('a new version is pending, with the reason and the previous acceptance', async () => {
@@ -113,7 +154,7 @@ describe('findPendingTexts (#1250)', () => {
       ]
     });
 
-    const pending = await findPendingTexts(db, { userId: 3, locale: 'es_CL' });
+    const pending = await findPendingTexts(db, { userId: 3, locale: 'es_CL' }, shipped());
 
     assert.equal(pending.length, 1);
     assert.equal(pending[0].documentKey, 'privacy');
@@ -135,7 +176,7 @@ describe('findPendingTexts (#1250)', () => {
       acceptances: [acceptance('privacy', null, '2026-12-05'), acceptance('sign-up-notice', 1, '2026-12-05')]
     });
 
-    const pending = await findPendingTexts(db, { userId: 3, locale: 'es_CL' });
+    const pending = await findPendingTexts(db, { userId: 3, locale: 'es_CL' }, shipped());
 
     assert.deepEqual(pending.map((text) => [text.documentKey, text.source, text.id, text.content]), [
       ['sign-up-notice', 'bundled', 2, null]
@@ -148,7 +189,7 @@ describe('findPendingTexts (#1250)', () => {
       acceptances: [acceptance('privacy', null, '2026-12-05'), acceptance('sign-up-notice', null, '2026-12-05')]
     });
 
-    const pending = await findPendingTexts(db, { userId: 3, locale: 'es_CL' });
+    const pending = await findPendingTexts(db, { userId: 3, locale: 'es_CL' }, shipped());
 
     assert.deepEqual(pending.map((text) => text.documentKey), ['privacy']);
     assert.deepEqual(pending[0].previousAcceptance, { version: null, bundled: true, acceptedAt: '2026-12-05T00:00:00.000Z' });
@@ -162,7 +203,7 @@ describe('findPendingTexts (#1250)', () => {
       ]
     });
 
-    assert.equal((await findPendingTexts(db, { userId: 3, locale: 'es_CL' })).length, 2);
+    assert.equal((await findPendingTexts(db, { userId: 3, locale: 'es_CL' }, shipped())).length, 2);
   });
 });
 
@@ -174,7 +215,7 @@ describe('acceptShownText (#1250)', () => {
 
     const result = await acceptShownText(
       db,
-      { userId: 3, shown: { documentKey: 'privacy', locale: 'es_CL', versionId: 7, source: 'installation' }, context: 'sign_in' },
+      { userId: 3, shown: { documentKey: 'privacy', locale: 'es_CL', versionId: 7, source: 'installation', bundledSha256: null }, context: 'sign_in' },
       { hashBundledText }
     );
 
@@ -187,12 +228,12 @@ describe('acceptShownText (#1250)', () => {
 
     await acceptShownText(
       db,
-      { userId: 3, shown: { documentKey: 'privacy', locale: 'es_CL', versionId: 8, source: 'bundled' }, context: 'sign_in' },
+      { userId: 3, shown: { documentKey: 'privacy', locale: 'es_CL', versionId: 8, source: 'bundled', bundledSha256: BUNDLED_HASH }, context: 'sign_in' },
       { hashBundledText }
     );
     await acceptShownText(
       db,
-      { userId: 3, shown: { documentKey: 'terms', locale: 'es_CL', versionId: null, source: 'bundled' }, context: 'sign_up' },
+      { userId: 3, shown: { documentKey: 'terms', locale: 'es_CL', versionId: null, source: 'bundled', bundledSha256: BUNDLED_HASH }, context: 'sign_up' },
       { hashBundledText }
     );
 
@@ -203,12 +244,13 @@ describe('acceptShownText (#1250)', () => {
   });
 
   for (const [label, shown] of [
-    ['an older version', { versionId: 7, source: 'installation' }],
-    ['the bundled text after a publication', { versionId: null, source: 'bundled' }],
-    ['the installation\'s text after a return to the bundled text', { versionId: 8, source: 'installation' }]
+    ['an older version', { versionId: 7, source: 'installation', bundledSha256: null }],
+    ['the bundled text after a publication', { versionId: null, source: 'bundled', bundledSha256: BUNDLED_HASH }],
+    ['the installation\'s text after a return to the bundled text', { versionId: 8, source: 'installation', bundledSha256: null }],
+    ['the bundled file of an earlier release', { versionId: 8, source: 'bundled', bundledSha256: NEW_HASH }]
   ]) {
     test(`refuses ${label} and records nothing`, async () => {
-      const versions = label.includes('return')
+      const versions = label.includes('return') || label.includes('release')
         ? [version(7, 'privacy', 1, 'Mine'), version(8, 'privacy', 2, null)]
         : [version(7, 'privacy', 1, 'Old'), version(8, 'privacy', 2, 'New')];
       const db = fakeDatabase({ versions });
@@ -230,7 +272,7 @@ describe('acceptShownText (#1250)', () => {
 
     await assert.rejects(acceptShownText(
       db,
-      { userId: 3, shown: { documentKey: 'privacy', locale: 'es_CL', versionId: null, source: 'bundled' }, context: 'sign_up' },
+      { userId: 3, shown: { documentKey: 'privacy', locale: 'es_CL', versionId: null, source: 'bundled', bundledSha256: BUNDLED_HASH }, context: 'sign_up' },
       { hashBundledText: async () => { throw new Error('ENOENT'); } }
     ), /ENOENT/);
     assert.deepEqual(db.state.inserts, []);

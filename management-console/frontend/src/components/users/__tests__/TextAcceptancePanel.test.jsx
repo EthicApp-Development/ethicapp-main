@@ -136,6 +136,8 @@ describe('text acceptance labels (#1250)', () => {
       .toBe('pages.userShow.textAcceptance.status.pendingBundled');
     expect(statusLabel({ status: 'outdated', effective: { version: 2, bundled: false } }).key)
       .toBe('pages.userShow.textAcceptance.status.outdated');
+    expect(statusLabel({ status: 'unknown', effective: { version: null, bundled: true } }).key)
+      .toBe('pages.userShow.textAcceptance.status.unknown');
     expect(shortHash(HASH)).toBe('c0ffee12');
     expect(showsLocales(acceptances)).toBe(false);
     expect(showsLocales([...acceptances, { ...acceptances[0], locale: 'en_US' }])).toBe(true);

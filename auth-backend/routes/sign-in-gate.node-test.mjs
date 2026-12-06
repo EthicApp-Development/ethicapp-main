@@ -68,6 +68,8 @@ const fakeDb = {
 const effectiveIds = new Map();
 // Rows that return to the bundled text.
 const returnIds = new Set();
+// The hash of the bundled files this "release" ships.
+let shippedHash = 'a'.repeat(64);
 let acceptances = [];
 let pendingTextsFailure = null;
 
@@ -84,6 +86,7 @@ function effectiveText(documentKey, locale) {
     id,
     version: id,
     publishedAt: id === null ? null : '2026-12-16T10:00:00.000Z',
+    bundledSha256: bundled ? shippedHash : null,
     changeReason: null,
     previousAcceptance: null
   };
@@ -99,14 +102,23 @@ const textAcceptance = {
       .filter((text) => !acceptances.some((row) => (
         row.userId === userId && row.documentKey === text.documentKey
         && row.locale === locale && row.versionId === text.id
+        && (text.source !== 'bundled' || row.bundledSha256 === text.bundledSha256)
       )));
   },
   async acceptShownText(db, { userId, shown, context }) {
     const effective = effectiveText(shown.documentKey, shown.locale);
-    if (effective.id !== shown.versionId || effective.source !== shown.source) {
+    if (effective.id !== shown.versionId || effective.source !== shown.source
+      || (effective.source === 'bundled' && effective.bundledSha256 !== shown.bundledSha256)) {
       throw new TextChangedError('changed');
     }
-    acceptances.push({ userId, documentKey: shown.documentKey, locale: shown.locale, versionId: shown.versionId, context });
+    acceptances.push({
+      userId,
+      documentKey: shown.documentKey,
+      locale: shown.locale,
+      versionId: shown.versionId,
+      bundledSha256: effective.bundledSha256,
+      context
+    });
     return { id: acceptances.length };
   },
   async wasCreatedByAdministrator(db, userId) {
@@ -189,7 +201,8 @@ function accept(client, text) {
     document_key: text.documentKey,
     locale: text.locale,
     version_id: text.id,
-    source: text.source
+    source: text.source,
+    bundled_sha256: text.bundledSha256
   });
 }
 
@@ -200,7 +213,7 @@ async function sessionCheck(client) {
 // Every account accepted the bundled texts at sign-up.
 function acceptEverythingBundled(id, locale = 'es_CL') {
   for (const documentKey of ['privacy', 'sign-up-notice']) {
-    acceptances.push({ userId: id, documentKey, locale, versionId: null, context: 'sign_up' });
+    acceptances.push({ userId: id, documentKey, locale, versionId: null, bundledSha256: shippedHash, context: 'sign_up' });
   }
 }
 
@@ -209,6 +222,7 @@ describe('sign-in gate (#1250)', () => {
     users.clear();
     effectiveIds.clear();
     returnIds.clear();
+    shippedHash = 'a'.repeat(64);
     acceptances = [];
     pendingTextsFailure = null;
   });
@@ -287,7 +301,7 @@ describe('sign-in gate (#1250)', () => {
   test('a return to the bundled text is asked for like a new version', async () => {
     addUser(3);
     acceptances.push({ userId: 3, documentKey: 'privacy', locale: 'es_CL', versionId: 5, context: 'sign_in' });
-    acceptances.push({ userId: 3, documentKey: 'sign-up-notice', locale: 'es_CL', versionId: null, context: 'sign_up' });
+    acceptances.push({ userId: 3, documentKey: 'sign-up-notice', locale: 'es_CL', versionId: null, bundledSha256: shippedHash, context: 'sign_up' });
     // Row 6 returns to the bundled text after version 5.
     effectiveIds.set('privacy', 6);
     returnIds.add(6);
@@ -299,6 +313,35 @@ describe('sign-in gate (#1250)', () => {
       step.body.documents.map((text) => [text.documentKey, text.id, text.source]),
       [['privacy', 6, 'bundled']]
     );
+    assert.equal((await accept(client, step.body.documents[0])).body.completed, true);
+    assert.equal((await sessionCheck(client)).status, 200);
+  });
+
+  test('a release that changes a bundled file asks again for it, and the installation text in force is unaffected', async () => {
+    addUser(15);
+    effectiveIds.set('privacy', 11);
+    acceptances.push({ userId: 15, documentKey: 'privacy', locale: 'es_CL', versionId: 11, bundledSha256: null, context: 'sign_in' });
+    acceptances.push({ userId: 15, documentKey: 'sign-up-notice', locale: 'es_CL', versionId: null, bundledSha256: shippedHash, context: 'sign_up' });
+
+    // Unchanged release: straight in.
+    const before = await browser();
+    assert.equal((await signIn(before, 15)).body.acceptanceRequired, undefined);
+
+    shippedHash = 'b'.repeat(64);
+    const client = await browser();
+    assert.equal((await signIn(client, 15)).body.acceptanceRequired, true);
+    const step = await client.get('/api/auth/text-acceptance');
+    assert.deepEqual(
+      step.body.documents.map((text) => [text.documentKey, text.source, text.bundledSha256]),
+      [['sign-up-notice', 'bundled', 'b'.repeat(64)]]
+    );
+
+    // A page that still shows the earlier file is refused.
+    const stale = await client.post('/api/auth/text-acceptance', {
+      document_key: 'sign-up-notice', locale: 'es_CL', version_id: null, source: 'bundled', bundled_sha256: 'a'.repeat(64)
+    });
+    assert.equal(stale.status, 409);
+
     assert.equal((await accept(client, step.body.documents[0])).body.completed, true);
     assert.equal((await sessionCheck(client)).status, 200);
   });

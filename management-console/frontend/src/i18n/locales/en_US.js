@@ -389,7 +389,8 @@ export default {
           current: 'Up to date',
           pendingVersion: 'Pending: version {{version}}',
           pendingBundled: 'Pending: included text',
-          outdated: 'Earlier version'
+          outdated: 'Earlier version',
+          unknown: 'Not verified'
         },
         footnote: 'A pending acceptance is asked for at the next sign-in. When the account is anonymized, this record is kept without personal data.'
       }

@@ -30,6 +30,8 @@ const CHECK_VIOLATION = '23514';
 const FOREIGN_KEY_VIOLATION = '23503';
 const RESTRICT_VIOLATION = '23001';
 const HASH = 'd'.repeat(64);
+// What auth-backend would report as the current bundled file.
+const shipping = (hash = HASH) => ({ currentBundledHash: async () => hash });
 
 let pool = null;
 
@@ -196,7 +198,7 @@ test('#1250: the user page lists the latest acceptance of each document with its
     await accept(client, userId, { documentKey: 'privacy', versionId: v2.id, hash: null, context: 'sign_in', at: '2026-12-10T08:14:00Z' });
     const v3 = await publish(client, 'privacy', 'es_CL', 'Three');
 
-    const result = await listUserTextAcceptances(client, userId);
+    const result = await listUserTextAcceptances(client, userId, shipping());
 
     assert.equal(result.locale, 'es_CL');
     const privacy = result.acceptances.find((item) => item.documentKey === 'privacy');
@@ -218,6 +220,18 @@ test('#1250: the user page lists the latest acceptance of each document with its
     const notice = result.acceptances.find((item) => item.documentKey === 'sign-up-notice');
     assert.equal(notice.accepted, null);
     assert.equal(notice.status, 'pending');
+
+    // A release that changes the bundled terms: earlier version (terms are
+    // not asked again); accepting the privacy policy's version in force is
+    // unaffected by any bundled file.
+    await accept(client, userId, { documentKey: 'privacy', versionId: v3.id, hash: null, context: 'sign_in', at: '2026-12-17T08:00:00Z' });
+    const later = await listUserTextAcceptances(client, userId, shipping('0'.repeat(64)));
+    assert.equal(later.acceptances.find((item) => item.documentKey === 'privacy').status, 'current');
+    assert.equal(later.acceptances.find((item) => item.documentKey === 'terms').status, 'outdated');
+    assert.equal(
+      (await listUserTextAcceptances(client, userId, shipping())).acceptances.find((item) => item.documentKey === 'terms').status,
+      'current'
+    );
   });
 });
 
@@ -243,7 +257,7 @@ test('#1250: the figures count accounts by the locale they sign in with, as auth
     assert.equal(await countAccountsAskedToAccept(client, { documentKey: 'terms', locale: 'es_CL' }), null);
 
     const own = await publish(client, 'sign-up-notice', 'es_CL', 'Notice');
-    const figuresBefore = await getVersionAcceptanceFigures(client, { documentKey: 'sign-up-notice', locale: 'es_CL' });
+    const figuresBefore = await getVersionAcceptanceFigures(client, { documentKey: 'sign-up-notice', locale: 'es_CL' }, shipping());
     await accept(client, spanish[0], { documentKey: 'sign-up-notice', versionId: own.id, hash: null });
     await accept(client, spanish[1], { documentKey: 'sign-up-notice', versionId: own.id, hash: null });
     // A second acceptance of the same version by the same account counts once.
@@ -252,7 +266,7 @@ test('#1250: the figures count accounts by the locale they sign in with, as auth
     await accept(client, spanish[2], { documentKey: 'sign-up-notice', versionId: back.id, hash: HASH, context: 'sign_in' });
     await client.query('UPDATE users SET active = false WHERE id = $1', [spanish[1]]);
 
-    const figures = await getVersionAcceptanceFigures(client, { documentKey: 'sign-up-notice', locale: 'es_CL' });
+    const figures = await getVersionAcceptanceFigures(client, { documentKey: 'sign-up-notice', locale: 'es_CL' }, shipping());
 
     assert.equal(figures.askedAtSignIn, true);
     assert.equal(figures.accountsAsked, figuresBefore.accountsAsked - 1);
@@ -260,5 +274,12 @@ test('#1250: the figures count accounts by the locale they sign in with, as auth
       { versionId: back.id, version: back.version, bundled: true, effective: true, acceptedBy: 1, acceptedByAccountsAsked: 1 },
       { versionId: own.id, version: own.version, bundled: false, effective: false, acceptedBy: 2, acceptedByAccountsAsked: 1 }
     ]);
+
+    // Another release ships another bundled notice: the return in force
+    // counts no acceptance of the new file yet.
+    const otherRelease = await getVersionAcceptanceFigures(client, { documentKey: 'sign-up-notice', locale: 'es_CL' }, shipping('0'.repeat(64)));
+    assert.deepEqual(otherRelease.versions[0], {
+      versionId: back.id, version: back.version, bundled: true, effective: true, acceptedBy: 0, acceptedByAccountsAsked: 0
+    });
   });
 });

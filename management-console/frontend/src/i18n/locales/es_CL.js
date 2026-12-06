@@ -389,7 +389,8 @@ export default {
           current: 'Al día',
           pendingVersion: 'Pendiente: versión {{version}}',
           pendingBundled: 'Pendiente: texto incluido',
-          outdated: 'Versión anterior'
+          outdated: 'Versión anterior',
+          unknown: 'Sin verificar'
         },
         footnote: 'Una aceptación pendiente se pide en el próximo inicio de sesión. Al anonimizar la cuenta, este registro se conserva sin datos personales.'
       }
