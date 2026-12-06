@@ -10,7 +10,7 @@ function ManagementLayout({ children }) {
   const { t } = useI18n();
   const location = useLocation();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const activeNavKey = location.pathname.startsWith('/users') ? '/users' : location.pathname;
+  const activeNavKey = ['/users', '/texts'].find((prefix) => location.pathname.startsWith(prefix)) ?? location.pathname;
 
   const navItems = [
     {
@@ -22,6 +22,11 @@ function ManagementLayout({ children }) {
       to: '/institution',
       icon: 'fa-building-columns',
       label: t('nav.institution')
+    },
+    {
+      to: '/texts',
+      icon: 'fa-file-contract',
+      label: t('nav.installationTexts')
     },
     {
       to: '/ai-services',

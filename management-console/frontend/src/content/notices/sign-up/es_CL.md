@@ -1,0 +1,1 @@
+Tus datos se utilizarán para gestionar tu cuenta y el uso de la plataforma. El uso de datos con fines de investigación se realizará únicamente con tu consentimiento explícito en el contexto de estudios específicos. Consulta más información en nuestra [Política de Privacidad](/privacy).

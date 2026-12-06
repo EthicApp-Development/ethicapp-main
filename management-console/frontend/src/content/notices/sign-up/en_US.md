@@ -1,0 +1,1 @@
+Your data will be used to manage your account and platform usage. Data use for research purposes will only occur with your explicit consent in specific studies. Read more in our [Privacy Policy](/privacy).

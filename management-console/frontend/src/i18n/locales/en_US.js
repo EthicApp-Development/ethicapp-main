@@ -7,6 +7,7 @@ export default {
     aiServices: 'AI services',
     users: 'Users',
     institution: 'Institution',
+    installationTexts: 'Legal texts',
     diagnostics: 'Diagnostics',
     profile: 'Profile',
     logout: 'Log out',
@@ -671,6 +672,169 @@ export default {
         DEPTH_ZERO_SELF_SIGNED_CERT: 'The server uses a self-signed certificate.',
         SELF_SIGNED_CERT_IN_CHAIN: 'The certificate chain includes an untrusted self-signed certificate, which may indicate a TLS-intercepting proxy.',
         UNABLE_TO_VERIFY_LEAF_SIGNATURE: 'The server certificate could not be verified against a trusted authority.'
+      }
+    },
+    installationTexts: {
+      heading: 'Legal texts',
+      description: 'Texts EthicApp shows the users of this installation. An installation text replaces the one bundled with EthicApp for that document and language.',
+      breadcrumb: '{{document}} · {{locale}}',
+      unknownPublisher: 'Account #{{id}}',
+      locales: {
+        es_CL: 'Spanish',
+        en_US: 'English'
+      },
+      documents: {
+        privacy: {
+          name: 'Privacy policy',
+          where: '/privacy page and sign-up',
+          previewWhere: 'the privacy page and at sign-up'
+        },
+        signUpNotice: {
+          name: 'Sign-up notice',
+          where: 'Account sign-up form',
+          previewWhere: 'the account sign-up form'
+        },
+        terms: {
+          name: 'Terms of use',
+          where: '/terms page',
+          previewWhere: 'the terms of use page'
+        },
+        cookieNotice: {
+          name: 'Cookie notice',
+          where: 'First visit',
+          previewWhere: 'the notice of their first visit'
+        }
+      },
+      list: {
+        loading: 'Loading texts...',
+        loadError: 'The texts could not be loaded. Users still see the latest published version.',
+        retry: 'Retry',
+        columns: {
+          document: 'Document',
+          locale: 'Language',
+          current: 'Current text',
+          published: 'Published',
+          actions: 'Actions'
+        },
+        installationVersion: 'Installation · version {{version}}',
+        bundled: 'Bundled with EthicApp',
+        publishedOn: '{{date}} · {{author}}',
+        unchanged: 'No changes',
+        edit: 'Edit',
+        history: 'History'
+      },
+      preview: {
+        newTabHint: 'opens in a new tab'
+      },
+      editor: {
+        loading: 'Loading the text...',
+        loadError: 'This text could not be loaded. Users still see the latest published version.',
+        markdownLabel: 'Markdown text',
+        help: 'Supports headings (##), lists (-), bold, italics and links that start with https:// or mailto:. HTML is shown as text.',
+        count: '{{count}} / {{limit}} characters',
+        overLimit: 'The text is longer than allowed. Shorten it to publish it.',
+        sitePathLinks: 'The text links to paths of this site, such as /privacy. An installation text only allows https:// and mailto: links, so those links will show as text. Replace them with the full address.',
+        bundledNotice: {
+          loaded: 'The text bundled with EthicApp was loaded, filled in with the current details of the Institution page. Once published, the text no longer follows changes to that page.',
+          valuesUnavailable: 'The text bundled with EthicApp was loaded, but this installation\'s details could not be read: the institution name and the privacy contact kept the generic wording. Review them before publishing.'
+        },
+        previewLabel: 'Preview',
+        previewHelp: 'This is how users will see it in {{where}}.',
+        emptyPreview: 'No text. An empty text cannot be published; to show the text bundled with EthicApp, use "Return to the bundled text" in the history.',
+        loadBundled: 'Load the bundled text',
+        discard: 'Discard changes',
+        cancel: 'Cancel',
+        review: 'Review and publish',
+        unchangedHint: 'The text is the same as the published version.',
+        discardConfirm: 'You have unpublished changes. Leave and discard them?',
+        publishedVersion: 'Published: version {{version}}',
+        unsaved: 'Unpublished changes'
+      },
+      publish: {
+        title: 'Publish version {{version}} · {{document}}',
+        replacesVersion: 'replaces version {{version}}, published on {{date}}.',
+        replacesBundled: 'replaces the text bundled with EthicApp.',
+        consequencesTitle: 'What publishing does',
+        consequences: {
+          replacesVersion: 'Version {{version}} is no longer shown and stays in the history.',
+          replacesBundled: 'The text bundled with EthicApp is no longer shown. You can return to it from the history.',
+          visible: 'Users will see the new version in {{where}} the next time they load the page.',
+          audit: 'The publication is recorded in the audit log with your account, without the text\'s content.'
+        },
+        changesFromVersion: 'Changes from version {{version}}',
+        changesFromBundled: 'Changes from the bundled text',
+        changes: {
+          line: '{{sections}} · {{characters}} characters (before {{previous}}).',
+          sections: '{{count}} sections changed ({{titles}})',
+          oneSection: '1 section changed ({{titles}})',
+          noSections: 'No content changes in the sections',
+          introduction: 'opening text',
+          added: '{{title}} (new)',
+          removed: '{{title}} (removed)',
+          more: 'and {{count}} more'
+        },
+        backToText: 'Review the text again',
+        reasonLabel: 'Reason for the change (optional, kept in the history)',
+        reasonCount: '{{count}} / {{limit}} characters',
+        cancel: 'Cancel',
+        confirm: 'Publish version {{version}}',
+        stepUpTitle: 'Publish version {{version}}',
+        stepUpDescription: '{{document}} · {{locale}}. Confirm it is you to publish.'
+      },
+      history: {
+        title: 'Version history',
+        edit: 'Edit the text',
+        loading: 'Loading the history...',
+        loadError: 'The history could not be loaded. Users still see the latest published version.',
+        columns: {
+          version: 'Version',
+          published: 'Published',
+          author: 'By',
+          reason: 'Reason',
+          actions: 'Actions'
+        },
+        versionLabel: 'Version {{version}}',
+        current: 'Current',
+        returnedToBundled: 'Returned to the bundled text',
+        view: 'View',
+        useAsDraft: 'Use as draft',
+        bundledLabel: 'Bundled text',
+        bundledPublished: 'Bundled with EthicApp',
+        bundledReason: 'Default text',
+        close: 'Close',
+        previewTitle: 'Version {{version}}',
+        notices: {
+          published: 'Version {{version}} was published. Users will see it the next time they load the page.',
+          reset: 'The text bundled with EthicApp applies again (version {{version}} of the history).'
+        },
+        empty: {
+          title: 'This document has no installation versions',
+          body: 'Users see the text bundled with EthicApp. Edit the text to publish this installation\'s first version.'
+        }
+      },
+      reset: {
+        title: 'Return to the text bundled with EthicApp',
+        description: 'The installation text is no longer shown. Earlier versions stay in this history.',
+        action: 'Return to the bundled text',
+        stepUpTitle: 'Return to the bundled text',
+        stepUpDescription: '{{document}} · {{locale}}. Confirm it is you to return to the text bundled with EthicApp.',
+        consequences: {
+          bundledShown: 'The installation text is no longer shown: users will see the text bundled with EthicApp the next time they load the page.',
+          historyKept: 'Earlier versions stay in the history, and you can use any of them as a draft.',
+          audit: 'The change is recorded in the audit log with your account.'
+        },
+        confirm: 'Return to the bundled text'
+      },
+      errors: {
+        versionConflict: 'Another administrator changed this text while you were editing it, so nothing was published. Your draft is still here; review the current version in the history before publishing.',
+        resetConflict: 'Another administrator changed this text in the meantime, so nothing changed. The history now shows the current version.',
+        unchangedContent: 'The text is the same as the current version. Nothing was published.',
+        alreadyBundled: 'This document already shows the text bundled with EthicApp. Nothing changed.',
+        emptyContent: 'An empty text cannot be published.',
+        contentTooLong: 'The text is longer than 20,000 characters.',
+        changeReasonTooLong: 'The reason is longer than 200 characters.',
+        unknownDocument: 'This document does not exist.',
+        saveFailed: 'The action could not be completed. Check the history before trying again.'
       }
     },
     institution: {

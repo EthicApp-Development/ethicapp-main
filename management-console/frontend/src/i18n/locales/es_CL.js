@@ -7,6 +7,7 @@ export default {
     aiServices: 'Servicios de IA',
     users: 'Usuarios',
     institution: 'Institución',
+    installationTexts: 'Textos legales',
     diagnostics: 'Diagnóstico',
     profile: 'Perfil',
     logout: 'Cerrar sesión',
@@ -671,6 +672,169 @@ export default {
         DEPTH_ZERO_SELF_SIGNED_CERT: 'El servidor usa un certificado autofirmado.',
         SELF_SIGNED_CERT_IN_CHAIN: 'La cadena de certificados incluye un certificado autofirmado no confiable, lo que puede indicar un proxy que intercepta TLS.',
         UNABLE_TO_VERIFY_LEAF_SIGNATURE: 'No fue posible verificar el certificado del servidor con una autoridad de confianza.'
+      }
+    },
+    installationTexts: {
+      heading: 'Textos legales',
+      description: 'Textos que EthicApp muestra a los usuarios de esta instalación. Un texto propio reemplaza al incluido con EthicApp para ese documento e idioma.',
+      breadcrumb: '{{document}} · {{locale}}',
+      unknownPublisher: 'Cuenta n.º {{id}}',
+      locales: {
+        es_CL: 'Español',
+        en_US: 'Inglés'
+      },
+      documents: {
+        privacy: {
+          name: 'Política de privacidad',
+          where: 'Página /privacy y registro',
+          previewWhere: 'la página de privacidad y el registro'
+        },
+        signUpNotice: {
+          name: 'Aviso de registro',
+          where: 'Formulario de creación de cuenta',
+          previewWhere: 'el formulario de creación de cuenta'
+        },
+        terms: {
+          name: 'Términos de uso',
+          where: 'Página /terms',
+          previewWhere: 'la página de términos de uso'
+        },
+        cookieNotice: {
+          name: 'Aviso de cookies',
+          where: 'Primera visita',
+          previewWhere: 'el aviso de la primera visita'
+        }
+      },
+      list: {
+        loading: 'Cargando textos...',
+        loadError: 'No se pudieron cargar los textos. Los usuarios siguen viendo la última versión publicada.',
+        retry: 'Reintentar',
+        columns: {
+          document: 'Documento',
+          locale: 'Idioma',
+          current: 'Texto vigente',
+          published: 'Publicado',
+          actions: 'Acciones'
+        },
+        installationVersion: 'Propio · versión {{version}}',
+        bundled: 'Incluido con EthicApp',
+        publishedOn: '{{date}} · {{author}}',
+        unchanged: 'Sin cambios',
+        edit: 'Editar',
+        history: 'Historial'
+      },
+      preview: {
+        newTabHint: 'se abre en una pestaña nueva'
+      },
+      editor: {
+        loading: 'Cargando el texto...',
+        loadError: 'No se pudo cargar este texto. Los usuarios siguen viendo la última versión publicada.',
+        markdownLabel: 'Texto en Markdown',
+        help: 'Admite títulos (##), listas (-), negrita, cursiva y enlaces que empiecen por https:// o mailto:. El HTML se muestra como texto.',
+        count: '{{count}} / {{limit}} caracteres',
+        overLimit: 'El texto supera el máximo permitido. Acórtalo para poder publicarlo.',
+        sitePathLinks: 'El texto enlaza a rutas de este sitio, como /privacy. Un texto propio solo admite enlaces https:// y mailto:, así que esos enlaces se verán como texto. Reemplázalos por la dirección completa.',
+        bundledNotice: {
+          loaded: 'Se cargó el texto incluido con EthicApp, completado con los datos actuales de la página Institución. Una vez publicado, el texto ya no sigue los cambios de esa página.',
+          valuesUnavailable: 'Se cargó el texto incluido con EthicApp, pero no se pudieron leer los datos de esta instalación: el nombre de la institución y el contacto de privacidad quedaron con la redacción genérica. Revísalos antes de publicar.'
+        },
+        previewLabel: 'Vista previa',
+        previewHelp: 'Así lo verán los usuarios en {{where}}.',
+        emptyPreview: 'Sin texto. No se puede publicar un texto vacío; para mostrar el texto incluido con EthicApp, usa "Volver al texto incluido" en el historial.',
+        loadBundled: 'Cargar el texto incluido',
+        discard: 'Descartar cambios',
+        cancel: 'Cancelar',
+        review: 'Revisar y publicar',
+        unchangedHint: 'El texto es igual a la versión publicada.',
+        discardConfirm: 'Tienes cambios sin publicar. ¿Salir y descartarlos?',
+        publishedVersion: 'Publicada: versión {{version}}',
+        unsaved: 'Cambios sin publicar'
+      },
+      publish: {
+        title: 'Publicar la versión {{version}} · {{document}}',
+        replacesVersion: 'reemplaza a la versión {{version}}, publicada el {{date}}.',
+        replacesBundled: 'reemplaza al texto incluido con EthicApp.',
+        consequencesTitle: 'Qué ocurre al publicar',
+        consequences: {
+          replacesVersion: 'La versión {{version}} deja de mostrarse y queda en el historial.',
+          replacesBundled: 'El texto incluido con EthicApp deja de mostrarse. Puedes volver a él desde el historial.',
+          visible: 'Los usuarios verán la versión nueva en {{where}} desde que carguen la página de nuevo.',
+          audit: 'La publicación queda en el registro de auditoría con tu cuenta, sin el contenido del texto.'
+        },
+        changesFromVersion: 'Cambios respecto a la versión {{version}}',
+        changesFromBundled: 'Cambios respecto al texto incluido',
+        changes: {
+          line: '{{sections}} · {{characters}} caracteres (antes {{previous}}).',
+          sections: '{{count}} secciones modificadas ({{titles}})',
+          oneSection: '1 sección modificada ({{titles}})',
+          noSections: 'Sin cambios de contenido en las secciones',
+          introduction: 'texto inicial',
+          added: '{{title}} (nueva)',
+          removed: '{{title}} (eliminada)',
+          more: 'y {{count}} más'
+        },
+        backToText: 'Volver a revisar el texto',
+        reasonLabel: 'Motivo del cambio (opcional, se guarda en el historial)',
+        reasonCount: '{{count}} / {{limit}} caracteres',
+        cancel: 'Cancelar',
+        confirm: 'Publicar versión {{version}}',
+        stepUpTitle: 'Publicar la versión {{version}}',
+        stepUpDescription: '{{document}} · {{locale}}. Confirma que eres tú para publicar.'
+      },
+      history: {
+        title: 'Historial de versiones',
+        edit: 'Editar el texto',
+        loading: 'Cargando el historial...',
+        loadError: 'No se pudo cargar el historial. Los usuarios siguen viendo la última versión publicada.',
+        columns: {
+          version: 'Versión',
+          published: 'Publicada',
+          author: 'Por',
+          reason: 'Motivo',
+          actions: 'Acciones'
+        },
+        versionLabel: 'Versión {{version}}',
+        current: 'Vigente',
+        returnedToBundled: 'Vuelta al texto incluido',
+        view: 'Ver',
+        useAsDraft: 'Usar como borrador',
+        bundledLabel: 'Texto incluido',
+        bundledPublished: 'Incluido con EthicApp',
+        bundledReason: 'Texto por defecto',
+        close: 'Cerrar',
+        previewTitle: 'Versión {{version}}',
+        notices: {
+          published: 'Se publicó la versión {{version}}. Los usuarios la verán desde que carguen la página de nuevo.',
+          reset: 'Se volvió al texto incluido con EthicApp (versión {{version}} del historial).'
+        },
+        empty: {
+          title: 'Este documento no tiene versiones propias',
+          body: 'Los usuarios ven el texto incluido con EthicApp. Edita el texto para publicar la primera versión de esta instalación.'
+        }
+      },
+      reset: {
+        title: 'Volver al texto incluido con EthicApp',
+        description: 'Deja de mostrarse el texto propio. Las versiones anteriores se conservan en este historial.',
+        action: 'Volver al texto incluido',
+        stepUpTitle: 'Volver al texto incluido',
+        stepUpDescription: '{{document}} · {{locale}}. Confirma que eres tú para volver al texto incluido con EthicApp.',
+        consequences: {
+          bundledShown: 'Deja de mostrarse el texto propio: los usuarios verán el texto incluido con EthicApp desde que carguen la página de nuevo.',
+          historyKept: 'Las versiones anteriores se conservan en el historial, y puedes usar cualquiera como borrador.',
+          audit: 'El cambio queda en el registro de auditoría con tu cuenta.'
+        },
+        confirm: 'Volver al texto incluido'
+      },
+      errors: {
+        versionConflict: 'Otro administrador cambió este texto mientras lo editabas, así que no se publicó nada. Tu borrador sigue aquí; revisa la versión vigente en el historial antes de publicar.',
+        resetConflict: 'Otro administrador cambió este texto en el intertanto, así que no se cambió nada. El historial muestra ahora la versión vigente.',
+        unchangedContent: 'El texto es igual a la versión vigente. No se publicó nada.',
+        alreadyBundled: 'Este documento ya muestra el texto incluido con EthicApp. No se cambió nada.',
+        emptyContent: 'No se puede publicar un texto vacío.',
+        contentTooLong: 'El texto supera el máximo de 20.000 caracteres.',
+        changeReasonTooLong: 'El motivo supera los 200 caracteres.',
+        unknownDocument: 'Este documento no existe.',
+        saveFailed: 'No fue posible completar la acción. Revisa el historial antes de intentarlo de nuevo.'
       }
     },
     institution: {
