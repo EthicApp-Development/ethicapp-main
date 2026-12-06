@@ -43,6 +43,40 @@ than this file; see their GitHub Releases.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v2026.12.06] - 2026-12-06
+
+An installation manages its own legal texts from the management console, and users accept them again when a new version asks for it (epic #1245). The release also updates the dependencies with open advisories and moves the nginx image to the 1.30 branch.
+
+Every image is published except `external-mock-service`.
+
+### Added
+
+- An administrator edits, previews and publishes the installation's privacy policy, terms of use, cookie notice and sign-up notice in the management console, per language, as Markdown of up to 20,000 characters. Each publication is a new version with a reason; the history shows every version, and any of them, or the text bundled with EthicApp, can be restored. Publishing and restoring ask for the step-up check and are written to the audit log (#1247, #1249).
+- The auth frontend shows the installation's text where it showed the bundled one: `/privacy`, `/terms`, the cookie notice and the sign-up form. Without an installation text, or when it cannot be loaded, it shows the bundled text (#1248).
+- EthicApp records which version of the privacy policy, the terms of use and the sign-up notice each user accepted, at sign-up and at sign-in. A user with a pending acceptance of the privacy policy or the sign-up notice is asked for it at sign-in, before reaching the application (#1250).
+- When publishing or restoring a text, "Pedir a los usuarios que acepten esta versión" decides whether existing users are asked to accept it. It is checked by default; unchecked, the version is a minor change and nobody is asked (#1250).
+- The version history shows how many accounts accepted each version, and the user page shows what a user accepted and what is pending (#1250).
+- `auth-backend/frontend/src/content/acceptance-revisions.json` holds an acceptance revision per bundled text and language. A release asks users to accept a bundled text again only when its revision is raised; a test fails when a bundled text changes without that decision (#1250).
+- `GET /api/auth/institution` returns the installation's anonymization dates and whether AI services are connected (#1246).
+
+### Changed
+
+- The bundled privacy policy no longer states facts that depend on the installation. It gives the anonymization dates from `STUDENT_ANONYMIZATION_WINDOW_SCHEDULE`, or says only that anonymization is periodic when the variable is unset, and it mentions AI services only when the installation has a connection to AI Additions (#1246).
+- The legal texts and notices are Markdown files under `auth-backend/frontend/src/content/`, rendered without HTML; links in an installation text must be `https` or `mailto` (#1246, #1248).
+- The `argument-evaluation/v1` examples in `canonical-schemas/ai-additions/` name the GPT-6 models, identical to ethicapp-ai-additions commit `3024013` (#1238).
+
+### Security
+
+- `ethicapp-nginx` is built from `nginx:1.30-alpine`. The 1.28 branch no longer receives fixes (#1239).
+- Dependencies with open advisories are updated: `react-router` in the three React frontends, `engine.io`, `socket.io-adapter` and `ws` in `ethicapp`, and `cross-spawn` in development tooling. `npm audit --omit=dev` reports nothing except the AngularJS packages of `ethicapp/frontend`, tracked in #1244 (#1241).
+
+### Deployment
+
+- Migrations: V48 (`institution_text_versions`), V49 (text target columns in `admin_audit_events`) and V50 (`user_text_acceptances`, and `requires_acceptance` and `bundled_revision` in `institution_text_versions`).
+- Environment contract: `STUDENT_ANONYMIZATION_WINDOW_SCHEDULE` loses its default `01-01,07-01` and is also given to `auth-backend`. An installation that relied on the default must set the variable, or its privacy policy states no dates.
+- At the first sign-in after the deployment, every existing account, administrators included, is asked to accept the privacy policy and the sign-up notice, because no earlier acceptance is recorded. An installation that will publish its own texts should do it right after deploying, so that its users are asked once.
+- Sessions that are open when the release is deployed are not ended; those users are asked at their next sign-in.
+
 ## [v2026.11.23] - 2026-11-23
 
 EthicApp stores and exports the topic coverage of Polyadic's decisions and shows a configuration field only where it applies (ethicapp-ai-additions epic #312).
@@ -974,6 +1008,7 @@ Earliest published image set of ethicapp-main in the registry, built from 32b294
 - A GitHub workflow publishes the service images to GHCR, and a canonical environment contract (`config/env.contract.yml`) describes the deployment variables.
 - Production Compose runs separate Redis instances for sessions and for cache, configured with `REDIS_SESSION_*` and `REDIS_CACHE_*` and falling back to `REDIS_*`.
 
+[v2026.12.06]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.06
 [v2026.11.23]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.11.23
 [v2026.11.16]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.11.16
 [v2026.11.15]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.11.15
