@@ -104,8 +104,9 @@ function createFakeVerifier({ passkeys = [], failListing = false } = {}) {
 const FIGURES = Object.freeze({
   askedAtSignIn: true,
   accountsAsked: 58,
-  versions: [{ versionId: 30, version: 3, bundled: false, effective: true, acceptedBy: 41, acceptedByAccountsAsked: 41 }],
-  bundledWithoutVersion: { acceptedBy: 0, acceptedByAccountsAsked: 0 }
+  upToDate: 41,
+  versions: [{ versionId: 30, version: 3, bundled: false, requiresAcceptance: true, effective: true, acceptedBy: 41 }],
+  bundledWithoutVersion: { acceptedBy: 0 }
 });
 
 function createTestApp({

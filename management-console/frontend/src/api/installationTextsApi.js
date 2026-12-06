@@ -36,10 +36,9 @@ export function fetchInstallationText(documentKey, locale) {
   return getJson(documentPath(documentKey, locale));
 }
 
-// How many accounts accepted each version, and how many a publication asks
-// to accept at their next sign-in (#1250): { askedAtSignIn, accountsAsked,
-// versions: [{ versionId, version, bundled, effective, acceptedBy,
-// acceptedByAccountsAsked }], bundledWithoutVersion }.
+// The acceptance figures of a document (#1250): { askedAtSignIn,
+// accountsAsked, upToDate, versions: [{ versionId, version, bundled,
+// requiresAcceptance, effective, acceptedBy }], bundledWithoutVersion }.
 export function fetchInstallationTextAcceptances(documentKey, locale) {
   return getJson(`${documentPath(documentKey, locale)}/acceptances`);
 }

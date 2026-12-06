@@ -78,14 +78,13 @@ export function createInstallationTextsRouter({
     }
   });
 
-  // How many accounts accepted each version, and how many a publication or
-  // a return to the bundled text asks to accept at their next sign-in (epic
-  // #1245, #1250; services/text-acceptance.service.js):
-  // 200 { askedAtSignIn, accountsAsked, versions: [{ versionId, version,
-  // bundled, effective, acceptedBy, acceptedByAccountsAsked }],
-  // bundledWithoutVersion: { acceptedBy, acceptedByAccountsAsked } }.
-  // accountsAsked is null for a document that is not asked for again (terms
-  // of use, cookie notice). 404 UNKNOWN_DOCUMENT.
+  // The acceptance figures of a document (epic #1245, #1250;
+  // services/text-acceptance.service.js): 200 { askedAtSignIn,
+  // accountsAsked, upToDate, versions: [{ versionId, version, bundled,
+  // requiresAcceptance, effective, acceptedBy }], bundledWithoutVersion:
+  // { acceptedBy } }. accountsAsked and upToDate are null for a document that
+  // is not asked for again (terms of use, cookie notice).
+  // 404 UNKNOWN_DOCUMENT.
   router.get(`${DOCUMENT_PATH}/acceptances`, async (req, res, next) => {
     try {
       const target = parseTextTarget(req.params.documentKey, req.params.locale);
