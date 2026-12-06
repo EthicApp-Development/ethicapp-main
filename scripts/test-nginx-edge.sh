@@ -2,7 +2,8 @@
 # Checks how the NGINX edge answers missing sessions and outages (#664), for
 # both the production template and dev.conf. It builds the nginx image, runs it
 # on a private Docker network next to stub upstreams, and compares status,
-# Content-Type and a body or header fragment for each case.
+# Content-Type and a body or header fragment for each case, and that every
+# response carries the common headers once.
 #
 # Stubs: auth-backend answers the session check from the auth.sid cookie
 # (valid: 200, broken: 502, anything else: 401); ethicapp-student returns its
@@ -79,6 +80,27 @@ check() {
   else
     echo "  FAIL  $description: expected $status $content_type '$fragment'," \
       "got $actual_status $actual_type"
+    FAILURES=$((FAILURES + 1))
+  fi
+}
+
+# check_headers <description> <curl args...>: the response carries each of the
+# headers every response has, once.
+check_headers() {
+  local description="$1"
+  shift
+  curl --silent --output /dev/null --dump-header "$WORK/headers" "$@"
+  local header missing=""
+  for header in 'X-Request-Id: ' 'X-Content-Type-Options: nosniff' \
+    'X-Frame-Options: SAMEORIGIN' 'Referrer-Policy: strict-origin-when-cross-origin'; do
+    if [ "$(grep -ciF -- "$header" "$WORK/headers")" != 1 ]; then
+      missing="$missing '$header'"
+    fi
+  done
+  if [ -z "$missing" ]; then
+    echo "  PASS  $description"
+  else
+    echo "  FAIL  $description: not exactly once:$missing"
     FAILURES=$((FAILURES + 1))
   fi
 }
@@ -193,6 +215,17 @@ run_cases() {
     check "font at ${prefix}/static/fonts/" 200 text/css '@font-face' \
       "$base$prefix/static/fonts/nunito/nunito.css"
   done
+
+  # The headers of every response, in locations with and without headers of
+  # their own, and on the edge's own answers.
+  check_headers "response headers, shared asset" "$base/static/fonts/nunito/nunito.css"
+  check_headers "response headers, public auth API" "${api[@]}" "$base/api/auth/password-policy"
+  check_headers "response headers, expired session" "${api[@]}" "$base/home"
+  check_headers "response headers, sign-in redirect" "${nav[@]}" "$base/home"
+  check_headers "response headers, backend outage" "${nav[@]}" "${valid[@]}" "$base/home"
+  check_headers "response headers, upstream error passed through" \
+    "${api[@]}" "${valid[@]}" "$base/student/api/session"
+  check_headers "response headers, internal route" "${api[@]}" "${valid[@]}" "$base/ai-services"
 }
 
 start_edge() {
