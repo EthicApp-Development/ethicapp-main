@@ -1,18 +1,23 @@
 import PropTypes from 'prop-types';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../../app/i18n-context';
+import { useEffectiveText } from '../../hooks/useEffectiveText';
 import { useInstitutionMetadata } from '../../hooks/useInstitutionMetadata';
-import { DEFAULT_LOCALE } from '../../i18n/languages';
+import { escapeMarkdownText } from '../../utils/legalMarkdown';
 import { formatAnonymizationDates, renderLegalTemplate } from '../../utils/legalTemplate';
 import MarkdownArticle from './MarkdownArticle';
 
 const ETHICAPP_LOGO_SRC = '/images/logos/ethicapp-logo.svg';
 
-const markdownLoaders = import.meta.glob('../../content/legal/**/*.md', {
-  query: '?raw',
-  import: 'default'
-});
+// The publication date of an installation's text, in the reader's language.
+function formatPublicationDate(publishedAt, locale) {
+  const date = new Date(publishedAt);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return new Intl.DateTimeFormat(String(locale).replace('_', '-'), { dateStyle: 'long' }).format(date);
+}
 
 function LegalDocumentPage({
   documentKey,
@@ -22,52 +27,38 @@ function LegalDocumentPage({
 }) {
   const { locale, t } = useI18n();
   const navigate = useNavigate();
-  const [markdownContent, setMarkdownContent] = useState('');
   const institutionMetadata = useInstitutionMetadata();
+  const effectiveText = useEffectiveText(documentKey);
 
-  const localizedPath = `../../content/legal/${documentKey}/${locale}.md`;
-  const fallbackPath = `../../content/legal/${documentKey}/${DEFAULT_LOCALE}.md`;
-
+  // The values are text, not Markdown: a contact written `Name <email>`
+  // shows as written.
   const resolvedMarkdownVariables = useMemo(
-    () => ({
+    () => Object.fromEntries(Object.entries({
       institutionName: institutionMetadata.name || t('legal.fallbacks.institutionName'),
       privacyContact: institutionMetadata.privacyContact || t('legal.fallbacks.privacyContact'),
       anonymizationDates: formatAnonymizationDates(institutionMetadata.anonymizationDates, locale),
       aiServices: institutionMetadata.aiServices,
       ...markdownVariables
-    }),
+    }).map(([name, value]) => [name, typeof value === 'string' ? escapeMarkdownText(value) : value])),
     [institutionMetadata, locale, markdownVariables, t]
   );
 
-  useEffect(() => {
-    let ignore = false;
+  // The template step applies to the bundled text only: an installation's
+  // text is shown as its administrator wrote it.
+  const markdownContent = useMemo(
+    () => (effectiveText.bundled
+      ? renderLegalTemplate(effectiveText.markdown, resolvedMarkdownVariables)
+      : effectiveText.markdown),
+    [effectiveText, resolvedMarkdownVariables]
+  );
 
-    async function loadMarkdown() {
-      const loadLocalized = markdownLoaders[localizedPath];
-      const loadFallback = markdownLoaders[fallbackPath];
-      const loader = loadLocalized || loadFallback;
-
-      if (!loader) {
-        if (!ignore) {
-          setMarkdownContent('');
-        }
-        return;
-      }
-
-      const rawMarkdown = await loader();
-      const interpolated = renderLegalTemplate(rawMarkdown, resolvedMarkdownVariables);
-
-      if (!ignore) {
-        setMarkdownContent(interpolated);
-      }
-    }
-
-    loadMarkdown();
-
-    return () => {
-      ignore = true;
-    };
-  }, [fallbackPath, localizedPath, resolvedMarkdownVariables]);
+  let updatedAt = ' ';
+  if (effectiveText.status === 'installation') {
+    const date = formatPublicationDate(effectiveText.publishedAt, locale);
+    updatedAt = date ? t('legal.publishedAt', { date }) : ' ';
+  } else if (effectiveText.status !== 'loading') {
+    updatedAt = t(updatedAtKey);
+  }
 
   return (
     <main className="py-5 bg-light min-vh-100">
@@ -94,11 +85,11 @@ function LegalDocumentPage({
 
             <div className="text-center">
               <h1 className="mb-2">{t(titleKey)}</h1>
-              <p className="text-muted mb-0">{t(updatedAtKey)}</p>
+              <p className="text-muted mb-0">{updatedAt}</p>
             </div>
           </header>
 
-          <MarkdownArticle markdown={markdownContent} />
+          <MarkdownArticle markdown={markdownContent} allowSitePaths={effectiveText.bundled} />
         </div>
       </div>
     </main>

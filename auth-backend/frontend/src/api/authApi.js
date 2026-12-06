@@ -73,6 +73,18 @@ export async function fetchInstitution() {
   return response.data;
 }
 
+// The text of a legal or informational document that applies in a locale
+// (epic #1245): the installation's published version, or a statement that
+// the bundled text applies. The timeout bounds how long a page waits before
+// showing the bundled text instead.
+export async function fetchInstitutionText(documentKey, locale) {
+  const response = await authApiClient.get(
+    `/texts/${encodeURIComponent(documentKey)}/${encodeURIComponent(locale)}`,
+    { timeout: 5000 }
+  );
+  return response.data;
+}
+
 // The password strength limits ({ minLength, minSymbols }) that auth-backend
 // enforces, for the live checklists.
 export async function fetchPasswordPolicy() {

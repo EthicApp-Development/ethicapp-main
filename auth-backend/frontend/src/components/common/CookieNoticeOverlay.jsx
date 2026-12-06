@@ -1,13 +1,7 @@
-import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useI18n } from '../../app/i18n-context';
-import { DEFAULT_LOCALE } from '../../i18n/languages';
+import { useEffectiveText } from '../../hooks/useEffectiveText';
 import MarkdownArticle from './MarkdownArticle';
-
-const cookieNoticeLoaders = import.meta.glob('../../content/notices/cookie/*.md', {
-  query: '?raw',
-  import: 'default'
-});
 
 function CookieNoticeOverlay({
   open,
@@ -17,36 +11,10 @@ function CookieNoticeOverlay({
   showCloseButton = false,
   onClose = null
 }) {
-  const { locale, t } = useI18n();
-  const [markdownContent, setMarkdownContent] = useState('');
-
-  useEffect(() => {
-    let ignore = false;
-
-    async function loadContent() {
-      const localizedPath = `../../content/notices/cookie/${locale}.md`;
-      const fallbackPath = `../../content/notices/cookie/${DEFAULT_LOCALE}.md`;
-      const loader = cookieNoticeLoaders[localizedPath] || cookieNoticeLoaders[fallbackPath];
-
-      if (!loader) {
-        if (!ignore) {
-          setMarkdownContent('');
-        }
-        return;
-      }
-
-      const content = await loader();
-      if (!ignore) {
-        setMarkdownContent(content);
-      }
-    }
-
-    loadContent();
-
-    return () => {
-      ignore = true;
-    };
-  }, [locale]);
+  const { t } = useI18n();
+  // Fetched only while the notice is shown. The bundled cookie notice has no
+  // template directives, so it is rendered as is.
+  const cookieNotice = useEffectiveText('cookie-notice', { enabled: open });
 
   if (!open) {
     return null;
@@ -90,7 +58,7 @@ function CookieNoticeOverlay({
           </div>
 
           <div className="text-muted mb-4">
-            <MarkdownArticle markdown={markdownContent} />
+            <MarkdownArticle markdown={cookieNotice.markdown} allowSitePaths={cookieNotice.bundled} />
           </div>
 
           {(privacyUrl || termsUrl) && (
