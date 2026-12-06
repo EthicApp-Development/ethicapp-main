@@ -1,4 +1,4 @@
-FROM node:24 AS backend-test
+FROM node:26 AS backend-test
 
 WORKDIR /app/backend
 COPY ethicapp/backend/package*.json ./
@@ -15,7 +15,7 @@ COPY canonical-schemas/ai-additions /canonical-schemas/ai-additions
 COPY external-mock-service/student-result.js /external-mock-service/student-result.js
 RUN npm test && touch /tmp/backend-tests-passed
 
-FROM node:24
+FROM node:26
 
 ARG DEBIAN_FRONTEND=noninteractive
 

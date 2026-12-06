@@ -9,6 +9,9 @@
   "author": "",
   "license": "ISC",
   "description": "Frontend for EthicApp application.",
+  "engines": {
+    "node": ">=26 <27"
+  },
   "dependencies": {
     "angular": "^1.8.3",
     "angular-animate": "^1.8.3",
