@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Spinner } from 'react-bootstrap';
+import { Alert, Button, Card, Form, Spinner } from 'react-bootstrap';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { useI18n } from '../app/providers.jsx';
-import { fetchInstallationText, resetInstallationText } from '../api/installationTextsApi.js';
+import {
+  fetchInstallationText,
+  fetchInstallationTextAcceptances,
+  resetInstallationText
+} from '../api/installationTextsApi.js';
 import SensitiveActionConfirmModal from '../components/common/SensitiveActionConfirmModal.jsx';
 import { useSensitiveActionConfirmation } from '../components/common/useSensitiveActionConfirmation.js';
 import TextPageHeader from '../components/installation-texts/TextPageHeader.jsx';
@@ -13,8 +17,10 @@ import {
   documentLabelKey,
   editorPath,
   installationTextErrorKey,
+  isAskedAtSignIn,
   isKnownText,
-  localeLabelKey
+  localeLabelKey,
+  resetTextKeys
 } from '../components/installation-texts/installationTexts.js';
 import { useBundledText } from '../components/installation-texts/useBundledText.js';
 
@@ -31,6 +37,20 @@ function InstallationTextHistory({ documentKey, locale }) {
   const [errorKey, setErrorKey] = useState('');
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
+  // Who accepted each version (#1250); null while unknown, and the column
+  // then shows '—'.
+  const [figures, setFigures] = useState(null);
+  // Unticked, the return to the bundled text is a minor change (#1250).
+  const [resetRequiresAcceptance, setResetRequiresAcceptance] = useState(true);
+  const asked = isAskedAtSignIn(documentKey);
+
+  const loadFigures = useCallback(async () => {
+    try {
+      setFigures(await fetchInstallationTextAcceptances(documentKey, locale));
+    } catch {
+      setFigures(null);
+    }
+  }, [documentKey, locale]);
 
   const load = useCallback(async () => {
     setLoadState((current) => ({ ...current, loading: true, failed: false }));
@@ -43,7 +63,8 @@ function InstallationTextHistory({ documentKey, locale }) {
 
   useEffect(() => {
     load();
-  }, [load]);
+    loadFigures();
+  }, [load, loadFigures]);
 
   // The editor's notice is shown once: a reload does not repeat it.
   useEffect(() => {
@@ -55,6 +76,7 @@ function InstallationTextHistory({ documentKey, locale }) {
   const documentName = t(documentLabelKey(documentKey, 'name'));
   const localeName = t(localeLabelKey(locale));
   const { document } = loadState;
+  const resetKeys = resetTextKeys(documentKey, resetRequiresAcceptance);
 
   function editAsDraft(markdown) {
     navigate(editorPath(documentKey, locale), { state: { draft: markdown } });
@@ -71,18 +93,22 @@ function InstallationTextHistory({ documentKey, locale }) {
         title: t('pages.installationTexts.reset.stepUpTitle'),
         description: t('pages.installationTexts.reset.stepUpDescription', { document: documentName, locale: localeName }),
         details: [
-          t('pages.installationTexts.reset.consequences.bundledShown'),
+          t(resetKeys.bundledShown),
           t('pages.installationTexts.reset.consequences.historyKept'),
           t('pages.installationTexts.reset.consequences.audit')
         ],
         confirmLabel: t('pages.installationTexts.reset.confirm'),
         confirmVariant: 'danger',
-        action: (stepUp) => resetInstallationText({ documentKey, locale, expectedVersion }, stepUp)
+        action: (stepUp) => resetInstallationText(
+          { documentKey, locale, expectedVersion, requiresAcceptance: asked ? resetRequiresAcceptance : true },
+          stepUp
+        )
       });
 
       if (outcome.confirmed) {
         setLoadState({ loading: false, failed: false, document: outcome.result.document });
         setNotice({ notice: 'reset', version: outcome.result.version });
+        loadFigures();
       }
     } catch (error) {
       if (error?.code === 'SESSION_EXPIRED') {
@@ -154,6 +180,8 @@ function InstallationTextHistory({ documentKey, locale }) {
       ) : (
         <VersionHistoryTable
           versions={document.versions}
+          figures={figures}
+          showAcceptanceMarks={asked}
           bundledAvailable={bundled.status === 'ready'}
           onView={(version) => setPreview({
             title: t('pages.installationTexts.history.previewTitle', { version: version.version }),
@@ -170,7 +198,19 @@ function InstallationTextHistory({ documentKey, locale }) {
           <Card.Body className="d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div>
               <h2 className="h6 fw-semibold mb-1">{t('pages.installationTexts.reset.title')}</h2>
-              <p className="small text-body-secondary mb-0">{t('pages.installationTexts.reset.description')}</p>
+              <p className="small text-body-secondary mb-0">{t(resetKeys.description)}</p>
+              {asked ? (
+                <Form.Check
+                  type="checkbox"
+                  id="installation-text-reset-requires-acceptance"
+                  className="small mt-2 mb-0"
+                  checked={resetRequiresAcceptance}
+                  disabled={busy}
+                  onChange={(event) => setResetRequiresAcceptance(event.target.checked)}
+                  label={t('pages.installationTexts.reset.requiresAcceptance')}
+                  data-testid="installation-text-reset-requires-acceptance"
+                />
+              ) : null}
             </div>
             <Button variant="outline-danger" onClick={resetToBundled} disabled={busy}>
               {t('pages.installationTexts.reset.action')}

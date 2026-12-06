@@ -196,8 +196,11 @@ describe('VersionHistoryTable', () => {
     expect(html).toContain('pages.installationTexts.history.returnedToBundled');
     expect(html).toContain('Corrección de contacto');
     expect(html).toContain('pages.installationTexts.unknownPublisher');
-    // The accepted-by column belongs to #1250.
-    expect(html.match(/<th /gu)).toHaveLength(5);
+    // Version, published, by, reason, accepted by (#1250), actions.
+    expect(html.match(/<th /gu)).toHaveLength(6);
+    expect(html).toContain('pages.installationTexts.history.columns.acceptedBy');
+    // Without figures every accepted-by cell shows a dash.
+    expect(html).toMatch(/data-testid="installation-text-accepted-by-bundled">—</u);
   });
 
   it('offers "use as draft" for every text but the current one', () => {

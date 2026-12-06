@@ -8,13 +8,16 @@ import {
   recordAdminAuditEventBestEffort
 } from '../services/admin-audit.service.js';
 import installationTextsStore, {
+  INSTALLATION_TEXT_ERRORS,
   InstallationTextError,
   UNEXPECTED_ERROR_REASON,
   parsePublishInput,
   parseResetInput,
   parseTextTarget
 } from '../services/installation-texts.service.js';
+import { fetchBundledTextIdentityFromAuthBackend } from '../services/authBackend.service.js';
 import { createSensitiveActionVerifier } from '../services/sensitive-action.service.js';
+import { getVersionAcceptanceFigures } from '../services/text-acceptance.service.js';
 
 // Installation texts (epic #1245, #1249): list the documents, read one with
 // its history, publish a version and return to the bundled text. Only the
@@ -40,7 +43,11 @@ export function createInstallationTextsRouter({
   requireManagementRoleMiddleware = requireManagementRole,
   store = installationTextsStore,
   verifySensitiveAction = createSensitiveActionVerifier(),
-  recordAuditEvent = (event) => recordAdminAuditEventBestEffort(pool, event)
+  recordAuditEvent = (event) => recordAdminAuditEventBestEffort(pool, event),
+  bundledTextIdentity = fetchBundledTextIdentityFromAuthBackend,
+  acceptanceFigures = (target) => getVersionAcceptanceFigures(pool, target, {
+    currentBundledIdentity: bundledTextIdentity
+  })
 } = {}) {
   const router = express.Router();
 
@@ -63,6 +70,25 @@ export function createInstallationTextsRouter({
     try {
       const target = parseTextTarget(req.params.documentKey, req.params.locale);
       return res.status(200).json(await store.getDocument(target));
+    } catch (error) {
+      if (error instanceof InstallationTextError) {
+        return sendTextError(res, error);
+      }
+      return next(error);
+    }
+  });
+
+  // The acceptance figures of a document (epic #1245, #1250;
+  // services/text-acceptance.service.js): 200 { askedAtSignIn,
+  // accountsAsked, upToDate, versions: [{ versionId, version, bundled,
+  // requiresAcceptance, effective, acceptedBy }], bundledWithoutVersion:
+  // { acceptedBy } }. accountsAsked and upToDate are null for a document that
+  // is not asked for again (terms of use, cookie notice).
+  // 404 UNKNOWN_DOCUMENT.
+  router.get(`${DOCUMENT_PATH}/acceptances`, async (req, res, next) => {
+    try {
+      const target = parseTextTarget(req.params.documentKey, req.params.locale);
+      return res.status(200).json(await acceptanceFigures(target));
     } catch (error) {
       if (error instanceof InstallationTextError) {
         return sendTextError(res, error);
@@ -116,19 +142,30 @@ export function createInstallationTextsRouter({
     };
   }
 
-  // Body: { content, changeReason?, expectedVersion } plus the step-up
-  // fields. 201 { version, document }; 400 for invalid input; 409
-  // VERSION_CONFLICT (with currentVersion when known) or UNCHANGED_CONTENT.
+  // Body: { content, changeReason?, expectedVersion, requiresAcceptance? }
+  // plus the step-up fields; requiresAcceptance (#1250) defaults to true.
+  // 201 { version, document }; 400 for invalid input; 409 VERSION_CONFLICT
+  // (with currentVersion when known) or UNCHANGED_CONTENT.
   router.post(
     `${DOCUMENT_PATH}/versions`,
     writeRoute(ADMIN_AUDIT_ACTIONS.institutionTextPublish, parsePublishInput, (input) => store.publishVersion(input))
   );
 
-  // Body: { expectedVersion } plus the step-up fields. 201 { version,
-  // document }; 409 VERSION_CONFLICT or ALREADY_BUNDLED.
+  // Body: { expectedVersion, requiresAcceptance? } plus the step-up fields.
+  // 201 { version, document }; 409 VERSION_CONFLICT or ALREADY_BUNDLED; 503
+  // BUNDLED_REVISION_UNAVAILABLE when auth-backend cannot say which bundled
+  // revision it ships, which the row records (#1250): nothing is written.
   router.post(
     `${DOCUMENT_PATH}/reset`,
-    writeRoute(ADMIN_AUDIT_ACTIONS.institutionTextReset, parseResetInput, (input) => store.resetToBundled(input))
+    writeRoute(ADMIN_AUDIT_ACTIONS.institutionTextReset, parseResetInput, async (input) => {
+      let identity;
+      try {
+        identity = await bundledTextIdentity(input.documentKey, input.locale);
+      } catch {
+        throw new InstallationTextError(INSTALLATION_TEXT_ERRORS.bundledRevisionUnavailable, 503);
+      }
+      return store.resetToBundled({ ...input, bundledRevision: identity.revision });
+    })
   );
 
   return router;

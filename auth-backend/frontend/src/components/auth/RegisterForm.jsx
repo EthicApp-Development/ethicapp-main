@@ -15,6 +15,7 @@ import { emptyRegisterDraft, useRegisterDraft } from '../../app/register-draft-c
 import { useEffectiveText } from '../../hooks/useEffectiveText';
 import { usePasswordPolicy } from '../../hooks/usePasswordPolicy';
 import { checkPassword } from '../../utils/passwordPolicy';
+import { signUpAcceptedTexts, signUpTextsStatus } from '../../utils/textAcceptance';
 
 function RegisterForm({ onSentChange = () => {} }) {
   const { locale, t } = useI18n();
@@ -32,6 +33,8 @@ function RegisterForm({ onSentChange = () => {} }) {
   const [lastSubmission, setLastSubmission] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [recaptchaResetCounter, setRecaptchaResetCounter] = useState(0);
+  // Asks for the texts again after auth-backend said one changed.
+  const [textsRefreshKey, setTextsRefreshKey] = useState(0);
 
   const genderOptions = [
     { value: 'F', label: t('register.genderOptions.female') },
@@ -39,10 +42,15 @@ function RegisterForm({ onSentChange = () => {} }) {
     { value: 'O', label: t('register.genderOptions.other') }
   ];
 
-  // The sign-up data protection notice: the installation's text, or the
-  // bundled one (epic #1245). `signUpNotice.id` and `.version` identify what
-  // was shown.
-  const signUpNotice = useEffectiveText('sign-up-notice');
+  // The texts the person accepts (epic #1245, #1250): the sign-up data
+  // protection notice, shown in its box, and the privacy policy and the
+  // terms of use, which the checkbox names and links to. Their id and
+  // source identify what was shown; auth-backend records them with the
+  // account.
+  const signUpNotice = useEffectiveText('sign-up-notice', { refreshKey: textsRefreshKey });
+  const privacyPolicy = useEffectiveText('privacy', { refreshKey: textsRefreshKey });
+  const termsOfUse = useEffectiveText('terms', { refreshKey: textsRefreshKey });
+  const textsStatus = signUpTextsStatus([signUpNotice, privacyPolicy, termsOfUse]);
 
   const passwordPolicy = usePasswordPolicy();
   const passwordChecks = useMemo(
@@ -127,6 +135,17 @@ function RegisterForm({ onSentChange = () => {} }) {
       return;
     }
 
+    // Never sent without knowing which texts were shown.
+    const acceptedTexts = signUpAcceptedTexts(locale, {
+      privacy: privacyPolicy,
+      terms: termsOfUse,
+      'sign-up-notice': signUpNotice
+    });
+    if (!acceptedTexts) {
+      setServerError(t('register.errors.textsUnavailable'));
+      return;
+    }
+
     try {
       setIsSubmitting(true);
 
@@ -138,7 +157,8 @@ function RegisterForm({ onSentChange = () => {} }) {
         password: draft.password,
         password_confirmation: draft.password_confirmation,
         recaptcha_token: recaptchaToken,
-        preferred_locale: locale
+        preferred_locale: locale,
+        accepted_texts: acceptedTexts
       });
 
       setLastSubmission({
@@ -152,9 +172,18 @@ function RegisterForm({ onSentChange = () => {} }) {
     } catch (error) {
       const responseData = error?.response?.data || {};
       const isEmailAlreadyRegistered = responseData.code === 'email_already_registered';
-      const message = isEmailAlreadyRegistered
-        ? t('register.errors.emailAlreadyRegistered')
-        : responseData.error || error?.message || t('register.errors.genericRegisterError');
+      let message = responseData.error || error?.message || t('register.errors.genericRegisterError');
+
+      if (isEmailAlreadyRegistered) {
+        message = t('register.errors.emailAlreadyRegistered');
+      } else if (responseData.code === 'texts_changed' || responseData.code === 'texts_not_accepted') {
+        // Show the current texts and ask for the acceptance again.
+        message = t(responseData.code === 'texts_changed'
+          ? 'register.errors.textsChanged'
+          : 'register.errors.textsUnavailable');
+        updateDraft((current) => ({ ...current, acceptPrivacy: false }));
+        setTextsRefreshKey((current) => current + 1);
+      }
 
       setServerError(message);
       setShowPasswordRecoveryLink(isEmailAlreadyRegistered);
@@ -283,11 +312,53 @@ function RegisterForm({ onSentChange = () => {} }) {
         error={errors.recaptcha}
       />
 
+      {/* Mockup 06: the notice in its box, the checkbox, then the button. */}
+      <section
+        className="sign-up-notice-box"
+        aria-label={t('register.signUpNoticeLabel')}
+        // A scrollable region is reached with the keyboard too.
+        tabIndex={0}
+      >
+        <MarkdownArticle markdown={signUpNotice.markdown} allowSitePaths={signUpNotice.bundled} />
+      </section>
+
+      <div className="form-check">
+        <input
+          className={`form-check-input ${errors.acceptPrivacy ? 'is-invalid' : ''}`}
+          type="checkbox"
+          id="acceptPrivacy"
+          name="acceptPrivacy"
+          checked={draft.acceptPrivacy}
+          onChange={handleChange}
+        />
+        <label className="form-check-label" htmlFor="acceptPrivacy">
+          {t('register.privacyAcceptancePrefix')}{' '}
+          <Link to="/privacy">{t('register.privacyPolicy')}</Link>
+          {privacyPolicy.status === 'installation' && privacyPolicy.version
+            ? ` ${t('register.privacyVersion', { version: privacyPolicy.version })}`
+            : ''}
+          {' '}{t('register.termsConnector')}{' '}
+          <Link to="/terms">{t('register.termsOfUse')}</Link>
+          {t('register.privacyAcceptanceSuffix')}
+        </label>
+        {errors.acceptPrivacy ? (
+          <div className="invalid-feedback d-block">
+            {errors.acceptPrivacy}
+          </div>
+        ) : null}
+      </div>
+
+      {textsStatus === 'unavailable' ? (
+        <div className="alert alert-warning auth-alert mt-3" role="alert">
+          {t('register.errors.textsUnavailable')}
+        </div>
+      ) : null}
+
       <div className="auth-form-actions">
         <button
           type="submit"
           className="btn btn-primary btn-lg auth-btn-block"
-          disabled={isSubmitting}
+          disabled={isSubmitting || textsStatus !== 'ready'}
         >
           {isSubmitting ? (
             <span className="auth-spinner-gap">
@@ -301,30 +372,6 @@ function RegisterForm({ onSentChange = () => {} }) {
             t('register.submit')
           )}
         </button>
-
-        <div className="form-check mt-3">
-          <input
-            className={`form-check-input ${errors.acceptPrivacy ? 'is-invalid' : ''}`}
-            type="checkbox"
-            id="acceptPrivacy"
-            name="acceptPrivacy"
-            checked={draft.acceptPrivacy}
-            onChange={handleChange}
-          />
-          <label className="form-check-label" htmlFor="acceptPrivacy">
-            {t('register.privacyAcceptancePrefix')}{' '}
-            <Link to="/privacy">{t('register.privacyPolicy')}</Link>
-            {t('register.privacyAcceptanceSuffix')}
-          </label>
-          {errors.acceptPrivacy ? (
-            <div className="invalid-feedback d-block">
-              {errors.acceptPrivacy}
-            </div>
-          ) : null}
-          <div className="small text-muted">
-            <MarkdownArticle markdown={signUpNotice.markdown} allowSitePaths={signUpNotice.bundled} />
-          </div>
-        </div>
       </div>
 
       <hr className="auth-divider" />

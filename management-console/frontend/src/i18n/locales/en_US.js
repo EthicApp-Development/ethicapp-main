@@ -356,6 +356,43 @@ export default {
           aiServices: 'AI service jobs or results',
           accountData: 'account data'
         }
+      },
+      textAcceptance: {
+        heading: 'Acceptance of legal texts',
+        loadError: 'Could not load which texts this account accepted.',
+        columns: {
+          document: 'Document',
+          version: 'Accepted version',
+          date: 'Date',
+          where: 'Where',
+          status: 'Status'
+        },
+        documents: {
+          privacy: 'Privacy policy',
+          'sign-up-notice': 'Sign-up notice',
+          terms: 'Terms of use',
+          'cookie-notice': 'Cookie notice'
+        },
+        locales: {
+          es_CL: 'Spanish',
+          en_US: 'English'
+        },
+        version: 'Version {{version}}',
+        bundled: 'Text included with EthicApp',
+        bundledHash: 'SHA-256 of the included text: {{hash}}',
+        notAccepted: 'Not accepted',
+        contexts: {
+          sign_up: 'Account creation',
+          sign_in: 'Sign-in'
+        },
+        status: {
+          current: 'Up to date',
+          pendingVersion: 'Pending: version {{version}}',
+          pendingBundled: 'Pending: included text',
+          outdated: 'Earlier version',
+          unknown: 'Not verified'
+        },
+        footnote: 'A pending acceptance is asked for at the next sign-in. When the account is anonymized, this record is kept without personal data.'
       }
     },
     userForget: {
@@ -685,7 +722,8 @@ export default {
         publishedOn: '{{date}} · {{author}}',
         unchanged: 'No changes',
         edit: 'Edit',
-        history: 'History'
+        history: 'History',
+        acceptanceNote: 'When a new version of the privacy policy or of the sign-up notice is published, or the bundled text is restored, every user must accept it at their next sign-in, unless you mark it as a minor change.'
       },
       preview: {
         newTabHint: 'opens in a new tab'
@@ -720,6 +758,11 @@ export default {
         replacesBundled: 'replaces the text bundled with EthicApp.',
         consequencesTitle: 'What publishing does',
         consequences: {
+          mustAccept: '{{count}} active accounts must accept the new version at their next sign-in. Until then they cannot use the application.',
+          mustAcceptOne: '{{count}} active account must accept the new version at its next sign-in. Until then it cannot use the application.',
+          mustAcceptNone: 'There are no active accounts in this language today. Every account must accept the new version at its next sign-in.',
+          mustAcceptUnknown: 'Every active account must accept the new version at its next sign-in. Until then it cannot use the application.',
+          noAcceptance: 'Users will not be asked to accept this version: it stands as a minor change of the one they accepted.',
           replacesVersion: 'Version {{version}} is no longer shown and stays in the history.',
           replacesBundled: 'The text bundled with EthicApp is no longer shown. You can return to it from the history.',
           visible: 'Users will see the new version in {{where}} the next time they load the page.',
@@ -738,6 +781,7 @@ export default {
           more: 'and {{count}} more'
         },
         backToText: 'Review the text again',
+        requiresAcceptance: 'Ask users to accept this version',
         reasonLabel: 'Reason for the change (optional, kept in the history)',
         reasonCount: '{{count}} / {{limit}} characters',
         cancel: 'Cancel',
@@ -755,8 +799,15 @@ export default {
           published: 'Published',
           author: 'By',
           reason: 'Reason',
+          acceptedBy: 'Accepted by',
           actions: 'Actions'
         },
+        acceptedOf: '{{accepted}} of {{total}} accounts',
+        acceptedOfOne: '{{accepted}} of {{total}} account',
+        accounts: '{{count}} accounts',
+        accountsOne: '{{count}} account',
+        noRecord: 'No record',
+        minorChange: 'Minor change: no new acceptance',
         versionLabel: 'Version {{version}}',
         current: 'Current',
         returnedToBundled: 'Returned to the bundled text',
@@ -778,12 +829,15 @@ export default {
       },
       reset: {
         title: 'Return to the text bundled with EthicApp',
-        description: 'The installation text is no longer shown. Earlier versions stay in this history.',
+        description: 'The installation text is no longer shown. Users must accept the bundled text at their next sign-in. Earlier versions stay in this history.',
+        descriptionNotAsked: 'The installation text is no longer shown. Earlier versions stay in this history.',
+        requiresAcceptance: 'Ask users to accept the bundled text',
         action: 'Return to the bundled text',
         stepUpTitle: 'Return to the bundled text',
         stepUpDescription: '{{document}} · {{locale}}. Confirm it is you to return to the text bundled with EthicApp.',
         consequences: {
-          bundledShown: 'The installation text is no longer shown: users will see the text bundled with EthicApp the next time they load the page.',
+          bundledShown: 'The installation text is no longer shown: users will see the text bundled with EthicApp the next time they load the page, and every account must accept it at its next sign-in.',
+          bundledShownNotAsked: 'The installation text is no longer shown: users will see the text bundled with EthicApp the next time they load the page.',
           historyKept: 'Earlier versions stay in the history, and you can use any of them as a draft.',
           audit: 'The change is recorded in the audit log with your account.'
         },
@@ -798,6 +852,7 @@ export default {
         contentTooLong: 'The text is longer than 20,000 characters.',
         changeReasonTooLong: 'The reason is longer than 200 characters.',
         unknownDocument: 'This document does not exist.',
+        bundledRevisionUnavailable: 'Could not check which bundled text EthicApp ships, so nothing changed. Try again in a few minutes.',
         saveFailed: 'The action could not be completed. Check the history before trying again.'
       }
     },

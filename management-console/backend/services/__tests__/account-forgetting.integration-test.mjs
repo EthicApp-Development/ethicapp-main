@@ -209,6 +209,35 @@ test('V31: forgetting a student anonymizes the account and its text and records 
   assert.deepEqual(audit, [{ action: 'account.forget', outcome: 'succeeded', reason_code: null }]);
 });
 
+test('V50: forgetting a student keeps the texts it accepted, which hold no personal data', {
+  skip: SKIP_REASON
+}, async () => {
+  const student = await insertUser();
+  const hash = 'f'.repeat(64);
+  for (const documentKey of ['privacy', 'terms', 'sign-up-notice']) {
+    await query(
+      `
+        INSERT INTO user_text_acceptances (user_id, document_key, locale, bundled_revision, bundled_sha256, context)
+        VALUES ($1, $2, 'es_CL', 1, $3, 'sign_up')
+      `,
+      [student.id, documentKey, hash]
+    );
+  }
+  const before = await query(
+    'SELECT id, document_key, locale, text_version_id, bundled_revision, bundled_sha256, accepted_at, context FROM user_text_acceptances WHERE user_id = $1 ORDER BY id',
+    [student.id]
+  );
+
+  await service().forgetStudent({ adminUserId: ADMIN_USER_ID, userId: student.id, expectedEmail: student.mail });
+
+  const after = await query(
+    'SELECT id, document_key, locale, text_version_id, bundled_revision, bundled_sha256, accepted_at, context FROM user_text_acceptances WHERE user_id = $1 ORDER BY id',
+    [student.id]
+  );
+  assert.equal(before.length, 3);
+  assert.deepEqual(after, before);
+});
+
 test('V31: teachers, administrators and anonymized accounts are refused and left unchanged', {
   skip: SKIP_REASON
 }, async () => {

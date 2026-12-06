@@ -356,6 +356,43 @@ export default {
           aiServices: 'trabajos o resultados de servicios de IA',
           accountData: 'datos de la cuenta'
         }
+      },
+      textAcceptance: {
+        heading: 'Aceptación de textos legales',
+        loadError: 'No se pudo cargar qué textos aceptó esta cuenta.',
+        columns: {
+          document: 'Documento',
+          version: 'Versión aceptada',
+          date: 'Fecha',
+          where: 'Dónde',
+          status: 'Estado'
+        },
+        documents: {
+          privacy: 'Política de privacidad',
+          'sign-up-notice': 'Aviso de registro',
+          terms: 'Términos de uso',
+          'cookie-notice': 'Aviso de cookies'
+        },
+        locales: {
+          es_CL: 'Español',
+          en_US: 'Inglés'
+        },
+        version: 'Versión {{version}}',
+        bundled: 'Texto incluido con EthicApp',
+        bundledHash: 'SHA-256 del texto incluido: {{hash}}',
+        notAccepted: 'Sin aceptar',
+        contexts: {
+          sign_up: 'Creación de cuenta',
+          sign_in: 'Inicio de sesión'
+        },
+        status: {
+          current: 'Al día',
+          pendingVersion: 'Pendiente: versión {{version}}',
+          pendingBundled: 'Pendiente: texto incluido',
+          outdated: 'Versión anterior',
+          unknown: 'Sin verificar'
+        },
+        footnote: 'Una aceptación pendiente se pide en el próximo inicio de sesión. Al anonimizar la cuenta, este registro se conserva sin datos personales.'
       }
     },
     userForget: {
@@ -685,7 +722,8 @@ export default {
         publishedOn: '{{date}} · {{author}}',
         unchanged: 'Sin cambios',
         edit: 'Editar',
-        history: 'Historial'
+        history: 'Historial',
+        acceptanceNote: 'Al publicar una versión nueva de la política de privacidad o del aviso de registro, o al volver al texto incluido, cada usuario deberá aceptarla en su próximo inicio de sesión, salvo que la marques como un cambio menor.'
       },
       preview: {
         newTabHint: 'se abre en una pestaña nueva'
@@ -720,6 +758,11 @@ export default {
         replacesBundled: 'reemplaza al texto incluido con EthicApp.',
         consequencesTitle: 'Qué ocurre al publicar',
         consequences: {
+          mustAccept: '{{count}} cuentas activas deberán aceptar la versión nueva en su próximo inicio de sesión. Hasta entonces no podrán entrar a la aplicación.',
+          mustAcceptOne: '{{count}} cuenta activa deberá aceptar la versión nueva en su próximo inicio de sesión. Hasta entonces no podrá entrar a la aplicación.',
+          mustAcceptNone: 'Hoy no hay cuentas activas en este idioma. Cada cuenta deberá aceptar la versión nueva en su próximo inicio de sesión.',
+          mustAcceptUnknown: 'Cada cuenta activa deberá aceptar la versión nueva en su próximo inicio de sesión. Hasta entonces no podrá entrar a la aplicación.',
+          noAcceptance: 'No se pedirá a los usuarios que acepten esta versión: queda como un cambio menor de la que aceptaron.',
           replacesVersion: 'La versión {{version}} deja de mostrarse y queda en el historial.',
           replacesBundled: 'El texto incluido con EthicApp deja de mostrarse. Puedes volver a él desde el historial.',
           visible: 'Los usuarios verán la versión nueva en {{where}} desde que carguen la página de nuevo.',
@@ -738,6 +781,7 @@ export default {
           more: 'y {{count}} más'
         },
         backToText: 'Volver a revisar el texto',
+        requiresAcceptance: 'Pedir a los usuarios que acepten esta versión',
         reasonLabel: 'Motivo del cambio (opcional, se guarda en el historial)',
         reasonCount: '{{count}} / {{limit}} caracteres',
         cancel: 'Cancelar',
@@ -755,8 +799,15 @@ export default {
           published: 'Publicada',
           author: 'Por',
           reason: 'Motivo',
+          acceptedBy: 'Aceptada por',
           actions: 'Acciones'
         },
+        acceptedOf: '{{accepted}} de {{total}} cuentas',
+        acceptedOfOne: '{{accepted}} de {{total}} cuenta',
+        accounts: '{{count}} cuentas',
+        accountsOne: '{{count}} cuenta',
+        noRecord: 'Sin registro',
+        minorChange: 'Cambio menor: sin nueva aceptación',
         versionLabel: 'Versión {{version}}',
         current: 'Vigente',
         returnedToBundled: 'Vuelta al texto incluido',
@@ -778,12 +829,15 @@ export default {
       },
       reset: {
         title: 'Volver al texto incluido con EthicApp',
-        description: 'Deja de mostrarse el texto propio. Las versiones anteriores se conservan en este historial.',
+        description: 'Deja de mostrarse el texto propio. Los usuarios deberán aceptar el texto incluido en su próximo inicio de sesión. Las versiones anteriores se conservan en este historial.',
+        descriptionNotAsked: 'Deja de mostrarse el texto propio. Las versiones anteriores se conservan en este historial.',
+        requiresAcceptance: 'Pedir a los usuarios que acepten el texto incluido',
         action: 'Volver al texto incluido',
         stepUpTitle: 'Volver al texto incluido',
         stepUpDescription: '{{document}} · {{locale}}. Confirma que eres tú para volver al texto incluido con EthicApp.',
         consequences: {
-          bundledShown: 'Deja de mostrarse el texto propio: los usuarios verán el texto incluido con EthicApp desde que carguen la página de nuevo.',
+          bundledShown: 'Deja de mostrarse el texto propio: los usuarios verán el texto incluido con EthicApp desde que carguen la página de nuevo, y cada cuenta deberá aceptarlo en su próximo inicio de sesión.',
+          bundledShownNotAsked: 'Deja de mostrarse el texto propio: los usuarios verán el texto incluido con EthicApp desde que carguen la página de nuevo.',
           historyKept: 'Las versiones anteriores se conservan en el historial, y puedes usar cualquiera como borrador.',
           audit: 'El cambio queda en el registro de auditoría con tu cuenta.'
         },
@@ -798,6 +852,7 @@ export default {
         contentTooLong: 'El texto supera el máximo de 20.000 caracteres.',
         changeReasonTooLong: 'El motivo supera los 200 caracteres.',
         unknownDocument: 'Este documento no existe.',
+        bundledRevisionUnavailable: 'No se pudo consultar qué texto incluido distribuye EthicApp, así que no se cambió nada. Inténtalo de nuevo en unos minutos.',
         saveFailed: 'No fue posible completar la acción. Revisa el historial antes de intentarlo de nuevo.'
       }
     },

@@ -43,7 +43,13 @@ const authMessages = {
     invalidEmail: 'Invalid email address',
     invalidRole: 'Only student and teacher accounts can be created here',
     accountCreatedByAdmin: 'Account created. The user was sent a welcome email without the password',
-    accountCreatedByAdminWelcomeEmailFailed: 'Account created, but sending the welcome email could not be confirmed'
+    accountCreatedByAdminWelcomeEmailFailed: 'Account created, but sending the welcome email could not be confirmed',
+    textAcceptanceRequired: 'Read and accept the updated texts to continue',
+    textAcceptanceNotPending: 'Your sign-in expired. Sign in again',
+    textAcceptanceInvalid: 'The accepted text is not one that is being asked for',
+    textChanged: 'The text changed while you were reading it. Read the current version',
+    signUpTextsNotAccepted: 'The privacy texts could not be loaded. Reload the page and try again',
+    signUpTextsChanged: 'The privacy texts changed while you were signing up. Review them and try again'
   },
   es_CL: {
     invalidCredentials: 'Credenciales inválidas',
@@ -87,7 +93,13 @@ const authMessages = {
     invalidEmail: 'Correo electrónico inválido',
     invalidRole: 'Aquí solo se pueden crear cuentas de estudiantes y profesores',
     accountCreatedByAdmin: 'Cuenta creada. Se envió al usuario un correo de bienvenida sin la contraseña',
-    accountCreatedByAdminWelcomeEmailFailed: 'Cuenta creada, pero no se pudo confirmar el envío del correo de bienvenida'
+    accountCreatedByAdminWelcomeEmailFailed: 'Cuenta creada, pero no se pudo confirmar el envío del correo de bienvenida',
+    textAcceptanceRequired: 'Lee y acepta los textos actualizados para continuar',
+    textAcceptanceNotPending: 'Tu inicio de sesión expiró. Vuelve a iniciar sesión',
+    textAcceptanceInvalid: 'El texto aceptado no es uno de los que se piden',
+    textChanged: 'El texto cambió mientras lo leías. Lee la versión vigente',
+    signUpTextsNotAccepted: 'No se pudieron cargar los textos de privacidad. Recarga la página e inténtalo de nuevo',
+    signUpTextsChanged: 'Los textos de privacidad cambiaron mientras te registrabas. Revísalos e inténtalo de nuevo'
   }
 };
 

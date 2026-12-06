@@ -26,6 +26,7 @@ const CHECK_VIOLATION = '23514';
 const FOREIGN_KEY_VIOLATION = '23503';
 const NOT_NULL_VIOLATION = '23502';
 const RESTRICT_VIOLATION = '23001';
+const FEATURE_NOT_SUPPORTED = '0A000';
 const MAX_CONTENT_LENGTH = 20000;
 const MAX_CHANGE_REASON_LENGTH = 200;
 
@@ -266,8 +267,7 @@ test('published versions cannot be updated, deleted or truncated', { skip: SKIP_
     const statements = [
       ['UPDATE institution_text_versions SET content = $2 WHERE id = $1', [published.id, 'Edited.'], /UPDATE is not allowed/],
       ['UPDATE institution_text_versions SET published_by = NULL WHERE id = $1', [published.id], /UPDATE is not allowed/],
-      ['DELETE FROM institution_text_versions WHERE id = $1', [published.id], /DELETE is not allowed/],
-      ['TRUNCATE institution_text_versions', [], /TRUNCATE is not allowed/]
+      ['DELETE FROM institution_text_versions WHERE id = $1', [published.id], /DELETE is not allowed/]
     ];
 
     for (const [sql, params, message] of statements) {
@@ -275,6 +275,12 @@ test('published versions cannot be updated, deleted or truncated', { skip: SKIP_
       assert.equal(error.code, RESTRICT_VIOLATION, sql);
       assert.match(error.message, message);
     }
+
+    // Since V50, user_text_acceptances references the table, and PostgreSQL
+    // refuses the TRUNCATE for that foreign key (feature_not_supported)
+    // before the trigger of V48 would refuse it.
+    const truncate = await failure(client, 'TRUNCATE institution_text_versions');
+    assert.ok([RESTRICT_VIOLATION, FEATURE_NOT_SUPPORTED].includes(truncate.code), truncate.code);
 
     const { rows } = await client.query(
       'SELECT content FROM institution_text_versions WHERE id = $1',

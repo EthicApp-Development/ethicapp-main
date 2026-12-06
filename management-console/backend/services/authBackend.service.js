@@ -390,3 +390,30 @@ export async function createUserAccountWithAuthBackend({
     welcomeEmailSent: body?.welcome_email_sent === true
   };
 }
+
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+// The bundled file auth-backend ships for a document and locale (#1250),
+// whatever text applies now: { revision, sha256 }, from its public
+// GET /texts/:documentKey/:locale/bundled over the internal network. The
+// revision decides, in the database's rule (V50), whether accounts that
+// accepted the bundled text must accept it again; the console takes it from
+// auth-backend, the one that asks users, so both cannot disagree. Rejects
+// when auth-backend cannot be reached or answers something malformed.
+export async function fetchBundledTextIdentityFromAuthBackend(documentKey, locale) {
+  const response = await fetch(
+    buildUrl(`/texts/${encodeURIComponent(documentKey)}/${encodeURIComponent(locale)}/bundled`),
+    { headers: { Accept: 'application/json' } }
+  );
+
+  if (!response.ok) {
+    throw new Error(`AUTH_BACKEND_BUNDLED_TEXT_${response.status}`);
+  }
+
+  const body = await response.json();
+  if (!Number.isSafeInteger(body?.revision) || body.revision < 1
+    || typeof body.sha256 !== 'string' || !SHA256_HEX.test(body.sha256)) {
+    throw new Error('AUTH_BACKEND_BUNDLED_TEXT_MALFORMED');
+  }
+  return { revision: body.revision, sha256: body.sha256 };
+}

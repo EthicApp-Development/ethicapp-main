@@ -113,6 +113,13 @@ export const USER_REFERENCES = Object.freeze([
   reference('institution_text_versions', 'published_by', null, true, administration, kept),
   // Rows the deletion removes with the account (V10).
   reference('user_passkeys', 'user_id', cascade, false, accountData, deleted),
+  // Which legal texts the account accepted, and when (V50, #1250). A sign-up
+  // records its acceptance before the account is confirmed, so a row never
+  // blocks deleting a never-activated account, and goes with it. Forgetting
+  // keeps the rows: they hold the account id, the document and version and
+  // a time, and no personal data, so the record outlives the account's
+  // personal data.
+  reference('user_text_acceptances', 'user_id', cascade, false, accountData, kept),
   // The pseudonym numbers of an activity's students on the teacher's
   // dashboard (V34, #897). A number means nothing without its account and
   // never blocks a deletion; sesusers already does while the account takes

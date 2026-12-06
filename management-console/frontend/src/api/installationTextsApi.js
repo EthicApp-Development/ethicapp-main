@@ -36,21 +36,34 @@ export function fetchInstallationText(documentKey, locale) {
   return getJson(documentPath(documentKey, locale));
 }
 
+// The acceptance figures of a document (#1250): { askedAtSignIn,
+// accountsAsked, upToDate, versions: [{ versionId, version, bundled,
+// requiresAcceptance, effective, acceptedBy }], bundledWithoutVersion }.
+export function fetchInstallationTextAcceptances(documentKey, locale) {
+  return getJson(`${documentPath(documentKey, locale)}/acceptances`);
+}
+
 // The writes need the administrator's step-up confirmation: `stepUp` is
 // { passkey_assertion } or { admin_password, recaptcha_token } (see
 // components/common/sensitiveActionConfirmation.js). Both resolve to
 // { version, document }.
-export function publishInstallationText({ documentKey, locale, content, changeReason, expectedVersion }, stepUp = {}) {
+// requiresAcceptance (#1250): false marks a minor change, which asks nobody
+// to accept the text again.
+export function publishInstallationText(
+  { documentKey, locale, content, changeReason, expectedVersion, requiresAcceptance = true },
+  stepUp = {}
+) {
   return postJson(`${documentPath(documentKey, locale)}/versions`, {
     content,
     changeReason: changeReason || null,
     expectedVersion,
+    requiresAcceptance,
     ...stepUp
   });
 }
 
-export function resetInstallationText({ documentKey, locale, expectedVersion }, stepUp = {}) {
-  return postJson(`${documentPath(documentKey, locale)}/reset`, { expectedVersion, ...stepUp });
+export function resetInstallationText({ documentKey, locale, expectedVersion, requiresAcceptance = true }, stepUp = {}) {
+  return postJson(`${documentPath(documentKey, locale)}/reset`, { expectedVersion, requiresAcceptance, ...stepUp });
 }
 
 // { name, privacyContact, anonymizationDates, aiServices }, as the auth

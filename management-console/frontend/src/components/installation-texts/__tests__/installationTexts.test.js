@@ -16,8 +16,11 @@ import {
   installationTextErrorKey,
   isKnownText,
   localeLabelKey,
+  acceptedByLabel,
+  isAskedAtSignIn,
   publishConsequences,
   publisherLabel,
+  resetTextKeys,
   summarizeChanges
 } from '../installationTexts.js';
 
@@ -164,24 +167,98 @@ describe('installation texts helpers', () => {
       .toMatch(/^8 sections changed \(S1 \(new\), S2 \(new\), S3 \(new\), S4 \(new\), and 4 more\) · /u);
   });
 
-  it('lists what publishing does, without promising that users will be asked to accept it', () => {
+  it('lists what publishing does, starting with the accounts that must accept it (#1250)', () => {
+    expect(publishConsequences({ t: translator(esCL), documentKey: 'privacy', currentVersion: 3, accountsAsked: 1058 }))
+      .toEqual([
+        `${new Intl.NumberFormat('es-CL').format(1058)} cuentas activas deberán aceptar la versión nueva en su próximo inicio de sesión. Hasta entonces no podrán entrar a la aplicación.`,
+        'La versión 3 deja de mostrarse y queda en el historial.',
+        'Los usuarios verán la versión nueva en la página de privacidad y el registro desde que carguen la página de nuevo.',
+        'La publicación queda en el registro de auditoría con tu cuenta, sin el contenido del texto.'
+      ]);
+
     for (const [dictionary, acceptWord] of [[esCL, /acept/iu], [enUS, /accept/iu]]) {
       const t = translator(dictionary);
-      const withVersion = publishConsequences({ t, documentKey: 'privacy', currentVersion: 3 });
-      const fromBundled = publishConsequences({ t, documentKey: 'sign-up-notice', currentVersion: null });
+      // The sign-up notice is asked for too; an unknown figure still says
+      // that every account must accept.
+      for (const accountsAsked of [58, 1, 0, null]) {
+        const sentences = publishConsequences({ t, documentKey: 'sign-up-notice', currentVersion: null, accountsAsked });
+        expect(sentences).toHaveLength(4);
+        expect(sentences[0]).toMatch(acceptWord);
+        expect(sentences[0]).not.toContain('{{');
+        expect(sentences.slice(1).some((sentence) => acceptWord.test(sentence))).toBe(false);
+      }
 
-      expect(withVersion).toHaveLength(3);
-      expect(withVersion[0]).toContain('3');
-      expect(fromBundled[0]).not.toContain('{{');
-      for (const sentence of [...withVersion, ...fromBundled]) {
-        expect(sentence).not.toMatch(acceptWord);
+      // The terms of use and the cookie notice are not asked for again.
+      for (const documentKey of ['terms', 'cookie-notice']) {
+        const sentences = publishConsequences({ t, documentKey, currentVersion: 3, accountsAsked: null });
+        expect(sentences).toHaveLength(3);
+        expect(sentences[0]).toContain('3');
+        for (const sentence of sentences) {
+          expect(sentence).not.toMatch(acceptWord);
+        }
       }
     }
-    expect(publishConsequences({ t: translator(esCL), documentKey: 'privacy', currentVersion: 3 })).toEqual([
-      'La versión 3 deja de mostrarse y queda en el historial.',
-      'Los usuarios verán la versión nueva en la página de privacidad y el registro desde que carguen la página de nuevo.',
-      'La publicación queda en el registro de auditoría con tu cuenta, sin el contenido del texto.'
-    ]);
+
+    expect(publishConsequences({ t: translator(enUS), documentKey: 'privacy', currentVersion: 3, accountsAsked: 1, locale: 'en_US' })[0])
+      .toBe('1 active account must accept the new version at its next sign-in. Until then it cannot use the application.');
+  });
+
+  it('counts the accounts up to date on the version in force, and who accepted each earlier one (#1250)', () => {
+    const t = translator(esCL);
+    const figures = {
+      askedAtSignIn: true,
+      accountsAsked: 58,
+      upToDate: 41,
+      versions: [
+        { versionId: 30, version: 3, bundled: false, requiresAcceptance: false, effective: true, acceptedBy: 2 },
+        { versionId: 20, version: 2, bundled: false, requiresAcceptance: true, effective: false, acceptedBy: 12 },
+        { versionId: 10, version: 1, bundled: false, requiresAcceptance: true, effective: false, acceptedBy: 1 }
+      ],
+      bundledWithoutVersion: { acceptedBy: 0 }
+    };
+
+    // The version in force, a minor one here: the accounts up to date.
+    expect(acceptedByLabel(figures, { id: 30 }, t, 'es_CL')).toBe('41 de 58 cuentas');
+    expect(acceptedByLabel(figures, { id: 20 }, t, 'es_CL')).toBe('12 cuentas');
+    expect(acceptedByLabel(figures, { id: 10 }, t, 'es_CL')).toBe('1 cuenta');
+    expect(acceptedByLabel(figures, null, t, 'es_CL')).toBe('Sin registro');
+    expect(acceptedByLabel({ ...figures, bundledWithoutVersion: { acceptedBy: 7 } }, null, t, 'es_CL')).toBe('7 cuentas');
+    // The bundled text in force whose revision auth-backend could not name.
+    expect(acceptedByLabel({ ...figures, upToDate: null }, { id: 30 }, t, 'es_CL')).toBe('—');
+    // The terms: who accepted the version, without "of N".
+    expect(acceptedByLabel({ ...figures, askedAtSignIn: false, accountsAsked: null, upToDate: null }, { id: 30 }, t, 'es_CL')).toBe('2 cuentas');
+    expect(acceptedByLabel(figures, { id: 99 }, t, 'es_CL')).toBe('—');
+    expect(acceptedByLabel(null, { id: 30 }, t, 'es_CL')).toBe('—');
+    expect(acceptedByLabel({ ...figures, accountsAsked: 1, upToDate: 1 }, { id: 30 }, translator(enUS), 'en_US'))
+      .toBe('1 of 1 account');
+  });
+
+  it('says that a minor change asks nobody (#1250)', () => {
+    for (const [dictionary, acceptWord] of [[esCL, /acept/iu], [enUS, /accept/iu]]) {
+      const t = translator(dictionary);
+      const minor = publishConsequences({ t, documentKey: 'privacy', currentVersion: 3, accountsAsked: 58, requiresAcceptance: false });
+      expect(minor).toHaveLength(4);
+      expect(minor[0]).toBe(t('pages.installationTexts.publish.consequences.noAcceptance'));
+      expect(minor[0]).not.toContain('58');
+      expect(minor[0]).toMatch(acceptWord);
+      expect(t(resetTextKeys('privacy', false).description)).not.toMatch(acceptWord);
+      expect(t(resetTextKeys('privacy', false).bundledShown)).not.toMatch(acceptWord);
+    }
+  });
+
+  it('says that a return to the bundled text is accepted again only for the documents asked for at sign-in (#1250)', () => {
+    expect(isAskedAtSignIn('privacy')).toBe(true);
+    expect(isAskedAtSignIn('sign-up-notice')).toBe(true);
+    expect(isAskedAtSignIn('terms')).toBe(false);
+    for (const [dictionary, acceptWord] of [[esCL, /acept/iu], [enUS, /accept/iu]]) {
+      const t = translator(dictionary);
+      const asked = resetTextKeys('privacy');
+      const notAsked = resetTextKeys('cookie-notice');
+      expect(t(asked.description)).toMatch(acceptWord);
+      expect(t(asked.bundledShown)).toMatch(acceptWord);
+      expect(t(notAsked.description)).not.toMatch(acceptWord);
+      expect(t(notAsked.bundledShown)).not.toMatch(acceptWord);
+    }
   });
 
   it('names the publisher, or the account id when the account is gone', () => {

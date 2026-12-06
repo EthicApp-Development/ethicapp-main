@@ -18,6 +18,8 @@ import authRoutes from './routes/auth.routes.js';
 import adminUserAccountRoutes from './routes/admin-user-account.routes.js';
 import adminUserPasswordRoutes from './routes/admin-user-password.routes.js';
 import institutionTextsRoutes from './routes/institution-texts.routes.js';
+import textAcceptanceRoutes from './routes/text-acceptance.routes.js';
+import sessionCheckRoutes from './routes/session-check.routes.js';
 
 const app = express();
 const { Strategy: LocalStrategy } = passportLocal;
@@ -144,6 +146,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/auth', adminUserAccountRoutes);
 app.use('/api/auth', adminUserPasswordRoutes);
 app.use('/api/auth', institutionTextsRoutes);
+app.use('/api/auth', textAcceptanceRoutes);
 
 // --------------------------------------------------
 // Health check
@@ -155,17 +158,7 @@ app.get('/health', function healthHandler(req, res) {
 // --------------------------------------------------
 // Session check for nginx auth_request
 // --------------------------------------------------
-app.get('/auth/session/check', function sessionCheckHandler(req, res) {
-  if (!req.isAuthenticated || !req.isAuthenticated()) {
-    return res.status(401).end();
-  }
-
-  res.set('X-User-Id', String(req.user.id));
-  res.set('X-User-Role', String(req.user.role || 'user'));
-  res.set('X-User-Email', String(req.user.email || ''));
-
-  return res.status(200).end();
-});
+app.use(sessionCheckRoutes);
 
 // --------------------------------------------------
 // 404

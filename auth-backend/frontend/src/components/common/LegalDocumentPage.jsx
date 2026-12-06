@@ -1,23 +1,13 @@
 import PropTypes from 'prop-types';
-import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../../app/i18n-context';
 import { useEffectiveText } from '../../hooks/useEffectiveText';
 import { useInstitutionMetadata } from '../../hooks/useInstitutionMetadata';
-import { escapeMarkdownText } from '../../utils/legalMarkdown';
-import { formatAnonymizationDates, renderLegalTemplate } from '../../utils/legalTemplate';
+import { useLegalMarkdown } from '../../hooks/useLegalMarkdown';
+import { formatPublicationDate } from '../../utils/publicationDate';
 import MarkdownArticle from './MarkdownArticle';
 
 const ETHICAPP_LOGO_SRC = '/images/logos/ethicapp-logo.svg';
-
-// The publication date of an installation's text, in the reader's language.
-function formatPublicationDate(publishedAt, locale) {
-  const date = new Date(publishedAt);
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-  return new Intl.DateTimeFormat(String(locale).replace('_', '-'), { dateStyle: 'long' }).format(date);
-}
 
 function LegalDocumentPage({
   documentKey,
@@ -29,28 +19,7 @@ function LegalDocumentPage({
   const navigate = useNavigate();
   const institutionMetadata = useInstitutionMetadata();
   const effectiveText = useEffectiveText(documentKey);
-
-  // The values are text, not Markdown: a contact written `Name <email>`
-  // shows as written.
-  const resolvedMarkdownVariables = useMemo(
-    () => Object.fromEntries(Object.entries({
-      institutionName: institutionMetadata.name || t('legal.fallbacks.institutionName'),
-      privacyContact: institutionMetadata.privacyContact || t('legal.fallbacks.privacyContact'),
-      anonymizationDates: formatAnonymizationDates(institutionMetadata.anonymizationDates, locale),
-      aiServices: institutionMetadata.aiServices,
-      ...markdownVariables
-    }).map(([name, value]) => [name, typeof value === 'string' ? escapeMarkdownText(value) : value])),
-    [institutionMetadata, locale, markdownVariables, t]
-  );
-
-  // The template step applies to the bundled text only: an installation's
-  // text is shown as its administrator wrote it.
-  const markdownContent = useMemo(
-    () => (effectiveText.bundled
-      ? renderLegalTemplate(effectiveText.markdown, resolvedMarkdownVariables)
-      : effectiveText.markdown),
-    [effectiveText, resolvedMarkdownVariables]
-  );
+  const markdownContent = useLegalMarkdown(effectiveText, institutionMetadata, markdownVariables);
 
   let updatedAt = ' ';
   if (effectiveText.status === 'installation') {

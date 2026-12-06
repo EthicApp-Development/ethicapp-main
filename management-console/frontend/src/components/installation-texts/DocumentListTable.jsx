@@ -82,6 +82,9 @@ function DocumentListTable({ documents }) {
           })}
         </tbody>
       </Table>
+      <Card.Footer className="small text-body-secondary bg-transparent" data-testid="installation-text-acceptance-note">
+        {t('pages.installationTexts.list.acceptanceNote')}
+      </Card.Footer>
     </Card>
   );
 }

@@ -1,7 +1,16 @@
 import { describe, test, mock, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import express from 'express';
 import supertest from 'supertest';
+
+// The hash of a bundled file, which the endpoint names while the bundled
+// text applies (#1250).
+function bundledHash(directory, locale) {
+  const file = new URL(`../frontend/src/content/${directory}/${locale}.md`, import.meta.url);
+  return crypto.createHash('sha256').update(readFileSync(file)).digest('hex');
+}
 
 const dbMock = { query: mock.fn() };
 
@@ -40,7 +49,9 @@ describe('GET /texts/:documentKey/:locale', () => {
       content: null,
       id: null,
       version: null,
-      publishedAt: null
+      publishedAt: null,
+      bundledRevision: 1,
+      bundledSha256: bundledHash('legal/privacy', 'es_CL')
     });
   });
 
@@ -57,7 +68,9 @@ describe('GET /texts/:documentKey/:locale', () => {
       content: '## Aviso\n\nTexto.',
       id: 17,
       version: 3,
-      publishedAt: '2026-12-05T10:30:00.000Z'
+      publishedAt: '2026-12-05T10:30:00.000Z',
+      bundledRevision: null,
+      bundledSha256: null
     });
   });
 
@@ -74,7 +87,9 @@ describe('GET /texts/:documentKey/:locale', () => {
       content: null,
       id: 18,
       version: 4,
-      publishedAt: '2026-12-05T10:30:00.000Z'
+      publishedAt: '2026-12-05T10:30:00.000Z',
+      bundledRevision: 1,
+      bundledSha256: bundledHash('legal/terms', 'es_CL')
     });
   });
 
@@ -144,5 +159,21 @@ describe('GET /texts/:documentKey/:locale', () => {
     const res = await supertest(app).get('/texts/privacy/es_CL');
 
     assert.equal(res.status, 500);
+  });
+
+  test('names the bundled file this release ships, whatever text applies (#1250)', async () => {
+    const manifest = JSON.parse(readFileSync(new URL('../frontend/src/content/acceptance-revisions.json', import.meta.url), 'utf8'));
+
+    const res = await supertest(app).get('/texts/sign-up-notice/en_US/bundled');
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, {
+      documentKey: 'sign-up-notice',
+      locale: 'en_US',
+      revision: manifest['sign-up-notice'].en_US.revision,
+      sha256: bundledHash('notices/sign-up', 'en_US')
+    });
+    assert.equal(dbMock.query.mock.calls.length, 0);
+    assert.equal((await supertest(app).get('/texts/cookies/en_US/bundled')).status, 404);
   });
 });

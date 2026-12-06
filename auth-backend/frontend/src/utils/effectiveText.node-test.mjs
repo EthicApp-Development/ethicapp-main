@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { resolveEffectiveText } from './effectiveText.js';
 
+const HASH = 'a'.repeat(64);
 const BUNDLED = '## Bundled\n\nBy **{{institutionName}}**, see the [Terms](/terms).';
 
 function bundledLoader() {
@@ -23,6 +24,8 @@ function response(overrides = {}) {
     id: null,
     version: null,
     publishedAt: null,
+    bundledRevision: 1,
+    bundledSha256: HASH,
     ...overrides
   };
 }
@@ -54,7 +57,9 @@ describe('resolveEffectiveText', () => {
       bundled: false,
       id: 17,
       version: 3,
-      publishedAt: '2026-12-05T10:30:00.000Z'
+      publishedAt: '2026-12-05T10:30:00.000Z',
+      bundledRevision: null,
+      bundledSha256: null
     });
     assert.deepEqual(bundledCalls, []);
   });
@@ -68,7 +73,9 @@ describe('resolveEffectiveText', () => {
       bundled: true,
       id: null,
       version: null,
-      publishedAt: null
+      publishedAt: null,
+      bundledRevision: 1,
+      bundledSha256: HASH
     });
     assert.deepEqual(bundledCalls, [['privacy', 'es_CL']]);
   });
@@ -82,7 +89,9 @@ describe('resolveEffectiveText', () => {
       bundled: true,
       id: 18,
       version: 4,
-      publishedAt: '2026-12-06T08:00:00.000Z'
+      publishedAt: '2026-12-06T08:00:00.000Z',
+      bundledRevision: 1,
+      bundledSha256: HASH
     });
   });
 
@@ -110,7 +119,9 @@ describe('resolveEffectiveText', () => {
         bundled: true,
         id: null,
         version: null,
-        publishedAt: null
+        publishedAt: null,
+        bundledRevision: null,
+        bundledSha256: null
       });
       assert.deepEqual(bundledCalls, [['privacy', 'es_CL']]);
     });
@@ -125,5 +136,14 @@ describe('resolveEffectiveText', () => {
 
     assert.deepEqual(fetched, [['sign-up-notice', 'en_US']]);
     assert.deepEqual(bundledCalls, [['sign-up-notice', 'en_US']]);
+  });
+
+  test('keeps the bundled status but no hash when the answer names a malformed one (#1250)', async () => {
+    const { text } = await resolve(async () => response({ bundledSha256: 'not-a-hash' }));
+    assert.equal(text.status, 'bundled');
+    assert.equal(text.bundledSha256, null);
+    assert.equal(text.bundledRevision, null);
+    const withoutRevision = await resolve(async () => response({ bundledRevision: null }));
+    assert.equal(withoutRevision.text.bundledSha256, null);
   });
 });

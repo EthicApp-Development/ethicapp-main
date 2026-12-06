@@ -19,6 +19,7 @@ import ErasureStatusPanel from '../components/users/ErasureStatusPanel.jsx';
 import ForgetStudentButton from '../components/users/ForgetStudentButton.jsx';
 import ForgetTeacherButton from '../components/users/ForgetTeacherButton.jsx';
 import SetPasswordButton from '../components/users/SetPasswordButton.jsx';
+import TextAcceptancePanel from '../components/users/TextAcceptancePanel.jsx';
 import { unsavedChangesHint } from '../components/users/unsavedChangesHint.js';
 import {
   ACCOUNT_STATUSES,
@@ -602,6 +603,8 @@ function UserShowPage() {
             </div>
           ) : null}
         </Form>
+
+        <TextAcceptancePanel userId={id} />
 
         {isAnonymizedAccount ? <ErasureStatusPanel userId={id} /> : null}
       </Card.Body>
