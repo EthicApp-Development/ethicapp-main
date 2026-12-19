@@ -62,6 +62,25 @@ export function createInMemoryTakeoutStore({ clock = createClock(), retentionMs 
             return { request: this.insert({ userId }), created: true };
         },
 
+        async findDownloadable(userId, requestId) {
+            const row = rows.find(candidate => candidate.id === requestId
+                && candidate.userId === userId
+                && candidate.status === "ready"
+                && candidate.expiresAt.getTime() > clock.now());
+            return row ? view(row) : null;
+        },
+
+        async recordDownload(userId, requestId) {
+            const row = rows.find(candidate => candidate.id === requestId
+                && candidate.userId === userId
+                && candidate.status === "ready"
+                && candidate.expiresAt.getTime() > clock.now());
+            if (row) {
+                row.downloadedAt = date(clock.now());
+            }
+            return Boolean(row);
+        },
+
         async findLatestForUser(userId) {
             const own = rows.filter(row => row.userId === userId);
             return own.length > 0 ? view(own[own.length - 1]) : null;
@@ -131,6 +150,19 @@ export function createInMemoryTakeoutStore({ clock = createClock(), retentionMs 
 
         async listExpiredWithFile({ limit }) {
             return rows.filter(row => row.status === "expired" && row.filePath !== null).slice(0, limit).map(view);
+        },
+
+        async findFileOwners(requestIds, userIds = []) {
+            return rows
+                .filter(row => requestIds.includes(row.id)
+                    || (userIds.includes(row.userId) && IN_PROGRESS.includes(row.status)))
+                .map(row => ({
+                    id:        row.id,
+                    userId:    row.userId,
+                    status:    row.status,
+                    filePath:  row.filePath,
+                    leaseLive: row.nextAttemptAt.getTime() > clock.now(),
+                }));
         },
 
         async clearFilePath(id) {

@@ -61,6 +61,31 @@ describe("takeout requests store (#1299)", () => {
         assert.match(calls[0].sql, /SET status = 'expired' WHERE user_id = \$1 AND status = 'ready'/);
     });
 
+    it("finds a downloadable package and records its download by user and id together", async () => {
+        const ready = row({
+            status:     "ready",
+            file_path:  `takeouts/5/${REQUEST_ID}.zip`,
+            size_bytes: "120",
+            ready_at:   new Date(),
+            expires_at: new Date(Date.now() + 1000),
+        });
+        const { calls, dbQuery } = recordingDb([[ready], [{ id: REQUEST_ID }], [], []]);
+        const store = new TakeoutRequestsStore({ dbQuery });
+
+        assert.equal((await store.findDownloadable(5, REQUEST_ID)).filePath, `takeouts/5/${REQUEST_ID}.zip`);
+        assert.equal(await store.recordDownload(5, REQUEST_ID), true);
+        assert.equal(await store.findDownloadable(6, REQUEST_ID), null);
+        assert.equal(await store.recordDownload(6, REQUEST_ID), false);
+
+        for (const call of calls) {
+            assert.match(call.sql, /WHERE id = \$2 AND user_id = \$1 AND status = 'ready' AND expires_at > now\(\)/);
+        }
+        assert.deepEqual(calls.map(call => call.params), [
+            [5, REQUEST_ID], [5, REQUEST_ID], [6, REQUEST_ID], [6, REQUEST_ID],
+        ]);
+        assert.match(calls[1].sql, /^UPDATE takeout_requests SET downloaded_at = now\(\)/);
+    });
+
     it("reads again when a concurrent request won the insert", async () => {
         const { calls, dbQuery } = recordingDb([[], [{ ...row({ status: "processing" }), created: false }]]);
         const store = new TakeoutRequestsStore({ dbQuery });

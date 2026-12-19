@@ -1,0 +1,510 @@
+// Integration tests for the takeout package (#1302, epic #1296), against a
+// real PostgreSQL database with migrations V1-V52 applied and a temporary
+// uploads root. A teacher with an uploaded and rendered case, a seeded case,
+// a copy that shares its source's PDF, a rendered case whose PDF is gone, a
+// valid and an invalid design, and finished semantic differential and
+// ranking activities gets a package built by the processor; it is unzipped,
+// and every JSON entry and every path a document names is checked. The
+// download is then asked for by its owner, another teacher, a student and
+// without a session; expiry deletes the file. A request that forgetting an
+// account deletes or expires while its package is built leaves no file, and
+// the sweep deletes a partial file whose request was deleted.
+//
+// Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
+// to a disposable database. Each test uses accounts of its own; the rows it
+// inserts are not removed.
+
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import process from "node:process";
+import { after, before, describe, it } from "node:test";
+import express from "express";
+import pg from "pg";
+
+import { createTakeoutRouter } from "../../../controllers/takeout.js";
+import { createOrphanSweep } from "../takeout-orphan-sweep.js";
+import { createTakeoutPackageBuilder } from "../takeout-package-builder.js";
+import { createTakeoutProcessor } from "../takeout-processor.js";
+import { TakeoutRequestsStore } from "../takeout-requests.store.js";
+import { readTakeoutPackage } from "./takeout-package-reader.mjs";
+
+const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
+const SKIP_REASON = DATABASE_URL
+    ? false
+    : "ETHICAPP_INTEGRATION_DATABASE_URL is not set; integration tests skipped.";
+
+const BASE_URL = "http://localhost:8080";
+const silentLogger = { info() {}, warn() {}, error() {} };
+
+let pool = null;
+const query = async (sql, params = []) => (await pool.query(sql, params)).rows;
+const one = async (sql, params) => (await query(sql, params))[0];
+
+async function createUser(role, firstname, lastname) {
+    return one(
+        `INSERT INTO users (name, firstname, lastname, mail, role)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id`,
+        [`${firstname} ${lastname}`, firstname, lastname, `it-1302-${randomUUID()}@integration.test`, role]
+    );
+}
+
+function writeUpload(root, relativePath, content) {
+    fs.mkdirSync(path.dirname(path.join(root, relativePath)), { recursive: true });
+    fs.writeFileSync(path.join(root, relativePath), content);
+}
+
+async function createCase(teacherId, { title, pdfPath, originalCaseId = null }) {
+    return one(
+        `INSERT INTO ethical_cases
+            (title, author_firstname, author_lastname, author_email, pdf_path, creator,
+             license_code, original_case_id, language_code)
+         VALUES ($1, 'Ana', 'Rojas', 'ana.rojas@integration.test', $2, $3, 'CC-BY-4.0', $4::integer,
+                 'es_CL')
+         RETURNING id, case_uuid::text AS case_uuid`,
+        [title, pdfPath, teacherId, originalCaseId]
+    );
+}
+
+// A completed render of `caseRow`, as the PDF render worker stores it.
+async function render(root, caseRow, pageCount) {
+    const images = [];
+    for (let page = 1; page <= pageCount; page += 1) {
+        const relative = `cases/${caseRow.id}/rendered/page-${page}.png`;
+        writeUpload(root, relative, Buffer.from(`\x89PNG page ${page} of ${caseRow.case_uuid}`));
+        images.push({
+            sequenceNumber: page,
+            pageNumber:     page,
+            contentType:    "image/png",
+            width:          100,
+            height:         120,
+            url:            `/uploads/${relative}`,
+            packagePath:    `rendered/page-${page}.png`,
+            storagePath:    `/uploads/${relative}`,
+            sha256:         "a".repeat(64),
+            byteCount:      20,
+        });
+    }
+    writeUpload(root, `cases/${caseRow.id}/representation.json`, JSON.stringify({
+        schemaVersion: "case-document-representation/v1",
+        kind:          "ethical_case_document",
+        metadata:      {
+            caseUuid:  caseRow.case_uuid,
+            title:     "A rendered case",
+            author:    { firstname: "Ana", lastname: "Rojas", email: "ana.rojas@integration.test" },
+            createdAt: "2026-03-02T14:05:00.000Z",
+            source:    {
+                format:      "pdf",
+                contentType: "application/pdf",
+                pageCount,
+                storagePath: `/uploads/cases/${caseRow.id}/case.pdf`,
+                packagePath: "source/case.pdf",
+            },
+            imageRepresentation: {
+                status:     "completed",
+                format:     "png",
+                resolution: { dpi: 150, unit: "dpi" },
+            },
+        },
+        content: {
+            text: { contentType: "text/plain", content: "The case text" },
+            images,
+        },
+    }));
+    await query(
+        `INSERT INTO pdf_render_jobs (owner_type, owner_id, source_path, status, page_count,
+                                      manifest_path)
+         VALUES ('case', $1, $2, 'completed', $3, $4)`,
+        [caseRow.id, `/uploads/cases/${caseRow.id}/case.pdf`, pageCount,
+            `/uploads/cases/${caseRow.id}/representation.json`]
+    );
+}
+
+function designDocument(title, { institution = "Universidad" } = {}) {
+    return {
+        type:     "semantic_differential",
+        valid:    true,
+        public:   false,
+        metainfo: { title, author: "Ana Rojas", institution, creation_date: 1767225600000 },
+        phases:   [{
+            chat:               false,
+            mode:               "individual",
+            anonymous:          false,
+            stdntAmount:        1,
+            grouping_algorithm: null,
+            prevPhasesResponse: [],
+            questions:          [{
+                q_text:     "Should she report it?",
+                ans_format: {
+                    l_pole:                                "Yes",
+                    r_pole:                                "No",
+                    values:                                7,
+                    just_required:                         false,
+                    justification_minimum_length_required: false,
+                    min_just_length:                       0,
+                },
+            }],
+        }],
+        caseId: 999,
+    };
+}
+
+async function createDesign(teacherId, document, caseId) {
+    return one(
+        `INSERT INTO designs (creator, design, case_id)
+         VALUES ($1, $2::jsonb, $3)
+         RETURNING id, design_uuid::text AS design_uuid`,
+        [teacherId, JSON.stringify(document), caseId]
+    );
+}
+
+// A finished activity of `designId` with one phase, `participants` in one
+// group, and the phase's items, responses and chat written by `seed`.
+async function finishedActivity(teacherId, designId, { type, name, participants, seed }) {
+    const session = await one(
+        `INSERT INTO sessions (name, descr, creator, time, status, type, finished_at)
+         VALUES ($1, 'Integration', $2, now(), 3, $3, now())
+         RETURNING id`,
+        [name, teacherId, type]
+    );
+    await query("INSERT INTO activity (design, session) VALUES ($1, $2)", [designId, session.id]);
+    for (const participant of participants) {
+        await query("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2)", [session.id, participant]);
+    }
+    const phase = await one(
+        `INSERT INTO stages (number, type, chat, sesid, question, prev_ans, grouping, started_at)
+         VALUES (1, 'team', true, $1, 'Discuss', '[]', '2:random', now())
+         RETURNING id`,
+        [session.id]
+    );
+    const group = await one(
+        "INSERT INTO teams (sesid, leader, stageid) VALUES ($1, $2, $3) RETURNING id",
+        [session.id, participants[0], phase.id]
+    );
+    for (const [index, participant] of participants.entries()) {
+        await query("INSERT INTO teamusers (tmid, uid, anon_mask) VALUES ($1, $2, $3)",
+            [group.id, participant, String.fromCharCode(65 + index)]);
+    }
+    await seed({ sessionId: session.id, phaseId: phase.id, groupId: group.id });
+    return session.id;
+}
+
+async function serve(router, { requestPath, session }) {
+    const app = express();
+    app.use((req, res, next) => {
+        req.session = session;
+        next();
+    });
+    app.use(router);
+    const server = app.listen(0, "127.0.0.1");
+    await new Promise(resolve => server.once("listening", resolve));
+    try {
+        const response = await fetch(`http://127.0.0.1:${server.address().port}${requestPath}`);
+        return {
+            status:  response.status,
+            headers: response.headers,
+            body:    Buffer.from(await response.arrayBuffer()),
+        };
+    } finally {
+        server.closeAllConnections();
+        await new Promise(resolve => server.close(resolve));
+    }
+}
+
+describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
+    let root;
+    let store;
+    let processor;
+    let fixture;
+
+    before(async () => {
+        pool = new pg.Pool({ connectionString: DATABASE_URL, max: 4 });
+        root = fs.mkdtempSync(path.join(os.tmpdir(), "ethicapp-it-takeout-package-"));
+        store = new TakeoutRequestsStore({ dbQuery: query });
+        processor = createTakeoutProcessor({
+            store,
+            uploadsRoot:  root,
+            logger:       silentLogger,
+            buildPackage: createTakeoutPackageBuilder({
+                baseUrl: BASE_URL, dbQuery: query, uploadsPath: root, logger: silentLogger,
+            }),
+        });
+
+        const teacher = await createUser("P", "Ana", "Rojas");
+        const otherTeacher = await createUser("P", "Luis", "Soto");
+        const student = await createUser("A", "Camila", "Fuentes");
+        const classmate = await createUser("A", "Jordan", "Lee");
+
+        // An uploaded case, rendered.
+        const uploaded = await createCase(teacher.id, { title: "Uploaded", pdfPath: "/uploads/cases/pending.pdf" });
+        await query("UPDATE ethical_cases SET pdf_path = $2 WHERE id = $1",
+            [uploaded.id, `/uploads/cases/${uploaded.id}/case.pdf`]);
+        writeUpload(root, `cases/${uploaded.id}/case.pdf`, `%PDF-1.7 uploaded ${uploaded.case_uuid}`);
+        await render(root, uploaded, 2);
+
+        // A seeded case, its PDF in seed-assets, not rendered.
+        const seedName = `seeded-${randomUUID()}.pdf`;
+        writeUpload(root, `seed-assets/${seedName}`, "%PDF-1.7 seeded");
+        const seeded = await createCase(teacher.id, { title: "Seeded", pdfPath: `/uploads/seed-assets/${seedName}` });
+
+        // A copy whose PDF copy failed: it points to its source's PDF.
+        const copy = await createCase(teacher.id, {
+            title:          "Copy",
+            pdfPath:        `/uploads/cases/${uploaded.id}/case.pdf`,
+            originalCaseId: uploaded.id,
+        });
+
+        // A rendered case whose PDF can no longer be read.
+        const lostPdf = await createCase(teacher.id, { title: "Lost PDF", pdfPath: "/uploads/cases/0/gone.pdf" });
+        await render(root, lostPdf, 1);
+
+        const validDesign = await createDesign(teacher.id, designDocument("Valid"), uploaded.id);
+        const invalidDesign = await createDesign(teacher.id,
+            designDocument("Invalid", { institution: "" }), seeded.id);
+
+        await finishedActivity(teacher.id, validDesign.id, {
+            type:         "T",
+            name:         "Semantic differential",
+            participants: [student.id, classmate.id],
+            seed:         async ({ sessionId, phaseId, groupId }) => {
+                const question = await one(
+                    `INSERT INTO differential (title, tleft, tright, orden, sesid, stageid, num)
+                     VALUES ('Report it?', 'Yes', 'No', 1, $1, $2, 7)
+                     RETURNING id`,
+                    [sessionId, phaseId]
+                );
+                await query(
+                    `INSERT INTO differential_selection (uid, did, sel, iteration, comment)
+                     VALUES ($1, $2, 3, 0, 'Report it.')`,
+                    [student.id, question.id]
+                );
+                await query(
+                    `INSERT INTO differential_chat (uid, did, tmid, content)
+                     VALUES ($1, $2, $3, 'I agree.')`,
+                    [classmate.id, question.id, groupId]
+                );
+            },
+        });
+        const rankingDesign = await createDesign(teacher.id,
+            { type: "ranking", metainfo: { title: "Stakeholders" }, phases: [] }, copy.id);
+        await finishedActivity(teacher.id, rankingDesign.id, {
+            type:         "R",
+            name:         "Ranking",
+            participants: [student.id, classmate.id],
+            seed:         async ({ sessionId, phaseId, groupId }) => {
+                const actor = await one(
+                    `INSERT INTO actors (name, jorder, stageid) VALUES ('The pharmacist', true, $1)
+                     RETURNING id`,
+                    [phaseId]
+                );
+                await query(
+                    `INSERT INTO actor_selection (description, orden, actorid, uid, stageid)
+                     VALUES ('Most responsible.', 1, $1, $2, $3)`,
+                    [actor.id, student.id, phaseId]
+                );
+                await query(
+                    `INSERT INTO chat (sesid, stageid, uid, content, tmid)
+                     VALUES ($1, $2, $3, 'Patient first.', $4)`,
+                    [sessionId, phaseId, classmate.id, groupId]
+                );
+            },
+        });
+
+        const { request } = await store.createOrGetInProgress(teacher.id);
+        assert.deepEqual(await processor.processDue({ userId: teacher.id }), { done: 1, retrying: 0, failed: 0 });
+
+        fixture = {
+            teacher, otherTeacher, student, uploaded, seeded, copy, lostPdf, validDesign,
+            invalidDesign, rankingDesign, request, seedName,
+        };
+    });
+
+    after(async () => {
+        fs.rmSync(root, { recursive: true, force: true });
+        await pool?.end();
+    });
+
+    async function requestRow(id) {
+        return one(
+            `SELECT status, file_path, size_bytes, downloaded_at
+             FROM takeout_requests
+             WHERE id = $1`,
+            [id]
+        );
+    }
+
+    it("builds a package whose every JSON entry validates and every named path is in it", async () => {
+        const row = await requestRow(fixture.request.id);
+        assert.equal(row.status, "ready");
+        const bytes = fs.readFileSync(path.join(root, row.file_path));
+        assert.equal(Number(row.size_bytes), bytes.length);
+        assert.equal(fs.existsSync(path.join(root, `${row.file_path}.partial`)), false);
+
+        const { manifest, files, json } = readTakeoutPackage(bytes);
+        assert.deepEqual(manifest.source, { baseUrl: BASE_URL });
+        assert.deepEqual(manifest.teacher, { name: "Ana Rojas" });
+        assert.equal(JSON.stringify(manifest).includes("@"), false);
+
+        const caseFiles = uuid => json(`cases/${uuid}/envelope.json`).files;
+        const { uploaded, seeded, copy, lostPdf } = fixture;
+        assert.deepEqual(caseFiles(uploaded.case_uuid), {
+            pdf:            `cases/${uploaded.case_uuid}/source/case.pdf`,
+            representation: `cases/${uploaded.case_uuid}/representation.json`,
+            renderedPages:  [1, 2].map(page => `cases/${uploaded.case_uuid}/rendered/page-${page}.png`),
+        });
+        assert.equal(Buffer.from(files[`cases/${uploaded.case_uuid}/source/case.pdf`]).toString(),
+            `%PDF-1.7 uploaded ${uploaded.case_uuid}`);
+        assert.equal(json(`cases/${uploaded.case_uuid}/representation.json`).metadata.export.sourceInstance,
+            BASE_URL);
+        assert.equal(Buffer.from(files[`cases/${seeded.case_uuid}/source/case.pdf`]).toString(),
+            "%PDF-1.7 seeded");
+        assert.equal(caseFiles(seeded.case_uuid).representation, null);
+        assert.equal(Buffer.from(files[`cases/${copy.case_uuid}/source/case.pdf`]).toString(),
+            `%PDF-1.7 uploaded ${uploaded.case_uuid}`);
+
+        // The rendered case without a readable PDF: its envelope only.
+        assert.deepEqual(caseFiles(lostPdf.case_uuid), { pdf: null, representation: null, renderedPages: [] });
+        assert.deepEqual(
+            Object.keys(files).filter(name => name.startsWith(`cases/${lostPdf.case_uuid}/`)),
+            [`cases/${lostPdf.case_uuid}/envelope.json`]
+        );
+
+        const validity = Object.fromEntries(manifest.designValidations.map(item => [item.designUuid, item.valid]));
+        assert.equal(validity[fixture.validDesign.design_uuid], true);
+        assert.equal(validity[fixture.invalidDesign.design_uuid], false);
+        assert.equal(validity[fixture.rankingDesign.design_uuid], false);
+        assert.equal(json(`designs/${fixture.invalidDesign.design_uuid}/design.json`).metainfo.institution, "");
+
+        const activities = manifest.entries.filter(entry => entry.kind === "activity_document");
+        assert.deepEqual(activities.map(entry => json(entry.path).design.designType).sort(),
+            ["ranking", "semantic_differential"]);
+        for (const entry of activities) {
+            const document = json(entry.path);
+            assert.equal(document.responses.length, 1, entry.path);
+            assert.equal(document.chatMessages.length, 1, entry.path);
+            assert.equal(document.participants.length, 2, entry.path);
+        }
+    });
+
+    it("serves the download to its owner only, and records it", async () => {
+        const router = createTakeoutRouter({ store, logger: silentLogger, uploadsRoot: root });
+        const requestPath = `/takeout/${fixture.request.id}/download`;
+
+        for (const session of [
+            { uid: fixture.otherTeacher.id, role: "P" },
+            { uid: fixture.student.id, role: "A" },
+            { uid: fixture.teacher.id, role: "A" },
+            {},
+        ]) {
+            const refused = await serve(router, { requestPath, session });
+            assert.equal(refused.status, 404, JSON.stringify(session));
+        }
+        assert.equal((await serve(router, {
+            requestPath: `/takeout/${randomUUID()}/download`,
+            session:     { uid: fixture.teacher.id, role: "P" },
+        })).status, 404);
+        assert.equal((await serve(router, {
+            requestPath,
+            session: { uid: fixture.teacher.id, role: "P", impersonating: true },
+        })).status, 403);
+        assert.equal((await requestRow(fixture.request.id)).downloaded_at, null);
+
+        const owner = await serve(router, { requestPath, session: { uid: fixture.teacher.id, role: "P" } });
+        assert.equal(owner.status, 200);
+        const row = await requestRow(fixture.request.id);
+        assert.deepEqual(owner.body, fs.readFileSync(path.join(root, row.file_path)));
+        assert.equal(owner.headers.get("cache-control"), "private, no-store");
+        assert.match(owner.headers.get("content-disposition"),
+            /^attachment; filename="ethicapp-takeout-\d{4}-\d{2}-\d{2}\.zip"$/);
+        assert.notEqual(row.downloaded_at, null);
+        readTakeoutPackage(owner.body);
+    });
+
+    it("stops serving an expired package and deletes its file", async () => {
+        const router = createTakeoutRouter({ store, logger: silentLogger, uploadsRoot: root });
+        const requestPath = `/takeout/${fixture.request.id}/download`;
+        const { file_path: filePath } = await requestRow(fixture.request.id);
+        await query(
+            `UPDATE takeout_requests
+             SET ready_at = now() - interval '8 days', expires_at = now() - interval '1 day'
+             WHERE id = $1`,
+            [fixture.request.id]
+        );
+
+        // Past its period, before the processor marks it expired.
+        assert.equal((await serve(router, { requestPath, session: { uid: fixture.teacher.id, role: "P" } })).status, 404);
+
+        await processor.processDue({ userId: fixture.teacher.id });
+
+        const row = await requestRow(fixture.request.id);
+        assert.equal(row.status, "expired");
+        assert.equal(row.file_path, null);
+        assert.equal(fs.existsSync(path.join(root, filePath)), false);
+        assert.equal((await serve(router, { requestPath, session: { uid: fixture.teacher.id, role: "P" } })).status, 404);
+    });
+
+    for (const [name, forget] of [
+        ["deletes", id => query("DELETE FROM takeout_requests WHERE id = $1", [id])],
+        ["marks expired", id => query("UPDATE takeout_requests SET status = 'expired' WHERE id = $1", [id])],
+    ]) {
+        it(`leaves no file when forgetting the account ${name} the request while its package is built`, async () => {
+            const teacher = await createUser("P", "Forgotten", "Teacher");
+            const builder = createTakeoutPackageBuilder({
+                baseUrl: BASE_URL, dbQuery: query, uploadsPath: root, logger: silentLogger,
+            });
+            let built = false;
+            const forgetting = createTakeoutProcessor({
+                store,
+                uploadsRoot:  root,
+                logger:       silentLogger,
+                buildPackage: async (job) => {
+                    await builder(job);
+                    built = fs.statSync(job.outputPath).size > 0;
+                    await forget(job.request.id);
+                },
+            });
+            const { request } = await store.createOrGetInProgress(teacher.id);
+
+            // The build succeeds; only recording it finds nothing in progress.
+            assert.deepEqual(await forgetting.processDue({ userId: teacher.id }),
+                { done: 1, retrying: 0, failed: 0 });
+            assert.equal(built, true);
+
+            const directory = path.join(root, "takeouts", String(teacher.id));
+            assert.equal(fs.existsSync(directory), false);
+            const row = await requestRow(request.id);
+            assert.equal(row?.file_path ?? null, null);
+        });
+    }
+
+    it("sweeps the partial file of a request deleted mid-build, and keeps one being built", async () => {
+        const forgotten = await createUser("P", "Crashed", "Build");
+        const building = await createUser("P", "Live", "Build");
+        const partialOf = async (teacher) => {
+            const { request } = await store.createOrGetInProgress(teacher.id);
+            const [claimed] = await store.claimDue({ limit: 1, leaseMs: 60 * 60 * 1000, userId: teacher.id });
+            assert.equal(claimed.id, request.id);
+            const filePath = path.join(root, "takeouts", String(teacher.id), `${request.id}.zip.partial`);
+            fs.mkdirSync(path.dirname(filePath), { recursive: true });
+            fs.writeFileSync(filePath, "partial package");
+            const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+            fs.utimesSync(filePath, old, old);
+            return { request, filePath };
+        };
+        // The process died mid-build; the account was then forgotten.
+        const crashed = await partialOf(forgotten);
+        await query("DELETE FROM takeout_requests WHERE id = $1", [crashed.request.id]);
+        const live = await partialOf(building);
+
+        const sweep = createOrphanSweep({ store, uploadsRoot: root, logger: silentLogger });
+        const { deleted } = await sweep();
+
+        assert.ok(deleted >= 1);
+        assert.equal(fs.existsSync(crashed.filePath), false);
+        assert.equal(fs.existsSync(path.dirname(crashed.filePath)), false);
+        assert.equal(fs.existsSync(live.filePath), true);
+    });
+});

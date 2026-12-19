@@ -236,6 +236,23 @@ The real-time events of a phase it starts reach only the browsers connected to
 the same `ethicapp` process, so deploy a single web replica, as Socket.IO
 already requires.
 
+## Public Base URL
+
+`ethicapp` needs to know the public origin teachers open it at, to name it as
+the source of the takeout packages it builds (the manifest's `source.baseUrl`).
+Set it in `ethicapp/.env`:
+
+```bash
+ETHICAPP_PUBLIC_BASE_URL=https://ethicapp.example.org
+```
+
+It is required: an absolute `http` or `https` URL with only the scheme, the
+host and an optional port. A trailing slash is accepted and dropped; a path,
+query, fragment or credentials make it invalid. When it is missing or invalid,
+`ethicapp` logs one error at startup and keeps running, and every takeout
+request fails with `PUBLIC_BASE_URL_NOT_CONFIGURED` until it is set. The root
+`docker-compose.yml` sets `http://localhost` for local development.
+
 ## AI Services (AI Additions)
 
 EthicApp's AI features come from a separate deployment, EthicApp AI Additions

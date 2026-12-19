@@ -14,6 +14,11 @@
  *   teacher's ready package expired, and the processor deletes its file
  *   before it builds the next package.
  * - The processor builds PACKAGES_PER_BATCH package at a time.
+ * - Files under takeouts/ that no request owns any more (a partial file left
+ *   by a process that died mid-build, a package whose request is gone) are
+ *   deleted by a sweep that runs with the retention rules, at most once
+ *   every ORPHAN_SWEEP_INTERVAL_MS, and leaves alone any file modified in
+ *   the last ORPHAN_MIN_AGE_MS (takeout-orphan-sweep.js).
  */
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -34,6 +39,11 @@ export const BUILD_LEASE_MS = 30 * 60 * 1000;
 // REQUEST_TIMED_OUT instead of being attempted again, so that a build that
 // keeps crashing the process does not hold the teacher's slot for ever.
 export const MAX_IN_PROGRESS_MS = DAY_MS;
+
+// How often the orphaned file sweep runs, and how old a file must be for it
+// to be deleted.
+export const ORPHAN_SWEEP_INTERVAL_MS = 15 * 60 * 1000;
+export const ORPHAN_MIN_AGE_MS = 60 * 1000;
 
 // How often the processor looks for due requests.
 export const PROCESSING_INTERVAL_MS = 15 * 1000;
