@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "takeout-case-envelope/v1",
+  "kind": "ethicapp_takeout_case_envelope",
+  "caseUuid": "3f2b8c1e-5a4d-4c6b-9e7f-1a2b3c4d5e6f",
+  "title": "El caso del puente",
+  "languageCode": "es_CL",
+  "licenseCode": "CC-BY-NC-SA-4.0",
+  "attribution": "Adaptado de un caso de la Universidad de los Andes.",
+  "rights": {
+    "status": "open_license",
+    "licenseNotes": null,
+    "permissionStatement": null,
+    "commercialSource": null
+  },
+  "authors": [
+    {
+      "firstname": "Ana",
+      "lastname": "Rojas",
+      "primary": true,
+      "isTeacher": true
+    },
+    {
+      "firstname": "Pedro",
+      "lastname": "Soto",
+      "primary": false,
+      "isTeacher": false
+    }
+  ],
+  "tags": [
+    {
+      "taxonomyCode": "ethicapp_default",
+      "taxonomyVersion": "1.0.0",
+      "categoryCode": "professional_ethics",
+      "tagCode": "engineering_ethics"
+    }
+  ],
+  "videos": [
+    { "youtubeVideoId": "dQw4w9WgXcQ" }
+  ],
+  "documents": [
+    {
+      "kind": "drive_file",
+      "product": "document",
+      "externalId": "1AbCdEfGhIjKlMnOpQrStUvWxYz012345",
+      "resourceKey": null
+    },
+    {
+      "kind": "published",
+      "product": "spreadsheets",
+      "externalId": "2PACX-1vAbCdEfGhIjKlMnOpQrStUvWxYz",
+      "resourceKey": null
+    }
+  ],
+  "archived": false,
+  "createdAt": "2026-03-02T14:05:00.000Z",
+  "updatedAt": "2026-03-10T09:30:00.000Z",
+  "lineage": {
+    "originalCaseUuid": "0b7e3c9a-2d4f-4e1a-b5c6-7d8e9f0a1b2c",
+    "importedFromCaseUuid": "0b7e3c9a-2d4f-4e1a-b5c6-7d8e9f0a1b2c",
+    "sourceTitle": "The bridge case",
+    "sourceAuthor": "Carla Méndez",
+    "sourceLicenseCode": "CC-BY-SA-4.0"
+  },
+  "files": {
+    "pdf": "cases/3f2b8c1e-5a4d-4c6b-9e7f-1a2b3c4d5e6f/source/case.pdf",
+    "representation": "cases/3f2b8c1e-5a4d-4c6b-9e7f-1a2b3c4d5e6f/representation.json",
+    "renderedPages": [
+      "cases/3f2b8c1e-5a4d-4c6b-9e7f-1a2b3c4d5e6f/rendered/page-1.png",
+      "cases/3f2b8c1e-5a4d-4c6b-9e7f-1a2b3c4d5e6f/rendered/page-2.png"
+    ]
+  }
+}

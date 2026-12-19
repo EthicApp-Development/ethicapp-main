@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.ethicapp.local/takeout/takeout-design-envelope-v1.schema.json",
+  "title": "EthicApp Takeout Design Envelope",
+  "description": "Metadata of one design the teacher owns, in an ethicapp-takeout/v1 package: its stable UUID, the case it uses, language, license, attribution, tags and lineage, and the package path of its design document (ethicapp-v1.schema.json). Visibility is not exported. See canonical-schemas/takeout/README.md.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "kind",
+    "designUuid",
+    "title",
+    "case",
+    "languageCode",
+    "licenseCode",
+    "attribution",
+    "tags",
+    "archived",
+    "createdAt",
+    "lineage",
+    "document"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "takeout-design-envelope/v1"
+    },
+    "kind": {
+      "type": "string",
+      "const": "ethicapp_takeout_design_envelope"
+    },
+    "designUuid": {
+      "$ref": "#/$defs/uuid",
+      "description": "designs.design_uuid: the design's stable identity across installations."
+    },
+    "title": {
+      "type": ["string", "null"],
+      "description": "The design document's metainfo.title, copied so a package can be listed without opening each document. Null when the document has none."
+    },
+    "case": {
+      "description": "The case the design uses (designs.case_id), by UUID. Null when the design has no case.",
+      "oneOf": [
+        { "$ref": "#/$defs/includedCase" },
+        { "$ref": "#/$defs/referencedCase" },
+        { "type": "null" }
+      ]
+    },
+    "languageCode": {
+      "$ref": "#/$defs/nullableLanguageCode",
+      "description": "designs.language_code."
+    },
+    "licenseCode": {
+      "$ref": "#/$defs/nullableLicenseCode",
+      "description": "designs.license_code."
+    },
+    "attribution": {
+      "type": ["string", "null"],
+      "description": "designs.attribution_text, as stored."
+    },
+    "tags": {
+      "type": "array",
+      "description": "The design's tags (designs_tags), by code, with the taxonomy version.",
+      "items": {
+        "$ref": "#/$defs/tag"
+      }
+    },
+    "archived": {
+      "type": "boolean"
+    },
+    "createdAt": {
+      "$ref": "#/$defs/nullableDateTime",
+      "description": "designs.created_at (V35). Null for designs created before it."
+    },
+    "lineage": {
+      "$ref": "#/$defs/lineage"
+    },
+    "document": {
+      "type": "string",
+      "pattern": "^designs/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/design\\.json$",
+      "description": "Package path, from the package root, of the design document. Whether it validates against ethicapp-v1.schema.json is recorded in the manifest."
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "nullableUuid": {
+      "anyOf": [
+        { "$ref": "#/$defs/uuid" },
+        { "type": "null" }
+      ]
+    },
+    "nullableDateTime": {
+      "anyOf": [
+        { "type": "string", "format": "date-time" },
+        { "type": "null" }
+      ]
+    },
+    "nullableLanguageCode": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z]{2,3}(_[A-Z]{2})?$"
+    },
+    "nullableLicenseCode": {
+      "type": ["string", "null"],
+      "description": "A license code of the source installation, such as CC-BY-4.0, CC-BY-SA-4.0, CC-BY-NC-SA-4.0, ALL_RIGHTS_RESERVED, COMMERCIAL_LICENSE, USED_WITH_PERMISSION or CUSTOM. Not an enum, so that a code added later on the source installation does not invalidate the envelope.",
+      "pattern": "^[A-Za-z0-9._-]{1,30}$"
+    },
+    "includedCase": {
+      "type": "object",
+      "description": "A case the teacher owns, which the package carries with its envelope and files.",
+      "required": ["caseUuid", "included", "envelope"],
+      "properties": {
+        "caseUuid": {
+          "$ref": "#/$defs/uuid"
+        },
+        "included": {
+          "const": true
+        },
+        "envelope": {
+          "type": "string",
+          "pattern": "^cases/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/envelope\\.json$",
+          "description": "Package path of the case's envelope."
+        }
+      },
+      "additionalProperties": false
+    },
+    "referencedCase": {
+      "type": "object",
+      "description": "Another teacher's case (#1296, review decision 1). The package carries only this reference, without the case's files, whose license may not allow redistributing them. An import reconnects the design when the target installation has a case with this UUID.",
+      "required": ["caseUuid", "included", "title", "attribution", "licenseCode"],
+      "properties": {
+        "caseUuid": {
+          "$ref": "#/$defs/uuid"
+        },
+        "included": {
+          "const": false
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "attribution": {
+          "type": ["string", "null"],
+          "description": "The case's attribution_text."
+        },
+        "licenseCode": {
+          "$ref": "#/$defs/nullableLicenseCode"
+        }
+      },
+      "additionalProperties": false
+    },
+    "tag": {
+      "type": "object",
+      "required": ["taxonomyCode", "taxonomyVersion", "categoryCode", "tagCode"],
+      "properties": {
+        "taxonomyCode": {
+          "type": "string",
+          "minLength": 1,
+          "description": "tag_taxonomies.code."
+        },
+        "taxonomyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "description": "tag_taxonomies.version when the package was made."
+        },
+        "categoryCode": {
+          "type": "string",
+          "minLength": 1,
+          "description": "tag_categories.code."
+        },
+        "tagCode": {
+          "type": "string",
+          "minLength": 1,
+          "description": "tags.code."
+        }
+      },
+      "additionalProperties": false
+    },
+    "lineage": {
+      "type": "object",
+      "description": "Where the design was copied from, for information only. The UUIDs name designs of the source installation and may not exist on the target; the text snapshots were recorded when the copy was made.",
+      "required": [
+        "originalDesignUuid",
+        "importedFromDesignUuid",
+        "sourceTitle",
+        "sourceAuthor",
+        "sourceLicenseCode"
+      ],
+      "properties": {
+        "originalDesignUuid": {
+          "$ref": "#/$defs/nullableUuid",
+          "description": "design_uuid of designs.original_design_id."
+        },
+        "importedFromDesignUuid": {
+          "$ref": "#/$defs/nullableUuid",
+          "description": "design_uuid of designs.imported_from_design_id."
+        },
+        "sourceTitle": {
+          "type": ["string", "null"],
+          "description": "designs.source_design_title."
+        },
+        "sourceAuthor": {
+          "type": ["string", "null"],
+          "description": "designs.source_design_author."
+        },
+        "sourceLicenseCode": {
+          "$ref": "#/$defs/nullableLicenseCode",
+          "description": "designs.source_design_license_code."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
