@@ -1,0 +1,75 @@
+<!-- The `takeout-section` component (#1303, epic #1296): "Download my data"
+     on the teacher's profile page. The notice about what the package holds is
+     always shown; below it, the status of the latest request with its
+     action: request, wait, download, request again after a failure or once
+     the package expired. Status changes are announced politely. -->
+<section class="form-horizontal takeout-section" aria-labelledby="takeout-section-title">
+    <div class="form-group">
+        <div class="col-sm-3 control-label">
+            <strong id="takeout-section-title">{{ 'takeout_title' | translate }}</strong>
+        </div>
+        <div class="col-sm-9">
+            <div class="alert alert-info takeout-notice">
+                <p>{{ 'takeout_notice_contents' | translate }}</p>
+                <p><strong>{{ 'takeout_notice_participants' | translate }}</strong></p>
+                <p>{{ 'takeout_notice_responsibility' | translate }}</p>
+                <p>{{ 'takeout_notice_retention' | translate }}</p>
+            </div>
+
+            <div class="takeout-status" role="status" aria-live="polite">
+                <p class="text-muted" ng-if="$ctrl.loading">{{ 'takeout_loading' | translate }}</p>
+
+                <p class="text-danger" ng-if="$ctrl.loadFailed">{{ 'takeout_load_error' | translate }}</p>
+
+                <div ng-if="!$ctrl.loading && !$ctrl.loadFailed" ng-switch="$ctrl.state()">
+                    <p ng-switch-when="in_progress" class="takeout-in-progress">
+                        <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
+                        {{ 'takeout_in_progress' | translate }}
+                        <span ng-if="$ctrl.requestedAtText()">
+                            {{ 'takeout_requested_on' | translate }} <span ng-bind="$ctrl.requestedAtText()"></span>.
+                        </span>
+                    </p>
+
+                    <div ng-switch-when="ready" class="takeout-ready">
+                        <p>
+                            {{ 'takeout_ready' | translate }}
+                            <span ng-if="$ctrl.expiresAtText()">
+                                {{ 'takeout_available_until' | translate }} <strong ng-bind="$ctrl.expiresAtText()"></strong>.
+                            </span>
+                        </p>
+                        <p class="text-muted" ng-if="$ctrl.sizeText()">
+                            {{ 'takeout_size' | translate }} <span ng-bind="$ctrl.sizeText()"></span>
+                        </p>
+                    </div>
+
+                    <div ng-switch-when="failed" class="takeout-failed">
+                        <p class="text-danger">{{ 'takeout_failed' | translate }} {{ $ctrl.errorKey() | translate }}</p>
+                    </div>
+
+                    <p ng-switch-when="expired" class="takeout-expired">{{ 'takeout_expired' | translate }}</p>
+                </div>
+
+                <div class="alert takeout-request-notice" ng-if="$ctrl.notice"
+                    ng-class="$ctrl.notice.type === 'danger' ? 'alert-danger' : 'alert-warning'">
+                    {{ $ctrl.notice.key | translate }}
+                </div>
+            </div>
+
+            <div class="takeout-actions">
+                <button type="button" class="btn btn-default btn-sm" ng-if="$ctrl.loadFailed"
+                    ng-click="$ctrl.load()">{{ 'takeout_reload' | translate }}</button>
+
+                <a class="btn btn-default btn-sm" ng-if="!$ctrl.loading && !$ctrl.loadFailed && $ctrl.state() === 'ready'"
+                    ng-href="{{ $ctrl.downloadUrl() }}" download>
+                    <i class="fa fa-download" aria-hidden="true"></i>
+                    {{ 'takeout_download' | translate }}
+                </a>
+
+                <button type="button" class="btn btn-default btn-sm"
+                    ng-if="!$ctrl.loading && !$ctrl.loadFailed && $ctrl.state() !== 'ready' && $ctrl.state() !== 'in_progress'"
+                    ng-disabled="!$ctrl.canRequest()"
+                    ng-click="$ctrl.requestPackage()">{{ $ctrl.requestLabelKey() | translate }}</button>
+            </div>
+        </div>
+    </div>
+</section>
