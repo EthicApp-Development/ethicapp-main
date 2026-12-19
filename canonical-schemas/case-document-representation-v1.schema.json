@@ -69,7 +69,7 @@
     },
     "caseAuthor": {
       "type": "object",
-      "required": ["firstname", "lastname", "email"],
+      "required": ["firstname", "lastname"],
       "properties": {
         "firstname": {
           "type": "string",
@@ -81,7 +81,8 @@
         },
         "email": {
           "type": "string",
-          "format": "email"
+          "format": "email",
+          "description": "Optional. The render worker writes the case author's email; a takeout package leaves it out."
         }
       },
       "additionalProperties": false
@@ -128,7 +129,7 @@
         },
         "assets": {
           "type": "array",
-          "description": "Source-level assets referenced by the original document, for example images embedded from Markdown. These are distinct from rendered output images.",
+          "description": "Source-level assets referenced by the original document, for example images embedded from Markdown. These are distinct from rendered output images. Each asset names at least one location (externalUrl, packagePath, storagePath or dataUri) and may name several.",
           "items": {
             "$ref": "#/$defs/sourceAsset"
           }
@@ -212,7 +213,7 @@
           "description": "Alternative text from the source document when available."
         }
       },
-      "oneOf": [
+      "anyOf": [
         { "required": ["externalUrl"] },
         { "required": ["packagePath"] },
         { "required": ["storagePath"] },
@@ -274,7 +275,7 @@
         },
         "images": {
           "type": "array",
-          "description": "Ordered sequence of images rendered from the case document source.",
+          "description": "Ordered sequence of images rendered from the case document source. Each image names at least one location (url, packagePath or dataUri) and may name several, as the render worker does.",
           "items": {
             "$ref": "#/$defs/renderedImage"
           }
@@ -365,7 +366,7 @@
           "description": "Internal protected storage path. Not portable across instances."
         }
       },
-      "oneOf": [
+      "anyOf": [
         { "required": ["url"] },
         { "required": ["packagePath"] },
         { "required": ["dataUri"] }
