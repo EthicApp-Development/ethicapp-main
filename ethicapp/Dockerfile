@@ -46,6 +46,11 @@ COPY database/seeds /database/seeds
 # them at ../../../canonical-schemas/ai-additions from its services folder,
 # the same path as in the repository.
 COPY canonical-schemas/ai-additions /canonical-schemas/ai-additions
+# The schemas a takeout package's design documents are validated against and
+# its case representations follow (#1300), read by services/takeout/ at
+# ../../../../canonical-schemas, the same path as in the repository.
+COPY canonical-schemas/ethicapp-v1.schema.json /canonical-schemas/ethicapp-v1.schema.json
+COPY canonical-schemas/case-document-representation-v1.schema.json /canonical-schemas/case-document-representation-v1.schema.json
 
 # Entrypoint script
 COPY ethicapp/entrypoint.sh /app/entrypoint.sh
