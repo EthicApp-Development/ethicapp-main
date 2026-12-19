@@ -183,7 +183,23 @@
         "participantId": null,
         "receivedAt": "2026-11-18T14:05:12.500Z",
         "processedAt": "2026-11-18T14:05:13.000Z",
-        "sanitizedPayload": null
+        "adapterResult": {
+          "hook": "callback-received",
+          "status": "completed",
+          "payload": {
+            "room": "ethicapp-s412-p1502-g880",
+            "evaluationsReceived": 2,
+            "messagesPublished": 1,
+            "publishedMessages": [
+              {
+                "messageId": 106,
+                "agentName": "ConversationGuide",
+                "displayName": "Guía",
+                "evaluationIndex": 1
+              }
+            ]
+          }
+        }
       }
     ],
     "mediationDecisions": [

@@ -283,12 +283,12 @@ function storedRepresentation() {
     };
 }
 
-// The package copy the README describes: local paths and URLs removed, the
-// author email replaced by the reserved address, the export recorded.
+// The package copy the README describes: local paths and URLs and the
+// author's email removed, the export recorded.
 function packageRepresentation(stored, { exportedAt, baseUrl }) {
     const copy = structuredClone(stored);
     delete copy.metadata.source.storagePath;
-    copy.metadata.author.email = "redacted@anonymous.invalid";
+    delete copy.metadata.author.email;
     copy.metadata.export = {
         exportedAt,
         sourceInstance: baseUrl,
@@ -307,9 +307,8 @@ test("a case's representation, as the package copies it, is a valid representati
     const representationValidator = new Validator(schema, "2020-12", false);
     const stored = storedRepresentation();
 
-    // An image with both url and packagePath matches two branches of a oneOf.
-    assert.equal(representationValidator.validate(stored).valid, false,
-        "the stored manifest is not valid as it is");
+    const storedResult = representationValidator.validate(stored);
+    assert.equal(storedResult.valid, true, describeErrors(storedResult));
 
     const copy = packageRepresentation(stored, {
         exportedAt: "2026-12-20T10:15:00.000Z",
@@ -317,6 +316,8 @@ test("a case's representation, as the package copies it, is a valid representati
     });
     const result = representationValidator.validate(copy);
     assert.equal(result.valid, true, describeErrors(result));
+    assert.equal(Object.hasOwn(copy.metadata.author, "email"), false);
+    assert.equal(JSON.stringify(copy).includes("/uploads/"), false, "no local path or URL");
 
     const envelope = example("takeout-case-envelope-v1", "own-case.json");
     const caseDirectory = `cases/${copy.metadata.caseUuid}/`;
@@ -401,6 +402,11 @@ test("the activity document carries no email, device or raw AI payload", () => {
     const withRawPayload = structuredClone(activity);
     withRawPayload.aiServices.results[0].rawPayload = { text: "unsanitized" };
     assertInvalid("ethicapp-activity-export-v1", withRawPayload, "a raw payload");
+
+    const withSanitizedPayload = structuredClone(activity);
+    withSanitizedPayload.aiServices.results[0].sanitizedPayload = null;
+    assertInvalid("ethicapp-activity-export-v1", withSanitizedPayload,
+        "a sanitized payload, which the current code never writes");
 });
 
 test("the activity document names the author of each chat message", () => {
@@ -440,9 +446,13 @@ test("the activity document's records and states", () => {
     badResult.aiServices.results[0].status = "pending";
     assertInvalid("ethicapp-activity-export-v1", badResult, "a pending AI service result");
 
-    const withAdapterResult = structuredClone(activity);
-    withAdapterResult.aiServices.results[0].adapterResult = { status: "completed" };
-    assertValid("ethicapp-activity-export-v1", withAdapterResult, "an adapter result");
+    const withoutAdapterResult = structuredClone(activity);
+    withoutAdapterResult.aiServices.results[0].adapterResult = null;
+    assertValid("ethicapp-activity-export-v1", withoutAdapterResult,
+        "a result whose adapter stored nothing");
+    delete withoutAdapterResult.aiServices.results[0].adapterResult;
+    assertInvalid("ethicapp-activity-export-v1", withoutAdapterResult,
+        "a result without its adapterResult key");
 });
 
 test("the example's mediation decisions are mediation-decision/v1 records", () => {

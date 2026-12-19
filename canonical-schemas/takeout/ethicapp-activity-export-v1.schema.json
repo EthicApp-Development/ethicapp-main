@@ -640,7 +640,7 @@
         "participantId",
         "receivedAt",
         "processedAt",
-        "sanitizedPayload"
+        "adapterResult"
       ],
       "properties": {
         "id": { "$ref": "#/$defs/uuid" },
@@ -685,13 +685,9 @@
         },
         "receivedAt": { "$ref": "#/$defs/dateTime" },
         "processedAt": { "$ref": "#/$defs/nullableDateTime" },
-        "sanitizedPayload": {
-          "$ref": "#/$defs/anyJson",
-          "description": "external_service_results.sanitized_payload, as stored (null when the service stored none)."
-        },
         "adapterResult": {
           "$ref": "#/$defs/anyJson",
-          "description": "Optional. external_service_results.adapter_result, the outcome the service's adapter stored after handling the callback. Left out unless the epic decides to export it (see the README)."
+          "description": "external_service_results.adapter_result as stored: the outcome the service's adapter recorded after handling the callback, after any redaction an erasure made. Null when none was stored."
         }
       },
       "additionalProperties": false

@@ -58,12 +58,12 @@ A case is its content (the PDF and its rendered representation) plus an envelope
 
 **Files.** `files.pdf`, `files.representation` and `files.renderedPages` give the package paths of the case's files, each also an entry of the manifest. The PDF is copied whatever `pdf_path` points to: a case's own upload, a seed asset, or the source's PDF for a copy whose PDF copy failed. `files.pdf` is null only when the file could not be read. A case whose PDF has not been rendered has a null `representation` and no pages.
 
-**Representation.** The package copy of `representation.json` follows `case-document-representation-v1.schema.json`, which reserved `packagePath` and `metadata.export.packageFormat` for this export. The builder (#1300) takes the manifest that the render worker stored and:
+**Representation.** The package copy of `representation.json` follows `case-document-representation-v1.schema.json`, which reserved `packagePath` and `metadata.export.packageFormat` for this export, and which accepts the manifests the render worker stores (#1309). The builder (#1300) takes the stored manifest and:
 
-- removes what is local to the source installation: `metadata.source.storagePath`, and each image's `url` and `storagePath`. The stored manifest gives each image both a `url` and a `packagePath`, which matches two branches of the schema's `oneOf`; without the `url` it validates;
+- removes what is local to the source installation: `metadata.source.storagePath`, and each image's `url` and `storagePath`. Each image keeps its `packagePath`, the one location the schema then requires;
+- removes `metadata.author.email` (see Authors), which the schema makes optional;
 - keeps every `packagePath` as the worker wrote it, relative to the case's directory (`source/case.pdf`, `rendered/page-<n>.png`);
-- sets `metadata.export` to `{ exportedAt, sourceInstance: <source.baseUrl>, packageFormat: "ethicapp-takeout/v1" }`;
-- replaces `metadata.author.email` with `redacted@anonymous.invalid` (see Authors). The representation schema requires an email, and the management console already uses addresses in the reserved `.invalid` domain when it erases one.
+- sets `metadata.export` to `{ exportedAt, sourceInstance: <source.baseUrl>, packageFormat: "ethicapp-takeout/v1" }`.
 
 The test `a case's representation, as the package copies it, is a valid representation` applies these steps to a manifest shaped as the worker writes it.
 
@@ -71,7 +71,7 @@ The test `a case's representation, as the package copies it, is a valid represen
 
 - an author entry may be a colleague of the teacher, whose email is that colleague's personal data. Once the zip is downloaded, forgetting that colleague in the management console cannot reach it;
 - roadmap decision 12 takes emails out of portable documents for this reason (`metainfo.email` leaves the v2 design document);
-- an import needs no email to rebuild an author. `isTeacher` links the teacher's own entries to the importing account, and the other authors can be created with an address in the `.invalid` domain, as an erasure leaves them.
+- an import can link the teacher's own entries to the importing account through `isTeacher`, and needs no email for that.
 
 **Tags** travel by code: `{ taxonomyCode, taxonomyVersion, categoryCode, tagCode }`. An import drops a tag the target installation lacks and lists it in its summary.
 
@@ -98,14 +98,14 @@ An activity document, `ethicapp-activity-export/v1`, is one activity of the curr
 - `phases`: each started phase with its instructions, mode, grouping and clock (V45), its items (`differential` rows for semantic differential, `actors` rows for ranking) and its groups with their members and letters;
 - `responses`: `differential_selection` rows, with their `iteration`, or `actor_selection` rows, which have none;
 - `chatMessages`: `differential_chat` rows, per question, or `chat` rows, per phase, with replies, the author (a participant, the teacher, an AI service's agent, or unknown) and the AI service result that published the message;
-- `aiServices`: the stored, processed results of the session (`external_service_results` without `pending` ones), with `sanitizedPayload`, and the mediation decisions with their `mediation-decision/v1` records. No `raw_payload` and no live call to a service (review decision 6);
+- `aiServices`: the stored, processed results of the session (`external_service_results` without `pending` ones), each with its `adapterResult`, and the mediation decisions with their `mediation-decision/v1` records. No `raw_payload` and no live call to a service (review decision 6);
 - `finalization`: the end time (V41) and a pending finalization (V30), if any.
 
 `design.designType` selects the shape of items, responses and chat messages.
 
 **Local ids.** Fields named `id` or ending in `Id` hold database ids of the source installation (`sessions`, `stages`, `teams`, `users`, `differential`, `actors`, the response and chat tables). They relate the parts of the document to each other and mean nothing on another installation. They appear only in activity documents; manifests and envelopes refer to cases and designs by UUID. AI service job, result and decision ids are UUIDs.
 
-**AI service results.** The current code never writes `external_service_results.sanitized_payload`: callbacks store `raw_payload` and the adapter's outcome, `adapter_result` (`ethicapp/backend/services/external-services.service.js`, `recordCallbackResult`). With review decision 6 as written, every exported `sanitizedPayload` is therefore null. The schema accepts an optional `adapterResult` so that #1301 can export it if the epic decides to; the participant erasure redacts it as it redacts the other payloads (V31).
+**AI service results.** Each result carries `adapterResult`, the stored `external_service_results.adapter_result`: the outcome the service's adapter recorded after handling the callback, such as the chat messages Polyadic published with their agent names. It is null when the adapter stored none, and the participant erasure redacts it as it redacts the other payloads (V31). `sanitized_payload` is left out: the current code never writes it (callbacks store `raw_payload` and `adapter_result`, `ethicapp/backend/services/external-services.service.js`, `recordCallbackResult`), so it would always be null (#1296, decision taken during wave 1). `raw_payload` stays out, as it may hold unsanitized text.
 
 ## Versions
 
