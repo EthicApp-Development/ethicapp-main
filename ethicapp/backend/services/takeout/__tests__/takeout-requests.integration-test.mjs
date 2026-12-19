@@ -18,6 +18,7 @@ import process from "node:process";
 import test from "node:test";
 import pg from "pg";
 
+import { createTakeoutPackageBuilder } from "../takeout-package-builder.js";
 import { createTakeoutProcessor } from "../takeout-processor.js";
 import { TakeoutRequestsStore } from "../takeout-requests.store.js";
 
@@ -40,6 +41,17 @@ test.after(async () => {
 });
 
 const silentLogger = { info() {}, warn() {}, error() {} };
+const BASE_URL = "https://ethicapp.example.org";
+
+// The processor with the package assembly (#1302) on this database.
+function packageProcessor(store, root) {
+    return createTakeoutProcessor({
+        store,
+        uploadsRoot:  root,
+        logger:       silentLogger,
+        buildPackage: createTakeoutPackageBuilder({ dbQuery, uploadsPath: root, logger: silentLogger }),
+    });
+}
 
 async function insertTeacher() {
     const rows = await dbQuery(
@@ -122,16 +134,16 @@ test("the processor builds a package, and a new request replaces it", { skip: SK
     const root = makeRoot();
     try {
         const store = new TakeoutRequestsStore({ dbQuery });
-        const processor = createTakeoutProcessor({ store, uploadsRoot: root, logger: silentLogger });
+        const processor = packageProcessor(store, root);
         const teacher = await insertTeacher();
-        const first = (await store.createOrGetInProgress(teacher)).request;
+        const first = (await store.createOrGetInProgress(teacher, { sourceBaseUrl: BASE_URL })).request;
 
         assert.deepEqual(await processFor(processor, teacher), { done: 1, retrying: 0, failed: 0 });
 
         const [ready] = await requestsOf(teacher);
         assert.equal(ready.status, "ready");
         assert.equal(ready.file_path, `takeouts/${teacher}/${first.id}.zip`);
-        assert.equal(Number(ready.size_bytes), 22);
+        assert.equal(Number(ready.size_bytes), fs.statSync(path.join(root, ready.file_path)).size);
         assert.equal(ready.kept_seven_days, true);
         assert.equal(fs.existsSync(path.join(root, ready.file_path)), true);
 
@@ -139,7 +151,7 @@ test("the processor builds a package, and a new request replaces it", { skip: SK
         assert.equal(latest.id, first.id);
         assert.equal(latest.status, "ready");
 
-        const second = (await store.createOrGetInProgress(teacher)).request;
+        const second = (await store.createOrGetInProgress(teacher, { sourceBaseUrl: BASE_URL })).request;
         assert.equal((await requestsOf(teacher))[0].status, "expired");
 
         await processFor(processor, teacher);
@@ -205,9 +217,9 @@ test("ready packages past their period expire and lose their file", { skip: SKIP
     const root = makeRoot();
     try {
         const store = new TakeoutRequestsStore({ dbQuery });
-        const processor = createTakeoutProcessor({ store, uploadsRoot: root, logger: silentLogger });
+        const processor = packageProcessor(store, root);
         const teacher = await insertTeacher();
-        const { request } = await store.createOrGetInProgress(teacher);
+        const { request } = await store.createOrGetInProgress(teacher, { sourceBaseUrl: BASE_URL });
         await processFor(processor, teacher);
         const filePath = path.join(root, `takeouts/${teacher}/${request.id}.zip`);
         assert.equal(fs.existsSync(filePath), true);

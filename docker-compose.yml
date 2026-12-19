@@ -42,9 +42,10 @@ services:
       - ./database/seeds:/database/seeds
       # Student result schema copies (#1131), as the image places them.
       - ./canonical-schemas/ai-additions:/canonical-schemas/ai-additions:ro
-      # Takeout package schemas (#1300), as the image places them.
+      # Takeout package schemas (#1300, #1302), as the image places them.
       - ./canonical-schemas/ethicapp-v1.schema.json:/canonical-schemas/ethicapp-v1.schema.json:ro
       - ./canonical-schemas/case-document-representation-v1.schema.json:/canonical-schemas/case-document-representation-v1.schema.json:ro
+      - ./canonical-schemas/takeout:/canonical-schemas/takeout:ro
       - ethicapp_backend_node_modules:/app/backend/node_modules
       - ethicapp_frontend_node_modules:/app/frontend/node_modules
       - uploads:/app/backend/uploads

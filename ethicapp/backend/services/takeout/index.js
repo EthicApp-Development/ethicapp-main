@@ -3,8 +3,8 @@ import { takeoutRequestsStore } from "./takeout-requests.store.js";
 
 export { TAKEOUT_STATUS } from "./takeout-requests.store.js";
 
-// The processor of the ethicapp web process (see takeout-processor.js). Its
-// package builder is the placeholder until #1302.
+// The processor of the ethicapp web process (see takeout-processor.js), which
+// assembles each package with takeout-package-builder.js.
 export const takeoutProcessor = createTakeoutProcessor({ store: takeoutRequestsStore });
 
 export { takeoutRequestsStore };

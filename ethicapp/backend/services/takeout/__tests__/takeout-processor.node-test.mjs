@@ -9,7 +9,6 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { setImmediate } from "node:timers";
 
-import { EMPTY_ZIP } from "../placeholder-package-builder.js";
 import { createTakeoutProcessor, takeoutErrorCode } from "../takeout-processor.js";
 import { resolveTakeoutPackagePath, takeoutPackagePath } from "../takeout-paths.js";
 import {
@@ -21,6 +20,14 @@ import {
 import { createClock, createInMemoryTakeoutStore } from "./in-memory-takeout-store.mjs";
 
 const silentLogger = { info() {}, warn() {}, error() {} };
+
+// The package a fake builder writes; the assembly has tests of its own
+// (takeout-package-builder.node-test.mjs).
+const FAKE_PACKAGE = Buffer.from("fake takeout package");
+
+async function writeFakePackage({ outputPath }) {
+    fs.writeFileSync(outputPath, FAKE_PACKAGE);
+}
 
 const TEACHER = 5;
 const OTHER_TEACHER = 6;
@@ -34,8 +41,9 @@ describe("takeout processor (#1299)", () => {
         return createTakeoutProcessor({
             store,
             uploadsRoot: root,
-            now:         clock.now,
-            logger:      silentLogger,
+            now:          clock.now,
+            logger:       silentLogger,
+            buildPackage: writeFakePackage,
             ...options,
         });
     }
@@ -68,9 +76,9 @@ describe("takeout processor (#1299)", () => {
         const row = rowOf(request);
         assert.equal(row.status, "ready");
         assert.equal(row.filePath, `takeouts/${TEACHER}/${request.id}.zip`);
-        assert.equal(row.sizeBytes, EMPTY_ZIP.length);
+        assert.equal(row.sizeBytes, FAKE_PACKAGE.length);
         assert.equal(row.expiresAt.getTime() - row.readyAt.getTime(), PACKAGE_RETENTION_MS);
-        assert.deepEqual(fs.readFileSync(path.join(root, row.filePath)), EMPTY_ZIP);
+        assert.deepEqual(fs.readFileSync(path.join(root, row.filePath)), FAKE_PACKAGE);
         assert.equal(fs.existsSync(path.join(root, `${row.filePath}.partial`)), false);
     });
 
@@ -195,6 +203,26 @@ describe("takeout processor (#1299)", () => {
         await processor.processDue();
 
         assert.equal(packageExists(request), false);
+        assert.equal(fs.existsSync(path.join(root, "takeouts", String(TEACHER))), false);
+    });
+
+    it("leaves no file when the request is marked expired while its package is built", async () => {
+        // Forgetting an account (#1304) may mark its requests expired instead
+        // of deleting them; markDone then records nothing.
+        const { request } = await store.createOrGetInProgress(TEACHER);
+        const processor = makeProcessor({
+            buildPackage: async ({ outputPath }) => {
+                fs.writeFileSync(outputPath, FAKE_PACKAGE);
+                rowOf(request).status = "expired";
+            },
+        });
+
+        await processor.processDue();
+
+        assert.equal(rowOf(request).status, "expired");
+        assert.equal(rowOf(request).filePath, null);
+        assert.equal(packageExists(request), false);
+        assert.equal(fs.existsSync(path.join(root, `${takeoutPackagePath(TEACHER, request.id)}.partial`)), false);
         assert.equal(fs.existsSync(path.join(root, "takeouts", String(TEACHER))), false);
     });
 

@@ -3,7 +3,7 @@ import path from "path";
 
 import { uploadsPath } from "../../config/uploads.config.js";
 import { createLeasedRequestProcessor } from "../leased-queue/leased-request-processor.js";
-import { buildPlaceholderPackage } from "./placeholder-package-builder.js";
+import { createTakeoutPackageBuilder } from "./takeout-package-builder.js";
 import { resolveTakeoutPackagePath, takeoutPackagePath } from "./takeout-paths.js";
 import { takeoutRequestsStore } from "./takeout-requests.store.js";
 import {
@@ -26,10 +26,14 @@ import {
  * For each claimed request:
  * - a request in progress for longer than MAX_IN_PROGRESS_MS fails with
  *   REQUEST_TIMED_OUT;
- * - otherwise the package builder writes the package to a partial file next
- *   to its final path, `takeouts/<user_id>/<request_id>.zip` under the
- *   uploads root, which is then renamed into place, and the request becomes
- *   ready with its size;
+ * - otherwise the package builder (takeout-package-builder.js, #1302) writes
+ *   the package as a stream to a partial file next to its final path,
+ *   `takeouts/<user_id>/<request_id>.zip` under the uploads root, which is
+ *   then renamed into place, and the request becomes ready with its size;
+ * - a request that is no longer in progress when its build is recorded
+ *   (markDone returns false: forgetting the account deleted the request or
+ *   marked it expired while the package was being built) leaves no file:
+ *   the package just written is deleted;
  * - a failure removes the partial file and fails the request, without
  *   retries: the teacher may ask again. The builder's upper-case error code
  *   is kept (PACKAGE_BUILD_FAILED when it has none); a file system error is
@@ -64,7 +68,8 @@ function failure(code) {
  * @param {Object} [options.store] - A TakeoutRequestsStore.
  * @param {(job: { request: object, outputPath: string }) => Promise<unknown>}
  *     [options.buildPackage] Writes the package of `request` to
- *     `outputPath`. The placeholder until #1302.
+ *     `outputPath`; by default the package assembly of
+ *     takeout-package-builder.js on the backend's pool and `uploadsRoot`.
  * @param {string} [options.uploadsRoot] - The uploads root; by default the
  *     one the protected uploads controller serves.
  * @param {Object} [options.fileSystem] - fs.promises, or a fake.
@@ -72,7 +77,7 @@ function failure(code) {
  */
 export function createTakeoutProcessor({
     store = takeoutRequestsStore,
-    buildPackage = buildPlaceholderPackage,
+    buildPackage,
     uploadsRoot = path.resolve(process.cwd(), uploadsPath),
     fileSystem = fs.promises,
     now = Date.now,
@@ -83,6 +88,8 @@ export function createTakeoutProcessor({
     timers,
 } = {}) {
     const root = path.resolve(uploadsRoot);
+    const writePackage = buildPackage
+        ?? createTakeoutPackageBuilder({ uploadsPath: root, now, logger });
 
     async function removeQuietly(absolutePath) {
         try {
@@ -127,7 +134,7 @@ export function createTakeoutProcessor({
 
         try {
             await fileSystem.mkdir(path.dirname(finalPath), { recursive: true });
-            await buildPackage({ request, outputPath: partialPath });
+            await writePackage({ request, outputPath: partialPath });
             await fileSystem.rename(partialPath, finalPath);
             const { size } = await fileSystem.stat(finalPath);
             return {

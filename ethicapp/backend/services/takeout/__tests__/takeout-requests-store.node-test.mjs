@@ -56,9 +56,50 @@ describe("takeout requests store (#1299)", () => {
         assert.equal(request.userId, 5);
         assert.equal(calls.length, 1);
         assert.equal(calls[0].sql, CREATE_OR_GET_IN_PROGRESS_SQL.replace(/\s+/g, " ").trim());
-        assert.deepEqual(calls[0].params, [5]);
+        assert.deepEqual(calls[0].params, [5, null]);
         assert.match(calls[0].sql, /ON CONFLICT DO NOTHING/);
         assert.match(calls[0].sql, /SET status = 'expired' WHERE user_id = \$1 AND status = 'ready'/);
+    });
+
+    it("records the origin the teacher used with a new request", async () => {
+        const { calls, dbQuery } = recordingDb([[{
+            ...row({ source_base_url: "https://ethicapp.example.org" }),
+            created: true,
+        }]]);
+        const store = new TakeoutRequestsStore({ dbQuery });
+
+        const { request } = await store.createOrGetInProgress(5, {
+            sourceBaseUrl: "https://ethicapp.example.org",
+        });
+
+        assert.deepEqual(calls[0].params, [5, "https://ethicapp.example.org"]);
+        assert.match(calls[0].sql, /INSERT INTO takeout_requests \(user_id, source_base_url\) SELECT \$1, \$2::text/);
+        assert.equal(request.sourceBaseUrl, "https://ethicapp.example.org");
+    });
+
+    it("finds a downloadable package and records its download by user and id together", async () => {
+        const ready = row({
+            status:     "ready",
+            file_path:  `takeouts/5/${REQUEST_ID}.zip`,
+            size_bytes: "120",
+            ready_at:   new Date(),
+            expires_at: new Date(Date.now() + 1000),
+        });
+        const { calls, dbQuery } = recordingDb([[ready], [{ id: REQUEST_ID }], [], []]);
+        const store = new TakeoutRequestsStore({ dbQuery });
+
+        assert.equal((await store.findDownloadable(5, REQUEST_ID)).filePath, `takeouts/5/${REQUEST_ID}.zip`);
+        assert.equal(await store.recordDownload(5, REQUEST_ID), true);
+        assert.equal(await store.findDownloadable(6, REQUEST_ID), null);
+        assert.equal(await store.recordDownload(6, REQUEST_ID), false);
+
+        for (const call of calls) {
+            assert.match(call.sql, /WHERE id = \$2 AND user_id = \$1 AND status = 'ready' AND expires_at > now\(\)/);
+        }
+        assert.deepEqual(calls.map(call => call.params), [
+            [5, REQUEST_ID], [5, REQUEST_ID], [6, REQUEST_ID], [6, REQUEST_ID],
+        ]);
+        assert.match(calls[1].sql, /^UPDATE takeout_requests SET downloaded_at = now\(\)/);
     });
 
     it("reads again when a concurrent request won the insert", async () => {

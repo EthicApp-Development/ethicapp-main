@@ -12,8 +12,12 @@ import { PACKAGE_RETENTION_MS } from "./takeout-retention.js";
  * upper-case error_code) and `expired` (past expires_at or replaced by a
  * newer request; file_path stays set until the file is deleted).
  *
- * Every read and write of the controller is scoped to the session's user id;
- * no method takes a request id from a client.
+ * Every read and write of the controller is scoped to the session's user id.
+ * The only request id that comes from a client, the download's, is always
+ * read together with that user id (findDownloadable, recordDownload).
+ *
+ * source_base_url (V53, #1302) is the origin the teacher reached the
+ * installation at when asking; the package names it as its source.
  */
 
 export const TAKEOUT_STATUS = Object.freeze({
@@ -27,6 +31,7 @@ export const TAKEOUT_STATUS = Object.freeze({
 export const TAKEOUT_REQUEST_COLUMNS = Object.freeze([
     "id", "user_id", "status", "attempts", "next_attempt_at", "last_attempt_at", "file_path",
     "size_bytes", "error_code", "requested_at", "ready_at", "expires_at", "downloaded_at",
+    "source_base_url",
 ]);
 
 const COLUMNS = TAKEOUT_REQUEST_COLUMNS.join(", ");
@@ -46,6 +51,7 @@ function toRequest(row) {
         readyAt:       row.ready_at ?? null,
         expiresAt:     row.expires_at ?? null,
         downloadedAt:  row.downloaded_at ?? null,
+        sourceBaseUrl: row.source_base_url ?? null,
     };
 }
 
@@ -69,8 +75,8 @@ export const CREATE_OR_GET_IN_PROGRESS_SQL = `
           AND NOT EXISTS (SELECT 1 FROM in_progress)
     ),
     inserted AS (
-        INSERT INTO takeout_requests (user_id)
-        SELECT $1
+        INSERT INTO takeout_requests (user_id, source_base_url)
+        SELECT $1, $2::text
         WHERE NOT EXISTS (SELECT 1 FROM in_progress)
         ON CONFLICT DO NOTHING
         RETURNING ${COLUMNS}, TRUE AS created
@@ -86,6 +92,27 @@ export const LATEST_FOR_USER_SQL = `
     WHERE user_id = $1
     ORDER BY requested_at DESC, id DESC
     LIMIT 1
+`;
+
+// A ready package of the user, within its download period. Both the user and
+// the request id select it: another user's id finds nothing.
+export const FIND_DOWNLOADABLE_SQL = `
+    SELECT ${COLUMNS}
+    FROM takeout_requests
+    WHERE id = $2
+      AND user_id = $1
+      AND status = 'ready'
+      AND expires_at > now()
+`;
+
+export const RECORD_DOWNLOAD_SQL = `
+    UPDATE takeout_requests
+    SET downloaded_at = now()
+    WHERE id = $2
+      AND user_id = $1
+      AND status = 'ready'
+      AND expires_at > now()
+    RETURNING id
 `;
 
 const CREATE_ATTEMPTS = 3;
@@ -129,11 +156,14 @@ export class TakeoutRequestsStore extends LeasedRequestStore {
     /**
      * The user's request in progress, or a new one.
      * @param {number} userId
+     * @param {Object} [options]
+     * @param {string|null} [options.sourceBaseUrl] - The origin the teacher
+     *     reached the installation at, recorded with a new request only.
      * @returns {Promise<{ request: object, created: boolean }>}
      */
-    async createOrGetInProgress(userId) {
+    async createOrGetInProgress(userId, { sourceBaseUrl = null } = {}) {
         for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt += 1) {
-            const rows = await this._db(CREATE_OR_GET_IN_PROGRESS_SQL, [userId]);
+            const rows = await this._db(CREATE_OR_GET_IN_PROGRESS_SQL, [userId, sourceBaseUrl]);
             if (rows.length > 0) {
                 return { request: toRequest(rows[0]), created: rows[0].created === true };
             }
@@ -148,6 +178,26 @@ export class TakeoutRequestsStore extends LeasedRequestStore {
     async findLatestForUser(userId) {
         const rows = await this._db(LATEST_FOR_USER_SQL, [userId]);
         return rows.length > 0 ? toRequest(rows[0]) : null;
+    }
+
+    /**
+     * The user's package `requestId`, if it is ready and within its download
+     * period; otherwise null.
+     * @param {number} userId
+     * @param {string} requestId - A UUID; the caller checks its form.
+     */
+    async findDownloadable(userId, requestId) {
+        const rows = await this._db(FIND_DOWNLOADABLE_SQL, [userId, requestId]);
+        return rows.length > 0 ? toRequest(rows[0]) : null;
+    }
+
+    /**
+     * Records that the user downloaded their package `requestId`.
+     * @returns {Promise<boolean>} Whether the package was still downloadable.
+     */
+    async recordDownload(userId, requestId) {
+        const rows = await this._db(RECORD_DOWNLOAD_SQL, [userId, requestId]);
+        return rows.length > 0;
     }
 
     /**

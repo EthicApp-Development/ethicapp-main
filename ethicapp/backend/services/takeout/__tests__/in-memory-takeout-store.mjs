@@ -43,13 +43,14 @@ export function createInMemoryTakeoutStore({ clock = createClock(), retentionMs 
                 readyAt:       null,
                 expiresAt:     null,
                 downloadedAt:  null,
+                sourceBaseUrl: null,
                 ...fields,
             };
             rows.push(row);
             return view(row);
         },
 
-        async createOrGetInProgress(userId) {
+        async createOrGetInProgress(userId, { sourceBaseUrl = null } = {}) {
             const inProgress = rows.find(row => row.userId === userId && IN_PROGRESS.includes(row.status));
             if (inProgress) {
                 return { request: view(inProgress), created: false };
@@ -59,7 +60,26 @@ export function createInMemoryTakeoutStore({ clock = createClock(), retentionMs 
                     row.status = "expired";
                 }
             }
-            return { request: this.insert({ userId }), created: true };
+            return { request: this.insert({ userId, sourceBaseUrl }), created: true };
+        },
+
+        async findDownloadable(userId, requestId) {
+            const row = rows.find(candidate => candidate.id === requestId
+                && candidate.userId === userId
+                && candidate.status === "ready"
+                && candidate.expiresAt.getTime() > clock.now());
+            return row ? view(row) : null;
+        },
+
+        async recordDownload(userId, requestId) {
+            const row = rows.find(candidate => candidate.id === requestId
+                && candidate.userId === userId
+                && candidate.status === "ready"
+                && candidate.expiresAt.getTime() > clock.now());
+            if (row) {
+                row.downloadedAt = date(clock.now());
+            }
+            return Boolean(row);
         },
 
         async findLatestForUser(userId) {
