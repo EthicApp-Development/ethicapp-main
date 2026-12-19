@@ -120,6 +120,14 @@ export const USER_REFERENCES = Object.freeze([
   // a time, and no personal data, so the record outlives the account's
   // personal data.
   reference('user_text_acceptances', 'user_id', cascade, false, accountData, kept),
+  // A teacher's takeout packages (V52, #1299). Deleting the account deletes
+  // its requests, but not the package files under the uploads volume, so a
+  // request blocks the deletion; a never-activated account cannot have
+  // asked for one anyway. Forgetting deletes the requests and queues their
+  // files in upload_deletion_requests (#1304); it also expires the packages
+  // of other teachers that may hold the account
+  // (helpers/takeout-package-helper.js).
+  reference('takeout_requests', 'user_id', cascade, true, accountData, deleted),
   // The pseudonym numbers of an activity's students on the teacher's
   // dashboard (V34, #897). A number means nothing without its account and
   // never blocks a deletion; sesusers already does while the account takes

@@ -62,6 +62,7 @@ describe('user references', () => {
         'sessions.creator',
         'sesusers.uid',
         'student_anonymization_events.user_id',
+        'takeout_requests.user_id',
         'teams.leader',
         'teamusers.uid',
         'upload_deletion_requests.user_id',
@@ -95,7 +96,10 @@ describe('user references', () => {
       'external_service_jobs.user_id',
       'external_service_results.user_id'
     ]);
-    assert.deepEqual(byTreatment(FORGETTING_TREATMENTS.deleted), ['user_passkeys.user_id']);
+    assert.deepEqual(byTreatment(FORGETTING_TREATMENTS.deleted), [
+      'takeout_requests.user_id',
+      'user_passkeys.user_id'
+    ]);
   });
 
   it('gives every blocking table a reason code the audit log accepts', () => {

@@ -1,0 +1,201 @@
+// Takeout packages that forgetting an account deletes or invalidates (V52,
+// epic #1296, #1304).
+//
+// ethicapp builds a teacher's takeout package in the background and stores it
+// under the protected uploads volume as takeouts/<user_id>/<request_id>.zip.
+// A package holds the teacher's own cases and designs as stored (a design's
+// metainfo.email may name an author, in a copy of another teacher's design
+// too) and the teacher's activities, with their participants' names,
+// pseudonym numbers, responses and chat messages. Forgetting an account must
+// leave none of its data downloadable, so, inside the forgetting transaction:
+//
+// - the account's own requests are deleted;
+// - every other teacher's request whose package may hold the account is
+//   marked `expired`: the teachers whose activities the account took part in
+//   and, when a teacher is forgotten, the teachers whose cases or designs
+//   carried an author email that was erased. Requests still `requested` or
+//   `processing` are expired too: the build in progress then fails to record
+//   its package (markDone only succeeds while the request is in progress) and
+//   ethicapp deletes the file it wrote;
+// - the files of both are queued in upload_deletion_requests, for ethicapp
+//   to delete in the background. Their file_path is cleared, so ethicapp's
+//   retention sweep leaves them to that queue.
+//
+// Expired rather than deleted: the teacher's profile reads the latest
+// request, and an expired one tells the teacher that the package is gone and
+// a new one can be asked for. Deleting it would show an older request, or
+// none, as if nothing had happened.
+//
+// The forgetting takes a SHARE ROW EXCLUSIVE lock on takeout_requests before
+// it reads or changes any request, held until it commits. A request recorded
+// meanwhile, or a build's markDone, waits for the commit, so no request
+// committed after the forgetting's update can be built from the data it is
+// replacing. Recording a request and recording a build are single short
+// statements, and forgettings are rare, so the wait is short.
+
+import { isValidUploadRelativePath } from './upload-deletion-helper.js';
+
+const TAKEOUT_PACKAGE_PATH_PATTERN =
+  /^takeouts\/[1-9][0-9]{0,9}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.zip$/;
+
+export const LOCK_TAKEOUT_REQUESTS_SQL = 'LOCK TABLE takeout_requests IN SHARE ROW EXCLUSIVE MODE';
+
+// The teachers of the sessions the account took part in: those it joined,
+// was placed in a group of, wrote a response or a chat message in, or that
+// AI service work of the account belongs to, as the activity documents of a
+// package find their participants (ethicapp/backend/services/takeout/
+// activity-queries.js, PARTICIPANTS_SQL). The account's own sessions are
+// left out: their teacher is the account.
+export const PARTICIPATION_TAKEOUT_OWNERS_SQL = `
+  WITH account_sessions AS (
+      SELECT su.sesid AS session_id
+      FROM sesusers AS su
+      WHERE su.uid = $1
+      UNION
+      SELECT st.sesid
+      FROM teamusers AS tu
+      JOIN teams AS t ON t.id = tu.tmid
+      JOIN stages AS st ON st.id = t.stageid
+      WHERE tu.uid = $1
+      UNION
+      SELECT st.sesid
+      FROM differential_selection AS ds
+      JOIN differential AS d ON d.id = ds.did
+      JOIN stages AS st ON st.id = d.stageid
+      WHERE ds.uid = $1
+      UNION
+      SELECT st.sesid
+      FROM differential_chat AS dc
+      JOIN differential AS d ON d.id = dc.did
+      JOIN stages AS st ON st.id = d.stageid
+      WHERE dc.uid = $1
+      UNION
+      SELECT st.sesid
+      FROM actor_selection AS sel
+      LEFT JOIN actors AS ranked_actor ON ranked_actor.id = sel.actorid
+      JOIN stages AS st ON st.id = COALESCE(sel.stageid, ranked_actor.stageid)
+      WHERE sel.uid = $1
+      UNION
+      SELECT COALESCE(st.sesid, c.sesid)
+      FROM chat AS c
+      LEFT JOIN stages AS st ON st.id = c.stageid
+      WHERE c.uid = $1
+      UNION
+      SELECT job.session_id
+      FROM external_service_jobs AS job
+      WHERE job.user_id = $1
+      UNION
+      SELECT result.session_id
+      FROM external_service_results AS result
+      WHERE result.user_id = $1
+  )
+  SELECT DISTINCT s.creator AS owner_id
+  FROM account_sessions AS account_session
+  JOIN sessions AS s ON s.id = account_session.session_id
+  WHERE s.creator IS NOT NULL
+    AND s.creator <> $1
+  ORDER BY s.creator
+`;
+
+export const DELETE_ACCOUNT_TAKEOUTS_SQL = `
+  DELETE FROM takeout_requests
+  WHERE user_id = $1
+  RETURNING id, file_path
+`;
+
+// Requests in progress or ready become expired, and expired ones whose file
+// is still to be deleted keep their status; all of them lose file_path. The
+// CTE reads the paths before the update clears them.
+export const EXPIRE_TAKEOUT_PACKAGES_SQL = `
+  WITH target AS (
+      SELECT id, file_path
+      FROM takeout_requests
+      WHERE user_id = ANY($1::integer[])
+        AND (
+            status IN ('requested', 'processing', 'ready')
+            OR (status = 'expired' AND file_path IS NOT NULL)
+        )
+  )
+  UPDATE takeout_requests AS request
+  SET status = 'expired',
+      file_path = NULL
+  FROM target
+  WHERE request.id = target.id
+  RETURNING request.id, request.user_id, target.file_path
+`;
+
+export function isTakeoutPackagePath(relativePath) {
+  return typeof relativePath === 'string' &&
+    TAKEOUT_PACKAGE_PATH_PATTERN.test(relativePath) &&
+    isValidUploadRelativePath(relativePath);
+}
+
+// The deletions of the package files of `rows`, which carry a file_path.
+function packageFileEntries(rows) {
+  return rows
+    .map((row) => row.file_path)
+    .filter((filePath) => filePath !== null && filePath !== undefined)
+    .map((filePath) => {
+      if (!isTakeoutPackagePath(filePath)) {
+        throw new TypeError(`Invalid takeout package path: ${filePath}`);
+      }
+      return { path: filePath, recursive: false };
+    });
+}
+
+// Positive integer ids, without duplicates or `excludedId`, in ascending order.
+export function normalizeOwnerIds(ids, excludedId) {
+  const unique = new Set();
+  for (const id of ids ?? []) {
+    const normalized = Number(id);
+    if (Number.isSafeInteger(normalized) && normalized > 0 && normalized !== Number(excludedId)) {
+      unique.add(normalized);
+    }
+  }
+  return [...unique].sort((left, right) => left - right);
+}
+
+/**
+ * The teachers whose takeout packages may hold the account because it took
+ * part in their activities (see PARTICIPATION_TAKEOUT_OWNERS_SQL).
+ * @param {{ query: Function }} client
+ * @param {number} userId
+ * @returns {Promise<number[]>}
+ */
+export async function selectParticipationTakeoutOwners(client, userId) {
+  const result = await client.query(PARTICIPATION_TAKEOUT_OWNERS_SQL, [userId]);
+  return normalizeOwnerIds(result.rows.map((row) => row.owner_id), userId);
+}
+
+/**
+ * Deletes the account's takeout requests and expires the requests of the
+ * teachers whose packages may hold the account, inside the caller's
+ * transaction. The caller records `fileEntries` in upload_deletion_requests.
+ * @param {{ query: Function }} client
+ * @param {number} userId - The account being forgotten.
+ * @param {Object} [options]
+ * @param {number[]} [options.ownerIds] - The teachers whose packages may hold
+ *     the account, when the caller found them (forgetting a teacher finds
+ *     them before transferring the teacher's activities). Without it, they
+ *     are read with selectParticipationTakeoutOwners.
+ * @returns {Promise<{ deletedRequests: number, invalidatedRequests: number,
+ *     ownerIds: number[], fileEntries: { path: string, recursive: boolean }[] }>}
+ */
+export async function handleAccountTakeouts(client, userId, { ownerIds = null } = {}) {
+  await client.query(LOCK_TAKEOUT_REQUESTS_SQL);
+
+  const deleted = await client.query(DELETE_ACCOUNT_TAKEOUTS_SQL, [userId]);
+  const owners = ownerIds === null || ownerIds === undefined
+    ? await selectParticipationTakeoutOwners(client, userId)
+    : normalizeOwnerIds(ownerIds, userId);
+  const invalidated = owners.length > 0
+    ? await client.query(EXPIRE_TAKEOUT_PACKAGES_SQL, [owners])
+    : { rows: [] };
+
+  return {
+    deletedRequests: deleted.rows.length,
+    invalidatedRequests: invalidated.rows.length,
+    ownerIds: owners,
+    fileEntries: [...packageFileEntries(deleted.rows), ...packageFileEntries(invalidated.rows)]
+  };
+}

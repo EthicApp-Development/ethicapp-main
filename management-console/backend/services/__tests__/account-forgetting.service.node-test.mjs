@@ -37,6 +37,11 @@ function summarize(text) {
     [/^DELETE FROM pass_reset/, 'DELETE pass_reset'],
     [/^DELETE FROM user_passkeys/, 'DELETE passkeys'],
     [/^UPDATE users SET name/, 'UPDATE users'],
+    [/^LOCK TABLE takeout_requests IN SHARE ROW EXCLUSIVE MODE$/, 'LOCK takeouts'],
+    [/^DELETE FROM takeout_requests WHERE user_id = \$1/, 'DELETE takeouts'],
+    [/^WITH account_sessions AS/, 'SELECT takeout owners'],
+    [/^WITH target AS .* UPDATE takeout_requests/, 'EXPIRE takeouts'],
+    [/^INSERT INTO upload_deletion_requests/, 'INSERT upload deletions'],
     [/^INSERT INTO user_erasure_requests/, 'INSERT erasure requests'],
     [/^UPDATE student_anonymization_events SET status = 'succeeded'/, 'UPDATE event succeeded'],
     [/^UPDATE student_anonymization_runs/, 'UPDATE run'],
@@ -46,7 +51,9 @@ function summarize(text) {
   return match ? match[1] : sql;
 }
 
-function createFakePool({ user = STUDENT, failOn = null } = {}) {
+const PACKAGE = '0b5a1c9e-1111-4a2b-8c3d-000000000001';
+
+function createFakePool({ user = STUDENT, failOn = null, takeoutOwners = [] } = {}) {
   const clientCalls = [];
   const poolCalls = [];
   let released = 0;
@@ -72,6 +79,12 @@ function createFakePool({ user = STUDENT, failOn = null } = {}) {
     }
     if (step === 'INSERT audit') {
       return { rows: [{ id: '1', occurred_at: '2026-10-29T12:00:00.000Z' }] };
+    }
+    if (step === 'SELECT takeout owners') {
+      return { rows: takeoutOwners.map((id) => ({ owner_id: id })) };
+    }
+    if (step === 'EXPIRE takeouts') {
+      return { rows: params[0].map((id) => ({ id: `r${id}`, user_id: id, file_path: `takeouts/${id}/${PACKAGE}.zip` })) };
     }
     return { rowCount: 1, rows: [] };
   }
@@ -105,6 +118,31 @@ function auditParams(calls) {
 }
 
 describe('forgetStudent', () => {
+  it('expires the packages of the teachers whose activities hold the student, inside the transaction (#1304)', async () => {
+    const pool = createFakePool({ takeoutOwners: [31, 12] });
+    const service = createAccountForgettingService({ pool, env: {}, logger: silentLogger });
+
+    await service.forgetStudent({ adminUserId: 7, userId: 22, expectedEmail: STORED_EMAIL });
+
+    const order = steps(pool.clientCalls);
+    assert.deepEqual(order.slice(order.indexOf('UPDATE users') + 1, order.indexOf('INSERT erasure requests')), [
+      'LOCK takeouts',
+      'DELETE takeouts',
+      'SELECT takeout owners',
+      'EXPIRE takeouts',
+      'INSERT upload deletions'
+    ]);
+    assert.deepEqual(pool.clientCalls.find((entry) => entry.step === 'EXPIRE takeouts').params, [[12, 31]]);
+    assert.deepEqual(pool.clientCalls.find((entry) => entry.step === 'INSERT upload deletions').params, [
+      22,
+      [`takeouts/12/${PACKAGE}.zip`, `takeouts/31/${PACKAGE}.zip`],
+      [false, false],
+      [0, 0],
+      91
+    ]);
+    assert.equal(order.at(-1), 'COMMIT');
+  });
+
   it('anonymizes the student, records the run, the erasure requests and the audit row in one transaction', async () => {
     const pool = createFakePool();
     const service = createAccountForgettingService({ pool, env: {}, logger: silentLogger });
@@ -137,6 +175,9 @@ describe('forgetStudent', () => {
       'DELETE pass_reset',
       'DELETE passkeys',
       'UPDATE users',
+      'LOCK takeouts',
+      'DELETE takeouts',
+      'SELECT takeout owners',
       'INSERT erasure requests',
       'UPDATE event succeeded',
       'UPDATE run',

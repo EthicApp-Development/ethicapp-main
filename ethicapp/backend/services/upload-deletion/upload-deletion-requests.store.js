@@ -3,11 +3,13 @@ import {
     commonRequestFields,
     LeasedRequestStore,
 } from "../leased-queue/leased-request-store.js";
+import { resolveTakeoutPackagePath } from "../takeout/takeout-paths.js";
 
 /**
  * Access to upload_deletion_requests (V32, #877): the files under the
  * protected uploads volume that forgetting an account freed (the directories
- * of the cases it deleted, the account's profile images). The management
+ * of the cases it deleted, the account's profile images, the takeout
+ * packages it deleted or expired, #1304). The management
  * console records them when it forgets the account; this store claims the
  * due ones and records each attempt's outcome. Besides the statuses of
  * LeasedRequestStore, a request can end `skipped`: the path was kept because
@@ -22,6 +24,12 @@ export const UPLOAD_DELETION_STATUS = Object.freeze({
 });
 
 const CASE_PATH_PATTERN = /^cases\/([1-9][0-9]{0,9})(\/|$)/;
+
+// The path itself when it is a takeout package, `takeouts/<user>/<id>.zip`,
+// or null.
+export function takeoutPackagePathOf(relativePath) {
+    return resolveTakeoutPackagePath("/", relativePath) ? relativePath : null;
+}
 
 function toRequest(row) {
     return { ...commonRequestFields(row), path: row.path, recursive: row.recursive === true };
@@ -47,8 +55,11 @@ export function caseIdOfPath(relativePath) {
 }
 
 // Whether a row still points at the path (or, for a directory, at a path
-// inside it): every column that stores an upload path, and the case that
-// owns a `cases/<id>` path.
+// inside it): every column that stores an upload path, the case that owns a
+// `cases/<id>` path, and a takeout request that is `ready` with the path as
+// its package (takeout_requests.file_path is stored relative to the uploads
+// root, $4). A takeout request that is in progress has no file_path yet, and
+// one that is expired, failed or deleted no longer serves its package.
 export const STILL_REFERENCED_SQL = `
     SELECT (
         EXISTS (
@@ -72,6 +83,12 @@ export const STILL_REFERENCED_SQL = `
             SELECT 1
             FROM ethical_cases
             WHERE id = $3::integer
+        )
+        OR EXISTS (
+            SELECT 1
+            FROM takeout_requests
+            WHERE status = 'ready'
+              AND file_path = $4::text
         )
     ) AS referenced
 `;
@@ -106,6 +123,7 @@ export class UploadDeletionRequestsStore extends LeasedRequestStore {
             storedPathCandidates(path),
             Boolean(recursive),
             caseIdOfPath(path),
+            takeoutPackagePathOf(path),
         ]);
         return rows[0]?.referenced === true;
     }

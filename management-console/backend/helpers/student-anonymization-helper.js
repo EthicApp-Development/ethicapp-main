@@ -3,6 +3,7 @@ import {
     recordUserErasureRequests,
 } from "./student-ai-service-data-helper.js";
 import { redactMediationDecisionReasons } from "./mediation-decision-erasure.js";
+import { handleAccountTakeouts } from "./takeout-package-helper.js";
 import {
     profileImageDeletionEntries,
     recordUploadDeletionRequests,
@@ -233,10 +234,17 @@ async function recordFailedEvent(pool, runId, userId, error) {
 // account's identity with buildAnonymousIdentity(role), disables it, ends
 // its sessions (session_version), deletes its credentials (password, reset
 // tokens, passkeys), replaces the text it wrote with the placeholder, erases
-// the strings of its AI service payloads, and records the AI Additions
-// erasure requests and the deletion of its profile images, which ethicapp
-// processes in the background. A teacher's materials are handled by the
-// caller, before the step (teacher-materials-helper.js).
+// the strings of its AI service payloads, deletes its takeout requests and
+// invalidates the other teachers' takeout packages that may hold it (#1304),
+// and records the AI Additions erasure requests and the deletion of its
+// profile images and of those packages' files, which ethicapp processes in
+// the background. A teacher's materials are handled by the caller, before
+// the step (teacher-materials-helper.js).
+//
+// `options.takeoutOwnerIds`, when given, names the teachers whose takeout
+// packages may hold the account; forgetting a teacher finds them before it
+// transfers the teacher's activities. Otherwise the step reads them: the
+// teachers of the activities the account took part in.
 //
 // Resolves to { status: 'skipped' } when the account no longer has the role
 // or is already anonymized, or { status: 'succeeded', counts,
@@ -391,14 +399,28 @@ async function anonymizeAccountInTransaction(client, runId, user, options) {
         ]
     );
 
-    // The files of the profile images whose paths were just cleared. ethicapp
-    // deletes them in the background (V32).
-    const profileImageFiles = await recordUploadDeletionRequests(
+    // Takeout packages (#1304): the account's own requests are deleted, and
+    // the requests of the teachers whose packages may hold the account are
+    // marked expired (takeout-package-helper.js).
+    const takeouts = await handleAccountTakeouts(client, user.id, {
+        ownerIds: options.takeoutOwnerIds ?? null,
+    });
+
+    // The files of the profile images whose paths were just cleared, and of
+    // the takeout packages above. ethicapp deletes them in the background
+    // (V32).
+    const profileImageEntries = profileImageDeletionEntries(
+        currentUser.profile_image_path,
+        currentUser.profile_image_topbar_path
+    );
+    await recordUploadDeletionRequests(
         client,
         user.id,
         runId,
-        profileImageDeletionEntries(currentUser.profile_image_path, currentUser.profile_image_topbar_path)
+        [...profileImageEntries, ...takeouts.fileEntries]
     );
+    const profileImageFiles = new Set(profileImageEntries.map(entry => entry.path)).size;
+    const takeoutFiles = new Set(takeouts.fileEntries.map(entry => entry.path)).size;
 
     // AI Additions is asked to forget the account after the commit, by
     // ethicapp, in the background.
@@ -417,6 +439,9 @@ async function anonymizeAccountInTransaction(client, runId, user, options) {
         passwordResetTokens: passwordResetResult.rowCount || 0,
         passkeys: passkeyResult.rowCount || 0,
         profileImageFiles,
+        takeoutRequestsDeleted: takeouts.deletedRequests,
+        takeoutRequestsInvalidated: takeouts.invalidatedRequests,
+        takeoutFiles,
     };
 
     const message = [
@@ -433,6 +458,9 @@ async function anonymizeAccountInTransaction(client, runId, user, options) {
         `password reset tokens deleted: ${counts.passwordResetTokens}.`,
         `passkeys deleted: ${counts.passkeys}.`,
         `profile image deletions recorded: ${counts.profileImageFiles}.`,
+        `takeout requests deleted: ${counts.takeoutRequestsDeleted}.`,
+        `other teachers' takeout requests invalidated: ${counts.takeoutRequestsInvalidated}.`,
+        `takeout file deletions recorded: ${counts.takeoutFiles}.`,
         `AI service erasure requests recorded: ${erasureServiceIds.join(", ")}.`,
     ].join(" ");
 

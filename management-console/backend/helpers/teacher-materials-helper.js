@@ -1,3 +1,4 @@
+import { normalizeOwnerIds, selectParticipationTakeoutOwners } from './takeout-package-helper.js';
 import {
   RENDER_IN_FLIGHT_DELETION_DELAY_SECONDS,
   caseDirectoryPath,
@@ -19,6 +20,13 @@ import {
 // - The teacher's email is erased wherever it is stored as an author email,
 //   in the teacher's materials and in other teachers' copies; the author
 //   names stay, as attribution (decision of 2026-10-29).
+// - The teachers whose takeout packages may hold the teacher are named for
+//   the per-account step, which invalidates those packages (#1304): the
+//   teachers of the activities the teacher took part in, found before the
+//   teacher's own activities are transferred, and the teachers of the cases
+//   and designs whose author email is erased, found before the teacher's
+//   materials are transferred, so that a recipient is not named for the
+//   materials it receives.
 //
 // Sharing is installation-wide: a case or design is shared when its
 // visibility is `public` (designs also keep the legacy `public` flag). There
@@ -300,10 +308,14 @@ async function teacherAuthorEmails(client, teacherId, accountEmail) {
  * reserved .invalid domain. The manifests rendered for the changed cases
  * still hold the old email, so their render jobs run again
  * (RERENDER_ERASED_AUTHOR_EMAIL_SQL).
+ *
+ * `ownerIds` are the creators of the changed cases and designs, and of the
+ * cases that name a changed author entry: the teachers whose takeout
+ * packages may hold the erased email.
  */
 async function eraseAuthorEmails(client, emails, anonymousEmail) {
   if (emails.length === 0) {
-    return { cases: 0, authors: 0, designs: 0, rerenders: 0 };
+    return { cases: 0, authors: 0, designs: 0, rerenders: 0, ownerIds: [] };
   }
 
   const cases = await client.query(
@@ -311,24 +323,17 @@ async function eraseAuthorEmails(client, emails, anonymousEmail) {
       UPDATE ethical_cases
       SET author_email = $2
       WHERE lower(author_email) = ANY($1::text[])
-      RETURNING id
+      RETURNING id, creator
     `,
     [emails, anonymousEmail]
   );
-  const authors = await client.query(
-    `
-      UPDATE ethical_case_author
-      SET author_email = 'anon-author-' || id || '@anonymous.invalid',
-          updated_at = NOW()
-      WHERE lower(author_email) = ANY($1::text[])
-    `,
-    [emails]
-  );
+  const authors = await client.query(ERASE_AUTHOR_ENTRY_EMAILS_SQL, [emails]);
   const designs = await client.query(
     `
       UPDATE designs
       SET design = design #- '{metainfo,email}'
       WHERE lower(design #>> '{metainfo,email}') = ANY($1::text[])
+      RETURNING creator
     `,
     [emails]
   );
@@ -337,14 +342,41 @@ async function eraseAuthorEmails(client, emails, anonymousEmail) {
   const rerenders = caseIds.length > 0
     ? await client.query(RERENDER_ERASED_AUTHOR_EMAIL_SQL, [caseIds])
     : { rowCount: 0 };
+  const authorRow = authors.rows[0] ?? {};
 
   return {
     cases: cases.rowCount || 0,
-    authors: authors.rowCount || 0,
+    authors: Number(authorRow.authors || 0),
     designs: designs.rowCount || 0,
-    rerenders: rerenders.rowCount || 0
+    rerenders: rerenders.rowCount || 0,
+    ownerIds: [
+      ...cases.rows.map((row) => row.creator),
+      ...(authorRow.case_creators ?? []),
+      ...designs.rows.map((row) => row.creator)
+    ]
   };
 }
+
+// Erases the email of the author entries, and answers how many changed and
+// the creators of the cases that name them.
+export const ERASE_AUTHOR_ENTRY_EMAILS_SQL = `
+  WITH erased AS (
+      UPDATE ethical_case_author
+      SET author_email = 'anon-author-' || id || '@anonymous.invalid',
+          updated_at = NOW()
+      WHERE lower(author_email) = ANY($1::text[])
+      RETURNING id
+  )
+  SELECT
+      (SELECT count(*)::integer FROM erased) AS authors,
+      ARRAY(
+          SELECT DISTINCT c.creator
+          FROM erased
+          JOIN ethical_cases_authors link ON link.author_id = erased.id
+          JOIN ethical_cases c ON c.id = link.case_id
+          WHERE c.creator IS NOT NULL
+      ) AS case_creators
+`;
 
 // The manifests rendered for cases whose author email was erased still hold
 // it, so their render jobs run again. A completed job is queued again. A job
@@ -381,24 +413,30 @@ export const RERENDER_ERASED_AUTHOR_EMAIL_SQL = `
  * before the per-account step replaces the account's email.
  * @param {{ query: Function }} client
  * @param {{ teacherId: number, recipientId: number|null, accountEmail: string, anonymousEmail: string }} options
- * @returns {Promise<{ deleted, transferred, kept, authorEmails, fileEntries }>}
+ * @returns {Promise<{ deleted, transferred, kept, authorEmails, fileEntries, takeoutOwnerIds }>}
  */
 export async function handleTeacherMaterials(client, { teacherId, recipientId = null, accountEmail, anonymousEmail }) {
-  // Read before anything changes: the deletions remove authors' links.
+  // Read before anything changes: the deletions remove authors' links, and
+  // the transfer moves the teacher's activities to the recipient.
   const emails = await teacherAuthorEmails(client, teacherId, accountEmail);
+  const participationOwners = await selectParticipationTakeoutOwners(client, teacherId);
   const deletable = await selectDeletable(client, teacherId, { lock: true });
   const deleted = await deleteMaterials(client, teacherId, deletable);
+  // Before the transfer, so that the materials the recipient receives do not
+  // name the recipient as a teacher whose package holds the email.
+  const erased = await eraseAuthorEmails(client, emails, anonymousEmail);
   const transferred = recipientId
     ? await transferMaterials(client, teacherId, recipientId)
     : { cases: 0, designs: 0, activities: 0 };
   const kept = await countRemaining(client, teacherId);
-  const authorEmails = await eraseAuthorEmails(client, emails, anonymousEmail);
+  const { ownerIds: emailOwners, ...authorEmails } = erased;
 
   return {
     deleted: { cases: deleted.cases, designs: deleted.designs, orphanAuthors: deleted.orphanAuthors },
     transferred,
     kept,
     authorEmails,
-    fileEntries: deleted.fileEntries
+    fileEntries: deleted.fileEntries,
+    takeoutOwnerIds: normalizeOwnerIds([...participationOwners, ...emailOwners], teacherId)
   };
 }

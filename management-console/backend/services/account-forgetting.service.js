@@ -207,8 +207,10 @@ export function createAccountForgettingService({
   // Forgets a student in one transaction: an anonymization run of one
   // account (triggered_by `admin-user:<id>`, process `mng-console`), the
   // per-account step (account, written responses, AI service payloads, one
-  // pending erasure request per AI Additions service and the deletion of
-  // the profile images), the run's finalization and the audit row. When it
+  // pending erasure request per AI Additions service, the deletion of the
+  // profile images, and the invalidation of the takeout packages of the
+  // teachers whose activities the student took part in, #1304), the run's
+  // finalization and the audit row. When it
   // resolves, the account is disabled and anonymized; AI Additions is asked
   // to erase its data, and the files are deleted, later, by ethicapp.
   //
@@ -288,8 +290,10 @@ export function createAccountForgettingService({
   //    again, and refuses with OPEN_ACTIVITIES when an activity is open
   //    again; then an anonymization run of one teacher, the materials
   //    (teacher-materials-helper.js: deleted, transferred to the recipient
-  //    or kept, author emails erased), the per-account step, the deletion of
-  //    the deleted cases' files, the run's finalization and the audit row.
+  //    or kept, author emails erased), the per-account step (which also
+  //    deletes the teacher's takeout packages and invalidates those of other
+  //    teachers that may hold the teacher, #1304), the deletion of the
+  //    deleted cases' files, the run's finalization and the audit row.
   //
   // `recipientId` is optional: without it, the remaining materials and the
   // activities stay under the anonymized account. With it,
@@ -397,7 +401,10 @@ export function createAccountForgettingService({
           accountEmail: teacher.mail,
           anonymousEmail: buildAnonymousTeacherIdentity(teacherId).email
         });
-        const stepResult = await anonymizeAccountInTransaction(client, runId, { id: teacherId }, runOptions);
+        const stepResult = await anonymizeAccountInTransaction(client, runId, { id: teacherId }, {
+          ...runOptions,
+          takeoutOwnerIds: materials.takeoutOwnerIds
+        });
 
         if (stepResult.status !== 'succeeded') {
           throw new Error(`Unexpected anonymization step status: ${stepResult.status}`);
@@ -420,7 +427,7 @@ export function createAccountForgettingService({
             kept: materials.kept,
             authorEmails: materials.authorEmails
           },
-          uploadDeletions: caseFiles + stepResult.counts.profileImageFiles,
+          uploadDeletions: caseFiles + stepResult.counts.profileImageFiles + stepResult.counts.takeoutFiles,
           erasureRequests: pendingErasureRequests(stepResult.erasureServiceIds)
         };
       });
