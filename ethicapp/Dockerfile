@@ -13,6 +13,12 @@ COPY canonical-schemas/ai-additions-connection /canonical-schemas/ai-additions-c
 COPY canonical-schemas/ai-additions /canonical-schemas/ai-additions
 # The development mock's document builder (#1134), checked against those copies.
 COPY external-mock-service/student-result.js /external-mock-service/student-result.js
+# The design and case representation schemas, which the takeout case and design
+# builders read at runtime (see below), and the takeout package schemas their
+# tests validate documents against (#1300).
+COPY canonical-schemas/ethicapp-v1.schema.json /canonical-schemas/ethicapp-v1.schema.json
+COPY canonical-schemas/case-document-representation-v1.schema.json /canonical-schemas/case-document-representation-v1.schema.json
+COPY canonical-schemas/takeout /canonical-schemas/takeout
 RUN npm test && touch /tmp/backend-tests-passed
 
 FROM node:26
@@ -40,6 +46,11 @@ COPY database/seeds /database/seeds
 # them at ../../../canonical-schemas/ai-additions from its services folder,
 # the same path as in the repository.
 COPY canonical-schemas/ai-additions /canonical-schemas/ai-additions
+# The schemas a takeout package's design documents are validated against and
+# its case representations follow (#1300), read by services/takeout/ at
+# ../../../../canonical-schemas, the same path as in the repository.
+COPY canonical-schemas/ethicapp-v1.schema.json /canonical-schemas/ethicapp-v1.schema.json
+COPY canonical-schemas/case-document-representation-v1.schema.json /canonical-schemas/case-document-representation-v1.schema.json
 
 # Entrypoint script
 COPY ethicapp/entrypoint.sh /app/entrypoint.sh
