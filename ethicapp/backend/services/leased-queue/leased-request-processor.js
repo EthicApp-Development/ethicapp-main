@@ -1,14 +1,15 @@
 /**
- * Background processing of a table of leased requests (#876, #877): the AI
- * Additions erasure requests and the deletion of upload files that
- * forgetting an account leaves for ethicapp.
+ * Background processing of a table of leased requests (#876, #877, #1299):
+ * the AI Additions erasure requests, the deletion of upload files that
+ * forgetting an account leaves for ethicapp, and teachers' takeout packages.
  *
  * - Every `intervalMs` it claims the due pending requests (a lease, so
  *   concurrent ethicapp processes never attempt the same request at once)
  *   and attempts them one at a time.
- * - `attempt(request)` resolves to the outcome: `{ outcome: "done" }`, a
- *   completed request that needed nothing (`{ outcome: "skipped", code }`,
- *   when the store supports it), or an error,
+ * - `attempt(request)` resolves to the outcome: `{ outcome: "done" }`, with
+ *   any other fields the store's markDone records; a completed request that
+ *   needed nothing (`{ outcome: "skipped", code }`, when the store supports
+ *   it); or an error,
  *   `{ outcome: "error", code, retryable }`. A retryable error schedules the
  *   next attempt with an exponential backoff,
  *   min(RETRY_BASE_DELAY_MS * 2^(attempts - 1), RETRY_MAX_DELAY_MS); such a
@@ -88,7 +89,9 @@ export function createLeasedRequestProcessor({
         const result = await attempt(request);
 
         if (result?.outcome === "done") {
-            await store.markDone(request.id);
+            // The outcome goes along, for stores that record what the
+            // attempt produced (a takeout package's file and size).
+            await store.markDone(request.id, result);
             logger.info(`${label} ${describe(request)} done.`);
             return "done";
         }
