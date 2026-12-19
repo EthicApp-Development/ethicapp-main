@@ -10,7 +10,6 @@ import {
     TAKEOUT_STATUS,
     takeoutRequestsStore,
 } from "../services/takeout/takeout-requests.store.js";
-import { requestSourceBaseUrl } from "../services/takeout/takeout-source.js";
 
 /**
  * A teacher's takeout package of their cases, designs and activities (epic
@@ -152,10 +151,7 @@ export function createTakeoutRouter({
             return res.status(403).json(IMPERSONATION_NOT_ALLOWED);
         }
         try {
-            const userId = Number(req.session.uid);
-            const { request, created } = await store.createOrGetInProgress(userId, {
-                sourceBaseUrl: requestSourceBaseUrl(req),
-            });
+            const { request, created } = await store.createOrGetInProgress(Number(req.session.uid));
             return res.status(created ? 202 : 200).json({
                 request: takeoutRequestView(request, now()),
                 created,

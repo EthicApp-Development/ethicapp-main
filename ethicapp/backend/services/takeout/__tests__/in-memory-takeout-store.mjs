@@ -43,14 +43,13 @@ export function createInMemoryTakeoutStore({ clock = createClock(), retentionMs 
                 readyAt:       null,
                 expiresAt:     null,
                 downloadedAt:  null,
-                sourceBaseUrl: null,
                 ...fields,
             };
             rows.push(row);
             return view(row);
         },
 
-        async createOrGetInProgress(userId, { sourceBaseUrl = null } = {}) {
+        async createOrGetInProgress(userId) {
             const inProgress = rows.find(row => row.userId === userId && IN_PROGRESS.includes(row.status));
             if (inProgress) {
                 return { request: view(inProgress), created: false };
@@ -60,7 +59,7 @@ export function createInMemoryTakeoutStore({ clock = createClock(), retentionMs 
                     row.status = "expired";
                 }
             }
-            return { request: this.insert({ userId, sourceBaseUrl }), created: true };
+            return { request: this.insert({ userId }), created: true };
         },
 
         async findDownloadable(userId, requestId) {

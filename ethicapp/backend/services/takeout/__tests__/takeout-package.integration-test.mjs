@@ -1,5 +1,5 @@
 // Integration tests for the takeout package (#1302, epic #1296), against a
-// real PostgreSQL database with migrations V1-V53 applied and a temporary
+// real PostgreSQL database with migrations V1-V52 applied and a temporary
 // uploads root. A teacher with an uploaded and rendered case, a seeded case,
 // a copy that shares its source's PDF, a rendered case whose PDF is gone, a
 // valid and an invalid design, and finished semantic differential and
@@ -228,7 +228,9 @@ describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
             store,
             uploadsRoot:  root,
             logger:       silentLogger,
-            buildPackage: createTakeoutPackageBuilder({ dbQuery: query, uploadsPath: root, logger: silentLogger }),
+            buildPackage: createTakeoutPackageBuilder({
+                baseUrl: BASE_URL, dbQuery: query, uploadsPath: root, logger: silentLogger,
+            }),
         });
 
         const teacher = await createUser("P", "Ana", "Rojas");
@@ -311,7 +313,7 @@ describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
             },
         });
 
-        const { request } = await store.createOrGetInProgress(teacher.id, { sourceBaseUrl: BASE_URL });
+        const { request } = await store.createOrGetInProgress(teacher.id);
         assert.deepEqual(await processor.processDue({ userId: teacher.id }), { done: 1, retrying: 0, failed: 0 });
 
         fixture = {
@@ -327,7 +329,7 @@ describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
 
     async function requestRow(id) {
         return one(
-            `SELECT status, file_path, size_bytes, downloaded_at, source_base_url
+            `SELECT status, file_path, size_bytes, downloaded_at
              FROM takeout_requests
              WHERE id = $1`,
             [id]
@@ -337,7 +339,6 @@ describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
     it("builds a package whose every JSON entry validates and every named path is in it", async () => {
         const row = await requestRow(fixture.request.id);
         assert.equal(row.status, "ready");
-        assert.equal(row.source_base_url, BASE_URL);
         const bytes = fs.readFileSync(path.join(root, row.file_path));
         assert.equal(Number(row.size_bytes), bytes.length);
         assert.equal(fs.existsSync(path.join(root, `${row.file_path}.partial`)), false);
@@ -451,7 +452,9 @@ describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
     ]) {
         it(`leaves no file when forgetting the account ${name} the request while its package is built`, async () => {
             const teacher = await createUser("P", "Forgotten", "Teacher");
-            const builder = createTakeoutPackageBuilder({ dbQuery: query, uploadsPath: root, logger: silentLogger });
+            const builder = createTakeoutPackageBuilder({
+                baseUrl: BASE_URL, dbQuery: query, uploadsPath: root, logger: silentLogger,
+            });
             let built = false;
             const forgetting = createTakeoutProcessor({
                 store,
@@ -463,7 +466,7 @@ describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
                     await forget(job.request.id);
                 },
             });
-            const { request } = await store.createOrGetInProgress(teacher.id, { sourceBaseUrl: BASE_URL });
+            const { request } = await store.createOrGetInProgress(teacher.id);
 
             // The build succeeds; only recording it finds nothing in progress.
             assert.deepEqual(await forgetting.processDue({ userId: teacher.id }),
@@ -481,7 +484,7 @@ describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
         const forgotten = await createUser("P", "Crashed", "Build");
         const building = await createUser("P", "Live", "Build");
         const partialOf = async (teacher) => {
-            const { request } = await store.createOrGetInProgress(teacher.id, { sourceBaseUrl: BASE_URL });
+            const { request } = await store.createOrGetInProgress(teacher.id);
             const [claimed] = await store.claimDue({ limit: 1, leaseMs: 60 * 60 * 1000, userId: teacher.id });
             assert.equal(claimed.id, request.id);
             const filePath = path.join(root, "takeouts", String(teacher.id), `${request.id}.zip.partial`);
@@ -503,18 +506,5 @@ describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
         assert.equal(fs.existsSync(crashed.filePath), false);
         assert.equal(fs.existsSync(path.dirname(crashed.filePath)), false);
         assert.equal(fs.existsSync(live.filePath), true);
-    });
-
-    it("refuses a source base URL that is not an http(s) origin", async () => {
-        const teacher = await createUser("P", "Check", "Teacher");
-        for (const value of ["ftp://example.org", "https://example.org/path", "https://exa mple.org"]) {
-            await assert.rejects(
-                query("INSERT INTO takeout_requests (user_id, source_base_url) VALUES ($1, $2)", [teacher.id, value]),
-                error => error.constraint === "takeout_requests_source_base_url_check",
-                value
-            );
-        }
-        await query("INSERT INTO takeout_requests (user_id, source_base_url) VALUES ($1, $2)",
-            [teacher.id, "http://[::1]:8080"]);
     });
 });

@@ -15,9 +15,6 @@ import { PACKAGE_RETENTION_MS } from "./takeout-retention.js";
  * Every read and write of the controller is scoped to the session's user id.
  * The only request id that comes from a client, the download's, is always
  * read together with that user id (findDownloadable, recordDownload).
- *
- * source_base_url (V53, #1302) is the origin the teacher reached the
- * installation at when asking; the package names it as its source.
  */
 
 export const TAKEOUT_STATUS = Object.freeze({
@@ -31,7 +28,6 @@ export const TAKEOUT_STATUS = Object.freeze({
 export const TAKEOUT_REQUEST_COLUMNS = Object.freeze([
     "id", "user_id", "status", "attempts", "next_attempt_at", "last_attempt_at", "file_path",
     "size_bytes", "error_code", "requested_at", "ready_at", "expires_at", "downloaded_at",
-    "source_base_url",
 ]);
 
 const COLUMNS = TAKEOUT_REQUEST_COLUMNS.join(", ");
@@ -51,7 +47,6 @@ function toRequest(row) {
         readyAt:       row.ready_at ?? null,
         expiresAt:     row.expires_at ?? null,
         downloadedAt:  row.downloaded_at ?? null,
-        sourceBaseUrl: row.source_base_url ?? null,
     };
 }
 
@@ -75,8 +70,8 @@ export const CREATE_OR_GET_IN_PROGRESS_SQL = `
           AND NOT EXISTS (SELECT 1 FROM in_progress)
     ),
     inserted AS (
-        INSERT INTO takeout_requests (user_id, source_base_url)
-        SELECT $1, $2::text
+        INSERT INTO takeout_requests (user_id)
+        SELECT $1
         WHERE NOT EXISTS (SELECT 1 FROM in_progress)
         ON CONFLICT DO NOTHING
         RETURNING ${COLUMNS}, TRUE AS created
@@ -163,14 +158,11 @@ export class TakeoutRequestsStore extends LeasedRequestStore {
     /**
      * The user's request in progress, or a new one.
      * @param {number} userId
-     * @param {Object} [options]
-     * @param {string|null} [options.sourceBaseUrl] - The origin the teacher
-     *     reached the installation at, recorded with a new request only.
      * @returns {Promise<{ request: object, created: boolean }>}
      */
-    async createOrGetInProgress(userId, { sourceBaseUrl = null } = {}) {
+    async createOrGetInProgress(userId) {
         for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt += 1) {
-            const rows = await this._db(CREATE_OR_GET_IN_PROGRESS_SQL, [userId, sourceBaseUrl]);
+            const rows = await this._db(CREATE_OR_GET_IN_PROGRESS_SQL, [userId]);
             if (rows.length > 0) {
                 return { request: toRequest(rows[0]), created: rows[0].created === true };
             }

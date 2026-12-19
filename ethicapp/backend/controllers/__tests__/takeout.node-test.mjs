@@ -211,23 +211,6 @@ async function requestWithHeaders(router, { path: requestPath, session, headers 
     }
 }
 
-describe("takeout POST records the origin the teacher used (#1302)", () => {
-    it("records the Origin with its port when its host is the request's host", async () => {
-        const store = createInMemoryTakeoutStore();
-        const router = createTakeoutRouter({ store, logger: silentLogger });
-
-        const response = await requestWithHeaders(router, {
-            path:    "/takeout",
-            method:  "POST",
-            session: TEACHER,
-            headers: { Origin: "http://127.0.0.1:8080" },
-        });
-
-        assert.equal(response.status, 202);
-        assert.equal(store.rows[0].sourceBaseUrl, "http://127.0.0.1:8080");
-    });
-});
-
 describe("takeout download (#1302)", () => {
     const PACKAGE = Buffer.from("PK fake package bytes");
     let root;

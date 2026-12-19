@@ -1,6 +1,10 @@
 import fs from "fs";
 import path from "path";
 
+import {
+    PUBLIC_BASE_URL_VARIABLE,
+    readPublicBaseUrl,
+} from "../../config/public-base-url.config.js";
 import { buildActivityEntries } from "./activity-entries.js";
 import { buildCaseEntries, buildDesignEntries } from "./content-entries.js";
 import { PACKAGE_FORMAT, defaultDbQuery, defaultUploadsRoot } from "./content-shared.js";
@@ -11,7 +15,6 @@ import {
     reconcileCaseEntries,
 } from "./takeout-package-contents.js";
 import { validateEntryDocument, validateManifest } from "./takeout-schemas.js";
-import { normalizeSourceBaseUrl } from "./takeout-source.js";
 import { createZipFileWriter } from "./zip-file-writer.js";
 
 /**
@@ -76,6 +79,10 @@ function serialize(document) {
 
 /**
  * @param {Object} [options]
+ * @param {string|null} [options.baseUrl] - The installation's public origin,
+ *     the manifest's `source.baseUrl`; by default ETHICAPP_PUBLIC_BASE_URL
+ *     (config/public-base-url.config.js). Without a valid one, every package
+ *     fails with PUBLIC_BASE_URL_NOT_CONFIGURED.
  * @param {(sql: string, params: unknown[]) => Promise<object[]>} [options.dbQuery]
  * @param {string} [options.uploadsPath] - Absolute uploads root.
  * @param {() => number|Date} [options.now]
@@ -86,6 +93,7 @@ function serialize(document) {
  * @returns {(job: { request: object, outputPath: string }) => Promise<{ entryCount: number }>}
  */
 export function createTakeoutPackageBuilder({
+    baseUrl: configuredBaseUrl = readPublicBaseUrl().baseUrl,
     dbQuery = defaultDbQuery,
     uploadsPath = defaultUploadsRoot(),
     now = Date.now,
@@ -94,6 +102,9 @@ export function createTakeoutPackageBuilder({
     builders = { buildCaseEntries, buildDesignEntries, buildActivityEntries },
 } = {}) {
     const uploadsRoot = path.resolve(uploadsPath);
+    const { baseUrl } = readPublicBaseUrl({
+        [PUBLIC_BASE_URL_VARIABLE]: configuredBaseUrl ?? "",
+    });
 
     async function teacherName(userId) {
         const rows = await dbQuery(TEACHER_NAME_SQL, [userId]);
@@ -132,10 +143,9 @@ export function createTakeoutPackageBuilder({
 
     return async function buildTakeoutPackage({ request, outputPath }) {
         const userId = Number(request?.userId);
-        const baseUrl = normalizeSourceBaseUrl(request?.sourceBaseUrl);
         if (!baseUrl) {
-            throw new TakeoutPackageError("SOURCE_BASE_URL_MISSING",
-                "The request has no source base URL.");
+            throw new TakeoutPackageError("PUBLIC_BASE_URL_NOT_CONFIGURED",
+                `${PUBLIC_BASE_URL_VARIABLE} is missing or invalid.`);
         }
         const exportTime = new Date(now());
         const name = await teacherName(userId);

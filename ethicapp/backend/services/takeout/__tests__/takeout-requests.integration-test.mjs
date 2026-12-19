@@ -49,7 +49,9 @@ function packageProcessor(store, root) {
         store,
         uploadsRoot:  root,
         logger:       silentLogger,
-        buildPackage: createTakeoutPackageBuilder({ dbQuery, uploadsPath: root, logger: silentLogger }),
+        buildPackage: createTakeoutPackageBuilder({
+            baseUrl: BASE_URL, dbQuery, uploadsPath: root, logger: silentLogger,
+        }),
     });
 }
 
@@ -136,7 +138,7 @@ test("the processor builds a package, and a new request replaces it", { skip: SK
         const store = new TakeoutRequestsStore({ dbQuery });
         const processor = packageProcessor(store, root);
         const teacher = await insertTeacher();
-        const first = (await store.createOrGetInProgress(teacher, { sourceBaseUrl: BASE_URL })).request;
+        const first = (await store.createOrGetInProgress(teacher)).request;
 
         assert.deepEqual(await processFor(processor, teacher), { done: 1, retrying: 0, failed: 0 });
 
@@ -151,7 +153,7 @@ test("the processor builds a package, and a new request replaces it", { skip: SK
         assert.equal(latest.id, first.id);
         assert.equal(latest.status, "ready");
 
-        const second = (await store.createOrGetInProgress(teacher, { sourceBaseUrl: BASE_URL })).request;
+        const second = (await store.createOrGetInProgress(teacher)).request;
         assert.equal((await requestsOf(teacher))[0].status, "expired");
 
         await processFor(processor, teacher);
@@ -219,7 +221,7 @@ test("ready packages past their period expire and lose their file", { skip: SKIP
         const store = new TakeoutRequestsStore({ dbQuery });
         const processor = packageProcessor(store, root);
         const teacher = await insertTeacher();
-        const { request } = await store.createOrGetInProgress(teacher, { sourceBaseUrl: BASE_URL });
+        const { request } = await store.createOrGetInProgress(teacher);
         await processFor(processor, teacher);
         const filePath = path.join(root, `takeouts/${teacher}/${request.id}.zip`);
         assert.equal(fs.existsSync(filePath), true);

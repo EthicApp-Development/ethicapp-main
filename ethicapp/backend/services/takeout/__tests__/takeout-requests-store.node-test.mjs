@@ -56,25 +56,9 @@ describe("takeout requests store (#1299)", () => {
         assert.equal(request.userId, 5);
         assert.equal(calls.length, 1);
         assert.equal(calls[0].sql, CREATE_OR_GET_IN_PROGRESS_SQL.replace(/\s+/g, " ").trim());
-        assert.deepEqual(calls[0].params, [5, null]);
+        assert.deepEqual(calls[0].params, [5]);
         assert.match(calls[0].sql, /ON CONFLICT DO NOTHING/);
         assert.match(calls[0].sql, /SET status = 'expired' WHERE user_id = \$1 AND status = 'ready'/);
-    });
-
-    it("records the origin the teacher used with a new request", async () => {
-        const { calls, dbQuery } = recordingDb([[{
-            ...row({ source_base_url: "https://ethicapp.example.org" }),
-            created: true,
-        }]]);
-        const store = new TakeoutRequestsStore({ dbQuery });
-
-        const { request } = await store.createOrGetInProgress(5, {
-            sourceBaseUrl: "https://ethicapp.example.org",
-        });
-
-        assert.deepEqual(calls[0].params, [5, "https://ethicapp.example.org"]);
-        assert.match(calls[0].sql, /INSERT INTO takeout_requests \(user_id, source_base_url\) SELECT \$1, \$2::text/);
-        assert.equal(request.sourceBaseUrl, "https://ethicapp.example.org");
     });
 
     it("finds a downloadable package and records its download by user and id together", async () => {

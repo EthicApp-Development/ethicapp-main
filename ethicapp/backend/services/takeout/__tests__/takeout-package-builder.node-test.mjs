@@ -23,7 +23,6 @@ import {
     packagePathsOf,
     reconcileCaseEntries,
 } from "../takeout-package-contents.js";
-import { normalizeSourceBaseUrl, requestSourceBaseUrl } from "../takeout-source.js";
 import { loadTakeoutSchemas } from "../takeout-schemas.js";
 import { createZipFileWriter } from "../zip-file-writer.js";
 import { compressionMethods, readTakeoutPackage } from "./takeout-package-reader.mjs";
@@ -254,8 +253,10 @@ describe("takeout package assembly (#1302)", () => {
         activities = () => activityEntries(),
         dbQuery = fakeDb(),
         logger = silentLogger,
+        baseUrl = BASE_URL,
     } = {}) {
         return createTakeoutPackageBuilder({
+            baseUrl,
             dbQuery,
             uploadsPath: root,
             now:         () => NOW,
@@ -277,12 +278,7 @@ describe("takeout package assembly (#1302)", () => {
         });
     }
 
-    const request = (fields = {}) => ({
-        id:            REQUEST_ID,
-        userId:        TEACHER,
-        sourceBaseUrl: BASE_URL,
-        ...fields,
-    });
+    const request = (fields = {}) => ({ id: REQUEST_ID, userId: TEACHER, ...fields });
 
     it("writes every entry and a manifest that lists them, each validated and consistent", async () => {
         const result = await makeBuilder()({ request: request(), outputPath });
@@ -307,7 +303,7 @@ describe("takeout package assembly (#1302)", () => {
         assert.equal(JSON.stringify(manifest).includes("@"), false, "no email in the manifest");
     });
 
-    it("calls each builder once, with the teacher, the request's base URL and one export time", async () => {
+    it("calls each builder once, with the teacher, the configured base URL and one export time", async () => {
         await makeBuilder()({ request: request(), outputPath });
 
         const byBuilder = Object.fromEntries(calls.filter(call => call.builder).map(call => [call.builder, call.options]));
@@ -421,9 +417,16 @@ describe("takeout package assembly (#1302)", () => {
             { code: "PACKAGE_INCONSISTENT" });
     });
 
-    it("fails without a source base URL or a teacher, before listing anything", async () => {
-        await assert.rejects(makeBuilder()({ request: request({ sourceBaseUrl: null }), outputPath }),
-            { code: "SOURCE_BASE_URL_MISSING" });
+    it("fails without a valid public base URL or a teacher, before listing anything", async () => {
+        const logger = recordingLogger();
+        for (const baseUrl of [null, "", "https://ethicapp.example.org/path", "ftp://example.org"]) {
+            await assert.rejects(makeBuilder({ baseUrl, logger })({ request: request(), outputPath }),
+                (error) => {
+                    assert.equal(error.code, "PUBLIC_BASE_URL_NOT_CONFIGURED");
+                    assert.equal(error.message.includes("example.org"), false);
+                    return true;
+                });
+        }
         await assert.rejects(makeBuilder({ dbQuery: fakeDb([]) })({ request: request(), outputPath }),
             { code: "TEACHER_NOT_FOUND" });
         assert.equal(calls.some(call => call.builder), false);
@@ -491,38 +494,13 @@ describe("takeout package contents (#1302)", () => {
     });
 });
 
-describe("takeout teacher name and source URL (#1302)", () => {
+describe("takeout teacher name (#1302)", () => {
     it("names the teacher by first and last name, else the legacy name", () => {
         assert.equal(teacherDisplayName({ firstname: " Ana ", lastname: "Rojas", name: "x" }), "Ana Rojas");
         assert.equal(teacherDisplayName({ firstname: null, lastname: null, name: "Ana R." }), "Ana R.");
         assert.equal(teacherDisplayName({ firstname: "", lastname: " ", name: "" }), FALLBACK_TEACHER_NAME);
     });
 
-    it("keeps only the http(s) origin of a URL", () => {
-        assert.equal(normalizeSourceBaseUrl("https://ethicapp.example.org/home?x=1"), "https://ethicapp.example.org");
-        assert.equal(normalizeSourceBaseUrl("http://user:pass@localhost:8080/"), "http://localhost:8080");
-        assert.equal(normalizeSourceBaseUrl("ftp://example.org"), null);
-        assert.equal(normalizeSourceBaseUrl("not a url"), null);
-        assert.equal(normalizeSourceBaseUrl(null), null);
-        assert.equal(normalizeSourceBaseUrl(`https://${"a".repeat(2100)}.org`), null);
-    });
-
-    it("takes a request's origin from Origin when its host matches, else from Host", () => {
-        const requestWith = (headers, protocol = "https") => ({
-            protocol,
-            get: name => headers[name.toLowerCase()],
-        });
-        assert.equal(
-            requestSourceBaseUrl(requestWith({ host: "localhost", origin: "http://localhost:8080" }, "http")),
-            "http://localhost:8080"
-        );
-        assert.equal(
-            requestSourceBaseUrl(requestWith({ host: "ethicapp.example.org", origin: "https://evil.example" })),
-            "https://ethicapp.example.org"
-        );
-        assert.equal(requestSourceBaseUrl(requestWith({ host: "ethicapp.example.org" })), "https://ethicapp.example.org");
-        assert.equal(requestSourceBaseUrl(requestWith({})), null);
-    });
 });
 
 describe("zip file writer (#1302)", () => {
