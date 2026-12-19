@@ -266,6 +266,9 @@ function normalizeDesignRow(row) {
         // For the launch wizard's list (#967).
         createdAt:      designCreatedAt(row.created_at),
         usesAiServices: designUsesAiServices(row.design),
+
+        // The design's stable UUID (#1297), which the takeout export uses.
+        uuid: row.design_uuid,
     };
 
     if (!row.user_owned && creatorName) {
@@ -866,6 +869,7 @@ router.get("/designs", async (req, res) => {
             sql: `
                 SELECT DISTINCT ON (d.id) d.id, d.design, d.public, d.visibility, d.locked, d.archived, d.license_code,
                        d.language_code,
+                       d.design_uuid,
                        d.attribution_text, d.original_design_id, d.imported_from_design_id,
                        d.source_design_title, d.source_design_author, d.source_design_license_code,
                        d.is_editable_copy,
