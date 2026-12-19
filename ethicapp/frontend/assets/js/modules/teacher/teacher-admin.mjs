@@ -23,6 +23,7 @@ import { DesignAnalysesService } from "../../services/design-analyses.service.js
 import { ExternalServicesCatalogService } from "../../services/external-services-catalog.service.js";
 import { LanguageCatalogService } from "../../services/language-catalog.service.js";
 import { TagCatalogService } from "../../services/tag-catalog.service.js";
+import { TakeoutService } from "../../services/takeout.service.js";
 import { TeacherGroupChatService } from "../../services/teacher-group-chat.service.js";
 import { TeacherToastService } from "../../services/teacher-toast.service.js";
 import { TutorModesService } from "../../services/tutor-modes.service.js";
@@ -72,7 +73,8 @@ app.factory("ActivityStateService", ["$http", "TeacherSocketService", ActivitySt
     .factory("DesignAnalysesService", ["$http", DesignAnalysesService])
     .factory("TutorModesService", ["$http", TutorModesService])
     .factory("LanguageCatalogService", ["$http", "$translate", LanguageCatalogService])
-    .factory("TagCatalogService", ["$http", "$translate", TagCatalogService]);
+    .factory("TagCatalogService", ["$http", "$translate", TagCatalogService])
+    .factory("TakeoutService", ["$http", TakeoutService]);
 app.service("toast", ["$rootScope", "$timeout", TeacherToastService]);
 
 // One notice and one redirect to sign-in when API calls find the session expired.
@@ -355,6 +357,8 @@ import teacherToastComponent from "../../components/teacher-toast.component.js";
 import activityActionNoticeComponent from "../../components/activity-action-notice.component.js";
 // The page of a teacher with no activities, on Activities and the home (#1098).
 import activitiesEmptyPageComponent from "../../components/activities-empty-page.component.js";
+// "Download my data" on the profile page (#1303).
+import takeoutSectionComponent from "../../components/takeout-section.component.js";
 
 app.component('activityDescription', activityDescriptionComponent);
 app.component("activitiesTable", activitiesTableComponent);
@@ -410,6 +414,7 @@ app.component("teacherGroupChat", teacherGroupChatComponent);
 app.component("toast", teacherToastComponent);
 app.component("activityActionNotice", activityActionNoticeComponent);
 app.component("activitiesEmptyPage", activitiesEmptyPageComponent);
+app.component("takeoutSection", takeoutSectionComponent);
 
 import { userRolesFilter } from '../../filters/user-roles.filter.js';
 app.filter("roleTranslate", ["$translate", userRolesFilter]);
