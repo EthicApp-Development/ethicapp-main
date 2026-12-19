@@ -1206,9 +1206,15 @@ and swallowed. ConversationGuide then holds back its room-level inactivity
 prompts while a participant is still writing. The details are in
 `ethicapp/backend/external-services/README.md`, "Ephemeral hooks".
 
+**Counts.** Once a minute, when there were signals, the `ethicapp` web
+process logs at debug level how many it received, dropped, coalesced and
+dispatched, and the Polyadic bridge's outcomes, with numbers and service ids
+only (#1207). The line and its counters are described in
+`ethicapp/backend/external-services/README.md`, "Ephemeral hooks".
+
 **Single instance.** The notice reaches only the clients connected to the
-same ethicapp instance, and the coalescing and the rate limit are kept in
-memory. A deployment with several web instances would need a Socket.IO Redis
+same ethicapp instance, and the coalescing, the rate limit and the counts are
+kept in memory. A deployment with several web instances would need a Socket.IO Redis
 adapter, like the other single-instance assumptions of the phase deadline
 runner and the Polyadic bridge.
 

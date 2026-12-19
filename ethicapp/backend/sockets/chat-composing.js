@@ -9,6 +9,7 @@ import {
     createComposingRateLimit,
     parseChatComposingPayload,
 } from "../helpers/composing-signal-intake.js";
+import { composingSignalCounters } from "../helpers/composing-signal-counters.js";
 import { resolveOpenGroupChatContext } from "../helpers/group-chat-access.js";
 import { describeError } from "../helpers/log-safety.js";
 
@@ -28,7 +29,8 @@ import { describeError } from "../helpers/log-safety.js";
 // the order the writer sent them in. On disconnect, the group is told
 // `stopped` for every chat the writer was still composing in.
 //
-// Nothing beyond the contract's fields is read, logged or forwarded.
+// Nothing beyond the contract's fields is read, logged or forwarded. Each
+// outcome is counted in `counters` (helpers/composing-signal-counters.js).
 
 function chatKey({ groupId, questionId }) {
     return `${groupId}:${questionId}`;
@@ -58,6 +60,8 @@ function chatKey({ groupId, questionId }) {
  *     per-socket limit by default.
  * @param {() => number} [options.now] - Epoch milliseconds.
  * @param {{ error: Function }} [options.logger=console]
+ * @param {{ count: (name: string) => void }}
+ *     [options.counters=composingSignalCounters]
  * @returns {{ idle: () => Promise<void> }} `idle()` settles once the signals
  *     received so far and their dispatches are handled; for tests.
  */
@@ -70,6 +74,7 @@ export function registerChatComposing(socket, {
     now = () => Date.now(),
     rateLimit = createComposingRateLimit({ now }),
     logger = console,
+    counters = composingSignalCounters,
 }) {
     const userId = socket.data.uid;
     // Chats with a `composing` notice and no `stopped` yet, with the label
@@ -83,6 +88,7 @@ export function registerChatComposing(socket, {
     // signal; a failure is logged and goes no further.
     function track(dispatch, ids) {
         const settled = Promise.resolve(dispatch).catch((error) => {
+            counters.count("forward_failed");
             logger.error("[composing] Could not forward a composing signal.", {
                 ...ids,
                 error: describeError(error),
@@ -95,15 +101,24 @@ export function registerChatComposing(socket, {
     async function handle(signal, receivedAt) {
         const { phaseId, questionId, groupId, kind } = signal;
         const access = await checkAccess({ groupId, phaseId, questionId, userId, role });
-        if (!access || closed) {
+        if (closed) {
+            return;
+        }
+        if (!access) {
+            counters.count("refused");
             return;
         }
         const label = await resolveLabel({ groupId, userId, role });
-        if (!label || closed) {
+        if (closed) {
+            return;
+        }
+        if (!label) {
+            counters.count("refused");
             return;
         }
 
         emitNotice(groupId, chatComposingNotice(label, signal));
+        counters.count("notices");
         if (kind === COMPOSING_KIND) {
             composingChats.set(chatKey(signal), { groupId, questionId, label });
         } else {
@@ -128,11 +143,17 @@ export function registerChatComposing(socket, {
     }
 
     socket.on(CHAT_COMPOSING_EVENT, (payload) => {
-        if (closed || !rateLimit.tryAcquire()) {
+        if (closed) {
+            return;
+        }
+        counters.count("received");
+        if (!rateLimit.tryAcquire()) {
+            counters.count("rate_limited");
             return;
         }
         const signal = parseChatComposingPayload(payload);
         if (!signal) {
+            counters.count("invalid");
             return;
         }
         const receivedAt = now();
@@ -144,6 +165,7 @@ export function registerChatComposing(socket, {
             try {
                 await handle(signal, receivedAt);
             } catch (error) {
+                counters.count("failed");
                 logger.error("[composing] Could not handle a composing signal.", {
                     userId,
                     phaseId: signal.phaseId,
@@ -170,6 +192,7 @@ export function registerChatComposing(socket, {
                         questionId,
                         kind: STOPPED_KIND,
                     }));
+                    counters.count("notices");
                 } catch (error) {
                     logger.error("[composing] Could not send a stopped notice on disconnect.", {
                         userId,
