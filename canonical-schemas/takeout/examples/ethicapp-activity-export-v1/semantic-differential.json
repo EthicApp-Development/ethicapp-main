@@ -1,0 +1,262 @@
+{
+  "schemaVersion": "ethicapp-activity-export/v1",
+  "kind": "ethicapp_activity_export",
+  "exportedAt": "2026-12-20T10:15:02.000Z",
+  "session": {
+    "id": 412,
+    "name": "Ética profesional, sección 2",
+    "description": "Actividad sobre el caso del puente.",
+    "status": "finished",
+    "createdAt": "2026-11-18T13:40:00.000Z",
+    "timeMode": "soft",
+    "aiServicesEnabled": true,
+    "archived": false,
+    "currentPhaseId": null
+  },
+  "design": {
+    "designUuid": "8d0f6a2c-1b3e-4f5a-8c7d-9e0f1a2b3c4d",
+    "designType": "semantic_differential",
+    "title": "Diferencial semántico: el caso del puente"
+  },
+  "participants": [
+    {
+      "id": 9001,
+      "name": "Camila Fuentes",
+      "gender": "F",
+      "pseudonymNumber": 17,
+      "anonymized": false
+    },
+    {
+      "id": 9002,
+      "name": "Estudiante anonimizado",
+      "gender": null,
+      "pseudonymNumber": null,
+      "anonymized": true
+    }
+  ],
+  "phases": [
+    {
+      "id": 1501,
+      "number": 1,
+      "mode": "individual",
+      "anonymous": false,
+      "chat": false,
+      "previousAnswers": "[]",
+      "instructions": "Lee el caso y responde de forma individual.",
+      "grouping": null,
+      "clock": {
+        "startedAt": "2026-11-18T13:45:00.000Z",
+        "startTrigger": "teacher",
+        "durationSeconds": 600,
+        "endsAt": "2026-11-18T13:56:00.000Z"
+      },
+      "items": [
+        {
+          "id": 7301,
+          "number": 1,
+          "text": "¿Debe la ingeniera informar la falla?",
+          "textContentType": "text/plain",
+          "leftPole": "Debe informar",
+          "rightPole": "No debe informar",
+          "scaleSize": 7,
+          "justificationRequired": true,
+          "minimumJustificationWords": 5
+        }
+      ],
+      "groups": []
+    },
+    {
+      "id": 1502,
+      "number": 2,
+      "mode": "team",
+      "anonymous": true,
+      "chat": true,
+      "previousAnswers": "[0]",
+      "instructions": "Discute con tu grupo.",
+      "grouping": "2:random",
+      "clock": {
+        "startedAt": "2026-11-18T13:58:00.000Z",
+        "startTrigger": "teacher",
+        "durationSeconds": null,
+        "endsAt": null
+      },
+      "items": [
+        {
+          "id": 7302,
+          "number": 1,
+          "text": "¿Debe la ingeniera informar la falla?",
+          "textContentType": null,
+          "leftPole": "Debe informar",
+          "rightPole": "No debe informar",
+          "scaleSize": 7,
+          "justificationRequired": true,
+          "minimumJustificationWords": 5
+        }
+      ],
+      "groups": [
+        {
+          "id": 880,
+          "leaderId": null,
+          "members": [
+            { "participantId": 9001, "anonymousLetter": "A" },
+            { "participantId": 9002, "anonymousLetter": "B" }
+          ]
+        }
+      ]
+    }
+  ],
+  "responses": [
+    {
+      "id": 55001,
+      "itemId": 7301,
+      "participantId": 9001,
+      "value": 2,
+      "justification": "La seguridad de las personas está primero.",
+      "iteration": 0,
+      "submittedAt": "2026-11-18T13:50:12.000Z"
+    },
+    {
+      "id": 55002,
+      "itemId": 7302,
+      "participantId": 9002,
+      "value": 3,
+      "justification": "[redacted]",
+      "iteration": 0,
+      "submittedAt": "2026-11-18T14:02:40.000Z"
+    }
+  ],
+  "chatMessages": [
+    {
+      "id": 101,
+      "itemId": 7302,
+      "groupId": 880,
+      "author": { "kind": "participant", "participantId": 9001 },
+      "content": "Creo que debe informar.",
+      "sentAt": "2026-11-18T14:00:01.000Z",
+      "replyToId": null,
+      "externalServiceResultId": null
+    },
+    {
+      "id": 102,
+      "itemId": 7302,
+      "groupId": 880,
+      "author": { "kind": "participant", "participantId": 9002 },
+      "content": "[redacted]",
+      "sentAt": "2026-11-18T14:00:30.000Z",
+      "replyToId": 101,
+      "externalServiceResultId": null
+    },
+    {
+      "id": 106,
+      "itemId": 7302,
+      "groupId": 880,
+      "author": { "kind": "external_agent", "serviceId": "polyadic", "name": "Guía" },
+      "content": "¿Qué peso tiene la evaluación de la supervisora en su decisión?",
+      "sentAt": "2026-11-18T14:05:13.000Z",
+      "replyToId": null,
+      "externalServiceResultId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+    },
+    {
+      "id": 107,
+      "itemId": 7302,
+      "groupId": 880,
+      "author": { "kind": "teacher", "name": "Ana Rojas" },
+      "content": "Les quedan cinco minutos.",
+      "sentAt": "2026-11-18T14:06:00.000Z",
+      "replyToId": null,
+      "externalServiceResultId": null
+    }
+  ],
+  "aiServices": {
+    "results": [
+      {
+        "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+        "serviceId": "polyadic",
+        "hookName": "callback-received",
+        "status": "completed",
+        "jobId": "f0e1d2c3-b4a5-4968-8776-655443322110",
+        "jobHookName": "phase-started",
+        "source": null,
+        "phaseId": 1502,
+        "questionId": 7302,
+        "groupId": 880,
+        "participantId": null,
+        "receivedAt": "2026-11-18T14:05:12.500Z",
+        "processedAt": "2026-11-18T14:05:13.000Z",
+        "adapterResult": {
+          "hook": "callback-received",
+          "status": "completed",
+          "payload": {
+            "room": "ethicapp-s412-p1502-g880",
+            "evaluationsReceived": 2,
+            "messagesPublished": 1,
+            "publishedMessages": [
+              {
+                "messageId": 106,
+                "agentName": "ConversationGuide",
+                "displayName": "Guía",
+                "evaluationIndex": 1
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "mediationDecisions": [
+      {
+        "serviceId": "polyadic",
+        "decisionId": "0b9e8a52-7a1f-4f7e-9d43-5c1e2f3a4b01",
+        "phaseId": 1502,
+        "questionId": 7302,
+        "groupId": 880,
+        "jobId": "f0e1d2c3-b4a5-4968-8776-655443322110",
+        "resultId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+        "decidedAt": "2026-11-18T14:05:12.000Z",
+        "receivedAt": "2026-11-18T14:05:12.600Z",
+        "record": {
+          "schemaVersion": "mediation-decision/v1",
+          "agent": "Validator",
+          "pipelineType": "contentCoverage",
+          "decisionId": "0b9e8a52-7a1f-4f7e-9d43-5c1e2f3a4b01",
+          "decidedAt": "2026-11-18T11:05:12-03:00",
+          "trigger": {
+            "kind": "adaptive_window",
+            "reason": "quiet_timeout"
+          },
+          "window": {
+            "messages": [
+              {
+                "messageId": 101,
+                "correlationId": "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0101"
+              },
+              {
+                "messageId": 102,
+                "correlationId": "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0102"
+              }
+            ]
+          },
+          "decision": "intervene",
+          "category": "CONSTRUCTIVE",
+          "topic": {
+            "id": "T2",
+            "name": "Presión jerárquica y evaluación"
+          },
+          "reason": "Los participantes aún no consideran el peso de la evaluación de la supervisora.",
+          "intervention": {
+            "status": "intervened",
+            "agent": "ConversationGuide",
+            "messageId": 106,
+            "suppressedBy": null
+          }
+        },
+        "windowChatMessageIds": [101, 102],
+        "interventionChatMessageId": 106,
+        "coverageEvidenceChatMessageIds": null
+      }
+    ]
+  },
+  "finalization": {
+    "finishedAt": "2026-11-18T14:20:00.000Z",
+    "pending": null
+  }
+}

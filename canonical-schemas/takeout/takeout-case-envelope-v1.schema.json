@@ -1,0 +1,328 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.ethicapp.local/takeout/takeout-case-envelope-v1.schema.json",
+  "title": "EthicApp Takeout Case Envelope",
+  "description": "Metadata of one case the teacher owns, in an ethicapp-takeout/v1 package: its stable UUID, language, license, attribution, rights, authors, tags, materials and lineage, and the package paths of its files. The case's content is its PDF and its rendered representation, which the envelope points to. Visibility is not exported. See canonical-schemas/takeout/README.md.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "kind",
+    "caseUuid",
+    "title",
+    "languageCode",
+    "licenseCode",
+    "attribution",
+    "rights",
+    "authors",
+    "tags",
+    "videos",
+    "documents",
+    "archived",
+    "createdAt",
+    "updatedAt",
+    "lineage",
+    "files"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "takeout-case-envelope/v1"
+    },
+    "kind": {
+      "type": "string",
+      "const": "ethicapp_takeout_case_envelope"
+    },
+    "caseUuid": {
+      "$ref": "#/$defs/uuid",
+      "description": "ethical_cases.case_uuid: the case's stable identity across installations."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "languageCode": {
+      "$ref": "#/$defs/nullableLanguageCode",
+      "description": "ethical_cases.language_code, a code of the languages table such as es_CL or en_US."
+    },
+    "licenseCode": {
+      "$ref": "#/$defs/nullableLicenseCode",
+      "description": "ethical_cases.license_code, a code of the licenses table."
+    },
+    "attribution": {
+      "type": ["string", "null"],
+      "description": "ethical_cases.attribution_text, as stored."
+    },
+    "rights": {
+      "$ref": "#/$defs/rights"
+    },
+    "authors": {
+      "type": "array",
+      "description": "The case's authors (ethical_cases_authors with ethical_case_author), in author_order. Names only: author emails are not exported (see the README).",
+      "items": {
+        "$ref": "#/$defs/author"
+      }
+    },
+    "tags": {
+      "type": "array",
+      "description": "The case's tags (ethical_cases_tags), by code, with the taxonomy version.",
+      "items": {
+        "$ref": "#/$defs/tag"
+      }
+    },
+    "videos": {
+      "type": "array",
+      "description": "The case's YouTube videos (ethical_case_videos), in position order.",
+      "items": {
+        "$ref": "#/$defs/video"
+      }
+    },
+    "documents": {
+      "type": "array",
+      "description": "The case's linked Google documents (ethical_case_documents), in position order. Links only; the package holds no copy of them.",
+      "items": {
+        "$ref": "#/$defs/linkedDocument"
+      }
+    },
+    "archived": {
+      "type": "boolean"
+    },
+    "createdAt": {
+      "$ref": "#/$defs/nullableDateTime"
+    },
+    "updatedAt": {
+      "$ref": "#/$defs/nullableDateTime"
+    },
+    "lineage": {
+      "$ref": "#/$defs/lineage"
+    },
+    "files": {
+      "$ref": "#/$defs/files"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "nullableUuid": {
+      "anyOf": [
+        { "$ref": "#/$defs/uuid" },
+        { "type": "null" }
+      ]
+    },
+    "nullableDateTime": {
+      "anyOf": [
+        { "type": "string", "format": "date-time" },
+        { "type": "null" }
+      ]
+    },
+    "nullableLanguageCode": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z]{2,3}(_[A-Z]{2})?$"
+    },
+    "nullableLicenseCode": {
+      "type": ["string", "null"],
+      "description": "A license code of the source installation, such as CC-BY-4.0, CC-BY-SA-4.0, CC-BY-NC-SA-4.0, ALL_RIGHTS_RESERVED, COMMERCIAL_LICENSE, USED_WITH_PERMISSION or CUSTOM. Not an enum, so that a code added later on the source installation does not invalidate the envelope.",
+      "pattern": "^[A-Za-z0-9._-]{1,30}$"
+    },
+    "rights": {
+      "type": "object",
+      "description": "The rights columns of ethical_cases (V6).",
+      "required": ["status", "licenseNotes", "permissionStatement", "commercialSource"],
+      "properties": {
+        "status": {
+          "type": ["string", "null"],
+          "enum": [
+            "own_work",
+            "open_license",
+            "used_with_permission",
+            "commercial_license",
+            "public_domain",
+            "unknown",
+            null
+          ],
+          "description": "ethical_cases.rights_status."
+        },
+        "licenseNotes": {
+          "type": ["string", "null"]
+        },
+        "permissionStatement": {
+          "type": ["string", "null"]
+        },
+        "commercialSource": {
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "author": {
+      "type": "object",
+      "required": ["firstname", "lastname", "primary", "isTeacher"],
+      "properties": {
+        "firstname": {
+          "type": "string"
+        },
+        "lastname": {
+          "type": "string"
+        },
+        "primary": {
+          "type": "boolean",
+          "description": "ethical_cases_authors.is_primary."
+        },
+        "isTeacher": {
+          "type": "boolean",
+          "description": "True when the author entry is linked to the account of the teacher who made the package (ethical_cases_authors.user_id), so an import can link it to the importing teacher."
+        }
+      },
+      "additionalProperties": false
+    },
+    "tag": {
+      "type": "object",
+      "required": ["taxonomyCode", "taxonomyVersion", "categoryCode", "tagCode"],
+      "properties": {
+        "taxonomyCode": {
+          "type": "string",
+          "minLength": 1,
+          "description": "tag_taxonomies.code."
+        },
+        "taxonomyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "description": "tag_taxonomies.version when the package was made."
+        },
+        "categoryCode": {
+          "type": "string",
+          "minLength": 1,
+          "description": "tag_categories.code."
+        },
+        "tagCode": {
+          "type": "string",
+          "minLength": 1,
+          "description": "tags.code."
+        }
+      },
+      "additionalProperties": false
+    },
+    "video": {
+      "type": "object",
+      "required": ["youtubeVideoId"],
+      "properties": {
+        "youtubeVideoId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{11}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "linkedDocument": {
+      "type": "object",
+      "description": "The parts EthicApp rebuilds a document's URL from, as ethical_case_documents stores them (V20).",
+      "required": ["kind", "product", "externalId", "resourceKey"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["drive_file", "published"]
+        },
+        "product": {
+          "type": "string",
+          "enum": ["document", "spreadsheets", "presentation", "file"]
+        },
+        "externalId": {
+          "type": "string"
+        },
+        "resourceKey": {
+          "type": ["string", "null"],
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "kind": { "const": "drive_file" } }
+          },
+          "then": {
+            "properties": {
+              "externalId": { "pattern": "^[A-Za-z0-9_-]{20,128}$" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "kind": { "const": "published" } }
+          },
+          "then": {
+            "properties": {
+              "externalId": { "pattern": "^2PACX-[A-Za-z0-9_-]{20,200}$" },
+              "product": { "enum": ["document", "spreadsheets", "presentation"] },
+              "resourceKey": { "type": "null" }
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "lineage": {
+      "type": "object",
+      "description": "Where the case was copied from, for information only. The UUIDs name cases of the source installation and may not exist on the target; the text snapshots were recorded when the copy was made.",
+      "required": [
+        "originalCaseUuid",
+        "importedFromCaseUuid",
+        "sourceTitle",
+        "sourceAuthor",
+        "sourceLicenseCode"
+      ],
+      "properties": {
+        "originalCaseUuid": {
+          "$ref": "#/$defs/nullableUuid",
+          "description": "case_uuid of ethical_cases.original_case_id."
+        },
+        "importedFromCaseUuid": {
+          "$ref": "#/$defs/nullableUuid",
+          "description": "case_uuid of ethical_cases.imported_from_case_id."
+        },
+        "sourceTitle": {
+          "type": ["string", "null"],
+          "description": "ethical_cases.source_case_title."
+        },
+        "sourceAuthor": {
+          "type": ["string", "null"],
+          "description": "ethical_cases.source_case_author."
+        },
+        "sourceLicenseCode": {
+          "$ref": "#/$defs/nullableLicenseCode",
+          "description": "ethical_cases.source_case_license_code."
+        }
+      },
+      "additionalProperties": false
+    },
+    "files": {
+      "type": "object",
+      "description": "Package paths, from the package root, of the case's files. Each one is also an entry of the manifest.",
+      "required": ["pdf", "representation", "renderedPages"],
+      "properties": {
+        "pdf": {
+          "type": ["string", "null"],
+          "pattern": "^cases/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/source/case\\.pdf$",
+          "description": "The case's PDF, or null when its file could not be read on the source installation."
+        },
+        "representation": {
+          "type": ["string", "null"],
+          "pattern": "^cases/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/representation\\.json$",
+          "description": "The case's rendered representation (case-document-representation/v1), or null when the PDF has not been rendered."
+        },
+        "renderedPages": {
+          "type": "array",
+          "description": "The rendered page images, in page order. Empty when the PDF has not been rendered.",
+          "items": {
+            "type": "string",
+            "pattern": "^cases/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/rendered/page-[1-9][0-9]*\\.png$"
+          },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

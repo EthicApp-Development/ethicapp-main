@@ -1,0 +1,164 @@
+{
+  "schemaVersion": "ethicapp-activity-export/v1",
+  "kind": "ethicapp_activity_export",
+  "exportedAt": "2026-12-20T10:15:03.000Z",
+  "session": {
+    "id": 398,
+    "name": "Stakeholders, morning group",
+    "description": null,
+    "status": "in_progress",
+    "createdAt": "2026-10-02T12:00:00.000Z",
+    "timeMode": "none",
+    "aiServicesEnabled": false,
+    "archived": false,
+    "currentPhaseId": 1402
+  },
+  "design": {
+    "designUuid": "c4a1e7b2-6f3d-4a8e-9b0c-2d1e3f4a5b6c",
+    "designType": "ranking",
+    "title": "Ranking of stakeholders"
+  },
+  "participants": [
+    {
+      "id": 9101,
+      "name": "Jordan Lee",
+      "gender": "M",
+      "pseudonymNumber": null,
+      "anonymized": false
+    },
+    {
+      "id": 9102,
+      "name": "Sam Ortiz",
+      "gender": null,
+      "pseudonymNumber": null,
+      "anonymized": false
+    }
+  ],
+  "phases": [
+    {
+      "id": 1401,
+      "number": 1,
+      "mode": "individual",
+      "anonymous": false,
+      "chat": false,
+      "previousAnswers": "[]",
+      "instructions": "Rank the stakeholders by their responsibility.",
+      "grouping": null,
+      "clock": {
+        "startedAt": null,
+        "startTrigger": null,
+        "durationSeconds": null,
+        "endsAt": null
+      },
+      "items": [
+        {
+          "id": 3301,
+          "name": "The pharmacist",
+          "orderJustified": true,
+          "justified": true,
+          "minimumJustificationWords": 0
+        },
+        {
+          "id": 3302,
+          "name": "The patient",
+          "orderJustified": false,
+          "justified": false,
+          "minimumJustificationWords": 0
+        }
+      ],
+      "groups": []
+    },
+    {
+      "id": 1402,
+      "number": 2,
+      "mode": "team",
+      "anonymous": false,
+      "chat": true,
+      "previousAnswers": "[0]",
+      "instructions": null,
+      "grouping": "2:random",
+      "clock": {
+        "startedAt": "2026-10-02T12:20:00.000Z",
+        "startTrigger": "teacher",
+        "durationSeconds": null,
+        "endsAt": null
+      },
+      "items": [
+        {
+          "id": 3303,
+          "name": "The pharmacist",
+          "orderJustified": true,
+          "justified": true,
+          "minimumJustificationWords": 0
+        },
+        {
+          "id": 3304,
+          "name": "The patient",
+          "orderJustified": false,
+          "justified": false,
+          "minimumJustificationWords": 0
+        }
+      ],
+      "groups": [
+        {
+          "id": 870,
+          "leaderId": 9101,
+          "members": [
+            { "participantId": 9101, "anonymousLetter": "A" },
+            { "participantId": 9102, "anonymousLetter": "B" }
+          ]
+        }
+      ]
+    }
+  ],
+  "responses": [
+    {
+      "id": 21001,
+      "phaseId": 1401,
+      "itemId": 3301,
+      "participantId": 9101,
+      "rank": 1,
+      "justification": "They dispensed the drug.",
+      "submittedAt": "2026-10-02T12:10:00.000Z"
+    },
+    {
+      "id": 21002,
+      "phaseId": 1401,
+      "itemId": 3302,
+      "participantId": 9101,
+      "rank": 2,
+      "justification": "",
+      "submittedAt": "2026-10-02T12:10:00.000Z"
+    }
+  ],
+  "chatMessages": [
+    {
+      "id": 6001,
+      "phaseId": 1402,
+      "groupId": 870,
+      "author": { "kind": "participant", "participantId": 9102 },
+      "content": "I would put the patient first.",
+      "sentAt": "2026-10-02T12:21:00.000Z",
+      "replyToId": null,
+      "externalServiceResultId": null
+    },
+    {
+      "id": 6002,
+      "phaseId": 1402,
+      "groupId": 870,
+      "author": { "kind": "participant", "participantId": 9101 },
+      "content": "Why?",
+      "sentAt": "2026-10-02T12:21:20.000Z",
+      "replyToId": 6001,
+      "externalServiceResultId": null
+    }
+  ],
+  "aiServices": {
+    "results": [],
+    "mediationDecisions": []
+  },
+  "finalization": {
+    "finishedAt": null,
+    "pending": null
+  }
+}
