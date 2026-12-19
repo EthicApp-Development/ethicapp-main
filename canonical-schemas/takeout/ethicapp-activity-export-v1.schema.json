@@ -1,0 +1,776 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.ethicapp.local/takeout/ethicapp-activity-export-v1.schema.json",
+  "title": "EthicApp Activity Export",
+  "description": "One activity of the current data model (an activity row on a sessions row), for the teacher's records and for research. It is exported and never imported. Fields named id or ending in Id hold local database ids of the source installation: they relate the parts of this document to each other and mean nothing elsewhere. UUIDs (designUuid, AI service job, result and decision ids) are stable. See canonical-schemas/takeout/README.md.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "kind",
+    "exportedAt",
+    "session",
+    "design",
+    "participants",
+    "phases",
+    "responses",
+    "chatMessages",
+    "aiServices",
+    "finalization"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "ethicapp-activity-export/v1"
+    },
+    "kind": {
+      "type": "string",
+      "const": "ethicapp_activity_export"
+    },
+    "exportedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "session": {
+      "$ref": "#/$defs/session"
+    },
+    "design": {
+      "$ref": "#/$defs/designUsed"
+    },
+    "participants": {
+      "type": "array",
+      "description": "The students who joined the activity (sesusers), and any other account that wrote a response or a chat message in it, except the teacher. No email and no device.",
+      "items": {
+        "$ref": "#/$defs/participant"
+      }
+    },
+    "phases": {
+      "type": "array",
+      "description": "The phases started so far (stages), in number order. A phase never started has no row and is absent.",
+      "items": {
+        "$ref": "#/$defs/phase"
+      }
+    },
+    "responses": {
+      "type": "array",
+      "description": "Every stored response: differential_selection rows for a semantic differential activity, actor_selection rows for a ranking activity.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "chatMessages": {
+      "type": "array",
+      "description": "Every chat message: differential_chat rows for a semantic differential activity, chat rows for a ranking activity, in the order they were written.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "aiServices": {
+      "$ref": "#/$defs/aiServices"
+    },
+    "finalization": {
+      "$ref": "#/$defs/finalization"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "design": {
+            "properties": { "designType": { "const": "semantic_differential" } }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "phases": {
+            "items": {
+              "properties": {
+                "items": { "items": { "$ref": "#/$defs/semanticDifferentialItem" } }
+              }
+            }
+          },
+          "responses": { "items": { "$ref": "#/$defs/semanticDifferentialResponse" } },
+          "chatMessages": { "items": { "$ref": "#/$defs/semanticDifferentialChatMessage" } }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "design": {
+            "properties": { "designType": { "const": "ranking" } }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "phases": {
+            "items": {
+              "properties": {
+                "items": { "items": { "$ref": "#/$defs/rankingItem" } }
+              }
+            }
+          },
+          "responses": { "items": { "$ref": "#/$defs/rankingResponse" } },
+          "chatMessages": { "items": { "$ref": "#/$defs/rankingChatMessage" } }
+        }
+      }
+    }
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "localId": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "A database id of the source installation, local to it."
+    },
+    "nullableLocalId": {
+      "anyOf": [
+        { "$ref": "#/$defs/localId" },
+        { "type": "null" }
+      ]
+    },
+    "uuid": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "nullableUuid": {
+      "anyOf": [
+        { "$ref": "#/$defs/uuid" },
+        { "type": "null" }
+      ]
+    },
+    "dateTime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "nullableDateTime": {
+      "anyOf": [
+        { "$ref": "#/$defs/dateTime" },
+        { "type": "null" }
+      ]
+    },
+    "nullableText": {
+      "type": ["string", "null"]
+    },
+    "anyJson": {
+      "description": "A stored JSON value, as stored."
+    },
+    "session": {
+      "type": "object",
+      "description": "The sessions row.",
+      "required": [
+        "id",
+        "name",
+        "description",
+        "status",
+        "createdAt",
+        "timeMode",
+        "aiServicesEnabled",
+        "archived",
+        "currentPhaseId"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/localId" },
+        "name": {
+          "type": "string",
+          "description": "sessions.name."
+        },
+        "description": {
+          "$ref": "#/$defs/nullableText",
+          "description": "sessions.descr."
+        },
+        "status": {
+          "type": ["string", "null"],
+          "enum": ["initiated", "in_progress", "finished", null],
+          "description": "sessions.status by name (1, 2, 3 in ethicapp/common/modules/session-status.js). Null for a status without a name."
+        },
+        "createdAt": {
+          "$ref": "#/$defs/nullableDateTime",
+          "description": "sessions.time, set when the teacher creates the activity."
+        },
+        "timeMode": {
+          "type": "string",
+          "enum": ["none", "soft", "hard"],
+          "description": "sessions.time_mode (V45)."
+        },
+        "aiServicesEnabled": {
+          "type": "boolean",
+          "description": "sessions.ai_services_enabled (V36)."
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "currentPhaseId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "sessions.current_stage: the phase in progress, null before the first phase and once the activity is finished."
+        }
+      },
+      "additionalProperties": false
+    },
+    "designUsed": {
+      "type": "object",
+      "description": "The design the activity was launched from (activity.design). The activity keeps no copy of it: the design may have been edited after the launch.",
+      "required": ["designUuid", "designType", "title"],
+      "properties": {
+        "designUuid": {
+          "$ref": "#/$defs/nullableUuid",
+          "description": "designs.design_uuid; null when the activity has no design row. The design is in the same package when the teacher owns it."
+        },
+        "designType": {
+          "type": "string",
+          "enum": ["semantic_differential", "ranking"],
+          "description": "Selects the shape of items, responses and chat messages."
+        },
+        "title": {
+          "$ref": "#/$defs/nullableText",
+          "description": "The design document's metainfo.title when the package was made."
+        }
+      },
+      "additionalProperties": false
+    },
+    "participant": {
+      "type": "object",
+      "required": ["id", "name", "gender", "pseudonymNumber", "anonymized"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/localId",
+          "description": "users.id."
+        },
+        "name": {
+          "type": "string",
+          "description": "users.name, or the placeholder the account's anonymization left."
+        },
+        "gender": {
+          "type": ["string", "null"],
+          "maxLength": 1,
+          "description": "users.sex, as stored."
+        },
+        "pseudonymNumber": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "description": "activity_participant_pseudonyms.number (V34), null when none was assigned."
+        },
+        "anonymized": {
+          "type": "boolean",
+          "description": "True when the account was anonymized (users.anonymized_at is set)."
+        }
+      },
+      "additionalProperties": false
+    },
+    "phase": {
+      "type": "object",
+      "description": "A stages row, with its items and groups.",
+      "required": [
+        "id",
+        "number",
+        "mode",
+        "anonymous",
+        "chat",
+        "previousAnswers",
+        "instructions",
+        "grouping",
+        "clock",
+        "items",
+        "groups"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/localId" },
+        "number": {
+          "type": "integer",
+          "description": "stages.number."
+        },
+        "mode": {
+          "type": "string",
+          "description": "stages.type: the design phase's mode, individual or team."
+        },
+        "anonymous": {
+          "type": ["boolean", "null"],
+          "description": "stages.anon."
+        },
+        "chat": {
+          "type": ["boolean", "null"],
+          "description": "stages.chat."
+        },
+        "previousAnswers": {
+          "$ref": "#/$defs/nullableText",
+          "description": "stages.prev_ans as stored: a JSON array of the earlier phases whose answers this phase shows."
+        },
+        "instructions": {
+          "$ref": "#/$defs/nullableText",
+          "description": "stages.question: the phase's instructions, copied from the design when the phase started."
+        },
+        "grouping": {
+          "$ref": "#/$defs/nullableText",
+          "description": "stages.grouping as stored: <group size>:<algorithm> for a team phase, null otherwise."
+        },
+        "clock": {
+          "$ref": "#/$defs/phaseClock"
+        },
+        "items": {
+          "type": "array",
+          "description": "differential rows (semantic differential) or actors rows (ranking) of the phase.",
+          "items": { "type": "object" }
+        },
+        "groups": {
+          "type": "array",
+          "description": "teams rows of the phase, with their members (teamusers).",
+          "items": { "$ref": "#/$defs/group" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "phaseClock": {
+      "type": "object",
+      "description": "The phase clock columns of stages (V45). All null for phases started before V45.",
+      "required": ["startedAt", "startTrigger", "durationSeconds", "endsAt"],
+      "properties": {
+        "startedAt": { "$ref": "#/$defs/nullableDateTime" },
+        "startTrigger": {
+          "type": ["string", "null"],
+          "enum": ["teacher", "deadline", null]
+        },
+        "durationSeconds": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "endsAt": {
+          "$ref": "#/$defs/nullableDateTime",
+          "description": "The deadline, after every +1 min extension."
+        }
+      },
+      "additionalProperties": false
+    },
+    "group": {
+      "type": "object",
+      "required": ["id", "leaderId", "members"],
+      "properties": {
+        "id": { "$ref": "#/$defs/localId" },
+        "leaderId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "teams.leader, a participant id."
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["participantId", "anonymousLetter"],
+            "properties": {
+              "participantId": { "$ref": "#/$defs/localId" },
+              "anonymousLetter": {
+                "type": ["string", "null"],
+                "maxLength": 1,
+                "description": "teamusers.anon_mask: the member's letter within the group (A, B, C...)."
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "semanticDifferentialItem": {
+      "type": "object",
+      "description": "A differential row: one question of the phase.",
+      "required": [
+        "id",
+        "number",
+        "text",
+        "textContentType",
+        "leftPole",
+        "rightPole",
+        "scaleSize",
+        "justificationRequired",
+        "minimumJustificationWords"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/localId" },
+        "number": {
+          "type": "integer",
+          "description": "differential.orden, the question's position in the phase."
+        },
+        "text": {
+          "$ref": "#/$defs/nullableText",
+          "description": "differential.title."
+        },
+        "textContentType": {
+          "type": ["string", "null"],
+          "enum": ["text/plain", "text/markdown", null],
+          "description": "differential.title_content_type (V18); null reads as text/plain."
+        },
+        "leftPole": { "type": "string" },
+        "rightPole": { "type": "string" },
+        "scaleSize": {
+          "type": ["integer", "null"],
+          "description": "differential.num, the number of values of the scale."
+        },
+        "justificationRequired": {
+          "type": ["boolean", "null"],
+          "description": "differential.justify."
+        },
+        "minimumJustificationWords": {
+          "type": ["integer", "null"],
+          "description": "differential.word_count."
+        }
+      },
+      "additionalProperties": false
+    },
+    "rankingItem": {
+      "type": "object",
+      "description": "An actors row: one element of the phase's ranking.",
+      "required": ["id", "name", "orderJustified", "justified", "minimumJustificationWords"],
+      "properties": {
+        "id": { "$ref": "#/$defs/localId" },
+        "name": { "type": "string" },
+        "orderJustified": {
+          "type": "boolean",
+          "description": "actors.jorder: the design role's type is order."
+        },
+        "justified": {
+          "type": ["boolean", "null"],
+          "description": "actors.justified: the design role has a type."
+        },
+        "minimumJustificationWords": {
+          "type": ["integer", "null"],
+          "description": "actors.word_count."
+        }
+      },
+      "additionalProperties": false
+    },
+    "semanticDifferentialResponse": {
+      "type": "object",
+      "description": "A differential_selection row.",
+      "required": ["id", "itemId", "participantId", "value", "justification", "iteration", "submittedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/localId" },
+        "itemId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "differential_selection.did."
+        },
+        "participantId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "differential_selection.uid."
+        },
+        "value": {
+          "type": "integer",
+          "description": "differential_selection.sel, the selected point of the scale."
+        },
+        "justification": {
+          "$ref": "#/$defs/nullableText",
+          "description": "differential_selection.comment."
+        },
+        "iteration": {
+          "type": ["integer", "null"],
+          "description": "differential_selection.iteration. Current responses use 0 and are overwritten on resubmission; other values come from earlier versions of EthicApp."
+        },
+        "submittedAt": {
+          "$ref": "#/$defs/nullableDateTime",
+          "description": "differential_selection.stime, of the latest submission."
+        }
+      },
+      "additionalProperties": false
+    },
+    "rankingResponse": {
+      "type": "object",
+      "description": "An actor_selection row. Ranking responses have no iteration: a resubmission overwrites the row.",
+      "required": ["id", "phaseId", "itemId", "participantId", "rank", "justification", "submittedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/localId" },
+        "phaseId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "actor_selection.stageid."
+        },
+        "itemId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "actor_selection.actorid."
+        },
+        "participantId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "actor_selection.uid."
+        },
+        "rank": {
+          "type": ["integer", "null"],
+          "description": "actor_selection.orden, the position the participant gave the item."
+        },
+        "justification": {
+          "$ref": "#/$defs/nullableText",
+          "description": "actor_selection.description."
+        },
+        "submittedAt": {
+          "$ref": "#/$defs/nullableDateTime",
+          "description": "actor_selection.stime, of the latest submission."
+        }
+      },
+      "additionalProperties": false
+    },
+    "chatAuthor": {
+      "description": "Who wrote a chat message.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "participantId"],
+          "properties": {
+            "kind": { "const": "participant" },
+            "participantId": { "$ref": "#/$defs/localId" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "The activity's teacher (sessions.creator).",
+          "required": ["kind", "name"],
+          "properties": {
+            "kind": { "const": "teacher" },
+            "name": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "An AI service's agent (external_agent_id set, uid null). The name is the one the reports show (#1026): the per-room name of the callback that published the message, else the agent row's name.",
+          "required": ["kind", "serviceId", "name"],
+          "properties": {
+            "kind": { "const": "external_agent" },
+            "serviceId": {
+              "type": "string",
+              "description": "external_service_agents.service_id, the service manifest id."
+            },
+            "name": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "A message whose author cannot be told.",
+          "required": ["kind"],
+          "properties": {
+            "kind": { "const": "unknown" }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "chatMessageBase": {
+      "type": "object",
+      "required": ["id", "groupId", "author", "content", "sentAt", "replyToId", "externalServiceResultId"],
+      "properties": {
+        "id": { "$ref": "#/$defs/localId" },
+        "groupId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "The group (teams) whose chat the message belongs to."
+        },
+        "author": { "$ref": "#/$defs/chatAuthor" },
+        "content": { "$ref": "#/$defs/nullableText" },
+        "sentAt": { "$ref": "#/$defs/nullableDateTime" },
+        "replyToId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "parent_id: the message this one replies to."
+        },
+        "externalServiceResultId": {
+          "$ref": "#/$defs/nullableUuid",
+          "description": "external_service_result_id (V39): the AI service callback that published the message."
+        }
+      }
+    },
+    "semanticDifferentialChatMessage": {
+      "description": "A differential_chat row. Its chat is per question.",
+      "allOf": [
+        { "$ref": "#/$defs/chatMessageBase" },
+        {
+          "type": "object",
+          "required": ["itemId"],
+          "properties": {
+            "itemId": {
+              "$ref": "#/$defs/nullableLocalId",
+              "description": "differential_chat.did."
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "rankingChatMessage": {
+      "description": "A chat row. Its chat is per phase.",
+      "allOf": [
+        { "$ref": "#/$defs/chatMessageBase" },
+        {
+          "type": "object",
+          "required": ["phaseId"],
+          "properties": {
+            "phaseId": {
+              "$ref": "#/$defs/nullableLocalId",
+              "description": "chat.stageid."
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "aiServices": {
+      "type": "object",
+      "description": "What AI services stored for the activity. Only stored data: no raw_payload, which may hold unsanitized text, and no live call to a service (#1296, review decision 6).",
+      "required": ["results", "mediationDecisions"],
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/aiServiceResult" }
+        },
+        "mediationDecisions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/mediationDecision" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "aiServiceResult": {
+      "type": "object",
+      "description": "An external_service_results row of the session, with the job it correlated with. Pending results, which no handler processed, are left out.",
+      "required": [
+        "id",
+        "serviceId",
+        "hookName",
+        "status",
+        "jobId",
+        "jobHookName",
+        "source",
+        "phaseId",
+        "questionId",
+        "groupId",
+        "participantId",
+        "receivedAt",
+        "processedAt",
+        "adapterResult"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "serviceId": {
+          "type": "string",
+          "description": "The service manifest id."
+        },
+        "hookName": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["callback-received", "completed", "failed", "unknown-correlation"]
+        },
+        "jobId": { "$ref": "#/$defs/nullableUuid" },
+        "jobHookName": {
+          "$ref": "#/$defs/nullableText",
+          "description": "external_service_jobs.hook_name of the job."
+        },
+        "source": {
+          "description": "The response or chat message the job processed (V38), or null.",
+          "anyOf": [
+            {
+              "type": "object",
+              "required": ["kind", "id"],
+              "properties": {
+                "kind": { "enum": ["response", "chat_message"] },
+                "id": { "$ref": "#/$defs/localId" }
+              },
+              "additionalProperties": false
+            },
+            { "type": "null" }
+          ]
+        },
+        "phaseId": { "$ref": "#/$defs/nullableLocalId" },
+        "questionId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "An item id (differential.id)."
+        },
+        "groupId": { "$ref": "#/$defs/nullableLocalId" },
+        "participantId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "external_service_results.user_id."
+        },
+        "receivedAt": { "$ref": "#/$defs/dateTime" },
+        "processedAt": { "$ref": "#/$defs/nullableDateTime" },
+        "adapterResult": {
+          "$ref": "#/$defs/anyJson",
+          "description": "external_service_results.adapter_result as stored: the outcome the service's adapter recorded after handling the callback, after any redaction an erasure made. Null when none was stored."
+        }
+      },
+      "additionalProperties": false
+    },
+    "mediationDecision": {
+      "type": "object",
+      "description": "An external_service_mediation_decisions row (V46, V47).",
+      "required": [
+        "serviceId",
+        "decisionId",
+        "phaseId",
+        "questionId",
+        "groupId",
+        "jobId",
+        "resultId",
+        "decidedAt",
+        "receivedAt",
+        "record",
+        "windowChatMessageIds",
+        "interventionChatMessageId",
+        "coverageEvidenceChatMessageIds"
+      ],
+      "properties": {
+        "serviceId": { "type": "string" },
+        "decisionId": { "$ref": "#/$defs/uuid" },
+        "phaseId": { "$ref": "#/$defs/localId" },
+        "questionId": { "$ref": "#/$defs/nullableLocalId" },
+        "groupId": { "$ref": "#/$defs/nullableLocalId" },
+        "jobId": { "$ref": "#/$defs/nullableUuid" },
+        "resultId": { "$ref": "#/$defs/nullableUuid" },
+        "decidedAt": { "$ref": "#/$defs/dateTime" },
+        "receivedAt": { "$ref": "#/$defs/dateTime" },
+        "record": {
+          "type": "object",
+          "description": "The mediation-decision/v1 record as stored (canonical-schemas/ai-additions/mediation-decision.v1.schema.json), after any redaction an erasure made."
+        },
+        "windowChatMessageIds": {
+          "type": "array",
+          "description": "Chat message ids of the decision's window, in the record's order; null where a reference was not resolved.",
+          "items": { "$ref": "#/$defs/nullableLocalId" }
+        },
+        "interventionChatMessageId": { "$ref": "#/$defs/nullableLocalId" },
+        "coverageEvidenceChatMessageIds": {
+          "description": "Chat message ids of the topic coverage evidence (V47), aligned with record.topicCoverage.topics; null when the record has no coverage.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/nullableLocalId" }
+              }
+            },
+            { "type": "null" }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "finalization": {
+      "type": "object",
+      "required": ["finishedAt", "pending"],
+      "properties": {
+        "finishedAt": {
+          "$ref": "#/$defs/nullableDateTime",
+          "description": "sessions.finished_at (V41). Null when the activity is not finished, or was finished before V41."
+        },
+        "pending": {
+          "description": "An activity_finalizations row (V30): a finish whose steps did not all complete. Null when there is none.",
+          "anyOf": [
+            {
+              "type": "object",
+              "required": ["endedPhaseId", "requestedAt"],
+              "properties": {
+                "endedPhaseId": { "$ref": "#/$defs/nullableLocalId" },
+                "requestedAt": { "$ref": "#/$defs/dateTime" }
+              },
+              "additionalProperties": false
+            },
+            { "type": "null" }
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

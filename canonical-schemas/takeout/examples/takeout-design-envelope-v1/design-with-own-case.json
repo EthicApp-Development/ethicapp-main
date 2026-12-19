@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "takeout-design-envelope/v1",
+  "kind": "ethicapp_takeout_design_envelope",
+  "designUuid": "8d0f6a2c-1b3e-4f5a-8c7d-9e0f1a2b3c4d",
+  "title": "Diferencial semántico: el caso del puente",
+  "case": {
+    "caseUuid": "3f2b8c1e-5a4d-4c6b-9e7f-1a2b3c4d5e6f",
+    "included": true,
+    "envelope": "cases/3f2b8c1e-5a4d-4c6b-9e7f-1a2b3c4d5e6f/envelope.json"
+  },
+  "languageCode": "es_CL",
+  "licenseCode": "CC-BY-SA-4.0",
+  "attribution": null,
+  "tags": [
+    {
+      "taxonomyCode": "ethicapp_default",
+      "taxonomyVersion": "1.0.0",
+      "categoryCode": "interaction",
+      "tagCode": "small_group_discussion"
+    }
+  ],
+  "archived": false,
+  "createdAt": "2026-03-11T16:20:00.000Z",
+  "lineage": {
+    "originalDesignUuid": null,
+    "importedFromDesignUuid": null,
+    "sourceTitle": null,
+    "sourceAuthor": null,
+    "sourceLicenseCode": null
+  },
+  "document": "designs/8d0f6a2c-1b3e-4f5a-8c7d-9e0f1a2b3c4d/design.json"
+}
