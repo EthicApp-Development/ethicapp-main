@@ -115,6 +115,13 @@ export const RECORD_DOWNLOAD_SQL = `
     RETURNING id
 `;
 
+export const FIND_FILE_OWNERS_SQL = `
+    SELECT id, user_id, status, file_path, next_attempt_at > now() AS lease_live
+    FROM takeout_requests
+    WHERE id = ANY($1::uuid[])
+       OR (user_id = ANY($2::integer[]) AND status IN ('requested', 'processing'))
+`;
+
 const CREATE_ATTEMPTS = 3;
 
 // The leased queue's statuses: a claim moves a request from requested to
@@ -262,6 +269,31 @@ export class TakeoutRequestsStore extends LeasedRequestStore {
             [limit]
         );
         return rows.map(toRequest);
+    }
+
+    /**
+     * What the orphaned file sweep needs to know: the requests that files
+     * under takeouts/ are named after, and the requests in progress of the
+     * users whose folders it looks at. Each with its owner, status, stored
+     * file path, and whether its claim's lease is still running. Ids with
+     * no row are simply missing from the result.
+     * @param {string[]} requestIds - UUIDs in lower case.
+     * @param {number[]} [userIds]
+     * @returns {Promise<Array<{ id: string, userId: number, status: string,
+     *     filePath: string|null, leaseLive: boolean }>>}
+     */
+    async findFileOwners(requestIds, userIds = []) {
+        if (requestIds.length === 0 && userIds.length === 0) {
+            return [];
+        }
+        const rows = await this._db(FIND_FILE_OWNERS_SQL, [requestIds, userIds]);
+        return rows.map(row => ({
+            id:        row.id,
+            userId:    Number(row.user_id),
+            status:    row.status,
+            filePath:  row.file_path ?? null,
+            leaseLive: row.lease_live === true,
+        }));
     }
 
     // The expired request's file is deleted.

@@ -7,7 +7,8 @@
 // and every JSON entry and every path a document names is checked. The
 // download is then asked for by its owner, another teacher, a student and
 // without a session; expiry deletes the file. A request that forgetting an
-// account deletes or expires while its package is built leaves no file.
+// account deletes or expires while its package is built leaves no file, and
+// the sweep deletes a partial file whose request was deleted.
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. Each test uses accounts of its own; the rows it
@@ -24,6 +25,7 @@ import express from "express";
 import pg from "pg";
 
 import { createTakeoutRouter } from "../../../controllers/takeout.js";
+import { createOrphanSweep } from "../takeout-orphan-sweep.js";
 import { createTakeoutPackageBuilder } from "../takeout-package-builder.js";
 import { createTakeoutProcessor } from "../takeout-processor.js";
 import { TakeoutRequestsStore } from "../takeout-requests.store.js";
@@ -474,6 +476,34 @@ describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
             assert.equal(row?.file_path ?? null, null);
         });
     }
+
+    it("sweeps the partial file of a request deleted mid-build, and keeps one being built", async () => {
+        const forgotten = await createUser("P", "Crashed", "Build");
+        const building = await createUser("P", "Live", "Build");
+        const partialOf = async (teacher) => {
+            const { request } = await store.createOrGetInProgress(teacher.id, { sourceBaseUrl: BASE_URL });
+            const [claimed] = await store.claimDue({ limit: 1, leaseMs: 60 * 60 * 1000, userId: teacher.id });
+            assert.equal(claimed.id, request.id);
+            const filePath = path.join(root, "takeouts", String(teacher.id), `${request.id}.zip.partial`);
+            fs.mkdirSync(path.dirname(filePath), { recursive: true });
+            fs.writeFileSync(filePath, "partial package");
+            const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+            fs.utimesSync(filePath, old, old);
+            return { request, filePath };
+        };
+        // The process died mid-build; the account was then forgotten.
+        const crashed = await partialOf(forgotten);
+        await query("DELETE FROM takeout_requests WHERE id = $1", [crashed.request.id]);
+        const live = await partialOf(building);
+
+        const sweep = createOrphanSweep({ store, uploadsRoot: root, logger: silentLogger });
+        const { deleted } = await sweep();
+
+        assert.ok(deleted >= 1);
+        assert.equal(fs.existsSync(crashed.filePath), false);
+        assert.equal(fs.existsSync(path.dirname(crashed.filePath)), false);
+        assert.equal(fs.existsSync(live.filePath), true);
+    });
 
     it("refuses a source base URL that is not an http(s) origin", async () => {
         const teacher = await createUser("P", "Check", "Teacher");

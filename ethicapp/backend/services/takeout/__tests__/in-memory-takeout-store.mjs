@@ -153,6 +153,19 @@ export function createInMemoryTakeoutStore({ clock = createClock(), retentionMs 
             return rows.filter(row => row.status === "expired" && row.filePath !== null).slice(0, limit).map(view);
         },
 
+        async findFileOwners(requestIds, userIds = []) {
+            return rows
+                .filter(row => requestIds.includes(row.id)
+                    || (userIds.includes(row.userId) && IN_PROGRESS.includes(row.status)))
+                .map(row => ({
+                    id:        row.id,
+                    userId:    row.userId,
+                    status:    row.status,
+                    filePath:  row.filePath,
+                    leaseLive: row.nextAttemptAt.getTime() > clock.now(),
+                }));
+        },
+
         async clearFilePath(id) {
             const row = rows.find(candidate => candidate.id === id && candidate.status === "expired");
             if (row) {

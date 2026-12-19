@@ -3,12 +3,15 @@ import path from "path";
 
 import { uploadsPath } from "../../config/uploads.config.js";
 import { createLeasedRequestProcessor } from "../leased-queue/leased-request-processor.js";
+import { createOrphanSweep } from "./takeout-orphan-sweep.js";
 import { createTakeoutPackageBuilder } from "./takeout-package-builder.js";
 import { resolveTakeoutPackagePath, takeoutPackagePath } from "./takeout-paths.js";
 import { takeoutRequestsStore } from "./takeout-requests.store.js";
 import {
     BUILD_LEASE_MS,
     MAX_IN_PROGRESS_MS,
+    ORPHAN_MIN_AGE_MS,
+    ORPHAN_SWEEP_INTERVAL_MS,
     PACKAGES_PER_BATCH,
     PROCESSING_INTERVAL_MS,
 } from "./takeout-retention.js";
@@ -21,7 +24,9 @@ import {
  * Before each processing it applies the retention rules
  * (takeout-retention.js): ready packages past their download period become
  * expired, and the files of expired requests (past their period or replaced
- * by a newer request) are deleted.
+ * by a newer request) are deleted, and, at most once every
+ * ORPHAN_SWEEP_INTERVAL_MS, files under takeouts/ that no request owns any
+ * more are deleted (takeout-orphan-sweep.js).
  *
  * For each claimed request:
  * - a request in progress for longer than MAX_IN_PROGRESS_MS fails with
@@ -86,8 +91,14 @@ export function createTakeoutProcessor({
     intervalMs = PROCESSING_INTERVAL_MS,
     leaseMs = BUILD_LEASE_MS,
     timers,
+    orphanSweepIntervalMs = ORPHAN_SWEEP_INTERVAL_MS,
+    orphanMinAgeMs = ORPHAN_MIN_AGE_MS,
 } = {}) {
     const root = path.resolve(uploadsRoot);
+    const sweepOrphanedFiles = createOrphanSweep({
+        store, uploadsRoot: root, fileSystem, now, minAgeMs: orphanMinAgeMs, logger,
+    });
+    let lastSweepAt = null;
     const writePackage = buildPackage
         ?? createTakeoutPackageBuilder({ uploadsPath: root, now, logger });
 
@@ -185,6 +196,17 @@ export function createTakeoutProcessor({
                 "[takeout] Could not delete expired packages.",
                 error?.code || error?.message
             );
+        }
+        if (lastSweepAt === null || now() - lastSweepAt >= orphanSweepIntervalMs) {
+            lastSweepAt = now();
+            try {
+                await sweepOrphanedFiles();
+            } catch (error) {
+                logger.error(
+                    "[takeout] Could not sweep orphaned takeout files.",
+                    error?.code || error?.message
+                );
+            }
         }
     }
 
