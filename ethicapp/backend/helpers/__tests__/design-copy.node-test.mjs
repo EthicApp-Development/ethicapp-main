@@ -5,6 +5,8 @@ import { buildDesignCopyDocument } from "../design-copy.js";
 function sourceDesign() {
     return {
         id:         42,
+        // A document saved from the listed design carries its UUID (#1297).
+        uuid:       "0b7c1f0e-5d4a-4c55-9a43-2f3b8f6f1a01",
         type:       "semantic_differential",
         public:     true,
         visibility: "public",
@@ -42,6 +44,7 @@ test("buildDesignCopyDocument resets identity, sharing and title only", () => {
     });
 
     assert.equal(Object.hasOwn(copy, "id"), false);
+    assert.equal(Object.hasOwn(copy, "uuid"), false);
     assert.equal(copy.public, false);
     assert.equal(copy.visibility, "private");
     assert.equal(copy.locked, false);
