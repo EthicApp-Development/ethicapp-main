@@ -11,6 +11,9 @@ COPY canonical-schemas/rich-text /canonical-schemas/rich-text
 COPY canonical-schemas/ai-additions-connection /canonical-schemas/ai-additions-connection
 # Student result schema copies (#1131), read at runtime as well; see below.
 COPY canonical-schemas/ai-additions /canonical-schemas/ai-additions
+# Takeout package schemas (#1298), against which the takeout builders' tests
+# validate the documents they build (#1301).
+COPY canonical-schemas/takeout /canonical-schemas/takeout
 # The development mock's document builder (#1134), checked against those copies.
 COPY external-mock-service/student-result.js /external-mock-service/student-result.js
 RUN npm test && touch /tmp/backend-tests-passed
