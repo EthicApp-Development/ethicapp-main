@@ -8,6 +8,7 @@ import {
     createParticipantActivityCoalescer,
     createParticipantActivityForwarder,
 } from "../participant-activity-helper.js";
+import { createComposingSignalCounters } from "../composing-signal-counters.js";
 
 const WRITER = Object.freeze({ userId: 44, groupId: 9, questionId: 30 });
 
@@ -94,8 +95,14 @@ const SIGNAL = Object.freeze({
     receivedAt: 1762959845000,
 });
 
-function makeForwarder({ enabledServiceIds = ["polyadic-agent"], dispatchError = null, loadError = null } = {}) {
+function makeForwarder({
+    enabledServiceIds = ["polyadic-agent"],
+    dispatchError = null,
+    loadError = null,
+    outcomes = [],
+} = {}) {
     let clock = 0;
+    const counters = createComposingSignalCounters();
     const dispatches = [];
     const phaseReads = [];
     const errors = [];
@@ -113,12 +120,14 @@ function makeForwarder({ enabledServiceIds = ["polyadic-agent"], dispatchError =
             if (dispatchError) {
                 throw dispatchError;
             }
-            return [];
+            return outcomes;
         },
         logger: { error: (...args) => errors.push(args) },
+        counters,
     });
     return {
         forwarder,
+        counters,
         dispatches,
         phaseReads,
         errors,
@@ -202,5 +211,62 @@ describe("createParticipantActivityForwarder", () => {
         forwarder.forget(WRITER);
         await forwarder.forward(SIGNAL);
         assert.equal(dispatches.length, 2);
+    });
+
+    describe("counts", () => {
+        it("the registry's outcome per service, and nothing for the other counters", async () => {
+            const { forwarder, counters, advance } = makeForwarder({
+                enabledServiceIds: ["a", "b"],
+                outcomes:          [{ serviceId: "a", status: "delivered" }, { serviceId: "b", status: "failed" }],
+            });
+            await forwarder.forward(SIGNAL);
+            advance(12000);
+            await forwarder.forward(SIGNAL);
+
+            const { services, ...signals } = counters.snapshot();
+            assert.deepEqual(services, {
+                a: { delivered: 2, rejected: 0, sent: 0, not_running: 0, invalid: 0, failed: 0, skipped: 0 },
+                b: { delivered: 0, rejected: 2, sent: 0, not_running: 0, invalid: 0, failed: 0, skipped: 0 },
+            });
+            assert.ok(Object.values(signals).every(count => count === 0));
+        });
+
+        it("signals coalesced away", async () => {
+            const { forwarder, counters, advance } = makeForwarder({
+                outcomes: [{ serviceId: "polyadic-agent", status: "delivered" }],
+            });
+            await forwarder.forward(SIGNAL);
+            advance(5000);
+            await forwarder.forward(SIGNAL);
+            await forwarder.forward({ ...SIGNAL, kind: "stopped" });
+            await forwarder.forward({ ...SIGNAL, kind: "stopped" });
+
+            const snapshot = counters.snapshot();
+            assert.equal(snapshot.coalesced, 2);
+            assert.equal(snapshot.services["polyadic-agent"].delivered, 2);
+        });
+
+        it("a phase without services, and services no subscription or policy lets through", async () => {
+            const none = makeForwarder({ enabledServiceIds: [] });
+            await none.forwarder.forward(SIGNAL);
+            assert.equal(none.counters.snapshot().no_services, 1);
+            assert.equal(none.counters.snapshot().gated, 0);
+
+            const gated = makeForwarder({ outcomes: [] });
+            await gated.forwarder.forward(SIGNAL);
+            assert.equal(gated.counters.snapshot().gated, 1);
+            assert.equal(gated.counters.snapshot().no_services, 0);
+            assert.deepEqual(gated.counters.snapshot().services, {});
+        });
+
+        it("a failed read or dispatch", async () => {
+            const failure = new Error("connect ECONNREFUSED");
+            for (const options of [{ loadError: failure }, { dispatchError: failure }]) {
+                const { forwarder, counters } = makeForwarder(options);
+                await forwarder.forward(SIGNAL);
+                assert.equal(counters.snapshot().forward_failed, 1);
+                assert.equal(counters.snapshot().gated, 0);
+            }
+        });
     });
 });

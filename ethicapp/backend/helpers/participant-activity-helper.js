@@ -4,6 +4,7 @@ import {
     COMPOSING_SERVICE_INTERVAL_MS,
     COMPOSING_SERVICE_TTL_SECONDS,
 } from "./composing-signal.js";
+import { composingSignalCounters } from "./composing-signal-counters.js";
 import { getPhaseExternalServices } from "./designs-helper.js";
 import { describeError } from "./log-safety.js";
 
@@ -20,6 +21,7 @@ import { describeError } from "./log-safety.js";
 // `composing`: the services no longer count the participant as active, so
 // a later `stopped` is not forwarded and a later `composing` is a first one.
 // The state lives in this process only (see EXTERNAL.md, "Single instance").
+// What happens to each signal is counted (helpers/composing-signal-counters.js).
 
 function entryKey({ userId, groupId, questionId }) {
     return `${userId}:${groupId}:${questionId}`;
@@ -116,13 +118,28 @@ async function dispatchWithRegistry(hookName, context, options) {
  *     registry.dispatchEphemeralHook() by default, which applies the hook
  *     subscriptions and the AI service policy.
  * @param {{ error: Function }} [dependencies.logger=console]
+ * @param {{ count: Function, countService: Function }}
+ *     [dependencies.counters=composingSignalCounters]
  */
 export function createParticipantActivityForwarder({
     coalescer = createParticipantActivityCoalescer(),
     loadPhaseServices = getPhaseExternalServices,
     dispatchEphemeralHook = dispatchWithRegistry,
     logger = console,
+    counters = composingSignalCounters,
 } = {}) {
+    // The registry's outcome per service called; none when no enabled service
+    // is subscribed to the hook and allowed by the AI service policy.
+    function countOutcomes(outcomes) {
+        if (!Array.isArray(outcomes) || outcomes.length === 0) {
+            counters.count("gated");
+            return;
+        }
+        for (const { serviceId, status } of outcomes) {
+            counters.countService(serviceId, status === "delivered" ? "delivered" : "rejected");
+        }
+    }
+
     /**
      * Forwards one accepted signal, when the coalescing lets it through. The
      * decision is taken when called, before any await, so signals are
@@ -137,15 +154,17 @@ export function createParticipantActivityForwarder({
      */
     async function forward({ kind, sessionId, phaseId, questionId, groupId, userId, receivedAt }) {
         if (!coalescer.shouldForward({ userId, groupId, questionId, kind })) {
+            counters.count("coalesced");
             return;
         }
 
         try {
             const { enabledServiceIds = [] } = await loadPhaseServices(phaseId) ?? {};
             if (enabledServiceIds.length === 0) {
+                counters.count("no_services");
                 return;
             }
-            await dispatchEphemeralHook(PARTICIPANT_ACTIVITY_HOOK, {
+            const outcomes = await dispatchEphemeralHook(PARTICIPANT_ACTIVITY_HOOK, {
                 kind,
                 sessionId,
                 phaseId,
@@ -154,7 +173,9 @@ export function createParticipantActivityForwarder({
                 userId,
                 receivedAt,
             }, { enabledServiceIds });
+            countOutcomes(outcomes);
         } catch (error) {
+            counters.count("forward_failed");
             logger.error("[composing] Could not forward participant activity to AI services.", {
                 sessionId,
                 phaseId,

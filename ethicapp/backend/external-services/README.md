@@ -1224,6 +1224,54 @@ POST /polyadic-agent/api/rooms/{room}/sessions/active/activity
   code and status code, never its message or the body, and is swallowed.
 - Nothing else follows: no job, callback, published message or result.
 
+**Counts.** To tell whether the signal reaches the services, read the
+`ethicapp` web process's log (`docker compose logs ethicapp`, or the
+container's log in a deployment). Once a minute, when anything was counted in
+that minute, the process logs one line at debug level
+(`helpers/composing-signal-counters.js`, #1207):
+
+```text
+[composing] Last 60 s: received=12 rate_limited=0 invalid=0 refused=1 failed=0 notices=11 coalesced=8 no_services=0 gated=0 forward_failed=0 | polyadic-devils-advocate: delivered=3 rejected=0 sent=2 not_running=1 invalid=0 failed=0 skipped=0
+```
+
+Each line counts that minute only, from zero. No line means no signal
+reached the process in that minute.
+
+| Counter | Counts |
+| --- | --- |
+| `received` | `chatComposing` events on an open socket, participants' and teachers' |
+| `rate_limited` | Signals dropped by the socket's rate limit |
+| `invalid` | Payloads dropped by the payload check |
+| `refused` | Signals dropped by the access check, or because the writer has no label in the group |
+| `failed` | Signals whose handling threw; each one is also logged on its own line |
+| `notices` | `onChatComposing` notices sent to a group, those sent on a disconnect included |
+| `coalesced` | Participants' signals the coalescing kept from the services |
+| `no_services` | Signals that passed the coalescing in a phase with no enabled AI service, or launched with its AI services off |
+| `gated` | Signals whose phase enables services, but none of them is subscribed to the hook and allowed by the AI service policy and connection |
+| `forward_failed` | Forwards whose phase read or dispatch threw; each one is also logged on its own line |
+
+Then, for each service the registry called, after its id:
+
+| Counter | Counts |
+| --- | --- |
+| `delivered`, `rejected` | The registry's outcome of the dispatch: the handler resolved, or it threw |
+| `sent` | The Polyadic bridge sent the signal and Polyadic accepted it (`202`) |
+| `not_running` | Polyadic answered `404`: no mediator runs for the room |
+| `invalid` | The bridge could build no valid body, so it sent nothing |
+| `failed` | The request failed or timed out; logged at debug level |
+| `skipped` | The bridge knew no finished room for the group (after a restart, or while the room is created), so it sent nothing |
+
+A signal reaches Polyadic when `received` grows with `notices`, the
+service's `delivered` with it, and its `sent`. `no_services` or `gated`
+point at the phase's services or the AI service policy; `skipped` at a
+bridge that has not created the room in this process; `not_running` at
+Polyadic.
+
+The counts hold numbers and service ids only: no draft text, names, masks,
+room names or user, group, session, phase or question ids. They live in the
+process's memory and start from zero when it restarts. `received` and
+`notices` include the teacher's signals, which never reach the services.
+
 The timing and the rate limit are in `helpers/composing-signal.js`, the
 server's one copy of the composing signal's names and timing. The socket
 events and the group notice are described in `EXTERNAL.md`, "Composing

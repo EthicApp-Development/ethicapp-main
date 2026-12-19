@@ -12,6 +12,7 @@ import { startDomainEventSubscriber } from "./services/domain-events/index.js";
 import { startUserErasureProcessor } from "./services/user-erasure/index.js";
 import { startUploadDeletionProcessor } from "./services/upload-deletion/index.js";
 import { startPhaseDeadlineRunner } from "./services/phase-clock/index.js";
+import { startComposingSignalReport } from "./helpers/composing-signal-counters.js";
 
 const debug = debugLib("ethicapp:server");
 
@@ -49,6 +50,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     // It runs here, after Socket.IO, because the phase start's events reach
     // only the clients connected to this process.
     startPhaseDeadlineRunner();
+
+    // Log the composing signal's counts once a minute at debug level (#1207),
+    // so an operator can tell whether the signal reaches the AI services.
+    startComposingSignalReport();
 }
 
 /**

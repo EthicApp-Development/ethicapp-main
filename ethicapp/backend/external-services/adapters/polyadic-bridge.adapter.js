@@ -16,6 +16,7 @@ import {
 } from "../../services/external-service-report-contributions.js";
 import { PARTICIPANT_ACTIVITY_HOOK } from "../catalog.js";
 import { sendRoomActivity } from "./polyadic-bridge.activity.js";
+import { composingSignalCounters } from "../../helpers/composing-signal-counters.js";
 import {
     decisionIdOf,
     COVERAGE_REPORT_COLUMN_DECLARATIONS,
@@ -1230,6 +1231,8 @@ export async function register({
     // callback are validated but not stored.
     mediationDecisions = null,
     polyadicBridgeDependencies = {},
+    // The composing signal's counters (#1207), for participant-activity.
+    composingCounters = composingSignalCounters,
 }) {
     aiAdditionsClient = providedAiAdditionsClient || defaultAiAdditionsClient;
 
@@ -1864,18 +1867,21 @@ export async function register({
     // knows no room until the group's next message, which remains the
     // baseline activity. A 404 means the room is not running; any other
     // failure, a timeout included, is logged at debug level without content
-    // and swallowed.
+    // and swallowed. Each outcome is counted under the service's id.
     subscribe(PARTICIPANT_ACTIVITY_HOOK, async context => {
         const { sessionId, phaseId, groupId } = context;
         const roomName = getRoomName(sessionId, phaseId, groupId);
         if (roomCreations.has(roomName)
             || !phaseRooms.get(getPhaseRoomsKey(sessionId, phaseId))?.has(roomName)) {
+            composingCounters.countService(service.id, "skipped");
             return;
         }
 
         try {
-            await sendRoomActivity(requestPolyadicJson, roomName, context);
+            const outcome = await sendRoomActivity(requestPolyadicJson, roomName, context);
+            composingCounters.countService(service.id, outcome);
         } catch (error) {
+            composingCounters.countService(service.id, "failed");
             const { name, code, statusCode } = describeError(error);
             console.debug(`[polyadic-bridge] Could not send participant activity to ${roomName}.`,
                 { name, code, statusCode });

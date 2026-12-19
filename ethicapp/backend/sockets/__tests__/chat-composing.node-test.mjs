@@ -12,6 +12,10 @@ import {
     createParticipantActivityForwarder,
 } from "../../helpers/participant-activity-helper.js";
 import { GROUP_CHAT_ACCESS_SQL, resolveOpenGroupChatContext } from "../../helpers/group-chat-access.js";
+import {
+    createComposingSignalCounters,
+    formatComposingSignalReport,
+} from "../../helpers/composing-signal-counters.js";
 import { ExternalServicesRegistry } from "../../services/external-services.service.js";
 import { registerChatComposing } from "../chat-composing.js";
 import { createStudentSocketInit } from "../student.socket.js";
@@ -130,6 +134,7 @@ function connectStudent({
     enabledServiceIds = ["polyadic-agent"],
     phaseServiceReads = [],
     participantActivity,
+    counters = createComposingSignalCounters(),
 } = {}) {
     const now = () => clock.now;
     const activity = participantActivity ?? createParticipantActivityForwarder({
@@ -140,6 +145,7 @@ function connectStudent({
         },
         dispatchEphemeralHook: dispatch.dispatchEphemeralHook,
         logger:                silentLogger,
+        counters,
     });
     const socket = createFakeSocket(uid);
     createStudentSocketInit({
@@ -150,9 +156,10 @@ function connectStudent({
             checkAccess:  world.checkAccess,
             resolveLabel: world.resolveLabel,
             now,
+            counters,
         },
     })(socket);
-    return { socket, world, clock, dispatch, phaseServiceReads, activity };
+    return { socket, world, clock, dispatch, phaseServiceReads, activity, counters };
 }
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
@@ -623,6 +630,118 @@ describe("chatComposing on the student socket", () => {
             assert.equal(errors.length, 1);
             assert.deepEqual(Object.keys(errors[0][1]).sort(), ["error", "groupId", "phaseId", "userId"]);
             assert.equal(notices(socket).length, 1);
+        });
+    });
+
+    describe("counts", () => {
+        // The counters of COMPOSING_SIGNAL_COUNTERS that are not zero.
+        function nonZero(counters) {
+            return Object.fromEntries(Object.entries(counters.snapshot())
+                .filter(([name, count]) => name !== "services" && count > 0));
+        }
+
+        it("a signal received, its notice and its dispatch", async () => {
+            const { socket, counters } = connectStudent();
+            socket.receive("chatComposing", { ...SIGNAL });
+            await settle();
+            // The fake registry calls no service.
+            assert.deepEqual(nonZero(counters), { received: 1, notices: 1, gated: 1 });
+        });
+
+        it("signals coalesced away, and the stopped notice of a disconnect", async () => {
+            const { socket, counters } = connectStudent();
+            socket.receive("chatComposing", { ...SIGNAL });
+            socket.receive("chatComposing", { ...SIGNAL });
+            await settle();
+            socket.receive("disconnect", "transport close");
+            await settle();
+            assert.deepEqual(nonZero(counters), { received: 2, notices: 3, coalesced: 1, gated: 1 });
+        });
+
+        it("signals refused by the access check", async () => {
+            const { socket, counters } = connectStudent({ uid: 46 });
+            socket.receive("chatComposing", { ...SIGNAL });
+            socket.receive("chatComposing", { ...SIGNAL, questionId: 31 });
+            await settle();
+            assert.deepEqual(nonZero(counters), { received: 2, refused: 2 });
+        });
+
+        it("invalid payloads", async () => {
+            const { socket, counters } = connectStudent();
+            socket.receive("chatComposing", { ...SIGNAL, content: "draft" });
+            socket.receive("chatComposing", "composing");
+            await settle();
+            assert.deepEqual(nonZero(counters), { received: 2, invalid: 2 });
+        });
+
+        it("signals over the rate limit", async () => {
+            const { socket, counters } = connectStudent();
+            for (let index = 0; index < 22; index += 1) {
+                socket.receive("chatComposing", { ...SIGNAL, content: "draft" });
+            }
+            await settle();
+            assert.deepEqual(nonZero(counters), { received: 22, invalid: 20, rate_limited: 2 });
+        });
+
+        it("a failed handling, and the next signal handled", async () => {
+            const world = createWorld();
+            const socket = createFakeSocket(44);
+            const counters = createComposingSignalCounters();
+            let failNext = true;
+            const registration = registerChatComposing(socket, {
+                role:        "A",
+                emitNotice:  (groupId, notice) => socket.to(`group-${groupId}`).emit("onChatComposing", notice),
+                checkAccess: async (request) => {
+                    if (failNext) {
+                        failNext = false;
+                        throw new Error("database unavailable");
+                    }
+                    return world.checkAccess(request);
+                },
+                resolveLabel: world.resolveLabel,
+                logger:       silentLogger,
+                counters,
+            });
+
+            socket.receive("chatComposing", { ...SIGNAL });
+            socket.receive("chatComposing", { ...SIGNAL });
+            await registration.idle();
+            assert.deepEqual(nonZero(counters), { received: 2, failed: 1, notices: 1 });
+        });
+
+        it("nothing for a signal after the disconnect", async () => {
+            const { socket, counters } = connectStudent();
+            socket.receive("disconnect", "transport close");
+            socket.receive("chatComposing", { ...SIGNAL });
+            await settle();
+            assert.deepEqual(nonZero(counters), {});
+        });
+
+        it("carry no name, mask or id of the writer, group, session or question", async () => {
+            const world = createWorld({ anonymous: true });
+            const counters = createComposingSignalCounters();
+            const clock = { now: 1762959845000 };
+            const dispatch = {
+                calls:                 [],
+                dispatchEphemeralHook: async () => [{ serviceId: "polyadic-agent", status: "delivered" }],
+            };
+            for (const uid of [44, 45, 46]) {
+                const { socket } = connectStudent({ uid, world, clock, dispatch, counters });
+                socket.receive("chatComposing", { ...SIGNAL });
+                socket.receive("chatComposing", { ...SIGNAL, content: "secret draft" });
+                await settle();
+                socket.receive("disconnect", "transport close");
+                await settle();
+            }
+
+            const snapshot = counters.snapshot();
+            assert.deepEqual(Object.keys(snapshot.services), ["polyadic-agent"]);
+            const line = formatComposingSignalReport(snapshot);
+            assert.doesNotMatch(line, /Ana|Rojas|Beto|Soto|Carla|Vera|Fox|Owl|secret|draft/u);
+            // Every value is a count, and every count is small: none is an id.
+            for (const [, count] of line.matchAll(/=(\d+)/gu)) {
+                assert.ok(Number(count) <= 6, `${count} is not a count of this test`);
+            }
         });
     });
 });

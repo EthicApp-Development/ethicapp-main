@@ -14,8 +14,13 @@ import { buildRoomActivityBody } from "../polyadic-bridge.activity.js";
 import {
     normalizeParticipantActivityContext,
 } from "../../../services/external-service-ephemeral-hooks.js";
+import { createComposingSignalCounters } from "../../../helpers/composing-signal-counters.js";
 
-function createHarness({ dependencies = {}, respond = null } = {}) {
+function createHarness({
+    dependencies = {},
+    respond = null,
+    composingCounters = createComposingSignalCounters(),
+} = {}) {
     const subscribers = new Map();
     const requests = [];
     const callbacks = [];
@@ -66,6 +71,7 @@ function createHarness({ dependencies = {}, respond = null } = {}) {
                 },
                 aiAdditionsClient:          client,
                 polyadicBridgeDependencies: defaultDependencies,
+                composingCounters,
             });
         },
         async dispatch(hookName, context) {
@@ -1116,6 +1122,40 @@ test("participant-activity: errors and timeouts never escape and log no content"
         assert.doesNotMatch(JSON.stringify(debug), /draft|9001/);
     }
     assert.equal(activityRequests(harness).length, failures.length);
+});
+
+test("participant-activity: each outcome is counted under the service's id only", async () => {
+    let answer = null;
+    const counters = createComposingSignalCounters();
+    const harness = createHarness({
+        dependencies:      { getTeamIdsForPhase: async () => [301] },
+        composingCounters: counters,
+        respond:           pathname => {
+            if (pathname === ACTIVITY_PATH && answer) {
+                throw answer;
+            }
+            return { status: "ok" };
+        },
+    });
+    await harness.initialize();
+
+    // No room yet, as after a restart.
+    await dispatchActivity(harness);
+    await harness.dispatch("phase-started", { sessionId: 11, phaseId: 22 });
+    await dispatchActivity(harness);
+    await dispatchActivity(harness);
+    answer = Object.assign(new Error("HTTP 404"), { statusCode: 404 });
+    await dispatchActivity(harness);
+    answer = Object.assign(new Error("HTTP 500"), { statusCode: 500 });
+    await withConsole("debug", () => dispatchActivity(harness));
+
+    const { services, ...signals } = counters.snapshot();
+    assert.deepEqual(services, {
+        "polyadic-devils-advocate": {
+            delivered: 0, rejected: 0, sent: 2, not_running: 1, invalid: 0, failed: 1, skipped: 1,
+        },
+    });
+    assert.ok(Object.values(signals).every(count => count === 0));
 });
 
 test("buildRoomActivityBody: only the contract's fields, or null for an invalid context", () => {
