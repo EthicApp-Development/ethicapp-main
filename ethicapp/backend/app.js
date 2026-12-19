@@ -40,6 +40,7 @@ import externalServicesRegistry from "./services/external-services.service.js";
 import tags from "./controllers/tags.js";
 import institutionBranding from "./controllers/institution-branding.js";
 import protectedUploads from "./controllers/protected-uploads.js";
+import takeout from "./controllers/takeout.js";
 
 import fs from "fs";
 
@@ -161,6 +162,7 @@ app.use("/", requireLegacyAuth, cases);
 app.use("/", requireLegacyAuth, caseAnalyses);
 app.use("/", requireLegacyAuth, tags);
 app.use("/", requireLegacyAuth, institutionBranding);
+app.use("/", requireLegacyAuth, takeout);
 
 // Catch 404 and forward to error handler
 app.use((req, res, next) => {

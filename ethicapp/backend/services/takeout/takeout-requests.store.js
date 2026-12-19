@@ -1,0 +1,229 @@
+import { LeasedRequestStore } from "../leased-queue/leased-request-store.js";
+import { PACKAGE_RETENTION_MS } from "./takeout-retention.js";
+
+/**
+ * Access to takeout_requests (V52, #1299): a teacher's requests for a
+ * takeout package. The takeout controller records them and reads their
+ * status; the takeout processor claims the due ones with the lease of
+ * LeasedRequestStore and records each build's outcome.
+ *
+ * Statuses: `requested` (waiting), `processing` (claimed; due again when its
+ * lease ends), `ready` (downloadable until expires_at), `failed` (with an
+ * upper-case error_code) and `expired` (past expires_at or replaced by a
+ * newer request; file_path stays set until the file is deleted).
+ *
+ * Every read and write of the controller is scoped to the session's user id;
+ * no method takes a request id from a client.
+ */
+
+export const TAKEOUT_STATUS = Object.freeze({
+    REQUESTED:  "requested",
+    PROCESSING: "processing",
+    READY:      "ready",
+    FAILED:     "failed",
+    EXPIRED:    "expired",
+});
+
+export const TAKEOUT_REQUEST_COLUMNS = Object.freeze([
+    "id", "user_id", "status", "attempts", "next_attempt_at", "last_attempt_at", "file_path",
+    "size_bytes", "error_code", "requested_at", "ready_at", "expires_at", "downloaded_at",
+]);
+
+const COLUMNS = TAKEOUT_REQUEST_COLUMNS.join(", ");
+
+function toRequest(row) {
+    return {
+        id:            row.id,
+        userId:        Number(row.user_id),
+        status:        row.status,
+        attempts:      Number(row.attempts),
+        nextAttemptAt: row.next_attempt_at ?? null,
+        lastAttemptAt: row.last_attempt_at ?? null,
+        filePath:      row.file_path ?? null,
+        sizeBytes:     row.size_bytes == null ? null : Number(row.size_bytes),
+        errorCode:     row.error_code ?? null,
+        requestedAt:   row.requested_at ?? null,
+        readyAt:       row.ready_at ?? null,
+        expiresAt:     row.expires_at ?? null,
+        downloadedAt:  row.downloaded_at ?? null,
+    };
+}
+
+// Records a request unless one is in progress, which it returns instead. A
+// new request marks the user's ready package expired: it replaces it. Two
+// concurrent calls both miss the other's uncommitted row; the partial unique
+// index makes the second insert do nothing, and createOrGetInProgress reads
+// again.
+export const CREATE_OR_GET_IN_PROGRESS_SQL = `
+    WITH in_progress AS (
+        SELECT ${COLUMNS}, FALSE AS created
+        FROM takeout_requests
+        WHERE user_id = $1
+          AND status IN ('requested', 'processing')
+    ),
+    replaced AS (
+        UPDATE takeout_requests
+        SET status = 'expired'
+        WHERE user_id = $1
+          AND status = 'ready'
+          AND NOT EXISTS (SELECT 1 FROM in_progress)
+    ),
+    inserted AS (
+        INSERT INTO takeout_requests (user_id)
+        SELECT $1
+        WHERE NOT EXISTS (SELECT 1 FROM in_progress)
+        ON CONFLICT DO NOTHING
+        RETURNING ${COLUMNS}, TRUE AS created
+    )
+    SELECT * FROM inserted
+    UNION ALL
+    SELECT * FROM in_progress
+`;
+
+export const LATEST_FOR_USER_SQL = `
+    SELECT ${COLUMNS}
+    FROM takeout_requests
+    WHERE user_id = $1
+    ORDER BY requested_at DESC, id DESC
+    LIMIT 1
+`;
+
+const CREATE_ATTEMPTS = 3;
+
+// The leased queue's statuses: a claim moves a request from requested to
+// processing, and a retry back to requested.
+const LEASE_STATUSES = Object.freeze({
+    pending: TAKEOUT_STATUS.REQUESTED,
+    claimed: TAKEOUT_STATUS.PROCESSING,
+    failed:  TAKEOUT_STATUS.FAILED,
+});
+
+const COMPLETED_STATUSES = Object.freeze([
+    TAKEOUT_STATUS.READY,
+    TAKEOUT_STATUS.FAILED,
+    TAKEOUT_STATUS.EXPIRED,
+]);
+
+export class TakeoutRequestsStore extends LeasedRequestStore {
+    /**
+     * @param {Object} [options]
+     * @param {(sql: string, params: unknown[]) => Promise<object[]>} [options.dbQuery]
+     *     Runs one statement and resolves to its rows.
+     * @param {number} [options.retentionMs] - How long a ready package stays
+     *     downloadable.
+     */
+    constructor({ dbQuery, retentionMs = PACKAGE_RETENTION_MS } = {}) {
+        super({
+            table:             "takeout_requests",
+            columns:           TAKEOUT_REQUEST_COLUMNS,
+            toRequest,
+            listOrder:         "requested_at",
+            completedStatuses: COMPLETED_STATUSES,
+            statuses:          LEASE_STATUSES,
+            errorColumn:       "error_code",
+            dbQuery,
+        });
+        this._retentionMs = retentionMs;
+    }
+
+    /**
+     * The user's request in progress, or a new one.
+     * @param {number} userId
+     * @returns {Promise<{ request: object, created: boolean }>}
+     */
+    async createOrGetInProgress(userId) {
+        for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt += 1) {
+            const rows = await this._db(CREATE_OR_GET_IN_PROGRESS_SQL, [userId]);
+            if (rows.length > 0) {
+                return { request: toRequest(rows[0]), created: rows[0].created === true };
+            }
+        }
+        throw new Error("Could not record or read the takeout request in progress.");
+    }
+
+    /**
+     * The user's latest request, or null.
+     * @param {number} userId
+     */
+    async findLatestForUser(userId) {
+        const rows = await this._db(LATEST_FOR_USER_SQL, [userId]);
+        return rows.length > 0 ? toRequest(rows[0]) : null;
+    }
+
+    /**
+     * The package is built: the request becomes ready, downloadable for the
+     * retention period from now.
+     * @param {string} requestId
+     * @param {{ filePath: string, sizeBytes: number }} result
+     * @returns {Promise<boolean>} Whether the request was still in progress
+     *     (false when it was deleted with its account, for example).
+     */
+    async markDone(requestId, { filePath, sizeBytes } = {}) {
+        const rows = await this._db(
+            `UPDATE takeout_requests
+             SET status = 'ready',
+                 attempts = attempts + 1,
+                 error_code = NULL,
+                 file_path = $2,
+                 size_bytes = $3,
+                 ready_at = now(),
+                 expires_at = now() + ($4::bigint * interval '1 millisecond')
+             WHERE id = $1
+               AND status IN ('requested', 'processing')
+             RETURNING id`,
+            [requestId, filePath, sizeBytes, this._retentionMs]
+        );
+        return rows.length > 0;
+    }
+
+    // Takeout requests have no `skipped` outcome; markDone records a build.
+    async markCompleted() {
+        throw new Error("Takeout requests are completed with markDone.");
+    }
+
+    /**
+     * Marks expired the ready packages whose download period has ended.
+     * @returns {Promise<number>} How many.
+     */
+    async expireDuePackages() {
+        const rows = await this._db(
+            `UPDATE takeout_requests
+             SET status = 'expired'
+             WHERE status = 'ready'
+               AND expires_at <= now()
+             RETURNING id`,
+            []
+        );
+        return rows.length;
+    }
+
+    /**
+     * Expired requests whose file is still to be deleted.
+     * @param {{ limit: number }} options
+     */
+    async listExpiredWithFile({ limit }) {
+        const rows = await this._db(
+            `SELECT ${COLUMNS}
+             FROM takeout_requests
+             WHERE status = 'expired'
+               AND file_path IS NOT NULL
+             ORDER BY expires_at NULLS FIRST, id
+             LIMIT $1`,
+            [limit]
+        );
+        return rows.map(toRequest);
+    }
+
+    // The expired request's file is deleted.
+    async clearFilePath(requestId) {
+        await this._db(
+            `UPDATE takeout_requests
+             SET file_path = NULL
+             WHERE id = $1
+               AND status = 'expired'`,
+            [requestId]
+        );
+    }
+}
+
+export const takeoutRequestsStore = new TakeoutRequestsStore();
