@@ -302,7 +302,9 @@ async function teacherAuthorEmails(client, teacherId, accountEmail) {
  * - ethical_cases.author_email becomes the account's anonymous address;
  * - each author entry (ethical_case_author) with the email becomes
  *   `anon-author-<id>@anonymous.invalid`, unique as the table requires;
- * - designs lose `metainfo.email`.
+ * - designs lose `metainfo.email`, and `associatedCase.authorEmail`, the case
+ *   author's email the editor once saved from the designs list (epic #1296;
+ *   ERASE_DESIGN_AUTHOR_EMAILS_SQL).
  * The cases and the author entries require an email, and the case editor and
  * the case document schema validate one, hence the addresses in the
  * reserved .invalid domain. The manifests rendered for the changed cases
@@ -328,15 +330,7 @@ async function eraseAuthorEmails(client, emails, anonymousEmail) {
     [emails, anonymousEmail]
   );
   const authors = await client.query(ERASE_AUTHOR_ENTRY_EMAILS_SQL, [emails]);
-  const designs = await client.query(
-    `
-      UPDATE designs
-      SET design = design #- '{metainfo,email}'
-      WHERE lower(design #>> '{metainfo,email}') = ANY($1::text[])
-      RETURNING creator
-    `,
-    [emails]
-  );
+  const designs = await client.query(ERASE_DESIGN_AUTHOR_EMAILS_SQL, [emails]);
 
   const caseIds = cases.rows.map((row) => Number(row.id));
   const rerenders = caseIds.length > 0
@@ -356,6 +350,25 @@ async function eraseAuthorEmails(client, emails, anonymousEmail) {
     ]
   };
 }
+
+// Removes the erased emails from stored design documents, and answers the
+// creator of each design it changes. A document holds an author email at
+// `metainfo.email` (its author's) and, when the editor saved the design as
+// the designs list returns it, at `associatedCase.authorEmail` (its case
+// author's; ethicapp's helpers/design-document.js no longer stores it, but
+// older documents do). Each path is removed only where it holds one of the
+// emails, compared lower-cased; removing the empty path changes nothing.
+export const ERASE_DESIGN_AUTHOR_EMAILS_SQL = `
+  UPDATE designs
+  SET design = design
+      #- CASE WHEN lower(design #>> '{metainfo,email}') = ANY($1::text[])
+              THEN '{metainfo,email}'::text[] ELSE '{}'::text[] END
+      #- CASE WHEN lower(design #>> '{associatedCase,authorEmail}') = ANY($1::text[])
+              THEN '{associatedCase,authorEmail}'::text[] ELSE '{}'::text[] END
+  WHERE lower(design #>> '{metainfo,email}') = ANY($1::text[])
+     OR lower(design #>> '{associatedCase,authorEmail}') = ANY($1::text[])
+  RETURNING creator
+`;
 
 // Erases the email of the author entries, and answers how many changed and
 // the creators of the cases that name them.

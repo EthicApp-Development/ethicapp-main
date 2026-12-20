@@ -5,6 +5,7 @@ import {
   ACCOUNT_FORGETTING_ERRORS,
   createAccountForgettingService
 } from '../account-forgetting.service.js';
+import { ERASE_DESIGN_AUTHOR_EMAILS_SQL } from '../../helpers/teacher-materials-helper.js';
 
 // Forgetting a teacher (#877), with a fake database: the order of the
 // statements, the refusals before and inside the transaction, and the
@@ -262,6 +263,10 @@ describe('forgetTeacher', () => {
     assert.deepEqual(call(pool.clientCalls, 'ERASE case emails').params, [
       ['tom@example.com', 'tom.author@example.com'],
       'anon-teacher-22@anonymous.invalid'
+    ]);
+    // The same emails leave the designs, at both paths (epic #1296).
+    assert.deepEqual(call(pool.clientCalls, 'ERASE design emails').params, [
+      ['tom@example.com', 'tom.author@example.com']
     ]);
     assert.deepEqual(call(pool.clientCalls, 'RERENDER').params, [[30]]);
     // The step's deletions: the teacher's own package (#1304).
@@ -558,6 +563,24 @@ describe('forgetTeacher', () => {
       { code: ACCOUNT_FORGETTING_ERRORS.userNotFound }
     );
     assert.deepEqual(auditParams(pool.poolCalls), []);
+  });
+});
+
+describe('ERASE_DESIGN_AUTHOR_EMAILS_SQL', () => {
+  const sql = ERASE_DESIGN_AUTHOR_EMAILS_SQL.replace(/\s+/g, ' ');
+
+  // A design's own author email, and its case author's email that the editor
+  // saved from the designs list in older documents (epic #1296).
+  for (const path of ['metainfo,email', 'associatedCase,authorEmail']) {
+    it(`removes {${path}} only where it holds an erased email, compared lower-cased`, () => {
+      const holds = `lower(design #>> '{${path}}') = ANY($1::text[])`;
+      assert.ok(sql.includes(`#- CASE WHEN ${holds} THEN '{${path}}'::text[] ELSE '{}'::text[] END`), sql);
+      assert.match(sql, new RegExp(`WHERE .*${holds.replace(/[(){}$[\]]/g, '\\$&')}`));
+    });
+  }
+
+  it('answers the creator of each changed design, whose takeout package expires', () => {
+    assert.match(sql, /RETURNING creator\s*$/);
   });
 });
 

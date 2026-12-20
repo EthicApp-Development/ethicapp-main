@@ -3,10 +3,11 @@
 // with migrations V1-V52 applied: a forgotten teacher's own requests deleted
 // and their files queued; the packages of other teachers that may hold the
 // forgotten account (their activities, their cases and designs that carried
-// an erased author email, copies included) expired and their files queued; a
-// recipient's and an unrelated teacher's packages kept; the same from the
-// scheduled job's per-account step; and a build in progress, or a request
-// recorded, while the forgetting runs.
+// an erased author email, copies included, also as a case author's email
+// stored in a design) expired and their files queued; a recipient's and an
+// unrelated teacher's packages kept; the same from the scheduled job's
+// per-account step; and a build in progress, or a request recorded, while
+// the forgetting runs.
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. ethicapp's processor is not run: its markDone and
@@ -127,10 +128,15 @@ async function insertCase(creatorId, { authorEmail = null } = {}) {
   return Number(row.id);
 }
 
-async function insertDesign(creatorId, { email = null, originalDesignId = null } = {}) {
+async function insertDesign(creatorId, { email = null, originalDesignId = null, caseAuthorEmail = null } = {}) {
   const design = { metainfo: { title: `Design ${randomUUID()}`, author: 'Tess Teacher' } };
   if (email) {
     design.metainfo.email = email;
+  }
+  // The associated case the editor saved from the designs list, with its
+  // author's email, before ethicapp stopped storing it (epic #1296).
+  if (caseAuthorEmail) {
+    design.associatedCase = { id: 1, authorFirstname: 'Tess', authorLastname: 'Teacher', authorEmail: caseAuthorEmail };
   }
   const row = await one(
     `
@@ -239,6 +245,11 @@ test('V52: forgetting a teacher deletes their packages and expires the other pac
   await insertDesign(designCopier.id, { email: teacher.mail.toUpperCase(), originalDesignId: sourceDesign });
   const designCopierReady = await insertTakeout(designCopier.id, 'ready');
 
+  // A colleague with a design that stored the teacher as its case's author.
+  const caseAuthorDesigner = await insertUser();
+  await insertDesign(caseAuthorDesigner.id, { caseAuthorEmail: teacher.mail.toUpperCase() });
+  const caseAuthorDesignerReady = await insertTakeout(caseAuthorDesigner.id, 'ready');
+
   // A colleague with a case that names the teacher as author.
   const caseCopier = await insertUser();
   await insertCase(caseCopier.id, { authorEmail: teacher.mail });
@@ -277,7 +288,7 @@ test('V52: forgetting a teacher deletes their packages and expires the other pac
   assert.deepEqual(await query(MARK_DONE_SQL, [ownBuilding.id, ownBuilding.filePath]), []);
 
   // The packages that may hold the teacher are expired, without a file path.
-  for (const request of [hostReady, designCopierReady, caseCopierExpired, coAuthorHostBuilding]) {
+  for (const request of [hostReady, designCopierReady, caseAuthorDesignerReady, caseCopierExpired, coAuthorHostBuilding]) {
     assert.deepEqual(await takeoutOf(request.id), { status: 'expired', file_path: null }, request.filePath);
   }
   // The recipient's and the unrelated teacher's are still served.
@@ -291,17 +302,18 @@ test('V52: forgetting a teacher deletes their packages and expires the other pac
     ownExpired.filePath,
     hostReady.filePath,
     designCopierReady.filePath,
+    caseAuthorDesignerReady.filePath,
     caseCopierExpired.filePath
   ], result.runId));
-  assert.ok(result.uploadDeletions >= 5);
+  assert.ok(result.uploadDeletions >= 6);
 
   const event = await one(
     'SELECT message FROM student_anonymization_events WHERE run_id = $1 AND user_id = $2',
     [result.runId, teacher.id]
   );
   assert.match(event.message, /takeout requests deleted: 4\./);
-  assert.match(event.message, /other teachers' takeout requests invalidated: 4\./);
-  assert.match(event.message, /takeout file deletions recorded: 5\./);
+  assert.match(event.message, /other teachers' takeout requests invalidated: 5\./);
+  assert.match(event.message, /takeout file deletions recorded: 6\./);
 });
 
 test('V52: forgetting a student expires the packages of the teachers whose activities hold the student', {

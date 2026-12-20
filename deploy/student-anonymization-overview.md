@@ -217,7 +217,9 @@ The forgetting runs in three steps:
        every case and design, other teachers' copies included:
        `ethical_cases.author_email` becomes the account's anonymous address,
        each `ethical_case_author` entry `anon-author-<id>@anonymous.invalid`,
-       and designs lose `metainfo.email`. The cases and author entries
+       and designs lose `metainfo.email`, and `associatedCase.authorEmail`
+       where older documents hold a case author's email saved from the
+       designs list. The cases and author entries
        require an email, and the case editor and the case document schema
        validate one, hence addresses in the reserved `.invalid` domain;
      - queues the render jobs of the changed cases again, because their
