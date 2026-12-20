@@ -21,6 +21,7 @@ import {
   accountStatusBadgeVariant,
   accountStatusOf
 } from '../components/users/accountStatus.js';
+import { TEST_ACCOUNT_FILTERS } from '../components/users/testAccount.js';
 
 const roleOptions = ['', 'P', 'A', 'S'];
 
@@ -39,10 +40,12 @@ function UsersPage() {
   const [keywordsInput, setKeywordsInput] = useState('');
   const [roleInput, setRoleInput] = useState('');
   const [statusInput, setStatusInput] = useState('');
+  const [testAccountInput, setTestAccountInput] = useState('');
 
   const [keywordsFilter, setKeywordsFilter] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [testAccountFilter, setTestAccountFilter] = useState('');
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState(CREATED_AT_SORTS.newestFirst);
 
@@ -67,6 +70,7 @@ function UsersPage() {
           keywords: keywordsFilter,
           role: roleFilter,
           status: statusFilter,
+          testAccount: testAccountFilter,
           sort,
           page
         });
@@ -90,7 +94,7 @@ function UsersPage() {
     return () => {
       isMounted = false;
     };
-  }, [keywordsFilter, roleFilter, statusFilter, sort, page]);
+  }, [keywordsFilter, roleFilter, statusFilter, testAccountFilter, sort, page]);
 
   // The notice is shown once: going back to this entry or reloading the page
   // does not show it again.
@@ -123,6 +127,7 @@ function UsersPage() {
     setKeywordsFilter(keywordsInput.trim());
     setRoleFilter(roleInput);
     setStatusFilter(statusInput);
+    setTestAccountFilter(testAccountInput);
     setPage(1);
   };
 
@@ -148,7 +153,7 @@ function UsersPage() {
 
         <Form onSubmit={handleSubmit} className="mb-3">
           <Row className="g-2 align-items-end">
-            <Col md={4}>
+            <Col md={3}>
               <Form.Group controlId="users-keywords">
                 <Form.Label>{t('filters.search')}</Form.Label>
                 <Form.Control
@@ -159,7 +164,7 @@ function UsersPage() {
               </Form.Group>
             </Col>
 
-            <Col md={3}>
+            <Col md={2}>
               <Form.Group controlId="users-role">
                 <Form.Label>{t('filters.role')}</Form.Label>
                 <Form.Select value={roleInput} onChange={(event) => setRoleInput(event.target.value)}>
@@ -175,7 +180,7 @@ function UsersPage() {
               </Form.Group>
             </Col>
 
-            <Col md={3}>
+            <Col md={2}>
               <Form.Group controlId="users-status">
                 <Form.Label>{t('filters.status')}</Form.Label>
                 <Form.Select
@@ -187,6 +192,24 @@ function UsersPage() {
                   {ACCOUNT_STATUS_FILTERS.map((status) => (
                     <option key={status} value={status}>
                       {t(`pages.users.status.${status}`)}
+                    </option>
+                  ))}
+                </Form.Select>
+              </Form.Group>
+            </Col>
+
+            <Col md={3}>
+              <Form.Group controlId="users-test-account">
+                <Form.Label>{t('filters.testAccount')}</Form.Label>
+                <Form.Select
+                  value={testAccountInput}
+                  data-testid="users-test-account-filter"
+                  onChange={(event) => setTestAccountInput(event.target.value)}
+                >
+                  <option value="">{t('filters.allAccounts')}</option>
+                  {TEST_ACCOUNT_FILTERS.map((value) => (
+                    <option key={value} value={value}>
+                      {t(`filters.testAccountOptions.${value}`)}
                     </option>
                   ))}
                 </Form.Select>
@@ -251,6 +274,11 @@ function UsersPage() {
                         <span className={`badge text-bg-${accountStatusBadgeVariant(accountStatusOf(user))}`}>
                           {t(`pages.users.status.${accountStatusOf(user)}`)}
                         </span>
+                        {user.isTestAccount ? (
+                          <span className="badge text-bg-info ms-1" data-testid="user-row-test-account">
+                            {t('pages.users.testAccount')}
+                          </span>
+                        ) : null}
                       </td>
                       <td data-testid="user-row-created-at">
                         {formatAccountDate(user.createdAt, locale) || (

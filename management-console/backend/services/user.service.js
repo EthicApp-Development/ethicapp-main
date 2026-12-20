@@ -25,10 +25,27 @@ function normalizeStatusFilter(status) {
   return Object.hasOwn(ACCOUNT_STATUS_FILTER_SQL, normalized) ? normalized : null;
 }
 
-export function buildListUsersFilter({ keywords = '', role = null, status = null } = {}) {
+// The test account filter (users.is_test_account, V53): `true` lists only
+// test accounts, `false` leaves them out; any other value lists both.
+// Only these fixed clauses reach the SQL.
+export const TEST_ACCOUNT_FILTER_SQL = Object.freeze({
+  true: 'is_test_account = true',
+  false: 'is_test_account = false'
+});
+
+function normalizeTestAccountFilter(testAccount) {
+  if (typeof testAccount !== 'string' && typeof testAccount !== 'boolean') {
+    return null;
+  }
+  const normalized = String(testAccount).trim().toLowerCase();
+  return Object.hasOwn(TEST_ACCOUNT_FILTER_SQL, normalized) ? normalized : null;
+}
+
+export function buildListUsersFilter({ keywords = '', role = null, status = null, testAccount = null } = {}) {
   const normalizedKeywords = String(keywords || '').trim().toLowerCase();
   const normalizedRole = normalizeRoleFilter(role);
   const normalizedStatus = normalizeStatusFilter(status);
+  const normalizedTestAccount = normalizeTestAccountFilter(testAccount);
   const filterClauses = ['anonymized_at IS NULL'];
   const params = [];
 
@@ -53,6 +70,10 @@ export function buildListUsersFilter({ keywords = '', role = null, status = null
     filterClauses.push(`(${ACCOUNT_STATUS_FILTER_SQL[normalizedStatus]})`);
   }
 
+  if (normalizedTestAccount) {
+    filterClauses.push(TEST_ACCOUNT_FILTER_SQL[normalizedTestAccount]);
+  }
+
   return {
     whereSql: `WHERE ${filterClauses.join(' AND ')}`,
     params
@@ -72,13 +93,21 @@ export function buildListUsersOrder(sort) {
 }
 
 export async function listUsers(
-  { keywords = '', role = null, status = null, sort = DEFAULT_LIST_USERS_SORT, page = 1, pageSize = 10 },
+  {
+    keywords = '',
+    role = null,
+    status = null,
+    testAccount = null,
+    sort = DEFAULT_LIST_USERS_SORT,
+    page = 1,
+    pageSize = 10
+  },
   { queryFn = query } = {}
 ) {
   const safePageSize = Math.min(Math.max(Number(pageSize) || 10, 1), 50);
   const safePage = Math.max(Number(page) || 1, 1);
   const offset = (safePage - 1) * safePageSize;
-  const { whereSql, params } = buildListUsersFilter({ keywords, role, status });
+  const { whereSql, params } = buildListUsersFilter({ keywords, role, status, testAccount });
   const { sort: safeSort, orderSql } = buildListUsersOrder(sort);
 
   const countResult = await queryFn(
@@ -106,6 +135,7 @@ export async function listUsers(
         mail,
         role,
         active,
+        is_test_account,
         email_confirmed,
         created_at
       FROM users
@@ -129,6 +159,7 @@ export async function listUsers(
       active: row.active,
       emailConfirmed: row.email_confirmed
     }),
+    isTestAccount: row.is_test_account === true,
     createdAt: row.created_at || null
   }));
 
@@ -160,6 +191,7 @@ export async function getUserById(userId, { queryFn = query } = {}) {
         role,
         active,
         email_confirmed,
+        is_test_account,
         last_login_at,
         anonymized_at,
         created_at
@@ -190,6 +222,7 @@ export async function getUserById(userId, { queryFn = query } = {}) {
       emailConfirmed: row.email_confirmed,
       anonymizedAt: row.anonymized_at
     }),
+    isTestAccount: row.is_test_account === true,
     lastLoginAt: row.last_login_at || null,
     createdAt: row.created_at || null
   };

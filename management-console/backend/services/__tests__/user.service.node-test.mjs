@@ -94,6 +94,47 @@ test('buildListUsersFilter ignores unknown status filters', () => {
   }
 });
 
+test('buildListUsersFilter lists only test accounts, or leaves them out (#1335)', () => {
+  assert.equal(
+    buildListUsersFilter({ testAccount: 'true' }).whereSql,
+    'WHERE anonymized_at IS NULL AND is_test_account = true'
+  );
+  assert.equal(
+    buildListUsersFilter({ role: 'A', testAccount: ' FALSE ' }).whereSql,
+    'WHERE anonymized_at IS NULL AND role = $1 AND is_test_account = false'
+  );
+  assert.deepEqual(buildListUsersFilter({ testAccount: true }).params, []);
+});
+
+test('buildListUsersFilter ignores unknown test account filters', () => {
+  for (const testAccount of ['', 'yes', '1', 'toString', '__proto__', null, undefined, ['true']]) {
+    assert.equal(buildListUsersFilter({ testAccount }).whereSql, 'WHERE anonymized_at IS NULL', String(testAccount));
+  }
+});
+
+test('listUsers and getUserById return whether the account is a test account (#1335)', async () => {
+  const { calls, queryFn } = createFakeQuery(({ sql }) => {
+    if (sql.startsWith('SELECT count(*)')) {
+      return { rows: [{ total: 2 }] };
+    }
+    return {
+      rowCount: 2,
+      rows: [
+        { id: 1, mail: 'trainee@test', role: 'A', active: true, email_confirmed: true, is_test_account: true },
+        { id: 2, mail: 'real@test', role: 'A', active: true, email_confirmed: true, is_test_account: false }
+      ]
+    };
+  });
+
+  const result = await listUsers({ testAccount: 'true' }, { queryFn });
+  assert.deepEqual(result.items.map((item) => item.isTestAccount), [true, false]);
+  assert.match(calls[1].sql, /\bis_test_account\b.* FROM users WHERE anonymized_at IS NULL AND is_test_account = true/);
+
+  const user = await getUserById(1, { queryFn });
+  assert.equal(user.isTestAccount, true);
+  assert.match(calls[2].sql, /\bis_test_account\b.* FROM users WHERE id = \$1/);
+});
+
 test('deriveAccountStatus distinguishes pending, deactivated, active and anonymized accounts', () => {
   assert.equal(deriveAccountStatus({ active: false, emailConfirmed: false }), 'pending');
   assert.equal(deriveAccountStatus({ active: false, emailConfirmed: true }), 'inactive');

@@ -20,6 +20,12 @@ export default {
     allRoles: 'All roles',
     status: 'Filter by status',
     allStatuses: 'All statuses',
+    testAccount: 'Test accounts',
+    allAccounts: 'All accounts',
+    testAccountOptions: {
+      true: 'Test accounts only',
+      false: 'Without test accounts'
+    },
     search: 'Search'
   },
   roles: {
@@ -240,7 +246,8 @@ export default {
       },
       empty: 'No users found for the selected filters.',
       pagination: 'Page {{page}} of {{totalPages}} ({{total}} users)',
-      accountDeleted: 'The account was deleted. Its email can be used to sign up again.'
+      accountDeleted: 'The account was deleted. Its email can be used to sign up again.',
+      testAccount: 'Test account'
     },
     userShow: {
       heading: 'Account details',
@@ -355,6 +362,36 @@ export default {
           administration: 'administrative records',
           aiServices: 'AI service jobs or results',
           accountData: 'account data'
+        }
+      },
+      testAccount: {
+        heading: 'Test account',
+        badge: 'Test account',
+        notMarked: 'This is not a test account.',
+        help: 'Test accounts are kept for trainings and tests: the scheduled anonymization of students skips them. Forgetting the account from this page still works.',
+        actions: {
+          mark: 'Mark as test account',
+          unmark: 'Remove test account mark'
+        },
+        confirm: {
+          mark: {
+            title: 'Mark this account as a test account?',
+            body: 'The scheduled anonymization of students will skip the account of {{name}} ({{email}}) until the mark is removed.',
+            confirm: 'Mark as test account'
+          },
+          unmark: {
+            title: 'Remove the test account mark?',
+            body: 'The account of {{name}} ({{email}}) will be handled like any other account, also by the scheduled anonymization of students.',
+            confirm: 'Remove mark'
+          }
+        },
+        markSuccess: '{{name}} is now a test account.',
+        unmarkSuccess: '{{name}} is no longer a test account.',
+        error: 'Unable to change the test account mark.',
+        errors: {
+          accountAnonymized: 'This account was anonymized, so it was not changed.',
+          roleNotAllowed: 'Only student and teacher accounts can be test accounts, so it was not changed.',
+          userNotFound: 'This account no longer exists.'
         }
       },
       textAcceptance: {

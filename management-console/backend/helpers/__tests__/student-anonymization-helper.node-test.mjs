@@ -10,6 +10,7 @@ import {
     parseStudentAnonymizationOptions,
     resolveRunStatus,
     runStudentAnonymization,
+    selectCandidateStudents,
 } from "../student-anonymization-helper.js";
 
 class FakeClient {
@@ -50,10 +51,14 @@ function createSilentLogger() {
     };
 }
 
-function createQueryHandler({ candidates = [], lockedUsers = candidates } = {}) {
+function createQueryHandler({ candidates = [], lockedUsers = candidates, testAccounts = 0 } = {}) {
     return (sql, params) => {
         if (sql.includes("SELECT id, mail FROM users WHERE role = $1")) {
             return { rows: candidates, rowCount: candidates.length };
+        }
+
+        if (sql.includes("AS skipped_test_accounts FROM users")) {
+            return { rows: [{ skipped_test_accounts: testAccounts }], rowCount: 1 };
         }
 
         if (sql.includes("INSERT INTO student_anonymization_runs")) {
@@ -361,4 +366,80 @@ test("anonymizeAccountInTransaction skips an account that is no longer a teacher
     const skipped = client.calls.find(call => call.sql.includes("SET status = 'skipped'"));
     assert.equal(skipped.params[2], "Account was already anonymized or is no longer a teacher.");
     assert.equal(client.calls.some(call => call.sql.includes("UPDATE users SET")), false);
+});
+
+test("selectCandidateStudents leaves out test accounts and counts them (#1335)", async () => {
+    const client = new FakeClient(createQueryHandler({
+        candidates:   [{ id: 4, mail: "student4@example.test" }],
+        testAccounts: 3,
+    }));
+
+    const result = await selectCandidateStudents(client);
+
+    assert.deepEqual(result, {
+        candidates:          [{ id: 4, mail: "student4@example.test" }],
+        skippedTestAccounts: 3,
+    });
+    const [selection, count] = client.calls;
+    assert.match(selection.sql, /WHERE role = \$1 AND anonymized_at IS NULL AND is_test_account = false ORDER BY id$/);
+    assert.deepEqual(selection.params, ["A"]);
+    assert.match(count.sql, /WHERE role = \$1 AND anonymized_at IS NULL AND is_test_account = true$/);
+    assert.deepEqual(count.params, ["A"]);
+});
+
+test("runStudentAnonymization records how many test accounts it skipped in its run summary (#1335)", async () => {
+    const pool = new FakePool(createQueryHandler({
+        candidates:   [{ id: 5, mail: "student5@example.test" }],
+        testAccounts: 2,
+    }));
+    const logs = [];
+
+    const result = await runStudentAnonymization({
+        pool,
+        options: { dryRun: false },
+        logger:  { info: message => logs.push(message), error() {} },
+    });
+
+    assert.equal(result.total, 1);
+    assert.equal(result.succeeded, 1);
+    assert.equal(result.skipped, 0);
+    assert.equal(result.skippedTestAccounts, 2);
+    const finalized = pool.client.calls.find(call => call.sql.startsWith("UPDATE student_anonymization_runs"));
+    assert.match(finalized.sql, /skipped_test_accounts = \$4/);
+    assert.deepEqual(finalized.params, ["completed", 1, 0, 2, 77]);
+    assert.ok(logs.some(message => message.includes("skippedTestAccounts=2")));
+});
+
+test("runStudentAnonymization skips a candidate marked as a test account after the selection (#1335)", async () => {
+    const pool = new FakePool(createQueryHandler({
+        candidates:  [{ id: 9, mail: "student9@example.test" }],
+        lockedUsers: [{ id: 9, mail: "student9@example.test", is_test_account: true }],
+    }));
+
+    const result = await runStudentAnonymization({
+        pool,
+        options: { dryRun: false },
+        logger:  createSilentLogger(),
+    });
+
+    assert.equal(result.succeeded, 0);
+    assert.equal(result.skipped, 1);
+    assert.equal(result.skippedTestAccounts, 1);
+    assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE users SET")), false);
+    assert.equal(pool.client.calls.some(call => call.sql.includes("user_erasure_requests")), false);
+    const skipped = pool.client.calls.find(call => call.sql.includes("SET status = 'skipped'"));
+    assert.equal(skipped.params[2], "Account is marked as a test account.");
+    const finalized = pool.client.calls.find(call => call.sql.startsWith("UPDATE student_anonymization_runs"));
+    assert.deepEqual(finalized.params, ["completed", 0, 0, 1, 77]);
+});
+
+test("anonymizeAccountInTransaction anonymizes a test account when the console forgets it (#1335)", async () => {
+    const client = new FakeClient(createQueryHandler({
+        lockedUsers: [{ id: 12, mail: "trainee12@example.test", is_test_account: true }],
+    }));
+
+    const result = await anonymizeAccountInTransaction(client, 3, { id: 12 }, { placeholderText: "******" });
+
+    assert.equal(result.status, "succeeded");
+    assert.ok(client.calls.some(call => call.sql.includes("UPDATE users SET")));
 });

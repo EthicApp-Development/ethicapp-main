@@ -31,6 +31,12 @@ const SKIPPED_MESSAGES = Object.freeze({
     [TEACHER_ROLE]: "Account was already anonymized or is no longer a teacher.",
 });
 
+// The event message of a test account the scheduled job skips (V53, #1335).
+const SKIPPED_TEST_ACCOUNT_MESSAGE = "Account is marked as a test account.";
+
+// The reason the step returns for an account skipped as a test account.
+const SKIPPED_TEST_ACCOUNT_REASON = "test_account";
+
 function parseBoolean(value) {
     return String(value || "").trim().toLowerCase() === "true";
 }
@@ -117,6 +123,9 @@ async function withClient(pool, callback) {
     }
 }
 
+// The students the scheduled job anonymizes, and how many students it
+// leaves out because an administrator marked them as test accounts (V53,
+// #1335). Resolves to { candidates, skippedTestAccounts }.
 async function selectCandidateStudents(client) {
     const result = await client.query(
         `
@@ -124,12 +133,27 @@ async function selectCandidateStudents(client) {
             FROM users
             WHERE role = $1
               AND anonymized_at IS NULL
+              AND is_test_account = false
             ORDER BY id
         `,
         [STUDENT_ROLE]
     );
 
-    return result.rows;
+    const testAccountsResult = await client.query(
+        `
+            SELECT count(*)::int AS skipped_test_accounts
+            FROM users
+            WHERE role = $1
+              AND anonymized_at IS NULL
+              AND is_test_account = true
+        `,
+        [STUDENT_ROLE]
+    );
+
+    return {
+        candidates:          result.rows,
+        skippedTestAccounts: Number(testAccountsResult.rows[0]?.skipped_test_accounts) || 0,
+    };
 }
 
 // `options.targetRole` is the role of the accounts the run anonymizes: `A`,
@@ -171,6 +195,8 @@ function resolveRunStatus({ total, failed }) {
     return "completed";
 }
 
+// `counters.skippedTestAccounts`, set by the scheduled job only, is the
+// number of test accounts the run left out (V53); a run without it records 0.
 async function finalizeAnonymizationRun(client, runId, counters) {
     const status = resolveRunStatus(counters);
 
@@ -180,10 +206,11 @@ async function finalizeAnonymizationRun(client, runId, counters) {
             SET status = $1,
                 succeeded_accounts = $2,
                 failed_accounts = $3,
+                skipped_test_accounts = $4,
                 finished_at = NOW()
-            WHERE id = $4
+            WHERE id = $5
         `,
-        [status, counters.succeeded, counters.failed, runId]
+        [status, counters.succeeded, counters.failed, counters.skippedTestAccounts || 0, runId]
     );
 }
 
@@ -246,12 +273,19 @@ async function recordFailedEvent(pool, runId, userId, error) {
 // transfers the teacher's activities. Otherwise the step reads them: the
 // teachers of the activities the account took part in.
 //
+// `options.skipTestAccounts`, set by the scheduled job only, skips an
+// account an administrator marked as a test account (V53, #1335), also one
+// marked after the job selected its candidates. Forgetting an account from
+// the console leaves it unset: it is an explicit request.
+//
 // Resolves to { status: 'skipped' } when the account no longer has the role
-// or is already anonymized, or { status: 'succeeded', counts,
+// or is already anonymized, { status: 'skipped', reason: 'test_account' }
+// when it is a test account the job skips, or { status: 'succeeded', counts,
 // erasureServiceIds }.
 async function anonymizeAccountInTransaction(client, runId, user, options) {
     const targetRole = options.targetRole || STUDENT_ROLE;
     const identity = buildAnonymousIdentity(targetRole, user.id);
+    const skipTestAccounts = options.skipTestAccounts === true;
 
     await client.query(
         `
@@ -265,7 +299,7 @@ async function anonymizeAccountInTransaction(client, runId, user, options) {
 
     const currentUserResult = await client.query(
         `
-            SELECT id, mail, profile_image_path, profile_image_topbar_path
+            SELECT id, mail, profile_image_path, profile_image_topbar_path, is_test_account
             FROM users
             WHERE id = $1
               AND role = $2
@@ -274,6 +308,21 @@ async function anonymizeAccountInTransaction(client, runId, user, options) {
         `,
         [user.id, targetRole]
     );
+
+    if (skipTestAccounts && currentUserResult.rows[0]?.is_test_account === true) {
+        await client.query(
+            `
+                UPDATE student_anonymization_events
+                SET status = 'skipped',
+                    message = $3,
+                    finished_at = NOW()
+                WHERE run_id = $1
+                  AND user_id = $2
+            `,
+            [runId, user.id, SKIPPED_TEST_ACCOUNT_MESSAGE]
+        );
+        return { status: "skipped", reason: SKIPPED_TEST_ACCOUNT_REASON };
+    }
 
     if (currentUserResult.rowCount === 0) {
         await client.query(
@@ -508,17 +557,23 @@ async function runStudentAnonymization({ pool, options, logger = console }) {
         processName: options?.processName || "student-anonymization-job",
     };
 
-    const candidates = await withClient(pool, selectCandidateStudents);
+    // The scheduled job's step skips test accounts; a forgetting does not.
+    const stepOptions = { ...runOptions, skipTestAccounts: true };
+    const { candidates, skippedTestAccounts } = await withClient(pool, selectCandidateStudents);
     const runId = await withClient(pool, client => createAnonymizationRun(client, runOptions, candidates.length));
+    // skippedTestAccounts counts the test accounts left out of the
+    // candidates, plus any marked after the selection, which the step skips.
     const counters = {
         total: candidates.length,
         succeeded: 0,
         skipped: 0,
         failed: 0,
+        skippedTestAccounts,
     };
 
     normalizedLogger.info(
-        `[student-anonymization] run ${runId} started; candidates=${candidates.length}; dryRun=${runOptions.dryRun}`
+        `[student-anonymization] run ${runId} started; candidates=${candidates.length}; `
+        + `skippedTestAccounts=${skippedTestAccounts}; dryRun=${runOptions.dryRun}`
     );
 
     for (const [index, user] of candidates.entries()) {
@@ -529,13 +584,16 @@ async function runStudentAnonymization({ pool, options, logger = console }) {
         try {
             const result = runOptions.dryRun
                 ? await recordDryRunEvent(pool, runId, user)
-                : await anonymizeStudentAccount(pool, runId, user, runOptions);
+                : await anonymizeStudentAccount(pool, runId, user, stepOptions);
 
             if (result.status === "succeeded") {
                 counters.succeeded += 1;
                 normalizedLogger.info(`[student-anonymization] user ${user.id} anonymized successfully`);
             } else {
                 counters.skipped += 1;
+                if (result.reason === SKIPPED_TEST_ACCOUNT_REASON) {
+                    counters.skippedTestAccounts += 1;
+                }
                 normalizedLogger.info(`[student-anonymization] user ${user.id} skipped: ${result.status}`);
             }
         } catch (error) {
@@ -550,7 +608,7 @@ async function runStudentAnonymization({ pool, options, logger = console }) {
     await withClient(pool, client => finalizeAnonymizationRun(client, runId, counters));
 
     normalizedLogger.info(
-        `[student-anonymization] run ${runId} finished; total=${counters.total}; succeeded=${counters.succeeded}; skipped=${counters.skipped}; failed=${counters.failed}`
+        `[student-anonymization] run ${runId} finished; total=${counters.total}; succeeded=${counters.succeeded}; skipped=${counters.skipped}; failed=${counters.failed}; skippedTestAccounts=${counters.skippedTestAccounts}`
     );
 
     return {
@@ -576,4 +634,5 @@ export {
     parseStudentAnonymizationOptions,
     resolveRunStatus,
     runStudentAnonymization,
+    selectCandidateStudents,
 };

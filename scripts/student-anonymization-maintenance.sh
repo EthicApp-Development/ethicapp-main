@@ -83,7 +83,12 @@ show_window_config() {
 }
 
 target_count() {
-  run_sql -tAc "SELECT count(*) FROM users WHERE role = 'A' AND anonymized_at IS NULL;" | tr -d '[:space:]'
+  run_sql -tAc "SELECT count(*) FROM users WHERE role = 'A' AND anonymized_at IS NULL AND is_test_account = false;" | tr -d '[:space:]'
+}
+
+# Students marked as test accounts (#1335), which the job skips.
+test_account_count() {
+  run_sql -tAc "SELECT count(*) FROM users WHERE role = 'A' AND anonymized_at IS NULL AND is_test_account = true;" | tr -d '[:space:]'
 }
 
 preflight() {
@@ -103,6 +108,7 @@ preflight() {
 
   count="$(target_count)"
   log "Student accounts eligible for anonymization: $count"
+  log "Student test accounts the job will skip: $(test_account_count)"
 }
 
 enter_maintenance() {
@@ -145,6 +151,7 @@ post_check() {
            total_accounts,
            succeeded_accounts,
            failed_accounts,
+           skipped_test_accounts,
            started_at,
            finished_at
     FROM student_anonymization_runs
@@ -152,8 +159,11 @@ post_check() {
     LIMIT 5;
   "
 
-  log "Remaining non-anonymized student accounts:"
+  log "Remaining non-anonymized student accounts, test accounts excluded:"
   target_count
+
+  log "Non-anonymized student test accounts:"
+  test_account_count
 
   log "Compose service state:"
   compose ps

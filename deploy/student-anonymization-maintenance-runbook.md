@@ -25,6 +25,10 @@ timezone. Use an explicit IANA timezone, such as `Europe/Madrid` or
 After anonymization, affected students must create new accounts if they need to
 use EthicApp again.
 
+Students marked as test accounts in the management console (#1335) are not
+anonymized by the job. Review them before each window (see "Review Test
+Accounts").
+
 ## Services
 
 During the window:
@@ -64,11 +68,40 @@ Preflight checks:
 
 - PostgreSQL can be reached.
 - Flyway validation passes.
-- The count of non-anonymized student accounts is displayed.
+- The count of non-anonymized student accounts the job will anonymize is
+  displayed, and the count of student test accounts it will skip.
 - The configured maintenance schedule and timezone are printed.
 
 If preflight fails, do not enter maintenance. Fix the failing dependency and run
 preflight again.
+
+## Review Test Accounts
+
+Before the window, check that every marked account should stay out of the
+anonymization, and that no real student was marked by mistake. In the
+management console, filter the users list by "Test accounts only". Or list
+them with SQL:
+
+```sql
+SELECT id, role, mail, active, last_login_at, created_at
+FROM users
+WHERE is_test_account = true
+  AND anonymized_at IS NULL
+ORDER BY role, mail;
+```
+
+Who marked or unmarked each account, and when, is in the audit log:
+
+```sql
+SELECT occurred_at, admin_user_id, action, target_user_id, target_role, outcome
+FROM admin_audit_events
+WHERE action IN ('account.test_mark', 'account.test_unmark')
+ORDER BY occurred_at DESC;
+```
+
+Remove the mark from the account's page for any student who must be
+anonymized in this window. The mark has no effect on teachers in this job,
+which never anonymizes teachers.
 
 ## Dry Run
 
@@ -114,7 +147,8 @@ scripts/student-anonymization-maintenance.sh execute
 ```
 
 The confirmation variable is required to avoid accidental destructive
-execution. The real run anonymizes eligible student accounts, deactivates them,
+execution. The real run anonymizes eligible student accounts (students not
+anonymized yet and not marked as test accounts), deactivates them,
 invalidates sessions through `session_version`, anonymizes current free-text
 student responses, the strings in their AI service payloads and
 student-provided device metadata, and writes audit rows.
@@ -137,7 +171,10 @@ Confirm:
 
 - The latest non-dry-run has status `completed`.
 - `failed_accounts` is `0`.
-- Remaining eligible student count matches expectations.
+- `skipped_test_accounts` matches the number of student test accounts
+  reviewed before the window.
+- Remaining eligible student count matches expectations (test accounts are
+  counted apart).
 - No application service is unintentionally exposed while NGINX is still in
   maintenance mode.
 
@@ -243,8 +280,8 @@ If the real run fails:
 - Re-run `execute` with `CONFIRM_STUDENT_ANONYMIZATION=true`.
 
 The job is designed for retries: it targets students where
-`users.anonymized_at IS NULL`, so already anonymized accounts are not processed
-again.
+`users.anonymized_at IS NULL` and `users.is_test_account = false`, so already
+anonymized accounts and test accounts are not processed again.
 
 If restoration fails:
 

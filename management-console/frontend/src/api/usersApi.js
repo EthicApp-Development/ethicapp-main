@@ -64,8 +64,10 @@ export async function mutatingJsonHeaders() {
   };
 }
 
-export async function fetchUsers({ keywords = '', role = '', status = '', sort = '', page = 1 }) {
-  const query = toQueryString({ q: keywords, role, status, sort, page });
+// `testAccount` is 'true' (test accounts only), 'false' (no test accounts)
+// or empty (every account).
+export async function fetchUsers({ keywords = '', role = '', status = '', testAccount = '', sort = '', page = 1 }) {
+  const query = toQueryString({ q: keywords, role, status, test_account: testAccount, sort, page });
   const response = await fetch(`/mng/api/users?${query}`, {
     method: 'GET',
     credentials: 'include',
@@ -131,6 +133,21 @@ export async function confirmAccount(userId, payload) {
 export async function deleteAccount(userId, payload) {
   const response = await fetch(`/mng/api/users/${userId}`, {
     method: 'DELETE',
+    credentials: 'include',
+    headers: await mutatingJsonHeaders(),
+    body: JSON.stringify(payload)
+  });
+
+  return parseJson(response);
+}
+
+// Marks (`is_test_account: true`) or unmarks a student or teacher account as
+// a test account (#1335). Resolves to { id, isTestAccount }. A refusal
+// rejects with code ACCOUNT_ANONYMIZED, TEST_ACCOUNT_ROLE_NOT_ALLOWED or
+// USER_NOT_FOUND.
+export async function setTestAccount(userId, payload) {
+  const response = await fetch(`/mng/api/users/${userId}/test-account`, {
+    method: 'PUT',
     credentials: 'include',
     headers: await mutatingJsonHeaders(),
     body: JSON.stringify(payload)

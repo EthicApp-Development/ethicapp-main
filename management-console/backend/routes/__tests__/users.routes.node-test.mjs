@@ -374,7 +374,27 @@ describe('management-console user routes', () => {
     });
 
     assert.deepEqual(listCalls, [
-      { keywords: '', role: 'A', status: 'pending', sort: '', page: 2, pageSize: 10 }
+      { keywords: '', role: 'A', status: 'pending', testAccount: '', sort: '', page: 2, pageSize: 10 }
+    ]);
+  });
+
+  it('passes the test account filter to the users list (#1335)', async () => {
+    const listCalls = [];
+    const router = createUsersRouter({
+      listUsersService: async (payload) => {
+        listCalls.push(payload);
+        return { items: [{ id: 3, isTestAccount: true }], total: 1 };
+      }
+    });
+
+    await withServer(createTestApp(router), async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/mng/api/users?test_account=true`);
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { items: [{ id: 3, isTestAccount: true }], total: 1 });
+    });
+
+    assert.deepEqual(listCalls, [
+      { keywords: '', role: '', status: '', testAccount: 'true', sort: '', page: 1, pageSize: 10 }
     ]);
   });
 
@@ -402,6 +422,7 @@ describe('management-console user routes', () => {
         keywords: 'ana',
         role: 'A',
         status: 'pending',
+        testAccount: '',
         sort: 'created_at_asc',
         page: 2,
         pageSize: 10
