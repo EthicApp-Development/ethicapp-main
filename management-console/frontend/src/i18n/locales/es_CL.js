@@ -20,6 +20,12 @@ export default {
     allRoles: 'Todos los roles',
     status: 'Filtrar por estado',
     allStatuses: 'Todos los estados',
+    testAccount: 'Cuentas de prueba',
+    allAccounts: 'Todas las cuentas',
+    testAccountOptions: {
+      true: 'Solo cuentas de prueba',
+      false: 'Sin cuentas de prueba'
+    },
     search: 'Buscar'
   },
   roles: {
@@ -240,7 +246,8 @@ export default {
       },
       empty: 'No se encontraron usuarios para los filtros aplicados.',
       pagination: 'Página {{page}} de {{totalPages}} ({{total}} usuarios)',
-      accountDeleted: 'Se eliminó la cuenta. Su correo puede usarse para registrarse de nuevo.'
+      accountDeleted: 'Se eliminó la cuenta. Su correo puede usarse para registrarse de nuevo.',
+      testAccount: 'Cuenta de prueba'
     },
     userShow: {
       heading: 'Detalle de cuenta',
@@ -355,6 +362,36 @@ export default {
           administration: 'registros administrativos',
           aiServices: 'trabajos o resultados de servicios de IA',
           accountData: 'datos de la cuenta'
+        }
+      },
+      testAccount: {
+        heading: 'Cuenta de prueba',
+        badge: 'Cuenta de prueba',
+        notMarked: 'Esta no es una cuenta de prueba.',
+        help: 'Las cuentas de prueba se reservan para capacitaciones y pruebas: la anonimización programada de estudiantes las omite. Olvidar la cuenta desde esta página sigue funcionando.',
+        actions: {
+          mark: 'Marcar como cuenta de prueba',
+          unmark: 'Quitar marca de cuenta de prueba'
+        },
+        confirm: {
+          mark: {
+            title: '¿Marcar esta cuenta como cuenta de prueba?',
+            body: 'La anonimización programada de estudiantes omitirá la cuenta de {{name}} ({{email}}) hasta que se quite la marca.',
+            confirm: 'Marcar como cuenta de prueba'
+          },
+          unmark: {
+            title: '¿Quitar la marca de cuenta de prueba?',
+            body: 'La cuenta de {{name}} ({{email}}) se tratará como cualquier otra, también en la anonimización programada de estudiantes.',
+            confirm: 'Quitar marca'
+          }
+        },
+        markSuccess: '{{name}} ahora es una cuenta de prueba.',
+        unmarkSuccess: '{{name}} ya no es una cuenta de prueba.',
+        error: 'No fue posible cambiar la marca de cuenta de prueba.',
+        errors: {
+          accountAnonymized: 'Esta cuenta fue anonimizada, así que no se modificó.',
+          roleNotAllowed: 'Solo las cuentas de estudiante y profesor pueden ser cuentas de prueba, así que no se modificó.',
+          userNotFound: 'Esta cuenta ya no existe.'
         }
       },
       textAcceptance: {

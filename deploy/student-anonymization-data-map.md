@@ -11,6 +11,19 @@ The anonymization job is owned by `management-console` because it is a platform
 administration task. Legacy EthicApp remains the passive owner of several
 affected pedagogical tables.
 
+## Excluded Accounts
+
+The scheduled job selects the students whose `users.anonymized_at` is NULL
+and whose `users.is_test_account` is false (V53, #1335). An administrator
+marks a student or teacher account as a test account in the management
+console, for accounts kept for teacher trainings; the job leaves their data
+as it is, and records how many it skipped in
+`student_anonymization_runs.skipped_test_accounts`. Forgetting a marked
+account from the console still runs the per-account step on it. The periodic
+deletion of test accounts' data is #1336. How to review the marked accounts
+before a window is in `deploy/student-anonymization-maintenance-runbook.md`
+("Review Test Accounts").
+
 ## Manual Inventory Query
 
 Run this query against PostgreSQL to list tables that reference `users` and the
@@ -79,6 +92,7 @@ to `users` that the list does not name.
 | `users.sex`, `users.last_login_at` | Demographic and activity metadata. | In scope. Clear during anonymization. | Covered by the job. |
 | `users.profile_image_path`, `users.profile_image_topbar_path` | Teacher/student profile image references served through protected uploads. | In scope. Null stored paths and delete the files. | Covered by the job. Since #877 the step records the files in `upload_deletion_requests` and ethicapp deletes them in the background; images orphaned before #877 are tracked in #552. |
 | `users.created_at` | Account creation time (V28); NULL for accounts created before it was recorded. | Retain. It does not identify anyone and keeps the account's age for audits. | No action needed. |
+| `users.is_test_account` | Whether an administrator marked the account as a test account (V53, #1335). | Retain. A flag, not personal data, and not a reference to a user; the scheduled job skips accounts where it is true. | No action needed. Forgetting a marked account leaves the flag as it was. |
 | `differential_selection.comment` | Active semantic-differential student justification text. | In scope. Replace free text with the placeholder. | Covered by the job. |
 | `differential_chat.content` | Active semantic-differential group chat text. | In scope. Replace free text with the placeholder. | Covered by the job. |
 | `chat.content` | Active ranking and group chat text through `group-messages` and student session views. | In scope. Replace free text with the placeholder. | Covered by the job. |

@@ -3,7 +3,8 @@
 // A row names the administrator and the target account by id, the action,
 // the outcome and, for a refusal or a failure, an upper-case reason code.
 // Forgetting an account also records the role it was for (target_role, V32),
-// since it covers students and teachers. Publishing an installation text, or
+// since it covers students and teachers, and so does marking or unmarking a
+// test account (V53). Publishing an installation text, or
 // returning it to the bundled text, has no target account: the row names the
 // document, the locale and the version instead (V49). A row never carries
 // personal data or a text's content: no names, emails or free text.
@@ -22,6 +23,8 @@ export const ADMIN_AUDIT_ACTIONS = Object.freeze({
   accountForget: 'account.forget',
   accountErasureRetry: 'account.erasure_retry',
   accountPasswordSet: 'account.password_set',
+  accountTestMark: 'account.test_mark',
+  accountTestUnmark: 'account.test_unmark',
   institutionTextPublish: 'institution_text.publish',
   institutionTextReset: 'institution_text.reset'
 });

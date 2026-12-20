@@ -19,6 +19,8 @@ import ErasureStatusPanel from '../components/users/ErasureStatusPanel.jsx';
 import ForgetStudentButton from '../components/users/ForgetStudentButton.jsx';
 import ForgetTeacherButton from '../components/users/ForgetTeacherButton.jsx';
 import SetPasswordButton from '../components/users/SetPasswordButton.jsx';
+import TestAccountPanel from '../components/users/TestAccountPanel.jsx';
+import { TEST_ACCOUNT_ROLES, canMarkTestAccount } from '../components/users/testAccount.js';
 import TextAcceptancePanel from '../components/users/TextAcceptancePanel.jsx';
 import { unsavedChangesHint } from '../components/users/unsavedChangesHint.js';
 import {
@@ -68,6 +70,7 @@ function UserShowPage() {
   const [createdAt, setCreatedAt] = useState(null);
   const [currentProfile, setCurrentProfile] = useState(null);
   const [accountStatus, setAccountStatus] = useState(ACCOUNT_STATUSES.active);
+  const [isTestAccount, setIsTestAccount] = useState(false);
   // The account as last loaded from the server. Dialogs name the account
   // from it, never from the form, which may hold unsaved edits.
   const [savedForm, setSavedForm] = useState(null);
@@ -99,6 +102,9 @@ function UserShowPage() {
   const canForgetTeacher = savedForm?.role === 'P' && !isAnonymizedAccount;
   // Students and teachers only; auth-backend refuses any other account.
   const canSetPassword = ['A', 'P'].includes(savedForm?.role) && !isAnonymizedAccount;
+  // Students and teachers can be marked as test accounts (#1335).
+  const showsTestAccount = TEST_ACCOUNT_ROLES.includes(savedForm?.role) || isTestAccount;
+  const canChangeTestAccount = canMarkTestAccount({ role: savedForm?.role, anonymized: isAnonymizedAccount });
   const hasUnsavedChanges = savedForm !== null &&
     EDITABLE_FIELDS.some((fieldName) => form[fieldName] !== savedForm[fieldName]);
   const unsavedHint = hasUnsavedChanges
@@ -118,6 +124,7 @@ function UserShowPage() {
     setLastLoginAt(user.lastLoginAt || null);
     setCreatedAt(user.createdAt || null);
     setAccountStatus(accountStatusOf(user));
+    setIsTestAccount(user.isTestAccount === true);
   }, []);
 
   // Reloads the account after an action, so the page shows what was saved.
@@ -346,6 +353,25 @@ function UserShowPage() {
     }
   }
 
+  // Only the mark changes: unsaved edits of the form are kept.
+  function onTestAccountChanged(nextValue) {
+    setError('');
+    setResetMessage('');
+    setIsTestAccount(nextValue);
+    setSuccess(t(
+      nextValue ? 'pages.userShow.testAccount.markSuccess' : 'pages.userShow.testAccount.unmarkSuccess',
+      { name: accountName }
+    ));
+  }
+
+  async function onTestAccountError(message, { changed }) {
+    setSuccess('');
+    setError(message);
+    if (changed && !hasUnsavedChanges) {
+      await reloadUser();
+    }
+  }
+
   function onPasswordSet() {
     setError('');
     setResetMessage('');
@@ -371,6 +397,11 @@ function UserShowPage() {
           <Card.Title className="d-flex align-items-center gap-2 mb-0">
             <i className="fa-solid fa-id-card text-primary" aria-hidden="true" />
             <span>{t('pages.userShow.heading')}</span>
+            {isTestAccount ? (
+              <span className="badge text-bg-info" data-testid="test-account-heading-badge">
+                {t('pages.userShow.testAccount.badge')}
+              </span>
+            ) : null}
           </Card.Title>
           <Button variant="outline-secondary" as={Link} to="/users">
             <i className="fa-solid fa-arrow-left me-2" aria-hidden="true" />
@@ -603,6 +634,19 @@ function UserShowPage() {
             </div>
           ) : null}
         </Form>
+
+        {showsTestAccount ? (
+          <TestAccountPanel
+            userId={id}
+            accountName={accountName}
+            email={savedEmail}
+            isTestAccount={isTestAccount}
+            canChange={canChangeTestAccount}
+            requestConfirmation={requestConfirmation}
+            onChanged={onTestAccountChanged}
+            onError={onTestAccountError}
+          />
+        ) : null}
 
         <TextAcceptancePanel userId={id} />
 

@@ -25,6 +25,11 @@ job stays student-only: a teacher is only forgotten on an administrator's
 request, because it needs ethicapp to finish the activities and a decision
 about the materials.
 
+An administrator can mark a student or teacher account as a test account
+from its page in the management console (#1335), for accounts kept for
+teacher trainings. The scheduled job skips marked students; forgetting a
+marked account on demand still works (see "Test accounts").
+
 After a student account is anonymized:
 
 - The account is disabled.
@@ -52,6 +57,7 @@ After a student account is anonymized:
 | Erasure requests | `database/migrations/V31__user_erasure_requests.sql` (`user_erasure_requests`) | One row per anonymized account and AI Additions service, with its status, attempts and last error. |
 | Erasure processor | `ethicapp/backend/services/user-erasure/` and the `user-forgotten` hook of the tutor and Polyadic adapters | ethicapp sends the requests in the background, with retries, and serves their status and a retry to the console (`/api/admin/user-erasure/`, internal only). |
 | Teacher forgetting | `database/migrations/V32__forget_teacher.sql`, `management-console/backend/helpers/teacher-materials-helper.js`, `account-forgetting.service.js` (`forgetTeacher`, `previewTeacherForgetting`) | Runs of role `P`, the teacher's materials, the dialog's preview (#877). |
+| Test accounts | `database/migrations/V53__test_accounts.sql` (`users.is_test_account`, `student_anonymization_runs.skipped_test_accounts`), `management-console/backend/services/test-account.service.js`, `routes/user-test-account.routes.js`, and the user pages | Marks and unmarks a student or teacher account as a test account; the scheduled job skips marked accounts (#1335). |
 | Upload file deletions | `upload_deletion_requests` (V32), `management-console/backend/helpers/upload-deletion-helper.js`, `ethicapp/backend/services/upload-deletion/` | The per-account step and the teacher's materials record the files they free; ethicapp deletes them in the background, with the claim, lease and backoff of the erasure processor (`ethicapp/backend/services/leased-queue/`). |
 
 ## Ownership Model
@@ -108,7 +114,9 @@ the field-by-field rationale and the manual inventory query.
 ## Audit Model
 
 Each job creates one row in `student_anonymization_runs`. Each processed
-account creates or updates one row in `student_anonymization_events`.
+account creates or updates one row in `student_anonymization_events`. Test
+accounts left out of the candidates have no event; the run counts them in
+`skipped_test_accounts` (V53).
 
 Run statuses:
 
@@ -127,6 +135,35 @@ Event statuses:
 The job logs progress in the form `anonymizing account x of total` and records
 per-account row counts for the data areas it changes. Failed accounts are
 logged individually and do not prevent later candidates from being attempted.
+
+## Test accounts
+
+An administrator marks a student or teacher account as a test account, and
+removes the mark, from the account's page in the management console (#1335):
+`PUT /mng/api/users/:id/test-account` with `{ "is_test_account": true }` or
+`false`, after the step-up confirmation. Each change is recorded in
+`admin_audit_events` as `account.test_mark` or `account.test_unmark`, with
+the account's role; a refused step-up confirmation is recorded too.
+Administrator and anonymized accounts are refused. The database enforces the
+role rule with `users_test_account_role_check` (V53). The users list shows a
+"Test account" badge and filters by the mark.
+
+The scheduled job never selects a marked student: candidates are the
+students with `anonymized_at IS NULL` and `is_test_account = false`. A
+student marked after the job selected its candidates is skipped by the
+per-account step, which locks the account and checks the mark again; its
+event is `skipped` with the message "Account is marked as a test account."
+Each run records the number of test accounts it skipped in
+`student_anonymization_runs.skipped_test_accounts`, and the job logs it
+(`skippedTestAccounts=<n>`) at the start and the end of the run.
+
+Forgetting an account on demand (below) is an explicit request, so it also
+forgets a marked account. Marking teachers has no effect on the scheduled
+job, which is student-only; it records the intent for the periodic deletion
+of test accounts' data (#1336, not implemented yet).
+
+Review the marked accounts before each window: see "Review test accounts"
+in `deploy/student-anonymization-maintenance-runbook.md`.
 
 ## Forgetting a student on demand
 
@@ -377,7 +414,8 @@ npm run anonymization:maintenance -- restore
 
 - The real execution path requires `CONFIRM_STUDENT_ANONYMIZATION=true`.
 - Dry-run mode records skipped audit events and avoids data changes.
-- Candidate selection excludes accounts where `users.anonymized_at IS NOT NULL`.
+- Candidate selection excludes accounts where `users.anonymized_at IS NOT NULL`,
+  and accounts marked as test accounts (`users.is_test_account`, #1335).
 - Each account is processed in its own transaction.
 - The account row is locked before mutation.
 - Account credentials are cleared and the account is deactivated.
@@ -401,7 +439,8 @@ Development verification should include:
 - SQL review of eligible students:
 
 ```sql
-SELECT count(*)
+SELECT count(*) FILTER (WHERE NOT is_test_account) AS eligible,
+       count(*) FILTER (WHERE is_test_account) AS test_accounts_skipped
 FROM users
 WHERE role = 'A'
   AND anonymized_at IS NULL;

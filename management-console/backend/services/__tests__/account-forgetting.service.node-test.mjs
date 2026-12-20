@@ -25,7 +25,7 @@ function summarize(text) {
     [/^SELECT id, mail, role, active, anonymized_at FROM users .* FOR UPDATE$/, 'SELECT target FOR UPDATE'],
     [/^INSERT INTO student_anonymization_runs/, 'INSERT run'],
     [/^INSERT INTO student_anonymization_events/, 'INSERT event'],
-    [/^SELECT id, mail, profile_image_path, profile_image_topbar_path FROM users WHERE id = \$1 AND role = \$2/, 'SELECT student FOR UPDATE'],
+    [/^SELECT id, mail, profile_image_path, profile_image_topbar_path, is_test_account FROM users WHERE id = \$1 AND role = \$2/, 'SELECT student FOR UPDATE'],
     [/^SELECT tmid AS group_id, content FROM differential_chat/, 'SELECT authored messages'],
     [/^UPDATE differential_selection/, 'UPDATE differential_selection'],
     [/^UPDATE differential_chat/, 'UPDATE differential_chat'],
@@ -188,7 +188,8 @@ describe('forgetStudent', () => {
     const run = pool.clientCalls.find((call) => call.step === 'INSERT run');
     assert.deepEqual(run.params, [false, '******', 'A', 1, 'admin-user:7', FORGETTING_PROCESS_NAME]);
     const finalized = pool.clientCalls.find((call) => call.step === 'UPDATE run');
-    assert.deepEqual(finalized.params, ['completed', 1, 0, 91]);
+    // A forgetting skips no test account: it is an explicit request (#1335).
+    assert.deepEqual(finalized.params, ['completed', 1, 0, 0, 91]);
     assert.deepEqual(auditParams(pool.clientCalls), [[7, 'account.forget', 22, 'succeeded', null, 'A']]);
     assert.equal(pool.released, 1);
     assert.deepEqual(pool.poolCalls, []);
