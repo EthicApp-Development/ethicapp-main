@@ -43,6 +43,39 @@ than this file; see their GitHub Releases.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v2026.12.20] - 2026-12-20
+
+Teacher data takeout (epic #1296), hardening of the teacher backend and the NGINX edge, and dependency updates.
+
+Partial release: only the `ethicapp`, `db-migrations`, `management-console`, `auth-backend`, `ethicapp-student` and `nginx` images.
+
+### Added
+
+- "Descargar mis datos" on the teacher's profile page builds, in the background, one zip with everything the teacher owns: their cases with PDFs and rendered pages, their designs, and their activities with phases, groups, responses, chats and stored AI service results. The page warns that activity documents carry participants' names and responses. A package can be downloaded for 7 days by its owner only, and a new request replaces it (#1299, #1300, #1301, #1302, #1303, epic #1296).
+- The package format, `ethicapp-takeout/v1`, has canonical schemas in `canonical-schemas/takeout/`. Every JSON entry is validated before the package is offered, and the manifest records whether each design validates against `ethicapp-v1.schema.json`. A design that uses another teacher's case carries only a reference to it (#1298, #1309, #1300, epic #1296).
+- Every design has a stable UUID, returned by the API (#1297, epic #1296).
+- `ethicapp` logs, once a minute at debug level, how many composing signals it received, dropped, coalesced and sent to AI services (#1207).
+
+### Changed
+
+- Saving a design no longer stores fields that come from database rows, among them the associated case with its author's email; takeout packages drop those fields from designs saved earlier (#1318, epic #1296).
+- `POST /designs` and `PATCH /designs/:id` refuse a phase with an unknown `mode` or `grouping_algorithm` with `400 INVALID_PHASE_FIELDS` (#1281).
+- In the activity reports, a text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe, so a spreadsheet reads it as text; numbers are unchanged (#1282).
+
+### Security
+
+- The teacher backend refuses writes that a browser sends from another site with `403 CROSS_ORIGIN_REQUEST`, and no longer answers every origin with CORS access (#1284, #1285).
+- The NGINX edge sends common security headers on every response, and a `Content-Security-Policy-Report-Only` that reports violations in the browser console without blocking anything (#1283, #1286).
+- Forgetting an account in the management console deletes its takeout packages, expires other teachers' packages that hold its data, and removes the case author's email from stored designs (#1304, #1318, epic #1296).
+- `semver`, `minimatch` (under `nodemon`) and `vite` (development servers) are updated in the services that used affected versions, and the root lint tooling moves to ESLint 10 (#1316, #1287, #1288, #1289, #1291, #1292, #1293, #1278, #1279).
+
+### Deployment
+
+- Migrations: V51 (`designs.uuid`, filled for existing designs) and V52 (`takeout_requests`).
+- Environment contract: adds `ETHICAPP_PUBLIC_BASE_URL` for `ethicapp`, required, not a secret: the installation's public origin, written into each takeout package. Without it, `ethicapp` logs an error at startup and every takeout request fails with `PUBLIC_BASE_URL_NOT_CONFIGURED`; the rest of the application works. Set it in every deployment target before moving `ethicapp` to this tag.
+- Takeout packages are written under `takeouts/` in the uploads storage and served only through the owner's download endpoint.
+- New dependency: `fflate` in `ethicapp`.
+
 ## [v2026.12.06.1] - 2026-12-06
 
 Every Node.js service is built and runs on Node.js 26 (epic #1260), and the `ethicapp-student` image build runs the service's tests.
@@ -1026,6 +1059,7 @@ Earliest published image set of ethicapp-main in the registry, built from 32b294
 - A GitHub workflow publishes the service images to GHCR, and a canonical environment contract (`config/env.contract.yml`) describes the deployment variables.
 - Production Compose runs separate Redis instances for sessions and for cache, configured with `REDIS_SESSION_*` and `REDIS_CACHE_*` and falling back to `REDIS_*`.
 
+[v2026.12.20]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.20
 [v2026.12.06.1]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.06.1
 [v2026.12.06]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.06
 [v2026.11.23]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.11.23
