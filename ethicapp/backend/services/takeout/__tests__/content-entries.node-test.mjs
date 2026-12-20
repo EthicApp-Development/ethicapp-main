@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { Validator } from "@cfworker/json-schema";
 
 import { OWN_CASES_SQL } from "../content-cases.js";
-import { OWN_DESIGNS_SQL } from "../content-designs.js";
+import { OWN_DESIGNS_SQL, ROW_DERIVED_DOCUMENT_FIELDS } from "../content-designs.js";
 import {
     buildCaseEntries,
     buildDesignEntries,
@@ -228,6 +228,66 @@ function validDesign(overrides = {}) {
         languageCode: "es_CL",
         ...overrides,
     };
+}
+
+// A document as the editor saved it before the save routes dropped the
+// row-derived fields: the object GET /designs returned (normalizeDesignRow in
+// controllers/designs.js), with a case by another teacher whose author email
+// is a colleague's (#1296, decision "No author emails").
+function listedDesign(overrides = {}) {
+    return validDesign({
+        id:                      21,
+        public:                  true,
+        visibility:              "public",
+        locked:                  false,
+        archived:                false,
+        licenseCode:             "CC-BY-SA-4.0",
+        attributionText:         "\"Bridge dilemma\", by Ana Rojas",
+        originalDesignId:        3,
+        importedFromDesignId:    3,
+        sourceDesignTitle:       "Source design",
+        sourceDesignAuthor:      "Luis Soto",
+        sourceDesignLicenseCode: "CC-BY-SA-4.0",
+        isEditableCopy:          true,
+        associatedCase:          {
+            id:                    11,
+            title:                 "El caso del puente",
+            authorFirstname:       "Luis",
+            authorLastname:        "Soto",
+            authorEmail:           COLLEAGUE_EMAIL,
+            visibility:            "public",
+            licenseCode:           "CC-BY-NC-SA-4.0",
+            languageCode:          "es_CL",
+            archived:              false,
+            attributionText:       null,
+            originalCaseId:        null,
+            importedFromCaseId:    null,
+            sourceCaseTitle:       null,
+            sourceCaseAuthor:      null,
+            sourceCaseLicenseCode: null,
+            isEditableCopy:        true,
+            rightsStatus:          "own_work",
+            licenseNotes:          null,
+            permissionStatement:   null,
+            commercialSource:      null,
+        },
+        userOwned:      true,
+        createdAt:      "2026-04-01T12:00:00.000Z",
+        usesAiServices: false,
+        uuid:           UUID.designValid,
+        ...overrides,
+    });
+}
+
+// Every string in `value` that looks like an email address, with its path.
+function emailLikeStrings(value, at = []) {
+    if (typeof value === "string") {
+        return /[^\s@]+@[^\s@]+\.[^\s@]+/u.test(value) ? [{ path: at.join("."), value }] : [];
+    }
+    if (value && typeof value === "object") {
+        return Object.entries(value).flatMap(([key, child]) => emailLikeStrings(child, [...at, key]));
+    }
+    return [];
 }
 
 function designRow(overrides = {}) {
@@ -669,7 +729,8 @@ describe("takeout case and design entries (#1300)", () => {
             const stored = validDesign();
             stored.metainfo.institution = "";
             delete stored.metainfo.creation_date;
-            stored.visibility = "private";
+            // A field neither the schema nor the row defines.
+            stored.legacyNote = "kept";
             const result = await buildDesigns([designRow({
                 design_uuid: UUID.designBroken,
                 design:      stored,
@@ -687,7 +748,7 @@ describe("takeout case and design entries (#1300)", () => {
 
             const document = entryAt(result, `designs/${UUID.designBroken}/design.json`).document;
             assert.equal(document.metainfo.institution, "");
-            assert.equal(document.visibility, "private", "nothing else is corrected");
+            assert.equal(document.legacyNote, "kept", "nothing else is corrected");
             assert.equal(Object.hasOwn(document, "caseId"), false);
         });
 
@@ -744,6 +805,39 @@ describe("takeout case and design entries (#1300)", () => {
             assert.equal(result.entries[1].document, null);
             assert.equal(result.entries[0].document.title, null);
             assert.equal(result.designValidations[0].valid, false);
+        });
+
+        it("drops the row-derived fields a document saved from the editor holds", async () => {
+            const stored = listedDesign();
+            const result = await buildDesigns([designRow({ design: stored })]);
+            assertBuilderOutput(root, result);
+
+            const document = entryAt(result, `designs/${UUID.designValid}/design.json`).document;
+            assert.deepEqual(document, packageDesignDocument(validDesign({
+                public:    true,
+                locked:    false,
+                userOwned: true,
+            })));
+            for (const field of ROW_DERIVED_DOCUMENT_FIELDS) {
+                assert.equal(Object.hasOwn(document, field), false, field);
+            }
+            assert.equal(result.designValidations[0].valid, true, "the validation result does not change");
+            assert.equal(validators.design.validate(stored).valid, true, "the stored document validates too");
+        });
+
+        it("exports no email-like string in a design document but `metainfo.email`", async () => {
+            const result = await buildDesigns([
+                designRow({ design: listedDesign() }),
+                designRow({ design_uuid: UUID.designBare, design: listedDesign({ id: 22 }) }),
+            ]);
+            const documents = result.entries
+                .filter(entry => entry.kind === "design_document")
+                .map(entry => entry.document);
+            assert.equal(documents.length, 2);
+            for (const document of documents) {
+                const emails = emailLikeStrings(document);
+                assert.deepEqual(emails, [{ path: "metainfo.email", value: TEACHER_EMAIL }]);
+            }
         });
 
         it("keeps only the teacher's own email, in the stored document", async () => {
@@ -811,13 +905,16 @@ describe("takeout content helpers (#1300)", () => {
         assertValid(validators.representation, copy, "the package copy");
     });
 
-    it("drops only the stale fields of a design document", () => {
-        const stored = validDesign({ id: 21, public: true });
+    it("drops only the row-derived fields of a design document", () => {
+        const stored = listedDesign();
         const document = packageDesignDocument(stored);
-        assert.equal(document.id, 21);
         assert.equal(document.public, true);
-        assert.deepEqual(Object.keys(stored).filter(key => !Object.hasOwn(document, key)),
-            ["caseId", "tags", "languageCode"]);
+        assert.equal(document.locked, false);
+        assert.equal(document.userOwned, true);
+        assert.equal(document.metainfo.email, TEACHER_EMAIL);
+        assert.deepEqual(Object.keys(stored).filter(key => !Object.hasOwn(document, key)).sort(),
+            [...ROW_DERIVED_DOCUMENT_FIELDS].sort());
+        assert.equal(stored.associatedCase.authorEmail, COLLEAGUE_EMAIL, "the stored document is unchanged");
         assert.equal(packageDesignDocument(undefined), null);
     });
 

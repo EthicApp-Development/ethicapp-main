@@ -21,6 +21,7 @@ import { URL } from "node:url";
 import { Validator } from "@cfworker/json-schema";
 import pg from "pg";
 
+import { ROW_DERIVED_DESIGN_FIELDS } from "../../../helpers/design-document.js";
 import { buildCaseEntries, buildDesignEntries } from "../content-entries.js";
 import { leafErrors } from "../content-schemas.js";
 
@@ -295,9 +296,24 @@ test("the case and design entries of a teacher's package", { skip: SKIP_REASON }
             "INSERT INTO designs_tags (design_id, tag_id, assigned_by) VALUES ($1, $2, $3)",
             [ownDesign.id, tags.tagId, teacher.id]
         );
+        // Saved from the designs list, as the editor did before epic #1296's
+        // fix: with the associated case, whose author email is a colleague's.
         const referencingDesign = await insertDesign(teacher.id, {
-            document: designDocument({ title: "Referencing design", email: teacher.mail }),
-            caseId:   othersCase.id,
+            document: {
+                ...designDocument({ title: "Referencing design", email: teacher.mail }),
+                visibility:         "private",
+                sourceDesignAuthor: "Luis Soto",
+                createdAt:          "2026-04-01T12:00:00.000Z",
+                usesAiServices:     false,
+                associatedCase:     {
+                    id:              othersCase.id,
+                    title:           "Other teacher's case",
+                    authorFirstname: "Luis",
+                    authorLastname:  "Soto",
+                    authorEmail:     colleagueEmail,
+                },
+            },
+            caseId: othersCase.id,
         });
         const brokenDesign = await insertDesign(teacher.id, {
             document: designDocument({
@@ -417,7 +433,7 @@ test("the case and design entries of a teacher's package", { skip: SKIP_REASON }
         assert.deepEqual(designs.designValidations.map(result => result.valid),
             [true, true, false]);
         for (const entry of designs.entries.filter(item => item.kind === "design_document")) {
-            for (const field of ["caseId", "tags", "languageCode"]) {
+            for (const field of ROW_DERIVED_DESIGN_FIELDS) {
                 assert.equal(Object.hasOwn(entry.document, field), false, `${entry.path} ${field}`);
             }
         }
