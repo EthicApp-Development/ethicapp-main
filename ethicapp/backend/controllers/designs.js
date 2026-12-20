@@ -9,6 +9,10 @@ import { requireRole } from "../helpers/auth-helper.js";
 import { buildDesignCopyDocument } from "../helpers/design-copy.js";
 import { withoutRowDerivedFields } from "../helpers/design-document.js";
 import {
+    readInstallationName,
+    withInstallationInstitution,
+} from "../helpers/design-institution.js";
+import {
     caseVideosJsonSql,
     normalizeCaseVideoSummaries,
 } from "../helpers/case-videos.js";
@@ -584,6 +588,13 @@ router.post("/designs", async (req, res) => {
             }
         }
 
+        // The installation's name is the institution of a new design that
+        // has none (#1341).
+        const newDocument = withInstallationInstitution(
+            designNoId,
+            await readInstallationName(sql => rpg2.execSQL({ dbcon: config.dbconnString, sql }))
+        );
+
         // Insert the new design into the database
         const result = await rpg2.singleSQL({
             dbcon: config.dbconnString,
@@ -594,7 +605,7 @@ router.post("/designs", async (req, res) => {
             `,
             sqlParams: [
                 rpg2.param("plain", sessionUid), // Pass the session user ID as creator
-                rpg2.param("plain", JSON.stringify(designNoId)), // Serialize the design object
+                rpg2.param("plain", JSON.stringify(newDocument)), // Serialize the design object
                 rpg2.param("plain", caseId),
                 rpg2.param("plain", nextVisibility),
                 rpg2.param("plain", isPublicVisibility(nextVisibility)),

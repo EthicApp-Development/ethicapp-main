@@ -2,6 +2,10 @@ import {
     ROW_DERIVED_DESIGN_FIELDS,
     withoutRowDerivedFields,
 } from "../../helpers/design-document.js";
+import {
+    readInstallationName,
+    withInstallationInstitution,
+} from "../../helpers/design-institution.js";
 import { DESIGN_SCHEMA_FILE, validateDesignDocument } from "./content-schemas.js";
 import {
     assertTakeoutUserId,
@@ -27,6 +31,10 @@ import {
  *   that is not the exporting teacher's own address (#1342); nothing else is
  *   corrected (#1296, review decision 2). The row is their source of truth,
  *   and the envelope carries what the package needs of it.
+ * - An empty or missing `metainfo.institution` is filled with the
+ *   installation's name, read once per package, before validation, when the
+ *   installation has one (#1341, helpers/design-institution.js). A non-empty
+ *   one goes out as stored.
  * - A design that does not validate against ethicapp-v1.schema.json is
  *   exported all the same, with its leaf errors in `designValidations`.
  * - The teacher's own case is referenced as included, by the path of its
@@ -47,8 +55,9 @@ export const DESIGN_ENVELOPE_KIND = "ethicapp_takeout_design_envelope";
 // case author's (decision "No author emails"), and the source design's author.
 // The fields the schema defines (`public`, `locked`, `userOwned`, `metainfo`)
 // stay as stored, so that validation results do not change, except for a
-// `metainfo.email` that is not the teacher's (packageDesignDocument). The list
-// lives in helpers/design-document.js, which the save routes share.
+// `metainfo.email` that is not the teacher's (packageDesignDocument) and an
+// empty `metainfo.institution`, which is filled (#1341). The list lives in
+// helpers/design-document.js, which the save routes share.
 export const ROW_DERIVED_DOCUMENT_FIELDS = ROW_DERIVED_DESIGN_FIELDS;
 
 export const OWN_DESIGNS_SQL = `
@@ -149,11 +158,14 @@ function caseReference(row) {
     };
 }
 
-function designEntries(row, teacherEmail) {
+function designEntries(row, { teacherEmail, installationName }) {
     const designUuid = packageUuid(row.design_uuid);
     const directory = designDirectory(designUuid);
     const documentPath = `${directory}/design.json`;
-    const document = packageDesignDocument(row.design, { teacherEmail });
+    const document = withInstallationInstitution(
+        packageDesignDocument(row.design, { teacherEmail }),
+        installationName
+    );
     const validation = validateDesignDocument(document);
 
     const envelope = {
@@ -216,10 +228,14 @@ export async function buildDesignEntries({ userId, dbQuery = defaultDbQuery } = 
     assertTakeoutUserId(userId);
     const rows = await dbQuery(OWN_DESIGNS_SQL, [Number(userId)]);
     const [teacher] = await dbQuery(TEACHER_EMAIL_SQL, [Number(userId)]);
+    const installationName = await readInstallationName(dbQuery);
     const entries = [];
     const designValidations = [];
     for (const row of rows) {
-        const built = designEntries(row, teacher?.mail ?? null);
+        const built = designEntries(row, {
+            teacherEmail: teacher?.mail ?? null,
+            installationName,
+        });
         entries.push(...built.entries);
         designValidations.push(built.validation);
     }

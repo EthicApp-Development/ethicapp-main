@@ -125,7 +125,8 @@ export function CreateDesignController($scope, $window,
             const userInformation = await UserInformationService.getUserInformation();
             const design = factory(title, userInformation.name);
 
-            design.metainfo.institution = userInformation.institution_name || "";
+            // The server sets the installation's name as the institution (#1341).
+            design.metainfo.institution = "";
             design.metainfo.email = userInformation.email;
             design.caseId = vm.associatedCase?.id || null;
             design.tags = vm.tags;
