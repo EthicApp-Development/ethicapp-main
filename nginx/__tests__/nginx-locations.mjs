@@ -96,9 +96,36 @@ export function findAll(directives, name) {
     ]);
 }
 
-export function serverLocations(path) {
-    const text = fs.readFileSync(new URL(`../conf.d/${path}`, import.meta.url), "utf8");
-    const servers = findAll(parse(tokenize(text)), "server");
+// The file the entrypoint writes for `location = /` (#1333), and the file it
+// copies there when no variable changes it.
+export const ROOT_LOCATION_INCLUDE = "/etc/nginx/ethicapp/root-location.conf";
+export const DEFAULT_INCLUDES = { [ROOT_LOCATION_INCLUDE]: "root-sign-in.conf" };
+
+export function readConfig(path) {
+    return parse(tokenize(fs.readFileSync(new URL(`../conf.d/${path}`, import.meta.url), "utf8")));
+}
+
+// Replaces each `include` of a file the entrypoint writes under
+// /etc/nginx/ethicapp/ with the directives of the conf.d file it puts there,
+// as given by `includes` (null: an empty file). Other includes, such as
+// mime.types, stay as they are.
+function expandIncludes(directives, includes) {
+    return directives.flatMap((directive) => {
+        if (directive.name === "include" && directive.args[0].startsWith("/etc/nginx/ethicapp/")) {
+            const [target] = directive.args;
+            assert.ok(Object.hasOwn(includes, target), `no file given for include ${target}`);
+            return includes[target] === null ? [] : expandIncludes(readConfig(includes[target]), includes);
+        }
+        return directive.children
+            ? [{ ...directive, children: expandIncludes(directive.children, includes) }]
+            : [directive];
+    });
+}
+
+// The locations of the configuration's server, with its includes replaced as
+// `includes` says (by default, as the entrypoint does when no variable is set).
+export function serverLocations(path, includes = DEFAULT_INCLUDES) {
+    const servers = findAll(expandIncludes(readConfig(path), includes), "server");
     assert.equal(servers.length, 1, `${path} should have one server block`);
 
     return servers[0].children

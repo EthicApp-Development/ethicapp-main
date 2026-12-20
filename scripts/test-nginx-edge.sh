@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Checks how the NGINX edge answers missing sessions and outages (#664), for
-# both the production template and dev.conf. It builds the nginx image, runs it
-# on a private Docker network next to stub upstreams, and compares status,
-# Content-Type and a body or header fragment for each case, and that every
-# response carries the common headers once.
+# both the production template and dev.conf, and the notice of an installation
+# that has moved (#1333), with and without maintenance mode. It builds the
+# nginx image, runs it on a private Docker network next to stub upstreams, and
+# compares status, Content-Type and a body or header fragment for each case,
+# and that every response carries the common headers once. It also checks that
+# NGINX refuses to start with an invalid NGINX_MOVED_TO_URL.
 #
 # Stubs: auth-backend answers the session check from the auth.sid cookie
 # (valid: 200, broken: 502, anything else: 401); ethicapp-student returns its
@@ -114,6 +116,8 @@ run_cases() {
   local broken=(--cookie 'auth.sid=broken')
   local page='EthicApp is temporarily unavailable.'
 
+  check "bare /login goes to the sign-in page" 302 text/html 'Location: /auth/login' \
+    "${nav[@]}" "$base/login"
   check "expired session, API call" 401 application/json '{"status":"expired"}' \
     "${api[@]}" "$base/home"
   check "expired session, navigation" 302 text/html 'Location: /auth/login' \
@@ -249,11 +253,96 @@ start_edge() {
   exit 1
 }
 
+# The notice of an installation that has moved (#1333), at / only.
+MOVED_TO='https://platform.ethicapp.info'
+
+check_root_sign_in() {
+  check "root opens the sign-in page" 302 text/html 'Location: /auth/' \
+    --header 'Sec-Fetch-Mode: navigate' "$1/"
+}
+
+check_moved_notice() {
+  local base="$1"
+  check "moved notice at /, in Spanish" 200 text/html 'EthicApp se trasladó a' "$base/"
+  check "moved notice at /, in English" 200 text/html 'EthicApp has moved to' "$base/"
+  check "moved notice links the full address" 200 text/html \
+    "<a href=\"$MOVED_TO\">$MOVED_TO</a>" "$base/"
+  check "moved notice is not stored" 200 text/html 'Cache-Control: no-store' "$base/"
+  check "moved notice's logo" 200 image/svg+xml 'svg' "$base/images/logos/ethicapp-logo.svg"
+  check_headers "response headers, moved notice" "$base/"
+}
+
+# check_refused <description> <value> [docker run args...]: NGINX does not
+# start with this NGINX_MOVED_TO_URL, and says why.
+check_refused() {
+  local description="$1" value="$2" state=""
+  shift 2
+  docker rm -f "$PREFIX-edge" >/dev/null 2>&1 || true
+  docker run --detach --name "$PREFIX-edge" --network "$NETWORK" \
+    --env NGINX_MOVED_TO_URL="$value" "$@" "$IMAGE" >/dev/null
+  for _ in $(seq 1 50); do
+    state="$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$PREFIX-edge")"
+    [ "${state%% *}" = exited ] && break
+    sleep 0.2
+  done
+  if [ "${state%% *}" = exited ] && [ "${state#* }" != 0 ] \
+    && docker logs "$PREFIX-edge" 2>&1 | grep -q 'NGINX_MOVED_TO_URL is invalid'; then
+    echo "  PASS  refuses $description"
+  else
+    echo "  FAIL  refuses $description: container state '$state'"
+    FAILURES=$((FAILURES + 1))
+  fi
+  docker rm -f "$PREFIX-edge" >/dev/null 2>&1 || true
+}
+
 echo "Production template (nginx/conf.d/default.conf.template):"
-run_cases "$(start_edge)"
+BASE="$(start_edge)"
+check_root_sign_in "$BASE"
+run_cases "$BASE"
 
 echo "Development config (nginx/conf.d/dev.conf):"
-run_cases "$(start_edge --volume "$ROOT/nginx/conf.d/dev.conf:/etc/nginx/dev.conf:ro")"
+BASE="$(start_edge --volume "$ROOT/nginx/conf.d/dev.conf:/etc/nginx/dev.conf:ro")"
+check_root_sign_in "$BASE"
+run_cases "$BASE"
+
+echo "Production template with NGINX_MOVED_TO_URL (trailing slash dropped):"
+BASE="$(start_edge --env NGINX_MOVED_TO_URL="$MOVED_TO/")"
+check_moved_notice "$BASE"
+run_cases "$BASE"
+
+echo "Maintenance mode:"
+BASE="$(start_edge --env NGINX_MAINTENANCE_MODE=true)"
+check "maintenance at /" 503 text/html 'Scheduled maintenance' "$BASE/"
+check "maintenance at /auth/login" 503 text/html 'Scheduled maintenance' "$BASE/auth/login"
+
+echo "Maintenance mode with NGINX_MOVED_TO_URL:"
+BASE="$(start_edge --env NGINX_MAINTENANCE_MODE=true --env NGINX_MOVED_TO_URL="$MOVED_TO")"
+check_moved_notice "$BASE"
+check "maintenance at /auth/login" 503 text/html 'Scheduled maintenance' "$BASE/auth/login"
+check "maintenance at /login" 503 text/html 'Scheduled maintenance' "$BASE/login"
+check "maintenance at /student/" 503 text/html 'Scheduled maintenance' "$BASE/student/"
+check "maintenance health check" 200 text/plain 'maintenance' "$BASE/healthz"
+
+echo "Invalid NGINX_MOVED_TO_URL:"
+check_refused "http" 'http://platform.ethicapp.info'
+check_refused "a port" 'https://platform.ethicapp.info:443'
+check_refused "a path" 'https://platform.ethicapp.info/login'
+check_refused "a query" 'https://platform.ethicapp.info?from=alpha'
+check_refused "a fragment" 'https://platform.ethicapp.info#top'
+check_refused "user info" 'https://user@platform.ethicapp.info'
+check_refused "an upper-case host" 'https://Platform.ethicapp.info'
+check_refused "a host without a dot" 'https://localhost'
+check_refused "a space" 'https://platform.ethicapp.info evil'
+check_refused "a semicolon" 'https://platform.ethicapp.info;return 302 https://evil.example'
+check_refused "a double quote" 'https://platform.ethicapp.info"'
+check_refused "a single quote" "https://platform.ethicapp.info'"
+check_refused "a dollar sign" 'https://$host.ethicapp.info'
+check_refused "a less-than sign" 'https://platform.ethicapp.info<script>'
+check_refused "a greater-than sign" 'https://platform.ethicapp.info>'
+check_refused "http in maintenance mode" 'http://platform.ethicapp.info' \
+  --env NGINX_MAINTENANCE_MODE=true
+check_refused "http with the development config" 'http://platform.ethicapp.info' \
+  --volume "$ROOT/nginx/conf.d/dev.conf:/etc/nginx/dev.conf:ro"
 
 if [ "$FAILURES" -gt 0 ]; then
   echo "$FAILURES check(s) failed."

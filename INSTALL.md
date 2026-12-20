@@ -253,6 +253,33 @@ query, fragment or credentials make it invalid. When it is missing or invalid,
 request fails with `PUBLIC_BASE_URL_NOT_CONFIGURED` until it is set. The root
 `docker-compose.yml` sets `http://localhost` for local development.
 
+## Moved Installation Notice
+
+When an installation's users move to another installation, its NGINX edge can
+tell them so at the root path. Set the new address for the `nginx` container:
+
+```bash
+NGINX_MOVED_TO_URL=https://platform.ethicapp.info
+```
+
+NGINX then answers `/` with a static page, in Spanish and then English, that
+names the new address and links to it. Nothing redirects: the page has no
+script and no automatic refresh, and every other path (`/login`, `/auth/`,
+`/student/`, `/mng/`, `/api/...`) keeps working as before. The response is sent
+with `Cache-Control: no-store`. With `NGINX_MAINTENANCE_MODE=true` as well, `/`
+shows the notice and every other path the maintenance page (`503`).
+
+The value comes only from the environment, and it is checked when the
+container starts: `https://` followed by a lowercase host name with at least
+one dot, with no port, path, query, fragment or user info. One trailing slash
+is dropped. Any other value stops the container with an error that names
+`NGINX_MOVED_TO_URL`.
+
+To retire the notice, unset the variable (or leave it empty) and restart the
+`nginx` container: `/` opens the sign-in page again. The development
+configuration (`nginx/conf.d/dev.conf`) does not serve the notice, outside
+maintenance mode.
+
 ## AI Services (AI Additions)
 
 EthicApp's AI features come from a separate deployment, EthicApp AI Additions

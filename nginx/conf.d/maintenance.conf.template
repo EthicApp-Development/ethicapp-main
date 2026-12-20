@@ -33,6 +33,15 @@ server {
         access_log off;
     }
 
+    # The logo of the moved notice, at the same address as in
+    # default.conf.template.
+    location ^~ /images/logos/ {
+        alias /usr/share/nginx/html/static/logos/;
+        expires 30d;
+        add_header Cache-Control "public, max-age=2592000";
+        access_log off;
+    }
+
     location ^~ /favicon/ {
         alias /usr/share/nginx/html/static/favicon/;
         expires 30d;
@@ -46,6 +55,11 @@ server {
         add_header Cache-Control "public, max-age=2592000";
         access_log off;
     }
+
+    # `location = /` of the moved notice when NGINX_MOVED_TO_URL is set
+    # (root-moved-maintenance.conf, #1333); empty otherwise, so `/` answers
+    # 503 like every other path.
+    include /etc/nginx/ethicapp/root-location.conf;
 
     location = /maintenance/ {
         return 503;

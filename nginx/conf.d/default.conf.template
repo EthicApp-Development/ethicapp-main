@@ -268,9 +268,10 @@ server {
     # Auth SPA publica
     # Canonical base: /auth
     # ---------------------------------------
-    location = / {
-        return 302 /auth/;
-    }
+    # `location = /`, written by the entrypoint: the sign-in redirect
+    # (root-sign-in.conf), or the notice of an installation that has moved
+    # when NGINX_MOVED_TO_URL is set (root-moved.conf, #1333).
+    include /etc/nginx/ethicapp/root-location.conf;
 
     location = /auth {
         return 302 /auth/;

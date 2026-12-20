@@ -179,6 +179,10 @@ The `/healthz` and `/readyz` endpoints return `200` with the text
 services are intentionally stopped. Disable maintenance mode by starting NGINX
 again with `NGINX_MAINTENANCE_MODE=false` or by unsetting the variable.
 
+When `NGINX_MOVED_TO_URL` is set as well, `/` answers `200` with the notice of
+an installation that has moved instead of the maintenance page; see "Moved
+Installation Notice" in `INSTALL.md`.
+
 In normal production mode, NGINX renders its upstream configuration from
 `nginx/conf.d/default.conf.template` at container startup. The upstream service
 names remain stable Docker DNS names, while the ports come from the same
