@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "takeout-design-envelope/v1",
+  "kind": "ethicapp_takeout_design_envelope",
+  "designUuid": "c4a1e7b2-6f3d-4a8e-9b0c-2d1e3f4a5b6c",
+  "title": "Ranking of stakeholders",
+  "case": {
+    "caseUuid": "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9",
+    "included": false,
+    "title": "The pharmacy case",
+    "attribution": "Used with permission of the publisher.",
+    "licenseCode": "USED_WITH_PERMISSION"
+  },
+  "languageCode": "en_US",
+  "licenseCode": "CC-BY-SA-4.0",
+  "attribution": null,
+  "tags": [],
+  "archived": true,
+  "createdAt": null,
+  "lineage": {
+    "originalDesignUuid": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+    "importedFromDesignUuid": null,
+    "sourceTitle": "Stakeholder ranking",
+    "sourceAuthor": "Carla Méndez",
+    "sourceLicenseCode": "CC-BY-SA-4.0"
+  },
+  "document": "designs/c4a1e7b2-6f3d-4a8e-9b0c-2d1e3f4a5b6c/design.json"
+}

@@ -3,6 +3,7 @@ import path from "path";
 
 import { uploadsPath } from "../../config/uploads.config.js";
 import { createLeasedRequestProcessor } from "../leased-queue/leased-request-processor.js";
+import { resolveTakeoutPackagePath, TAKEOUTS_DIRECTORY } from "../takeout/takeout-paths.js";
 import { uploadDeletionRequestsStore } from "./upload-deletion-requests.store.js";
 
 /**
@@ -14,19 +15,25 @@ import { uploadDeletionRequestsStore } from "./upload-deletion-requests.store.js
  *
  * For each request:
  * - the path must be one ethicapp may delete: relative, without `.` or `..`
- *   segments, under `cases/` or `user-profiles/`, resolving inside the
- *   uploads root, also once symbolic links in its parent are resolved; a
- *   directory only as `cases/<id>`. Anything else fails (INVALID_PATH);
+ *   segments, under `cases/`, `user-profiles/` or `takeouts/`, resolving
+ *   inside the uploads root, also once symbolic links in its parent are
+ *   resolved; a directory only as `cases/<id>`, and under `takeouts/` only a
+ *   package file, `takeouts/<user_id>/<request_id>.zip` (#1304). Anything
+ *   else fails (INVALID_PATH);
  * - a path that a row still references (a copy whose PDF copy failed points
- *   to the source case's PDF, for example) is kept, and the request ends
- *   `skipped` with STILL_REFERENCED;
+ *   to the source case's PDF, a takeout package that is `ready`, for
+ *   example) is kept, and the request ends `skipped` with STILL_REFERENCED;
  * - otherwise the path is removed (a missing path counts as removed), and
  *   then the directories it leaves empty, up to the top-level folder;
  * - a file system error is retried with backoff (FS_EACCES, FS_EBUSY, ...),
  *   except those a retry cannot fix (FS_EISDIR, FS_ENOTDIR, ...).
  */
 
-export const DELETABLE_TOP_LEVEL_DIRECTORIES = Object.freeze(["cases", "user-profiles"]);
+export const DELETABLE_TOP_LEVEL_DIRECTORIES = Object.freeze([
+    "cases",
+    "user-profiles",
+    TAKEOUTS_DIRECTORY,
+]);
 
 const SEGMENT_PATTERN = /^[A-Za-z0-9_.-]+$/;
 const CASE_DIRECTORY_PATTERN = /^cases\/[1-9][0-9]{0,9}$/;
@@ -61,6 +68,14 @@ export function resolveDeletablePath(uploadsRoot, { path: relativePath, recursiv
     }
 
     if (recursive && !CASE_DIRECTORY_PATTERN.test(relativePath)) {
+        return null;
+    }
+
+    // Under takeouts/, a package file only (takeout-paths.js).
+    if (
+        segments[0] === TAKEOUTS_DIRECTORY &&
+        (recursive || !resolveTakeoutPackagePath(uploadsRoot, relativePath))
+    ) {
         return null;
     }
 
@@ -118,7 +133,8 @@ export function createUploadDeletionProcessor({
     }
 
     // Removes the directories a deleted file leaves empty, up to the
-    // top-level folder (`user-profiles/5` once its images are gone).
+    // top-level folder (`user-profiles/5` once its images are gone,
+    // `takeouts/5` once its packages are).
     async function pruneEmptyParents(absolutePath, topLevelDirectory) {
         let directory = path.dirname(absolutePath);
 

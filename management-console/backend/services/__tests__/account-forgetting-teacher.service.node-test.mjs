@@ -5,6 +5,7 @@ import {
   ACCOUNT_FORGETTING_ERRORS,
   createAccountForgettingService
 } from '../account-forgetting.service.js';
+import { ERASE_DESIGN_AUTHOR_EMAILS_SQL } from '../../helpers/teacher-materials-helper.js';
 
 // Forgetting a teacher (#877), with a fake database: the order of the
 // statements, the refusals before and inside the transaction, and the
@@ -18,6 +19,7 @@ const TEACHER = Object.freeze({ id: 22, mail: STORED_EMAIL, role: 'P', active: t
 const RECIPIENT = Object.freeze({ id: 40, mail: RECIPIENT_EMAIL, role: 'P', active: true, anonymized_at: null });
 
 const silentLogger = { error() {}, info() {} };
+const OWN_PACKAGE = '0b5a1c9e-1111-4a2b-8c3d-000000000001';
 
 const STEPS = [
   [/^(BEGIN|COMMIT|ROLLBACK)$/, null],
@@ -40,12 +42,16 @@ const STEPS = [
   [/^SELECT \(SELECT count\(\*\)::integer FROM ethical_cases WHERE creator = \$1\) AS cases,.*case_copies_by_others/, 'COUNT totals'],
   [/^SELECT \(SELECT count\(\*\)::integer FROM ethical_cases WHERE creator = \$1\) AS cases, \(SELECT count\(\*\)::integer FROM designs WHERE creator = \$1\) AS designs, \(SELECT count\(\*\)::integer FROM sessions/, 'COUNT remaining'],
   [/^UPDATE ethical_cases SET author_email/, 'ERASE case emails'],
-  [/^UPDATE ethical_case_author SET author_email/, 'ERASE author emails'],
+  [/^WITH erased AS \( UPDATE ethical_case_author SET author_email/, 'ERASE author emails'],
   [/^UPDATE designs SET design = design #-/, 'ERASE design emails'],
   [/^UPDATE pdf_render_jobs/, 'RERENDER'],
   [/^INSERT INTO student_anonymization_events/, 'INSERT event'],
   [/^SELECT id, mail, profile_image_path/, 'STEP lock'],
   [/^UPDATE users SET name/, 'UPDATE users'],
+  [/^WITH account_sessions AS/, 'SELECT takeout owners'],
+  [/^LOCK TABLE takeout_requests IN SHARE ROW EXCLUSIVE MODE$/, 'LOCK takeouts'],
+  [/^DELETE FROM takeout_requests WHERE user_id = \$1/, 'DELETE takeouts'],
+  [/^WITH target AS .* UPDATE takeout_requests/, 'EXPIRE takeouts'],
   [/^INSERT INTO upload_deletion_requests/, 'INSERT upload deletions'],
   [/^INSERT INTO user_erasure_requests/, 'INSERT erasure requests'],
   [/^UPDATE student_anonymization_runs/, 'UPDATE run'],
@@ -72,6 +78,9 @@ function createFakePool({
     manifest_path: '/uploads/cases/12/representation.json',
     render_status: 'completed'
   }],
+  participationOwners = [],
+  erasedDesignCreators = [],
+  ownTakeoutPaths = [],
   failOn = null
 } = {}) {
   const clientCalls = [];
@@ -120,6 +129,17 @@ function createFakePool({
         return { rows: [{ cases: 5, designs: 4, activities: 3, case_copies_by_others: 2, design_copies_by_others: 1 }] };
       case 'ERASE case emails':
         return { rowCount: 1, rows: [{ id: 30 }] };
+      case 'SELECT takeout owners':
+        return { rows: participationOwners.map((id) => ({ owner_id: id })) };
+      case 'ERASE design emails':
+        return {
+          rowCount: erasedDesignCreators.length,
+          rows: erasedDesignCreators.map((creator) => ({ creator }))
+        };
+      case 'DELETE takeouts':
+        return { rows: ownTakeoutPaths.map((filePath) => ({ id: 'own', file_path: filePath })) };
+      case 'EXPIRE takeouts':
+        return { rows: params[0].map((id) => ({ id: `r${id}`, user_id: id, file_path: `takeouts/${id}/${OWN_PACKAGE}.zip` })) };
       case 'STEP lock':
         return { rowCount: 1, rows: [{ id: TEACHER.id, mail: STORED_EMAIL }] };
       case 'INSERT audit':
@@ -174,7 +194,7 @@ function service(pool) {
 
 describe('forgetTeacher', () => {
   it('finishes the activities, then anonymizes the teacher and handles the materials in one transaction', async () => {
-    const pool = createFakePool();
+    const pool = createFakePool({ ownTakeoutPaths: [`takeouts/22/${OWN_PACKAGE}.zip`] });
     const order = [];
     const finishActivities = async () => {
       order.push(`finish after ${pool.clientCalls.length} transaction statements`);
@@ -196,17 +216,18 @@ describe('forgetTeacher', () => {
       'COUNT open activities',
       'INSERT run',
       'SELECT author emails',
+      'SELECT takeout owners',
       'SELECT deletable designs',
       'SELECT deletable cases',
       'DELETE designs',
       'SELECT case authors',
       'DELETE cases',
       'DELETE orphan authors',
-      'COUNT remaining',
       'ERASE case emails',
       'ERASE author emails',
       'ERASE design emails',
       'RERENDER',
+      'COUNT remaining',
       'INSERT event',
       'STEP lock',
       // The groups the teacher wrote in, whose mediation decisions are
@@ -222,6 +243,11 @@ describe('forgetTeacher', () => {
       'DELETE FROM pass_reset',
       'DELETE FROM user_passkeys',
       'UPDATE users',
+      // The teacher's takeout requests (#1304); no other teacher's package
+      // holds the teacher here.
+      'LOCK takeouts',
+      'DELETE takeouts',
+      'INSERT upload deletions',
       'INSERT erasure requests',
       'UPDATE student_anonymization_events SET',
       'INSERT upload deletions',
@@ -238,13 +264,16 @@ describe('forgetTeacher', () => {
       ['tom@example.com', 'tom.author@example.com'],
       'anon-teacher-22@anonymous.invalid'
     ]);
+    // The same emails leave the designs, at both paths (epic #1296).
+    assert.deepEqual(call(pool.clientCalls, 'ERASE design emails').params, [
+      ['tom@example.com', 'tom.author@example.com']
+    ]);
     assert.deepEqual(call(pool.clientCalls, 'RERENDER').params, [[30]]);
-    assert.deepEqual(call(pool.clientCalls, 'INSERT upload deletions').params, [
-      22,
-      ['cases/12'],
-      [true],
-      [0],
-      91
+    // The step's deletions: the teacher's own package (#1304).
+    assert.deepEqual(pool.clientCalls.filter((entry) => entry.step === 'INSERT upload deletions')
+      .map((entry) => entry.params), [
+      [22, [`takeouts/22/${OWN_PACKAGE}.zip`], [false], [0], 91],
+      [22, ['cases/12'], [true], [0], 91]
     ]);
     assert.equal(steps(pool.clientCalls).some((step) => step.startsWith('TRANSFER')), false);
     assert.deepEqual(auditParams(pool.clientCalls), [[7, 'account.forget', 22, 'succeeded', null, 'P']]);
@@ -261,7 +290,7 @@ describe('forgetTeacher', () => {
         kept: { cases: 0, designs: 0, activities: 0 },
         authorEmails: { cases: 1, authors: 0, designs: 0, rerenders: 0 }
       },
-      uploadDeletions: 1,
+      uploadDeletions: 2,
       erasureRequests: [
         { serviceId: 'argumentation-tutor', status: 'pending', attempts: 0 },
         { serviceId: 'polyadic-agent', status: 'pending', attempts: 0 }
@@ -291,6 +320,49 @@ describe('forgetTeacher', () => {
     assert.equal(steps(pool.clientCalls).includes('INSERT upload deletions'), false);
     assert.equal(result.recipientId, 40);
     assert.deepEqual(result.materials.transferred, { cases: 2, designs: 3, activities: 4 });
+  });
+
+  it('expires the packages of the teachers found before the transfer, and of those whose copies lose the email (#1304)', async () => {
+    const pool = createFakePool({
+      deletableDesigns: [],
+      deletableCases: [],
+      participationOwners: [55, 40],
+      ownTakeoutPaths: [`takeouts/22/${OWN_PACKAGE}.zip`],
+      // The teacher's own design (22) is erased before the transfer, so the
+      // recipient is not named for it.
+      erasedDesignCreators: [22, 60, 55]
+    });
+
+    const result = await service(pool).forgetTeacher({
+      adminUserId: 7,
+      userId: 22,
+      expectedEmail: STORED_EMAIL,
+      recipientId: 40,
+      expectedRecipientEmail: RECIPIENT_EMAIL,
+      finishActivities: finishSucceeding()
+    });
+
+    const order = steps(pool.clientCalls);
+    assert.ok(order.indexOf('SELECT takeout owners') < order.indexOf('TRANSFER activities'));
+    assert.ok(order.indexOf('ERASE design emails') < order.indexOf('TRANSFER designs'));
+    assert.equal(order.filter((step) => step === 'SELECT takeout owners').length, 1);
+    assert.deepEqual(call(pool.clientCalls, 'SELECT takeout owners').params, [22]);
+    assert.deepEqual(call(pool.clientCalls, 'EXPIRE takeouts').params, [[40, 55, 60]]);
+    assert.ok(order.indexOf('LOCK takeouts') > order.indexOf('UPDATE users'));
+    assert.deepEqual(call(pool.clientCalls, 'INSERT upload deletions').params, [
+      22,
+      [
+        `takeouts/22/${OWN_PACKAGE}.zip`,
+        `takeouts/40/${OWN_PACKAGE}.zip`,
+        `takeouts/55/${OWN_PACKAGE}.zip`,
+        `takeouts/60/${OWN_PACKAGE}.zip`
+      ],
+      [false, false, false, false],
+      [0, 0, 0, 0],
+      91
+    ]);
+    assert.equal(result.uploadDeletions, 4);
+    assert.deepEqual(result.materials.authorEmails, { cases: 1, authors: 0, designs: 3, rerenders: 0 });
   });
 
   it('delays the deletion of a case directory the PDF worker may still be writing', async () => {
@@ -491,6 +563,24 @@ describe('forgetTeacher', () => {
       { code: ACCOUNT_FORGETTING_ERRORS.userNotFound }
     );
     assert.deepEqual(auditParams(pool.poolCalls), []);
+  });
+});
+
+describe('ERASE_DESIGN_AUTHOR_EMAILS_SQL', () => {
+  const sql = ERASE_DESIGN_AUTHOR_EMAILS_SQL.replace(/\s+/g, ' ');
+
+  // A design's own author email, and its case author's email that the editor
+  // saved from the designs list in older documents (epic #1296).
+  for (const path of ['metainfo,email', 'associatedCase,authorEmail']) {
+    it(`removes {${path}} only where it holds an erased email, compared lower-cased`, () => {
+      const holds = `lower(design #>> '{${path}}') = ANY($1::text[])`;
+      assert.ok(sql.includes(`#- CASE WHEN ${holds} THEN '{${path}}'::text[] ELSE '{}'::text[] END`), sql);
+      assert.match(sql, new RegExp(`WHERE .*${holds.replace(/[(){}$[\]]/g, '\\$&')}`));
+    });
+  }
+
+  it('answers the creator of each changed design, whose takeout package expires', () => {
+    assert.match(sql, /RETURNING creator\s*$/);
   });
 });
 

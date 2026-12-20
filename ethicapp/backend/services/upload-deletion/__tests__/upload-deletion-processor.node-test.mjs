@@ -9,7 +9,11 @@ import {
     createUploadDeletionProcessor,
     resolveDeletablePath,
 } from "../upload-deletion-processor.js";
-import { caseIdOfPath, storedPathCandidates } from "../upload-deletion-requests.store.js";
+import {
+    caseIdOfPath,
+    storedPathCandidates,
+    takeoutPackagePathOf,
+} from "../upload-deletion-requests.store.js";
 import { RETRY_BASE_DELAY_MS } from "../../leased-queue/leased-request-processor.js";
 
 const silentLogger = { info() {}, warn() {}, error() {} };
@@ -52,6 +56,10 @@ function request(id, requestPath, { recursive = false, attempts = 0 } = {}) {
 function outcomes(store) {
     return store.calls.filter(call => call[0] !== "referenced?");
 }
+
+const PACKAGE_A = "0b5a1c9e-1111-4a2b-8c3d-000000000001";
+const PACKAGE_B = "0b5a1c9e-1111-4a2b-8c3d-000000000002";
+const PACKAGE_C = "0b5a1c9e-1111-4a2b-8c3d-000000000003";
 
 describe("upload deletion processor (#877)", () => {
     let root;
@@ -99,6 +107,27 @@ describe("upload deletion processor (#877)", () => {
         assert.equal(exists("user-profiles/5"), false);
         assert.equal(exists("user-profiles"), true);
         assert.deepEqual(outcomes(store), [["done", 1], ["done", 2], ["done", 3]]);
+    });
+
+    it("deletes takeout packages, then the user's takeout folder they leave empty (#1304)", async () => {
+        write(`takeouts/5/${PACKAGE_A}.zip`);
+        write(`takeouts/5/${PACKAGE_B}.zip`);
+        write(`takeouts/8/${PACKAGE_C}.zip`);
+        const store = makeStore([
+            request(1, `takeouts/5/${PACKAGE_A}.zip`),
+            request(2, `takeouts/5/${PACKAGE_B}.zip`),
+            request(3, `takeouts/8/${PACKAGE_C}.zip`),
+        ], { referenced: [`takeouts/8/${PACKAGE_C}.zip`] });
+        const processor = createUploadDeletionProcessor({ store, uploadsRoot: root, logger: silentLogger });
+
+        const summary = await processor.processDue();
+
+        assert.deepEqual(summary, { done: 2, skipped: 1, retrying: 0, failed: 0 });
+        assert.equal(exists("takeouts/5"), false);
+        assert.equal(exists("takeouts"), true);
+        // A package still ready is kept.
+        assert.equal(exists(`takeouts/8/${PACKAGE_C}.zip`), true);
+        assert.deepEqual(outcomes(store), [["done", 1], ["done", 2], ["skipped", 3, "STILL_REFERENCED"]]);
     });
 
     it("keeps a path that a row still references", async () => {
@@ -201,6 +230,14 @@ describe("upload deletion paths", () => {
             { path: "cases//12", recursive: false },
             { path: "institution/logo.png", recursive: false },
             { path: 42, recursive: false },
+            // Under takeouts/, a package file only (#1304).
+            { path: "takeouts/5", recursive: true },
+            { path: `takeouts/5/${PACKAGE_A}.zip`, recursive: true },
+            { path: "takeouts/5/notes.txt", recursive: false },
+            { path: `takeouts/5/${PACKAGE_A}.zip.partial`, recursive: false },
+            { path: `takeouts/05/${PACKAGE_A}.zip`, recursive: false },
+            { path: `takeouts/5/${PACKAGE_A.toUpperCase()}.zip`, recursive: false },
+            { path: `takeouts/5/x/${PACKAGE_A}.zip`, recursive: false },
         ]) {
             assert.equal(resolveDeletablePath(root, candidate), null, JSON.stringify(candidate));
         }
@@ -223,5 +260,16 @@ describe("upload deletion paths", () => {
         assert.equal(caseIdOfPath("cases/12/rendered/page-1.png"), 12);
         assert.equal(caseIdOfPath("cases/120x"), null);
         assert.equal(caseIdOfPath("user-profiles/12/a.jpg"), null);
+    });
+
+    it("resolves a takeout package path, and recognizes it as one (#1304)", () => {
+        const root = path.resolve("/srv/uploads");
+        assert.equal(
+            resolveDeletablePath(root, { path: `takeouts/5/${PACKAGE_A}.zip`, recursive: false }),
+            `/srv/uploads/takeouts/5/${PACKAGE_A}.zip`
+        );
+        assert.equal(takeoutPackagePathOf(`takeouts/5/${PACKAGE_A}.zip`), `takeouts/5/${PACKAGE_A}.zip`);
+        assert.equal(takeoutPackagePathOf("takeouts/5"), null);
+        assert.equal(takeoutPackagePathOf("cases/12/case.pdf"), null);
     });
 });

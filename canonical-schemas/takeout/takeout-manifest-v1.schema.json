@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.ethicapp.local/takeout/takeout-manifest-v1.schema.json",
+  "title": "EthicApp Takeout Manifest",
+  "description": "The manifest.json at the root of an ethicapp-takeout/v1 package: the package format, the installation and teacher it comes from, every other entry of the zip, and whether each design document validates against ethicapp-v1.schema.json. See canonical-schemas/takeout/README.md.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "kind",
+    "format",
+    "generatedAt",
+    "source",
+    "teacher",
+    "entries",
+    "designValidations"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "takeout-manifest/v1"
+    },
+    "kind": {
+      "type": "string",
+      "const": "ethicapp_takeout_manifest"
+    },
+    "format": {
+      "type": "string",
+      "const": "ethicapp-takeout/v1",
+      "description": "The package format. A reader that does not know it refuses the package."
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "object",
+      "description": "The installation that made the package.",
+      "required": ["baseUrl"],
+      "properties": {
+        "baseUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://",
+          "description": "The installation's public base URL."
+        }
+      },
+      "additionalProperties": false
+    },
+    "teacher": {
+      "type": "object",
+      "description": "The teacher whose data the package holds. Name only: no email or account id.",
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "entries": {
+      "type": "array",
+      "description": "Every entry of the zip except manifest.json itself, each once.",
+      "items": {
+        "$ref": "#/$defs/entry"
+      },
+      "uniqueItems": true
+    },
+    "designValidations": {
+      "type": "array",
+      "description": "One result per design document in the package (#1296, review decision 2). The export never blocks on an invalid design: the document goes out as stored, minus its stale caseId, tags and languageCode, and its errors are recorded here.",
+      "items": {
+        "$ref": "#/$defs/designValidation"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "entryKind": {
+      "type": "string",
+      "enum": [
+        "case_envelope",
+        "case_pdf",
+        "case_representation",
+        "case_rendered_page",
+        "design_envelope",
+        "design_document",
+        "activity_document"
+      ]
+    },
+    "entry": {
+      "type": "object",
+      "required": ["path", "kind", "mediaType"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path of the entry in the zip, from the package root, with forward slashes."
+        },
+        "kind": {
+          "$ref": "#/$defs/entryKind"
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["application/json", "application/pdf", "image/png"]
+        },
+        "byteCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "case_envelope" } } },
+          "then": {
+            "properties": {
+              "path": { "pattern": "^cases/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/envelope\\.json$" },
+              "mediaType": { "const": "application/json" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "case_pdf" } } },
+          "then": {
+            "properties": {
+              "path": { "pattern": "^cases/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/source/case\\.pdf$" },
+              "mediaType": { "const": "application/pdf" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "case_representation" } } },
+          "then": {
+            "properties": {
+              "path": { "pattern": "^cases/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/representation\\.json$" },
+              "mediaType": { "const": "application/json" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "case_rendered_page" } } },
+          "then": {
+            "properties": {
+              "path": { "pattern": "^cases/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/rendered/page-[1-9][0-9]*\\.png$" },
+              "mediaType": { "const": "image/png" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "design_envelope" } } },
+          "then": {
+            "properties": {
+              "path": { "pattern": "^designs/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/envelope\\.json$" },
+              "mediaType": { "const": "application/json" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "design_document" } } },
+          "then": {
+            "properties": {
+              "path": { "pattern": "^designs/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/design\\.json$" },
+              "mediaType": { "const": "application/json" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "activity_document" } } },
+          "then": {
+            "properties": {
+              "path": { "pattern": "^activities/[1-9][0-9]*/activity\\.json$" },
+              "mediaType": { "const": "application/json" }
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "designValidation": {
+      "type": "object",
+      "required": ["designUuid", "document", "schema", "valid", "errors"],
+      "properties": {
+        "designUuid": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "document": {
+          "type": "string",
+          "pattern": "^designs/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/design\\.json$",
+          "description": "Package path of the design document that was validated."
+        },
+        "schema": {
+          "type": "string",
+          "const": "ethicapp-v1.schema.json",
+          "description": "The schema the document was validated against, canonical-schemas/ethicapp-v1.schema.json of the source installation's release."
+        },
+        "valid": {
+          "type": "boolean"
+        },
+        "errors": {
+          "type": "array",
+          "description": "The validator's errors, empty when the document is valid.",
+          "items": {
+            "$ref": "#/$defs/validationError"
+          }
+        }
+      },
+      "if": {
+        "properties": { "valid": { "const": true } }
+      },
+      "then": {
+        "properties": { "errors": { "maxItems": 0 } }
+      },
+      "else": {
+        "properties": { "errors": { "minItems": 1 } }
+      },
+      "additionalProperties": false
+    },
+    "validationError": {
+      "type": "object",
+      "description": "One error, in the output unit shape of @cfworker/json-schema.",
+      "required": ["instanceLocation", "keywordLocation", "error"],
+      "properties": {
+        "instanceLocation": {
+          "type": "string",
+          "description": "JSON pointer, in URI fragment form (#/phases/0), to the failing part of the document."
+        },
+        "keyword": {
+          "type": "string"
+        },
+        "keywordLocation": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

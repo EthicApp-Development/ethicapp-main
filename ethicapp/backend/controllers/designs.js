@@ -7,6 +7,7 @@ import { requireLaunchableDesign } from "../helpers/activity-owner-helper.js";
 import { checkDesignServicesBeforeLaunch } from "../helpers/ai-service-launch-notice.js";
 import { requireRole } from "../helpers/auth-helper.js";
 import { buildDesignCopyDocument } from "../helpers/design-copy.js";
+import { withoutRowDerivedFields } from "../helpers/design-document.js";
 import {
     caseVideosJsonSql,
     normalizeCaseVideoSummaries,
@@ -265,6 +266,9 @@ function normalizeDesignRow(row) {
         // For the launch wizard's list (#967).
         createdAt:      designCreatedAt(row.created_at),
         usesAiServices: designUsesAiServices(row.design),
+
+        // The design's stable UUID (#1297), which the takeout export uses.
+        uuid: row.design_uuid,
     };
 
     if (!row.user_owned && creatorName) {
@@ -542,7 +546,7 @@ router.post("/designs", async (req, res) => {
         }
         const { caseId } = caseCheck;
 
-        let { id, ...designNoId } = design;
+        const designNoId = withoutRowDerivedFields(design);
         const configurationCheck = await validateServiceConfigurations(designNoId);
         if (configurationCheck.errors.length > 0) {
             const invalid = invalidConfigurationResponse(configurationCheck);
@@ -717,8 +721,7 @@ router.patch("/designs/:id", async (req, res) => {
             return res.status(refused.status).json(refused.body);
         }
 
-        let {id, ...designNoId} = design;
-        designNoId = JSON.stringify(designNoId);
+        const designNoId = JSON.stringify(withoutRowDerivedFields(design));
         const nextVisibility = normalizeVisibility(visibility, existingDesign.visibility || PRIVATE_VISIBILITY);
         if (nextVisibility === PUBLIC_VISIBILITY && caseId) {
             const associatedCase = await rpg2.singleSQL({
@@ -866,6 +869,7 @@ router.get("/designs", async (req, res) => {
             sql: `
                 SELECT DISTINCT ON (d.id) d.id, d.design, d.public, d.visibility, d.locked, d.archived, d.license_code,
                        d.language_code,
+                       d.design_uuid,
                        d.attribution_text, d.original_design_id, d.imported_from_design_id,
                        d.source_design_title, d.source_design_author, d.source_design_license_code,
                        d.is_editable_copy,
@@ -1215,7 +1219,6 @@ router.post("/designs/:id/duplicate", async (req, res) => {
                     getDesignTitle(design.design),
                     design.case_language_code || design.language_code
                 ),
-                visibility: PRIVATE_VISIBILITY,
             });
 
             const caseCopy = design.case_id

@@ -115,10 +115,21 @@ async function insertCase(creatorId, {
   return Number(row.id);
 }
 
-async function insertDesign(creatorId, { visibility = 'private', caseId = null, originalDesignId = null, email = null } = {}) {
+async function insertDesign(creatorId, {
+  visibility = 'private',
+  caseId = null,
+  originalDesignId = null,
+  email = null,
+  associatedCase = null
+} = {}) {
   const design = { metainfo: { title: `Design ${randomUUID()}`, author: 'Tom Teacher', institution: 'U', creation_date: 1 } };
   if (email) {
     design.metainfo.email = email;
+  }
+  // The associated case the editor saved from the designs list, before
+  // ethicapp stopped storing it (epic #1296).
+  if (associatedCase) {
+    design.associatedCase = associatedCase;
   }
   const row = await one(
     `
@@ -197,6 +208,20 @@ async function teacherWithMaterials() {
   // The other teacher's own case, by someone else: unchanged.
   const unrelatedCase = await insertCase(other.id, { authorEmail: other.mail });
 
+  // The other teacher's designs, saved from the designs list with their
+  // case: one whose case author is the teacher loses that email and keeps
+  // the name; the other's case author is someone else, and stays.
+  const caseAuthoredDesign = await insertDesign(other.id, {
+    caseId: caseCopy,
+    email: other.mail,
+    associatedCase: { id: caseCopy, authorFirstname: 'Tom', authorLastname: 'Teacher', authorEmail: teacher.mail.toUpperCase() }
+  });
+  const unrelatedDesign = await insertDesign(other.id, {
+    caseId: unrelatedCase,
+    email: other.mail,
+    associatedCase: { id: unrelatedCase, authorFirstname: 'Olga', authorLastname: 'Other', authorEmail: other.mail }
+  });
+
   // A chat message the teacher posted, and a classmate's.
   const student = await insertUser({ role: 'A' });
   await query('INSERT INTO chat (uid, content, sesid) VALUES ($1, $2, $4), ($3, $5, $4)', [
@@ -232,7 +257,9 @@ async function teacherWithMaterials() {
     finishedActivity,
     copiedDesign,
     designCopy,
-    unrelatedCase
+    unrelatedCase,
+    caseAuthoredDesign,
+    unrelatedDesign
   };
 }
 
@@ -315,6 +342,16 @@ test('V32: forgetting a teacher deletes, keeps and erases as decided, in one tra
     assert.equal(row.design.metainfo.author, 'Tom Teacher');
   }
   assert.equal(designs.find((row) => row.id === m.designCopy).creator, m.other.id);
+  // A case author's email saved in another teacher's design goes too; the
+  // rest of the document stays (epic #1296).
+  const caseAuthored = await one('SELECT creator, design FROM designs WHERE id = $1', [m.caseAuthoredDesign]);
+  assert.equal(caseAuthored.creator, m.other.id);
+  assert.deepEqual(caseAuthored.design.associatedCase, { id: m.caseCopy, authorFirstname: 'Tom', authorLastname: 'Teacher' });
+  assert.equal(caseAuthored.design.metainfo.email, m.other.mail);
+  const unrelatedDesign = await one('SELECT design FROM designs WHERE id = $1', [m.unrelatedDesign]);
+  assert.equal(unrelatedDesign.design.associatedCase.authorEmail, m.other.mail);
+  assert.equal(unrelatedDesign.design.metainfo.email, m.other.mail);
+  assert.equal(result.materials.authorEmails.designs, 3, 'the copied design, its copy and the case-authored design');
   const leftovers = await one(
     `
       SELECT

@@ -4,7 +4,8 @@
 // keeps what a row still references (a copy whose PDF copy failed points to
 // the source case's PDF; a case that still exists owns its directory),
 // retries a failure with backoff, survives a crash through its lease, and
-// reports a summary that an administrator's retry resets.
+// reports a summary that an administrator's retry resets; and takeout
+// packages (V52, #1304), kept while a ready request serves them.
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. Each test uses user ids of its own and limits
@@ -95,6 +96,83 @@ async function insertCase(creatorId, pdfPath = "pending") {
     );
     return rows[0].id;
 }
+
+// A takeout request of the teacher (V52), with its package path when it has
+// a file.
+async function insertTakeout(teacherId, status, { withFile = true } = {}) {
+    const id = randomUUID();
+    const filePath = withFile ? `takeouts/${teacherId}/${id}.zip` : null;
+    await dbQuery(
+        `INSERT INTO takeout_requests (id, user_id, status, file_path, size_bytes, ready_at, expires_at)
+         VALUES ($1, $2, $3, $4,
+                 CASE WHEN $4::text IS NULL THEN NULL ELSE 10 END,
+                 CASE WHEN $4::text IS NULL THEN NULL ELSE now() END,
+                 CASE WHEN $4::text IS NULL THEN NULL ELSE now() + interval '7 days' END)`,
+        [id, teacherId, status, filePath]
+    );
+    return { id, filePath: filePath ?? `takeouts/${teacherId}/${id}.zip` };
+}
+
+test("V52: deletes takeout packages no ready request serves, then the folder they leave empty (#1304)", {
+    skip: SKIP_REASON,
+}, async () => {
+    const root = makeRoot();
+    const userId = newUserId();
+    const store = new UploadDeletionRequestsStore({ dbQuery });
+    const processor = createUploadDeletionProcessor({ store, uploadsRoot: root, logger: silentLogger });
+
+    // One teacher whose packages are all gone (one expired, one whose request
+    // was deleted), and another whose ready package is still served next to
+    // an expired one.
+    const goneTeacher = await insertTeacher();
+    const servingTeacher = await insertTeacher();
+    const expired = await insertTakeout(goneTeacher, "expired");
+    const deletedRequest = { filePath: `takeouts/${goneTeacher}/${randomUUID()}.zip` };
+    const ready = await insertTakeout(servingTeacher, "ready");
+    const servingExpired = await insertTakeout(servingTeacher, "expired");
+    for (const file of [expired.filePath, deletedRequest.filePath, ready.filePath, servingExpired.filePath]) {
+        write(root, file);
+    }
+    await insertRequests(userId, [
+        { path: expired.filePath },
+        { path: deletedRequest.filePath },
+        { path: ready.filePath },
+        { path: servingExpired.filePath },
+    ]);
+
+    const summary = await processor.processDue({ userId });
+
+    assert.deepEqual(summary, { done: 3, skipped: 1, retrying: 0, failed: 0 });
+    assert.equal(fs.existsSync(path.join(root, `takeouts/${goneTeacher}`)), false);
+    assert.equal(fs.existsSync(path.join(root, "takeouts")), true);
+    assert.equal(fs.existsSync(path.join(root, ready.filePath)), true);
+    assert.equal(fs.existsSync(path.join(root, servingExpired.filePath)), false);
+    const statuses = Object.fromEntries(
+        (await requestsOf(userId)).map(request => [request.path, [request.status, request.last_error]])
+    );
+    assert.deepEqual(statuses, {
+        [expired.filePath]:        ["done", null],
+        [deletedRequest.filePath]: ["done", null],
+        [ready.filePath]:          ["skipped", "STILL_REFERENCED"],
+        [servingExpired.filePath]: ["done", null],
+    });
+
+    // Once the ready package expires, the same deletion recorded again
+    // deletes it and its folder.
+    await dbQuery("UPDATE takeout_requests SET status = 'expired' WHERE id = $1", [ready.id]);
+    await dbQuery(
+        `UPDATE upload_deletion_requests
+         SET status = 'pending', attempts = 0, next_attempt_at = now(), completed_at = NULL,
+             last_error = NULL
+         WHERE user_id = $1 AND path = $2`,
+        [userId, ready.filePath]
+    );
+
+    assert.deepEqual(await processor.processDue({ userId }), { done: 1, skipped: 0, retrying: 0, failed: 0 });
+    assert.equal(fs.existsSync(path.join(root, `takeouts/${servingTeacher}`)), false);
+
+    fs.rmSync(root, { recursive: true, force: true });
+});
 
 test("V32: deletes the freed files and keeps those a row still references", {
     skip: SKIP_REASON,
