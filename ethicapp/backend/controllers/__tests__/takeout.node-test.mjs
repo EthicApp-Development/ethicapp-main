@@ -1,11 +1,20 @@
 // The takeout request and status API (#1299): POST /takeout and GET /takeout
 // act on the session's own account only, return the request in progress
-// instead of a second one, and refuse every role but a teacher. The store is
-// the in-memory stand-in of the takeout service tests.
+// instead of a second one, and refuse every role but a teacher. The download
+// (#1302) serves a ready package to its owner only, 404 to everyone else. The
+// store is the in-memory stand-in of the takeout service tests.
 import assert from "node:assert/strict";
-import { beforeEach, describe, it } from "node:test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import express from "express";
 
-import { createTakeoutRouter, takeoutRequestView } from "../takeout.js";
+import {
+    createTakeoutRouter,
+    takeoutDownloadFileName,
+    takeoutRequestView,
+} from "../takeout.js";
 import { requestRouter } from "./fake-pg-pool.mjs";
 import {
     createClock,
@@ -25,7 +34,7 @@ const IMPERSONATING_ADMIN = Object.freeze({
     authRole:      "S",
 });
 
-const silentLogger = { error() {} };
+const silentLogger = { error() {}, warn() {} };
 
 describe("takeout API (#1299)", () => {
     let clock;
@@ -177,6 +186,174 @@ describe("takeout API (#1299)", () => {
             assert.equal(response.status, 500);
             assert.equal(response.body.code, "INTERNAL_ERROR");
         }
+    });
+});
+
+// Serves the router on a real port and returns the response with its headers
+// and raw body.
+async function requestWithHeaders(router, { path: requestPath, session, headers = {}, method = "GET" }) {
+    const app = express();
+    app.use((req, res, next) => {
+        req.session = session;
+        next();
+    });
+    app.use(router);
+    const server = app.listen(0, "127.0.0.1");
+    await new Promise(resolve => server.once("listening", resolve));
+    try {
+        const response = await fetch(`http://127.0.0.1:${server.address().port}${requestPath}`, { method, headers });
+        const body = Buffer.from(await response.arrayBuffer());
+        return { status: response.status, headers: response.headers, body };
+    } finally {
+        // The client keeps its connection alive after a streamed body.
+        server.closeAllConnections();
+        await new Promise(resolve => server.close(resolve));
+    }
+}
+
+describe("takeout download (#1302)", () => {
+    const PACKAGE = Buffer.from("PK fake package bytes");
+    let root;
+    let clock;
+    let store;
+    let router;
+    let ready;
+
+    function download(session, id = ready.id) {
+        return requestWithHeaders(router, { path: `/takeout/${id}/download`, session });
+    }
+
+    function writePackage(request) {
+        const filePath = path.join(root, request.filePath);
+        fs.mkdirSync(path.dirname(filePath), { recursive: true });
+        fs.writeFileSync(filePath, PACKAGE);
+    }
+
+    function readyPackage(userId, fields = {}) {
+        const id = crypto.randomUUID();
+        const request = store.insert({
+            id,
+            userId,
+            status:    "ready",
+            filePath:  `takeouts/${userId}/${id}.zip`,
+            sizeBytes: PACKAGE.length,
+            readyAt:   new Date(clock.now()),
+            expiresAt: new Date(clock.now() + PACKAGE_RETENTION_MS),
+            ...fields,
+        });
+        writePackage(request);
+        return request;
+    }
+
+    beforeEach(() => {
+        root = fs.mkdtempSync(path.join(os.tmpdir(), "ethicapp-takeout-download-"));
+        clock = createClock();
+        store = createInMemoryTakeoutStore({ clock });
+        router = createTakeoutRouter({ store, now: clock.now, logger: silentLogger, uploadsRoot: root });
+        ready = readyPackage(TEACHER.uid);
+    });
+
+    afterEach(() => {
+        fs.rmSync(root, { recursive: true, force: true });
+    });
+
+    it("streams the owner's ready package as an attachment that is never cached, and records the download", async () => {
+        clock.advance(60_000);
+        const response = await download(TEACHER);
+
+        assert.equal(response.status, 200);
+        assert.deepEqual(response.body, PACKAGE);
+        assert.equal(response.headers.get("content-type"), "application/zip");
+        assert.equal(response.headers.get("content-length"), String(PACKAGE.length));
+        assert.equal(response.headers.get("content-disposition"),
+            "attachment; filename=\"ethicapp-takeout-2026-12-19.zip\"");
+        assert.equal(response.headers.get("cache-control"), "private, no-store");
+        assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+        assert.equal(store.rows[0].downloadedAt.getTime(), clock.now());
+    });
+
+    it("can be downloaded any number of times until it expires, then 404", async () => {
+        assert.equal((await download(TEACHER)).status, 200);
+        clock.advance(PACKAGE_RETENTION_MS - 1);
+        assert.equal((await download(TEACHER)).status, 200);
+        assert.equal(store.rows[0].downloadedAt.getTime(), clock.now());
+
+        clock.advance(1);
+        const expired = await download(TEACHER);
+        assert.equal(expired.status, 404);
+        assert.equal(JSON.parse(expired.body).code, "NOT_FOUND");
+    });
+
+    it("accepts the id in upper case", async () => {
+        assert.equal((await download(TEACHER, ready.id.toUpperCase())).status, 200);
+    });
+
+    for (const [name, session] of [
+        ["another teacher", OTHER_TEACHER],
+        ["a student", STUDENT],
+        ["a student with the owner's id", { uid: TEACHER.uid, role: "A" }],
+        ["an administrator", ADMIN],
+        ["a request without a session", {}],
+        ["a request without a session object", undefined],
+    ]) {
+        it(`answers 404 to ${name}, without recording a download`, async () => {
+            const response = await download(session);
+            assert.equal(response.status, 404);
+            assert.equal(response.headers.get("content-disposition"), null);
+            assert.equal(response.body.includes(PACKAGE), false);
+            assert.equal(store.rows[0].downloadedAt, null);
+        });
+    }
+
+    it("refuses an administrator impersonating the owner, as when asking for a package", async () => {
+        const response = await download(IMPERSONATING_ADMIN);
+
+        assert.equal(response.status, 403);
+        assert.equal(JSON.parse(response.body).code, "IMPERSONATION_NOT_ALLOWED");
+        assert.equal(store.rows[0].downloadedAt, null);
+    });
+
+    it("answers 404 for unknown and malformed ids and packages that are not ready", async () => {
+        const inProgress = store.insert({ userId: TEACHER.uid, status: "processing" });
+        const replaced = readyPackage(TEACHER.uid, { status: "expired" });
+        const failed = store.insert({ userId: TEACHER.uid, status: "failed", errorCode: "X" });
+
+        for (const id of [
+            crypto.randomUUID(), "not-a-uuid", "..%2F..%2Fetc%2Fpasswd", inProgress.id, replaced.id, failed.id,
+        ]) {
+            assert.equal((await download(TEACHER, id)).status, 404, id);
+        }
+    });
+
+    it("answers 404 when the file is not on disk or is a symbolic link", async () => {
+        fs.rmSync(path.join(root, ready.filePath));
+        assert.equal((await download(TEACHER)).status, 404);
+        assert.equal(store.rows[0].downloadedAt, null);
+
+        fs.writeFileSync(path.join(root, "elsewhere.zip"), PACKAGE);
+        fs.symlinkSync(path.join(root, "elsewhere.zip"), path.join(root, ready.filePath));
+        assert.equal((await download(TEACHER)).status, 404);
+    });
+
+    it("answers 500 with a code when the store fails", async () => {
+        router = createTakeoutRouter({
+            store: {
+                async findDownloadable() {
+                    throw new Error("database down");
+                },
+            },
+            logger:      silentLogger,
+            uploadsRoot: root,
+        });
+
+        const response = await download(TEACHER);
+        assert.equal(response.status, 500);
+        assert.equal(JSON.parse(response.body).code, "INTERNAL_ERROR");
+    });
+
+    it("names the file after the day the package was ready", () => {
+        assert.equal(takeoutDownloadFileName({ readyAt: "2026-12-31T23:59:59.000Z" }), "ethicapp-takeout-2026-12-31.zip");
+        assert.equal(takeoutDownloadFileName({ readyAt: null }), "ethicapp-takeout.zip");
     });
 });
 

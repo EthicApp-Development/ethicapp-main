@@ -12,8 +12,9 @@ import { PACKAGE_RETENTION_MS } from "./takeout-retention.js";
  * upper-case error_code) and `expired` (past expires_at or replaced by a
  * newer request; file_path stays set until the file is deleted).
  *
- * Every read and write of the controller is scoped to the session's user id;
- * no method takes a request id from a client.
+ * Every read and write of the controller is scoped to the session's user id.
+ * The only request id that comes from a client, the download's, is always
+ * read together with that user id (findDownloadable, recordDownload).
  */
 
 export const TAKEOUT_STATUS = Object.freeze({
@@ -88,6 +89,34 @@ export const LATEST_FOR_USER_SQL = `
     LIMIT 1
 `;
 
+// A ready package of the user, within its download period. Both the user and
+// the request id select it: another user's id finds nothing.
+export const FIND_DOWNLOADABLE_SQL = `
+    SELECT ${COLUMNS}
+    FROM takeout_requests
+    WHERE id = $2
+      AND user_id = $1
+      AND status = 'ready'
+      AND expires_at > now()
+`;
+
+export const RECORD_DOWNLOAD_SQL = `
+    UPDATE takeout_requests
+    SET downloaded_at = now()
+    WHERE id = $2
+      AND user_id = $1
+      AND status = 'ready'
+      AND expires_at > now()
+    RETURNING id
+`;
+
+export const FIND_FILE_OWNERS_SQL = `
+    SELECT id, user_id, status, file_path, next_attempt_at > now() AS lease_live
+    FROM takeout_requests
+    WHERE id = ANY($1::uuid[])
+       OR (user_id = ANY($2::integer[]) AND status IN ('requested', 'processing'))
+`;
+
 const CREATE_ATTEMPTS = 3;
 
 // The leased queue's statuses: a claim moves a request from requested to
@@ -148,6 +177,26 @@ export class TakeoutRequestsStore extends LeasedRequestStore {
     async findLatestForUser(userId) {
         const rows = await this._db(LATEST_FOR_USER_SQL, [userId]);
         return rows.length > 0 ? toRequest(rows[0]) : null;
+    }
+
+    /**
+     * The user's package `requestId`, if it is ready and within its download
+     * period; otherwise null.
+     * @param {number} userId
+     * @param {string} requestId - A UUID; the caller checks its form.
+     */
+    async findDownloadable(userId, requestId) {
+        const rows = await this._db(FIND_DOWNLOADABLE_SQL, [userId, requestId]);
+        return rows.length > 0 ? toRequest(rows[0]) : null;
+    }
+
+    /**
+     * Records that the user downloaded their package `requestId`.
+     * @returns {Promise<boolean>} Whether the package was still downloadable.
+     */
+    async recordDownload(userId, requestId) {
+        const rows = await this._db(RECORD_DOWNLOAD_SQL, [userId, requestId]);
+        return rows.length > 0;
     }
 
     /**
@@ -212,6 +261,31 @@ export class TakeoutRequestsStore extends LeasedRequestStore {
             [limit]
         );
         return rows.map(toRequest);
+    }
+
+    /**
+     * What the orphaned file sweep needs to know: the requests that files
+     * under takeouts/ are named after, and the requests in progress of the
+     * users whose folders it looks at. Each with its owner, status, stored
+     * file path, and whether its claim's lease is still running. Ids with
+     * no row are simply missing from the result.
+     * @param {string[]} requestIds - UUIDs in lower case.
+     * @param {number[]} [userIds]
+     * @returns {Promise<Array<{ id: string, userId: number, status: string,
+     *     filePath: string|null, leaseLive: boolean }>>}
+     */
+    async findFileOwners(requestIds, userIds = []) {
+        if (requestIds.length === 0 && userIds.length === 0) {
+            return [];
+        }
+        const rows = await this._db(FIND_FILE_OWNERS_SQL, [requestIds, userIds]);
+        return rows.map(row => ({
+            id:        row.id,
+            userId:    Number(row.user_id),
+            status:    row.status,
+            filePath:  row.file_path ?? null,
+            leaseLive: row.lease_live === true,
+        }));
     }
 
     // The expired request's file is deleted.
