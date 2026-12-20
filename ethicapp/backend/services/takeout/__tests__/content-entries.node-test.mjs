@@ -27,6 +27,7 @@ import {
     packageRepresentation,
 } from "../content-entries.js";
 import { leafErrors } from "../content-schemas.js";
+import { INSTALLATION_NAME_SQL } from "../../../helpers/design-institution.js";
 import { relativeUploadPath, resolveUploadFile } from "../content-files.js";
 
 const SCHEMAS_URL = new URL("../../../../../canonical-schemas/", import.meta.url);
@@ -328,6 +329,11 @@ function fakeDb({ cases = [], designs = [], teacherRows = [{ mail: TEACHER_EMAIL
         }
         if (sql === OWN_DESIGNS_SQL) {
             return structuredClone(designs);
+        }
+        // An installation without a name, so that documents go out as stored;
+        // content-designs-institution.node-test.mjs covers the fill (#1341).
+        if (sql === INSTALLATION_NAME_SQL) {
+            return [{ name: "" }];
         }
         if (sql === TEACHER_EMAIL_SQL) {
             return structuredClone(teacherRows);
@@ -698,8 +704,9 @@ describe("takeout case and design entries (#1300)", () => {
             assert.deepEqual(await buildDesignEntries({ userId: TEACHER, dbQuery }),
                 { entries: [], designValidations: [] });
             assert.deepEqual(calls[0].params, [TEACHER]);
-            assert.deepEqual(calls.map(call => call.sql), [OWN_DESIGNS_SQL, TEACHER_EMAIL_SQL],
-                "the teacher's address is read once per build");
+            assert.deepEqual(calls.map(call => call.sql),
+                [OWN_DESIGNS_SQL, TEACHER_EMAIL_SQL, INSTALLATION_NAME_SQL],
+                "the teacher's address and the installation's name are read once per build");
             assert.deepEqual(calls[1].params, [TEACHER]);
             assert.match(OWN_DESIGNS_SQL, /WHERE d\.creator = \$1\s/);
             assert.doesNotMatch(OWN_DESIGNS_SQL, /archived\s*=\s*false/);
