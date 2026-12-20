@@ -43,6 +43,24 @@ than this file; see their GitHub Releases.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v2026.12.20.1] - 2026-12-20
+
+Design institutions and colleagues' email addresses in takeout packages.
+
+Partial release: only the `ethicapp` image.
+
+### Fixed
+
+- A new design takes the installation's name, as set in the management console, as its institution. Designs were saved with an empty institution, so none validated against `ethicapp-v1.schema.json`. Takeout packages fill an empty institution of designs saved earlier, so they validate there; stored designs are not changed (#1341).
+- Takeout packages no longer carry a colleague's email address: a design's `metainfo.email` goes out only when it is the exporting teacher's own. An imported copy of another teacher's design no longer stores the source author's email; the author's name stays (#1342).
+
+### Deployment
+
+- Migrations: none.
+- Environment contract: unchanged.
+- The `management-console` source changed only in a comment, so its image stays on `v2026.12.20`.
+- An installation without a name in the management console gets no institution in new designs, as before. Name the installation before teachers create designs.
+
 ## [v2026.12.20] - 2026-12-20
 
 Teacher data takeout (epic #1296), test accounts, hardening of the teacher backend and the NGINX edge, and dependency updates.
@@ -1060,6 +1078,7 @@ Earliest published image set of ethicapp-main in the registry, built from 32b294
 - A GitHub workflow publishes the service images to GHCR, and a canonical environment contract (`config/env.contract.yml`) describes the deployment variables.
 - Production Compose runs separate Redis instances for sessions and for cache, configured with `REDIS_SESSION_*` and `REDIS_CACHE_*` and falling back to `REDIS_*`.
 
+[v2026.12.20.1]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.20.1
 [v2026.12.20]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.20
 [v2026.12.06.1]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.06.1
 [v2026.12.06]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.06
