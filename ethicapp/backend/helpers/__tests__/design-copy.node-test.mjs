@@ -11,6 +11,10 @@ function sourceDesign() {
         public:     true,
         visibility: "public",
         locked:     true,
+        // And the row-derived fields of the listed design, its case
+        // author's email included (epic #1296).
+        associatedCase:     { id: 9, authorEmail: "colleague@example.org" },
+        sourceDesignAuthor: "Olga Other",
         metainfo:   { title: "Caso Sebastián", author: "Teacher" },
         phases:     [{
             mode:             "individual",
@@ -29,24 +33,18 @@ function sourceDesign() {
 }
 
 test("buildDesignCopyDocument keeps phase external service configurations (#729)", () => {
-    const copy = buildDesignCopyDocument(sourceDesign(), {
-        title:      "Caso Sebastián (copia)",
-        visibility: "private",
-    });
+    const copy = buildDesignCopyDocument(sourceDesign(), { title: "Caso Sebastián (copia)" });
 
     assert.deepEqual(copy.phases, sourceDesign().phases);
 });
 
-test("buildDesignCopyDocument resets identity, sharing and title only", () => {
-    const copy = buildDesignCopyDocument(sourceDesign(), {
-        title:      "Caso Sebastián (copia)",
-        visibility: "private",
-    });
+test("buildDesignCopyDocument drops the row's fields and resets sharing and title only", () => {
+    const copy = buildDesignCopyDocument(sourceDesign(), { title: "Caso Sebastián (copia)" });
 
-    assert.equal(Object.hasOwn(copy, "id"), false);
-    assert.equal(Object.hasOwn(copy, "uuid"), false);
+    for (const field of ["id", "uuid", "visibility", "associatedCase", "sourceDesignAuthor"]) {
+        assert.equal(Object.hasOwn(copy, field), false, field);
+    }
     assert.equal(copy.public, false);
-    assert.equal(copy.visibility, "private");
     assert.equal(copy.locked, false);
     assert.deepEqual(copy.metainfo, { title: "Caso Sebastián (copia)", author: "Teacher" });
     assert.equal(copy.type, "semantic_differential");
@@ -54,7 +52,7 @@ test("buildDesignCopyDocument resets identity, sharing and title only", () => {
 
 test("buildDesignCopyDocument does not share or modify the source document", () => {
     const source = sourceDesign();
-    const copy = buildDesignCopyDocument(source, { title: "Copy", visibility: "private" });
+    const copy = buildDesignCopyDocument(source, { title: "Copy" });
 
     const { configurations } = copy.phases[0].externalServices;
     configurations["polyadic-devils-advocate"].llm_tier = "advanced";
@@ -66,7 +64,7 @@ test("buildDesignCopyDocument tolerates designs without metainfo", () => {
     const source = sourceDesign();
     delete source.metainfo;
 
-    const copy = buildDesignCopyDocument(source, { title: "Copy", visibility: "private" });
+    const copy = buildDesignCopyDocument(source, { title: "Copy" });
 
     assert.deepEqual(copy.metainfo, { title: "Copy" });
 });
@@ -81,7 +79,7 @@ test("buildDesignCopyDocument keeps the tutor's evaluation mode, independently o
         evaluation_mode: "basic",
     };
 
-    const copy = buildDesignCopyDocument(source, { title: "Copy", visibility: "private" });
+    const copy = buildDesignCopyDocument(source, { title: "Copy" });
     const tutorConfiguration = () => copy.phases[0].externalServices
         .configurations["argumentation-tutor-system"];
 
@@ -98,7 +96,7 @@ test("buildDesignCopyDocument keeps each phase's duration", () => {
     source.phases[0].durationMinutes = 25;
     source.phases.push({ mode: "team", stdntAmount: 3 });
 
-    const copy = buildDesignCopyDocument(source, { title: "Copy", visibility: "private" });
+    const copy = buildDesignCopyDocument(source, { title: "Copy" });
 
     assert.equal(copy.phases[0].durationMinutes, 25);
     assert.equal(Object.hasOwn(copy.phases[1], "durationMinutes"), false);
