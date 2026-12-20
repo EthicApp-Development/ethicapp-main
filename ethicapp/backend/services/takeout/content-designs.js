@@ -23,9 +23,10 @@ import {
  * envelopes", "Manifest") is the contract.
  *
  * - The document goes out as stored, without the fields GET /designs derives
- *   from the row (ROW_DERIVED_DOCUMENT_FIELDS); nothing else is corrected
- *   (#1296, review decision 2). The row is their source of truth, and the
- *   envelope carries what the package needs of it.
+ *   from the row (ROW_DERIVED_DOCUMENT_FIELDS) and without a `metainfo.email`
+ *   that is not the exporting teacher's own address (#1342); nothing else is
+ *   corrected (#1296, review decision 2). The row is their source of truth,
+ *   and the envelope carries what the package needs of it.
  * - A design that does not validate against ethicapp-v1.schema.json is
  *   exported all the same, with its leaf errors in `designValidations`.
  * - The teacher's own case is referenced as included, by the path of its
@@ -45,8 +46,9 @@ export const DESIGN_ENVELOPE_KIND = "ethicapp_takeout_design_envelope";
 // review decision 2, they include `associatedCase`, whose `authorEmail` is the
 // case author's (decision "No author emails"), and the source design's author.
 // The fields the schema defines (`public`, `locked`, `userOwned`, `metainfo`)
-// stay as stored, so that validation results do not change. The list lives in
-// helpers/design-document.js, which the save routes share.
+// stay as stored, so that validation results do not change, except for a
+// `metainfo.email` that is not the teacher's (packageDesignDocument). The list
+// lives in helpers/design-document.js, which the save routes share.
 export const ROW_DERIVED_DOCUMENT_FIELDS = ROW_DERIVED_DESIGN_FIELDS;
 
 export const OWN_DESIGNS_SQL = `
@@ -77,22 +79,50 @@ export const OWN_DESIGNS_SQL = `
     ORDER BY d.id
 `;
 
+// The exporting teacher's own address, the only one a design document in
+// the package may keep at `metainfo.email` (#1342).
+export const TEACHER_EMAIL_SQL = `
+    SELECT mail
+    FROM users
+    WHERE id = $1
+`;
+
 function isPlainObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+function comparableEmail(value) {
+    return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
 /**
  * The package's copy of a stored design document: the document without
- * ROW_DERIVED_DOCUMENT_FIELDS. A stored value that is not an object goes out
- * as it is, and its validation records why it is not a design.
+ * ROW_DERIVED_DOCUMENT_FIELDS, and without its `metainfo.email` unless that
+ * is the exporting teacher's own address, compared case-insensitively after
+ * trimming (#1342). A copy imported from a colleague's design may hold the
+ * colleague's address there, and a downloaded zip is out of reach of the
+ * console's erasure (#1296, decision "No author emails"). The schema makes
+ * the email optional, so dropping an address does not change the validation
+ * result. A stored value that is not an object goes out as it is, and its
+ * validation records why it is not a design.
  * @param {unknown} stored
+ * @param {Object} [options]
+ * @param {string|null} [options.teacherEmail] - The exporting teacher's
+ *     address; without one, every `metainfo.email` is dropped.
  * @returns {unknown}
  */
-export function packageDesignDocument(stored) {
+export function packageDesignDocument(stored, { teacherEmail = null } = {}) {
     if (!isPlainObject(stored)) {
         return stored ?? null;
     }
-    return withoutRowDerivedFields(structuredClone(stored));
+    const document = withoutRowDerivedFields(structuredClone(stored));
+    const { metainfo } = document;
+    const ownEmail = comparableEmail(teacherEmail);
+    if (isPlainObject(metainfo) && Object.hasOwn(metainfo, "email")
+        && (!ownEmail || comparableEmail(metainfo.email) !== ownEmail)) {
+        delete metainfo.email;
+    }
+    return document;
 }
 
 function designTitle(document) {
@@ -119,11 +149,11 @@ function caseReference(row) {
     };
 }
 
-function designEntries(row) {
+function designEntries(row, teacherEmail) {
     const designUuid = packageUuid(row.design_uuid);
     const directory = designDirectory(designUuid);
     const documentPath = `${directory}/design.json`;
-    const document = packageDesignDocument(row.design);
+    const document = packageDesignDocument(row.design, { teacherEmail });
     const validation = validateDesignDocument(document);
 
     const envelope = {
@@ -185,10 +215,11 @@ function designEntries(row) {
 export async function buildDesignEntries({ userId, dbQuery = defaultDbQuery } = {}) {
     assertTakeoutUserId(userId);
     const rows = await dbQuery(OWN_DESIGNS_SQL, [Number(userId)]);
+    const [teacher] = await dbQuery(TEACHER_EMAIL_SQL, [Number(userId)]);
     const entries = [];
     const designValidations = [];
     for (const row of rows) {
-        const built = designEntries(row);
+        const built = designEntries(row, teacher?.mail ?? null);
         entries.push(...built.entries);
         designValidations.push(built.validation);
     }

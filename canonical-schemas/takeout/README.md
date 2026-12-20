@@ -52,7 +52,7 @@ Left out of the package: visibility (roadmap decision 12; an import makes everyt
 
 The editor used to save the design as the designs API lists it, with fields of the designs row and its joins merged in, so stored documents may hold them. The package's design document drops every one of them that `ethicapp-v1.schema.json` does not define: `id`, `uuid`, `caseId`, `tags`, `languageCode`, `visibility`, `archived`, `licenseCode`, `attributionText`, `originalDesignId`, `importedFromDesignId`, `sourceDesignTitle`, `sourceDesignAuthor`, `sourceDesignLicenseCode`, `isEditableCopy`, `associatedCase`, `createdAt` and `usesAiServices` (`ROW_DERIVED_DESIGN_FIELDS` in `ethicapp/backend/helpers/design-document.js`). The row is their source of truth, and the envelope carries what the package needs of it. `associatedCase` holds the case author's email, which a package never carries (decision "No author emails"). The fields the schema defines, `public`, `locked`, `userOwned` and `metainfo`, stay as stored, so that validation results do not change.
 
-A design document keeps the rest of its `metainfo` as stored, including the teacher's own email when the editor saved one there.
+A design document keeps the rest of its `metainfo` as stored, except `metainfo.email`: it stays only when it is the teacher's own address, compared case-insensitively after trimming, and any other address is dropped (#1342). A copy of another teacher's design imported before that change holds the source author's address there, and a downloaded package is out of reach of the management console's erasure (decision "No author emails"). The schema makes `metainfo.email` optional, so dropping it does not change the validation result.
 
 ## Case envelopes
 

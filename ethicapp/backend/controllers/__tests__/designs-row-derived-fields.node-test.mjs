@@ -141,11 +141,11 @@ function emailLikeStrings(value, at = []) {
     return [];
 }
 
-function assertStorable(document) {
+function assertStorable(document, { emails = [`metainfo.email=${OWNER_EMAIL}`] } = {}) {
     for (const field of ROW_DERIVED_DESIGN_FIELDS) {
         assert.equal(Object.hasOwn(document, field), false, `${field} is not stored`);
     }
-    assert.deepEqual(emailLikeStrings(document), [`metainfo.email=${OWNER_EMAIL}`]);
+    assert.deepEqual(emailLikeStrings(document), emails);
 }
 
 describe("the row-derived fields of a listed design (epic #1296)", () => {
@@ -197,7 +197,8 @@ describe("the row-derived fields of a listed design (epic #1296)", () => {
 
         assert.equal(status, 200);
         const document = writtenDocument(/^\s*INSERT INTO designs\s*\(/u, 1);
-        assertStorable(document);
+        // Nor the source author's email (#1342).
+        assertStorable(document, { emails: [] });
         assert.equal(document.public, false);
         assert.equal(document.locked, false);
         assert.deepEqual(document.phases, []);
