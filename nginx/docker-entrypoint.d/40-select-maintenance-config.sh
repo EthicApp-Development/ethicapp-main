@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 
+. /usr/local/lib/ethicapp-nginx/moved-to-url.sh
+
 is_enabled() {
   case "$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')" in
     1|true|yes|on) return 0 ;;
@@ -8,9 +10,41 @@ is_enabled() {
   esac
 }
 
+# The root path `/` comes from the file that both templates include: the
+# sign-in redirect, the notice of an installation that has moved
+# (NGINX_MOVED_TO_URL, #1333), or nothing in maintenance mode.
+SNIPPETS=/etc/nginx/ethicapp
+ROOT_LOCATION="$SNIPPETS/root-location.conf"
+
+# NGINX_MOVED_TO_URL is checked before anything else, so an invalid value stops
+# the container in every mode instead of being noticed later.
+MOVED_TO_URL=""
+if [ -n "${NGINX_MOVED_TO_URL:-}" ]; then
+  if ! MOVED_TO_URL="$(normalize_moved_to_url "$NGINX_MOVED_TO_URL")"; then
+    echo "NGINX_MOVED_TO_URL is invalid: it must be https:// followed by a lowercase" \
+      "host name with at least one dot, and nothing else (no port, path, query," \
+      "fragment or user info). NGINX will not start." >&2
+    exit 1
+  fi
+  NGINX_MOVED_TO_URL="$MOVED_TO_URL"
+  export NGINX_MOVED_TO_URL
+
+  echo "NGINX moved notice enabled at / for $MOVED_TO_URL."
+  mkdir -p /usr/share/nginx/html/moved
+  envsubst '${NGINX_MOVED_TO_URL}' \
+    < /usr/share/nginx/html/static/moved/index.html.template \
+    > /usr/share/nginx/html/moved/index.html
+fi
+
 if is_enabled "${NGINX_MAINTENANCE_MODE:-false}"; then
   : "${NGINX_MAINTENANCE_RETRY_AFTER:=3600}"
   export NGINX_MAINTENANCE_RETRY_AFTER
+
+  if [ -n "$MOVED_TO_URL" ]; then
+    cp "$SNIPPETS/root-moved-maintenance.conf" "$ROOT_LOCATION"
+  else
+    : > "$ROOT_LOCATION"
+  fi
 
   echo "NGINX maintenance mode enabled."
   envsubst '${NGINX_MAINTENANCE_RETRY_AFTER}' \
@@ -23,8 +57,17 @@ rm -f /etc/nginx/conf.d/maintenance.conf
 
 if [ -f /etc/nginx/dev.conf ]; then
   echo "Using development NGINX config."
+  if [ -n "$MOVED_TO_URL" ]; then
+    echo "The development config does not serve the moved notice; / keeps its sign-in redirect."
+  fi
   cp /etc/nginx/dev.conf /etc/nginx/nginx.conf
   exit 0
+fi
+
+if [ -n "$MOVED_TO_URL" ]; then
+  cp "$SNIPPETS/root-moved.conf" "$ROOT_LOCATION"
+else
+  cp "$SNIPPETS/root-sign-in.conf" "$ROOT_LOCATION"
 fi
 
 : "${ETHICAPP_NODE_PORT:=8501}"
