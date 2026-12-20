@@ -26,7 +26,7 @@
                         <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
                         {{ 'takeout_in_progress' | translate }}
                         <span ng-if="$ctrl.requestedAtText()">
-                            {{ 'takeout_requested_on' | translate }} <span ng-bind="$ctrl.requestedAtText()"></span>.
+                            {{ 'takeout_requested_on' | translate }} <span ng-bind="$ctrl.requestedAtText()"></span>
                         </span>
                     </p>
 
@@ -34,7 +34,7 @@
                         <p>
                             {{ 'takeout_ready' | translate }}
                             <span ng-if="$ctrl.expiresAtText()">
-                                {{ 'takeout_available_until' | translate }} <strong ng-bind="$ctrl.expiresAtText()"></strong>.
+                                {{ 'takeout_available_until' | translate }} <strong ng-bind="$ctrl.expiresAtText()"></strong>
                             </span>
                         </p>
                         <p class="text-muted" ng-if="$ctrl.sizeText()">

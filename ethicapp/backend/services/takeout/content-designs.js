@@ -1,3 +1,7 @@
+import {
+    ROW_DERIVED_DESIGN_FIELDS,
+    withoutRowDerivedFields,
+} from "../../helpers/design-document.js";
 import { DESIGN_SCHEMA_FILE, validateDesignDocument } from "./content-schemas.js";
 import {
     assertTakeoutUserId,
@@ -18,10 +22,10 @@ import {
  * document for the manifest. canonical-schemas/takeout/README.md ("Design
  * envelopes", "Manifest") is the contract.
  *
- * - The document goes out as stored, without its stale `caseId`, `tags` and
- *   `languageCode`; nothing else is corrected (#1296, review decision 2).
- *   `designs.case_id`, `designs_tags` and `designs.language_code` are the
- *   source of truth, and the envelope carries them.
+ * - The document goes out as stored, without the fields GET /designs derives
+ *   from the row (ROW_DERIVED_DOCUMENT_FIELDS); nothing else is corrected
+ *   (#1296, review decision 2). The row is their source of truth, and the
+ *   envelope carries what the package needs of it.
  * - A design that does not validate against ethicapp-v1.schema.json is
  *   exported all the same, with its leaf errors in `designValidations`.
  * - The teacher's own case is referenced as included, by the path of its
@@ -33,8 +37,17 @@ import {
 export const DESIGN_ENVELOPE_SCHEMA_VERSION = "takeout-design-envelope/v1";
 export const DESIGN_ENVELOPE_KIND = "ethicapp_takeout_design_envelope";
 
-// Fields of the stored document whose source of truth is the designs row.
-export const STALE_DOCUMENT_FIELDS = Object.freeze(["caseId", "tags", "languageCode"]);
+// Fields of a stored document whose source of truth is the designs row: the
+// top-level fields normalizeDesignRow (controllers/designs.js) merges into a
+// listed design that ethicapp-v1.schema.json does not define. The editor sent
+// them back on save until the save routes dropped them, so stored documents
+// may hold them. Beyond the stale `caseId`, `tags` and `languageCode` of
+// review decision 2, they include `associatedCase`, whose `authorEmail` is the
+// case author's (decision "No author emails"), and the source design's author.
+// The fields the schema defines (`public`, `locked`, `userOwned`, `metainfo`)
+// stay as stored, so that validation results do not change. The list lives in
+// helpers/design-document.js, which the save routes share.
+export const ROW_DERIVED_DOCUMENT_FIELDS = ROW_DERIVED_DESIGN_FIELDS;
 
 export const OWN_DESIGNS_SQL = `
     SELECT d.id,
@@ -70,8 +83,8 @@ function isPlainObject(value) {
 
 /**
  * The package's copy of a stored design document: the document without
- * STALE_DOCUMENT_FIELDS. A stored value that is not an object goes out as
- * it is, and its validation records why it is not a design.
+ * ROW_DERIVED_DOCUMENT_FIELDS. A stored value that is not an object goes out
+ * as it is, and its validation records why it is not a design.
  * @param {unknown} stored
  * @returns {unknown}
  */
@@ -79,11 +92,7 @@ export function packageDesignDocument(stored) {
     if (!isPlainObject(stored)) {
         return stored ?? null;
     }
-    const document = structuredClone(stored);
-    for (const field of STALE_DOCUMENT_FIELDS) {
-        delete document[field];
-    }
-    return document;
+    return withoutRowDerivedFields(structuredClone(stored));
 }
 
 function designTitle(document) {

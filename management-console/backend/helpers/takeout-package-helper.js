@@ -5,8 +5,10 @@
 // under the protected uploads volume as takeouts/<user_id>/<request_id>.zip.
 // A package holds the teacher's own cases and designs as stored (a design's
 // metainfo.email may name an author, in a copy of another teacher's design
-// too) and the teacher's activities, with their participants' names,
-// pseudonym numbers, responses and chat messages. Forgetting an account must
+// too, and older packages also hold a case author's email at
+// associatedCase.authorEmail, which packages now drop) and the teacher's
+// activities, with their participants' names, pseudonym numbers, responses
+// and chat messages. Forgetting an account must
 // leave none of its data downloadable, so, inside the forgetting transaction:
 //
 // - the account's own requests are deleted;

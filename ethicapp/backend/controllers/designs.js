@@ -7,7 +7,7 @@ import { requireLaunchableDesign } from "../helpers/activity-owner-helper.js";
 import { checkDesignServicesBeforeLaunch } from "../helpers/ai-service-launch-notice.js";
 import { requireRole } from "../helpers/auth-helper.js";
 import { buildDesignCopyDocument } from "../helpers/design-copy.js";
-import { withoutDesignIdentity } from "../helpers/design-document.js";
+import { withoutRowDerivedFields } from "../helpers/design-document.js";
 import {
     caseVideosJsonSql,
     normalizeCaseVideoSummaries,
@@ -546,7 +546,7 @@ router.post("/designs", async (req, res) => {
         }
         const { caseId } = caseCheck;
 
-        const designNoId = withoutDesignIdentity(design);
+        const designNoId = withoutRowDerivedFields(design);
         const configurationCheck = await validateServiceConfigurations(designNoId);
         if (configurationCheck.errors.length > 0) {
             const invalid = invalidConfigurationResponse(configurationCheck);
@@ -721,7 +721,7 @@ router.patch("/designs/:id", async (req, res) => {
             return res.status(refused.status).json(refused.body);
         }
 
-        const designNoId = JSON.stringify(withoutDesignIdentity(design));
+        const designNoId = JSON.stringify(withoutRowDerivedFields(design));
         const nextVisibility = normalizeVisibility(visibility, existingDesign.visibility || PRIVATE_VISIBILITY);
         if (nextVisibility === PUBLIC_VISIBILITY && caseId) {
             const associatedCase = await rpg2.singleSQL({
@@ -1219,7 +1219,6 @@ router.post("/designs/:id/duplicate", async (req, res) => {
                     getDesignTitle(design.design),
                     design.case_language_code || design.language_code
                 ),
-                visibility: PRIVATE_VISIBILITY,
             });
 
             const caseCopy = design.case_id

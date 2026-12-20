@@ -112,6 +112,23 @@ describe("takeout section component", () => {
         assert.match(template, /role="status" aria-live="polite"/u);
     });
 
+    // A Spanish date ends in "p. m." or "a. m.": a period after it would
+    // read "p. m.." (#1296 live check). Each date follows a label instead.
+    it("puts no period after a date, in either locale", () => {
+        for (const binding of ["requestedAtText", "expiresAtText"]) {
+            const after = new RegExp(`ng-bind="\\$ctrl\\.${binding}\\(\\)"></(?:span|strong)>([^<]*)`, "u");
+            const [, text] = template.match(after);
+            assert.doesNotMatch(text, /\./u, `the text after ${binding}`);
+        }
+        for (const language of ["es_CL", "en_US"]) {
+            const strings = JSON.parse(readFileSync(new URL(
+                `../../../locales/${language}.json`, import.meta.url), "utf8"));
+            for (const key of ["takeout_requested_on", "takeout_available_until"]) {
+                assert.match(strings[key], /:$/u, `${language} ${key}`);
+            }
+        }
+    });
+
     it("uses small default buttons for its actions", () => {
         const actions = template.match(/<(?:button|a) [^>]*class="btn[^"]*"/gu);
         assert.ok(actions.length >= 3);
