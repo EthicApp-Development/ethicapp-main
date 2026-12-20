@@ -3,13 +3,16 @@
 //
 // ethicapp builds a teacher's takeout package in the background and stores it
 // under the protected uploads volume as takeouts/<user_id>/<request_id>.zip.
-// A package holds the teacher's own cases and designs as stored (a design's
-// metainfo.email may name an author, in a copy of another teacher's design
-// too, and older packages also hold a case author's email at
-// associatedCase.authorEmail, which packages now drop) and the teacher's
-// activities, with their participants' names, pseudonym numbers, responses
-// and chat messages. Forgetting an account must
-// leave none of its data downloadable, so, inside the forgetting transaction:
+// A package holds the teacher's own cases and designs as stored, except that
+// a design's metainfo.email goes out only when it is the teacher's own
+// address (ethicapp #1342). Packages built before that may hold another
+// author's metainfo.email, in a copy of another teacher's design, and older
+// ones also a case author's email at associatedCase.authorEmail, which
+// packages now drop. Packages last 7 days, so the expiry below still covers
+// them. A package also holds the teacher's activities, with their
+// participants' names, pseudonym numbers, responses and chat messages.
+// Forgetting an account must leave none of its data downloadable, so, inside
+// the forgetting transaction:
 //
 // - the account's own requests are deleted;
 // - every other teacher's request whose package may hold the account is

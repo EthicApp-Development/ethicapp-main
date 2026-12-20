@@ -101,3 +101,27 @@ test("buildDesignCopyDocument keeps each phase's duration", () => {
     assert.equal(copy.phases[0].durationMinutes, 25);
     assert.equal(Object.hasOwn(copy.phases[1], "durationMinutes"), false);
 });
+
+// An imported copy stores no colleague's address (#1342): the source
+// author's `metainfo.email` stays behind, and the author's name stays as
+// attribution.
+test("buildDesignCopyDocument drops the source author's email and keeps the rest of metainfo", () => {
+    const source = sourceDesign();
+    source.metainfo = {
+        title:         "Caso Sebastián",
+        author:        "Olga Other",
+        institution:   "Universidad",
+        creation_date: 1767225600000,
+        email:         "olga.other@example.org",
+    };
+
+    const copy = buildDesignCopyDocument(source, { title: "Caso Sebastián (copia)" });
+
+    assert.deepEqual(copy.metainfo, {
+        title:         "Caso Sebastián (copia)",
+        author:        "Olga Other",
+        institution:   "Universidad",
+        creation_date: 1767225600000,
+    });
+    assert.equal(source.metainfo.email, "olga.other@example.org", "the source is unchanged");
+});

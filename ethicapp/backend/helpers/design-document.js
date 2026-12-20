@@ -16,7 +16,10 @@
 //   but the schema defines them, and requires `public`;
 // - `metainfo` is the schema's. normalizeDesignRow adds the creator's
 //   `authorName` and `email` to it only for another teacher's design, which
-//   the teacher cannot save; account forgetting erases `metainfo.email`.
+//   the teacher cannot save; account forgetting erases `metainfo.email`. A
+//   copy no longer keeps its source's `metainfo.email` (helpers/design-copy.js),
+//   and the takeout package keeps it only when it is the exporting teacher's
+//   own address (#1342).
 //
 // Nothing reads these fields from a stored document: the save routes take the
 // case, the language and the tags from the request body, and every reader of

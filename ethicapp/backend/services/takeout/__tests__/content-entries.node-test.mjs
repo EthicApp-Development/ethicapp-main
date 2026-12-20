@@ -15,7 +15,11 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { Validator } from "@cfworker/json-schema";
 
 import { OWN_CASES_SQL } from "../content-cases.js";
-import { OWN_DESIGNS_SQL, ROW_DERIVED_DOCUMENT_FIELDS } from "../content-designs.js";
+import {
+    OWN_DESIGNS_SQL,
+    ROW_DERIVED_DOCUMENT_FIELDS,
+    TEACHER_EMAIL_SQL,
+} from "../content-designs.js";
 import {
     buildCaseEntries,
     buildDesignEntries,
@@ -315,7 +319,7 @@ function designRow(overrides = {}) {
     };
 }
 
-function fakeDb({ cases = [], designs = [] } = {}) {
+function fakeDb({ cases = [], designs = [], teacherRows = [{ mail: TEACHER_EMAIL }] } = {}) {
     const calls = [];
     async function dbQuery(sql, params) {
         calls.push({ sql, params });
@@ -324,6 +328,9 @@ function fakeDb({ cases = [], designs = [] } = {}) {
         }
         if (sql === OWN_DESIGNS_SQL) {
             return structuredClone(designs);
+        }
+        if (sql === TEACHER_EMAIL_SQL) {
+            return structuredClone(teacherRows);
         }
         throw new Error("unexpected query");
     }
@@ -422,8 +429,8 @@ describe("takeout case and design entries (#1300)", () => {
         });
     }
 
-    function buildDesigns(designs) {
-        return buildDesignEntries({ userId: TEACHER, dbQuery: fakeDb({ designs }).dbQuery });
+    function buildDesigns(designs, options = {}) {
+        return buildDesignEntries({ userId: TEACHER, dbQuery: fakeDb({ designs, ...options }).dbQuery });
     }
 
     beforeEach(() => {
@@ -691,6 +698,9 @@ describe("takeout case and design entries (#1300)", () => {
             assert.deepEqual(await buildDesignEntries({ userId: TEACHER, dbQuery }),
                 { entries: [], designValidations: [] });
             assert.deepEqual(calls[0].params, [TEACHER]);
+            assert.deepEqual(calls.map(call => call.sql), [OWN_DESIGNS_SQL, TEACHER_EMAIL_SQL],
+                "the teacher's address is read once per build");
+            assert.deepEqual(calls[1].params, [TEACHER]);
             assert.match(OWN_DESIGNS_SQL, /WHERE d\.creator = \$1\s/);
             assert.doesNotMatch(OWN_DESIGNS_SQL, /archived\s*=\s*false/);
         });
@@ -817,7 +827,7 @@ describe("takeout case and design entries (#1300)", () => {
                 public:    true,
                 locked:    false,
                 userOwned: true,
-            })));
+            }), { teacherEmail: TEACHER_EMAIL }));
             for (const field of ROW_DERIVED_DOCUMENT_FIELDS) {
                 assert.equal(Object.hasOwn(document, field), false, field);
             }
@@ -847,6 +857,62 @@ describe("takeout case and design entries (#1300)", () => {
             assert.doesNotMatch(OWN_DESIGNS_SQL, /mail/i);
             const document = result.entries.find(entry => entry.kind === "design_document").document;
             assert.equal(document.metainfo.email, TEACHER_EMAIL, "the document is kept as stored");
+        });
+
+        // #1342: a copy imported from a colleague's design, made before the
+        // copy stopped carrying the source's `metainfo.email`, holds the
+        // colleague's address. Another teacher exports it.
+        it("drops a colleague's email from an imported copy, with the same validation", async () => {
+            const imported = validDesign({
+                metainfo: { ...validDesign().metainfo, author: "Luis Soto", email: COLLEAGUE_EMAIL },
+            });
+            const row = designRow({
+                design:                     imported,
+                original_design_uuid:       UUID.sourceDesign,
+                imported_from_design_uuid:  UUID.sourceDesign,
+                source_design_title:        "Bridge dilemma",
+                source_design_author:       "Luis Soto",
+                source_design_license_code: "CC-BY-SA-4.0",
+            });
+            const result = await buildDesigns([row]);
+            assertBuilderOutput(root, result);
+
+            const document = entryAt(result, `designs/${UUID.designValid}/design.json`).document;
+            assert.equal(Object.hasOwn(document.metainfo, "email"), false);
+            assert.equal(document.metainfo.author, "Luis Soto", "the author's name stays");
+            assert.deepEqual(emailLikeStrings(result.entries.map(entry => entry.document)), []);
+            assert.equal(row.design.metainfo.email, COLLEAGUE_EMAIL, "the stored document is unchanged");
+
+            const withoutEmail = structuredClone(imported);
+            delete withoutEmail.metainfo.email;
+            const [validation] = result.designValidations;
+            const [validationWithout] = (await buildDesigns([designRow({ design: withoutEmail })]))
+                .designValidations;
+            assert.deepEqual(validation, validationWithout);
+            assert.equal(validation.valid, true);
+            assert.equal(validators.design.validate(withoutEmail).valid,
+                validators.design.validate(imported).valid);
+        });
+
+        it("keeps the teacher's own email whatever its case and surrounding spaces", async () => {
+            const stored = validDesign({
+                metainfo: { ...validDesign().metainfo, email: "  Teacher@Example.ORG " },
+            });
+            const result = await buildDesigns([designRow({ design: stored })],
+                { teacherRows: [{ mail: " TEACHER@example.org" }] });
+            const document = entryAt(result, `designs/${UUID.designValid}/design.json`).document;
+            assert.equal(document.metainfo.email, "  Teacher@Example.ORG ", "kept as stored");
+        });
+
+        it("drops every email when the teacher's address is unknown", async () => {
+            const unknown = [[], [{ mail: null }], [{ mail: "" }], [{ mail: "   " }]];
+            for (const teacherRows of unknown) {
+                const result = await buildDesigns([designRow()], { teacherRows });
+                const document = entryAt(result, `designs/${UUID.designValid}/design.json`).document;
+                assert.equal(Object.hasOwn(document.metainfo, "email"), false,
+                    JSON.stringify(teacherRows));
+                assert.equal(result.designValidations[0].valid, true);
+            }
         });
     });
 
@@ -907,7 +973,7 @@ describe("takeout content helpers (#1300)", () => {
 
     it("drops only the row-derived fields of a design document", () => {
         const stored = listedDesign();
-        const document = packageDesignDocument(stored);
+        const document = packageDesignDocument(stored, { teacherEmail: TEACHER_EMAIL });
         assert.equal(document.public, true);
         assert.equal(document.locked, false);
         assert.equal(document.userOwned, true);
@@ -916,6 +982,20 @@ describe("takeout content helpers (#1300)", () => {
             [...ROW_DERIVED_DOCUMENT_FIELDS].sort());
         assert.equal(stored.associatedCase.authorEmail, COLLEAGUE_EMAIL, "the stored document is unchanged");
         assert.equal(packageDesignDocument(undefined), null);
+    });
+
+    it("keeps `metainfo.email` only when it is the exporting teacher's (#1342)", () => {
+        const stored = validDesign();
+        assert.equal(packageDesignDocument(stored, { teacherEmail: TEACHER_EMAIL }).metainfo.email,
+            TEACHER_EMAIL);
+        assert.equal(Object.hasOwn(packageDesignDocument(stored,
+            { teacherEmail: COLLEAGUE_EMAIL }).metainfo, "email"), false);
+        assert.equal(Object.hasOwn(packageDesignDocument(stored).metainfo, "email"), false,
+            "without the teacher's address, none is kept");
+        const notAString = validDesign({ metainfo: { ...validDesign().metainfo, email: 42 } });
+        assert.equal(Object.hasOwn(packageDesignDocument(notAString,
+            { teacherEmail: TEACHER_EMAIL }).metainfo, "email"), false);
+        assert.equal(stored.metainfo.email, TEACHER_EMAIL, "the stored document is unchanged");
     });
 
     it("keeps leaf errors and drops the wrappers", () => {
