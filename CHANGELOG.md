@@ -45,15 +45,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [v2026.12.20] - 2026-12-20
 
-Teacher data takeout (epic #1296), hardening of the teacher backend and the NGINX edge, and dependency updates.
+Teacher data takeout (epic #1296), test accounts, hardening of the teacher backend and the NGINX edge, and dependency updates.
 
 Partial release: only the `ethicapp`, `db-migrations`, `management-console`, `auth-backend`, `ethicapp-student` and `nginx` images.
 
 ### Added
 
 - "Descargar mis datos" on the teacher's profile page builds, in the background, one zip with everything the teacher owns: their cases with PDFs and rendered pages, their designs, and their activities with phases, groups, responses, chats and stored AI service results. The page warns that activity documents carry participants' names and responses. A package can be downloaded for 7 days by its owner only, and a new request replaces it (#1299, #1300, #1301, #1302, #1303, epic #1296).
-- The package format, `ethicapp-takeout/v1`, has canonical schemas in `canonical-schemas/takeout/`. Every JSON entry is validated before the package is offered, and the manifest records whether each design validates against `ethicapp-v1.schema.json`. A design that uses another teacher's case carries only a reference to it (#1298, #1309, #1300, epic #1296).
-- Every design has a stable UUID, returned by the API (#1297, epic #1296).
+- The package format, `ethicapp-takeout/v1`, has canonical schemas in `canonical-schemas/takeout/`. Every JSON entry is validated before the package is offered, and the manifest records whether each design validates against `ethicapp-v1.schema.json`. A design that uses another teacher's case carries only a reference to it, and every design now has a stable UUID, returned by the API (#1297, #1298, #1309, #1300, epic #1296).
+- An administrator marks a student or teacher account as "Cuenta de prueba" in the management console, with the step-up confirmation and an audit event; the user list shows and filters these accounts. The scheduled student anonymization skips marked accounts and records how many it skipped (#1335).
+- With `NGINX_MOVED_TO_URL` set, the NGINX edge answers `/` with a notice that the installation has moved, linking to the new address without redirecting; every other path keeps working, or answers 503 in maintenance mode (#1333).
 - `ethicapp` logs, once a minute at debug level, how many composing signals it received, dropped, coalesced and sent to AI services (#1207).
 
 ### Changed
@@ -71,8 +72,8 @@ Partial release: only the `ethicapp`, `db-migrations`, `management-console`, `au
 
 ### Deployment
 
-- Migrations: V51 (`designs.uuid`, filled for existing designs) and V52 (`takeout_requests`).
-- Environment contract: adds `ETHICAPP_PUBLIC_BASE_URL` for `ethicapp`, required, not a secret: the installation's public origin, written into each takeout package. Without it, `ethicapp` logs an error at startup and every takeout request fails with `PUBLIC_BASE_URL_NOT_CONFIGURED`; the rest of the application works. Set it in every deployment target before moving `ethicapp` to this tag.
+- Migrations: V51 (`designs.uuid`, filled for existing designs), V52 (`takeout_requests`) and V53 (`users.is_test_account` and `student_anonymization_runs.skipped_test_accounts`).
+- Environment contract: adds `ETHICAPP_PUBLIC_BASE_URL` for `ethicapp`, required, not a secret: the installation's public origin, written into each takeout package. Without it, `ethicapp` logs an error at startup and every takeout request fails with `PUBLIC_BASE_URL_NOT_CONFIGURED`; the rest of the application works. Set it in every deployment target before moving `ethicapp` to this tag. Also adds `NGINX_MOVED_TO_URL` for `nginx`, optional, not a secret: an invalid value stops the nginx container at startup.
 - Takeout packages are written under `takeouts/` in the uploads storage and served only through the owner's download endpoint.
 - New dependency: `fflate` in `ethicapp`.
 
