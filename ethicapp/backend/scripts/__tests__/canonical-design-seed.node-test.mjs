@@ -1,7 +1,8 @@
 // The designs of the canonical activity seed (#1328, epic #1321), with a fake
 // client that keeps a designs table in memory and runs the module's four
 // statements: a fresh insert with its completeness, a reseed that writes
-// nothing, `locked` kept, the match by design UUID and by owner and title,
+// nothing, `locked` kept, the match by design UUID and by owner and title
+// (a v1 row's by the title its conversion gives it),
 // and the refusal of a manifest the seed cannot store. The manifest itself
 // is checked against design validation (the v2 schema, the key rules and the
 // item type registry) and must be complete.
@@ -111,8 +112,11 @@ function fakeClient(rows = []) {
             return { rowCount: found.length, rows: found.map(({ id }) => ({ id })) };
         }
         if (sql === FIND_DESIGN_BY_TITLE_SQL) {
+            const titleOf = design => (design?.schemaVersion === "ethicapp-design/v2"
+                ? design.title ?? ""
+                : design?.metainfo?.title || (design?.title ?? ""));
             const found = table
-                .filter(row => row.creator === params[0] && (row.design?.title ?? "") === params[1])
+                .filter(row => row.creator === params[0] && titleOf(row.design) === params[1])
                 .sort((left, right) => left.id - right.id)
                 .slice(0, 1);
             return { rowCount: found.length, rows: found.map(({ id }) => ({ id })) };
@@ -281,6 +285,53 @@ describe("upsertSeedDesign", () => {
         assert.deepEqual(client.table[0].design, v2Design());
         assert.equal(client.table[0].complete, true);
         assert.deepEqual(client.table[0].completeness_errors, []);
+    });
+
+    it("replaces a v1 seed row of an earlier seed, found by its metainfo title, and gives it the manifest's UUID", async () => {
+        // An earlier seed stored the v1 document with V51's random UUID; the
+        // entrypoint runs the seed before the cutover converts it.
+        const v1 = {
+            type:     "semantic_differential",
+            metainfo: { title: "Seed design", author: "Seed Teacher" },
+            phases:   [],
+        };
+        const client = fakeClient([storedRow({
+            design_uuid:         OTHER_UUID,
+            design:              v1,
+            complete:            null,
+            completeness_errors: null,
+        })]);
+
+        const first = await upsertSeedDesign(client, activity(), OWNER_ID, CASE_ID);
+        const second = await upsertSeedDesign(client, activity(), OWNER_ID, CASE_ID);
+
+        assert.deepEqual(first, { id: 41, action: "updated" });
+        assert.deepEqual(client.table[0].design, v2Design());
+        assert.equal(client.table[0].design_uuid, SEED_UUID);
+        assert.equal(client.table[0].complete, true);
+        assert.deepEqual(client.table[0].completeness_errors, []);
+        assert.deepEqual(second, { id: 41, action: "unchanged" });
+        assert.equal(client.table.length, 1);
+    });
+
+    it("matches a v2 row by its root title only, and a v1 row's root title without a metainfo title", async () => {
+        assert.match(FIND_DESIGN_BY_TITLE_SQL, /design #>> '\{metainfo,title\}'/u);
+        const client = fakeClient([
+            storedRow({
+                id:          50,
+                design_uuid: OTHER_UUID,
+                design:      { ...v2Design({ title: "Other" }), metainfo: { title: "Seed design" } },
+            }),
+            storedRow({
+                id:          51,
+                design_uuid: "5f0a3a64-6a0c-4f38-9a52-3f1d2b7c9e10",
+                design:      { type: "semantic_differential", title: "Seed design", phases: [] },
+            }),
+        ]);
+
+        const result = await upsertSeedDesign(client, activity(), OWNER_ID, CASE_ID);
+
+        assert.deepEqual(result, { id: 51, action: "updated" });
     });
 
     it("falls back to owner and root title, and gives the design the manifest's UUID", async () => {

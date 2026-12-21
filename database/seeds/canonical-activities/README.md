@@ -37,8 +37,12 @@ document in the entry: `designUuid`, `ownerEmail`, `visibility`, `licenseCode`,
   document;
 - stores each design as the manifest holds it, with its completeness
   (`designs.complete` and `designs.completeness_errors`, V54);
-- finds an existing design by `designUuid`, else by owner and root `title`; a
-  design found by title takes the manifest's UUID;
+- finds an existing design by `designUuid`, else by owner and title; a design
+  found by title takes the manifest's UUID. A v1 design is matched by the
+  title its conversion gives it (`metainfo.title`, else its root title), so a
+  v1 seed row left by an earlier seed, whose UUID is a random one, is replaced
+  by the v2 document on the next start, before or after the cutover script
+  runs, instead of being seeded again;
 - sets `locked` only on a new design, and never changes it, nor the creator, on
   an existing one;
 - writes an existing design only when one of its stored values differs from

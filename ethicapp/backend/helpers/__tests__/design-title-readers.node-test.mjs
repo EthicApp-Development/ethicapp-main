@@ -1,7 +1,10 @@
 // The library's SQL readers of a design's title read the v2 title, at the
 // document's root (#1326, epic #1321): `design ->> 'title'`, with no fallback
 // to `metainfo`, which v2 documents do not have. The takeout export keeps its
-// v1 readers until `ethicapp-takeout/v2` (#1332).
+// v1 readers until `ethicapp-takeout/v2` (#1332). The canonical seed's match
+// (scripts/canonical-design-seed.js, #1328) is not a library reader: it also
+// reads a v1 row's `metainfo.title`, to find a seed row the cutover has not
+// converted yet, and its own suite covers it.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { describe, it } from "node:test";
@@ -13,7 +16,6 @@ const READERS = [
     "controllers/activities/activities-common.js",
     "helpers/case-usage.js",
     "helpers/teacher-activity-list.js",
-    "scripts/canonical-design-seed.js",
 ];
 
 // A JSON path into `metainfo` in SQL: `#>> '{metainfo,...}'` or `-> 'metainfo'`.

@@ -8,8 +8,15 @@
 // - A design is stored as the manifest holds it, keys included, with its
 //   completeness (`designs.complete` and `designs.completeness_errors`, V54).
 // - An existing design is found by its design UUID (`designUuid`, V51) when
-//   the manifest gives one, else by owner and root title. A design found by
-//   title takes the manifest's UUID, so later seeds find it by UUID.
+//   the manifest gives one, else by owner and title. A design found by title
+//   takes the manifest's UUID, so later seeds find it by UUID.
+// - The title of a stored design is its root title once it is v2. A v1
+//   design, which the seed may meet because the ethicapp entrypoint runs it
+//   before the cutover script converts stored designs, is matched by the
+//   title the conversion gives it: `metainfo.title` when it is not empty,
+//   else its root title (upgradeDesignV1ToV2). A v1 seed row left by an
+//   earlier seed, whose UUID is V51's random default, is thus replaced by the
+//   manifest's v2 document instead of being seeded a second time.
 // - An update never changes `locked`, which launch sets, nor the creator. It
 //   writes only when a stored value differs from the manifest's, so a reseed
 //   of an unchanged manifest changes no row.
@@ -38,7 +45,11 @@ export const FIND_DESIGN_BY_TITLE_SQL = `
     SELECT id
     FROM designs
     WHERE creator = $1
-      AND COALESCE(design ->> 'title', '') = $2
+      AND CASE
+              WHEN design ->> 'schemaVersion' = 'ethicapp-design/v2'
+                  THEN COALESCE(design ->> 'title', '')
+              ELSE COALESCE(NULLIF(design #>> '{metainfo,title}', ''), design ->> 'title', '')
+          END = $2
     ORDER BY id
     LIMIT 1
 `;
