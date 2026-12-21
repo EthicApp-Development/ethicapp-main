@@ -1,0 +1,31 @@
+{
+    "type": "ranking",
+    "valid": false,
+    "public": false,
+    "metainfo": {
+        "title": "Ranking without roles",
+        "author": "Example Teacher",
+        "institution": "Example Institution",
+        "creation_date": 1767225600000
+    },
+    "phases": [
+        {
+            "mode": "individual",
+            "prevPhasesResponse": [],
+            "instructions": ""
+        },
+        {
+            "mode": "team",
+            "chat": true,
+            "anonymous": false,
+            "stdntAmount": 4,
+            "grouping_algorithm": "random",
+            "prevPhasesResponse": [1],
+            "instructions": "Discuss as a team.",
+            "roles": [
+                { "name": "Only option", "type": "sorting", "wc": "12" },
+                "not a role"
+            ]
+        }
+    ]
+}

@@ -1,0 +1,99 @@
+{
+    "type": "semantic_differential",
+    "roles": [],
+    "valid": true,
+    "caseId": 1,
+    "locked": false,
+    "phases": [
+        {
+            "chat": false,
+            "mode": "individual",
+            "anonymous": true,
+            "questions": [
+                {
+                    "q_text": "Sebastián, un muy buen amigo tuyo, necesita pasar el curso de Contabilidad para poder mantenerse en la carrera; está muy complicado y te pide que le ayudes a contestar el examen online. ¿Qué harías tú?",
+                    "ans_format": {
+                        "l_pole": "Lo ayudo a contestar el examen",
+                        "r_pole": "No lo ayudo a contestar el examen",
+                        "values": 4,
+                        "just_required": true,
+                        "min_just_length": 10,
+                        "justification_minimum_length_required": true
+                    }
+                }
+            ],
+            "stdntAmount": 3,
+            "instructions": "Responde el diferencial semántico, proporcionando argumentos que  justifiquen tu respuesta.\nTiempo límite: 5 minutos.",
+            "externalServices": {
+                "enabledServiceIds": [
+                    "mock-ai-response-review"
+                ]
+            },
+            "grouping_algorithm": "random",
+            "prevPhasesResponse": []
+        },
+        {
+            "chat": true,
+            "mode": "team",
+            "anonymous": true,
+            "questions": [
+                {
+                    "q_text": "Dada la situación de Sebastian, mi decisión sería:",
+                    "ans_format": {
+                        "l_pole": "Lo ayudo a contestar el examen",
+                        "r_pole": "No lo ayudo a contestar el examen",
+                        "values": 4,
+                        "just_required": true,
+                        "min_just_length": 10,
+                        "justification_minimum_length_required": true
+                    }
+                }
+            ],
+            "stdntAmount": 3,
+            "instructions": "Acordar entre todas/os la respuesta, discutiendo vía chat de forma anónima, aspectos que ya consideraste u otros que no hayas considerado en las preguntas anteriores. Es decir, todos deben elegir el mismo valor numérico en la respuesta, aun cuando cada quien puede proporcionar argumentos de justificación diferentes\nTiempo límite: 15 minutos.",
+            "externalServices": {
+                "enabledServiceIds": [
+                    "mock-chat-agent"
+                ]
+            },
+            "grouping_algorithm": "random",
+            "prevPhasesResponse": []
+        },
+        {
+            "chat": true,
+            "mode": "individual",
+            "anonymous": true,
+            "questions": [
+                {
+                    "q_text": "Dada la situación de Sebastian, mi decisión sería:",
+                    "ans_format": {
+                        "l_pole": "Lo ayudo a contestar el examen",
+                        "r_pole": "No lo ayudo a contestar el examen",
+                        "values": 4,
+                        "just_required": true,
+                        "min_just_length": 10,
+                        "justification_minimum_length_required": true
+                    }
+                }
+            ],
+            "stdntAmount": 3,
+            "instructions": "Considerando todo lo anterior y sobre todo después de acordar la respuesta con tus compañeros, tienes nuevamente la oportunidad de dar tu respuesta de forma individual.",
+            "externalServices": {
+                "enabledServiceIds": [
+                    "mock-ai-response-review"
+                ]
+            },
+            "grouping_algorithm": null,
+            "prevPhasesResponse": []
+        }
+    ],
+    "public": false,
+    "metainfo": {
+        "email": "teacher@example.test",
+        "title": "Caso Sebastián (Tres Fases, con servicios mock de IA)",
+        "author": "Seed Teacher",
+        "institution": "Unknown",
+        "creation_date": 1778277779367
+    },
+    "userOwned": true
+}

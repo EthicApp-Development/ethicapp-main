@@ -1,0 +1,85 @@
+{
+    "type": "ranking",
+    "roles": [],
+    "valid": true,
+    "public": false,
+    "locked": false,
+    "metainfo": {
+        "title": "Rank the stakeholders",
+        "author": "Example Teacher",
+        "institution": "Example Institution",
+        "creation_date": 1767225600000
+    },
+    "phases": [
+        {
+            "mode": "individual",
+            "prevPhasesResponse": [],
+            "externalServices": {
+                "enabledServiceIds": ["mock-ai-response-review"],
+                "configurations": {
+                    "mock-ai-response-review": { "llm_tier": "basic", "max_rounds": 2 }
+                }
+            },
+            "instructions": "Order the stakeholders by how much they are affected.",
+            "instructionsContentType": "text/markdown",
+            "durationMinutes": 15,
+            "q_text": "",
+            "randomize_item_order": false,
+            "roles": [
+                {
+                    "name": "The patient",
+                    "type": "role",
+                    "wc": 10,
+                    "justification_required": true,
+                    "justification_minimum_length_required": true
+                },
+                {
+                    "name": "The family",
+                    "type": "order",
+                    "wc": 0,
+                    "justification_required": true,
+                    "justification_minimum_length_required": false
+                },
+                {
+                    "name": "The hospital",
+                    "wc": 5,
+                    "justification_required": false,
+                    "justification_minimum_length_required": false
+                },
+                {
+                    "name": "The insurer",
+                    "type": null,
+                    "wc": 5,
+                    "justification_required": true,
+                    "justification_minimum_length_required": true
+                }
+            ]
+        },
+        {
+            "mode": "team",
+            "chat": true,
+            "anonymous": true,
+            "stdntAmount": 3,
+            "grouping_algorithm": "random",
+            "prevPhasesResponse": [1],
+            "q_text": "Agree on one order as a team.",
+            "randomize_item_order": true,
+            "roles": [
+                {
+                    "name": "The patient",
+                    "type": "order",
+                    "wc": 15,
+                    "justification_required": true,
+                    "justification_minimum_length_required": true
+                },
+                {
+                    "name": "The family",
+                    "type": "order",
+                    "wc": 15,
+                    "justification_required": true,
+                    "justification_minimum_length_required": true
+                }
+            ]
+        }
+    ]
+}

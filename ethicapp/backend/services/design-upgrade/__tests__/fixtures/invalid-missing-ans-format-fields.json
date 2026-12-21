@@ -1,0 +1,48 @@
+{
+    "type": "semantic_differential",
+    "roles": [],
+    "metainfo": {
+        "title": "Editor template output",
+        "author": null,
+        "creation_date": null
+    },
+    "phases": [
+        {
+            "mode": "individual",
+            "chat": false,
+            "anonymous": true,
+            "grouping_algorithm": "random",
+            "prevPhasesResponse": [],
+            "stdntAmount": 3,
+            "questions": [
+                {
+                    "q_text": "",
+                    "ans_format": {
+                        "values": 7,
+                        "l_pole": "",
+                        "r_pole": "",
+                        "just_required": true,
+                        "min_just_length": 5
+                    }
+                },
+                {
+                    "q_text": "A question without an answer format",
+                    "q_text_content_type": "text/html"
+                },
+                {
+                    "q_text": "A question with **Markdown**",
+                    "q_text_content_type": "text/markdown",
+                    "ans_format": {
+                        "l_pole": "Left",
+                        "r_pole": "Right",
+                        "values": "5",
+                        "just_required": "yes",
+                        "min_just_length": -1,
+                        "colour": "blue"
+                    }
+                },
+                null
+            ]
+        }
+    ]
+}

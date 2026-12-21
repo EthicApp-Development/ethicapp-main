@@ -1,0 +1,76 @@
+{
+    "id": 42,
+    "uuid": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "type": "semantic_differential",
+    "roles": [],
+    "valid": true,
+    "public": true,
+    "locked": true,
+    "userOwned": false,
+    "caseId": 7,
+    "tags": ["ethics", "engineering"],
+    "languageCode": "en_US",
+    "visibility": "public",
+    "archived": false,
+    "licenseCode": "CC-BY-4.0",
+    "attributionText": null,
+    "originalDesignId": 3,
+    "sourceDesignTitle": "Source design",
+    "sourceDesignAuthor": "Example Author",
+    "isEditableCopy": true,
+    "associatedCase": {
+        "id": 7,
+        "title": "Example case",
+        "authorName": "Example Author",
+        "authorEmail": "author@example.test"
+    },
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "usesAiServices": true,
+    "draft": true,
+    "title": "Root title",
+    "description": "What this design is about.",
+    "metainfo": {
+        "title": "Metainfo title",
+        "author": "Example Teacher",
+        "authorName": "Example Teacher",
+        "email": "teacher@example.test",
+        "institution": "Example Institution",
+        "creation_date": 1767225600000
+    },
+    "phases": [
+        {
+            "mode": "individual",
+            "chat": false,
+            "anonymous": true,
+            "prevPhasesResponse": [],
+            "instructions": "Answer on your own.",
+            "instructionsContentType": "text/rtf",
+            "durationMinutes": 0,
+            "notes": "a field the v1 schema does not define",
+            "externalServices": {
+                "enabledServiceIds": [" mock-chat-agent ", "mock-chat-agent", "", 7, "mock-ai-response-review"],
+                "configurations": {
+                    "mock-chat-agent": { "persona": "tutor", "turns": 3, "nested": { "a": 1 } },
+                    "mock-disabled-service": { "level": "high" },
+                    "broken": "not an object"
+                },
+                "legacyFlag": true
+            },
+            "questions": [
+                { "q_text": "Q1", "ans_format": { "l_pole": "A", "r_pole": "B", "values": 3, "just_required": false, "justification_minimum_length_required": false, "min_just_length": 0 } },
+                { "q_text": "Q2", "ans_format": { "l_pole": "C", "r_pole": "D", "values": 3, "just_required": true, "justification_minimum_length_required": true, "min_just_length": 5 } }
+            ]
+        },
+        {
+            "mode": "individual",
+            "prevPhasesResponse": [1],
+            "instructions": "Check the agent's comments.",
+            "durationMinutes": 200,
+            "externalServices": "on",
+            "questions": [
+                { "q_text": "Q3", "ans_format": { "l_pole": "A", "r_pole": "B", "values": 3, "just_required": false, "justification_minimum_length_required": false, "min_just_length": 0 } }
+            ]
+        },
+        "not a phase"
+    ]
+}
