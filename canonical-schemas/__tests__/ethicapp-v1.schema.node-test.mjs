@@ -4,17 +4,16 @@ import test from "node:test";
 import { Validator } from "@cfworker/json-schema";
 
 const SCHEMA_URL = new URL("../ethicapp-v1.schema.json", import.meta.url);
-const SEED_MANIFEST_URL = new URL(
-    "../../database/seeds/canonical-activities/manifest.json",
-    import.meta.url
-);
+// A v1 design: the first canonical seed design before the seeds moved to
+// design v2 (#1328), with an anonymized author. The seeds themselves are
+// checked against v2 in design/__tests__/ethicapp-design-v2.schema.node-test.mjs.
+const V1_DESIGN_URL = new URL("./fixtures/ethicapp-v1-design.json", import.meta.url);
 
 const schema = JSON.parse(readFileSync(SCHEMA_URL, "utf8"));
 const validator = new Validator(schema, "2020-12", false);
 
-function readSeedDesigns() {
-    const manifest = JSON.parse(readFileSync(SEED_MANIFEST_URL, "utf8"));
-    return manifest.activities.map(activity => ({ key: activity.key, design: activity.design }));
+function readV1Design() {
+    return JSON.parse(readFileSync(V1_DESIGN_URL, "utf8"));
 }
 
 // Leaf errors only: oneOf/allOf wrappers repeat them without detail.
@@ -34,18 +33,17 @@ function assertInvalid(design, label = "design") {
     assert.equal(validator.validate(design).valid, false, `${label} should be invalid`);
 }
 
-function seedPhase(overrides = {}) {
-    return { ...structuredClone(readSeedDesigns()[0].design.phases[0]), ...overrides };
+function v1Phase(overrides = {}) {
+    return { ...readV1Design().phases[0], ...overrides };
 }
 
 function designWithPhase(phase) {
-    const [seed] = readSeedDesigns();
-    return { ...structuredClone(seed.design), phases: [phase] };
+    return { ...readV1Design(), phases: [phase] };
 }
 
 function designWithConfigurations(configurations) {
     return designWithPhase({
-        ...structuredClone(readSeedDesigns()[0].design.phases[0]),
+        ...readV1Design().phases[0],
         externalServices: {
             enabledServiceIds: ["polyadic-devils-advocate"],
             configurations,
@@ -53,21 +51,16 @@ function designWithConfigurations(configurations) {
     });
 }
 
-// ─── Seeds ────────────────────────────────────────────────────────────────────
+// ─── The v1 design fixture ───────────────────────────────────────────────────
 
-test("every canonical seed design validates", () => {
-    const seeds = readSeedDesigns();
-    assert.ok(seeds.length > 0, "the seed manifest has designs");
-
-    for (const { key, design } of seeds) {
-        assertValid(design, key);
-    }
+test("the v1 design fixture validates", () => {
+    assertValid(readV1Design(), "ethicapp-v1-design.json");
 });
 
 // ─── externalServices.configurations (#729) ──────────────────────────────────
 
 test("designs without externalServices or without configurations stay valid", () => {
-    const phase = structuredClone(readSeedDesigns()[0].design.phases[0]);
+    const phase = readV1Design().phases[0];
 
     const withoutExternalServices = { ...phase };
     delete withoutExternalServices.externalServices;
@@ -120,17 +113,17 @@ test("configurations reject non-object service entries and empty keys", () => {
 // ─── grouping_algorithm ──────────────────────────────────────────────────────
 
 test("grouping_algorithm accepts random and the editor's null, nothing else", () => {
-    assertValid(designWithPhase(seedPhase({ grouping_algorithm: null })), "null");
-    assertValid(designWithPhase(seedPhase({ mode: "team", grouping_algorithm: "random" })),
+    assertValid(designWithPhase(v1Phase({ grouping_algorithm: null })), "null");
+    assertValid(designWithPhase(v1Phase({ mode: "team", grouping_algorithm: "random" })),
         "random");
-    assertInvalid(designWithPhase(seedPhase({ grouping_algorithm: "alphabetical" })),
+    assertInvalid(designWithPhase(v1Phase({ grouping_algorithm: "alphabetical" })),
         "alphabetical");
 });
 
 // ─── Text content types (#762) ───────────────────────────────────────────────
 
 function sdPhaseWithContentTypes({ instructions, question }) {
-    const phase = seedPhase();
+    const phase = v1Phase();
     if (instructions !== undefined) {
         phase.instructionsContentType = instructions;
     }
@@ -141,8 +134,8 @@ function sdPhaseWithContentTypes({ instructions, question }) {
 }
 
 function rankingDesign(phaseOverrides = {}) {
-    const [seed] = readSeedDesigns();
-    const basePhase = structuredClone(seed.design.phases[0]);
+    const base = readV1Design();
+    const basePhase = structuredClone(base.phases[0]);
     delete basePhase.questions;
     const role = name => ({
         wc:                                    0,
@@ -152,14 +145,14 @@ function rankingDesign(phaseOverrides = {}) {
         justification_minimum_length_required: false,
     });
     return {
-        ...structuredClone(seed.design),
+        ...base,
         type:   "ranking",
         phases: [{ ...basePhase, roles: [role("A"), role("B")], ...phaseOverrides }],
     };
 }
 
 test("texts without a content type stay valid", () => {
-    const phase = seedPhase();
+    const phase = v1Phase();
     assert.equal(phase.instructionsContentType, undefined);
     assert.equal(phase.questions[0].q_text_content_type, undefined);
     assertValid(designWithPhase(phase));
@@ -188,7 +181,7 @@ test("content types reject any other value", () => {
 // ─── Phase duration (#1107) ──────────────────────────────────────────────────
 
 test("phases without durationMinutes stay valid", () => {
-    const phase = seedPhase();
+    const phase = v1Phase();
     assert.equal(Object.hasOwn(phase, "durationMinutes"), false);
     assertValid(designWithPhase(phase));
     assertValid(rankingDesign(), "ranking");
@@ -196,7 +189,7 @@ test("phases without durationMinutes stay valid", () => {
 
 test("durationMinutes accepts whole minutes from 1 to 180", () => {
     for (const minutes of [1, 10, 180]) {
-        assertValid(designWithPhase(seedPhase({ durationMinutes: minutes })), String(minutes));
+        assertValid(designWithPhase(v1Phase({ durationMinutes: minutes })), String(minutes));
         assertValid(rankingDesign({ durationMinutes: minutes }), `ranking ${minutes}`);
     }
 });
@@ -204,7 +197,7 @@ test("durationMinutes accepts whole minutes from 1 to 180", () => {
 test("durationMinutes rejects values out of range, decimals, strings and null", () => {
     for (const minutes of [0, -5, 181, 2.5, "10", null]) {
         const label = JSON.stringify(minutes);
-        assertInvalid(designWithPhase(seedPhase({ durationMinutes: minutes })), label);
+        assertInvalid(designWithPhase(v1Phase({ durationMinutes: minutes })), label);
         assertInvalid(rankingDesign({ durationMinutes: minutes }), `ranking ${label}`);
     }
 });

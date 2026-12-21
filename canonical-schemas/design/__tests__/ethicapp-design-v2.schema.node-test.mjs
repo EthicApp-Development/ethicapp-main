@@ -176,25 +176,47 @@ test("every invalid-references example has the v2 shape and breaks one key refer
     }
 });
 
-test("the definitions in the valid examples follow the schemas their items name", () => {
-    const itemValidators = new Map();
-    const validatorFor = definitionSchema => {
-        if (!itemValidators.has(definitionSchema)) {
-            const [type, version] = definitionSchema.split("/");
-            const url = new URL(`${type}/definition-${version}.schema.json`, ITEMS_URL);
-            itemValidators.set(definitionSchema, compile(readJson(url)));
-        }
-        return itemValidators.get(definitionSchema);
-    };
+const itemValidators = new Map();
 
-    for (const { file, document } of examples("valid")) {
-        for (const phase of document.phases) {
-            for (const item of phase.items) {
-                assert.ok(item.definitionSchema.startsWith(`${item.type}/`),
-                    `${file}: ${item.definitionSchema} is not a schema of ${item.type}`);
-                assertValid(validatorFor(item.definitionSchema), item.definition, `${file}: item ${item.key}`);
-            }
+function itemValidatorFor(definitionSchema) {
+    if (!itemValidators.has(definitionSchema)) {
+        const [type, version] = definitionSchema.split("/");
+        const url = new URL(`${type}/definition-${version}.schema.json`, ITEMS_URL);
+        itemValidators.set(definitionSchema, compile(readJson(url)));
+    }
+    return itemValidators.get(definitionSchema);
+}
+
+function assertDefinitionsFollowTheirSchemas(document, label) {
+    for (const phase of document.phases) {
+        for (const item of phase.items) {
+            assert.ok(item.definitionSchema.startsWith(`${item.type}/`),
+                `${label}: ${item.definitionSchema} is not a schema of ${item.type}`);
+            assertValid(itemValidatorFor(item.definitionSchema), item.definition, `${label}: item ${item.key}`);
         }
+    }
+}
+
+test("the definitions in the valid examples follow the schemas their items name", () => {
+    for (const { file, document } of examples("valid")) {
+        assertDefinitionsFollowTheirSchemas(document, file);
+    }
+});
+
+// ─── Canonical seeds (#1328) ─────────────────────────────────────────────────
+
+// The schema side of the seed check: the v2 schema, the key references and
+// the item definition schemas. The item type registry's own rules and
+// completeness are application code, checked by the backend suite
+// (ethicapp/backend/scripts/__tests__/canonical-design-seed.node-test.mjs).
+test("every canonical seed design has the v2 shape, keeps its key references and its definitions' schemas", () => {
+    const manifest = readJson(new URL("../../database/seeds/canonical-activities/manifest.json", DESIGN_URL));
+    assert.equal(manifest.version, 2);
+    assert.ok(manifest.activities.length > 0, "the seed manifest has designs");
+    for (const { key, design } of manifest.activities) {
+        assertValid(validator, design, key);
+        assert.deepEqual(keyReferenceErrors(design), [], `${key} should keep its key references`);
+        assertDefinitionsFollowTheirSchemas(design, key);
     }
 });
 
