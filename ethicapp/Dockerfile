@@ -19,6 +19,10 @@ COPY external-mock-service/student-result.js /external-mock-service/student-resu
 COPY canonical-schemas/ethicapp-v1.schema.json /canonical-schemas/ethicapp-v1.schema.json
 COPY canonical-schemas/case-document-representation-v1.schema.json /canonical-schemas/case-document-representation-v1.schema.json
 COPY canonical-schemas/takeout /canonical-schemas/takeout
+# The design v2 and item type schemas (#1321), read by the item type registry
+# (services/item-types/) and checked by its tests.
+COPY canonical-schemas/design /canonical-schemas/design
+COPY canonical-schemas/items /canonical-schemas/items
 RUN npm test && touch /tmp/backend-tests-passed
 
 FROM node:26
@@ -54,6 +58,12 @@ COPY canonical-schemas/ai-additions /canonical-schemas/ai-additions
 COPY canonical-schemas/ethicapp-v1.schema.json /canonical-schemas/ethicapp-v1.schema.json
 COPY canonical-schemas/case-document-representation-v1.schema.json /canonical-schemas/case-document-representation-v1.schema.json
 COPY canonical-schemas/takeout/*.schema.json /canonical-schemas/takeout/
+# The design v2 and item type schemas (#1321), read by the item type registry
+# at ../../../../canonical-schemas from services/item-types/. Only the schemas;
+# a wildcard COPY flattens folders, so each item type has its own line.
+COPY canonical-schemas/design/*.schema.json /canonical-schemas/design/
+COPY canonical-schemas/items/semantic-differential/*.schema.json /canonical-schemas/items/semantic-differential/
+COPY canonical-schemas/items/rankable-list/*.schema.json /canonical-schemas/items/rankable-list/
 
 # Entrypoint script
 COPY ethicapp/entrypoint.sh /app/entrypoint.sh
