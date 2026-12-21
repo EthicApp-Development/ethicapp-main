@@ -20,10 +20,11 @@ import {
     statusFilterSearchValue,
 } from "../designs-filters.js";
 import { buildDesignTables } from "../designs-table.js";
+import { listedDesign } from "./fake-listed-design.mjs";
 
 function makeRows() {
-    const own = (id, title, fields) => ({
-        id, userOwned: true, valid: true, visibility: "private", metainfo: { title }, ...fields,
+    const own = (id, title, fields) => listedDesign({
+        id, userOwned: true, valid: true, visibility: "private", title, ...fields,
     });
     const designs = [
         own(1, "Ética en la IA", {

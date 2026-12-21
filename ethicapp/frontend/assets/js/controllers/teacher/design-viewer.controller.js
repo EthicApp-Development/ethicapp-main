@@ -1,9 +1,11 @@
+import { listedDesignPhases, listedDesignTitle } from "../../helpers/listed-design.js";
 import { plannedDesignDurationText } from "../../helpers/phase-duration.js";
 
 export function DesignViewerController($scope, $routeParams, $window, DesignCatalogService, CasesCatalogService,
     DesignPublicationService) {
     const vm = this;
     vm.designId = 0;
+    // The listed design (#1326): its document is `vm.design.design`.
     vm.design = null;
     vm.associatedCase = null;
     vm.isDesignUnavailable = false;
@@ -49,7 +51,11 @@ export function DesignViewerController($scope, $routeParams, $window, DesignCata
 
     // The planned total of the phases with a duration (#1107).
     vm.plannedDurationText = function() {
-        return plannedDesignDurationText(vm.design?.phases);
+        return plannedDesignDurationText(listedDesignPhases(vm.design));
+    };
+
+    vm.title = function() {
+        return listedDesignTitle(vm.design);
     };
 
     vm.formatCaseLabel = function(caseItem) {

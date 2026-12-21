@@ -52,3 +52,40 @@ describe("design-item", () => {
             /onSelect|onDelete|onDuplicate|onArchive|onImport|onView|selectedDesignId/u);
     });
 });
+
+// The card reads a listed design (#1326): the title, phases and validity from
+// its document, the author of another teacher's design from beside it.
+describe("design-item, a listed design", () => {
+    function card(design) {
+        const ctrl = new designItemComponent.controller();
+        ctrl.design = design;
+        return ctrl;
+    }
+
+    const LISTED = {
+        id:          4,
+        authorName:  "Andrea Rojas",
+        authorEmail: "andrea@example.org",
+        design:      { title: " Bridge ", valid: true, phases: [{}, {}] },
+    };
+
+    it("reads the title, the number of phases and the validity from the document", () => {
+        const ctrl = card(LISTED);
+        assert.equal(ctrl.getTitle(), "Bridge");
+        assert.equal(ctrl.getPhaseCount(), 2);
+        assert.equal(ctrl.isValid(), true);
+    });
+
+    it("reads the author beside the document, never from metainfo", () => {
+        assert.equal(card(LISTED).getAuthorLabel(), "Andrea Rojas");
+        assert.equal(card(LISTED).hasAuthorEmail(), true);
+        const v1 = card({ design: { metainfo: { authorName: "Ana", email: "ana@example.org" } } });
+        assert.equal(v1.getAuthorLabel(), "");
+        assert.equal(v1.hasAuthorEmail(), false);
+    });
+
+    it("reads no document field in its template", () => {
+        const template = readView("fragments/design-item.template.html");
+        assert.doesNotMatch(template, /metainfo|\$ctrl\.design\.(phases|valid|type)\b/u);
+    });
+});

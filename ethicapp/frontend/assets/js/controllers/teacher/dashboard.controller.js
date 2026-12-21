@@ -44,6 +44,10 @@ export function DashboardController($scope, $routeParams, $http,
 
     const vm = this;
 
+    // The activity's design as the designs list gives it (#1326): its document
+    // under `design` and its row's fields. The design card reads it; the
+    // dashboard reads the document, `vm.designObj`.
+    vm.designEntry = null;
     vm.designObj = null;
     vm.associatedCase = null;
     vm.userList = [];
@@ -321,8 +325,8 @@ export function DashboardController($scope, $routeParams, $http,
         }
 
         try {
-            if (vm.designObj?.associatedCase?.id) {
-                const associatedCase = vm.designObj.associatedCase;
+            if (vm.designEntry?.associatedCase?.id) {
+                const associatedCase = vm.designEntry.associatedCase;
                 const hasDocumentPayload = associatedCase.pdfPath
                     || associatedCase.documentProcessing
                     || Array.isArray(associatedCase.representations)
@@ -628,16 +632,15 @@ export function DashboardController($scope, $routeParams, $http,
             documentTitle?.show(vm.activityState?.descriptor);
                     
             // Get the design of the activity
-            vm.designObj = await DesignCatalogService.getDesignById(vm.activityState.descriptor.designId)
+            vm.designEntry = await DesignCatalogService.getDesignById(vm.activityState.descriptor.designId)
                 || {
-                    ...vm.activityState.descriptor.design,
-                    id: vm.activityState.descriptor.designId,
+                    design:    vm.activityState.descriptor.design,
+                    id:        vm.activityState.descriptor.designId,
                     userOwned: true,
                 };
+            vm.designObj = vm.designEntry.design ?? null;
             vm.associatedCase = await vm.loadAssociatedCase(vm.activityState.descriptor.designId);
-            if (vm.designObj) {
-                vm.designObj.associatedCase = vm.associatedCase;
-            }
+            vm.designEntry.associatedCase = vm.associatedCase;
     
             // Check if the activity is finished
             vm.isActivityFinished = vm.checkActivityFinished();

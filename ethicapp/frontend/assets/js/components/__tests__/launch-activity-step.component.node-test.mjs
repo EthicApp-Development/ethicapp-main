@@ -16,7 +16,8 @@ const LaunchActivityStepController = launchActivityStepComponent.controller.at(-
 const template = readFileSync(new URL(
     "../../../static/views/teacher/fragments/launch-activity-step.template.html", import.meta.url), "utf8");
 
-const DESIGN = { id: 7, locked: false, metainfo: { title: "Privacidad" }, type: "semantic_differential" };
+// A listed design (#1326): the document under `design`, the row's fields beside it.
+const DESIGN = { id: 7, locked: false, design: { title: "Privacidad", phases: [] } };
 
 function httpError(status, data = {}) {
     return Object.assign(new Error(`HTTP ${status}`), { status, data });

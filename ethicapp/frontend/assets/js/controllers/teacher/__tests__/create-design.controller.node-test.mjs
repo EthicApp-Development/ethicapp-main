@@ -51,9 +51,10 @@ function createController(createDesign = async () => 31, {
         },
     };
     const DesignCatalogService = {
-        async createDesign(design) {
-            created.push(design);
-            return createDesign(design);
+        // The document and its column fields, sent apart (#1326).
+        async createDesign(document, columns) {
+            created.push({ document, ...columns });
+            return createDesign(document);
         },
     };
     const UserInformationService = {
@@ -98,6 +99,10 @@ describe("CreateDesignController.uploadDesign", () => {
         await vm.uploadDesign("A design", "semantic_differential");
 
         assert.equal(created[0].caseId, CASE.id);
+        for (const field of ["caseId", "tags", "languageCode"]) {
+            assert.equal(Object.hasOwn(created[0].document, field), false, `${field} is a column`);
+        }
+        assert.equal(created[0].document.metainfo.email, undefined, "no address in the document");
         assert.deepEqual(navigations, ["/designs/31/edit"]);
         assert.equal(vm.caseErrorKey, null);
     });

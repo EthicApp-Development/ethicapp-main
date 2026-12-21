@@ -1,3 +1,11 @@
+import {
+    isListedDesignValid,
+    listedDesignPhases,
+    listedDesignTitle,
+} from "../helpers/listed-design.js";
+
+// `design` is a listed design (#1326): its document under `design`, and the
+// row's fields beside it, the author of another teacher's design included.
 const DesignItemController = function() {
     const normalizeKnownText = function(value) {
         if (value === undefined || value === null) {
@@ -15,15 +23,24 @@ const DesignItemController = function() {
         return typeof variable === 'function';
     };
 
+    this.getTitle = function() {
+        return listedDesignTitle(this.design);
+    };
+
+    this.getPhaseCount = function() {
+        return listedDesignPhases(this.design).length;
+    };
+
+    this.isValid = function() {
+        return isListedDesignValid(this.design);
+    };
+
     this.getAuthorLabel = function() {
-        const metainfo = this.design?.metainfo || {};
-        const authorName = normalizeKnownText(metainfo.authorName);
-        const institution = normalizeKnownText(metainfo.institution);
-        return [authorName, institution].filter(Boolean).join(", ");
+        return normalizeKnownText(this.design?.authorName);
     };
 
     this.hasAuthorEmail = function() {
-        return Boolean(normalizeKnownText(this.design?.metainfo?.email));
+        return Boolean(normalizeKnownText(this.design?.authorEmail));
     };
 
     this.getAssociatedCase = function() {

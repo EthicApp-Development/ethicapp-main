@@ -14,6 +14,7 @@ import {
     deriveDesignStatus,
 } from "./design-status.js";
 import { orderDesignsForLaunch, phaseCountKey } from "./launch-design-list.js";
+import { isListedDesignValid, listedDesignPhases, listedDesignTitle } from "./listed-design.js";
 import { plannedDurationListText } from "./phase-duration.js";
 
 export const DESIGNS_TAB_MINE = "mine";
@@ -158,7 +159,7 @@ export function sharingState(design, { archived = false } = {}) {
     if (archived) {
         return { disabled: true, reasonKey: "designs_sharing_disabled_archived" };
     }
-    if (design?.valid !== true) {
+    if (!isListedDesignValid(design)) {
         return { disabled: true, reasonKey: "designs_sharing_disabled_errors" };
     }
     return { disabled: false, reasonKey: null };
@@ -178,16 +179,16 @@ export function orderDesignsNewestFirst(designs) {
 /** One row of "My designs" or "Archived". */
 export function buildDesignRow(design, activityCounts) {
     const statusInfo = deriveDesignStatus(design, activityCounts);
-    const phaseCount = Array.isArray(design?.phases) ? design.phases.length : 0;
+    const phases = listedDesignPhases(design);
     return {
         id:              design.id,
         design,
-        title:           design?.metainfo?.title || "",
+        title:           listedDesignTitle(design),
         caseTitle:       design?.associatedCase?.title || "",
-        phaseCount,
-        phaseCountKey:   phaseCountKey(phaseCount),
+        phaseCount:      phases.length,
+        phaseCountKey:   phaseCountKey(phases.length),
         // The phases' planned total, or null without durations (#1107).
-        plannedDuration: plannedDurationListText(design?.phases),
+        plannedDuration: plannedDurationListText(phases),
         statusInfo,
         status:          statusLabel(statusInfo),
         primary:         primaryRowAction(statusInfo, { archived: statusInfo.archived }),
@@ -199,7 +200,7 @@ export function buildDesignRow(design, activityCounts) {
 /** A design other teachers share, as the "Shared by others" tab lists it. */
 export function isSharedByOthers(design) {
     return design?.userOwned === false && design.visibility === "public" &&
-        design.valid === true && design.archived !== true;
+        isListedDesignValid(design) && design.archived !== true;
 }
 
 /**

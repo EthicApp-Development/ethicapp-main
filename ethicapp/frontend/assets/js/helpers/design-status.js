@@ -8,16 +8,17 @@
 // A design's status is one of, in this order of precedence:
 // - "in-use": activities use it, or it is locked. It cannot be edited or
 //   deleted, whatever its errors, so the row offers "Duplicate to edit".
-// - "errors": its stored `valid` flag is not true, the same rule the launch
+// - "errors": it is not valid (isListedDesignValid), the same rule the launch
 //   wizard and the server's launch check use, so "With errors" here lists the
 //   designs the wizard leaves out. The number comes from `validateDesign`, the
-//   editor's validator, run on the client: no count is stored or returned by
-//   the server.
+//   editor's validator, run on the client over the document: no count is
+//   stored or returned by the server.
 // - "ready": it can be edited and launched.
 // `shared` and `archived` are flags beside the status, not statuses: an
 // archived design keeps its status in the Archived tab.
 
 import { launchStatsByDesign } from "./launch-design-list.js";
+import { isListedDesignValid, listedDesignDocument } from "./listed-design.js";
 import { validateDesign } from "./phase-validation-helpers.js";
 
 export const DESIGN_STATUS_READY = "ready";
@@ -38,11 +39,12 @@ function lengthOf(value) {
 }
 
 /**
- * How many errors the editor's validator finds in the design: one per message,
- * global or in a phase (an item's messages, grouping, instructions, other).
+ * How many errors the editor's validator finds in the listed design's
+ * document: one per message, global or in a phase (an item's messages,
+ * grouping, instructions, other).
  */
 export function countDesignErrors(design) {
-    const { validationErrors } = validateDesign(design);
+    const { validationErrors } = validateDesign(listedDesignDocument(design));
     let count = lengthOf(validationErrors?.global);
     for (const phaseErrors of Object.values(validationErrors?.phases || {})) {
         for (const itemMessages of Object.values(phaseErrors?.items || {})) {
@@ -89,7 +91,7 @@ export function activityCountsByDesign(activities) {
 export function deriveDesignStatus(design, activityCounts = new Map()) {
     const activityCount = activityCounts.get(designIdOf(design?.id)) || 0;
     const inUse = activityCount > 0 || design?.locked === true;
-    const hasErrors = design?.valid !== true;
+    const hasErrors = !isListedDesignValid(design);
 
     let status = DESIGN_STATUS_READY;
     if (inUse) {

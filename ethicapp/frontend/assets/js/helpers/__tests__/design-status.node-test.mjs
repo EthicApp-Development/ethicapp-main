@@ -12,6 +12,7 @@ import {
     findImportedCopy,
     importedCopiesBySource,
 } from "../design-status.js";
+import { listedDesign } from "./fake-listed-design.mjs";
 
 function validQuestion() {
     return {
@@ -25,7 +26,7 @@ function validPhases() {
 }
 
 function design(id, overrides = {}) {
-    return {
+    return listedDesign({
         id,
         type:                 "semantic_differential",
         userOwned:            true,
@@ -36,10 +37,10 @@ function design(id, overrides = {}) {
         visibility:           "private",
         originalDesignId:     null,
         importedFromDesignId: null,
-        metainfo:             { title: `Design ${id}` },
+        title:                `Design ${id}`,
         phases:               validPhases(),
         ...overrides,
-    };
+    });
 }
 
 // Two errors in phase 1's item (question text, right pole) and one in phase 2

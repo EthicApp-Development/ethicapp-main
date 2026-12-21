@@ -1,3 +1,5 @@
+import { launchSessionFields } from "../helpers/listed-design.js";
+
 // A failed launch (#972): which request failed (`stage`, "session" or
 // "activity"), its HTTP `status` (null without a response) and the server's
 // error `code`, if any.
@@ -74,11 +76,11 @@ let ActivityCatalogService = ($http) => {
                 const sessionResponse = await $http({
                     url:    "/sessions",
                     method: "POST",
-                    data: { 
-                        name: design.metainfo.title, 
-                        description: description, 
-                        type: design.type == "semantic_differential" ? "T" : "R", 
-                        additionalConfig: {} 
+                    data: {
+                        // The session's name and type, from the listed design (#1326).
+                        ...launchSessionFields(design),
+                        description: description,
+                        additionalConfig: {},
                     }
                 });
 

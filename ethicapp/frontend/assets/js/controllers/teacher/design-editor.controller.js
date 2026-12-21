@@ -1,4 +1,9 @@
 import designEditActions from "../../helpers/phase-edition-helpers.js";
+import {
+    columnsFromEditableDesign,
+    documentFromEditableDesign,
+    editableDesignFromEntry,
+} from "../../helpers/design-editor-entry.js";
 import * as phaseValidationHelpers from "../../helpers/phase-validation-helpers.js"
 import accordionStateHelpers from "../../helpers/accordeon-state-helpers.js"
 import { normalizeExternalServicesConfig } from "../../helpers/phase-external-services.js";
@@ -98,7 +103,11 @@ export function DesignEditorController($scope, $translate, $timeout,
         }
         const phases = [...vm.design.phases];
         try {
-            const result = await DesignCatalogService.checkCaseInputs(vm.designId, vm.design);
+            const result = await DesignCatalogService.checkCaseInputs(
+                vm.designId,
+                documentFromEditableDesign(vm.design),
+                vm.design.caseId
+            );
             if (sequence === caseInputsSequence) {
                 vm.applyCaseInputs(result.inputs, phases);
             }
@@ -136,7 +145,11 @@ export function DesignEditorController($scope, $translate, $timeout,
             const designId = Number($routeParams.id);
             vm.designId = designId;
 
-            const designObj = await DesignCatalogService.getDesignById(designId);
+            // The editor edits a copy of the listed design's document with
+            // the row's fields it shows (helpers/design-editor-entry.js).
+            const designObj = editableDesignFromEntry(
+                await DesignCatalogService.getDesignById(designId)
+            );
             vm.design = designObj;
 
             if (designObj === null) {
@@ -517,7 +530,11 @@ export function DesignEditorController($scope, $translate, $timeout,
                 vm.showSaveErrorToast("save_design_invalid_phase_duration");
                 return;
             }
-            await DesignCatalogService.updateDesign(vm.designId, vm.design);
+            await DesignCatalogService.updateDesign(
+                vm.designId,
+                documentFromEditableDesign(vm.design),
+                columnsFromEditableDesign(vm.design)
+            );
             serverServiceErrors.clear();
             vm.rememberStoredDesign();
 

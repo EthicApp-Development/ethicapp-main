@@ -16,6 +16,7 @@ import {
     tabFromSearch,
     tabSearchValue,
 } from "../designs-table.js";
+import { listedDesign } from "./fake-listed-design.mjs";
 
 const READY = { status: "ready", errorCount: 0, activityCount: 0 };
 const ERRORS = { status: "errors", errorCount: 2, activityCount: 0 };
@@ -108,21 +109,21 @@ describe("designs table, the status column", () => {
 
 describe("designs table, the sharing switch", () => {
     it("is enabled for a valid design and disabled, with its reason, for one with errors or archived", () => {
-        assert.deepEqual(sharingState({ valid: true }), { disabled: false, reasonKey: null });
-        assert.deepEqual(sharingState({ valid: false }),
+        assert.deepEqual(sharingState(listedDesign({ valid: true })), { disabled: false, reasonKey: null });
+        assert.deepEqual(sharingState(listedDesign({ valid: false })),
             { disabled: true, reasonKey: "designs_sharing_disabled_errors" });
-        assert.deepEqual(sharingState({ valid: true }, { archived: true }),
+        assert.deepEqual(sharingState(listedDesign({ valid: true }), { archived: true }),
             { disabled: true, reasonKey: "designs_sharing_disabled_archived" });
     });
 });
 
 describe("designs table, the lists", () => {
     const own = (id, createdAt, fields = {}) =>
-        ({ id, userOwned: true, valid: true, createdAt, metainfo: { title: `D${id}` }, ...fields });
+        listedDesign({ id, userOwned: true, valid: true, createdAt, title: `D${id}`, ...fields });
     const theirs = (id, fields = {}) =>
-        ({ id, userOwned: false, valid: true, visibility: "public", ...fields });
+        listedDesign({ id, userOwned: false, valid: true, visibility: "public", ...fields });
     const DESIGNS = [
-        own(1, "2026-01-01T00:00:00Z", { metainfo: { title: "Old" }, phases: [{}] }),
+        own(1, "2026-01-01T00:00:00Z", { title: "Old", phases: [{}] }),
         own(2, "2026-10-01T00:00:00Z", { valid: false, phases: [], associatedCase: { title: "Bridge" } }),
         own(3, "2026-05-01T00:00:00Z", { locked: true }),
         own(4, "2026-06-01T00:00:00Z", { archived: true }),
@@ -156,7 +157,9 @@ describe("designs table, the lists", () => {
 
     it("builds a row with the title and the number of phases", () => {
         const row = buildDesignRow(DESIGNS[0], new Map());
+        // The v2 title, at the document's root (#1326).
         assert.equal(row.title, "Old");
+        assert.equal(buildDesignRow({ id: 9, design: { metainfo: { title: "V1" } } }, new Map()).title, "");
         assert.equal(row.phaseCount, 1);
         assert.equal(row.phaseCountKey, "launch_wizard_phases_one");
         assert.equal(row.primary.id, "edit");
@@ -164,10 +167,14 @@ describe("designs table, the lists", () => {
 
     it("gives the row the planned duration of its phases (#1107)", () => {
         const phases = [{ durationMinutes: 15 }, { durationMinutes: 5 }];
-        const timed = buildDesignRow({ ...DESIGNS[0], phases }, new Map());
+        const timed = buildDesignRow({ ...DESIGNS[0], design: { ...DESIGNS[0].design, phases } },
+            new Map());
         assert.deepEqual(timed.plannedDuration,
             { key: "phase_duration_minutes", values: { minutes: 20 } });
-        const untimed = buildDesignRow({ ...DESIGNS[0], phases: [{}] }, new Map());
+        const untimed = buildDesignRow(
+            { ...DESIGNS[0], design: { ...DESIGNS[0].design, phases: [{}] } },
+            new Map()
+        );
         assert.equal(untimed.plannedDuration, null);
     });
 

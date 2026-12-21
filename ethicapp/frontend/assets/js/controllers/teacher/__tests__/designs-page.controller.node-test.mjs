@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { DesignsPageController } from "../designs-page.controller.js";
+import { listedDesign } from "../../../helpers/__tests__/fake-listed-design.mjs";
 
 const template = readFileSync(new URL(
     "../../../../static/views/teacher/design.index.html", import.meta.url), "utf8");
@@ -13,11 +14,11 @@ const noticeTemplate = readFileSync(new URL(
     import.meta.url), "utf8");
 
 const theirs = (id, title) =>
-    ({ id, userOwned: false, valid: true, visibility: "public", metainfo: { title } });
+    listedDesign({ id, userOwned: false, valid: true, visibility: "public", title });
 
 function makeDesigns() {
     const own = (id, title, fields) =>
-        ({ id, userOwned: true, valid: true, visibility: "private", metainfo: { title }, ...fields });
+        listedDesign({ id, userOwned: true, valid: true, visibility: "private", title, ...fields });
     return [
         own(1, "Ready", { createdAt: "2026-10-01T00:00:00Z" }),
         own(2, "Broken", { valid: false, createdAt: "2026-09-01T00:00:00Z" }),
@@ -90,7 +91,7 @@ function createPage({ search = {}, catalog = {}, publication = {}, deleteChoice 
         applyPrivateVisibilityToDesigns() {},
         duplicateDesign:  async (id) => {
             calls.duplicated.push(id);
-            designs.push({ id: 99, userOwned: true, valid: true, metainfo: { title: "Copy" } });
+            designs.push(listedDesign({ id: 99, userOwned: true, valid: true, title: "Copy" }));
             return 99;
         },
         updateDesignArchived: async (id, archived) => {

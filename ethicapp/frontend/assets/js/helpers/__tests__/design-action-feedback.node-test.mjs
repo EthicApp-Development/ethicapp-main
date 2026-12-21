@@ -39,9 +39,11 @@ describe("deleteChoiceOf", () => {
 
 describe("findDesignTitle", () => {
     const designs = [
-        { id: 1, metainfo: { title: "  Remote work ethics " } },
-        { id: 2, metainfo: {} },
+        // Listed designs (#1326): the title is at the document's root.
+        { id: 1, design: { title: "  Remote work ethics " } },
+        { id: 2, design: {} },
         { id: 3 },
+        { id: 4, design: { metainfo: { title: "A v1 title" } } },
     ];
 
     it("finds the trimmed title by id", () => {
@@ -51,6 +53,7 @@ describe("findDesignTitle", () => {
     it("answers an empty title when the design or its title is missing", () => {
         assert.equal(findDesignTitle(designs, 2), "");
         assert.equal(findDesignTitle(designs, 3), "");
+        assert.equal(findDesignTitle(designs, 4), "", "metainfo is not read");
         assert.equal(findDesignTitle(designs, 9), "");
         assert.equal(findDesignTitle(null, 1), "");
     });
