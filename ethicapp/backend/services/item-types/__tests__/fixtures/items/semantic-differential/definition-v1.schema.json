@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Test fixture standing in for canonical-schemas/items/semantic-differential/definition-v1.schema.json (#1322) until it reaches main. It follows the contract agreed for epic #1321: a flat definition whose texts may be empty.",
+  "title": "Semantic differential definition (fixture)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "q_text",
+    "l_pole",
+    "r_pole",
+    "points",
+    "just_required",
+    "justification_minimum_length_required",
+    "min_just_length"
+  ],
+  "properties": {
+    "q_text": { "type": "string" },
+    "q_text_content_type": { "enum": ["text/plain", "text/markdown"] },
+    "l_pole": { "type": "string" },
+    "r_pole": { "type": "string" },
+    "points": { "type": "integer", "minimum": 0 },
+    "just_required": { "type": "boolean" },
+    "justification_minimum_length_required": { "type": "boolean" },
+    "min_just_length": { "type": "integer", "minimum": 0 }
+  }
+}
