@@ -10,6 +10,7 @@ import {
     DEFAULT_SCALE_POINTS,
 } from "./design-v2-contract.js";
 import {
+    asBoolean,
     isAbsent,
     isPlainObject,
     readBoolean,
@@ -36,6 +37,31 @@ const ROLE_FIELDS = [
     "justification_minimum_length_required",
 ];
 const ROLE_TYPES = ["role", "order"];
+
+/**
+ * The minimum justification length of a question. Without a justification
+ * the runtime never applied it, so a minimum there is cleared, with a
+ * warning: the v1 editor accepted it, and the v2 rules would call the design
+ * incomplete for it (`minimum-length-without-justification`).
+ * @param {boolean} justRequired
+ * @param {{ justification_minimum_length_required: boolean, min_just_length: number }} minimum
+ * @returns {{ justification_minimum_length_required: boolean, min_just_length: number }}
+ */
+function justificationMinimum(justRequired, minimum, path, log) {
+    if (justRequired) {
+        return minimum;
+    }
+    const cleared = { justification_minimum_length_required: false, min_just_length: 0 };
+    for (const [field, replacement] of Object.entries(cleared)) {
+        if (minimum[field] !== replacement) {
+            log.add(CODES.JUSTIFICATION_MINIMUM_CLEARED, [...path, field], {
+                value: minimum[field],
+                replacement,
+            });
+        }
+    }
+    return cleared;
+}
 
 function answerFormatOf(question, path, log) {
     if (isPlainObject(question.ans_format)) {
@@ -84,15 +110,18 @@ export function semanticDifferentialItem(question, path, { newKey, log }) {
         fallback: 0,
         min:      0,
     });
-    definition.just_required = justRequired;
-    definition.justification_minimum_length_required = readBoolean(
+    const minimumRequired = readBoolean(
         format,
         "justification_minimum_length_required",
         formatPath,
         log,
         justRequired && minJustLength > 0,
     );
-    definition.min_just_length = minJustLength;
+    definition.just_required = justRequired;
+    Object.assign(definition, justificationMinimum(justRequired, {
+        justification_minimum_length_required: minimumRequired,
+        min_just_length:                       minJustLength,
+    }, formatPath, log));
 
     return {
         key:              newKey(),
@@ -108,7 +137,8 @@ export function semanticDifferentialItem(question, path, { newKey, log }) {
  * role with a `type` is justified, in order when the type is "order", with
  * `wc` as the minimum length. `justification_required` and
  * `justification_minimum_length_required` are not read at runtime; a warning
- * records each one that disagrees with what is kept.
+ * records each one that disagrees with what is kept, a string read as
+ * PostgreSQL reads a boolean (asBoolean).
  */
 function rankableElement(role, path, { newKey, log }) {
     warnUnknownFields(role, ROLE_FIELDS, [], path, log);
@@ -124,7 +154,8 @@ function rankableElement(role, path, { newKey, log }) {
         justification_minimum_length_required: justRequired && minJustLength > 0,
     };
     for (const [field, kept] of Object.entries(flags)) {
-        if (typeof role[field] === "boolean" && role[field] !== kept) {
+        const stored = asBoolean(role[field]);
+        if (stored !== null && stored !== kept) {
             log.add(CODES.RANKING_JUSTIFICATION_IGNORED, [...path, field], {
                 value: role[field],
                 kept,

@@ -12,6 +12,7 @@ import {
     V1_SEMANTIC_DIFFERENTIAL,
 } from "./design-v2-contract.js";
 import {
+    asBoolean,
     isAbsent,
     isPlainObject,
     readBoolean,
@@ -328,10 +329,10 @@ function rankingItems(phase, path, context, rootRoles) {
     if (!isAbsent(phase, "questions") && !isEmptyArray(phase.questions)) {
         log.add(CODES.FIELD_DROPPED, [...path, "questions"], { value: phase.questions });
     }
-    if (phase.randomize_item_order === true) {
+    if (asBoolean(phase.randomize_item_order) === true) {
         // Only the editor writes it; no runtime code reads it.
         log.add(CODES.FIELD_DROPPED, [...path, "randomize_item_order"], {
-            value:  true,
+            value:  phase.randomize_item_order,
             reason: "never applied at runtime",
         });
     }
