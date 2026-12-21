@@ -895,7 +895,9 @@ the service default.
 Phase hooks and `student-results-reading` also carry `context.locale` (#1124):
 the activity's locale, `es_CL` or `en_US`, from the design's
 `designs.language_code` (`helpers/activity-locale.js`). Services write the
-texts they show students in that language.
+texts they show students in that language. A design that has activities
+keeps its language and its case (`PATCH /designs/:id` answers 409
+`DESIGN_CASE_LOCKED`), so the locale does not change while an activity runs.
 
 `case-created` follows the same rule for cases: it reaches only the services the
 teacher chose when creating the case (`analysisServiceIds` in `POST /cases`).

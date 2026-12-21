@@ -16,7 +16,10 @@ import {
  *
  * - At launch, copyDesignAnalysesAtLaunch() copies, inside the launch
  *   transaction, every analysis of the design that is ready for the
- *   activity's snapshot (`source = 'launch'`).
+ *   activity's snapshot (`source = 'launch'`), with the input hashes
+ *   prepareDesignAnalysesCopy() computed before the transaction began. What
+ *   it cannot copy with them, offerDesignAnalysesAfterLaunch() offers for
+ *   adoption once the launch commits.
  * - Later, when a design analysis generation completes, adoptDesignAnalysis()
  *   gives it to the activities of that design that have no copy of that
  *   service yet, when it is ready for their snapshot (`source = 'adopted'`).
@@ -107,21 +110,125 @@ async function safeSnapshotInputHash(args, dependencies, details) {
     }
 }
 
+// The design, its case and the service ids of its analyses, read without
+// locks before the launch transaction (`d`, `da`).
+const PREPARE_SQL = `
+    SELECT d.design,
+           d.case_id,
+           md5(d.design::text) AS design_fingerprint,
+           array_agg(da.service_id ORDER BY da.service_id) AS service_ids
+    FROM designs AS d
+    INNER JOIN design_analyses AS da
+        ON da.design_id = d.id
+    WHERE d.id = $1
+    GROUP BY d.id;
+`;
+
+function sameCaseId(left, right) {
+    return (left ?? null) === null
+        ? (right ?? null) === null
+        : Number(left) === Number(right);
+}
+
+/**
+ * What the launch needs to copy the design's analyses, computed before its
+ * transaction starts (epic #1364, review of wave 2): the input hash each
+ * service's adapter computes for the design document as it is now, and the
+ * document's fingerprint and case, so that the copy can tell whether the
+ * design it then locks is the one hashed.
+ *
+ * The hashes need the case, the AI service policy and the evidence inventory,
+ * which are read through the shared pool (rpg2.execSQL). Reading them here,
+ * before the launch checks out its own client and locks the design, keeps a
+ * launch from holding a pooled client and the design's row while it waits
+ * for another pooled client.
+ *
+ * Every analysis row of the design is hashed, ready or not: one still in
+ * flight may be ready by the time the launch locks it. A design without
+ * analyses reads no case and computes no hash.
+ *
+ * It never throws: a failure is logged and gives null, and the copy then
+ * leaves every analysis to be offered after the launch commits
+ * (offerDesignAnalysesAfterLaunch()).
+ *
+ * @param {{ designId: number|string }} args
+ * @param {Object} [dependencies] - Overrides for tests: `registry`,
+ *     `loadCase` (loadDesignCase()) and `query` (rpg2.execSQL's signature).
+ * @returns {Promise<{ designFingerprint: string, caseId: number|null,
+ *     hashes: Object<string, string> }|null>} `hashes` maps a service id to
+ *     the hash its adapter computes; services without one are left out. Null
+ *     when the design has no analyses or the hashes could not be computed.
+ */
+export async function prepareDesignAnalysesCopy(
+    { designId },
+    { registry, loadCase = loadDesignCase, query = rpg2.execSQL } = {}
+) {
+    const validDesignId = positiveId(designId);
+    if (!validDesignId) {
+        return null;
+    }
+
+    try {
+        const row = await queryOne(PREPARE_SQL, [validDesignId], query);
+        const design = parseDesignDocument(row?.design);
+        const serviceIds = Array.isArray(row?.service_ids) ? row.service_ids : [];
+        if (!design || serviceIds.length === 0) {
+            return null;
+        }
+
+        const services = registry ?? await defaultRegistry();
+        const caseId = row.case_id ?? null;
+        const designCase = await loadCase(caseId);
+        const hashes = {};
+        for (const serviceId of serviceIds) {
+            const hash = await safeSnapshotInputHash(
+                { serviceId, design, designCase },
+                { registry: services },
+                { designId: validDesignId }
+            );
+            if (hash !== null) {
+                hashes[serviceId] = hash;
+            }
+        }
+        return {
+            designFingerprint: row.design_fingerprint,
+            caseId:            caseId === null ? null : Number(caseId),
+            hashes,
+        };
+    } catch (error) {
+        console.warn("[activity-design-analyses] Could not prepare the copy of the design "
+            + "analyses at launch; they are offered once the launch commits.", {
+            designId: validDesignId,
+            error:    error?.message || "Unknown error",
+        });
+        return null;
+    }
+}
+
 /**
  * Copies the design analyses that are ready for the activity's snapshot into
  * `activity_design_analyses`, with `source = 'launch'`. Runs inside the
  * launch transaction, on its client, right after the activity row is
- * inserted.
+ * inserted, and runs no query outside it: the hashes come from
+ * prepareDesignAnalysesCopy(), computed before the transaction began.
  *
  * The design's analyses rows are read FOR SHARE, in flight or not: a
  * generation whose result is being stored (completeDesignAnalysis() updates
  * the row) is waited for and seen, and one that completes after this read
  * waits for the launch to commit, then finds the activity and offers it the
- * result (adoptDesignAnalysis()). So a result is either copied here or
- * offered for adoption.
+ * result (adoptDesignAnalysis()).
  *
- * Statements run on `client` and their errors roll the launch back; failing
- * to compute a hash only leaves that analysis out (logged).
+ * An analysis is copied when it is ready, its stored `input_hash` equals the
+ * prepared hash, and the design the launch locked (its document, by
+ * fingerprint, and its case) is the one the hashes were computed for. When
+ * the prepared hashes cannot be trusted (none were prepared, the design or
+ * its case changed in between, or a service was not hashed), each ready
+ * analysis is returned as `deferred`: the launch offers it after it commits
+ * (offerDesignAnalysesAfterLaunch()), which computes the hash outside the
+ * transaction. So a result is either copied here or offered for adoption.
+ *
+ * Statements run on `client`; the launch isolates them in a savepoint, so a
+ * failure here rolls back the copy only.
  *
  * @param {{query: Function}} client - The launch transaction's `pg` client.
  * @param {Object} args
@@ -129,25 +236,27 @@ async function safeSnapshotInputHash(args, dependencies, details) {
  * @param {number} args.designId
  * @param {Object|string|null} args.snapshot - The design document the
  *     activity was launched with (`activity.design_snapshot`).
- * @param {Object} [dependencies] - Overrides for tests: `registry` and
- *     `loadCase` (loadDesignCase()).
- * @returns {Promise<string[]>} The service ids copied.
+ * @param {Object|null} [args.prepared] - From prepareDesignAnalysesCopy().
+ * @returns {Promise<{ copied: string[], deferred: string[] }>} The service
+ *     ids copied, and those left to be offered after the launch commits.
  */
 export async function copyDesignAnalysesAtLaunch(
     client,
-    { activityId, designId, snapshot },
-    { registry, loadCase = loadDesignCase } = {}
+    { activityId, designId, snapshot, prepared = null }
 ) {
     const validActivityId = positiveId(activityId);
     const design = parseDesignDocument(snapshot);
     if (!validActivityId || !positiveId(designId) || !design) {
-        return [];
+        return { copied: [], deferred: [] };
     }
 
     // Every row is locked, ready or not: a generation still in flight is the
-    // one whose completion must wait for this transaction.
+    // one whose completion must wait for this transaction. The design's row
+    // is already locked by the launch, so its document and case are the ones
+    // the activity is launched with.
     const { rows: analysisRows = [] } = await client.query(`
         SELECT da.service_id, da.input_hash, d.case_id,
+               md5(d.design::text) AS design_fingerprint,
                (${READY_FOR_INPUT_HASH}) AS ready
         FROM design_analyses AS da
         INNER JOIN designs AS d
@@ -157,52 +266,92 @@ export async function copyDesignAnalysesAtLaunch(
         FOR SHARE OF da;
     `, [designId]);
     const rows = analysisRows.filter(row => row.ready === true);
-    if (rows.length === 0) {
-        return [];
-    }
-
-    const services = registry ?? await defaultRegistry();
-    let designCase;
-    try {
-        designCase = await loadCase(rows[0].case_id ?? null);
-    } catch (error) {
-        console.warn("[activity-design-analyses] Could not read the design's case; "
-            + "no analysis is copied at launch.", {
-            activityId: validActivityId,
-            designId,
-            error:      error?.message || "Unknown error",
-        });
-        return [];
-    }
 
     const copied = [];
+    const deferred = [];
     for (const row of rows) {
-        const hash = await safeSnapshotInputHash(
-            { serviceId: row.service_id, design, designCase },
-            { registry: services },
-            { activityId: validActivityId, designId }
-        );
-        if (hash === null || hash !== row.input_hash) {
+        const trusted = prepared !== null
+            && row.design_fingerprint === prepared.designFingerprint
+            && sameCaseId(row.case_id, prepared.caseId)
+            && Object.hasOwn(prepared.hashes, row.service_id);
+        if (!trusted) {
+            deferred.push(row.service_id);
+            continue;
+        }
+        const hash = prepared.hashes[row.service_id];
+        if (hash !== row.input_hash) {
             continue;
         }
 
         const { rows: inserted = [] } = await client.query(`
             INSERT INTO activity_design_analyses
                 (activity_id, service_id, document_schema, document, input_hash, source)
-            SELECT $1, da.service_id, da.document_schema, da.document, da.input_hash, $4
+            SELECT $1, da.service_id, da.document_schema, da.document, da.input_hash, $5
             FROM design_analyses AS da
             WHERE da.design_id = $2
               AND da.service_id = $3
+              AND da.input_hash = $4
               AND ${READY_FOR_INPUT_HASH}
             ON CONFLICT (activity_id, service_id) DO NOTHING
             RETURNING service_id;
-        `, [validActivityId, designId, row.service_id, ACTIVITY_ANALYSIS_SOURCES.LAUNCH]);
+        `, [validActivityId, designId, row.service_id, hash, ACTIVITY_ANALYSIS_SOURCES.LAUNCH]);
         if (inserted.length > 0) {
             copied.push(row.service_id);
         }
     }
 
-    return copied;
+    return { copied, deferred };
+}
+
+// The design's analyses rows as adoptDesignAnalysis() takes them; `serviceIds`
+// null means all of them.
+const DEFERRED_ANALYSES_SQL = `
+    SELECT design_id, service_id, status, input_hash
+    FROM design_analyses
+    WHERE design_id = $1
+      AND ($2::text[] IS NULL OR service_id = ANY($2::text[]))
+    ORDER BY service_id;
+`;
+
+/**
+ * Offers the design's analyses that the launch could not copy to the
+ * activities of the design (adoptDesignAnalysis()): the ones
+ * copyDesignAnalysesAtLaunch() deferred, or all of them when the copy
+ * failed. Runs after the launch commits and releases its client, outside any
+ * transaction. Errors are logged and never thrown: the activity is launched.
+ *
+ * @param {{ designId: number|string, serviceIds: string[]|null }} args
+ * @param {Object} [dependencies] - Overrides for tests: `registry`,
+ *     `loadCase` and `query` (rpg2.execSQL's signature).
+ * @returns {Promise<number[]>} The ids of the activities that adopted one.
+ */
+export async function offerDesignAnalysesAfterLaunch(
+    { designId, serviceIds },
+    { registry, loadCase = loadDesignCase, query = rpg2.execSQL } = {}
+) {
+    const validDesignId = positiveId(designId);
+    if (!validDesignId || (Array.isArray(serviceIds) && serviceIds.length === 0)) {
+        return [];
+    }
+
+    try {
+        const analyses = await queryRows(DEFERRED_ANALYSES_SQL, [
+            validDesignId,
+            Array.isArray(serviceIds) ? serviceIds : null,
+        ], query);
+        const adopted = [];
+        for (const analysis of analyses) {
+            adopted.push(...await adoptDesignAnalysis(analysis, { registry, loadCase, query }));
+        }
+        return adopted;
+    } catch (error) {
+        console.warn("[activity-design-analyses] Could not offer the design analyses that "
+            + "a launch did not copy.", {
+            designId: validDesignId,
+            error:    error?.message || "Unknown error",
+        });
+        return [];
+    }
 }
 
 // One activity's adoption, conditional on the stored analysis still holding

@@ -1,6 +1,6 @@
 <div>
     <label for="designCaseSearch">{{ 'design_associated_case_label' | translate }}</label>
-    <div class="search-field-wrapper launch-activity-search-wrapper">
+    <div class="search-field-wrapper launch-activity-search-wrapper" ng-if="!$ctrl.readOnly">
         <input
             id="designCaseSearch"
             type="text"
@@ -21,7 +21,7 @@
         <a ng-href="#!/cases/{{$ctrl.associatedCase.id}}">
             {{ $ctrl.formatCaseLabel($ctrl.associatedCase) }}
         </a>
-        <button type="button" class="btn btn-link btn-xs" ng-click="$ctrl.clearCase()">
+        <button type="button" class="btn btn-link btn-xs" ng-click="$ctrl.clearCase()" ng-if="!$ctrl.readOnly">
             {{ 'remove' | translate }}
         </button>
     </p>

@@ -52,16 +52,25 @@
                                 name="languageCode"
                                 class="form-control"
                                 ng-model="dec.columns.languageCode"
+                                ng-disabled="dec.columnsLocked"
                                 ng-options="language.code as language.native_name for language in dec.languages">
                             </select>
                         </div>
                         <div class="form-group case-form-field">
                             <case-search-selector
                                 associated-case="dec.associatedCase"
+                                read-only="dec.columnsLocked"
                                 on-select="dec.selectCase(caseItem)"
                                 on-clear="dec.clearAssociatedCase()">
                             </case-search-selector>
                         </div>
+                        <!-- Activities read the case and the language from the design (epic #1364). -->
+                        <p class="help-block design-columns-locked-note" role="note"
+                            ng-if="dec.columnsLocked"
+                            data-testid="design-columns-locked-note">
+                            <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                            {{ 'design_case_language_locked_note' | translate }}
+                        </p>
                     </fieldset>
                 </div>
             </div>

@@ -15,6 +15,7 @@
 // to a disposable database.
 
 import assert from "node:assert/strict";
+import console from "node:console";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
@@ -22,8 +23,9 @@ import pg from "pg";
 
 import {
     adoptDesignAnalysis,
-    copyDesignAnalysesAtLaunch,
     getActivityDesignAnalysis,
+    offerDesignAnalysesAfterLaunch,
+    prepareDesignAnalysesCopy,
 } from "../activity-design-analyses.js";
 import { launchActivity } from "../activity-launch-helper.js";
 import { completeDesignAnalysis } from "../design-analyses-helper.js";
@@ -85,6 +87,14 @@ const registry = {
 };
 
 const dependencies = { registry, loadCase: async () => DESIGN_CASE };
+
+// The launch's design analyses dependencies over this suite's pool, registry
+// and case: the hashes are prepared before the transaction, and what the
+// copy defers is offered after it.
+const launchDependencies = {
+    prepareDesignAnalyses: args => prepareDesignAnalysesCopy(args, { ...dependencies, query }),
+    offerDesignAnalyses:   args => offerDesignAnalysesAfterLaunch(args, { ...dependencies, query }),
+};
 
 async function hashOf(design) {
     return (await typologyInputOf({ design, designCase: DESIGN_CASE })).hash;
@@ -198,7 +208,7 @@ async function launch({ userId, designId }) {
     const sessionId = await createSession(userId);
     await launchActivity({ sessionId, designId, sessionCode: "IT1369" }, {
         connect,
-        copyDesignAnalyses: (client, args) => copyDesignAnalysesAtLaunch(client, args, dependencies),
+        ...launchDependencies,
     });
     const [activity] = await dbQuery("SELECT id FROM activity WHERE session = $1;", [sessionId]);
     return activity.id;
@@ -393,8 +403,8 @@ test("a launch waits for a result being stored, and copies it", { skip: SKIP_REA
         const [{ pid }] = (await launching.query("SELECT pg_backend_pid() AS pid;")).rows;
         const sessionId = await createSession(userId);
         const launched = launchActivity({ sessionId, designId, sessionCode: "IT1369" }, {
-            connect:            async () => launching,
-            copyDesignAnalyses: (client, args) => copyDesignAnalysesAtLaunch(client, args, dependencies),
+            connect: async () => launching,
+            ...launchDependencies,
         });
         await waitUntilBlockedOnLock(pid);
         await storing.query("COMMIT");
@@ -408,4 +418,81 @@ test("a launch waits for a result being stored, and copies it", { skip: SKIP_REA
         await storing.query("ROLLBACK").catch(() => {});
         storing.release();
     }
+});
+
+// Review of wave 2 (epic #1364): the copy runs in a savepoint, so a failure
+// of its SQL rolls back the copy only, and the activity is launched.
+test("a failing copy does not abort the launch, and the analysis is offered once it commits", {
+    skip: SKIP_REASON,
+}, async () => {
+    const design = designWith("Should Ana report it?");
+    const { userId, designId } = await createDesign(design);
+    const document = typologyDocumentFor(design);
+    await storeAnalysis({ designId, inputHash: await hashOf(design), document });
+    const sessionId = await createSession(userId);
+
+    const errors = [];
+    const originalError = console.error;
+    console.error = (...args) => errors.push(args);
+    let result;
+    try {
+        result = await launchActivity({ sessionId, designId, sessionCode: "IT1369" }, {
+            connect,
+            ...launchDependencies,
+            // The copy's SQL fails inside the launch transaction.
+            copyDesignAnalyses: async (client) => {
+                await client.query("SELECT 1 / 0;");
+            },
+        });
+    } finally {
+        console.error = originalError;
+    }
+
+    assert.equal(result.retried, false);
+    const [activity] = await dbQuery(`
+        SELECT a.id, a.design_snapshot, d.locked
+        FROM activity AS a
+        INNER JOIN designs AS d
+            ON d.id = a.design
+        WHERE a.session = $1;
+    `, [sessionId]);
+    assert.equal(activity.id, result.activityId);
+    assert.deepEqual(activity.design_snapshot, design);
+    assert.equal(activity.locked, true, "the statements after the copy ran");
+    assert.equal(errors.length, 1, "the failure is logged");
+
+    // The analysis it could not copy was offered after the commit.
+    const copy = await copyOf(activity.id);
+    assert.equal(copy?.source, "adopted");
+    assert.deepEqual(copy.document, document);
+});
+
+test("a design saved between the hashes and the lock defers its analysis to the offer after commit", {
+    skip: SKIP_REASON,
+}, async () => {
+    const before = designWith("Should Ana report it?");
+    const { userId, designId } = await createDesign(before);
+    const document = typologyDocumentFor(before);
+    await storeAnalysis({ designId, inputHash: await hashOf(before), document });
+    const sessionId = await createSession(userId);
+
+    // A save that leaves the analysis input unchanged (another title)
+    // commits after the hashes were computed and before the launch locks the
+    // design.
+    const saved = { ...before, title: "Retitled" };
+    await launchActivity({ sessionId, designId, sessionCode: "IT1369" }, {
+        connect,
+        ...launchDependencies,
+        prepareDesignAnalyses: async (args) => {
+            const prepared = await launchDependencies.prepareDesignAnalyses(args);
+            await dbQuery("UPDATE designs SET design = $2::jsonb WHERE id = $1;", [designId, JSON.stringify(saved)]);
+            return prepared;
+        },
+    });
+
+    const [activity] = await dbQuery("SELECT id, design_snapshot FROM activity WHERE session = $1;", [sessionId]);
+    assert.deepEqual(activity.design_snapshot, saved);
+    const copy = await copyOf(activity.id);
+    assert.equal(copy?.source, "adopted", "not copied with the stale fingerprint, offered after commit");
+    assert.deepEqual(copy.document, document);
 });

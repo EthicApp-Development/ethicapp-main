@@ -333,6 +333,11 @@ describe("launchErrorKey", () => {
             "launch_wizard_error_failed");
     });
 
+    it("says the session was already launched with another design (epic #1364)", () => {
+        assert.equal(launchErrorKey(new LaunchActivityError("activity",
+            httpError(409, { code: "SESSION_ALREADY_LAUNCHED" }))), "launch_wizard_error_session_launched");
+    });
+
     it("says a design that is not available yet cannot be launched (#1331)", () => {
         assert.equal(launchErrorKey(new LaunchActivityError("activity",
             httpError(409, { code: "ITEM_TYPE_NOT_AVAILABLE", itemTypes: ["rankable-list"] }))),

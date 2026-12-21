@@ -5,8 +5,9 @@
 // design edited through PATCH /designs/:id without changing it (epic decision
 // D), the launch of an incomplete or unavailable design still refused, the
 // reader of helpers/activity-design.js and its fallback to the live design
-// for an activity without a snapshot (decision A), and DELETE /designs/:id
-// still refusing a design that activities use.
+// for an activity without a snapshot (decision A), DELETE /designs/:id
+// still refusing a design that activities use, a launched design keeping its
+// case and language (review of wave 2), and a session launched once.
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. The tests insert a teacher, designs, sessions,
@@ -92,14 +93,37 @@ function asTeacher(request) {
     return requestRouter(app.router, { ...request, session: { uid: teacherId, role: "P" } });
 }
 
-async function createDesign(design) {
+async function createDesign(design, columns = {}) {
     const { status, body } = await asTeacher({
         method: "POST",
         path:   "/designs",
-        body:   { design, visibility: "private" },
+        body:   { design, visibility: "private", ...columns },
     });
     assert.equal(status, 200, JSON.stringify(body));
     return Number(body.id);
+}
+
+// A case of the teacher's, which a design of theirs may point at.
+async function createCase() {
+    const [row] = await query(`
+        INSERT INTO ethical_cases (title, author_firstname, author_lastname, author_email, pdf_path, creator)
+        VALUES ('Snapshot case', 'Ana', 'Author', $1, 'pending', $2)
+        RETURNING id;
+    `, [`${randomUUID()}@integration.test`, teacherId]);
+    return Number(row.id);
+}
+
+function saveDesignWith(designId, design, columns) {
+    return asTeacher({
+        method: "PATCH",
+        path:   `/designs/${designId}`,
+        body:   { design, visibility: "private", ...columns },
+    });
+}
+
+async function designColumns(designId) {
+    const [row] = await query("SELECT case_id, language_code FROM designs WHERE id = $1;", [designId]);
+    return { caseId: row.case_id === null ? null : Number(row.case_id), languageCode: row.language_code };
 }
 
 function saveDesign(designId, design) {
@@ -237,20 +261,23 @@ describe("the design snapshot at launch", { skip: SKIP_REASON }, () => {
         });
     });
 
-    it("gives a relaunch of the session the design as it is then", async () => {
+    // A session is launched once (review of wave 2): launching it again
+    // with the same design is a retry, which keeps the first snapshot.
+    it("answers a relaunch of the session with its activity, and keeps the first snapshot", async () => {
         const designId = await createDesign(completeDesignV2());
         const sessionId = await createSession();
-        await app.launch({ sessionId, designId, sessionCode: sessionCode() });
+        const first = await app.launch({ sessionId, designId, sessionCode: sessionCode() });
         const edited = completeDesignV2({ title: "Edited before the relaunch" });
         assert.equal((await saveDesign(designId, edited)).status, 200);
 
-        await app.launch({ sessionId, designId, sessionCode: sessionCode() });
+        const retry = await app.launch({ sessionId, designId, sessionCode: sessionCode() });
 
-        const [first, second] = await activitiesOf(sessionId);
-        assert.equal(first.design_snapshot.title, "Reporting a colleague");
-        assert.deepEqual(second.design_snapshot, edited);
-        assert.deepEqual(await app.reader.getActivityDesign(sessionId), edited,
-            "the latest activity is the session's");
+        assert.equal(retry.activityId, first.activityId);
+        assert.equal(retry.retried, true);
+        const activities = await activitiesOf(sessionId);
+        assert.equal(activities.length, 1);
+        assert.equal(activities[0].design_snapshot.title, "Reporting a colleague");
+        assert.equal((await app.reader.getActivityDesign(sessionId)).title, "Reporting a colleague");
     });
 
     it("still refuses an incomplete or unavailable design, and stores nothing", async () => {
@@ -342,5 +369,81 @@ describe("DELETE /designs/:id", { skip: SKIP_REASON }, () => {
 
         assert.equal(status, 200);
         assert.equal(await liveDesign(designId), null);
+    });
+});
+
+// Review of wave 2 (epic #1364): the snapshot holds the document only, and
+// activities read the design's case and language from its row (roadmap
+// #1294, decision 12). A design with activities keeps them; the rest of it
+// stays editable.
+describe("the case and language of a launched design", { skip: SKIP_REASON }, () => {
+    async function launchedDesignWithCase() {
+        const caseId = await createCase();
+        const designId = await createDesign(completeDesignV2(), { caseId, languageCode: "es_CL" });
+        const sessionId = await createSession();
+        await app.launch({ sessionId, designId, sessionCode: sessionCode() });
+        return { caseId, designId };
+    }
+
+    it("refuses a change of case, a cleared case and a change of language, and keeps the design", async () => {
+        const { caseId, designId } = await launchedDesignWithCase();
+        const otherCaseId = await createCase();
+        const stored = await liveDesign(designId);
+        const edited = completeDesignV2({ title: "Edited with a refused change" });
+
+        for (const columns of [
+            { caseId: otherCaseId, languageCode: "es_CL" },
+            { caseId: null, languageCode: "es_CL" },
+            { languageCode: "es_CL" },
+            { caseId, languageCode: "en_US" },
+        ]) {
+            const { status, body } = await saveDesignWith(designId, edited, columns);
+
+            assert.equal(status, 409, JSON.stringify(columns));
+            assert.equal(body.code, "DESIGN_CASE_LOCKED");
+            assert.match(body.message, /^This design has activities/u);
+            assert.deepEqual(await designColumns(designId), { caseId, languageCode: "es_CL" });
+            assert.deepEqual(await liveDesign(designId), stored, "nothing of the save is written");
+        }
+    });
+
+    it("saves a new title, and a resend of the same case and language", async () => {
+        const { caseId, designId } = await launchedDesignWithCase();
+        const edited = completeDesignV2({ title: "Renamed after launch" });
+
+        const sameColumns = await saveDesignWith(designId, edited, { caseId, languageCode: "es_CL" });
+        assert.equal(sameColumns.status, 200, JSON.stringify(sameColumns.body));
+        assert.deepEqual(await liveDesign(designId), edited);
+
+        const omittedLanguage = await saveDesignWith(designId, completeDesignV2({ title: "Renamed again" }),
+            { caseId: String(caseId) });
+        assert.equal(omittedLanguage.status, 200, "a language left out keeps the stored one");
+        assert.equal((await liveDesign(designId)).title, "Renamed again");
+        assert.deepEqual(await designColumns(designId), { caseId, languageCode: "es_CL" });
+    });
+
+    it("lets a design without activities change both", async () => {
+        const caseId = await createCase();
+        const otherCaseId = await createCase();
+        const designId = await createDesign(completeDesignV2(), { caseId, languageCode: "es_CL" });
+
+        const changed = await saveDesignWith(designId, completeDesignV2(),
+            { caseId: otherCaseId, languageCode: "en_US" });
+        assert.equal(changed.status, 200, JSON.stringify(changed.body));
+        assert.deepEqual(await designColumns(designId), { caseId: otherCaseId, languageCode: "en_US" });
+
+        const cleared = await saveDesignWith(designId, completeDesignV2(), { caseId: null, languageCode: "en_US" });
+        assert.equal(cleared.status, 200);
+        assert.deepEqual(await designColumns(designId), { caseId: null, languageCode: "en_US" });
+    });
+
+    it("tells the editor that the design is in use", async () => {
+        const { designId } = await launchedDesignWithCase();
+        const unlaunched = await createDesign(completeDesignV2());
+
+        const launched = await asTeacher({ method: "GET", path: `/designs/${designId}` });
+        assert.equal(launched.body.result.inUse, true);
+        const free = await asTeacher({ method: "GET", path: `/designs/${unlaunched}` });
+        assert.equal(free.body.result.inUse, false);
     });
 });

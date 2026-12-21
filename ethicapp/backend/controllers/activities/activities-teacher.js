@@ -8,6 +8,8 @@ import {
     DesignIncompleteAtLaunchError,
     designIncompleteAtLaunchRefusal,
     launchActivity,
+    SessionAlreadyLaunchedError,
+    sessionAlreadyLaunchedRefusal,
 } from "../../helpers/activity-launch-helper.js";
 import { servicesNotRunningAtLaunch } from "../../helpers/ai-service-launch-notice.js";
 import { requireRole } from "../../helpers/auth-helper.js";
@@ -195,7 +197,10 @@ router.post("/activities", async (req, res) => {
 
         const sessionCode = ActivitiesHelper.generateSessionCode(sessionId);
 
-        const { policyVersionId } = await launchActivity({
+        // A session is launched once: launching it again with the same
+        // design is a retry that returns its activity, and with another
+        // design it is refused below.
+        const { policyVersionId, activityId } = await launchActivity({
             sessionId, designId, sessionCode, aiServicesEnabled, timeMode,
         });
 
@@ -222,21 +227,19 @@ router.post("/activities", async (req, res) => {
                     ON activity.session = sessions.id
                 INNER JOIN designs
                     ON activity.design = designs.id
-                WHERE activity.session = $1 AND activity.design = $2
-                ORDER BY activity.id DESC
-                LIMIT 1
+                WHERE activity.id = $1
             `,
-            sqlParams: [rpg2.param('plain', sessionId), rpg2.param('plain', designId)],
+            sqlParams: [rpg2.param("plain", activityId)],
         });
 
         return res.status(200).json({
             status:             "ok",
-            // The stored time mode: a relaunch keeps the first launch's.
+            // The stored time mode: a retry keeps the first launch's.
             activity:           activity && { ...activity, timeMode: sessionTimeMode(activity) },
             servicesNotRunning: await servicesNotRunningAtLaunch({
                 design:            activity?.design,
                 policyVersionId,
-                // The stored switch: a relaunch keeps the first launch's.
+                // The stored switch: a retry keeps the first launch's.
                 aiServicesEnabled: sessionAiServicesEnabled(activity),
             }),
         });
@@ -244,6 +247,11 @@ router.post("/activities", async (req, res) => {
         // The design became incomplete after the check above (#1355).
         if (error instanceof DesignIncompleteAtLaunchError) {
             const { status, body } = designIncompleteAtLaunchRefusal();
+            return res.status(status).json(body);
+        }
+        // The session already has an activity of another design.
+        if (error instanceof SessionAlreadyLaunchedError) {
+            const { status, body } = sessionAlreadyLaunchedRefusal();
             return res.status(status).json(body);
         }
         console.error("Error in POST /activities endpoint:", error);

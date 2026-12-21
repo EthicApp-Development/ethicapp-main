@@ -133,6 +133,8 @@ let launchedDesign = SD_DESIGN;
 // The completeness the launch transaction reads when it locks the design
 // (#1355); undefined reads the design's own, as the route's check does.
 let completeWhenLocked;
+// The activities the launch finds on the session once it locks it.
+let sessionActivities = [];
 
 function rowsFor(sql, params = []) {
     const [first, second] = params.map(Number);
@@ -227,11 +229,20 @@ function rowsFor(sql, params = []) {
     if (/FROM differential_chat AS c/u.test(sql)) {
         return [{ did: 1, uid: STUDENT.uid, tmid: GROUP_ID, message_count: "2" }];
     }
+    if (/^\s*SELECT id, design\s+FROM activity\s+WHERE session = \$1\s+ORDER BY id;\s*$/u.test(sql)) {
+        return sessionActivities;
+    }
+    // The launch's activity insert, and POST /activities reading the
+    // activity it returns by id.
+    if (/^\s*INSERT INTO activity \(/u.test(sql)) {
+        return [{ id: 50 }];
+    }
     if (/sessions\.code,[\s\S]*FROM activity\s+INNER JOIN sessions/u.test(sql)) {
+        const sessionId = /WHERE activity\.id = \$1/u.test(sql) ? SESSION_ID : first;
         return [{
             id:          50,
-            sessionid:   first,
-            creator:     sessions.get(first).creator,
+            sessionid:   sessionId,
+            creator:     sessions.get(sessionId).creator,
             name:        "Activity",
             code:        JOIN_CODE,
             status:      2,
@@ -425,6 +436,38 @@ describe("POST /activities", () => {
         assert.deepEqual(insert.params.slice(0, 2).map(Number), [DESIGN_ID, SESSION_ID]);
         // A v1 document has no design schema version, so no snapshot (#1368).
         assert.deepEqual(insert.params.slice(2), [null, null]);
+    });
+
+    // A session is launched once (epic #1364, review of wave 2).
+    it("answers a launch of a launched session with the same design with its activity, writing nothing", async () => {
+        sessionActivities = [{ id: 50, design: DESIGN_ID }];
+        try {
+            const { status, body } = await launch(OWNER);
+
+            assert.equal(status, 200);
+            assert.equal(body.status, "ok");
+            assert.equal(body.activity.id, 50);
+            assert.deepEqual(writes().filter(({ sql }) => !/^\s*(BEGIN|COMMIT)\s*$/u.test(sql)), []);
+        } finally {
+            sessionActivities = [];
+        }
+    });
+
+    it("refuses a launch of a session that has an activity of another design", async () => {
+        sessionActivities = [{ id: 50, design: OTHER_DESIGN_ID }];
+        try {
+            const { status, body } = await launch(OWNER);
+
+            assert.equal(status, 409);
+            assert.deepEqual(body, {
+                error: "This session already has an activity with another design.",
+                code:  "SESSION_ALREADY_LAUNCHED",
+            });
+            assert.equal(db.queries.at(-1).sql.trim(), "ROLLBACK");
+            assert.ok(!writes().some(({ sql }) => /INSERT INTO activity|UPDATE (sessions|designs)/u.test(sql)));
+        } finally {
+            sessionActivities = [];
+        }
     });
 
     // The AI services switch (#970): only `aiServices: false` turns them off.
