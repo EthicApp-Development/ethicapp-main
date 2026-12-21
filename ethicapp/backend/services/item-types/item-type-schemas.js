@@ -26,6 +26,8 @@ function toDirectoryUrl(schemaRoot) {
 // writes them (canonical-schemas/items/README.md).
 const TYPE_ID = "[a-z][a-z0-9]*(?:-[a-z0-9]+)*";
 const DEFINITION_SCHEMA_PATTERN = new RegExp(`^(${TYPE_ID})/v([1-9][0-9]*)$`, "u");
+// A response schema id: `<type>-response/v<n>` (#1366).
+const RESPONSE_SCHEMA_PATTERN = new RegExp(`^(${TYPE_ID})-response/v([1-9][0-9]*)$`, "u");
 
 /**
  * The file of a definition schema, relative to the schema root:
@@ -44,14 +46,31 @@ export function definitionSchemaFile(definitionSchema) {
 }
 
 /**
+ * The file of a response schema, relative to the schema root:
+ * `<type>-response/v<n>` is `<type>/response-v<n>.schema.json` (#1366).
+ * @param {string} responseSchema
+ * @returns {{ type: string, file: string }}
+ * @throws {Error} when `responseSchema` is not `<type>-response/v<n>`
+ */
+export function responseSchemaFile(responseSchema) {
+    const match = RESPONSE_SCHEMA_PATTERN.exec(responseSchema);
+    if (!match) {
+        throw new Error(`"${responseSchema}" is not a response schema id (<type>-response/v<n>).`);
+    }
+    const [, type, version] = match;
+    return { type, file: `${type}/response-v${version}.schema.json` };
+}
+
+/**
  * Reads and parses one schema file of an item type.
  * @param {URL|string} schemaRoot a directory, as a file URL or an absolute path
  * @param {string} file the schema's path relative to `schemaRoot`
  * @param {string} type the item type, for the error message
+ * @param {"definition"|"response"} [kind] which schema it is, for the message
  * @returns {object}
  * @throws {ItemTypeSchemaError} when the file is missing or is not JSON
  */
-export function readItemSchema(schemaRoot, file, type) {
+export function readItemSchema(schemaRoot, file, type, kind = "definition") {
     const url = new URL(file, toDirectoryUrl(schemaRoot));
     const filePath = fileURLToPath(url);
     let text;
@@ -62,7 +81,7 @@ export function readItemSchema(schemaRoot, file, type) {
             ? SCHEMA_LOAD_ERROR_CODES.MISSING
             : SCHEMA_LOAD_ERROR_CODES.INVALID;
         throw new ItemTypeSchemaError(
-            `Item type "${type}": cannot read its definition schema ${filePath}`
+            `Item type "${type}": cannot read its ${kind} schema ${filePath}`
             + ` (${error?.code ?? error?.message}).`,
             { code, type, file: filePath, cause: error },
         );
@@ -71,7 +90,7 @@ export function readItemSchema(schemaRoot, file, type) {
         return JSON.parse(text);
     } catch (error) {
         throw new ItemTypeSchemaError(
-            `Item type "${type}": its definition schema ${filePath} is not valid JSON`
+            `Item type "${type}": its ${kind} schema ${filePath} is not valid JSON`
             + ` (${error.message}).`,
             { code: SCHEMA_LOAD_ERROR_CODES.INVALID, type, file: filePath, cause: error },
         );
@@ -79,11 +98,11 @@ export function readItemSchema(schemaRoot, file, type) {
 }
 
 /**
- * A validator for a definition schema, collecting every error rather than
- * stopping at the first.
+ * A validator for a definition or response schema, collecting every error
+ * rather than stopping at the first.
  * @param {object} schema
  * @returns {Validator}
  */
-export function createDefinitionValidator(schema) {
+export function createSchemaValidator(schema) {
     return new Validator(schema, "2020-12", false);
 }

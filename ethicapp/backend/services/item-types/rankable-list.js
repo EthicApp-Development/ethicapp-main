@@ -55,11 +55,14 @@ export function rankableListRules(definition) {
 /**
  * The registry entry, before its schema is loaded (see registry.js). Not
  * available until the rankable list epic (decision D): converted ranking
- * designs are saved and kept, but the editor and launch refuse them.
+ * designs are saved and kept, but the editor and launch refuse them. It has
+ * no response schema and no runtime yet, so the registry's runtime functions
+ * refuse it as `unavailable-type` (#1366).
  */
 export const rankableListEntry = Object.freeze({
     type:             RANKABLE_LIST,
     definitionSchema: "rankable-list/v1",
     rules:            rankableListRules,
     available:        false,
+    responseSchema:   null,
 });

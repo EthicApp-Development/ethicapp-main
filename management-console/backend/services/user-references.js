@@ -91,6 +91,12 @@ export const USER_REFERENCES = Object.freeze([
   reference('differential', 'creator', noAction, true, responses, transferred),
   reference('differential_selection', 'uid', noAction, true, responses, textReplaced),
   reference('differential_chat', 'uid', noAction, true, responses, textReplaced),
+  // Responses and chat of the generic model (V56, #1365). Forgetting keeps
+  // the rows and replaces their text, as in the legacy tables above; the
+  // anonymization moves to these tables in #1370. Nothing cascades from
+  // users, so a row blocks the deletion.
+  reference('responses', 'user_id', noAction, true, responses, textReplaced),
+  reference('chat_messages', 'user_id', noAction, true, responses, textReplaced),
   // Authored content. Deleting the account would delete its cases (V3) and
   // their files, so a case blocks the deletion too.
   reference('designs', 'creator', noAction, true, authoredContent, materials),
