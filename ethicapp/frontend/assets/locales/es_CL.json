@@ -998,7 +998,6 @@
 	"claim_typology_latest_failed": "La última generación falló, por lo que se muestra la tipología anterior.",
 	"claim_typology_out_of_date_summary": "Preguntas que cambiaron después de generar la tipología: {{count}}. Guarda el diseño cuando sea válido, o genera la tipología de nuevo, para actualizarla.",
 	"claim_typology_missing_summary": "Preguntas del tutor sin tipología: {{count}}. Las preguntas agregadas después de generar la tipología la obtienen al guardar el diseño; la tipología cubre hasta 30 preguntas.",
-	"claim_typology_locked_note": "Una actividad lanzada usa este diseño, por lo que su tipología no se puede generar de nuevo.",
 	"claim_typology_where_note": "Cada pregunta del tutor muestra su tipología en su fase, más abajo.",
 	"claim_typology_generate": "Generar",
 	"claim_typology_generate_confirm": "¿Generar de nuevo la tipología de respuestas? Cuando el nuevo resultado esté listo, reemplazará al actual.",

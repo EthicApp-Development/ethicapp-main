@@ -194,7 +194,8 @@ describe("claim typology labels", () => {
     });
 
     it("explains generate answers", () => {
-        assert.equal(claimTypologyGenerateNotice("locked").key, "claim_typology_locked_note");
+        // No lock answer any more (#1368): an unknown outcome is an error.
+        assert.equal(claimTypologyGenerateNotice("locked").type, "danger");
         assert.equal(claimTypologyGenerateNotice("not-applicable").key,
             "claim_typology_generate_not_applicable");
         assert.equal(claimTypologyGenerateNotice("unexpected").type, "danger");
@@ -222,15 +223,16 @@ describe("canGenerateClaimTypology", () => {
     const design = { userOwned: true, locked: false, caseId: 57 };
     const allowed = { design, analysis: null, units: UNITS, producerUsable: true };
 
-    it("allows the owner of an unlocked design with a case, covered questions and a usable service", () => {
+    it("allows the owner of a design with a case, covered questions and a usable service", () => {
         assert.equal(canGenerateClaimTypology(allowed), true);
+        assert.equal(canGenerateClaimTypology({ ...allowed, design: { ...design, locked: true } }), true,
+            "a launched design too (#1368)");
         assert.equal(canGenerateClaimTypology({
             ...allowed, analysis: { status: "requested", stale: true },
         }), true, "a stale generation can be replaced");
     });
 
     it("refuses otherwise", () => {
-        assert.equal(canGenerateClaimTypology({ ...allowed, design: { ...design, locked: true } }), false);
         assert.equal(canGenerateClaimTypology({ ...allowed, design: { ...design, userOwned: false } }), false);
         assert.equal(canGenerateClaimTypology({ ...allowed, design: { ...design, caseId: null } }), false);
         assert.equal(canGenerateClaimTypology({ ...allowed, units: [] }), false);

@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-    DESIGN_LOCKED_CODE,
     UPDATE_DESIGN_SQL,
-    designLockedRefusal,
     designNotFoundRefusal,
     designUpdateRefusal,
 } from "../design-update.js";
@@ -20,15 +18,6 @@ test("designUpdateRefusal: the owner may update an unlocked design", () => {
 // launched design is saved like any other.
 test("designUpdateRefusal: the owner may update a locked design", () => {
     assert.equal(designUpdateRefusal({ id: 1, creator: OWNER, locked: true }, OWNER), null);
-});
-
-test("designLockedRefusal: the design analyses' 409 DESIGN_LOCKED", () => {
-    const refusal = designLockedRefusal();
-
-    assert.equal(refusal.status, 409);
-    assert.equal(refusal.body.code, DESIGN_LOCKED_CODE);
-    assert.equal(refusal.body.status, "err");
-    assert.doesNotMatch(refusal.body.message, /duplicate/iu);
 });
 
 test("designUpdateRefusal: 404 for a missing design, including singleSQL's empty row", () => {

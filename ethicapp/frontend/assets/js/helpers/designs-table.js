@@ -54,8 +54,8 @@ export function tabSearchValue(tab) {
  * What the Status column says, as a translation key, its parameters and a
  * tone for the styles. A design with errors whose count the answer does not
  * carry (the designs list returns only `complete`, #1325) says "With errors"
- * without a number, and a design locked
- * without activities of this teacher says "In use" without a number. A
+ * without a number, and a launched design (`locked`) without activities of
+ * this teacher says "In use" without a number. A
  * design that is not available (#1331) shows a "Not available yet" badge,
  * with a tooltip, `tooltipKey`, that says why.
  */

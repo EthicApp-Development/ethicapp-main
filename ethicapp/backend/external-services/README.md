@@ -2112,10 +2112,11 @@ design ones are wrapped in `helpers/design-analyses-helper.js`. What differs:
   export records `NULL`.
 - **Request.** `requested_at` and `requested_by` describe the latest request,
   not the first one.
-- **Locked designs.** A design used by a launched activity (`designs.locked`)
-  keeps its analyses as they are. It can be saved (#1368), but its saves
-  request nothing, and generating or editing answers `409 DESIGN_LOCKED`,
-  until #1369 copies the analyses into each activity.
+- **Launched designs.** A design used by a launched activity has its
+  analyses requested, generated and edited like any other design's (#1368,
+  epic #1364, decision D). Each activity keeps the copies made at launch
+  (`activity_design_analyses`, #1369), so a later generation does not change
+  them.
 
 ### Input export
 
@@ -2250,8 +2251,9 @@ tutor's questions with them.
 `PATCH /designs/:id` (`trigger: "updated"`) answer, so creating or saving
 never waits for it. It reads the design as stored and:
 
-1. requests nothing for a locked design, a design whose document is not
-   `valid: true`, or a design without a case;
+1. requests nothing for a design whose document is not `valid: true`, or a
+   design without a case (a launched design is requested like any other,
+   #1368);
 2. takes the design-scoped services usable under the current policy version
    (`getUsableServiceIdsForScope("design")`) that export
    `designAnalysisInput()`;
@@ -2278,7 +2280,7 @@ to the design row its input was prepared from: the row's fingerprint
 (`md5(design::text)`, computed by PostgreSQL from the stored jsonb on both
 sides, see `designFingerprintSql()`) and its `case_id`. The reservation
 statement locks that design row (`FOR SHARE`) and reserves nothing when the
-row no longer matches or is locked (`designChanged: true`). Under READ
+row no longer matches (`designChanged: true`). Under READ
 COMMITTED, a save's reservation always runs after its own update commits, so
 an older save either reserves before the newer update and is superseded by
 the newer save's reservation, or runs after it and is rejected. A rejected
@@ -2883,8 +2885,8 @@ teachers `404 DESIGN_NOT_FOUND`, also for public designs.
 | --- | --- |
 | `GET /designs/:id/analyses` | The design's analyses with status and timestamps, without documents. |
 | `GET /designs/:id/analyses/:serviceId` | One analysis with what the design view renders next to it (#865): `{ analysis, units, unitsReason, producerUsable, tutorModes, tutorPhases }`. `analysis` is the analysis with its document, or `null` while a design service has produced nothing for the design. `units` are the units the service currently selects (`{ id, phaseNumber, questionNumber, text, textHash }`, see "Producers, consumers and units"), `unitsReason` why there are none (else `null`), `producerUsable` whether the service could generate now, `tutorModes` the expected tutor mode of each tutor question when the tutor is a usable consumer, including the questions of phases set to basic, which are not units (`{ "p1-q1": { "mode": "basic", "reason": "typology-out-of-date", "requestedMode": "enhanced" } }`, see "The tutor's modes"), and `tutorPhases`, under the same condition, the mode each tutor phase requests (`[{ "phaseNumber": 2, "requestedMode": "basic", "reason": "basic-selected" }]`, `reason` null for `enhanced`; else `[]`, #870). `404 DESIGN_ANALYSIS_NOT_FOUND` when the service does not analyse designs and the design has no analysis from it. |
-| `PUT /designs/:id/analyses/:serviceId` | Body `{ document }`, validated by the adapter. Answers `405 DESIGN_ANALYSIS_NOT_EDITABLE` without a validator (every service today), `409 DESIGN_LOCKED` on a locked design, `400 DESIGN_ANALYSIS_DOCUMENT_INVALID` with `details`, and `409 DESIGN_ANALYSIS_PROCESSING` while a generation is in flight. |
-| `POST /designs/:id/analyses/:serviceId/generate` | Reserves a new generation with the input hash of the service's `designAnalysisInput()`, sends `design-updated` (`trigger: "generate"`, with the current design) to that service only, and answers `202` with the reserved analysis. It runs whatever the stored input hash. Answers `404 DESIGN_ANALYSIS_SERVICE_NOT_FOUND` when the service is not registered with the `design` scope, `409 DESIGN_LOCKED` on a locked design, `503 DESIGN_ANALYSIS_SERVICE_DISABLED` when the service is not usable, `409 DESIGN_ANALYSIS_NOT_APPLICABLE` when its input export answers `null` for the design, `409 DESIGN_CHANGED` when a save changed (or a launch locked) the design while the input was prepared (try again), and `409 DESIGN_ANALYSIS_PROCESSING` while a generation is in flight. It also recovers stale generations. |
+| `PUT /designs/:id/analyses/:serviceId` | Body `{ document }`, validated by the adapter. Answers `405 DESIGN_ANALYSIS_NOT_EDITABLE` without a validator (every service today), `400 DESIGN_ANALYSIS_DOCUMENT_INVALID` with `details`, and `409 DESIGN_ANALYSIS_PROCESSING` while a generation is in flight. |
+| `POST /designs/:id/analyses/:serviceId/generate` | Reserves a new generation with the input hash of the service's `designAnalysisInput()`, sends `design-updated` (`trigger: "generate"`, with the current design) to that service only, and answers `202` with the reserved analysis. It runs whatever the stored input hash. Answers `404 DESIGN_ANALYSIS_SERVICE_NOT_FOUND` when the service is not registered with the `design` scope, `503 DESIGN_ANALYSIS_SERVICE_DISABLED` when the service is not usable, `409 DESIGN_ANALYSIS_NOT_APPLICABLE` when its input export answers `null` for the design, `409 DESIGN_CHANGED` when a save changed the design while the input was prepared (try again), and `409 DESIGN_ANALYSIS_PROCESSING` while a generation is in flight. It also recovers stale generations. |
 
 ## AI Additions Authentication
 

@@ -436,14 +436,29 @@ test("requestDesignAnalyses: a save overtaken by a newer save reserves and dispa
     assert.deepEqual(dispatched, []);
 });
 
-test("requestDesignAnalyses: incomplete, locked, case-less and missing designs request nothing", async () => {
+// A launched design is requested like any other (#1368, epic #1364, decision
+// D): its activities keep the copies made at launch (#1369).
+test("requestDesignAnalyses: a locked design requests each applicable service", async () => {
+    const { dependencies, store } = makeSaveDependencies({
+        designRow: { ...SAVED_ROW, locked: true },
+        inputs:    { "svc-a": () => ({ input: { questions: ["a"] }, hash: "sha256:a" }) },
+    });
+
+    const result = await requestDesignAnalyses(5, { trigger: "updated", userId: 7, dependencies });
+
+    assert.equal(result.skipped, null);
+    assert.ok(result.services.some(({ serviceId, outcome }) =>
+        serviceId === "svc-a" && outcome === "requested"));
+    assert.ok(store.reserved.some(({ serviceId }) => serviceId === "svc-a"));
+});
+
+test("requestDesignAnalyses: incomplete, case-less and missing designs request nothing", async () => {
     const cases = [
         ["incomplete", { ...SAVED_ROW, complete: false }],
         // No stored completeness: a design the cutover has not converted.
         ["incomplete", { ...SAVED_ROW, complete: null }],
         // The document's own `valid` flag is not read (#1325).
         ["incomplete", { ...SAVED_ROW, complete: null, design: { ...SAVED_ROW.design, valid: true } }],
-        ["locked", { ...SAVED_ROW, locked: true }],
         ["no-case", { ...SAVED_ROW, case_id: null }],
         ["not-found", null],
     ];

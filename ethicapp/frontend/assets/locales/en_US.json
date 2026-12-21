@@ -998,7 +998,6 @@
 	"claim_typology_latest_failed": "The latest generation failed, so the previous typology is shown.",
 	"claim_typology_out_of_date_summary": "Questions changed after the typology was generated: {{count}}. Save the design when it is valid, or generate the typology again, to update it.",
 	"claim_typology_missing_summary": "Tutor questions without a typology: {{count}}. Questions added after the typology was generated get one when the design is saved; the typology covers up to 30 questions.",
-	"claim_typology_locked_note": "A launched activity uses this design, so its typology cannot be generated again.",
 	"claim_typology_where_note": "Each tutor question shows its typology inside its phase, below.",
 	"claim_typology_generate": "Generate",
 	"claim_typology_generate_confirm": "Generate the claim typology again? When the new result is ready, it replaces the current one.",

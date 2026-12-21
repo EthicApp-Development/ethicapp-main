@@ -329,13 +329,15 @@ test("saveDesignAnalysisForOwner: 409 while a generation is in flight", async ()
     assert.equal(body.code, "DESIGN_ANALYSIS_PROCESSING");
 });
 
-test("saveDesignAnalysisForOwner: 409 on a locked design, without validating", async () => {
+// A launched design's analyses are edited like any other design's (#1368,
+// epic #1364, decision D): each activity keeps its own copy (#1369).
+test("saveDesignAnalysisForOwner: saves the analysis of a locked design", async () => {
     const { dependencies, calls } = makeDependencies({
         getOwnedDesign: async () => LOCKED_DESIGN_ROW,
-        getValidator:   async () => async () => assert.fail("no validation expected"),
+        getValidator:   async () => async document => ({ document }),
     });
 
-    const { status, body } = await saveDesignAnalysisForOwner({
+    const { status } = await saveDesignAnalysisForOwner({
         designId:  5,
         serviceId: "svc-ready",
         userId:    OWNER_ID,
@@ -343,9 +345,8 @@ test("saveDesignAnalysisForOwner: 409 on a locked design, without validating", a
         dependencies,
     });
 
-    assert.equal(status, 409);
-    assert.equal(body.code, "DESIGN_LOCKED");
-    assert.equal(calls.saveReviewed.length, 0);
+    assert.equal(status, 200);
+    assert.equal(calls.saveReviewed.length, 1);
 });
 
 // ─── generation ──────────────────────────────────────────────────────────────
@@ -463,22 +464,21 @@ test("generateDesignAnalysisForOwner: 409 while a generation is in flight", asyn
     assert.equal(calls.dispatchGeneration.length, 0);
 });
 
-test("generateDesignAnalysisForOwner: 409 DESIGN_LOCKED on a locked design", async () => {
+test("generateDesignAnalysisForOwner: generates the analysis of a locked design", async () => {
     const { dependencies, calls } = makeDependencies({
         getOwnedDesign: async () => LOCKED_DESIGN_ROW,
     });
 
-    const { status, body } = await generateDesignAnalysisForOwner({
+    const { status } = await generateDesignAnalysisForOwner({
         designId:  5,
         serviceId: "svc-ready",
         userId:    OWNER_ID,
         dependencies,
     });
 
-    assert.equal(status, 409);
-    assert.equal(body.code, "DESIGN_LOCKED");
-    assert.equal(calls.reserveGeneration.length, 0);
-    assert.equal(calls.dispatchGeneration.length, 0);
+    assert.equal(status, 202);
+    assert.equal(calls.reserveGeneration.length, 1);
+    assert.equal(calls.dispatchGeneration.length, 1);
 });
 
 test("generateDesignAnalysisForOwner: 503 when the service is not usable", async () => {
