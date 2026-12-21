@@ -691,27 +691,28 @@ describe("fixtures of the canonical seeds", () => {
         "../../../../../database/seeds/canonical-activities/manifest.json",
         import.meta.url,
     );
-    // The ethicapp image's test stage has no database/seeds; the check runs
-    // where the repository is checked out.
+    // The ethicapp image's test stage copies the manifest to the same
+    // relative path; the check is skipped where it is not available.
     const manifest = fs.existsSync(manifestUrl)
         ? JSON.parse(fs.readFileSync(manifestUrl, "utf8"))
         : null;
 
-    it("match the manifest's designs, apart from the anonymized author", {
+    // The fixtures are the v1 designs of the manifest before #1328, with an
+    // anonymized author. The manifest's v2 designs are their conversion,
+    // stored with fixed keys and no hand edit.
+    it("convert to the manifest's v2 designs, apart from their keys", {
         skip: manifest ? false : "database/seeds is not available here",
     }, () => {
-        const seeds = FIXTURE_NAMES
-            .filter(name => name.startsWith("seed-"))
-            .map(name => fixture(name));
+        const seeds = FIXTURE_NAMES.filter(name => name.startsWith("seed-"));
         assert.equal(seeds.length, manifest.activities.length);
-        for (const activity of manifest.activities) {
-            const expected = structuredClone(activity.design);
-            expected.metainfo.email = "teacher@example.test";
-            expected.metainfo.author = "Seed Teacher";
-            assert.ok(
-                seeds.some(seed => JSON.stringify(seed) === JSON.stringify(expected)),
-                activity.key,
-            );
+        for (const name of seeds) {
+            const input = fixture(name);
+            const activity = manifest.activities
+                .find(entry => entry.design.title === input.metainfo.title);
+            assert.ok(activity, `${name} has a manifest design`);
+            const { document, errors } = upgrade(name);
+            assert.deepEqual(errors, [], name);
+            assert.deepEqual(withNumberedKeys(document), withNumberedKeys(activity.design), name);
         }
     });
 });

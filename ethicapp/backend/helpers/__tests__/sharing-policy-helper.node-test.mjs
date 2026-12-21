@@ -104,6 +104,44 @@ test("a design is attributed to its creator, or to the author it keeps once the 
     );
 });
 
+test("an anonymized creator's design is attributed to the name forgetting kept in author_name first (#1353)", () => {
+    const forgotten = {
+        creator_firstname:  "Former",
+        creator_lastname:   "Teacher 31",
+        creator_name:       "Former Teacher 31",
+        creator_email:      "anon-teacher-31@anonymous.invalid",
+        creator_anonymized: true,
+    };
+    const v1Document = { metainfo: { author: "Tomás Teacher" } };
+
+    // A v2 document has no metainfo: the row's author_name.
+    assert.equal(getDesignAuthorName({ ...forgotten, author_name: "Tomasa Teacher" }, { title: "T" }),
+        "Tomasa Teacher");
+    // author_name comes before the v1 document's metainfo.author.
+    assert.equal(getDesignAuthorName({ ...forgotten, author_name: " Tomasa Teacher " }, v1Document),
+        "Tomasa Teacher");
+    // Without author_name (or a blank one), a v1 document's metainfo.author.
+    assert.equal(getDesignAuthorName({ ...forgotten, author_name: null }, v1Document), "Tomás Teacher");
+    assert.equal(getDesignAuthorName({ ...forgotten, author_name: "  " }, v1Document), "Tomás Teacher");
+    // Without either, the anonymous name, never the anonymous address.
+    assert.equal(getDesignAuthorName({ ...forgotten, author_name: null }, { title: "T" }), "Former Teacher 31");
+});
+
+test("author_name is ignored while the creator is not anonymized (#1353)", () => {
+    const recipient = {
+        creator_firstname:  "Rita",
+        creator_lastname:   "Recipient",
+        creator_name:       "Rita Recipient",
+        creator_email:      "rita@example.invalid",
+        creator_anonymized: false,
+        author_name:        "Tomasa Teacher",
+    };
+
+    assert.equal(getDesignAuthorName(recipient, { title: "T" }), "Rita Recipient");
+    assert.equal(getDesignAuthorName({ ...recipient, creator_anonymized: undefined }, { title: "T" }),
+        "Rita Recipient");
+});
+
 const EXISTING_CASE = {
     visibility:           "private",
     license_code:         "CC-BY-4.0",

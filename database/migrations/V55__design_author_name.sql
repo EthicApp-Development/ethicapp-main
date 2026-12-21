@@ -1,0 +1,31 @@
+-- The name a forgotten teacher's design is attributed to (epic #1321,
+-- sub-issue #1353, decision F).
+--
+-- Design notes:
+--
+-- Forgetting a teacher (#877) anonymizes the account and keeps the teacher's
+-- name as the attribution of the designs that are not deleted. Until now that
+-- name was the document's `metainfo.author`, which ethicapp-design/v2 drops
+-- (roadmap #1294, decision 12).
+--
+-- author_name holds the name a design is attributed to when its creator's
+-- account was anonymized: the forgotten teacher's display name, written by
+-- the forgetting transaction (management-console's
+-- helpers/teacher-materials-helper.js) into every design of the teacher that
+-- is kept, transferred to a recipient or not. The cutover script fills it
+-- from `metainfo.author` for designs whose creator was already anonymized,
+-- before it drops `metainfo` (#1350).
+--
+-- It is NULL for every design whose creator was never forgotten, and it is
+-- never filled for a teacher who has not been forgotten. ethicapp reads it
+-- only while the design's creator is anonymized
+-- (helpers/sharing-policy-helper.js, getDesignAuthorName); a design
+-- transferred to a recipient is attributed to the recipient. A copy of a
+-- design does not inherit it: the copy names its source's author in
+-- source_design_author.
+--
+-- It holds a name, not a user id, so the list of user references
+-- (management-console's services/user-references.js) does not name it.
+
+ALTER TABLE designs
+ADD COLUMN IF NOT EXISTS author_name text NULL;

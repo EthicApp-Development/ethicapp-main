@@ -17,6 +17,43 @@ database/seeds/canonical-activities/
 ```
 
 The manifest stores canonical EthicApp designs and their ethical case metadata.
+
+## Manifest version 2
+
+The manifest is `"version": 2` (epic #1321, #1328). Each entry's `design` is an
+`ethicapp-design/v2` document (`canonical-schemas/design/README.md`): content
+only, with fixed phase and item keys. The four semantic differential designs
+were converted from their version 1 documents with `upgradeDesignV1ToV2`
+(`ethicapp/backend/services/design-upgrade/`), with no hand edit, and their
+keys were generated once and are kept as constants. Row fields stay beside the
+document in the entry: `designUuid`, `ownerEmail`, `visibility`, `licenseCode`,
+`attributionText`, `languageCode`, `locked`, `archived` and the `case`.
+
+`designUuid` is the design's fixed `designs.design_uuid` (V51). The seed:
+
+- refuses the whole manifest, before writing anything, when it is not version 2
+  or when a design has shape errors (`validateDesign`,
+  `ethicapp/backend/helpers/design-validation.js`), such as a version 1
+  document;
+- stores each design as the manifest holds it, with its completeness
+  (`designs.complete` and `designs.completeness_errors`, V54);
+- finds an existing design by `designUuid`, else by owner and title; a design
+  found by title takes the manifest's UUID. A v1 design is matched by the
+  title its conversion gives it (`metainfo.title`, else its root title), so a
+  v1 seed row left by an earlier seed, whose UUID is a random one, is replaced
+  by the v2 document on the next start, before or after the cutover script
+  runs, instead of being seeded again;
+- sets `locked` only on a new design, and never changes it, nor the creator, on
+  an existing one;
+- writes an existing design only when one of its stored values differs from
+  the manifest's, so a reseed of an unchanged manifest changes no design row.
+
+Every manifest design must be valid and complete. `npm run test:schemas` checks
+them against the v2 schema, the key references and the item definition schemas;
+`cd ethicapp/backend && npm test` checks them with `validateDesign` (the item
+type registry and completeness), and checks that converting the version 1
+fixtures of the design upgrade gives these designs apart from their keys.
+
 PDF files are stored as regular seed assets under `assets/` and copied into
 EthicApp uploads during seeding.
 Design and case entries should include explicit sharing metadata (`visibility`,
@@ -30,7 +67,9 @@ as completed so teacher and student UIs can prefer images immediately.
 
 In development Docker Compose environments, the `ethicapp` container runs this
 seed automatically during startup. The seed is idempotent, so repeated container
-starts update the canonical records instead of duplicating them.
+starts update the canonical records instead of duplicating them. Cases are still
+rewritten on every run (their `updated_at`, authors and rendered pages); designs
+are written only when they differ from the manifest.
 
 To disable automatic development seeding:
 
@@ -44,7 +83,10 @@ Typical export from an existing Docker Compose database:
 docker compose exec ethicapp sh -lc "cd /app/backend && npm run export:canonical-activities -- --design-ids=1,2,3"
 ```
 
-The exporter writes `manifest.json` and copies referenced PDFs into `assets/`.
+The exporter writes a version 2 `manifest.json`, with each design's UUID, and
+copies referenced PDFs into `assets/`. It refuses to export a design that is not
+a valid `ethicapp-design/v2` document, such as a version 1 design the cutover
+script has not converted, and warns about an incomplete one.
 Use `--out=/path/to/manifest.json` to write a different seed bundle.
 
 Typical idempotent seed:

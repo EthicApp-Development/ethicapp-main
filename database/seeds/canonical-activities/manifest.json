@@ -1,10 +1,11 @@
 {
-  "version": 1,
+  "version": 2,
   "exportedAt": "2026-05-19T13:16:41.223Z",
   "activities": [
     {
       "key": "caso-sebastian-una-sola-fase-con-servicios-mock-de-ia",
       "sourceDesignId": 1,
+      "designUuid": "8f4ccfbc-f344-4570-9447-09949735b662",
       "ownerEmail": "profesor@test",
       "title": "Caso Sebastián (Una sola fase, con servicios mock de IA)",
       "public": false,
@@ -15,49 +16,45 @@
       "languageCode": "es_CL",
       "archived": false,
       "design": {
-        "type": "semantic_differential",
-        "roles": [],
-        "valid": true,
-        "caseId": 1,
-        "locked": false,
+        "schemaVersion": "ethicapp-design/v2",
+        "title": "Caso Sebastián (Una sola fase, con servicios mock de IA)",
         "phases": [
           {
-            "chat": false,
+            "key": "cc885d43-11dd-4b58-97b4-07575ab7b45d",
             "mode": "individual",
+            "chat": false,
             "anonymous": true,
-            "questions": [
-              {
-                "q_text": "Sebastián, un muy buen amigo tuyo, necesita pasar el curso de Contabilidad para poder mantenerse en la carrera; está muy complicado y te pide que le ayudes a contestar el examen online. ¿Qué harías tú?",
-                "ans_format": {
-                  "l_pole": "Lo ayudo a contestar el examen",
-                  "r_pole": "No lo ayudo a contestar el examen",
-                  "values": 4,
-                  "just_required": true,
-                  "min_just_length": 10,
-                  "justification_minimum_length_required": true
-                }
-              }
-            ],
             "stdntAmount": 3,
+            "grouping_algorithm": "random",
             "instructions": "Responde el diferencial semántico, proporcionando argumentos que  justifiquen tu respuesta.\nTiempo límite: 5 minutos.",
+            "prevPhasesResponse": [],
             "externalServices": {
               "enabledServiceIds": [
                 "mock-ai-response-review"
+              ],
+              "configurations": {},
+              "contextItemKeys": [
+                "239dfbb0-a568-42cc-899c-1db389e63969"
               ]
             },
-            "grouping_algorithm": "random",
-            "prevPhasesResponse": []
+            "items": [
+              {
+                "key": "239dfbb0-a568-42cc-899c-1db389e63969",
+                "type": "semantic-differential",
+                "definitionSchema": "semantic-differential/v1",
+                "definition": {
+                  "q_text": "Sebastián, un muy buen amigo tuyo, necesita pasar el curso de Contabilidad para poder mantenerse en la carrera; está muy complicado y te pide que le ayudes a contestar el examen online. ¿Qué harías tú?",
+                  "l_pole": "Lo ayudo a contestar el examen",
+                  "r_pole": "No lo ayudo a contestar el examen",
+                  "points": 4,
+                  "just_required": true,
+                  "justification_minimum_length_required": true,
+                  "min_just_length": 10
+                }
+              }
+            ]
           }
-        ],
-        "public": false,
-        "metainfo": {
-          "email": "profesor@test",
-          "title": "Caso Sebastián (Una sola fase, con servicios mock de IA)",
-          "author": "Profesor Demo",
-          "institution": "Unknown",
-          "creation_date": 1778277779367
-        },
-        "userOwned": true
+        ]
       },
       "case": {
         "sourceCaseId": 3,
@@ -90,6 +87,7 @@
     {
       "key": "caso-sebastian-cinco-fases",
       "sourceDesignId": 2,
+      "designUuid": "6455288f-a8e1-4b67-a8d8-69e4a4437b4a",
       "ownerEmail": "profesor@test",
       "title": "Caso Sebastián (Cinco Fases)",
       "public": false,
@@ -100,149 +98,177 @@
       "languageCode": "es_CL",
       "archived": false,
       "design": {
-        "type": "semantic_differential",
-        "roles": [],
-        "valid": true,
-        "caseId": 1,
-        "locked": false,
+        "schemaVersion": "ethicapp-design/v2",
+        "title": "Caso Sebastián (Cinco Fases)",
         "phases": [
           {
-            "chat": false,
+            "key": "014f37ef-57e3-4e65-81d6-e4a8be75e441",
             "mode": "individual",
+            "chat": false,
             "anonymous": true,
-            "questions": [
-              {
-                "q_text": "Sebastián, un muy buen amigo tuyo, necesita pasar el curso de Contabilidad para poder mantenerse en la carrera; está muy complicado y te pide que le ayudes a contestar el examen online. ¿Qué harías tú?",
-                "ans_format": {
-                  "l_pole": "Lo ayudo a contestar el examen",
-                  "r_pole": "No lo ayudo a contestar el examen",
-                  "values": 4,
-                  "just_required": false,
-                  "min_just_length": 0,
-                  "justification_minimum_length_required": false
-                }
-              }
-            ],
             "stdntAmount": 3,
+            "grouping_algorithm": "random",
             "instructions": "Responde el siguiente diferencial semántico.\nTiempo límite: 30 segundos.",
+            "prevPhasesResponse": [],
             "externalServices": {
-              "enabledServiceIds": []
+              "enabledServiceIds": [],
+              "configurations": {},
+              "contextItemKeys": [
+                "14d0fcec-fa82-452f-b7af-40a66fe47e66"
+              ]
             },
-            "grouping_algorithm": "random",
-            "prevPhasesResponse": []
-          },
-          {
-            "chat": false,
-            "mode": "individual",
-            "anonymous": true,
-            "questions": [
+            "items": [
               {
-                "q_text": "Sebastián, un muy buen amigo tuyo, necesita pasar el curso de Contabilidad para poder mantenerse en la carrera; está muy complicado y te pide que le ayudes a contestar el examen online. ¿Qué harías tú?",
-                "ans_format": {
+                "key": "14d0fcec-fa82-452f-b7af-40a66fe47e66",
+                "type": "semantic-differential",
+                "definitionSchema": "semantic-differential/v1",
+                "definition": {
+                  "q_text": "Sebastián, un muy buen amigo tuyo, necesita pasar el curso de Contabilidad para poder mantenerse en la carrera; está muy complicado y te pide que le ayudes a contestar el examen online. ¿Qué harías tú?",
                   "l_pole": "Lo ayudo a contestar el examen",
                   "r_pole": "No lo ayudo a contestar el examen",
-                  "values": 4,
+                  "points": 4,
                   "just_required": false,
-                  "min_just_length": 0,
-                  "justification_minimum_length_required": false
+                  "justification_minimum_length_required": false,
+                  "min_just_length": 0
                 }
               }
-            ],
-            "stdntAmount": 3,
-            "instructions": "Responde el siguiente diferencial semántico.\nTiempo límite: 30 segundos.",
-            "externalServices": {
-              "enabledServiceIds": []
-            },
-            "grouping_algorithm": "random",
-            "prevPhasesResponse": []
-          },
-          {
-            "chat": false,
-            "mode": "individual",
-            "anonymous": true,
-            "questions": [
-              {
-                "q_text": "Por un lado, Sebastián necesita pasar el examen y le debo mucho por su lealtad y amistad. Incluso él y su familia me acogieron durante unos meses en pandemia. Además, si no termina bien el curso, tendrá serios problemas financieros para seguir estudiando. Y, por otro lado, con Sebastián hemos sido muy críticos de quienes copian o hacen trampa para avanzar en los cursos de la carrera. Siempre peleamos con los “vivos”. Nos esforzamos mucho para pasar los cursoss y realmente queremos ser buenos profesionales. Dada la situación de Sebastian, mi decisión sería:",
-                "ans_format": {
-                  "l_pole": "Lo ayudo a contestar el examen",
-                  "r_pole": "No lo ayudo a contestar el examen",
-                  "values": 4,
-                  "just_required": true,
-                  "min_just_length": 10,
-                  "justification_minimum_length_required": true
-                }
-              }
-            ],
-            "stdntAmount": 3,
-            "instructions": "Responde el diferencial semántico, proporcionando argumentos que justifiquen tu respuesta.\nTiempo límite: 5 minutos.",
-            "externalServices": {
-              "enabledServiceIds": []
-            },
-            "grouping_algorithm": "random",
-            "prevPhasesResponse": []
-          },
-          {
-            "chat": true,
-            "mode": "team",
-            "anonymous": true,
-            "questions": [
-              {
-                "q_text": "Dada la situación de Sebastian, mi decisión sería:",
-                "ans_format": {
-                  "l_pole": "Lo ayudo a contestar el examen",
-                  "r_pole": "No lo ayudo a contestar el examen",
-                  "values": 4,
-                  "just_required": true,
-                  "min_just_length": 10,
-                  "justification_minimum_length_required": true
-                }
-              }
-            ],
-            "stdntAmount": 3,
-            "instructions": "Acordar entre todas/os la respuesta, discutiendo vía chat de forma anónima, aspectos que ya consideraste u otros que no hayas considerado en las preguntas anteriores. Es decir, todos deben elegir el mismo valor numérico en la respuesta, aun cuando cada quien puede proporcionar argumentos de justificación diferentes\nTiempo límite: 15 minutos.",
-            "externalServices": {
-              "enabledServiceIds": []
-            },
-            "grouping_algorithm": "random",
-            "prevPhasesResponse": [
-              3
             ]
           },
           {
-            "chat": true,
+            "key": "4e5333df-11a6-4a47-b2c6-ceccbdc78499",
             "mode": "individual",
+            "chat": false,
             "anonymous": true,
-            "questions": [
+            "stdntAmount": 3,
+            "grouping_algorithm": "random",
+            "instructions": "Responde el siguiente diferencial semántico.\nTiempo límite: 30 segundos.",
+            "prevPhasesResponse": [],
+            "externalServices": {
+              "enabledServiceIds": [],
+              "configurations": {},
+              "contextItemKeys": [
+                "5190dcf1-cf11-40e1-9874-eb2bf0654e58"
+              ]
+            },
+            "items": [
               {
-                "q_text": "Dada la situación de Sebastian, mi decisión sería:",
-                "ans_format": {
+                "key": "5190dcf1-cf11-40e1-9874-eb2bf0654e58",
+                "type": "semantic-differential",
+                "definitionSchema": "semantic-differential/v1",
+                "definition": {
+                  "q_text": "Sebastián, un muy buen amigo tuyo, necesita pasar el curso de Contabilidad para poder mantenerse en la carrera; está muy complicado y te pide que le ayudes a contestar el examen online. ¿Qué harías tú?",
                   "l_pole": "Lo ayudo a contestar el examen",
                   "r_pole": "No lo ayudo a contestar el examen",
-                  "values": 4,
-                  "just_required": true,
-                  "min_just_length": 10,
-                  "justification_minimum_length_required": true
+                  "points": 4,
+                  "just_required": false,
+                  "justification_minimum_length_required": false,
+                  "min_just_length": 0
                 }
               }
-            ],
+            ]
+          },
+          {
+            "key": "09dd02c2-6f34-4512-bce3-284dfee8f7be",
+            "mode": "individual",
+            "chat": false,
+            "anonymous": true,
             "stdntAmount": 3,
-            "instructions": "Considerando todo lo anterior y sobre todo después de acordar la respuesta con tus compañeros, tienes nuevamente la oportunidad de dar tu respuesta de forma individual.\nTiempo límite: 5 minutos",
+            "grouping_algorithm": "random",
+            "instructions": "Responde el diferencial semántico, proporcionando argumentos que justifiquen tu respuesta.\nTiempo límite: 5 minutos.",
+            "prevPhasesResponse": [],
             "externalServices": {
-              "enabledServiceIds": []
+              "enabledServiceIds": [],
+              "configurations": {},
+              "contextItemKeys": [
+                "114dd35c-cf70-4ed2-9d59-493a76b112e8"
+              ]
             },
+            "items": [
+              {
+                "key": "114dd35c-cf70-4ed2-9d59-493a76b112e8",
+                "type": "semantic-differential",
+                "definitionSchema": "semantic-differential/v1",
+                "definition": {
+                  "q_text": "Por un lado, Sebastián necesita pasar el examen y le debo mucho por su lealtad y amistad. Incluso él y su familia me acogieron durante unos meses en pandemia. Además, si no termina bien el curso, tendrá serios problemas financieros para seguir estudiando. Y, por otro lado, con Sebastián hemos sido muy críticos de quienes copian o hacen trampa para avanzar en los cursos de la carrera. Siempre peleamos con los “vivos”. Nos esforzamos mucho para pasar los cursoss y realmente queremos ser buenos profesionales. Dada la situación de Sebastian, mi decisión sería:",
+                  "l_pole": "Lo ayudo a contestar el examen",
+                  "r_pole": "No lo ayudo a contestar el examen",
+                  "points": 4,
+                  "just_required": true,
+                  "justification_minimum_length_required": true,
+                  "min_just_length": 10
+                }
+              }
+            ]
+          },
+          {
+            "key": "634d709e-b949-4bff-88fe-8d71746418ab",
+            "mode": "team",
+            "chat": true,
+            "anonymous": true,
+            "stdntAmount": 3,
+            "grouping_algorithm": "random",
+            "instructions": "Acordar entre todas/os la respuesta, discutiendo vía chat de forma anónima, aspectos que ya consideraste u otros que no hayas considerado en las preguntas anteriores. Es decir, todos deben elegir el mismo valor numérico en la respuesta, aun cuando cada quien puede proporcionar argumentos de justificación diferentes\nTiempo límite: 15 minutos.",
+            "prevPhasesResponse": [
+              "09dd02c2-6f34-4512-bce3-284dfee8f7be"
+            ],
+            "externalServices": {
+              "enabledServiceIds": [],
+              "configurations": {},
+              "contextItemKeys": [
+                "df3e7b1c-f632-4733-9eaa-6f582cbbfbfb"
+              ]
+            },
+            "items": [
+              {
+                "key": "df3e7b1c-f632-4733-9eaa-6f582cbbfbfb",
+                "type": "semantic-differential",
+                "definitionSchema": "semantic-differential/v1",
+                "definition": {
+                  "q_text": "Dada la situación de Sebastian, mi decisión sería:",
+                  "l_pole": "Lo ayudo a contestar el examen",
+                  "r_pole": "No lo ayudo a contestar el examen",
+                  "points": 4,
+                  "just_required": true,
+                  "justification_minimum_length_required": true,
+                  "min_just_length": 10
+                }
+              }
+            ]
+          },
+          {
+            "key": "bee2f254-78de-44a3-93bc-26638f052736",
+            "mode": "individual",
+            "chat": true,
+            "anonymous": true,
+            "stdntAmount": 3,
             "grouping_algorithm": null,
-            "prevPhasesResponse": []
+            "instructions": "Considerando todo lo anterior y sobre todo después de acordar la respuesta con tus compañeros, tienes nuevamente la oportunidad de dar tu respuesta de forma individual.\nTiempo límite: 5 minutos",
+            "prevPhasesResponse": [],
+            "externalServices": {
+              "enabledServiceIds": [],
+              "configurations": {},
+              "contextItemKeys": [
+                "1d9991f2-b750-45ad-9241-10178ae46514"
+              ]
+            },
+            "items": [
+              {
+                "key": "1d9991f2-b750-45ad-9241-10178ae46514",
+                "type": "semantic-differential",
+                "definitionSchema": "semantic-differential/v1",
+                "definition": {
+                  "q_text": "Dada la situación de Sebastian, mi decisión sería:",
+                  "l_pole": "Lo ayudo a contestar el examen",
+                  "r_pole": "No lo ayudo a contestar el examen",
+                  "points": 4,
+                  "just_required": true,
+                  "justification_minimum_length_required": true,
+                  "min_just_length": 10
+                }
+              }
+            ]
           }
-        ],
-        "public": false,
-        "metainfo": {
-          "email": "profesor@test",
-          "title": "Caso Sebastián (Cinco Fases)",
-          "author": "Profesor Demo",
-          "institution": "Unknown",
-          "creation_date": 1778277779367
-        },
-        "userOwned": true
+        ]
       },
       "case": {
         "sourceCaseId": 3,
@@ -275,6 +301,7 @@
     {
       "key": "caso-sebastian-cinco-fases-con-servicios-mock-de-ia",
       "sourceDesignId": 3,
+      "designUuid": "bd577a83-ffd1-43a9-b746-ff3325c07c65",
       "ownerEmail": "profesor@test",
       "title": "Caso Sebastián (Cinco Fases, con servicios mock de IA)",
       "public": false,
@@ -285,153 +312,181 @@
       "languageCode": "es_CL",
       "archived": false,
       "design": {
-        "type": "semantic_differential",
-        "roles": [],
-        "valid": true,
-        "caseId": 1,
-        "locked": false,
+        "schemaVersion": "ethicapp-design/v2",
+        "title": "Caso Sebastián (Cinco Fases, con servicios mock de IA)",
         "phases": [
           {
-            "chat": false,
+            "key": "f7dd65c5-9542-493e-ae70-f2316ccd2d05",
             "mode": "individual",
+            "chat": false,
             "anonymous": true,
-            "questions": [
-              {
-                "q_text": "Sebastián, un muy buen amigo tuyo, necesita pasar el curso de Contabilidad para poder mantenerse en la carrera; está muy complicado y te pide que le ayudes a contestar el examen online. ¿Qué harías tú?",
-                "ans_format": {
-                  "l_pole": "Lo ayudo a contestar el examen",
-                  "r_pole": "No lo ayudo a contestar el examen",
-                  "values": 4,
-                  "just_required": false,
-                  "min_just_length": 0,
-                  "justification_minimum_length_required": false
-                }
-              }
-            ],
             "stdntAmount": 3,
-            "instructions": "Responde el siguiente diferencial semántico.\nTiempo límite: 30 segundos.",
-            "externalServices": {
-              "enabledServiceIds": []
-            },
             "grouping_algorithm": "random",
-            "prevPhasesResponse": []
-          },
-          {
-            "chat": false,
-            "mode": "individual",
-            "anonymous": true,
-            "questions": [
-              {
-                "q_text": "Sebastián, un muy buen amigo tuyo, necesita pasar el curso de Contabilidad para poder mantenerse en la carrera; está muy complicado y te pide que le ayudes a contestar el examen online. ¿Qué harías tú?",
-                "ans_format": {
-                  "l_pole": "Lo ayudo a contestar el examen",
-                  "r_pole": "No lo ayudo a contestar el examen",
-                  "values": 4,
-                  "just_required": false,
-                  "min_just_length": 0,
-                  "justification_minimum_length_required": false
-                }
-              }
-            ],
-            "stdntAmount": 3,
             "instructions": "Responde el siguiente diferencial semántico.\nTiempo límite: 30 segundos.",
+            "prevPhasesResponse": [],
             "externalServices": {
-              "enabledServiceIds": []
-            },
-            "grouping_algorithm": "random",
-            "prevPhasesResponse": []
-          },
-          {
-            "chat": false,
-            "mode": "individual",
-            "anonymous": true,
-            "questions": [
-              {
-                "q_text": "Por un lado, Sebastián necesita pasar el examen y le debo mucho por su lealtad y amistad. Incluso él y su familia me acogieron durante unos meses en pandemia. Además, si no termina bien el curso, tendrá serios problemas financieros para seguir estudiando. Y, por otro lado, con Sebastián hemos sido muy críticos de quienes copian o hacen trampa para avanzar en los cursos de la carrera. Siempre peleamos con los “vivos”. Nos esforzamos mucho para pasar los cursoss y realmente queremos ser buenos profesionales. Dada la situación de Sebastian, mi decisión sería:",
-                "ans_format": {
-                  "l_pole": "Lo ayudo a contestar el examen",
-                  "r_pole": "No lo ayudo a contestar el examen",
-                  "values": 4,
-                  "just_required": true,
-                  "min_just_length": 10,
-                  "justification_minimum_length_required": true
-                }
-              }
-            ],
-            "stdntAmount": 3,
-            "instructions": "Responde el diferencial semántico, proporcionando argumentos que justifiquen tu respuesta.\nTiempo límite: 5 minutos.",
-            "externalServices": {
-              "enabledServiceIds": [
-                "mock-ai-response-review"
+              "enabledServiceIds": [],
+              "configurations": {},
+              "contextItemKeys": [
+                "505c8d28-de34-4457-9c23-bd258cb072d3"
               ]
             },
-            "grouping_algorithm": "random",
-            "prevPhasesResponse": []
-          },
-          {
-            "chat": true,
-            "mode": "team",
-            "anonymous": true,
-            "questions": [
+            "items": [
               {
-                "q_text": "Dada la situación de Sebastian, mi decisión sería:",
-                "ans_format": {
+                "key": "505c8d28-de34-4457-9c23-bd258cb072d3",
+                "type": "semantic-differential",
+                "definitionSchema": "semantic-differential/v1",
+                "definition": {
+                  "q_text": "Sebastián, un muy buen amigo tuyo, necesita pasar el curso de Contabilidad para poder mantenerse en la carrera; está muy complicado y te pide que le ayudes a contestar el examen online. ¿Qué harías tú?",
                   "l_pole": "Lo ayudo a contestar el examen",
                   "r_pole": "No lo ayudo a contestar el examen",
-                  "values": 4,
-                  "just_required": true,
-                  "min_just_length": 10,
-                  "justification_minimum_length_required": true
+                  "points": 4,
+                  "just_required": false,
+                  "justification_minimum_length_required": false,
+                  "min_just_length": 0
                 }
               }
-            ],
-            "stdntAmount": 3,
-            "instructions": "Acordar entre todas/os la respuesta, discutiendo vía chat de forma anónima, aspectos que ya consideraste u otros que no hayas considerado en las preguntas anteriores. Es decir, todos deben elegir el mismo valor numérico en la respuesta, aun cuando cada quien puede proporcionar argumentos de justificación diferentes\nTiempo límite: 15 minutos.",
-            "externalServices": {
-              "enabledServiceIds": [
-                "mock-chat-agent"
-              ]
-            },
-            "grouping_algorithm": "random",
-            "prevPhasesResponse": [
-              3
             ]
           },
           {
-            "chat": true,
+            "key": "312d8067-6568-468a-bc47-a88c4a4339f1",
             "mode": "individual",
+            "chat": false,
             "anonymous": true,
-            "questions": [
+            "stdntAmount": 3,
+            "grouping_algorithm": "random",
+            "instructions": "Responde el siguiente diferencial semántico.\nTiempo límite: 30 segundos.",
+            "prevPhasesResponse": [],
+            "externalServices": {
+              "enabledServiceIds": [],
+              "configurations": {},
+              "contextItemKeys": [
+                "82840789-489f-4271-9d85-53ee06f0d4b7"
+              ]
+            },
+            "items": [
               {
-                "q_text": "Dada la situación de Sebastian, mi decisión sería:",
-                "ans_format": {
+                "key": "82840789-489f-4271-9d85-53ee06f0d4b7",
+                "type": "semantic-differential",
+                "definitionSchema": "semantic-differential/v1",
+                "definition": {
+                  "q_text": "Sebastián, un muy buen amigo tuyo, necesita pasar el curso de Contabilidad para poder mantenerse en la carrera; está muy complicado y te pide que le ayudes a contestar el examen online. ¿Qué harías tú?",
                   "l_pole": "Lo ayudo a contestar el examen",
                   "r_pole": "No lo ayudo a contestar el examen",
-                  "values": 4,
-                  "just_required": true,
-                  "min_just_length": 10,
-                  "justification_minimum_length_required": true
+                  "points": 4,
+                  "just_required": false,
+                  "justification_minimum_length_required": false,
+                  "min_just_length": 0
                 }
               }
-            ],
+            ]
+          },
+          {
+            "key": "f4cd3deb-c0ce-4793-9d1b-88ca4ae2da08",
+            "mode": "individual",
+            "chat": false,
+            "anonymous": true,
             "stdntAmount": 3,
-            "instructions": "Considerando todo lo anterior y sobre todo después de acordar la respuesta con tus compañeros, tienes nuevamente la oportunidad de dar tu respuesta de forma individual.\nTiempo límite: 5 minutos",
+            "grouping_algorithm": "random",
+            "instructions": "Responde el diferencial semántico, proporcionando argumentos que justifiquen tu respuesta.\nTiempo límite: 5 minutos.",
+            "prevPhasesResponse": [],
             "externalServices": {
-              "enabledServiceIds": []
+              "enabledServiceIds": [
+                "mock-ai-response-review"
+              ],
+              "configurations": {},
+              "contextItemKeys": [
+                "afbe4392-1c24-4873-ab55-b2016a2dbd07"
+              ]
             },
+            "items": [
+              {
+                "key": "afbe4392-1c24-4873-ab55-b2016a2dbd07",
+                "type": "semantic-differential",
+                "definitionSchema": "semantic-differential/v1",
+                "definition": {
+                  "q_text": "Por un lado, Sebastián necesita pasar el examen y le debo mucho por su lealtad y amistad. Incluso él y su familia me acogieron durante unos meses en pandemia. Además, si no termina bien el curso, tendrá serios problemas financieros para seguir estudiando. Y, por otro lado, con Sebastián hemos sido muy críticos de quienes copian o hacen trampa para avanzar en los cursos de la carrera. Siempre peleamos con los “vivos”. Nos esforzamos mucho para pasar los cursoss y realmente queremos ser buenos profesionales. Dada la situación de Sebastian, mi decisión sería:",
+                  "l_pole": "Lo ayudo a contestar el examen",
+                  "r_pole": "No lo ayudo a contestar el examen",
+                  "points": 4,
+                  "just_required": true,
+                  "justification_minimum_length_required": true,
+                  "min_just_length": 10
+                }
+              }
+            ]
+          },
+          {
+            "key": "feb227ab-9df3-4144-9432-0f00fd01cc31",
+            "mode": "team",
+            "chat": true,
+            "anonymous": true,
+            "stdntAmount": 3,
+            "grouping_algorithm": "random",
+            "instructions": "Acordar entre todas/os la respuesta, discutiendo vía chat de forma anónima, aspectos que ya consideraste u otros que no hayas considerado en las preguntas anteriores. Es decir, todos deben elegir el mismo valor numérico en la respuesta, aun cuando cada quien puede proporcionar argumentos de justificación diferentes\nTiempo límite: 15 minutos.",
+            "prevPhasesResponse": [
+              "f4cd3deb-c0ce-4793-9d1b-88ca4ae2da08"
+            ],
+            "externalServices": {
+              "enabledServiceIds": [
+                "mock-chat-agent"
+              ],
+              "configurations": {},
+              "contextItemKeys": [
+                "e08ad34e-d161-4b81-8c22-2ebc75500c32"
+              ]
+            },
+            "items": [
+              {
+                "key": "e08ad34e-d161-4b81-8c22-2ebc75500c32",
+                "type": "semantic-differential",
+                "definitionSchema": "semantic-differential/v1",
+                "definition": {
+                  "q_text": "Dada la situación de Sebastian, mi decisión sería:",
+                  "l_pole": "Lo ayudo a contestar el examen",
+                  "r_pole": "No lo ayudo a contestar el examen",
+                  "points": 4,
+                  "just_required": true,
+                  "justification_minimum_length_required": true,
+                  "min_just_length": 10
+                }
+              }
+            ]
+          },
+          {
+            "key": "fe1df41f-72b1-4d2a-a47d-d0df6c160d08",
+            "mode": "individual",
+            "chat": true,
+            "anonymous": true,
+            "stdntAmount": 3,
             "grouping_algorithm": null,
-            "prevPhasesResponse": []
+            "instructions": "Considerando todo lo anterior y sobre todo después de acordar la respuesta con tus compañeros, tienes nuevamente la oportunidad de dar tu respuesta de forma individual.\nTiempo límite: 5 minutos",
+            "prevPhasesResponse": [],
+            "externalServices": {
+              "enabledServiceIds": [],
+              "configurations": {},
+              "contextItemKeys": [
+                "0c2c0c01-33b7-4449-9e3a-ea53f3b0f96f"
+              ]
+            },
+            "items": [
+              {
+                "key": "0c2c0c01-33b7-4449-9e3a-ea53f3b0f96f",
+                "type": "semantic-differential",
+                "definitionSchema": "semantic-differential/v1",
+                "definition": {
+                  "q_text": "Dada la situación de Sebastian, mi decisión sería:",
+                  "l_pole": "Lo ayudo a contestar el examen",
+                  "r_pole": "No lo ayudo a contestar el examen",
+                  "points": 4,
+                  "just_required": true,
+                  "justification_minimum_length_required": true,
+                  "min_just_length": 10
+                }
+              }
+            ]
           }
-        ],
-        "public": false,
-        "metainfo": {
-          "email": "profesor@test",
-          "title": "Caso Sebastián (Cinco Fases, con servicios mock de IA)",
-          "author": "Profesor Demo",
-          "institution": "Unknown",
-          "creation_date": 1778277779367
-        },
-        "userOwned": true
+        ]
       },
       "case": {
         "sourceCaseId": 3,
@@ -464,6 +519,7 @@
     {
       "key": "caso-sebastian-tres-fases-con-servicios-mock-de-ia",
       "sourceDesignId": 4,
+      "designUuid": "31f217fc-c9f8-47da-b82d-4ebf0e4838ff",
       "ownerEmail": "profesor@test",
       "title": "Caso Sebastián (Tres Fases, con servicios mock de IA)",
       "public": false,
@@ -474,103 +530,115 @@
       "languageCode": "es_CL",
       "archived": false,
       "design": {
-        "type": "semantic_differential",
-        "roles": [],
-        "valid": true,
-        "caseId": 1,
-        "locked": false,
+        "schemaVersion": "ethicapp-design/v2",
+        "title": "Caso Sebastián (Tres Fases, con servicios mock de IA)",
         "phases": [
           {
-            "chat": false,
+            "key": "51498de8-cd39-45af-b2f9-ca6f2e9bc888",
             "mode": "individual",
+            "chat": false,
             "anonymous": true,
-            "questions": [
-              {
-                "q_text": "Sebastián, un muy buen amigo tuyo, necesita pasar el curso de Contabilidad para poder mantenerse en la carrera; está muy complicado y te pide que le ayudes a contestar el examen online. ¿Qué harías tú?",
-                "ans_format": {
-                  "l_pole": "Lo ayudo a contestar el examen",
-                  "r_pole": "No lo ayudo a contestar el examen",
-                  "values": 4,
-                  "just_required": true,
-                  "min_just_length": 10,
-                  "justification_minimum_length_required": true
-                }
-              }
-            ],
             "stdntAmount": 3,
+            "grouping_algorithm": "random",
             "instructions": "Responde el diferencial semántico, proporcionando argumentos que  justifiquen tu respuesta.\nTiempo límite: 5 minutos.",
+            "prevPhasesResponse": [],
             "externalServices": {
               "enabledServiceIds": [
                 "mock-ai-response-review"
+              ],
+              "configurations": {},
+              "contextItemKeys": [
+                "4ec15fa4-bb06-47a1-8bbd-5a7ee271051c"
               ]
             },
-            "grouping_algorithm": "random",
-            "prevPhasesResponse": []
-          },
-          {
-            "chat": true,
-            "mode": "team",
-            "anonymous": true,
-            "questions": [
+            "items": [
               {
-                "q_text": "Dada la situación de Sebastian, mi decisión sería:",
-                "ans_format": {
+                "key": "4ec15fa4-bb06-47a1-8bbd-5a7ee271051c",
+                "type": "semantic-differential",
+                "definitionSchema": "semantic-differential/v1",
+                "definition": {
+                  "q_text": "Sebastián, un muy buen amigo tuyo, necesita pasar el curso de Contabilidad para poder mantenerse en la carrera; está muy complicado y te pide que le ayudes a contestar el examen online. ¿Qué harías tú?",
                   "l_pole": "Lo ayudo a contestar el examen",
                   "r_pole": "No lo ayudo a contestar el examen",
-                  "values": 4,
+                  "points": 4,
                   "just_required": true,
-                  "min_just_length": 10,
-                  "justification_minimum_length_required": true
+                  "justification_minimum_length_required": true,
+                  "min_just_length": 10
                 }
               }
-            ],
+            ]
+          },
+          {
+            "key": "89466faf-ebdf-4038-b411-ed1098b746c9",
+            "mode": "team",
+            "chat": true,
+            "anonymous": true,
             "stdntAmount": 3,
+            "grouping_algorithm": "random",
             "instructions": "Acordar entre todas/os la respuesta, discutiendo vía chat de forma anónima, aspectos que ya consideraste u otros que no hayas considerado en las preguntas anteriores. Es decir, todos deben elegir el mismo valor numérico en la respuesta, aun cuando cada quien puede proporcionar argumentos de justificación diferentes\nTiempo límite: 15 minutos.",
+            "prevPhasesResponse": [],
             "externalServices": {
               "enabledServiceIds": [
                 "mock-chat-agent"
+              ],
+              "configurations": {},
+              "contextItemKeys": [
+                "bc07b800-dc41-4289-82b5-6c9b8c61b07e"
               ]
             },
-            "grouping_algorithm": "random",
-            "prevPhasesResponse": []
-          },
-          {
-            "chat": true,
-            "mode": "individual",
-            "anonymous": true,
-            "questions": [
+            "items": [
               {
-                "q_text": "Dada la situación de Sebastian, mi decisión sería:",
-                "ans_format": {
+                "key": "bc07b800-dc41-4289-82b5-6c9b8c61b07e",
+                "type": "semantic-differential",
+                "definitionSchema": "semantic-differential/v1",
+                "definition": {
+                  "q_text": "Dada la situación de Sebastian, mi decisión sería:",
                   "l_pole": "Lo ayudo a contestar el examen",
                   "r_pole": "No lo ayudo a contestar el examen",
-                  "values": 4,
+                  "points": 4,
                   "just_required": true,
-                  "min_just_length": 10,
-                  "justification_minimum_length_required": true
+                  "justification_minimum_length_required": true,
+                  "min_just_length": 10
                 }
               }
-            ],
+            ]
+          },
+          {
+            "key": "45899b69-ea21-4ab7-9ba6-b5658dfdc07d",
+            "mode": "individual",
+            "chat": true,
+            "anonymous": true,
             "stdntAmount": 3,
+            "grouping_algorithm": null,
             "instructions": "Considerando todo lo anterior y sobre todo después de acordar la respuesta con tus compañeros, tienes nuevamente la oportunidad de dar tu respuesta de forma individual.",
+            "prevPhasesResponse": [],
             "externalServices": {
               "enabledServiceIds": [
                 "mock-ai-response-review"
+              ],
+              "configurations": {},
+              "contextItemKeys": [
+                "4cdae8c9-c94e-4317-83c7-e04a955013ca"
               ]
             },
-            "grouping_algorithm": null,
-            "prevPhasesResponse": []
+            "items": [
+              {
+                "key": "4cdae8c9-c94e-4317-83c7-e04a955013ca",
+                "type": "semantic-differential",
+                "definitionSchema": "semantic-differential/v1",
+                "definition": {
+                  "q_text": "Dada la situación de Sebastian, mi decisión sería:",
+                  "l_pole": "Lo ayudo a contestar el examen",
+                  "r_pole": "No lo ayudo a contestar el examen",
+                  "points": 4,
+                  "just_required": true,
+                  "justification_minimum_length_required": true,
+                  "min_just_length": 10
+                }
+              }
+            ]
           }
-        ],
-        "public": false,
-        "metainfo": {
-          "email": "profesor@test",
-          "title": "Caso Sebastián (Tres Fases, con servicios mock de IA)",
-          "author": "Profesor Demo",
-          "institution": "Unknown",
-          "creation_date": 1778277779367
-        },
-        "userOwned": true
+        ]
       },
       "case": {
         "sourceCaseId": 3,

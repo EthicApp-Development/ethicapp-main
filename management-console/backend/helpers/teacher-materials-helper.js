@@ -20,6 +20,11 @@ import {
 // - The teacher's email is erased wherever it is stored as an author email,
 //   in the teacher's materials and in other teachers' copies; the author
 //   names stay, as attribution (decision of 2026-10-29).
+// - The teacher's name, as the account holds it before it is anonymized, is
+//   written into `designs.author_name` (V55, #1353) of the teacher's kept
+//   designs, before they are transferred: ethicapp attributes a design whose
+//   creator is anonymized to it, since design documents v2 have no
+//   `metainfo.author`.
 // - The teachers whose takeout packages may hold the teacher are named for
 //   the per-account step, which invalidates those packages (#1304): the
 //   teachers of the activities the teacher took part in, found before the
@@ -235,6 +240,37 @@ async function deleteMaterials(client, teacherId, { designIds, cases }) {
   };
 }
 
+// The name a forgotten teacher's designs are attributed to: the account's
+// first and last names, or its name, as ethicapp's getUserDisplayName joins
+// them (helpers/sharing-policy-helper.js). Unlike it, never the email, which
+// forgetting erases; null when the account has no name.
+export function teacherAttributionName(account) {
+  const fullName = [account?.firstname, account?.lastname]
+    .map((part) => String(part ?? '').trim())
+    .filter(Boolean)
+    .join(' ');
+  return fullName || String(account?.name ?? '').trim() || null;
+}
+
+const TEACHER_NAME_SQL = 'SELECT firstname, lastname, name FROM users WHERE id = $1';
+
+// Attributes the teacher's remaining designs to the teacher's name (V55,
+// #1353), before the transfer moves them. A design that already has an
+// author_name keeps it: it came from a teacher forgotten earlier, who
+// created it, and was transferred to this one.
+export const ATTRIBUTE_KEPT_DESIGNS_SQL = `
+  UPDATE designs
+  SET author_name = $2
+  WHERE creator = $1
+    AND author_name IS NULL
+`;
+
+async function attributeKeptDesigns(client, teacherId, authorName) {
+  if (authorName) {
+    await client.query(ATTRIBUTE_KEPT_DESIGNS_SQL, [teacherId, authorName]);
+  }
+}
+
 // Moves the teacher's remaining cases, designs and activities, and the
 // semantic differential items of those activities, to the recipient.
 async function transferMaterials(client, teacherId, recipientId) {
@@ -429,12 +465,17 @@ export const RERENDER_ERASED_AUTHOR_EMAIL_SQL = `
  * @returns {Promise<{ deleted, transferred, kept, authorEmails, fileEntries, takeoutOwnerIds }>}
  */
 export async function handleTeacherMaterials(client, { teacherId, recipientId = null, accountEmail, anonymousEmail }) {
-  // Read before anything changes: the deletions remove authors' links, and
-  // the transfer moves the teacher's activities to the recipient.
+  // Read before anything changes: the deletions remove authors' links, the
+  // transfer moves the teacher's activities to the recipient, and the
+  // per-account step replaces the teacher's name.
   const emails = await teacherAuthorEmails(client, teacherId, accountEmail);
+  const authorName = teacherAttributionName((await client.query(TEACHER_NAME_SQL, [teacherId])).rows[0]);
   const participationOwners = await selectParticipationTakeoutOwners(client, teacherId);
   const deletable = await selectDeletable(client, teacherId, { lock: true });
   const deleted = await deleteMaterials(client, teacherId, deletable);
+  // What is left of the teacher's designs is kept; before the transfer,
+  // which makes the recipient their creator.
+  await attributeKeptDesigns(client, teacherId, authorName);
   // Before the transfer, so that the materials the recipient receives do not
   // name the recipient as a teacher whose package holds the email.
   const erased = await eraseAuthorEmails(client, emails, anonymousEmail);

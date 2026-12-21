@@ -1,8 +1,9 @@
 // Integration tests for forgetting a teacher (V32, #877), against a real
 // PostgreSQL database with migrations V1-V32 applied: the transaction and the
 // materials (deleted, transferred or kept), the author emails erased in the
-// teacher's materials and in other teachers' copies, the refusals, the race
-// with an activity opened while the teacher is being forgotten, concurrent
+// teacher's materials and in other teachers' copies, the teacher's name
+// kept in `designs.author_name` (V55, #1353), the refusals, the race with an
+// activity opened while the teacher is being forgotten, concurrent
 // forgettings and edits, the preview, and the indexes V32 adds.
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
@@ -263,6 +264,12 @@ async function teacherWithMaterials() {
   };
 }
 
+// designs.author_name by design id (V55, #1353).
+async function authorNames(designIds) {
+  const rows = await query('SELECT id, author_name FROM designs WHERE id = ANY($1::integer[])', [designIds]);
+  return Object.fromEntries(rows.map((row) => [Number(row.id), row.author_name]));
+}
+
 async function existing(table, ids) {
   const rows = await query(`SELECT id FROM ${table} WHERE id = ANY($1::integer[]) ORDER BY id`, [ids]);
   return rows.map((row) => Number(row.id));
@@ -352,6 +359,15 @@ test('V32: forgetting a teacher deletes, keeps and erases as decided, in one tra
   assert.equal(unrelatedDesign.design.associatedCase.authorEmail, m.other.mail);
   assert.equal(unrelatedDesign.design.metainfo.email, m.other.mail);
   assert.equal(result.materials.authorEmails.designs, 3, 'the copied design, its copy and the case-authored design');
+  // The kept designs are attributed to the teacher's name (V55, #1353);
+  // the other teacher's designs, copies included, are not.
+  assert.deepEqual(await authorNames([m.usedDesign, m.copiedDesign, m.designCopy, m.caseAuthoredDesign, m.unrelatedDesign]), {
+    [m.usedDesign]: 'Tom Teacher',
+    [m.copiedDesign]: 'Tom Teacher',
+    [m.designCopy]: null,
+    [m.caseAuthoredDesign]: null,
+    [m.unrelatedDesign]: null
+  });
   const leftovers = await one(
     `
       SELECT
@@ -420,10 +436,18 @@ test('V32: forgetting a teacher deletes, keeps and erases as decided, in one tra
 test('V32: a recipient receives the remaining cases, designs and activities', { skip: SKIP_REASON }, async () => {
   const m = await teacherWithMaterials();
   const recipient = await insertUser({ firstname: 'Rita', lastname: 'Recipient' });
+  const recipientDesign = await insertDesign(recipient.id);
 
   const result = await forget(m.teacher, { recipientId: recipient.id, expectedRecipientEmail: recipient.mail });
 
   assert.equal(result.recipientId, recipient.id);
+  // The transferred designs keep the forgotten teacher's name (V55, #1353);
+  // the recipient's own design has none.
+  assert.deepEqual(await authorNames([m.usedDesign, m.copiedDesign, recipientDesign]), {
+    [m.usedDesign]: 'Tom Teacher',
+    [m.copiedDesign]: 'Tom Teacher',
+    [recipientDesign]: null
+  });
   assert.deepEqual(result.materials.transferred, { cases: 2, designs: 2, activities: 1 });
   assert.deepEqual(result.materials.kept, { cases: 0, designs: 0, activities: 0 });
   const owners = await one(
@@ -449,6 +473,36 @@ test('V32: a recipient receives the remaining cases, designs and activities', { 
   // Nothing of the recipient's account changed.
   const recipientRow = await one('SELECT mail, active, anonymized_at FROM users WHERE id = $1', [recipient.id]);
   assert.deepEqual(recipientRow, { mail: recipient.mail, active: true, anonymized_at: null });
+});
+
+test('V55: the kept designs take the account\'s name, and keep the name of a teacher forgotten before', { skip: SKIP_REASON }, async () => {
+  const teacher = await insertUser({ firstname: 'Tomasa', lastname: 'Tejeda' });
+  const recipient = await insertUser({ firstname: 'Rita', lastname: 'Recipient' });
+  // Kept because an activity used them; their documents still name the
+  // fixture's metainfo.author, which the column does not copy.
+  const teacherDesign = await insertDesign(teacher.id);
+  await insertActivity(teacher.id, teacherDesign);
+  const recipientDesign = await insertDesign(recipient.id);
+  await insertActivity(recipient.id, recipientDesign);
+
+  await forget(teacher, { recipientId: recipient.id, expectedRecipientEmail: recipient.mail });
+
+  assert.deepEqual(await authorNames([teacherDesign, recipientDesign]), {
+    [teacherDesign]: 'Tomasa Tejeda',
+    [recipientDesign]: null
+  });
+
+  // Forgetting the recipient later attributes the recipient's own design to
+  // the recipient, and leaves the received one attributed to the teacher who
+  // created it.
+  await forget(recipient);
+
+  assert.deepEqual(await authorNames([teacherDesign, recipientDesign]), {
+    [teacherDesign]: 'Tomasa Tejeda',
+    [recipientDesign]: 'Rita Recipient'
+  });
+  const creators = await query('SELECT DISTINCT creator FROM designs WHERE id = ANY($1::integer[])', [[teacherDesign, recipientDesign]]);
+  assert.deepEqual(creators.map((row) => row.creator), [recipient.id]);
 });
 
 test('V32: refusals change nothing, finish no activity, and are recorded', { skip: SKIP_REASON }, async () => {
