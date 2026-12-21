@@ -1,8 +1,8 @@
 // upgradeDesignV1ToV2 (#1324) over the canonical seeds, ranking designs and
 // anonymized shapes of the invalid designs the takeout live check found.
-// Documents are validated with the default shape validation (the design v2
-// schema and the item type registry) plus the key rules of
-// reference-checks.mjs, which design validation on save (#1325) will own.
+// Documents are validated as a save validates them (reference-checks.mjs):
+// the default shape validation (the design v2 schema and the item type
+// registry) plus the key rules of design validation on save (#1325).
 /* global URL, structuredClone */
 import assert from "node:assert/strict";
 import fs from "node:fs";
