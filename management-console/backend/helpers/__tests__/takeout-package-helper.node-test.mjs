@@ -137,9 +137,12 @@ describe('takeout package paths and owners', () => {
     assert.match(PARTICIPATION_TAKEOUT_OWNERS_SQL, /s\.creator <> \$1/);
     for (const table of [
       'sesusers', 'teamusers', 'differential_selection', 'differential_chat', 'actor_selection', 'chat',
-      'external_service_jobs', 'external_service_results'
+      'responses', 'chat_messages', 'external_service_jobs', 'external_service_results'
     ]) {
       assert.match(PARTICIPATION_TAKEOUT_OWNERS_SQL, new RegExp(`FROM ${table} AS`), table);
     }
+    // The generic model reaches the session through the item instance and the room (#1370).
+    assert.match(PARTICIPATION_TAKEOUT_OWNERS_SQL, /SELECT item\.session_id\s+FROM responses AS response\s+JOIN item_instances AS item/);
+    assert.match(PARTICIPATION_TAKEOUT_OWNERS_SQL, /SELECT room\.session_id\s+FROM chat_messages AS message\s+JOIN chat_rooms AS room/);
   });
 });

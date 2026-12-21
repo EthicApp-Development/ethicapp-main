@@ -92,8 +92,9 @@ export const USER_REFERENCES = Object.freeze([
   reference('differential_selection', 'uid', noAction, true, responses, textReplaced),
   reference('differential_chat', 'uid', noAction, true, responses, textReplaced),
   // Responses and chat of the generic model (V56, #1365). Forgetting keeps
-  // the rows and replaces their text, as in the legacy tables above; the
-  // anonymization moves to these tables in #1370. Nothing cascades from
+  // the rows and replaces their text, as in the legacy tables above: the
+  // free-text fields of a response body and a message's content
+  // (helpers/activity-text-redaction.js, #1370). Nothing cascades from
   // users, so a row blocks the deletion.
   reference('responses', 'user_id', noAction, true, responses, textReplaced),
   reference('chat_messages', 'user_id', noAction, true, responses, textReplaced),
