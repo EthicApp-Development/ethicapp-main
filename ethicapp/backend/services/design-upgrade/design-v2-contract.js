@@ -18,11 +18,12 @@ export const V1_RANKING = "ranking";
 
 export const PHASE_MODES = Object.freeze(["individual", "team"]);
 
-// The grouping algorithms the v2 shape accepts. A team phase without grouping
-// is stored with null. The runtime also knows `preserve`
-// (helpers/groups-helper.js), which the v1 schema and this contract leave out:
-// the upgrade repairs it to null, with a warning.
-export const GROUPING_ALGORITHMS = Object.freeze(["random", null]);
+// The grouping algorithms the v2 shape accepts, the ones the runtime knows
+// (groupingAlgorithms in helpers/groups-helper.js): `random` forms new groups,
+// `preserve` keeps those of the closest earlier team phase. A phase without
+// grouping holds null. Whether a `preserve` phase has an earlier grouped phase
+// is a reference rule of design validation (#1325), not checked here.
+export const GROUPING_ALGORITHMS = Object.freeze(["random", "preserve", null]);
 
 // The team size a phase without a valid one gets. The v2 shape requires it in
 // every phase, individual phases included, where the v1 editor deletes it

@@ -18,7 +18,8 @@ export const UPGRADE_WARNING_CODES = Object.freeze({
     // A field held a value the v2 shape forbids (`detail.value`), replaced
     // with `detail.replacement`.
     FIELD_REPAIRED:                "field-repaired",
-    // The root title and `metainfo.title` differ; the root's was kept.
+    // The root title and `metainfo.title` differ; `metainfo.title`, the one
+    // the library shows, was kept and the root's dropped.
     TITLE_CONFLICT:                "title-conflict",
     // The design has no `type`, or an unknown one; each phase was converted
     // by the shape of its items.

@@ -267,7 +267,7 @@ describe("ranking designs", () => {
             {
                 code:   CODES.FIELD_DROPPED,
                 path:   "/phases/1/randomize_item_order",
-                detail: { value: true },
+                detail: { value: true, reason: "never applied at runtime" },
             },
         ]);
         const [phase] = result.document.phases.slice(1);
@@ -339,18 +339,18 @@ describe("repairs", () => {
     it("set grouping algorithms outside the enum, and other invalid settings, to defaults", () => {
         const result = upgrade("invalid-grouping-algorithm.json");
         const phases = result.document.phases;
-        assert.deepEqual(phases.map(phase => phase.grouping_algorithm), ["random", null, null, null]);
+        // "preserve" is carried over unchanged; whether an earlier phase has
+        // groups to keep is a rule of design validation (#1325).
+        assert.deepEqual(
+            phases.map(phase => phase.grouping_algorithm),
+            ["random", "preserve", null, null],
+        );
         assert.deepEqual(phases.map(phase => phase.mode), ["team", "team", "team", "individual"]);
         assert.deepEqual(
             [phases[2].chat, phases[2].anonymous, phases[2].stdntAmount],
             [false, false, 1],
         );
         assert.deepEqual(result.warnings, [
-            {
-                code:   CODES.FIELD_REPAIRED,
-                path:   "/phases/1/grouping_algorithm",
-                detail: { value: "preserve", replacement: null },
-            },
             {
                 code:   CODES.FIELD_REPAIRED,
                 path:   "/phases/2/chat",
@@ -369,7 +369,7 @@ describe("repairs", () => {
             {
                 code:   CODES.FIELD_REPAIRED,
                 path:   "/phases/2/grouping_algorithm",
-                detail: { value: "teams", replacement: null },
+                detail: { value: 2, replacement: null },
             },
             {
                 code:   CODES.FIELD_REPAIRED,
@@ -496,7 +496,8 @@ describe("repairs", () => {
         const result = upgrade("invalid-row-fields.json");
         const { document } = result;
         assert.deepEqual(Object.keys(document), ["schemaVersion", "title", "description", "phases"]);
-        assert.equal(document.title, "Root title");
+        // The library shows metainfo.title first.
+        assert.equal(document.title, "Metainfo title");
         assert.equal(document.description, "What this design is about.");
         assert.equal(document.phases.length, 2);
         assert.deepEqual(document.phases[0].externalServices, {
@@ -514,7 +515,7 @@ describe("repairs", () => {
         assert.deepEqual(document.phases[1].prevPhasesResponse, [key(1)]);
         assert.deepEqual(warningsBesidesTeamDefaults(result), [
             `${CODES.FIELD_DROPPED} /draft`,
-            `${CODES.TITLE_CONFLICT} /metainfo/title`,
+            `${CODES.TITLE_CONFLICT} /title`,
             `${CODES.PHASE_DROPPED} /phases/2`,
             `${CODES.FIELD_DROPPED} /phases/0/notes`,
             `${CODES.FIELD_DROPPED} /phases/0/instructionsContentType`,
@@ -554,6 +555,36 @@ describe("repairs", () => {
             `${CODES.FIELD_DEFAULTED} /title`,
             `${CODES.FIELD_DROPPED} /roles`,
         ]);
+    });
+});
+
+describe("titles", () => {
+    const titleOf = (rootTitle, metainfoTitle) => {
+        const input = fixture("seed-one-phase-ai.json");
+        if (rootTitle !== undefined) {
+            input.title = rootTitle;
+        }
+        input.metainfo.title = metainfoTitle;
+        const result = upgradeDesignV1ToV2(input, { newKey: counterKeys() });
+        return { title: result.document.title, warnings: result.warnings };
+    };
+
+    it("keeps metainfo.title, which the library shows, over the root title", () => {
+        assert.deepEqual(titleOf("Root", "Shown"), {
+            title:    "Shown",
+            warnings: [{
+                code:   CODES.TITLE_CONFLICT,
+                path:   "/title",
+                detail: { value: "Root", kept: "Shown" },
+            }],
+        });
+        assert.deepEqual(titleOf("Same", "Same"), { title: "Same", warnings: [] });
+    });
+
+    it("falls back to the root title when metainfo.title is empty or not a string", () => {
+        assert.deepEqual(titleOf("Root", ""), { title: "Root", warnings: [] });
+        assert.deepEqual(titleOf("Root", null), { title: "Root", warnings: [] });
+        assert.deepEqual(titleOf(undefined, ""), { title: "", warnings: [] });
     });
 });
 

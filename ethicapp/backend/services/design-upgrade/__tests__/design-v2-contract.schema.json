@@ -74,6 +74,7 @@
                 "grouping_algorithm": {
                     "enum": [
                         "random",
+                        "preserve",
                         null
                     ]
                 },

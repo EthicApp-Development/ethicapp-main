@@ -15,8 +15,13 @@
 // - `prevPhasesResponse` phase numbers become phase keys, and each phase's AI
 //   service configuration gets every item of the phase as context
 //   (convert-phase.js).
-// - `title` and `description` come from the root, else from `metainfo`;
-//   `metainfo` and every field that is not content are dropped.
+// - `title` comes from `metainfo.title` when it is a non-empty string, else
+//   from the root `title`: every library reader shows
+//   COALESCE(design #>> '{metainfo,title}', design ->> 'title')
+//   (controllers/designs.js, controllers/cases.js, helpers/case-usage.js), so
+//   the converted design keeps the title teachers see. `description` comes
+//   from the root, else from `metainfo`. `metainfo` and every field that is
+//   not content are dropped.
 // - Values the v2 shape forbids are repaired. Every repair, default and
 //   dropped content is recorded as a warning (upgrade-warnings.js). The
 //   result is not required to be complete (decision B): empty texts stay
@@ -64,9 +69,9 @@ function rootTitle(document, metainfo, log) {
         log.add(CODES.FIELD_DROPPED, ["title"], { value: document.title });
     }
     if (nonEmptyString(own) && nonEmptyString(fromMetainfo) && own !== fromMetainfo) {
-        log.add(CODES.TITLE_CONFLICT, ["metainfo", "title"], { value: fromMetainfo, kept: own });
+        log.add(CODES.TITLE_CONFLICT, ["title"], { value: own, kept: fromMetainfo });
     }
-    const title = nonEmptyString(own) ?? fromMetainfo ?? own;
+    const title = nonEmptyString(fromMetainfo) ?? own ?? fromMetainfo;
     if (title === null) {
         log.add(CODES.FIELD_DEFAULTED, ["title"], { value: "" });
         return "";

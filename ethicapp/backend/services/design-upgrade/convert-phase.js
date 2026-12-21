@@ -329,7 +329,11 @@ function rankingItems(phase, path, context, rootRoles) {
         log.add(CODES.FIELD_DROPPED, [...path, "questions"], { value: phase.questions });
     }
     if (phase.randomize_item_order === true) {
-        log.add(CODES.FIELD_DROPPED, [...path, "randomize_item_order"], { value: true });
+        // Only the editor writes it; no runtime code reads it.
+        log.add(CODES.FIELD_DROPPED, [...path, "randomize_item_order"], {
+            value:  true,
+            reason: "never applied at runtime",
+        });
     }
     if (Array.isArray(phase.roles) && phase.roles.length > 0) {
         return [rankableListItem(phase.roles, [...path, "roles"], context, prompt)];

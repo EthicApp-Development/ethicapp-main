@@ -58,7 +58,7 @@
             "mode": "team",
             "chat": "yes",
             "stdntAmount": 0,
-            "grouping_algorithm": "teams",
+            "grouping_algorithm": 2,
             "prevPhasesResponse": [],
             "instructions": "New teams.",
             "questions": [
