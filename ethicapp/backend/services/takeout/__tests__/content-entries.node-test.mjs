@@ -1,10 +1,10 @@
-// The case and design builders of a takeout package (#1300, epic #1296), with
-// a fake database and a temporary uploads root: a seeded case whose PDF is a
-// seed asset, a copy that shares its source's PDF, an archived case, cases
-// without rendered pages, files outside the uploads root, tags by code, a
-// design that does not validate and one whose case belongs to another
-// teacher. Every JSON document is validated against its schema, and every
-// result together forms a valid manifest.
+// The case builder of a takeout package (#1300, epic #1296), with a fake
+// database and a temporary uploads root: a seeded case whose PDF is a seed
+// asset, a copy that shares its source's PDF, an archived case, cases without
+// rendered pages, files outside the uploads root and tags by code. Every JSON
+// document is validated against its schema, and the case and design entries
+// together form a valid ethicapp-takeout/v2 manifest. The v2 design entries
+// have their own tests (content-designs.node-test.mjs, #1332).
 /* global structuredClone */
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -15,20 +15,15 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { Validator } from "@cfworker/json-schema";
 
 import { OWN_CASES_SQL } from "../content-cases.js";
-import {
-    OWN_DESIGNS_SQL,
-    ROW_DERIVED_DOCUMENT_FIELDS,
-    TEACHER_EMAIL_SQL,
-} from "../content-designs.js";
+import { OWN_DESIGNS_SQL } from "../content-designs.js";
 import {
     buildCaseEntries,
     buildDesignEntries,
-    packageDesignDocument,
     packageRepresentation,
 } from "../content-entries.js";
 import { leafErrors } from "../content-schemas.js";
-import { INSTALLATION_NAME_SQL } from "../../../helpers/design-institution.js";
 import { relativeUploadPath, resolveUploadFile } from "../content-files.js";
+import { completeDesignV2 } from "./takeout-design-fixtures.mjs";
 
 const SCHEMAS_URL = new URL("../../../../../canonical-schemas/", import.meta.url);
 
@@ -39,16 +34,17 @@ function validatorOf(relativePath) {
 
 const validators = {
     caseEnvelope:   validatorOf("takeout/takeout-case-envelope-v1.schema.json"),
-    designEnvelope: validatorOf("takeout/takeout-design-envelope-v1.schema.json"),
-    manifest:       validatorOf("takeout/takeout-manifest-v1.schema.json"),
+    designEnvelope: validatorOf("takeout/takeout-design-envelope-v2.schema.json"),
+    manifest:       validatorOf("takeout/takeout-manifest-v2.schema.json"),
     representation: validatorOf("case-document-representation-v1.schema.json"),
-    design:         validatorOf("ethicapp-v1.schema.json"),
+    design:         validatorOf("design/ethicapp-design-v2.schema.json"),
 };
 
 const DOCUMENT_VALIDATORS = {
     case_envelope:       validators.caseEnvelope,
     case_representation: validators.representation,
     design_envelope:     validators.designEnvelope,
+    design_document:     validators.design,
 };
 
 function assertValid(validator, document, label) {
@@ -79,9 +75,8 @@ const UUID = {
     sourceDesign: "f7d4b0e5-9c6a-4d1b-8e3f-5a4b6c7d8e9f",
 };
 
-// Emails the fixtures hold in columns the builders must not export.
+// An email the fixtures hold in columns the builders must not export.
 const COLLEAGUE_EMAIL = "colleague@example.org";
-const TEACHER_EMAIL = "teacher@example.org";
 
 const TAG_ROWS = [
     {
@@ -197,115 +192,21 @@ function storedManifest(caseId, caseUuid, pageCount) {
     };
 }
 
-function validDesign(overrides = {}) {
-    return {
-        type:     "semantic_differential",
-        valid:    true,
-        public:   false,
-        metainfo: {
-            title:         "Bridge dilemma",
-            author:        "Ana Rojas",
-            institution:   "Universidad",
-            creation_date: 1767225600000,
-            email:         TEACHER_EMAIL,
-        },
-        phases: [{
-            chat:               false,
-            mode:               "individual",
-            anonymous:          false,
-            stdntAmount:        1,
-            grouping_algorithm: null,
-            prevPhasesResponse: [],
-            questions:          [{
-                q_text:     "Should she report it?",
-                ans_format: {
-                    l_pole:                                "Yes",
-                    r_pole:                                "No",
-                    values:                                7,
-                    just_required:                         false,
-                    justification_minimum_length_required: false,
-                    min_just_length:                       0,
-                },
-            }],
-        }],
-        caseId:       11,
-        tags:         [12, 13],
-        languageCode: "es_CL",
-        ...overrides,
-    };
-}
-
-// A document as the editor saved it before the save routes dropped the
-// row-derived fields: the object GET /designs returned (normalizeDesignRow in
-// controllers/designs.js), with a case by another teacher whose author email
-// is a colleague's (#1296, decision "No author emails").
-function listedDesign(overrides = {}) {
-    return validDesign({
-        id:                      21,
-        public:                  true,
-        visibility:              "public",
-        locked:                  false,
-        archived:                false,
-        licenseCode:             "CC-BY-SA-4.0",
-        attributionText:         "\"Bridge dilemma\", by Ana Rojas",
-        originalDesignId:        3,
-        importedFromDesignId:    3,
-        sourceDesignTitle:       "Source design",
-        sourceDesignAuthor:      "Luis Soto",
-        sourceDesignLicenseCode: "CC-BY-SA-4.0",
-        isEditableCopy:          true,
-        associatedCase:          {
-            id:                    11,
-            title:                 "El caso del puente",
-            authorFirstname:       "Luis",
-            authorLastname:        "Soto",
-            authorEmail:           COLLEAGUE_EMAIL,
-            visibility:            "public",
-            licenseCode:           "CC-BY-NC-SA-4.0",
-            languageCode:          "es_CL",
-            archived:              false,
-            attributionText:       null,
-            originalCaseId:        null,
-            importedFromCaseId:    null,
-            sourceCaseTitle:       null,
-            sourceCaseAuthor:      null,
-            sourceCaseLicenseCode: null,
-            isEditableCopy:        true,
-            rightsStatus:          "own_work",
-            licenseNotes:          null,
-            permissionStatement:   null,
-            commercialSource:      null,
-        },
-        userOwned:      true,
-        createdAt:      "2026-04-01T12:00:00.000Z",
-        usesAiServices: false,
-        uuid:           UUID.designValid,
-        complete:       null,
-        ...overrides,
-    });
-}
-
-// Every string in `value` that looks like an email address, with its path.
-function emailLikeStrings(value, at = []) {
-    if (typeof value === "string") {
-        return /[^\s@]+@[^\s@]+\.[^\s@]+/u.test(value) ? [{ path: at.join("."), value }] : [];
-    }
-    if (value && typeof value === "object") {
-        return Object.entries(value).flatMap(([key, child]) => emailLikeStrings(child, [...at, key]));
-    }
-    return [];
-}
-
 function designRow(overrides = {}) {
     return {
         id:                         21,
         design_uuid:                UUID.designValid,
-        design:                     validDesign(),
+        design:                     completeDesignV2(),
         language_code:              "es_CL",
         license_code:               "CC-BY-SA-4.0",
         attribution_text:           null,
         archived:                   false,
         created_at:                 new Date("2026-04-01T12:00:00Z"),
+        author_name:                null,
+        creator_firstname:          "Ana",
+        creator_lastname:           "Rojas",
+        creator_name:               "Ana Rojas",
+        creator_anonymized:         false,
         original_design_uuid:       null,
         imported_from_design_uuid:  null,
         source_design_title:        null,
@@ -321,7 +222,7 @@ function designRow(overrides = {}) {
     };
 }
 
-function fakeDb({ cases = [], designs = [], teacherRows = [{ mail: TEACHER_EMAIL }] } = {}) {
+function fakeDb({ cases = [], designs = [] } = {}) {
     const calls = [];
     async function dbQuery(sql, params) {
         calls.push({ sql, params });
@@ -331,14 +232,6 @@ function fakeDb({ cases = [], designs = [], teacherRows = [{ mail: TEACHER_EMAIL
         if (sql === OWN_DESIGNS_SQL) {
             return structuredClone(designs);
         }
-        // An installation without a name, so that documents go out as stored;
-        // content-designs-institution.node-test.mjs covers the fill (#1341).
-        if (sql === INSTALLATION_NAME_SQL) {
-            return [{ name: "" }];
-        }
-        if (sql === TEACHER_EMAIL_SQL) {
-            return structuredClone(teacherRows);
-        }
         throw new Error("unexpected query");
     }
     return { dbQuery, calls };
@@ -346,18 +239,19 @@ function fakeDb({ cases = [], designs = [], teacherRows = [{ mail: TEACHER_EMAIL
 
 // The manifest #1302 would write from the builders' results, which the
 // manifest schema checks: entry kinds, paths and media types, unique entries,
-// and the validation results.
+// and the designs' results.
 function manifestOf(...results) {
     return {
-        schemaVersion:     "takeout-manifest/v1",
-        kind:              "ethicapp_takeout_manifest",
-        format:            "ethicapp-takeout/v1",
-        generatedAt:       new Date(NOW).toISOString(),
-        source:            { baseUrl: BASE_URL },
-        teacher:           { name: "Ana Rojas" },
-        entries:           results.flatMap(result => result.entries)
+        schemaVersion:  "takeout-manifest/v2",
+        kind:           "ethicapp_takeout_manifest",
+        format:         "ethicapp-takeout/v2",
+        generatedAt:    new Date(NOW).toISOString(),
+        source:         { baseUrl: BASE_URL },
+        teacher:        { name: "Ana Rojas" },
+        activityFormat: "ethicapp-activity-export/v1",
+        entries:        results.flatMap(result => result.entries)
             .map(({ path: entryPath, kind, mediaType }) => ({ path: entryPath, kind, mediaType })),
-        designValidations: results.flatMap(result => result.designValidations ?? []),
+        designs:        results.flatMap(result => result.designs ?? []),
     };
 }
 
@@ -406,7 +300,7 @@ function entryAt(result, entryPath) {
     return result.entries.find(entry => entry.path === entryPath);
 }
 
-describe("takeout case and design entries (#1300)", () => {
+describe("takeout case entries (#1300)", () => {
     let root;
 
     function writeFile(relativePath, content = "file") {
@@ -437,7 +331,12 @@ describe("takeout case and design entries (#1300)", () => {
     }
 
     function buildDesigns(designs, options = {}) {
-        return buildDesignEntries({ userId: TEACHER, dbQuery: fakeDb({ designs, ...options }).dbQuery });
+        return buildDesignEntries({
+            userId:  TEACHER,
+            dbQuery: fakeDb({ designs }).dbQuery,
+            logger:  silentLogger,
+            ...options,
+        });
     }
 
     beforeEach(() => {
@@ -508,7 +407,7 @@ describe("takeout case and design entries (#1300)", () => {
             assert.deepEqual(representation.metadata.export, {
                 exportedAt:     "2026-12-20T10:15:00.000Z",
                 sourceInstance: BASE_URL,
-                packageFormat:  "ethicapp-takeout/v1",
+                packageFormat:  "ethicapp-takeout/v2",
             });
             assert.deepEqual(representation.metadata.author, { firstname: "Luis", lastname: "Soto" });
             assert.equal(Object.hasOwn(representation.metadata.source, "storagePath"), false);
@@ -699,231 +598,6 @@ describe("takeout case and design entries (#1300)", () => {
         });
     });
 
-    describe("designs", () => {
-        it("queries the teacher's designs, archived ones included", async () => {
-            const { dbQuery, calls } = fakeDb();
-            assert.deepEqual(await buildDesignEntries({ userId: TEACHER, dbQuery }),
-                { entries: [], designValidations: [] });
-            assert.deepEqual(calls[0].params, [TEACHER]);
-            assert.deepEqual(calls.map(call => call.sql),
-                [OWN_DESIGNS_SQL, TEACHER_EMAIL_SQL, INSTALLATION_NAME_SQL],
-                "the teacher's address and the installation's name are read once per build");
-            assert.deepEqual(calls[1].params, [TEACHER]);
-            assert.match(OWN_DESIGNS_SQL, /WHERE d\.creator = \$1\s/);
-            assert.doesNotMatch(OWN_DESIGNS_SQL, /archived\s*=\s*false/);
-        });
-
-        it("exports a valid design with its own case as included", async () => {
-            const result = await buildDesigns([designRow({ archived: true })]);
-            assertBuilderOutput(root, result);
-
-            const directory = `designs/${UUID.designValid}`;
-            const envelope = entryAt(result, `${directory}/envelope.json`).document;
-            assert.deepEqual(envelope.case, {
-                caseUuid: UUID.seeded,
-                included: true,
-                envelope: `cases/${UUID.seeded}/envelope.json`,
-            });
-            assert.equal(envelope.title, "Bridge dilemma");
-            assert.equal(envelope.archived, true);
-            assert.deepEqual(envelope.tags, TAG_ROWS);
-            assert.equal(envelope.document, `${directory}/design.json`);
-            assert.deepEqual(result.designValidations, [{
-                designUuid: UUID.designValid,
-                document:   `${directory}/design.json`,
-                schema:     "ethicapp-v1.schema.json",
-                valid:      true,
-                errors:     [],
-            }]);
-
-            const document = entryAt(result, `${directory}/design.json`).document;
-            const { caseId, tags, languageCode, ...rest } = validDesign();
-            assert.ok(caseId && tags && languageCode);
-            assert.deepEqual(document, rest);
-            assertValid(validators.design, document, "the design document");
-        });
-
-        it("exports a design that does not validate as stored, with its leaf errors", async () => {
-            const stored = validDesign();
-            stored.metainfo.institution = "";
-            delete stored.metainfo.creation_date;
-            // A field neither the schema nor the row defines.
-            stored.legacyNote = "kept";
-            const result = await buildDesigns([designRow({
-                design_uuid: UUID.designBroken,
-                design:      stored,
-            })]);
-            assertBuilderOutput(root, result);
-
-            const [validation] = result.designValidations;
-            assert.equal(validation.valid, false);
-            assert.ok(validation.errors.length > 0);
-            assert.ok(validation.errors.every(error => error.error !== "A subschema had errors."));
-            assert.ok(validation.errors.some(error =>
-                error.instanceLocation === "#/metainfo/institution"));
-            assert.ok(validation.errors.some(error =>
-                error.error.includes("\"creation_date\"")));
-
-            const document = entryAt(result, `designs/${UUID.designBroken}/design.json`).document;
-            assert.equal(document.metainfo.institution, "");
-            assert.equal(document.legacyNote, "kept", "nothing else is corrected");
-            assert.equal(Object.hasOwn(document, "caseId"), false);
-        });
-
-        it("references another teacher's case without its files", async () => {
-            const result = await buildDesigns([designRow({
-                design_uuid:           UUID.designOther,
-                case_uuid:             UUID.otherCase,
-                case_is_own:           false,
-                case_title:            "Another teacher's case",
-                case_attribution_text: "By Luis Soto",
-                case_license_code:     "USED_WITH_PERMISSION",
-            })]);
-            assertBuilderOutput(root, result);
-
-            const envelope = entryAt(result, `designs/${UUID.designOther}/envelope.json`).document;
-            assert.deepEqual(envelope.case, {
-                caseUuid:    UUID.otherCase,
-                included:    false,
-                title:       "Another teacher's case",
-                attribution: "By Luis Soto",
-                licenseCode: "USED_WITH_PERMISSION",
-            });
-            assert.ok(result.entries.every(entry => !entry.path.includes(UUID.otherCase)));
-        });
-
-        it("exports a design without a case, and its lineage as UUIDs", async () => {
-            const result = await buildDesigns([designRow({
-                design_uuid:                UUID.designBare,
-                case_uuid:                  null,
-                case_is_own:                null,
-                original_design_uuid:       UUID.sourceDesign.toUpperCase(),
-                imported_from_design_uuid:  UUID.sourceDesign,
-                source_design_title:        "Source design",
-                source_design_author:       "Luis Soto",
-                source_design_license_code: "CC-BY-SA-4.0",
-                created_at:                 null,
-            })]);
-            assertBuilderOutput(root, result);
-            const envelope = result.entries[0].document;
-            assert.equal(envelope.case, null);
-            assert.equal(envelope.createdAt, null);
-            assert.deepEqual(envelope.lineage, {
-                originalDesignUuid:     UUID.sourceDesign,
-                importedFromDesignUuid: UUID.sourceDesign,
-                sourceTitle:            "Source design",
-                sourceAuthor:           "Luis Soto",
-                sourceLicenseCode:      "CC-BY-SA-4.0",
-            });
-        });
-
-        it("exports a design whose stored document is empty", async () => {
-            const result = await buildDesigns([designRow({ design: null })]);
-            assertBuilderOutput(root, result);
-            assert.equal(result.entries[1].document, null);
-            assert.equal(result.entries[0].document.title, null);
-            assert.equal(result.designValidations[0].valid, false);
-        });
-
-        it("drops the row-derived fields a document saved from the editor holds", async () => {
-            const stored = listedDesign();
-            const result = await buildDesigns([designRow({ design: stored })]);
-            assertBuilderOutput(root, result);
-
-            const document = entryAt(result, `designs/${UUID.designValid}/design.json`).document;
-            assert.deepEqual(document, packageDesignDocument(validDesign({
-                public:    true,
-                locked:    false,
-                userOwned: true,
-            }), { teacherEmail: TEACHER_EMAIL }));
-            for (const field of ROW_DERIVED_DOCUMENT_FIELDS) {
-                assert.equal(Object.hasOwn(document, field), false, field);
-            }
-            assert.equal(result.designValidations[0].valid, true, "the validation result does not change");
-            assert.equal(validators.design.validate(stored).valid, true, "the stored document validates too");
-        });
-
-        it("exports no email-like string in a design document but `metainfo.email`", async () => {
-            const result = await buildDesigns([
-                designRow({ design: listedDesign() }),
-                designRow({ design_uuid: UUID.designBare, design: listedDesign({ id: 22 }) }),
-            ]);
-            const documents = result.entries
-                .filter(entry => entry.kind === "design_document")
-                .map(entry => entry.document);
-            assert.equal(documents.length, 2);
-            for (const document of documents) {
-                const emails = emailLikeStrings(document);
-                assert.deepEqual(emails, [{ path: "metainfo.email", value: TEACHER_EMAIL }]);
-            }
-        });
-
-        it("keeps only the teacher's own email, in the stored document", async () => {
-            const result = await buildDesigns([designRow()]);
-            const envelopes = result.entries.filter(entry => entry.kind === "design_envelope");
-            assert.doesNotMatch(JSON.stringify(envelopes), /@/u);
-            assert.doesNotMatch(OWN_DESIGNS_SQL, /mail/i);
-            const document = result.entries.find(entry => entry.kind === "design_document").document;
-            assert.equal(document.metainfo.email, TEACHER_EMAIL, "the document is kept as stored");
-        });
-
-        // #1342: a copy imported from a colleague's design, made before the
-        // copy stopped carrying the source's `metainfo.email`, holds the
-        // colleague's address. Another teacher exports it.
-        it("drops a colleague's email from an imported copy, with the same validation", async () => {
-            const imported = validDesign({
-                metainfo: { ...validDesign().metainfo, author: "Luis Soto", email: COLLEAGUE_EMAIL },
-            });
-            const row = designRow({
-                design:                     imported,
-                original_design_uuid:       UUID.sourceDesign,
-                imported_from_design_uuid:  UUID.sourceDesign,
-                source_design_title:        "Bridge dilemma",
-                source_design_author:       "Luis Soto",
-                source_design_license_code: "CC-BY-SA-4.0",
-            });
-            const result = await buildDesigns([row]);
-            assertBuilderOutput(root, result);
-
-            const document = entryAt(result, `designs/${UUID.designValid}/design.json`).document;
-            assert.equal(Object.hasOwn(document.metainfo, "email"), false);
-            assert.equal(document.metainfo.author, "Luis Soto", "the author's name stays");
-            assert.deepEqual(emailLikeStrings(result.entries.map(entry => entry.document)), []);
-            assert.equal(row.design.metainfo.email, COLLEAGUE_EMAIL, "the stored document is unchanged");
-
-            const withoutEmail = structuredClone(imported);
-            delete withoutEmail.metainfo.email;
-            const [validation] = result.designValidations;
-            const [validationWithout] = (await buildDesigns([designRow({ design: withoutEmail })]))
-                .designValidations;
-            assert.deepEqual(validation, validationWithout);
-            assert.equal(validation.valid, true);
-            assert.equal(validators.design.validate(withoutEmail).valid,
-                validators.design.validate(imported).valid);
-        });
-
-        it("keeps the teacher's own email whatever its case and surrounding spaces", async () => {
-            const stored = validDesign({
-                metainfo: { ...validDesign().metainfo, email: "  Teacher@Example.ORG " },
-            });
-            const result = await buildDesigns([designRow({ design: stored })],
-                { teacherRows: [{ mail: " TEACHER@example.org" }] });
-            const document = entryAt(result, `designs/${UUID.designValid}/design.json`).document;
-            assert.equal(document.metainfo.email, "  Teacher@Example.ORG ", "kept as stored");
-        });
-
-        it("drops every email when the teacher's address is unknown", async () => {
-            const unknown = [[], [{ mail: null }], [{ mail: "" }], [{ mail: "   " }]];
-            for (const teacherRows of unknown) {
-                const result = await buildDesigns([designRow()], { teacherRows });
-                const document = entryAt(result, `designs/${UUID.designValid}/design.json`).document;
-                assert.equal(Object.hasOwn(document.metainfo, "email"), false,
-                    JSON.stringify(teacherRows));
-                assert.equal(result.designValidations[0].valid, true);
-            }
-        });
-    });
-
     it("cases and designs together form one valid manifest", async () => {
         writeFile("seed-assets/el-caso-del-puente.pdf");
         writeRender(11, UUID.seeded, 2);
@@ -940,7 +614,8 @@ describe("takeout case and design entries (#1300)", () => {
         ]);
         const manifest = assertBuilderOutput(root, cases, designs);
         assert.equal(manifest.entries.length, 9);
-        assert.equal(manifest.designValidations.length, 2);
+        assert.equal(manifest.designs.length, 2);
+        assert.ok(manifest.designs.every(design => design.exported && design.complete));
     });
 });
 
@@ -979,35 +654,8 @@ describe("takeout content helpers (#1300)", () => {
         assertValid(validators.representation, copy, "the package copy");
     });
 
-    it("drops only the row-derived fields of a design document", () => {
-        const stored = listedDesign();
-        const document = packageDesignDocument(stored, { teacherEmail: TEACHER_EMAIL });
-        assert.equal(document.public, true);
-        assert.equal(document.locked, false);
-        assert.equal(document.userOwned, true);
-        assert.equal(document.metainfo.email, TEACHER_EMAIL);
-        assert.deepEqual(Object.keys(stored).filter(key => !Object.hasOwn(document, key)).sort(),
-            [...ROW_DERIVED_DOCUMENT_FIELDS].sort());
-        assert.equal(stored.associatedCase.authorEmail, COLLEAGUE_EMAIL, "the stored document is unchanged");
-        assert.equal(packageDesignDocument(undefined), null);
-    });
-
-    it("keeps `metainfo.email` only when it is the exporting teacher's (#1342)", () => {
-        const stored = validDesign();
-        assert.equal(packageDesignDocument(stored, { teacherEmail: TEACHER_EMAIL }).metainfo.email,
-            TEACHER_EMAIL);
-        assert.equal(Object.hasOwn(packageDesignDocument(stored,
-            { teacherEmail: COLLEAGUE_EMAIL }).metainfo, "email"), false);
-        assert.equal(Object.hasOwn(packageDesignDocument(stored).metainfo, "email"), false,
-            "without the teacher's address, none is kept");
-        const notAString = validDesign({ metainfo: { ...validDesign().metainfo, email: 42 } });
-        assert.equal(Object.hasOwn(packageDesignDocument(notAString,
-            { teacherEmail: TEACHER_EMAIL }).metainfo, "email"), false);
-        assert.equal(stored.metainfo.email, TEACHER_EMAIL, "the stored document is unchanged");
-    });
-
     it("keeps leaf errors and drops the wrappers", () => {
-        const result = validators.design.validate({ type: "ranking" });
+        const result = validators.representation.validate({ kind: "ethical_case_document" });
         const errors = leafErrors(result.errors);
         assert.ok(errors.length > 0);
         assert.ok(errors.every(error => !/subschema had errors|does not match schema/u

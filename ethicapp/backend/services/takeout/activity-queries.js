@@ -32,6 +32,11 @@ import { externalAgentAuthorNameSql } from "../../helpers/external-agent-author.
 // controllers/activities/reports.js), in id order: the order of the package.
 // A session created but never launched has no activity row, no design and
 // no phase, and is left out, as the activities list leaves it out.
+// The design's title is the root `title` of an ethicapp-design/v2 document,
+// as the library reads it (#1332). A v2 document has no design-level `type`,
+// so `design_type` is null for it and the session's own type decides
+// (designTypeOf in activity-document.js); a v1 document left by the cutover
+// still names its type.
 export const ACTIVITY_SESSIONS_SQL = `
     SELECT
         s.id,
@@ -49,7 +54,7 @@ export const ACTIVITY_SESSIONS_SQL = `
         teacher.name AS teacher_name,
         d.design_uuid,
         d.design ->> 'type' AS design_type,
-        d.design -> 'metainfo' ->> 'title' AS "designTitle",
+        d.design ->> 'title' AS "designTitle",
         af.ended_phase_id AS pending_ended_phase_id,
         af.requested_at AS pending_requested_at
     FROM sessions AS s

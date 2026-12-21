@@ -1,10 +1,14 @@
-// Integration tests for the takeout package (#1302, epic #1296), against a
-// real PostgreSQL database with migrations V1-V52 applied and a temporary
-// uploads root. A teacher with an uploaded and rendered case, a seeded case,
-// a copy that shares its source's PDF, a rendered case whose PDF is gone, a
-// valid and an invalid design, and finished semantic differential and
-// ranking activities gets a package built by the processor; it is unzipped,
-// and every JSON entry and every path a document names is checked. The
+// Integration tests for the takeout package (#1302, epic #1296;
+// ethicapp-takeout/v2, #1332), against a real PostgreSQL database with every
+// migration applied and a temporary uploads root. A teacher with an uploaded
+// and rendered case, a seeded case, a copy that shares its source's PDF, a
+// rendered case whose PDF is gone, v2 designs (a complete semantic
+// differential, a converted ranking design and the canonical seed designs), a v1 design the cutover left,
+// a stored design without the v2 shape, and finished semantic differential
+// and ranking activities gets a package built by the processor; it is
+// unzipped, and every JSON entry (each design document against the design v2
+// schema and the item type registry) and every path a document names is
+// checked. The
 // download is then asked for by its owner, another teacher, a student and
 // without a session; expiry deletes the file. A request that forgetting an
 // account deletes or expires while its package is built leaves no file, and
@@ -21,6 +25,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { after, before, describe, it } from "node:test";
+import { URL } from "node:url";
 import express from "express";
 import pg from "pg";
 
@@ -29,6 +34,11 @@ import { createOrphanSweep } from "../takeout-orphan-sweep.js";
 import { createTakeoutPackageBuilder } from "../takeout-package-builder.js";
 import { createTakeoutProcessor } from "../takeout-processor.js";
 import { TakeoutRequestsStore } from "../takeout-requests.store.js";
+import {
+    completeDesignV2,
+    malformedDesignV2,
+    rankingDesignV2,
+} from "./takeout-design-fixtures.mjs";
 import { readTakeoutPackage } from "./takeout-package-reader.mjs";
 
 const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
@@ -37,6 +47,12 @@ const SKIP_REASON = DATABASE_URL
     : "ETHICAPP_INTEGRATION_DATABASE_URL is not set; integration tests skipped.";
 
 const BASE_URL = "http://localhost:8080";
+
+// The canonical seed designs, ethicapp-design/v2 documents since #1328.
+const CANONICAL_SEEDS = JSON.parse(fs.readFileSync(
+    new URL("../../../../../database/seeds/canonical-activities/manifest.json", import.meta.url),
+    "utf8"
+));
 const silentLogger = { info() {}, warn() {}, error() {} };
 
 let pool = null;
@@ -121,35 +137,6 @@ async function render(root, caseRow, pageCount) {
         [caseRow.id, `/uploads/cases/${caseRow.id}/case.pdf`, pageCount,
             `/uploads/cases/${caseRow.id}/representation.json`]
     );
-}
-
-function designDocument(title, { institution = "Universidad" } = {}) {
-    return {
-        type:     "semantic_differential",
-        valid:    true,
-        public:   false,
-        metainfo: { title, author: "Ana Rojas", institution, creation_date: 1767225600000 },
-        phases:   [{
-            chat:               false,
-            mode:               "individual",
-            anonymous:          false,
-            stdntAmount:        1,
-            grouping_algorithm: null,
-            prevPhasesResponse: [],
-            questions:          [{
-                q_text:     "Should she report it?",
-                ans_format: {
-                    l_pole:                                "Yes",
-                    r_pole:                                "No",
-                    values:                                7,
-                    just_required:                         false,
-                    justification_minimum_length_required: false,
-                    min_just_length:                       0,
-                },
-            }],
-        }],
-        caseId: 999,
-    };
 }
 
 async function createDesign(teacherId, document, caseId) {
@@ -261,9 +248,13 @@ describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
         const lostPdf = await createCase(teacher.id, { title: "Lost PDF", pdfPath: "/uploads/cases/0/gone.pdf" });
         await render(root, lostPdf, 1);
 
-        const validDesign = await createDesign(teacher.id, designDocument("Valid"), uploaded.id);
-        const invalidDesign = await createDesign(teacher.id,
-            designDocument("Invalid", { institution: "" }), seeded.id);
+        const validDesign = await createDesign(teacher.id, completeDesignV2({ title: "Valid" }), uploaded.id);
+        // Stored without phases: not the v2 shape, so left out of the package.
+        const leftOutDesign = await createDesign(teacher.id, malformedDesignV2(), seeded.id);
+        // A v1 design the cutover left: converted in memory for the package.
+        const leftoverDesign = await createDesign(teacher.id,
+            { type: "ranking", metainfo: { title: "Old stakeholders", author: "Ana Rojas" }, phases: [] },
+            copy.id);
 
         await finishedActivity(teacher.id, validDesign.id, {
             type:         "T",
@@ -288,8 +279,9 @@ describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
                 );
             },
         });
-        const rankingDesign = await createDesign(teacher.id,
-            { type: "ranking", metainfo: { title: "Stakeholders" }, phases: [] }, copy.id);
+        // A ranking design as the cutover converted it; its activity's type
+        // comes from the session, as v2 documents have no design type.
+        const rankingDesign = await createDesign(teacher.id, rankingDesignV2(), copy.id);
         await finishedActivity(teacher.id, rankingDesign.id, {
             type:         "R",
             name:         "Ranking",
@@ -313,12 +305,18 @@ describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
             },
         });
 
+        // The canonical seed designs, as the teacher's own, without a case.
+        const seedDesigns = [];
+        for (const activity of CANONICAL_SEEDS.activities) {
+            seedDesigns.push(await createDesign(teacher.id, activity.design, null));
+        }
+
         const { request } = await store.createOrGetInProgress(teacher.id);
         assert.deepEqual(await processor.processDue({ userId: teacher.id }), { done: 1, retrying: 0, failed: 0 });
 
         fixture = {
             teacher, otherTeacher, student, uploaded, seeded, copy, lostPdf, validDesign,
-            invalidDesign, rankingDesign, request, seedName,
+            leftOutDesign, leftoverDesign, rankingDesign, seedDesigns, request, seedName,
         };
     });
 
@@ -372,15 +370,44 @@ describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
             [`cases/${lostPdf.case_uuid}/envelope.json`]
         );
 
-        const validity = Object.fromEntries(manifest.designValidations.map(item => [item.designUuid, item.valid]));
-        assert.equal(validity[fixture.validDesign.design_uuid], true);
-        assert.equal(validity[fixture.invalidDesign.design_uuid], false);
-        assert.equal(validity[fixture.rankingDesign.design_uuid], false);
-        assert.equal(json(`designs/${fixture.invalidDesign.design_uuid}/design.json`).metainfo.institution, "");
+        assert.equal(manifest.format, "ethicapp-takeout/v2");
+        assert.equal(manifest.activityFormat, "ethicapp-activity-export/v1");
+        const designs = Object.fromEntries(manifest.designs.map(design => [design.designUuid, design]));
+        assert.equal(manifest.designs.length, 4 + CANONICAL_SEEDS.activities.length);
+        for (const [index, seed] of fixture.seedDesigns.entries()) {
+            const result = designs[seed.design_uuid];
+            const stored = CANONICAL_SEEDS.activities[index].design;
+            assert.deepEqual([result.exported, result.storedFormat, result.complete],
+                [true, "ethicapp-design/v2", true], stored.title);
+            assert.deepEqual(json(result.document), stored, "a canonical seed design goes out as stored");
+            assert.equal(json(`designs/${seed.design_uuid}/envelope.json`).case, null);
+        }
+
+        const valid = designs[fixture.validDesign.design_uuid];
+        assert.deepEqual([valid.exported, valid.storedFormat, valid.complete], [true, "ethicapp-design/v2", true]);
+        assert.deepEqual(json(valid.document), completeDesignV2({ title: "Valid" }), "exported as stored");
+        assert.equal(json(`designs/${fixture.validDesign.design_uuid}/envelope.json`).author, "Ana Rojas");
+
+        const ranking = designs[fixture.rankingDesign.design_uuid];
+        assert.deepEqual([ranking.exported, ranking.complete], [true, false]);
+        assert.ok(ranking.completenessErrors.some(error => error.code === "item-type-unavailable"));
+
+        const leftover = designs[fixture.leftoverDesign.design_uuid];
+        assert.deepEqual([leftover.exported, leftover.storedFormat], [true, "ethicapp-v1"]);
+        assert.equal(json(leftover.document).title, "Old stakeholders");
+        assert.equal(Object.hasOwn(json(leftover.document), "metainfo"), false);
+        assert.deepEqual(leftover.completenessErrors, [{ code: "no-phases", path: "/phases" }]);
+
+        const leftOut = designs[fixture.leftOutDesign.design_uuid];
+        assert.deepEqual([leftOut.exported, leftOut.storedFormat], [false, "ethicapp-design/v2"]);
+        assert.ok(leftOut.errors.length > 0);
+        assert.equal(Object.keys(files).some(name => name.includes(fixture.leftOutDesign.design_uuid)), false);
 
         const activities = manifest.entries.filter(entry => entry.kind === "activity_document");
         assert.deepEqual(activities.map(entry => json(entry.path).design.designType).sort(),
             ["ranking", "semantic_differential"]);
+        assert.deepEqual(activities.map(entry => json(entry.path).design.title).sort(),
+            ["Stakeholders", "Valid"], "the designs' root titles");
         for (const entry of activities) {
             const document = json(entry.path);
             assert.equal(document.responses.length, 1, entry.path);

@@ -12,7 +12,6 @@ import { after, beforeEach, describe, it } from "node:test";
 import { URL } from "node:url";
 
 import designsRouter from "../designs.js";
-import { INSTALLATION_NAME_SQL } from "../../helpers/design-institution.js";
 import { completeDesignV2 } from "./design-v2-documents.mjs";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 
@@ -374,7 +373,7 @@ describe("POST /designs stores the sent document as it is (#1326)", () => {
 
         const stored = parsedDocument(writeOf(INSERT_DESIGN).params[1]);
         assert.equal(Object.hasOwn(stored, "metainfo"), false);
-        assert.equal(db.queries.some(query => query.sql === INSTALLATION_NAME_SQL), false);
+        assert.equal(db.queries.some(query => /\bFROM\s+institution\b/u.test(query.sql)), false);
     });
 });
 
