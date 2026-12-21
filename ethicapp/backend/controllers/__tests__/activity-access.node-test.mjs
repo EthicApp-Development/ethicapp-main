@@ -21,6 +21,7 @@ import {
     SESSION_ACCESS_SQL,
     SESSION_OWNERSHIP_SQL,
 } from "../../helpers/activity-owner-helper.js";
+import { PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL } from "../../helpers/activity-design.js";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 import { rankingDesignV2 } from "./design-v2-documents.mjs";
 
@@ -172,7 +173,7 @@ function rowsFor(sql, params = []) {
         return (sessions.get(first)?.participants ?? [])
             .map(uid => ({ id: uid, name: names.get(uid) ?? null, role: "A", device: null }));
     }
-    if (/d\.design->>'type' AS design_type/u.test(sql)) {
+    if (/->>'type' AS design_type/u.test(sql)) {
         return [{ design_type: "semantic_differential" }];
     }
     if (/FROM differential_selection AS s/u.test(sql)) {
@@ -194,8 +195,10 @@ function rowsFor(sql, params = []) {
         return [...phases].filter(([, phase]) => phase.sesid === first)
             .map(([id]) => ({ id, number: 1, type: "individual" }));
     }
-    if (/SELECT d\.design\s+FROM designs d/u.test(sql)) {
-        return [{ design: SD_DESIGN }];
+    // The design the phase's activity runs (#1368).
+    if (sql === PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL) {
+        const phase = phases.get(first);
+        return phase ? [{ session_id: phase.sesid, phase_number: 1, design: SD_DESIGN }] : [];
     }
     if (/COUNT\(\*\) AS student_count/u.test(sql)) {
         return [{ student_count: "2" }];
@@ -217,9 +220,6 @@ function rowsFor(sql, params = []) {
     if (/FROM teamusers AS tu\s+INNER JOIN users AS u/u.test(sql)) {
         return (groups.get(first)?.members ?? [])
             .map(uid => ({ user_id: uid, name: names.get(uid) }));
-    }
-    if (/SELECT design\s+FROM activity\s+WHERE session = \$1/u.test(sql)) {
-        return [{ design: DESIGN_ID }];
     }
     if (/AS public\s+FROM designs/u.test(sql)) {
         return [{ id: first, design: SD_DESIGN }];
@@ -422,7 +422,9 @@ describe("POST /activities", () => {
         assert.equal(status, 200);
         assert.equal(body.status, "ok");
         const insert = writes().find(({ sql }) => /INSERT INTO activity/u.test(sql));
-        assert.deepEqual(insert.params.map(Number), [DESIGN_ID, SESSION_ID]);
+        assert.deepEqual(insert.params.slice(0, 2).map(Number), [DESIGN_ID, SESSION_ID]);
+        // A v1 document has no design schema version, so no snapshot (#1368).
+        assert.deepEqual(insert.params.slice(2), [null, null]);
     });
 
     // The AI services switch (#970): only `aiServices: false` turns them off.

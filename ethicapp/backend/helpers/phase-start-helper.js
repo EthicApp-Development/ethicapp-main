@@ -49,6 +49,7 @@ import { phaseItemWriters } from "./phase-items-helper.js";
 import { groupingAlgorithms, insertGroups } from "./groups-helper.js";
 import { isValidPhaseDuration } from "./phase-duration.js";
 import { phaseExternalServices } from "./phase-external-services.js";
+import { activityDesignDocumentSql } from "./activity-design.js";
 import externalServicesRegistry from "../services/external-services.service.js";
 import { checkCaseInputsWithRegistry } from "../services/case-input-validation.service.js";
 
@@ -88,10 +89,11 @@ export const PHASE_NUMBER_SQL = `
     WHERE id = $1
 `;
 
-// $1 session id. The design of the activity launched in the session, and its
-// case.
+// $1 session id. The design of the activity launched in the session (its
+// snapshot, #1368, read through helpers/activity-design.js's rule), and the
+// design's case, a column of its row.
 export const ACTIVITY_DESIGN_SQL = `
-    SELECT d.design, d.case_id
+    SELECT ${activityDesignDocumentSql("a", "d")} AS design, d.case_id
     FROM activity AS a
     INNER JOIN designs AS d
         ON a.design = d.id

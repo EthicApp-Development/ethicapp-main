@@ -18,8 +18,8 @@ import { getPhaseExternalServices } from "./designs-helper.js";
  *    the current version), and a connection exists for production adapters;
  * 3. the session was launched, the phase is its current phase and the
  *    activity is in progress;
- * 4. the phase's design (the locked design, as for phase hooks) enables the
- *    adapter;
+ * 4. the phase's design (the activity's snapshot, as for phase hooks)
+ *    enables the adapter;
  * 5. the group belongs to that phase, and the user takes part in the session.
  *
  * A destination that fails a check is refused with `409`; a lookup that fails

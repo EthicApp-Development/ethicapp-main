@@ -18,6 +18,10 @@ import { PHASE_ACCESS_SQL, SESSION_ACCESS_SQL } from "../../helpers/activity-own
 import { GROUP_CHAT_ACCESS_SQL } from "../../helpers/group-chat-access.js";
 import { GROUP_MASKS_SQL } from "../../helpers/peer-names.js";
 import { STUDENT_ACTIVITY_DESCRIPTOR_SQL } from "../../helpers/student-activity-descriptor.js";
+import {
+    PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL,
+    SESSION_ACTIVITY_DESIGN_DOCUMENT_SQL,
+} from "../../helpers/activity-design.js";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 
 const OWNER = Object.freeze({ uid: 5, role: "P" });
@@ -198,8 +202,12 @@ function rowsFor(sql, params = []) {
             currentphaseid:     ANONYMOUS_PHASE_ID,
         }];
     }
-    if (/SELECT d\.design\s+FROM activity a/u.test(sql)) {
+    // The design the activity runs (helpers/activity-design.js, #1368).
+    if (sql === SESSION_ACTIVITY_DESIGN_DOCUMENT_SQL) {
         return [{ design: SD_DESIGN }];
+    }
+    if (sql === PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL) {
+        return [{ session_id: SESSION_ID, phase_number: PHASES.get(first)?.number ?? 1, design: SD_DESIGN }];
     }
     if (/FROM\s+stages st\s+WHERE\s+st\.sesid = \$1/u.test(sql)) {
         return [...PHASES].map(([id, phase]) => ({
@@ -212,15 +220,9 @@ function rowsFor(sql, params = []) {
     if (/SELECT sesid\s+FROM stages/u.test(sql)) {
         return [{ sesid: SESSION_ID }];
     }
-    if (/SELECT design\s+FROM activity\s+WHERE session = \$1/u.test(sql)) {
-        return [{ design: DESIGN_ID }];
-    }
     if (/SELECT design\s+FROM designs\s+WHERE id = \$1/u.test(sql)
         || /AS public\s+FROM designs/u.test(sql)) {
         return [{ id: DESIGN_ID, design: SD_DESIGN }];
-    }
-    if (/st\.sesid AS session_id,\s+d\.design AS design_json/u.test(sql)) {
-        return [{ session_id: SESSION_ID, design_json: SD_DESIGN }];
     }
     return [];
 }

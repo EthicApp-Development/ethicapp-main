@@ -5,15 +5,17 @@
 const CACHE_TTL_SECONDS = 3600;
 
 import { sessionAiServicesEnabled } from "./session-ai-services.js";
+import { activityDesignDocumentSql } from "./activity-design.js";
 
 // A finished activity has no current phase (current_stage is NULL), so the
 // current phase is a left join: its descriptor is still returned, with
-// currentphaseid and currentphasenumber NULL.
+// currentphaseid and currentphasenumber NULL. The design is the one the
+// activity runs (its snapshot, #1368).
 export const STUDENT_ACTIVITY_DESCRIPTOR_SQL = `
     SELECT
         s.descr AS description,
         s.ai_services_enabled,
-        d.design AS design,
+        ${activityDesignDocumentSql("a", "d")} AS design,
         st.number AS currentphasenumber,
         st.id AS currentphaseid
     FROM

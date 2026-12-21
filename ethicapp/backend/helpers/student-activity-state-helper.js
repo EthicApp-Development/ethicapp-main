@@ -8,6 +8,7 @@ import {
     resolveTextContentType,
 } from "../../common/modules/text-content-types.js";
 import * as DesignsHelper from "../helpers/designs-helper.js";
+import { getActivityDesign, getActivityDesignByPhaseId } from "./activity-design.js";
 import * as ActivitiesHelper from "../helpers/activities-helper.js";
 import externalServicesRegistry from "../services/external-services.service.js";
 import {
@@ -187,21 +188,9 @@ export async function getStudentActivityPhases(sessionId) {
     }
 
     try {
-        const designQuery = `
-            SELECT d.design
-            FROM activity a
-            INNER JOIN designs d ON d.id = a.design
-            WHERE a.session = $1
-            LIMIT 1;
-        `;
-
-        const designResult = await rpg2.singleSQL({
-            dbcon:     config.dbconnString,
-            sql:       designQuery,
-            sqlParams: [rpg2.param("plain", Number(sessionId))],
-        });
-
-        const designPhases = Array.isArray(designResult?.design?.phases) ? designResult.design.phases : [];
+        // The design the activity runs: its snapshot (#1368).
+        const design = await getActivityDesign(sessionId);
+        const designPhases = Array.isArray(design?.phases) ? design.phases : [];
 
         // Query to get the phases
         const phasesQuery = `
@@ -478,30 +467,16 @@ export async function getStudentActivityTasks(designType, sessionId, phases) {
  */
 export async function getStudentActivityTasksForPhase(phaseId) {
     try {
-        // Step 1: Fetch the session ID, stage number, and design type
-        const phaseResult = await rpg2.execSQL({
-            dbcon: config.dbconnString,
-            sql:   `
-                SELECT
-                    st.sesid AS session_id,
-                    st.number AS phase_number,
-                    d.design AS design_json
-                FROM stages st
-                JOIN activity a ON a.session = st.sesid
-                JOIN designs d ON d.id = a.design
-                WHERE st.id = $1
-            `,
-            sqlParams: [rpg2.param("plain", phaseId)],
-        });
+        // Step 1: Fetch the session ID, stage number, and the design the
+        // activity runs (its snapshot, #1368). The type is the v1 document's,
+        // which a v2 document does not have; #1372 rewrites this reader.
+        const located = await getActivityDesignByPhaseId(phaseId);
 
-        if (!phaseResult) {
+        if (!located?.design) {
             throw new Error(`No phase found for ID: ${phaseId}`);
         }
 
-        const { session_id: sessionId, phase_number: phaseNumber, design_json: designJson } = phaseResult;
-
-        // Parse the design JSON
-        const design = typeof designJson === "string" ? JSON.parse(designJson) : designJson;
+        const { sessionId, number: phaseNumber, design } = located;
         const { type: designType, phases } = design;
 
         if (!designType || !phases || !Array.isArray(phases)) {
@@ -528,7 +503,7 @@ export async function getStudentActivityTasksForPhase(phaseId) {
         return phaseWithTasks.tasks;
     } catch (error) {
         console.error("Error in getStudentActivityTasksForPhase:", error);
-        throw new Error(`Unable to fetch tasks for phase ID: ${phaseId}`);
+        throw new Error(`Unable to fetch tasks for phase ID: ${phaseId}`, { cause: error });
     }
 }
 
@@ -1519,46 +1494,20 @@ export async function getStudentActivityPeerResponses_ranking(sessionId, userId)
     }
 }
 
+// The v1 `type` of the design the session's activity runs (its snapshot,
+// #1368), or null; a v2 document has none. It is read each time: the Redis
+// copy it kept (`session:<id>:design_type`) was never invalidated, and the
+// only caller asks for it when the cached descriptor's design, the same
+// document, has no type. #1372 rewrites the caller.
 export async function getDesignTypeBySessionId(sessionId) {
     if (!sessionId || isNaN(Number(sessionId))) {
         console.error("Invalid sessionId:", sessionId);
         return null;
     }
 
-    const cacheKey = `session:${sessionId}:design_type`;
-
     try {
-        const cachedDesignType = await redisClient.get(cacheKey);
-        if (cachedDesignType) {
-            return cachedDesignType;
-        }
-
-        const result = await rpg2.execSQL({
-            dbcon: config.dbconnString,
-            sql:   `
-                SELECT d.design AS design
-                FROM activity a
-                JOIN designs d ON d.id = a.design
-                WHERE a.session = $1
-                ORDER BY a.id DESC
-                LIMIT 1;
-            `,
-            sqlParams: [rpg2.param("plain", Number(sessionId))],
-        });
-
-        if (!Array.isArray(result) || result.length === 0) {
-            return null;
-        }
-
-        const designValue = result[0].design;
-        const design = typeof designValue === "string" ? JSON.parse(designValue) : designValue;
-        const designType = design?.type ?? null;
-
-        if (designType) {
-            await redisClient.set(cacheKey, designType, "EX", 3600);
-        }
-
-        return designType;
+        const design = await getActivityDesign(sessionId);
+        return design?.type ?? null;
     } catch (error) {
         console.error(`Unable to determine design type for sessionId ${sessionId}:`, error);
         return null;
@@ -1583,30 +1532,16 @@ export async function getCachedPhaseTasks(phaseId, invalidate = false) {
     }
 
     try {
-        // Step 1: Retrieve the design type and sessionId associated with the phaseId
-        const phaseResult = await rpg2.execSQL({
-            dbcon: config.dbconnString,
-            sql:   `
-                SELECT
-                    st.sesid AS session_id,
-                    d.design AS design_json
-                FROM stages st
-                JOIN activity a ON a.session = st.sesid
-                JOIN designs d ON d.id = a.design
-                WHERE st.id = $1
-            `,
-            sqlParams: [rpg2.param("plain", phaseId)],
-        });
+        // Step 1: Retrieve the design type from the design the phase's
+        // activity runs (its snapshot, #1368). The type is the v1 document's,
+        // which a v2 document does not have; #1372 rewrites this reader.
+        const located = await getActivityDesignByPhaseId(phaseId);
 
-        if (!phaseResult) {
+        if (!located?.design) {
             throw new Error(`No design or session found for phase ID: ${phaseId}`);
         }
 
-        const { session_id: sessionId, design_json: designJson } = phaseResult[0];
-
-        // Parse the design JSON to extract the design type
-        const design = typeof designJson === "string" ? JSON.parse(designJson) : designJson;
-        const designType = design.type;
+        const designType = located.design.type;
 
         if (!designType) {
             throw new Error(`Design type not found for phase ID: ${phaseId}`);

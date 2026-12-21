@@ -21,6 +21,7 @@ import {
     sessionTimeMode,
 } from "../../helpers/session-time-mode.js";
 import { getDesignTypeBySessionId } from "./activities-common.js";
+import { activityDesignDocumentSql } from "../../helpers/activity-design.js";
 import activityFinisher from "../../helpers/activity-finish-helper.js";
 import { CREATE_SESSION_SQL } from "../../helpers/teacher-activity-writes.js";
 import {
@@ -210,7 +211,7 @@ router.post("/activities", async (req, res) => {
                     sessions.time,
                     sessions.code,
                     sessions.archived,
-                    designs.design,
+                    ${activityDesignDocumentSql("activity", "designs")} AS design,
                     sessions.status,
                     sessions.type,
                     sessions.ai_services_enabled,
