@@ -122,12 +122,10 @@ export function CreateDesignController($scope, $window,
                 throw Error("Unsupported design type!");
             }
 
-            const userInformation = await UserInformationService.getUserInformation();
-            const design = factory(title, userInformation.name);
-
-            // The case, the tags and the language are the design's columns,
-            // sent beside its document (#1326). The document comes from a v1
-            // template until the editor saves v2 (#1329).
+            // An ethicapp-design/v2 document (#1329), with content only. The
+            // case, the tags and the language are the design's columns, sent
+            // beside it (#1326).
+            const design = factory(title);
             const designId = await DesignCatalogService.createDesign(design, {
                 caseId:       vm.associatedCase?.id || null,
                 tags:         vm.tags,

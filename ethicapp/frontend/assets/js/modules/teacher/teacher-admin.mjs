@@ -253,8 +253,6 @@ import { groupPhaseTableDirective } from "../../directives/group-phase-table.dir
 import { individualPhaseTableDirective } from "../../directives/individual-phase-table.directive.js";
 import phaseModeValueAdapter from "../../directives/phase-mode-value-adapter.directive.js";
 import phaseDeleterDirective from "../../directives/phase-deleter.directive.js";
-import validateDesignDirective from '../../directives/validate-design.directive.js';
-import validatePhaseDirective from '../../directives/validate-phase.directive.js';
 import { designViewerDirective } from '../../directives/design-viewer.directive.js';
 import copyToClipboardDirective from '../../directives/copy-to-clipboard.directive.js';
 import tooltipDirective from   '../../directives/tooltip.directive.js';
@@ -273,8 +271,6 @@ app.directive("phaseState", phaseStateDirective);
 app.directive("groupPhaseTable", groupPhaseTableDirective);
 app.directive("individualPhaseTable", individualPhaseTableDirective);
 app.directive("phaseModeValueAdapter", phaseModeValueAdapter);
-app.directive("validateDesign", validateDesignDirective);
-app.directive("validatePhase", validatePhaseDirective);
 app.directive("designViewer", designViewerDirective);
 app.directive("tooltip", ["$translate", "$timeout", tooltipDirective]);
 app.directive("copyToClipboard", copyToClipboardDirective);
@@ -312,6 +308,7 @@ import phaseExternalServicesSummaryComponent
 import richTextComponent from "../../components/rich-text.component.js";
 import richTextEditorComponent from "../../components/rich-text-editor.component.js";
 import previousPhasesSelectorComponent from "../../components/previous-phases-selector.component.js";
+import contextItemsPickerComponent from "../../components/context-items-picker.component.js";
 import numericInputWithSpinbuttonComponent from "../../components/numeric-input-with-spinbutton.component.js";
 import phaseMoverComponent from "../../components/phase-mover.component.js";
 import itemDeleterComponent from "../../components/item-deleter.component.js";
@@ -375,6 +372,7 @@ app.component("phaseExternalServicesSummary", phaseExternalServicesSummaryCompon
 app.component("richText", richTextComponent);
 app.component("richTextEditor", richTextEditorComponent);
 app.component('previousPhasesSelector', previousPhasesSelectorComponent);
+app.component('contextItemsPicker', contextItemsPickerComponent);
 app.component('numericInputWithSpinbutton', numericInputWithSpinbuttonComponent);
 app.component('phaseMover', phaseMoverComponent);
 app.component('itemMover', itemMoverComponent);

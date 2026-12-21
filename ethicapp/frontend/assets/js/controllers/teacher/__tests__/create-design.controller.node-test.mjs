@@ -10,6 +10,7 @@ import { CreateDesignController } from "../create_design.controller.js";
 
 const CASE = Object.freeze({ id: 43, title: "A case" });
 const TEACHER_ID = 650;
+const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 function fakeLocation(search) {
     const location = {
@@ -102,9 +103,27 @@ describe("CreateDesignController.uploadDesign", () => {
         for (const field of ["caseId", "tags", "languageCode"]) {
             assert.equal(Object.hasOwn(created[0].document, field), false, `${field} is a column`);
         }
-        assert.equal(created[0].document.metainfo.email, undefined, "no address in the document");
+        assert.equal(Object.hasOwn(created[0].document, "metainfo"), false,
+            "no metainfo, so no name or address, in the document");
         assert.deepEqual(navigations, ["/designs/31/edit"]);
         assert.equal(vm.caseErrorKey, null);
+    });
+
+    it("creates an ethicapp-design/v2 document with keyed phases and items (#1329)", async () => {
+        const { vm, created } = createController(async () => 31);
+
+        await vm.uploadDesign("A design", "semantic_differential");
+
+        const document = created[0].document;
+        assert.equal(document.schemaVersion, "ethicapp-design/v2");
+        assert.equal(document.title, "A design");
+        assert.deepEqual(Object.keys(document).sort(), ["phases", "schemaVersion", "title"]);
+        assert.equal(document.phases.length, 1);
+        assert.match(document.phases[0].key, KEY);
+        assert.equal(document.phases[0].items.length, 1);
+        assert.match(document.phases[0].items[0].key, KEY);
+        assert.equal(document.phases[0].items[0].type, "semantic-differential");
+        assert.equal(document.phases[0].items[0].definitionSchema, "semantic-differential/v1");
     });
 
     it("explains a refused case and clears it (#924)", async () => {

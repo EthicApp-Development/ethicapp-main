@@ -107,22 +107,31 @@ describe("case video embeds (#787)", () => {
             { duration: "", warningKey: null });
     });
 
-    it("lists the design's warnings by phase and question", () => {
+    it("lists the design's warnings by phase and question (#1329: v2 items)", () => {
+        let next = 0;
         const question = (text, contentType = MARKDOWN) => ({
-            q_text: text, q_text_content_type: contentType,
+            key:              `item-${next += 1}`,
+            type:             "semantic-differential",
+            definitionSchema: "semantic-differential/v1",
+            definition:       { q_text: text, q_text_content_type: contentType },
         });
         const phases = [
-            { questions: [question(link(FIRST, "Uno")), question(link("zzzzzzzzzzz", "Otro"))] },
-            { roles: [] },
-            { questions: [question(link("yyyyyyyyyyy", "Plano"), "text/plain"),
+            { key: "p1", items: [question(link(FIRST, "Uno")), question(link("zzzzzzzzzzz", "Otro"))] },
+            { key: "p2", items: [{ key: "ranked", type: "rankable-list",
+                definition: { q_text: link("xxxxxxxxxxx", "Lista"), elements: [] } }] },
+            { key: "p3", items: [question(link("yyyyyyyyyyy", "Plano"), "text/plain"),
                 question(`${link("yyyyyyyyyyy", "Tercero")}\n\n${link(SECOND, "Dos")}`)] },
         ];
         assert.deepEqual(designVideoWarnings(phases, CASE_VIDEOS), [
-            { phaseNumber: 1, questionNumber: 2, videoId: "zzzzzzzzzzz", title: "Otro" },
-            { phaseNumber: 3, questionNumber: 2, videoId: "yyyyyyyyyyy", title: "Tercero" },
+            { phaseKey: "p1", phaseNumber: 1, itemKey: "item-2", questionNumber: 2,
+                videoId: "zzzzzzzzzzz", title: "Otro" },
+            { phaseKey: "p3", phaseNumber: 3, itemKey: "item-4", questionNumber: 2,
+                videoId: "yyyyyyyyyyy", title: "Tercero" },
         ]);
         assert.equal(designVideoWarnings(phases, []).length, 4);
         assert.deepEqual(designVideoWarnings(phases, null), []);
         assert.deepEqual(designVideoWarnings(undefined, CASE_VIDEOS), []);
+        assert.deepEqual(designVideoWarnings([{ questions: [question(link("zzzzzzzzzzz", "v1"))] }],
+            CASE_VIDEOS), [], "v1 questions are no longer read");
     });
 });

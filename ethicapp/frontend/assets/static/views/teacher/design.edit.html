@@ -5,9 +5,24 @@
         </div>
     </div>
 
+    <!-- A design this editor cannot edit (#1329): not an ethicapp-design/v2
+         document, or holding items of a type that is not available yet. -->
+    <div class="alert alert-warning design-editor-unavailable" role="alert"
+        ng-if="dec.loaded && !dec.support.editable"
+        data-testid="design-editor-unavailable">
+        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+        {{ dec.support.reasonKey | translate }}
+        <p class="design-editor-unavailable-actions">
+            <button type="button" class="btn btn-default btn-sm" ng-click="navigateTo('/designs')">
+                <i class="fa fa-arrow-left" aria-hidden="true"></i> {{ 'go_back' | translate }}
+            </button>
+        </p>
+    </div>
+
+    <div ng-if="dec.design && dec.support.editable">
     <div class="panel panel-default">
         <div class="panel-body">
-            <div class="row" ng-if="dec.design">
+            <div class="row">
                 <div class="col-md-12">
                     <fieldset>
                         <legend>{{ 'design_title_and_tags' | translate }}</legend>
@@ -15,11 +30,19 @@
                             <label for="designTitle">{{ 'design_title_input_label' | translate }}</label>
                             <input id="designTitle" type="text" class="form-control"
                                 placeholder="{{ 'title_input_hint_text' | translate }}"
-                                ng-model="dec.design.metainfo.title">
+                                ng-class="{ 'input-warning': !dec.design.title.trim() }"
+                                ng-model="dec.design.title">
+                            <!-- The completeness errors the server stored for the title (#1329). -->
+                            <p class="text-danger help-block design-title-errors" role="status"
+                                ng-repeat="error in dec.errorView.title track by $index"
+                                data-testid="design-title-errors">
+                                <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                                {{ error.key | translate:error.params }}
+                            </p>
                         </div>
                         <div class="form-group case-form-field">
                             <label>{{ 'semantic_tags' | translate }}</label>
-                            <tag-selector selected-tags="dec.design.tags" scope="design"></tag-selector>
+                            <tag-selector selected-tags="dec.columns.tags" scope="design"></tag-selector>
                         </div>
                         <div class="form-group case-form-field">
                             <label for="designLanguage">{{ 'language' | translate }}</label>
@@ -27,7 +50,7 @@
                                 id="designLanguage"
                                 name="languageCode"
                                 class="form-control"
-                                ng-model="dec.design.languageCode"
+                                ng-model="dec.columns.languageCode"
                                 ng-options="language.code as language.native_name for language in dec.languages">
                             </select>
                         </div>
@@ -48,7 +71,9 @@
             <div class="row">
                 <div class="col-md-12">
                     <design-error-summary
-                        validation-errors="dec.validationErrors"
+                        error-view="dec.errorView"
+                        refusal-view="dec.refusalView"
+                        completeness-known="dec.isCompletenessKnown()"
                         video-warnings="dec.videoWarnings"
                         scroll-to="dec.scrollToPhase(phaseKey)">
                     </design-error-summary>
@@ -59,9 +84,6 @@
                     <div class="action-buttons">
                         <button class="btn btn-default btn-sm" ng-click="dec.addPhase()">
                             <i class="fa-solid fa-plus text-success"></i> {{ 'add_phase_button_text' | translate }}
-                        </button>
-                        <button class="btn btn-default btn-sm" ng-click="dec.runValidations()">
-                            <i class="fa-solid fa-check-double text-info"></i> {{ 'run_validations_button_text' | translate }}
                         </button>
                         <button class="btn btn-default btn-sm" ng-click="dec.saveDesign()">
                             <i class="fa-solid fa-save"></i> {{ 'save_design_button_text' | translate }}
@@ -85,42 +107,55 @@
         {{ dec.plannedDurationText().key | translate:dec.plannedDurationText().values }}
     </p>
 
-    <div class="design-editor" validate-design
-            phases="dec.design.phases"
-            on-validate="dec.handleValidationResult(result)">
+    <div class="design-editor">
         <div uib-accordion close-others="false">
+            <!-- Phases and items are tracked by key (#1329): their state follows them when they move. -->
             <div uib-accordion-group class="panel-default phase-editor-item-heading"
-                ng-repeat="phase in dec.design.phases track by $index"
-                is-open="dec.accordionState[$index]">
+                ng-repeat="phase in dec.design.phases track by phase.key"
+                is-open="dec.accordionState[phase.key]">
 
-                <div ng-init="phaseIndex = $index">
-                    <div uib-accordion-heading ng-attr-id="phase_{{phaseIndex+1}}">
+                <div>
+                    <div uib-accordion-heading ng-attr-id="phase-{{ phase.key }}">
                         <div class="phase-editor-heading-content">
                             <div class="d-flex align-items-center phase-editor-heading-row">
-                                <h4>{{ 'phase_title_prefix' | translate }} {{ phaseIndex + 1 }}</h4>
+                                <h4>{{ 'phase_title_prefix' | translate }} {{ $index + 1 }}</h4>
+                                <i class="fa-solid fa-circle-exclamation text-danger design-phase-error-marker"
+                                    ng-if="dec.phaseErrors(phase).length > 0"
+                                    title="{{ 'design_phase_has_errors' | translate }}"
+                                    aria-hidden="true"></i>
                                 <i class="fa-regular fa-copy  ms-auto"
                                     style="cursor: pointer;"
-                                    ng-click="dec.duplicatePhase(phaseIndex, $event)"></i>&nbsp;
+                                    ng-click="dec.duplicatePhase($index, $event)"></i>&nbsp;
                                 <i class="fa-solid fa-trash text-danger"
                                     style="cursor: pointer;"
                                     phase-deleter
-                                    phases="dec.design.phases"
-                                    phase-index="phaseIndex"
-                                    on-delete="dec.handlePhaseDeletion(index)">
+                                    phase-index="$index"
+                                    on-delete="dec.removePhase(index)">
                                 </i>&nbsp;
-                                <i ng-class="{'fa-solid fa-down-left-and-up-right-to-center': dec.accordionState[phaseIndex],
-                                            'fa-solid fa-up-right-and-down-left-from-center': !dec.accordionState[phaseIndex]}"
+                                <i ng-class="{'fa-solid fa-down-left-and-up-right-to-center': dec.accordionState[phase.key],
+                                            'fa-solid fa-up-right-and-down-left-from-center': !dec.accordionState[phase.key]}"
                                     class="fa-solid me-2"
-                                    ng-click="dec.toggleAccordionState(phaseIndex, $event)">
+                                    ng-click="dec.toggleAccordionState(phase, $event)">
                                 </i>
                             </div>
                         </div>
                     </div>
+                    <!-- The completeness errors the server stored for this phase (#1325). -->
+                    <ul class="list-unstyled design-phase-errors" role="status"
+                        ng-if="dec.phaseErrors(phase).length > 0"
+                        data-testid="design-phase-errors">
+                        <li class="text-danger" ng-repeat="error in dec.phaseErrors(phase) track by $index">
+                            <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                            {{ error.key | translate:error.params }}
+                        </li>
+                    </ul>
                     <div class="row">
                         <div class="col-md-4">
                             <h4>{{ 'features_title_text' | translate }}</h4>
-                            <div toggle-switch phase-mode-value-adapter ng-model="phase.mode" class="ats-switch switch-mini"></div> <label>{{ 'group_phase_label' | translate }}</label>
-                            <div ng-show="phase.mode !== 'individual'">
+                            <div toggle-switch phase-mode-value-adapter ng-model="phase.mode"
+                                ng-change="dec.updatePhaseMode(phase)"
+                                class="ats-switch switch-mini"></div> <label>{{ 'group_phase_label' | translate }}</label>
+                            <div ng-show="phase.mode === 'team'">
                                 <div toggle-switch ng-model="phase.anonymous" class="ats-switch switch-mini"></div> <label>{{ 'use_anonimity_label' | translate }}</label> <br>
                                 <div toggle-switch ng-model="phase.chat" class="ats-switch switch-mini"></div> <label>{{ 'use_chat_label' | translate }} </label> <br>
                             </div>
@@ -140,29 +175,29 @@
                                     </numeric-input-with-spinbutton>
                                     <span class="phase-duration-unit">{{ 'phase_duration_unit' | translate }}</span>
                                 </div>
+                                <p class="text-danger help-block" role="alert"
+                                    ng-repeat="error in dec.phaseDurationErrors(phase) track by $index">{{ error | translate }}</p>
                             </div>
                         </div>
-                        <div class="col-md-4" style="padding-top: 16px" ng-if="phase.mode !== 'individual'">
+                        <div class="col-md-4" style="padding-top: 16px" ng-if="phase.mode === 'team'">
                             <grouping-mode-selector
                                 phase="phase"
-                                phase-index="phaseIndex"
-                                design="dec.design"
-                                validate-callback="dec.handleValidationResult(result)">
+                                phase-index="$index"
+                                design="dec.design">
                             </grouping-mode-selector>
 
-                            <div style="margin-top:0.5em" ng-if="dec.design.phases[phaseIndex].grouping_algorithm !== 'preserve'">
+                            <div style="margin-top:0.5em" ng-if="phase.grouping_algorithm !== 'preserve'">
                                 <label>{{ 'group_size_label' | translate }}</label>
                                 <numeric-input-with-spinbutton
                                     value="phase.stdntAmount"
                                     min="2"
                                     max="10"
-                                    step="1"
-                                    id="phaseNumericInput">
+                                    step="1">
                                 </numeric-input-with-spinbutton>
                             </div>
                         </div>
                         <div class="col-md-4" style="padding-top: 4px">
-                            <previous-phases-selector phase="phase" phase-index="phaseIndex" design="dec.design"></previous-phases-selector>
+                            <previous-phases-selector phase="phase" phase-index="$index" design="dec.design"></previous-phases-selector>
                         </div>
                     </div>
                     <div class="row" ng-if="dec.externalServices.length > 0">
@@ -174,7 +209,7 @@
                                     <label>
                                         <input
                                             type="checkbox"
-                                            ng-disabled="dec.design.locked"
+                                            ng-disabled="dec.locked"
                                             ng-checked="dec.isExternalServiceEnabled(phase, service.id)"
                                             ng-click="dec.setExternalServiceEnabled(phase, service.id, !dec.isExternalServiceEnabled(phase, service.id))">
                                         <strong>{{ dec.serviceLabel(service) }}</strong>
@@ -190,7 +225,7 @@
                                     service-id="service.id"
                                     stored-configurations="dec.storedConfigurationsFor(service.id)"
                                     server-errors="dec.serverErrorsFor(phase, service.id)"
-                                    read-only="dec.design.locked"
+                                    read-only="dec.locked"
                                     on-errors-change="dec.setServiceSettingErrors(phase, serviceId, count)">
                                 </service-configuration-form>
                                 <!-- The case analyses this service needs under its settings (#1220), as the server's validator reports them. -->
@@ -207,83 +242,46 @@
                                     </li>
                                 </ul>
                             </div>
+                            <!-- The questions the phase's agents receive (#1329), once a service is enabled. -->
+                            <context-items-picker
+                                ng-if="dec.hasEnabledExternalService(phase)"
+                                phase="phase"
+                                read-only="dec.locked">
+                            </context-items-picker>
                         </div>
                     </div>
                     <div class="row">
                         <div class="col-md-12">
-                            <phase-instructions-edit
-                                phase="phase"
-                                phase-index="phaseIndex+1">
-                            </phase-instructions-edit>
+                            <phase-instructions-edit phase="phase"></phase-instructions-edit>
                         </div>
                     </div>
-                    <div class="row" validate-phase
-                        design-type="dec.design.type"
-                        phase="phase"
-                        phase-number="phaseIndex+1"
-                        on-validate="dec.handleValidationResult(result)">
+                    <div class="row">
                         <div class="col-md-12">
-                            <div style="margin-top: 1em" ng-switch="dec.design.type">
+                            <div style="margin-top: 1em">
                                 <hr>
-                                <h4 ng-switch on="dec.design.type">
-                                    <span ng-switch-when="semantic_differential">{{ 'questions_title_text' | translate }}</span>
-                                    <span ng-switch-when="ranking">{{ 'items_title_text' | translate }}</span>
-                                </h4>
-                                <button ng-switch on="dec.design.type" class="btn btn-default btn-sm" ng-click="dec.addItemToPhase(phase)">
-                                    <span ng-switch-when="semantic_differential"><i class="fa-solid fa-plus text-success"></i> {{ 'add_question_button_text' | translate }}</span>
-                                    <span ng-switch-when="ranking"><i class="fa-solid fa-plus text-success"></i> {{ 'add_item_button_text' | translate }}</span>
+                                <h4>{{ 'questions_title_text' | translate }}</h4>
+                                <button class="btn btn-default btn-sm" ng-click="dec.addItemToPhase(phase)">
+                                    <i class="fa-solid fa-plus text-success"></i> {{ 'add_question_button_text' | translate }}
                                 </button>
-                                <div ng-switch on="dec.design.type">
-                                    <div ng-switch-when="semantic_differential" ng-repeat="item in phase.questions track by $index">
-                                        <div>
-                                            <sd-item-editor
-                                                phase-number="phaseIndex+1"
-                                                question="item"
-                                                question-number="$index+1"
-                                                show-separator="false"
-                                                case-videos="dec.caseVideos"
-                                                validate-callback="dec.handleValidationResult(result)">
-                                                <div class="row">
-                                                    <div class="col-xs-6">
-                                                        <item-deleter
-                                                            items="phase.questions"
-                                                            index="$index"
-                                                            phase-number="phaseIndex+1"
-                                                            on-delete="dec.handleItemDeletion({ phaseNumber: phaseNumber, deletedItem: deletedItem, index: index })">
-                                                        </item-deleter>
-                                                        <item-duplicator items="phase.questions" index="$index"></item-duplicator>
-                                                    </div>
-                                                    <div class="col-xs-6 text-right">
-                                                        <item-mover items="phase.questions" item="item"></item-mover>
-                                                    </div>
-                                                </div>
-                                            </sd-item-editor>
+                                <div ng-repeat="item in phase.items track by item.key">
+                                    <sd-item-editor
+                                        definition="item.definition"
+                                        errors="dec.itemErrors(item)"
+                                        case-videos="dec.caseVideos">
+                                        <div class="row">
+                                            <div class="col-xs-6">
+                                                <item-deleter
+                                                    on-delete="dec.removeItem(phase, $index)">
+                                                </item-deleter>
+                                                <item-duplicator
+                                                    on-duplicate="dec.duplicateItem(phase, $index)">
+                                                </item-duplicator>
+                                            </div>
+                                            <div class="col-xs-6 text-right">
+                                                <item-mover items="phase.items" item="item"></item-mover>
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div ng-switch-when="ranking">
-                                        <input style="margin-top: 1em;" ng-model="phase.randomize_item_order" type="checkbox"> <label>{{ 'item_random_order_label' | translate }}</label>
-                                        <div ng-repeat="item in phase.roles track by $index">
-                                            <ranking-item-editor
-                                                phase-number="phaseIndex+1"
-                                                item="item"
-                                                item-number="$index+1"
-                                                validate-callback="dec.handleValidationResult(result)">
-                                                <div class="row">
-                                                    <div class="col-sm-6">
-                                                        <item-deleter
-                                                            items="phase.roles"
-                                                            index="$index"
-                                                            phase-number="phaseIndex+1"
-                                                            on-delete="dec.handleItemDeletion({ phaseNumber: phaseNumber, deletedIndex: index })">
-                                                        </item-deleter>
-                                                    </div>
-                                                    <div class="col-sm-6 text-right">
-                                                        <item-mover items="phase.roles" ng-init="phaseNumber=phaseIndex+1" item="item" on-move="dec.handleItemMove({ phaseNumber: phaseNumber, fromIndex: fromIndex, toIndex: toIndex})"></item-mover>
-                                                    </div>
-                                                </div>
-                                            </ranking-item-editor>
-                                        </div>
-                                    </div>
+                                    </sd-item-editor>
                                 </div>
                             </div>
                         </div>
@@ -294,12 +292,13 @@
                             <item-mover
                                 items="dec.design.phases"
                                 item="phase"
-                                on-move="dec.handlePhaseMove({ fromIndex, toIndex })">
+                                on-move="dec.handlePhaseMove()">
                             </item-mover>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
+    </div>
     </div>
 </div>

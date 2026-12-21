@@ -1,6 +1,9 @@
 // designTypes.js
-import { sdTemplate, sdResponseTemplate } from "./design-templates/sd.template.js";
-import { rankingTemplate, rankingResponseTemplate } from "./design-templates/ranking.template.js";
+import {
+    newSemanticDifferentialDesign,
+    sdResponseTemplate,
+} from "./design-templates/sd.template.js";
+import { rankingResponseTemplate } from "./design-templates/ranking.template.js";
 
 /**
  * Object defining the supported design types.
@@ -17,24 +20,12 @@ const designTypes = {
     },
 };
 
+// The documents of new designs, by the type the create page offers: an
+// `ethicapp-design/v2` document (epic #1321, #1329). The create page makes
+// semantic differential designs only; ranking items come with the rankable
+// list epic.
 const designFactories = {
-    createInstance: (template) => { 
-        const instance = structuredClone(template);
-        instance.metainfo.creation_date = Date.now();
-        return instance;
-    },
-    ranking: (title, author) => { 
-        const instance = designFactories.createInstance(rankingTemplate);
-        instance.metainfo.author = author;
-        instance.metainfo.title = title;
-        return instance;
-    },
-    semantic_differential: (title, author) => {
-        const instance = designFactories.createInstance(sdTemplate);
-        instance.metainfo.author = author;
-        instance.metainfo.title = title;
-        return instance;
-    }
+    semantic_differential: title => newSemanticDifferentialDesign(title),
 };
 
 const responseFactories = {

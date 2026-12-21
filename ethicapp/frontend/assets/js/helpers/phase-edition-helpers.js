@@ -1,137 +1,225 @@
-import { getDesignType } from "./design-helpers.js";
+// What the AngularJS design editor does to an `ethicapp-design/v2` document
+// (epic #1321, #1329). Phases and items keep their keys when they move and
+// when others are added or deleted; a copied phase or item gets new keys.
+// References between keys stay valid, as the server requires
+// (canonical-schemas/design/README.md, "Keys and references"):
+//
+// - `prevPhasesResponse` names earlier phases by key: deleting a phase removes
+//   its key from the later phases, and moving phases keeps in each phase only
+//   the phases that still come before it;
+// - `externalServices.contextItemKeys` names items of the same phase
+//   (helpers/context-items.js).
+//
+// Every phase keeps all its settings whatever its mode: an individual phase
+// keeps `chat`, `anonymous` and `stdntAmount`, and has no grouping algorithm.
+import { newKey } from "../../../../common/modules/item-keys.js";
 import {
-    emptyExternalServicesConfig,
-    normalizeExternalServicesConfig,
-} from "./phase-external-services.js";
+    DEFAULT_TEAM_SIZE,
+    newPhase,
+} from "../../../../common/modules/design-templates/design-v2.template.js";
+import {
+    newSemanticDifferentialItem,
+} from "../../../../common/modules/design-templates/sd.template.js";
+import { forgetContextItem, remapContextItems, selectNewContextItem } from "./context-items.js";
 
-const phaseBuilders = {
-    semantic_differential: genericPhaseBuilder,
-    ranking: () => genericPhaseBuilder({ roles: [], randomize_item_order: false }),
-};
-
-const itemBuilders = {
-    semantic_differential: sdItemBuilder,
-    ranking: rankingItemBuilder,
-};
-
-const itemRemovers = {
-    semantic_differential: removeSDItemFromPhase,
-    ranking: removeRankingItemFromPhase,
-};
-
-const itemAdders = {
-    semantic_differential: (phase, item) => {
-        if (!phase.questions) {
-            phase.questions = [];
-        }
-        phase.questions.push(item);
-    },
-    ranking: (phase, item) => {
-        if (!phase.roles) {
-            phase.roles = [];
-        }
-        phase.roles.push(item);
-    },
-};
-
-function removeSDItemFromPhase(phase, item) {
-    phase.questions = phase.questions.filter((_item) => _item !== item);
-}
-
-function removeRankingItemFromPhase(phase, item) {
-    phase.roles = phase.roles.filter((_item) => _item !== item);
-}
-
-function genericPhaseBuilder(params = {}) {
-    const phaseObj = {
-        mode: params.mode ?? "individual",
-        prevPhasesResponse: params.prevPhasesResponse ?? [],
-        externalServices: params.externalServices ?? emptyExternalServicesConfig(),
-        ...params,
-    };
-    return phaseObj;
-}
-
-function sdItemBuilder(params = {}) {
-    const minJustLength = params.ans_format?.min_just_length ?? 0;
-    const justificationMinimumLengthRequired = params.ans_format?.justification_minimum_length_required
-        ?? minJustLength > 0;
-
-    return {
-        q_text: params.q_text ?? "",
-        ans_format: {
-            l_pole: params.ans_format?.l_pole ?? "",
-            r_pole: params.ans_format?.r_pole ?? "",
-            values: params.ans_format?.values ?? 7,
-            just_required: params.ans_format?.just_required ?? false,
-            justification_minimum_length_required: justificationMinimumLengthRequired,
-            min_just_length: minJustLength,
-        },
-    };
-}
-
-function rankingItemBuilder(params = {}) {
-    return {
-        justification_required: false,
-        justification_minimum_length_required: false,
-        wc: params.wc ?? 5,
-        name: params.name ?? "",
-        type: params.type,
-    };
-}
-
-const designEditActions = {
-    buildBlankPhase: function(design) {
-        const builder = phaseBuilders[getDesignType(design)];
-        const blankPhase = builder();
-        this.initPhase(blankPhase);
-        return blankPhase;
-    },
-    addPhase: (design, phase) => {
-        if (!design.phases) {
-            design.phases = [];
-        }
-        design.phases.push(phase);
-    },
-    removePhase: (design, phase) => {
-        design.phases = design.phases.filter((_phase) => _phase !== phase);
-    },
-    buildBlankItem: (design) => {
-        const builder = itemBuilders[getDesignType(design)];
-        return builder();
-    },
-    addPhaseItem: (design, phase, item) => {
-        const itemAdder = itemAdders[getDesignType(design)];
-        itemAdder(phase, item);
-    },
-    removeItem: (design, phase, item) => {
-        const remover = itemRemovers[getDesignType(design)];
-        remover(phase, item);
-    },
-    clonePhaseByIndex: (design, phaseIndex) => {
-        const phaseClone = structuredClone(design.phases[phaseIndex]);
-        design.phases.splice(phaseIndex+1, 0, phaseClone);
-    },
-    updatePhaseType: (phase) => {
-        if (phase.mode == 'team') {
-            phase.stdntAmount = phase.stdntAmount || 3;
-            phase.anonymous = true;
-            phase.chat = true;
-            phase.grouping_algorithm = phase.grouping_algorithm || 'random';
-        } else {
-            delete phase.anonymous;
-            delete phase.chat;
-            delete phase.grouping_algorithm;
-            delete phase.stdntAmount;
-        }
-    },
-    initPhase: (phase) => {
-        phase.anonymous = true;
-        phase.chat = true;
-        phase.grouping_algorithm = phase.grouping_algorithm || null;
-        phase.stdntAmount = phase.stdntAmount || 3;
-        normalizeExternalServicesConfig(phase);
+function phasesOf(design) {
+    if (!Array.isArray(design.phases)) {
+        design.phases = [];
     }
-};
+    return design.phases;
+}
 
-export default designEditActions;
+function itemsOf(phase) {
+    if (!Array.isArray(phase.items)) {
+        phase.items = [];
+    }
+    return phase.items;
+}
+
+/** Adds a new phase with no items at the end of the design, and returns it. */
+export function addPhase(design) {
+    const phase = newPhase();
+    phasesOf(design).push(phase);
+    return phase;
+}
+
+/**
+ * Copies the phase at `index` right after it, with a new key for the phase
+ * and each of its items. The copy keeps the previous phases of its source,
+ * which still come before it, and its context items name the copied items.
+ * @returns {object|null} the copy
+ */
+export function duplicatePhaseAt(design, index) {
+    const phases = phasesOf(design);
+    const source = phases[index];
+    if (!source) {
+        return null;
+    }
+    const copy = structuredClone(source);
+    copy.key = newKey();
+    const newItemKeys = new Map();
+    for (const item of itemsOf(copy)) {
+        const key = newKey();
+        newItemKeys.set(item.key, key);
+        item.key = key;
+    }
+    remapContextItems(copy, newItemKeys);
+    phases.splice(index + 1, 0, copy);
+    return copy;
+}
+
+/**
+ * Deletes the phase at `index` and removes its key from the later phases'
+ * previous phases. Nothing else changes.
+ * @returns {object|null} the deleted phase
+ */
+export function removePhaseAt(design, index) {
+    const phases = phasesOf(design);
+    const [removed] = index >= 0 ? phases.splice(index, 1) : [];
+    if (!removed) {
+        return null;
+    }
+    for (const phase of phases.slice(index)) {
+        if (Array.isArray(phase.prevPhasesResponse)) {
+            phase.prevPhasesResponse = phase.prevPhasesResponse.filter(key => key !== removed.key);
+        }
+    }
+    return removed;
+}
+
+/**
+ * After phases move, keeps in each phase's previous phases only the keys of
+ * phases that come before it, in their order.
+ */
+export function keepEarlierPreviousPhases(design) {
+    const earlier = [];
+    for (const phase of phasesOf(design)) {
+        const selected = Array.isArray(phase.prevPhasesResponse) ? phase.prevPhasesResponse : [];
+        const kept = earlier.filter(key => selected.includes(key));
+        if (kept.length !== selected.length || kept.some((key, index) => key !== selected[index])) {
+            phase.prevPhasesResponse = kept;
+        }
+        earlier.push(phase.key);
+    }
+}
+
+/** Swaps the phase at `fromIndex` with the one at `toIndex`. */
+export function movePhase(design, fromIndex, toIndex) {
+    const phases = phasesOf(design);
+    if (fromIndex === toIndex || !phases[fromIndex] || !phases[toIndex]) {
+        return;
+    }
+    [phases[fromIndex], phases[toIndex]] = [phases[toIndex], phases[fromIndex]];
+    keepEarlierPreviousPhases(design);
+}
+
+/** Swaps the item at `fromIndex` with the one at `toIndex`. */
+export function moveItem(phase, fromIndex, toIndex) {
+    const items = itemsOf(phase);
+    if (fromIndex === toIndex || !items[fromIndex] || !items[toIndex]) {
+        return;
+    }
+    [items[fromIndex], items[toIndex]] = [items[toIndex], items[fromIndex]];
+}
+
+/**
+ * Adds a new semantic differential question at the end of the phase, selected
+ * as context for the phase's agents, and returns it.
+ */
+export function addItem(phase) {
+    const item = newSemanticDifferentialItem();
+    itemsOf(phase).push(item);
+    selectNewContextItem(phase, item.key);
+    return item;
+}
+
+/**
+ * Copies the item at `index` right after it, with a new key, selected as
+ * context for the phase's agents.
+ * @returns {object|null} the copy
+ */
+export function duplicateItemAt(phase, index) {
+    const items = itemsOf(phase);
+    const source = items[index];
+    if (!source) {
+        return null;
+    }
+    const copy = structuredClone(source);
+    copy.key = newKey();
+    items.splice(index + 1, 0, copy);
+    selectNewContextItem(phase, copy.key);
+    return copy;
+}
+
+/**
+ * Deletes the item at `index` and removes its key from the phase's context
+ * items. The other items keep their keys.
+ * @returns {object|null} the deleted item
+ */
+export function removeItemAt(phase, index) {
+    const [removed] = index >= 0 ? itemsOf(phase).splice(index, 1) : [];
+    if (!removed) {
+        return null;
+    }
+    forgetContextItem(phase, removed.key);
+    return removed;
+}
+
+/**
+ * Applies the phase's mode after the designer switches it. An individual
+ * phase forms no groups, so it has no grouping algorithm; a team phase waits
+ * for the designer to pick one. Every other setting stays, and a missing or
+ * invalid team size becomes the default.
+ */
+export function updatePhaseMode(phase) {
+    if (phase.mode !== "team") {
+        phase.mode = "individual";
+        phase.grouping_algorithm = null;
+    }
+    if (!Number.isInteger(phase.stdntAmount) || phase.stdntAmount < 1) {
+        phase.stdntAmount = DEFAULT_TEAM_SIZE;
+    }
+    phase.chat = phase.chat !== false;
+    phase.anonymous = phase.anonymous !== false;
+}
+
+/**
+ * The phases the phase at `phaseIndex` may show the responses of: those
+ * before it, numbered as the editor numbers them.
+ * @returns {Array<{ key: string, number: number }>}
+ */
+export function previousPhaseChoices(design, phaseIndex) {
+    const phases = Array.isArray(design?.phases) ? design.phases : [];
+    return phases.slice(0, Math.max(0, phaseIndex))
+        .map((phase, index) => ({ key: phase.key, number: index + 1 }));
+}
+
+export function isPreviousPhaseSelected(phase, phaseKey) {
+    return Array.isArray(phase?.prevPhasesResponse) && phase.prevPhasesResponse.includes(phaseKey);
+}
+
+/**
+ * Selects or unselects an earlier phase, keeping the previous phases in the
+ * design's order.
+ */
+export function togglePreviousPhase(design, phase, phaseKey) {
+    const current = Array.isArray(phase.prevPhasesResponse) ? phase.prevPhasesResponse : [];
+    const selected = new Set(current);
+    if (selected.has(phaseKey)) {
+        selected.delete(phaseKey);
+    } else {
+        selected.add(phaseKey);
+    }
+    phase.prevPhasesResponse = phasesOf(design)
+        .map(candidate => candidate.key)
+        .filter(key => selected.has(key));
+}
+
+/**
+ * Whether a team phase's group size is missing or not a whole number of at
+ * least one: the server would refuse the document.
+ */
+export function hasInvalidGroupSize(phases) {
+    return Array.isArray(phases) && phases.some(phase => phase?.mode === "team"
+        && (!Number.isInteger(phase.stdntAmount) || phase.stdntAmount < 1));
+}

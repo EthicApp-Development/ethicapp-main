@@ -1,10 +1,12 @@
-const phaseDeleterDirective = function ($translate) {
+// The delete icon of a phase in the design editor. Once the designer
+// confirms, `onDelete({ index })` deletes the phase (#1329: the editor also
+// removes its key from the later phases' previous phases).
+const phaseDeleterDirective = function ($translate, $window) {
     return {
         restrict: 'A',
         scope: {
-            phases: '=',
             phaseIndex: '<',
-            onDelete: '&?',
+            onDelete: '&',
         },
         link: function (scope, element) {
             element.on('click', function (event) {
@@ -12,14 +14,9 @@ const phaseDeleterDirective = function ($translate) {
                 event.stopPropagation();
 
                 $translate('delete_phase_confirmation_message').then(function (confirmationMessage) {
-                    if (window.confirm(confirmationMessage)) {
+                    if ($window.confirm(confirmationMessage)) {
                         scope.$applyAsync(function () {
-                            
-                            scope.phases.splice(scope.phaseIndex, 1);
-
-                            if (scope.onDelete) {
-                                scope.onDelete({ index: scope.phaseIndex });
-                            }
+                            scope.onDelete({ index: scope.phaseIndex });
                         });
                     }
                 });
@@ -32,5 +29,5 @@ const phaseDeleterDirective = function ($translate) {
     };
 };
 
-phaseDeleterDirective.$inject = ['$translate'];
+phaseDeleterDirective.$inject = ['$translate', '$window'];
 export default phaseDeleterDirective;

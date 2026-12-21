@@ -7,7 +7,7 @@
         <li ng-if="ctrl.phaseMode === 'team'"><strong>{{ 'chat_enabled_label' | translate }}:</strong> {{ ctrl.phaseDetails.chat ? ('yes_label' | translate) : ('no_label' | translate) }}</li>
         <li ng-if="ctrl.phaseMode === 'team'"><strong>{{ 'grouping_algorithm_label' | translate }}:</strong> {{ ctrl.groupingAlgorithmLabelKey | translate }}</li>
         <li ng-if="ctrl.phaseMode === 'team'"><strong>{{ 'group_size_label' | translate }}:</strong> {{ ctrl.phaseDetails.stdntAmount }}</li>
-        <li ng-if="ctrl.phaseDetails.prevPhasesResponse && ctrl.phaseDetails.prevPhasesResponse.length > 0"><strong>{{ 'previous_phases_label' | translate }}:</strong> {{ ctrl.phaseDetails.prevPhasesResponse.join(', ') }}</li>
+        <li ng-if="ctrl.previousPhaseNumbers.length > 0"><strong>{{ 'previous_phases_label' | translate }}:</strong> {{ ctrl.previousPhaseNumbers.join(', ') }}</li>
     </ul>
     <hr>
     <div ng-if="ctrl.phaseDetails.instructions && ctrl.phaseDetails.instructions.trim().length > 0">
@@ -52,6 +52,11 @@
             </tr>
         </tbody>
     </table>
+    <!-- Items of a type that is not available yet (#1329, epic #1321 decision D). -->
+    <p class="help-block phase-unavailable-items" ng-if="ctrl.unavailableItemCount > 0">
+        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+        {{ 'design_viewer_unavailable_items' | translate:{ count: ctrl.unavailableItemCount } }}
+    </p>
     <div class="dashboard-phase-questions-mobile-legend">
         *{{ 'dashboard_questions_mobile_legend' | translate }}
     </div>

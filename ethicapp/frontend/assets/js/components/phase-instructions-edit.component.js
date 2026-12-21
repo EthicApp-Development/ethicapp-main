@@ -1,21 +1,9 @@
+// A phase's instructions (#1329). An ethicapp-design/v2 phase always has
+// `instructions`, and the design is complete only when they are written
+// (epic #1321), so the editor is always shown and an empty text is marked
+// while typing.
 function PhaseInstructionsEditController() {
     const vm = this;
-
-    vm.isInstructionsEnabled = false;
-
-    vm.syncStateFromPhase = function () {
-        vm.isInstructionsEnabled = typeof vm.phase.instructions === 'string';
-    };
-
-    vm.toggleInstructions = function () {
-        if (vm.isInstructionsEnabled) {
-            vm.phase.instructions = vm.phase.instructions || '';
-            return;
-        }
-
-        delete vm.phase.instructions;
-        delete vm.phase.instructionsContentType;
-    };
 
     // The editor reports text/markdown (#767).
     vm.setInstructions = function (text, contentType) {
@@ -24,52 +12,27 @@ function PhaseInstructionsEditController() {
     };
 
     vm.isInstructionsInvalid = function () {
-        if (!vm.isInstructionsEnabled) {
-            return false;
-        }
-
-        return typeof vm.phase.instructions !== 'string' || vm.phase.instructions.trim().length === 0;
-    };
-
-    vm.$onInit = function () {
-        vm.syncStateFromPhase();
-    };
-
-    vm.$onChanges = function (changes) {
-        if (changes.phase && changes.phase.currentValue) {
-            vm.syncStateFromPhase();
-        }
+        return typeof vm.phase.instructions !== "string" || vm.phase.instructions.trim().length === 0;
     };
 }
 
 const phaseInstructionsEditComponent = {
     bindings: {
-        phase: '<',
-        phaseIndex: '<'
+        phase: "<",
     },
     template: `
     <div>
         <hr style="margin-top: 1.5em; margin-bottom: 1.25em">
         <h4>{{ 'phase_instructions_title' | translate }}</h4>
-        <input
-            type="checkbox"
-            id="phase_instructions_enabled_{{$ctrl.phaseIndex}}"
-            ng-model="$ctrl.isInstructionsEnabled"
-            ng-change="$ctrl.toggleInstructions()">
-        <label for="phase_instructions_enabled_{{$ctrl.phaseIndex}}">
-            {{ 'phase_instructions_enabled_label' | translate }}
-        </label>
-
-        <div style="margin-top: 0.5em" ng-if="$ctrl.isInstructionsEnabled">
-            <rich-text-editor
-                text="$ctrl.phase.instructions"
-                content-type="$ctrl.phase.instructionsContentType"
-                label="{{ 'phase_instructions_title' | translate }}"
-                placeholder="{{ 'phase_instructions_placeholder' | translate }}"
-                invalid="$ctrl.isInstructionsInvalid()"
-                on-change="$ctrl.setInstructions(text, contentType)">
-            </rich-text-editor>
-        </div>
+        <p class="help-block">{{ 'phase_instructions_help' | translate }}</p>
+        <rich-text-editor
+            text="$ctrl.phase.instructions"
+            content-type="$ctrl.phase.instructionsContentType"
+            label="{{ 'phase_instructions_title' | translate }}"
+            placeholder="{{ 'phase_instructions_placeholder' | translate }}"
+            invalid="$ctrl.isInstructionsInvalid()"
+            on-change="$ctrl.setInstructions(text, contentType)">
+        </rich-text-editor>
     </div>
     `,
     controller: PhaseInstructionsEditController
