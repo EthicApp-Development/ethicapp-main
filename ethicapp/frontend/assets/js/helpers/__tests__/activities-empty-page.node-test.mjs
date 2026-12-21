@@ -5,9 +5,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { designStepNeeded } from "../activities-empty-page.js";
+import { listedDesign } from "./fake-listed-design.mjs";
 
 function design(id, fields = {}) {
-    return { id, userOwned: true, archived: false, valid: true, ...fields };
+    return listedDesign({ id, userOwned: true, archived: false, valid: true, ...fields });
 }
 
 function catalogOf(designs, { loaded = true, fail = false } = {}) {

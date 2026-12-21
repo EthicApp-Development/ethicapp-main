@@ -10,16 +10,18 @@ import {
     sharedDesignAuthor,
     sharedRowMatchesSearch,
 } from "../designs-shared-table.js";
+import { listedDesign } from "./fake-listed-design.mjs";
 
 function shared(id, fields = {}) {
-    return {
+    return listedDesign({
         id,
         userOwned:  false,
         valid:      true,
         visibility: "public",
-        metainfo:   { title: `Shared ${id}`, authorName: "Andrea Rojas" },
+        title:      `Shared ${id}`,
+        authorName: "Andrea Rojas",
         ...fields,
-    };
+    });
 }
 
 describe("shared designs table, rows", () => {
@@ -49,10 +51,11 @@ describe("shared designs table, rows", () => {
     });
 
     it("leaves an unknown author empty", () => {
-        assert.equal(sharedDesignAuthor({ metainfo: { authorName: "unknown unknown" } }), "");
-        assert.equal(sharedDesignAuthor({ metainfo: {} }), "");
-        assert.equal(sharedDesignAuthor({ metainfo: { authorName: " Tomás Pérez " } }),
-            "Tomás Pérez");
+        assert.equal(sharedDesignAuthor({ authorName: "unknown unknown" }), "");
+        assert.equal(sharedDesignAuthor({ authorName: null }), "");
+        assert.equal(sharedDesignAuthor({ authorName: " Tomás Pérez " }), "Tomás Pérez");
+        // The author is beside the document, never inside it (#1326).
+        assert.equal(sharedDesignAuthor({ design: { metainfo: { authorName: "Ana" } } }), "");
     });
 
     it("marks a design already imported with its copy, and one whose case is not public", () => {
@@ -60,8 +63,8 @@ describe("shared designs table, rows", () => {
             shared(5),
             shared(6, { importable: false }),
             shared(7, { importable: false }),
-            { id: 20, userOwned: true, importedFromDesignId: 5, metainfo: { title: "Copy" } },
-            { id: 21, userOwned: true, importedFromDesignId: 7, metainfo: { title: "Old copy" } },
+            listedDesign({ id: 20, userOwned: true, importedFromDesignId: 5, title: "Copy" }),
+            listedDesign({ id: 21, userOwned: true, importedFromDesignId: 7, title: "Old copy" }),
         ];
         const rows = buildSharedRows(designs.slice(0, 3), designs);
         assert.deepEqual(rows.map(row => [row.id, row.importState, row.copyId]), [
@@ -78,7 +81,8 @@ describe("shared designs table, rows", () => {
 
 describe("shared designs table, search", () => {
     const row = buildSharedRow(shared(5, {
-        metainfo:       { title: "Ética en la minería", authorName: "Carla Muñoz" },
+        title:          "Ética en la minería",
+        authorName:     "Carla Muñoz",
         associatedCase: { title: "El relave" },
         tags:           [{ label: "minería" }, { label: "ambiente" }],
     }), new Map());
@@ -99,7 +103,7 @@ describe("shared designs table, search", () => {
 
 describe("shared designs table, the copy's title after an import", () => {
     it("names the copy by its own title", () => {
-        const designs = [{ id: 99, metainfo: { title: "Shared 5 (copia)" } }];
+        const designs = [listedDesign({ id: 99, title: "Shared 5 (copia)" })];
         assert.equal(importedCopyTitle(99, designs, "Shared 5"), "Shared 5 (copia)");
     });
 

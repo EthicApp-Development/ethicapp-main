@@ -51,7 +51,7 @@ router.get("/activities/:session_id/descriptor", async (req, res) => {
                 sessions.ai_services_enabled,
                 sessions.time_mode,
                 designs.id AS designId,
-                designs.design -> 'metainfo' ->> 'title' AS "designTitle",
+                designs.design ->> 'title' AS "designTitle",
                 designs.design
             FROM activity
             INNER JOIN sessions

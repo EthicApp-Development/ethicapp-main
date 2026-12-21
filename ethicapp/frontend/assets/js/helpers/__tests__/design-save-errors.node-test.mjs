@@ -23,10 +23,16 @@ describe("designSaveErrorMessageKey (#730)", () => {
         assert.equal(designSaveErrorMessageKey(rejection), "save_design_invalid_service_settings");
     });
 
-    it("explains a save refused because of a phase duration (#1107)", () => {
+    it("explains a save refused because the document is not a v2 document (#1325)", () => {
+        const rejection = { status: 400, data: { status: "err", code: "INVALID_DESIGN_DOCUMENT" } };
+
+        assert.equal(designSaveErrorMessageKey(rejection), "save_design_invalid_document");
+    });
+
+    it("no longer maps INVALID_PHASE_DURATION, which the server stopped sending (#1325)", () => {
         const rejection = { status: 400, data: { status: "err", code: "INVALID_PHASE_DURATION" } };
 
-        assert.equal(designSaveErrorMessageKey(rejection), "save_design_invalid_phase_duration");
+        assert.equal(designSaveErrorMessageKey(rejection), "save_design_failure");
     });
 
     it("explains a save refused because the case is not available (#924)", () => {
@@ -50,7 +56,7 @@ describe("designSaveErrorMessageKey (#730)", () => {
             { status: 500, data: { code: "DESIGN_LOCKED" } },
             { status: 409, data: { code: "INVALID_SERVICE_CONFIGURATION" } },
             { status: 409, data: { code: "CASE_NOT_AVAILABLE" } },
-            { status: 409, data: { code: "INVALID_PHASE_DURATION" } },
+            { status: 409, data: { code: "INVALID_DESIGN_DOCUMENT" } },
             { status: 422, data: { code: "MISSING_CASE_INPUTS" } },
             { status: 404, data: { status: "err", message: "Design not found" } },
             { status: -1, data: null },

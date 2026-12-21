@@ -16,7 +16,8 @@ const LaunchActivityStepController = launchActivityStepComponent.controller.at(-
 const template = readFileSync(new URL(
     "../../../static/views/teacher/fragments/launch-activity-step.template.html", import.meta.url), "utf8");
 
-const DESIGN = { id: 7, locked: false, metainfo: { title: "Privacidad" }, type: "semantic_differential" };
+// A listed design (#1326): the document under `design`, the row's fields beside it.
+const DESIGN = { id: 7, locked: false, design: { title: "Privacidad", phases: [] } };
 
 function httpError(status, data = {}) {
     return Object.assign(new Error(`HTTP ${status}`), { status, data });
@@ -323,6 +324,13 @@ describe("launchErrorKey", () => {
         assert.equal(launchErrorKey(new LaunchActivityError("session", httpError(500))),
             "launch_wizard_error_failed");
         assert.equal(launchErrorKey(new Error("offline")), "launch_wizard_error_failed");
+    });
+
+    it("says an incomplete design cannot be launched (#1325)", () => {
+        assert.equal(launchErrorKey(new LaunchActivityError("activity",
+            httpError(409, { code: "DESIGN_INCOMPLETE" }))), "launch_wizard_error_design_incomplete");
+        assert.equal(launchErrorKey(new LaunchActivityError("activity", httpError(409))),
+            "launch_wizard_error_failed");
     });
 });
 

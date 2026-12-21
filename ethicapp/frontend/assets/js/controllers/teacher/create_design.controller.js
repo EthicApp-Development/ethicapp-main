@@ -125,14 +125,14 @@ export function CreateDesignController($scope, $window,
             const userInformation = await UserInformationService.getUserInformation();
             const design = factory(title, userInformation.name);
 
-            // The server sets the installation's name as the institution (#1341).
-            design.metainfo.institution = "";
-            design.metainfo.email = userInformation.email;
-            design.caseId = vm.associatedCase?.id || null;
-            design.tags = vm.tags;
-            design.languageCode = vm.languageCode;
-
-            const designId = await DesignCatalogService.createDesign(design);
+            // The case, the tags and the language are the design's columns,
+            // sent beside its document (#1326). The document comes from a v1
+            // template until the editor saves v2 (#1329).
+            const designId = await DesignCatalogService.createDesign(design, {
+                caseId:       vm.associatedCase?.id || null,
+                tags:         vm.tags,
+                languageCode: vm.languageCode,
+            });
 
             if (!designId) {
                 throw Error("Could not create the new design.");

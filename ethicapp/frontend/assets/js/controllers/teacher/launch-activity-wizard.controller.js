@@ -19,6 +19,7 @@ import {
     launchSummary,
     phaseCountKey,
 } from "../../helpers/launch-design-list.js";
+import { listedDesignPhases, listedDesignTitle } from "../../helpers/listed-design.js";
 import { plannedDesignDuration, plannedDurationListText } from "../../helpers/phase-duration.js";
 import { serviceDisplayName } from "../../helpers/service-configuration-summary.js";
 
@@ -128,10 +129,11 @@ export function LaunchActivityWizardController($scope, $rootScope, $routeParams,
             loadServiceNames();
         }
         const entry = stats.get(design.id);
-        vm.selectedRow = { id: design.id, title: design.metainfo?.title || "" };
+        const title = listedDesignTitle(design);
+        vm.selectedRow = { id: design.id, title };
         vm.preview = {
             id:                  design.id,
-            title:               design.metainfo?.title || "",
+            title,
             phaseCount:          phases.length,
             phaseCountKey:       phaseCountKey(phases.length),
             usesAiServices:      design.usesAiServices === true,
@@ -139,9 +141,9 @@ export function LaunchActivityWizardController($scope, $rootScope, $routeParams,
             phases,
             // The phases with a duration and their total, for step 2's time
             // mode (#1109).
-            plannedDuration:     plannedDesignDuration(design.phases),
+            plannedDuration:     plannedDesignDuration(listedDesignPhases(design)),
             // The same total as a chip next to the number of phases, or null.
-            plannedDurationText: plannedDurationListText(design.phases),
+            plannedDurationText: plannedDurationListText(listedDesignPhases(design)),
             createdDate:         formatDate(design.createdAt),
             launch:              entry?.count > 0 ? launchSummary(design, stats, formatDate) : null,
         };

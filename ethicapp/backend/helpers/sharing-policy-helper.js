@@ -50,8 +50,11 @@ export function getCaseAuthorName(caseObj) {
     ].filter(Boolean).join(" ");
 }
 
+// A v2 design document's title, at its root (#1326, epic #1321).
 export function getDesignTitle(design) {
-    return design?.metainfo?.title || design?.title || "Untitled design";
+    return typeof design?.title === "string" && design.title !== ""
+        ? design.title
+        : "Untitled design";
 }
 
 export function getLocalizedCopyLabel(languageCode) {

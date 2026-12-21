@@ -1,53 +1,65 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import test from "node:test";
+import { URL } from "node:url";
 import { buildDesignCopyDocument } from "../design-copy.js";
 
+const V2_EXAMPLE = JSON.parse(fs.readFileSync(new URL(
+    "../../../../canonical-schemas/design/examples/ethicapp-design-v2/valid/mixed-item-types.json",
+    import.meta.url
+), "utf8"));
+
+// A v2 document (#1326, epic #1321): keyed phases and items, a rankable list
+// with keyed elements, and a phase with AI service settings.
 function sourceDesign() {
-    return {
-        id:         42,
-        // A document saved from the listed design carries its UUID (#1297).
-        uuid:       "0b7c1f0e-5d4a-4c55-9a43-2f3b8f6f1a01",
-        type:       "semantic_differential",
-        public:     true,
-        visibility: "public",
-        locked:     true,
-        // And the row-derived fields of the listed design, its case
-        // author's email included (epic #1296).
-        associatedCase:     { id: 9, authorEmail: "colleague@example.org" },
-        sourceDesignAuthor: "Olga Other",
-        metainfo:   { title: "Caso Sebastián", author: "Teacher" },
-        phases:     [{
-            mode:             "individual",
-            externalServices: {
-                enabledServiceIds: ["polyadic-devils-advocate"],
-                configurations:    {
-                    "polyadic-devils-advocate": {
-                        pipeline_type: "devilsAdvocate",
-                        llm_tier:      "basic",
-                    },
-                    "argumentation-tutor-system": { llm_tier: "advanced" },
-                },
+    const document = JSON.parse(JSON.stringify(V2_EXAMPLE));
+    document.phases[0].externalServices = {
+        enabledServiceIds: ["polyadic-devils-advocate"],
+        configurations:    {
+            "polyadic-devils-advocate": {
+                pipeline_type: "devilsAdvocate",
+                llm_tier:      "basic",
             },
-        }],
+            "argumentation-tutor-system": { llm_tier: "advanced" },
+        },
+        contextItemKeys: [document.phases[0].items[0].key],
     };
+    return document;
 }
 
-test("buildDesignCopyDocument keeps phase external service configurations (#729)", () => {
-    const copy = buildDesignCopyDocument(sourceDesign(), { title: "Caso Sebastián (copia)" });
+function allKeys(document) {
+    return document.phases.flatMap(phase => [
+        phase.key,
+        ...phase.items.flatMap(item => [
+            item.key,
+            ...(item.definition.elements ?? []).map(element => element.key),
+        ]),
+    ]);
+}
 
-    assert.deepEqual(copy.phases, sourceDesign().phases);
+test("buildDesignCopyDocument keeps every phase, item and rankable-list element key (#1326)", () => {
+    const source = sourceDesign();
+
+    const copy = buildDesignCopyDocument(source, { title: "Copy" });
+
+    assert.deepEqual(allKeys(copy), allKeys(source));
+    assert.equal(allKeys(source).length, 9);
+    assert.deepEqual(copy.phases[1].prevPhasesResponse, source.phases[1].prevPhasesResponse);
+    assert.deepEqual(copy.phases[0].externalServices.contextItemKeys,
+        source.phases[0].externalServices.contextItemKeys);
 });
 
-test("buildDesignCopyDocument drops the row's fields and resets sharing and title only", () => {
-    const copy = buildDesignCopyDocument(sourceDesign(), { title: "Caso Sebastián (copia)" });
+test("buildDesignCopyDocument changes the root title and nothing else", () => {
+    const copy = buildDesignCopyDocument(sourceDesign(), { title: "Reporting a colleague (copia)" });
 
-    for (const field of ["id", "uuid", "visibility", "associatedCase", "sourceDesignAuthor"]) {
-        assert.equal(Object.hasOwn(copy, field), false, field);
-    }
-    assert.equal(copy.public, false);
-    assert.equal(copy.locked, false);
-    assert.deepEqual(copy.metainfo, { title: "Caso Sebastián (copia)", author: "Teacher" });
-    assert.equal(copy.type, "semantic_differential");
+    assert.deepEqual(copy, { ...sourceDesign(), title: "Reporting a colleague (copia)" });
+    assert.equal(Object.hasOwn(copy, "metainfo"), false, "no metainfo is written");
+});
+
+test("buildDesignCopyDocument keeps phase external service configurations (#729)", () => {
+    const copy = buildDesignCopyDocument(sourceDesign(), { title: "Copy" });
+
+    assert.deepEqual(copy.phases, sourceDesign().phases);
 });
 
 test("buildDesignCopyDocument does not share or modify the source document", () => {
@@ -56,17 +68,9 @@ test("buildDesignCopyDocument does not share or modify the source document", () 
 
     const { configurations } = copy.phases[0].externalServices;
     configurations["polyadic-devils-advocate"].llm_tier = "advanced";
+    copy.phases[1].items[0].definition.elements[0].name = "Changed";
 
     assert.deepEqual(source, sourceDesign());
-});
-
-test("buildDesignCopyDocument tolerates designs without metainfo", () => {
-    const source = sourceDesign();
-    delete source.metainfo;
-
-    const copy = buildDesignCopyDocument(source, { title: "Copy" });
-
-    assert.deepEqual(copy.metainfo, { title: "Copy" });
 });
 
 // Comparing modes in a study (#870): the copy keeps the phase's tutor mode,
@@ -93,35 +97,9 @@ test("buildDesignCopyDocument keeps the tutor's evaluation mode, independently o
 // keeps each phase's durationMinutes and phases without one stay untimed.
 test("buildDesignCopyDocument keeps each phase's duration", () => {
     const source = sourceDesign();
-    source.phases[0].durationMinutes = 25;
-    source.phases.push({ mode: "team", stdntAmount: 3 });
 
     const copy = buildDesignCopyDocument(source, { title: "Copy" });
 
-    assert.equal(copy.phases[0].durationMinutes, 25);
+    assert.equal(copy.phases[0].durationMinutes, 15);
     assert.equal(Object.hasOwn(copy.phases[1], "durationMinutes"), false);
-});
-
-// An imported copy stores no colleague's address (#1342): the source
-// author's `metainfo.email` stays behind, and the author's name stays as
-// attribution.
-test("buildDesignCopyDocument drops the source author's email and keeps the rest of metainfo", () => {
-    const source = sourceDesign();
-    source.metainfo = {
-        title:         "Caso Sebastián",
-        author:        "Olga Other",
-        institution:   "Universidad",
-        creation_date: 1767225600000,
-        email:         "olga.other@example.org",
-    };
-
-    const copy = buildDesignCopyDocument(source, { title: "Caso Sebastián (copia)" });
-
-    assert.deepEqual(copy.metainfo, {
-        title:         "Caso Sebastián (copia)",
-        author:        "Olga Other",
-        institution:   "Universidad",
-        creation_date: 1767225600000,
-    });
-    assert.equal(source.metainfo.email, "olga.other@example.org", "the source is unchanged");
 });

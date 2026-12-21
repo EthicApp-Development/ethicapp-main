@@ -24,12 +24,8 @@ const OWNED_DESIGN = {
 };
 
 function rowsFor(sql) {
-    if (/^\s*SELECT design, complete, completeness_errors\s+FROM designs\s+WHERE id = \$1/u.test(sql)) {
-        return [{
-            design:              OWNED_DESIGN.design,
-            complete:            OWNED_DESIGN.complete,
-            completeness_errors: OWNED_DESIGN.completeness_errors,
-        }];
+    if (/^\s*SELECT id, design_uuid, design\b[\s\S]*?\bFROM designs\s+WHERE id = \$1/u.test(sql)) {
+        return [{ ...OWNED_DESIGN, visibility: "private", locked: false }];
     }
     if (/^\s*SELECT id, creator\b[\s\S]*?\bFROM designs\s+WHERE id = \$1/u.test(sql)) {
         return [{ id: DESIGN_ID, creator: TEACHER_ID }];
@@ -124,10 +120,13 @@ describe("design authoring endpoints require role P", () => {
         });
 
         assert.equal(status, 200);
-        assert.deepEqual(JSON.parse(body.result), OWNED_DESIGN.design);
-        // The stored completeness comes beside the document (#1325).
-        assert.equal(body.complete, false);
-        assert.deepEqual(body.completenessErrors, OWNED_DESIGN.completeness_errors);
+        // The document and the row's fields side by side (#1326), the stored
+        // completeness among the row's fields (#1325).
+        assert.deepEqual(body.result.design, OWNED_DESIGN.design);
+        assert.equal(body.result.id, DESIGN_ID);
+        assert.equal(body.result.userOwned, true);
+        assert.equal(body.result.complete, false);
+        assert.deepEqual(body.result.completenessErrors, OWNED_DESIGN.completeness_errors);
     });
 
     it("lets a teacher archive their design", async () => {

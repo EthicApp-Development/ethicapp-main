@@ -133,11 +133,13 @@ describe("caseOwnDesignsJsonSql (#1012)", () => {
     });
 
     it("gives each design's id, title and archived flag, and nothing else", () => {
-        const keys = [...flat.matchAll(/'([a-zA-Z]+)',/gu)].map(match => match[1]);
+        // Object keys, not the document path `->> 'title'`.
+        const keys = [...flat.matchAll(/(?<!->> )'([a-zA-Z]+)',/gu)].map(match => match[1]);
 
         assert.deepEqual(keys, ["id", "title", "archived"]);
-        assert.ok(flat.includes(
-            "COALESCE( own_design.design #>> '{metainfo,title}', own_design.design ->> 'title' )"));
+        // The v2 title, at the document's root (#1326).
+        assert.ok(flat.includes("'title', NULLIF(own_design.design ->> 'title', '')"));
+        assert.doesNotMatch(flat, /metainfo/u);
     });
 
     it("lists the designs not archived first, newest first, or an empty array", () => {

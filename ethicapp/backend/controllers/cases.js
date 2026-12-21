@@ -151,7 +151,7 @@ const caseSharingSelectSql = `
     COALESCE((
         SELECT json_agg(json_build_object(
             'id', d.id,
-            'title', COALESCE(d.design #>> '{metainfo,title}', d.design ->> 'title', 'Untitled design'),
+            'title', COALESCE(NULLIF(d.design ->> 'title', ''), 'Untitled design'),
             'licenseCode', d.license_code,
             'attributionText', d.attribution_text
         ) ORDER BY d.id DESC)

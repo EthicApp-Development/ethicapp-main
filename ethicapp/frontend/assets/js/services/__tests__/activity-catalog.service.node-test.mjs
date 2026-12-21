@@ -9,7 +9,15 @@ import {
     LaunchActivityError,
 } from "../activity-catalog.service.js";
 
-const DESIGN = { id: 7, type: "semantic_differential", metainfo: { title: "Privacidad" } };
+// A listed design (#1326): its v2 document under `design`, its row's fields beside it.
+const DESIGN = {
+    id:     7,
+    design: {
+        schemaVersion: "ethicapp-design/v2",
+        title:         "Privacidad",
+        phases:        [{ items: [{ type: "semantic-differential" }] }],
+    },
+};
 
 function createService(responses) {
     const requests = [];
@@ -43,6 +51,19 @@ describe("ActivityCatalogService.createActivity", () => {
         });
         assert.deepEqual(requests[1].data, { sessionId: 41, designId: 7 });
         assert.equal(service.getActivities().length, 1);
+    });
+
+    it("names a session of a design with a rankable list as a ranking session", async () => {
+        const { service, requests } = createService(ok);
+        const ranking = {
+            id:     8,
+            design: { title: "Orden", phases: [{ items: [{ type: "rankable-list" }] }] },
+        };
+
+        await service.createActivity(ranking, "Sección 3");
+
+        assert.equal(requests[0].data.name, "Orden");
+        assert.equal(requests[0].data.type, "R");
     });
 
     it("sends aiServices false when the teacher turned them off", async () => {

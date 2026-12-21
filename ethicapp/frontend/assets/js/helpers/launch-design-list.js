@@ -5,6 +5,12 @@
 // Plain functions over the payloads of GET /designs and GET /activities, so
 // the wizard's controller only wires them to the page.
 
+import {
+    isListedDesignValid,
+    listedDesignPhases,
+    listedDesignTitle,
+    phaseItems,
+} from "./listed-design.js";
 import { isValidPhaseDuration } from "./phase-duration.js";
 import { phaseEnabledServiceIds } from "./service-configuration-summary.js";
 
@@ -31,7 +37,7 @@ function isOwnActiveDesign(design) {
 
 /** A design the teacher can launch: their own, not archived and valid. */
 export function isLaunchableDesign(design) {
-    return isOwnActiveDesign(design) && design.valid === true;
+    return isOwnActiveDesign(design) && isListedDesignValid(design);
 }
 
 /** The launchable designs among `designs`, in their original order. */
@@ -45,7 +51,7 @@ export function launchableDesigns(designs) {
  */
 export function countDesignsWithErrors(designs) {
     return (Array.isArray(designs) ? designs : [])
-        .filter(design => isOwnActiveDesign(design) && design.valid !== true)
+        .filter(design => isOwnActiveDesign(design) && !isListedDesignValid(design))
         .length;
 }
 
@@ -120,7 +126,7 @@ export function normalizeSearchText(value) {
 function designSearchText(design) {
     const tags = Array.isArray(design?.tags) ? design.tags.map(tag => tag?.label) : [];
     return normalizeSearchText([
-        design?.metainfo?.title,
+        listedDesignTitle(design),
         design?.associatedCase?.title,
         ...tags,
     ].filter(Boolean).join(" \u0000 "));
@@ -192,11 +198,11 @@ export function phaseCountKey(count) {
  * One row of the list: the design and what the row shows about it.
  */
 export function buildLaunchRow(design, stats, formatDate) {
-    const phaseCount = Array.isArray(design?.phases) ? design.phases.length : 0;
+    const phaseCount = listedDesignPhases(design).length;
     return {
         id:             design.id,
         design,
-        title:          design?.metainfo?.title || "",
+        title:          listedDesignTitle(design),
         caseTitle:      design?.associatedCase?.title || "",
         phaseCount,
         phaseCountKey:  phaseCountKey(phaseCount),
@@ -223,16 +229,17 @@ export function buildLaunchList(designs, activities, { query = "", formatDate = 
 }
 
 /**
- * The phases of the preview: mode, group size, chat, number of questions,
+ * The phases of the preview: mode, group size, chat, number of questions
+ * (the phase's items, #1326),
  * duration in minutes (null when the phase has none, #1107) and the AI
  * services, named by `serviceName(id)` (null when it has no name).
  */
 export function describeDesignPhases(design, serviceName = () => null) {
-    return (Array.isArray(design?.phases) ? design.phases : []).map((phase, index) => {
+    return listedDesignPhases(design).map((phase, index) => {
         const isTeam = phase?.mode === "team";
         const size = Number(phase?.stdntAmount);
         const groupSize = isTeam && Number.isInteger(size) && size > 0 ? size : null;
-        const questionCount = Array.isArray(phase?.questions) ? phase.questions.length : 0;
+        const questionCount = phaseItems(phase).length;
         const minutes = phase?.durationMinutes;
         return {
             number:           index + 1,

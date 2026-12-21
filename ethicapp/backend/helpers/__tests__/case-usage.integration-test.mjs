@@ -193,28 +193,33 @@ test("case uses: the teacher's own designs, archived last, and no one else's (#1
     const caseId = await createCase(author);
     const otherCaseId = await createCase(author);
     const older = await createDesign(colleague, caseId, {
-        design: { metainfo: { title: "Older" } },
+        design: { title: "Older" },
     });
     const archived = await createDesign(colleague, caseId, {
         archived: true,
-        design:   { title: "Legacy title" },
+        design:   { title: "Archived" },
     });
     const newer = await createDesign(colleague, caseId, {
-        design: { metainfo: { title: "Newer" } },
+        design: { title: "Newer" },
     });
     const untitled = await createDesign(colleague, caseId);
-    await createDesign(colleague, otherCaseId, { design: { metainfo: { title: "Other case" } } });
-    await createDesign(author, caseId, { design: { metainfo: { title: "Author's design" } } });
+    await createDesign(colleague, otherCaseId, { design: { title: "Other case" } });
+    await createDesign(author, caseId, { design: { title: "Author's design" } });
+    // A v1 title in `metainfo` is not read: v2 titles are at the root (#1326).
+    const v1Titled = await createDesign(colleague, caseId, {
+        design: { metainfo: { title: "V1 title" } },
+    });
 
     // Several activities of one design do not repeat it.
     await launchActivity(newer, colleague);
     await launchActivity(newer, colleague);
 
     assert.deepEqual((await usesOf(colleague, caseId)).own_designs, [
+        { id: v1Titled, title: null, archived: false },
         { id: untitled, title: null, archived: false },
         { id: newer, title: "Newer", archived: false },
         { id: older, title: "Older", archived: false },
-        { id: archived, title: "Legacy title", archived: true },
+        { id: archived, title: "Archived", archived: true },
     ]);
 });
 

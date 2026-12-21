@@ -6,6 +6,8 @@
 // links it offers ("Edit copy", "Undo", "View in My designs"). The page shows
 // one notice at a time, for a few seconds, and the teacher can dismiss it.
 
+import { listedDesignTitle } from "./listed-design.js";
+
 /** The delete dialog's answers. */
 export const DELETE_CHOICE_DELETE = "delete";
 export const DELETE_CHOICE_ARCHIVE = "archive";
@@ -29,10 +31,9 @@ export function deleteChoiceOf(value) {
         : DELETE_CHOICE_CANCEL;
 }
 
-/** A design's title, or "" when the design or its title is missing. */
+/** A listed design's title, or "" when the design or its title is missing. */
 export function designTitle(design) {
-    const title = design?.metainfo?.title;
-    return typeof title === "string" ? title.trim() : "";
+    return listedDesignTitle(design);
 }
 
 /** The title of the design with this id among `designs`, or "". */

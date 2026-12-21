@@ -11,7 +11,7 @@
     <div class="row" ng-if="!dvc.isDesignUnavailable && dvc.design">
         <div class="col-md-12">
             <div>
-                <h2><i class="fa fa-paint-brush"></i> {{ 'view_design_title' | translate }}: {{ dvc.design.metainfo.title }}</h2>
+                <h2><i class="fa fa-paint-brush"></i> {{ 'view_design_title' | translate }}: {{ dvc.title() }}</h2>
                 <button type="button" class="btn btn-default btn-sm" ng-click="dvc.goBack()">
                     <i class="fa fa-arrow-left" aria-hidden="true"></i> {{ 'go_back' | translate }}
                 </button>
@@ -56,7 +56,7 @@
                 <strong>{{ 'design_planned_duration_label' | translate }}:</strong>
                 {{ dvc.plannedDurationText().key | translate:dvc.plannedDurationText().values }}
             </p>
-            <design-viewer design="dvc.design" case-videos="dvc.associatedCase.videos"
+            <design-viewer design="dvc.design.design" case-videos="dvc.associatedCase.videos"
                 claim-typology="dvc.claimTypology"></design-viewer>            
         </div>
     </div>

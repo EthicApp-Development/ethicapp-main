@@ -8,17 +8,18 @@
 // A design's status is one of, in this order of precedence:
 // - "in-use": activities use it, or it is locked. It cannot be edited or
 //   deleted, whatever its errors, so the row offers "Duplicate to edit".
-// - "errors": its stored `valid` flag is not true, the same rule the launch
-//   wizard and the server's launch check use, so "With errors" here lists the
-//   designs the wizard leaves out. The number comes from `validateDesign`, the
-//   editor's validator, run on the client: no count is stored or returned by
-//   the server.
+// - "errors": its stored completeness is not true (isListedDesignValid,
+//   #1325), the same rule the launch wizard and the server's launch check
+//   use, so "With errors" here lists the designs the wizard leaves out. The
+//   number is the count of the stored completeness errors when the answer
+//   carries them; the designs list does not, so the row says "With errors"
+//   without a number.
 // - "ready": it can be edited and launched.
 // `shared` and `archived` are flags beside the status, not statuses: an
 // archived design keeps its status in the Archived tab.
 
 import { launchStatsByDesign } from "./launch-design-list.js";
-import { validateDesign } from "./phase-validation-helpers.js";
+import { isListedDesignValid, listedDesignErrorCount } from "./listed-design.js";
 
 export const DESIGN_STATUS_READY = "ready";
 export const DESIGN_STATUS_ERRORS = "errors";
@@ -33,26 +34,12 @@ function designIdOf(value) {
     return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-function lengthOf(value) {
-    return Array.isArray(value) ? value.length : 0;
-}
-
 /**
- * How many errors the editor's validator finds in the design: one per message,
- * global or in a phase (an item's messages, grouping, instructions, other).
+ * How many completeness errors the server stored for the listed design
+ * (#1325), or 0 when the answer does not carry them.
  */
 export function countDesignErrors(design) {
-    const { validationErrors } = validateDesign(design);
-    let count = lengthOf(validationErrors?.global);
-    for (const phaseErrors of Object.values(validationErrors?.phases || {})) {
-        for (const itemMessages of Object.values(phaseErrors?.items || {})) {
-            count += lengthOf(itemMessages);
-        }
-        count += lengthOf(phaseErrors?.groupingConfig);
-        count += lengthOf(phaseErrors?.phaseInstructions);
-        count += lengthOf(phaseErrors?.other);
-    }
-    return count;
+    return listedDesignErrorCount(design);
 }
 
 /**
@@ -80,16 +67,16 @@ export function activityCountsByDesign(activities) {
  *   shared: boolean,
  *   archived: boolean,
  *   own: boolean,
- * }} `errorCount` is the validator's count for a design with errors, and 0
- *   otherwise; it can also be 0 when the stored flag predates a change of the
- *   validator, so the page should then show "With errors" without a number.
+ * }} `errorCount` is the number of stored completeness errors of a design
+ *   with errors when the answer carries them, and 0 otherwise; the page then
+ *   shows "With errors" without a number.
  *   `activityCount` is 0 for a design that is locked without activities of
  *   this teacher.
  */
 export function deriveDesignStatus(design, activityCounts = new Map()) {
     const activityCount = activityCounts.get(designIdOf(design?.id)) || 0;
     const inUse = activityCount > 0 || design?.locked === true;
-    const hasErrors = design?.valid !== true;
+    const hasErrors = !isListedDesignValid(design);
 
     let status = DESIGN_STATUS_READY;
     if (inUse) {

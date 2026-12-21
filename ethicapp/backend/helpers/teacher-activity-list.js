@@ -48,7 +48,7 @@ export const TEACHER_ACTIVITIES_SQL = `
         sessions.status,
         sessions.type,
         designs.id AS "designId",
-        designs.design -> 'metainfo' ->> 'title' AS "designTitle",
+        designs.design ->> 'title' AS "designTitle",
         sessions.ai_services_enabled,
         sessions.time_mode,
         sessions.finished_at AS "finishedAt",

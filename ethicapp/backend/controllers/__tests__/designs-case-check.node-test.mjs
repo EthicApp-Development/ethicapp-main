@@ -127,7 +127,8 @@ function updateDesign(designId, body) {
     return requestRouter(designsRouter, {
         method:  "PATCH",
         path:    `/designs/${designId}`,
-        body:    { design: { id: designId, ...DESIGN }, ...body },
+        // The document alone: the design's id is in the path (#1326).
+        body:    { design: DESIGN, ...body },
         session: TEACHER,
     });
 }

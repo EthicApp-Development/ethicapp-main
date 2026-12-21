@@ -590,7 +590,7 @@ async function upsertDesign(pool, activity, ownerId, caseId) {
             SELECT id
             FROM designs
             WHERE creator = $1
-              AND COALESCE(design #>> '{metainfo,title}', design ->> 'title', '') = $2
+              AND COALESCE(design ->> 'title', '') = $2
             LIMIT 1
         `,
         [ownerId, title]

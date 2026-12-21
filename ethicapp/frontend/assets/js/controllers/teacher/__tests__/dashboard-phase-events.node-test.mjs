@@ -89,7 +89,13 @@ async function createDashboard({ localNow = LOCAL_NOW } = {}) {
         $translate, fn => fn(),
         ActivityStateService,
         { takeLaunchNotice: () => [] },
-        { getDesignById: async () => ({ id: 7, type: "semantic_differential", phases: [{}, {}, {}] }) },
+        {
+            // A listed design (#1326): the document under `design`.
+            getDesignById: async () => ({
+                id:     7,
+                design: { type: "semantic_differential", phases: [{}, {}, {}] },
+            }),
+        },
         { getCaseByDesignId: async () => null }, null,
         { innerWidth: 1920, document: { title: "EthicApp" } },
         toast, () => localNow);
