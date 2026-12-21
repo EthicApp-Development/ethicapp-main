@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.ethicapp.local/items/rankable-list/definition-v1.schema.json",
+  "title": "Rankable List Item Definition v1",
+  "description": "The definition of a rankable-list item in an ethicapp-design/v2 document (definitionSchema \"rankable-list/v1\"): an optional prompt and the elements participants put in order, each with a stable key, a name and its justification settings. Converted ranking designs hold these items; the item type is not available to the editor or to launch until the rankable list epic, which also defines its response schema (decision D). Texts may be empty: the item type registry checks completeness and that element keys are unique within the item (decision B). See canonical-schemas/items/README.md.",
+  "type": "object",
+  "required": ["elements"],
+  "properties": {
+    "q_text": {
+      "description": "The prompt shown above the list, interpreted as q_text_content_type says (a v1 ranking phase's q_text). Optional; may be empty.",
+      "type": "string"
+    },
+    "q_text_content_type": { "$ref": "#/$defs/textContentType" },
+    "elements": {
+      "description": "The elements to put in order, in the order the teacher listed them (a v1 ranking phase's roles).",
+      "type": "array",
+      "items": { "$ref": "#/$defs/element" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "key": {
+      "description": "A stable key: a lower-case UUID v4, as crypto.randomUUID() writes it.",
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+
+    "textContentType": {
+      "description": "How a teacher-written text is interpreted (#762). A missing value means text/plain. Same enum as textContentType in ethicapp-v1.schema.json and ethicapp-design-v2.schema.json.",
+      "type": "string",
+      "enum": ["text/plain", "text/markdown"]
+    },
+
+    "element": {
+      "type": "object",
+      "required": ["key", "name", "just_required", "justify_order", "min_just_length"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "name": {
+          "description": "The element's label. May be empty.",
+          "type": "string"
+        },
+        "just_required": {
+          "description": "Whether a response must justify this element (a v1 role with a non-null type).",
+          "type": "boolean"
+        },
+        "justify_order": {
+          "description": "Whether the justification is about the element's position in the order (a v1 role whose type is \"order\").",
+          "type": "boolean"
+        },
+        "min_just_length": {
+          "description": "The minimum justification length (a v1 role's wc).",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

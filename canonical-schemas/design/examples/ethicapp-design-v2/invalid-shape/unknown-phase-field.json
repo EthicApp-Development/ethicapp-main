@@ -1,0 +1,127 @@
+{
+  "schemaVersion": "ethicapp-design/v2",
+  "title": "Reporting a colleague",
+  "description": "Two phases: an individual judgement, then a team discussion that ranks the people involved.",
+  "phases": [
+    {
+      "key": "51784088-80fa-4259-87ae-a6ab081854b7",
+      "mode": "individual",
+      "chat": false,
+      "anonymous": false,
+      "stdntAmount": 1,
+      "grouping_algorithm": null,
+      "instructions": "Read the case and answer **on your own**.",
+      "instructionsContentType": "text/markdown",
+      "durationMinutes": 15,
+      "prevPhasesResponse": [],
+      "items": [
+        {
+          "key": "141ffada-eb21-4a17-bd3a-f0db067c5936",
+          "type": "semantic-differential",
+          "definitionSchema": "semantic-differential/v1",
+          "definition": {
+            "q_text": "Should Ana report her colleague?",
+            "q_text_content_type": "text/plain",
+            "l_pole": "She must report",
+            "r_pole": "She must not report",
+            "points": 7,
+            "just_required": true,
+            "justification_minimum_length_required": true,
+            "min_just_length": 20
+          }
+        },
+        {
+          "key": "7c4625a3-f3e0-4158-b5df-63ae6e1f97cb",
+          "type": "semantic-differential",
+          "definitionSchema": "semantic-differential/v1",
+          "definition": {
+            "q_text": "How serious is the colleague's mistake?",
+            "l_pole": "Minor",
+            "r_pole": "Very serious",
+            "points": 5,
+            "just_required": false,
+            "justification_minimum_length_required": false,
+            "min_just_length": 0
+          }
+        }
+      ],
+      "questions": []
+    },
+    {
+      "key": "d78c37c3-1631-4aac-af43-985436f94b6f",
+      "mode": "team",
+      "chat": true,
+      "anonymous": true,
+      "stdntAmount": 3,
+      "grouping_algorithm": "random",
+      "instructions": "Discuss your answers with your team.",
+      "instructionsContentType": "text/plain",
+      "prevPhasesResponse": [
+        "51784088-80fa-4259-87ae-a6ab081854b7"
+      ],
+      "externalServices": {
+        "enabledServiceIds": [
+          "polyadic"
+        ],
+        "configurations": {
+          "polyadic": {
+            "mode": "contentCoverage",
+            "interventionsEnabled": true,
+            "maxInterventions": 3,
+            "topicHint": null
+          }
+        },
+        "contextItemKeys": [
+          "1ed38897-0909-46a4-a645-45bbf1346c6c"
+        ]
+      },
+      "items": [
+        {
+          "key": "82f72834-ef96-4b41-9676-0989aed83e33",
+          "type": "rankable-list",
+          "definitionSchema": "rankable-list/v1",
+          "definition": {
+            "q_text": "Order the people by how much responsibility they bear.",
+            "elements": [
+              {
+                "key": "27d3c07e-4ccd-401e-8993-7f54935756b2",
+                "name": "Ana",
+                "just_required": true,
+                "justify_order": true,
+                "min_just_length": 10
+              },
+              {
+                "key": "93b7048e-563d-4cea-9444-634bb3784585",
+                "name": "Her colleague",
+                "just_required": true,
+                "justify_order": false,
+                "min_just_length": 0
+              },
+              {
+                "key": "38b9cdc1-8aef-439c-8650-97d0e1b41074",
+                "name": "The hospital",
+                "just_required": false,
+                "justify_order": false,
+                "min_just_length": 0
+              }
+            ]
+          }
+        },
+        {
+          "key": "1ed38897-0909-46a4-a645-45bbf1346c6c",
+          "type": "semantic-differential",
+          "definitionSchema": "semantic-differential/v1",
+          "definition": {
+            "q_text": "As a team: should Ana report her colleague?",
+            "l_pole": "She must report",
+            "r_pole": "She must not report",
+            "points": 7,
+            "just_required": true,
+            "justification_minimum_length_required": false,
+            "min_just_length": 0
+          }
+        }
+      ]
+    }
+  ]
+}

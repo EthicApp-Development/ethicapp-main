@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.ethicapp.local/items/semantic-differential/definition-v1.schema.json",
+  "title": "Semantic Differential Item Definition v1",
+  "description": "The definition of a semantic-differential item in an ethicapp-design/v2 document (definitionSchema \"semantic-differential/v1\"): a question, two poles, a scale of points and the justification settings. Field names follow a v1 question and its ans_format, flattened, except values, which becomes points. Texts may be empty and numbers incomplete: the item type registry checks completeness, such as a scale of at least two points and the justification rules (decision B). See canonical-schemas/items/README.md.",
+  "type": "object",
+  "required": [
+    "q_text",
+    "l_pole",
+    "r_pole",
+    "points",
+    "just_required",
+    "justification_minimum_length_required",
+    "min_just_length"
+  ],
+  "properties": {
+    "q_text": {
+      "description": "The question written by the teacher, interpreted as q_text_content_type says. May be empty.",
+      "type": "string"
+    },
+    "q_text_content_type": { "$ref": "#/$defs/textContentType" },
+    "l_pole": {
+      "description": "The label of the scale's left end. May be empty.",
+      "type": "string"
+    },
+    "r_pole": {
+      "description": "The label of the scale's right end. May be empty.",
+      "type": "string"
+    },
+    "points": {
+      "description": "How many points the scale has; a response picks one of 1 to points (v1 ans_format.values). The registry requires at least 2.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "just_required": {
+      "description": "Whether a response must carry a justification.",
+      "type": "boolean"
+    },
+    "justification_minimum_length_required": {
+      "description": "Whether the justification must reach min_just_length.",
+      "type": "boolean"
+    },
+    "min_just_length": {
+      "description": "The minimum justification length when justification_minimum_length_required is true.",
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "textContentType": {
+      "description": "How a teacher-written text is interpreted (#762). A missing value means text/plain. Same enum as textContentType in ethicapp-v1.schema.json and ethicapp-design-v2.schema.json.",
+      "type": "string",
+      "enum": ["text/plain", "text/markdown"]
+    }
+  }
+}

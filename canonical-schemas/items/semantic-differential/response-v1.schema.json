@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.ethicapp.local/items/semantic-differential/response-v1.schema.json",
+  "title": "Semantic Differential Item Response v1",
+  "description": "A participant's response to a semantic-differential item whose definition follows semantic-differential/v1 (schema id semantic-differential-response/v1): the point picked on the scale and, optionally, a justification. The item type registry checks the response against the definition: value is at most points, and the justification meets just_required and min_just_length. See canonical-schemas/items/README.md.",
+  "type": "object",
+  "required": ["value"],
+  "properties": {
+    "value": {
+      "description": "The point picked, from 1 (the left pole) to the definition's points (the right pole).",
+      "type": "integer",
+      "minimum": 1
+    },
+    "justification": {
+      "description": "The participant's justification, as plain text. Optional.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

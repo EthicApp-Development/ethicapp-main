@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.ethicapp.local/design/ethicapp-design-v2.schema.json",
+  "title": "EthicApp Design v2",
+  "description": "The content of an activity design: its title, description and phases, each phase with its settings and its typed items (epic #1321). Phases and items have stable keys (UUID v4). Each item names its type and the schema of its definition; this schema leaves the definition open, and the item type registry validates it against that schema. Texts may be empty: this schema checks the shape of a design, and the registry checks whether it is complete (decision B). Key uniqueness and the references between keys cannot be expressed here; see canonical-schemas/design/README.md.",
+  "type": "object",
+  "required": ["schemaVersion", "title", "phases"],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "ethicapp-design/v2"
+    },
+    "title": {
+      "description": "The design's title. May be empty while the design is a draft.",
+      "type": "string"
+    },
+    "description": {
+      "description": "A description of the design for its author and the library. Optional; may be empty.",
+      "type": "string"
+    },
+    "phases": {
+      "description": "The phases, in the order they run. A design with no phase has the right shape and is incomplete.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/phase" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "key": {
+      "description": "A stable key: a lower-case UUID v4, as crypto.randomUUID() writes it. Phases and items share one key space, and a key is unique within a design.",
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+
+    "textContentType": {
+      "description": "How a teacher-written text is interpreted (#762). A missing value means text/plain: the text is shown as written, line breaks included, and never interpreted as Markdown. text/markdown is the CommonMark subset described in rich-text/README.md. Same enum as textContentType in ethicapp-v1.schema.json.",
+      "type": "string",
+      "enum": ["text/plain", "text/markdown"]
+    },
+
+    "phase": {
+      "type": "object",
+      "required": [
+        "key",
+        "mode",
+        "chat",
+        "anonymous",
+        "stdntAmount",
+        "grouping_algorithm",
+        "instructions",
+        "prevPhasesResponse",
+        "items"
+      ],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "mode": {
+          "type": "string",
+          "enum": ["individual", "team"]
+        },
+        "chat": { "type": "boolean" },
+        "anonymous": { "type": "boolean" },
+        "stdntAmount": {
+          "description": "Team size for team phases. Individual phases keep a value too, so that every phase has the same settings.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "grouping_algorithm": {
+          "description": "How team phases form groups: \"random\" forms new groups; \"preserve\" keeps the groups of the closest earlier team phase (helpers/groups-helper.js), which the editor offers from the second phase on; null where the phase does not group, such as individual phases. Whether \"preserve\" has an earlier grouped phase to keep is a reference check of design validation (#1325), not of this schema.",
+          "type": ["string", "null"],
+          "enum": ["random",
+        "preserve", null]
+        },
+        "instructions": {
+          "description": "Phase instructions written by the teacher, interpreted as instructionsContentType says. May be empty.",
+          "type": "string"
+        },
+        "instructionsContentType": { "$ref": "#/$defs/textContentType" },
+        "durationMinutes": {
+          "description": "How long the phase is planned to last, in whole minutes (#1107). A phase without it has no clock; the key is left out rather than stored as null or 0.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 180
+        },
+        "prevPhasesResponse": {
+          "description": "Keys of earlier phases whose responses the participants see in this phase.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/key" },
+          "uniqueItems": true
+        },
+        "externalServices": { "$ref": "#/$defs/externalServices" },
+        "items": {
+          "description": "The phase's items, in the order participants see them. A phase with no item has the right shape and is incomplete.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/item" }
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "externalServices": {
+      "description": "The phase's AI service settings. Every property is optional: no enabledServiceIds means no service is enabled, and no configurations means none is stored.",
+      "type": "object",
+      "properties": {
+        "enabledServiceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "configurations": {
+          "description": "Per-service settings for this phase, keyed by external service manifest id. Each value maps capability descriptor field keys to scalar values. A configuration for a service that is not in enabledServiceIds is kept but ignored, so turning the service off and on keeps the teacher's values.",
+          "type": "object",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/externalServiceConfiguration" }
+        },
+        "contextItemKeys": {
+          "description": "Keys of the items of this phase that the enabled services' agents receive as context (roadmap #1294, decision 6). Missing or empty means every item of the phase.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/key" },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "externalServiceConfiguration": {
+      "type": "object",
+      "propertyNames": { "minLength": 1 },
+      "additionalProperties": {
+        "type": ["string", "number", "boolean", "null"]
+      }
+    },
+
+    "item": {
+      "type": "object",
+      "required": ["key", "type", "definitionSchema", "definition"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "type": {
+          "description": "An item type id, such as semantic-differential or rankable-list. Any well-formed id has the right shape here; the item type registry refuses a type it does not know, so a new item type needs no new version of this schema.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+        },
+        "definitionSchema": {
+          "description": "The schema the definition follows, as <item type>/v<n>, such as semantic-differential/v1. The registry checks that it names a definition schema of the item's type.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*/v[1-9][0-9]*$"
+        },
+        "definition": {
+          "description": "The item's content and settings, left open here. The registry validates it against the schema definitionSchema names, such as canonical-schemas/items/semantic-differential/definition-v1.schema.json.",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
