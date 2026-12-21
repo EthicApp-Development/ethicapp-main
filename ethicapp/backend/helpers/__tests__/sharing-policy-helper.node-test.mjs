@@ -58,9 +58,12 @@ test("buildAttributionText creates a compact attribution snapshot", () => {
 });
 
 test("title and author helpers normalize existing case and design shapes", () => {
-    assert.equal(getDesignTitle({ metainfo: { title: "Design title" } }), "Design title");
-    assert.equal(getDesignTitle({ title: "Flat title" }), "Flat title");
+    // The v2 title, at the root (#1326); `metainfo` is not read.
+    assert.equal(getDesignTitle({ title: "Design title" }), "Design title");
+    assert.equal(getDesignTitle({ metainfo: { title: "Old title" } }), "Untitled design");
+    assert.equal(getDesignTitle({ title: "" }), "Untitled design");
     assert.equal(getDesignTitle({}), "Untitled design");
+    assert.equal(getDesignTitle(null), "Untitled design");
     assert.equal(getCaseAuthorName({ author_firstname: "Jane", author_lastname: "Doe" }), "Jane Doe");
 });
 

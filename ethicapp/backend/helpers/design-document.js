@@ -1,29 +1,25 @@
-// The design document stored in `designs.design` holds only what the teacher
-// authored. GET /designs (normalizeDesignRow in controllers/designs.js) merges
-// fields that come from the designs row and its joins into each document it
-// returns, and the editor sends that object back when it saves. Those fields
+// Fields of the designs row that v1 design documents may hold. Until #1326,
+// GET /designs merged them into each document it returned, and the editor sent
+// that object back when it saved, so documents saved then carry them. They
 // belong to the row: stored in the document, they go stale, and some name
 // other people (`associatedCase` holds the case author's name and email,
-// `sourceDesignAuthor` the source design's author). So the save routes and
-// the copy (POST /designs/:id/duplicate) drop them, and the takeout package
-// drops them from documents stored before they did (epic #1296, decision
-// "No author emails").
+// `sourceDesignAuthor` the source design's author).
 //
-// The list is every top-level field normalizeDesignRow sets that
-// canonical-schemas/ethicapp-v1.schema.json does not define. The fields the
-// schema defines stay, so that validation results do not change:
-// - `public`, `locked` and `userOwned` (baseDesign) also come from the row,
-//   but the schema defines them, and requires `public`;
-// - `metainfo` is the schema's. normalizeDesignRow adds the creator's
-//   `authorName` and `email` to it only for another teacher's design, which
-//   the teacher cannot save; account forgetting erases `metainfo.email`. A
-//   copy no longer keeps its source's `metainfo.email` (helpers/design-copy.js),
-//   and the takeout package keeps it only when it is the exporting teacher's
-//   own address (#1342).
+// Since #1326 (epic #1321) the designs API returns the document and the row
+// side by side (helpers/design-listing.js), and the save routes store the
+// sent document as it is: an `ethicapp-design/v2` document is closed, so
+// design validation (#1325) refuses one that carries these fields. This list
+// is what is left to clean up in documents stored before:
+// - upgradeDesignV1ToV2 drops them without a warning
+//   (services/design-upgrade/);
+// - the takeout package drops them from the v1 documents it exports
+//   (services/takeout/content-designs.js, epic #1296, decision "No author
+//   emails").
 //
-// Nothing reads these fields from a stored document: the save routes take the
-// case, the language and the tags from the request body, and every reader of
-// a listed design gets them from normalizeDesignRow.
+// It is every top-level field the listing merged that
+// canonical-schemas/ethicapp-v1.schema.json does not define. `public`,
+// `locked` and `userOwned`, which the listing merged too, are defined by the
+// v1 schema and stay in a v1 document.
 
 export const ROW_DERIVED_DESIGN_FIELDS = Object.freeze([
     // Identity: designs.id and designs.design_uuid (#1297).

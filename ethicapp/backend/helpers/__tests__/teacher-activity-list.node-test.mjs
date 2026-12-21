@@ -104,7 +104,9 @@ describe("TEACHER_ACTIVITIES_SQL (#1049)", () => {
     });
 
     it("selects the design's title, and not its document (#1055)", () => {
-        assert.ok(flatSql.includes("designs.design -> 'metainfo' ->> 'title' AS \"designTitle\""));
+        // The v2 title, at the document's root (#1326).
+        assert.ok(flatSql.includes("designs.design ->> 'title' AS \"designTitle\""));
+        assert.doesNotMatch(flatSql, /metainfo/u);
         assert.doesNotMatch(flatSql, /designs\.design\s*,/u, "no design document column");
         assert.doesNotMatch(flatSql, /designs\.design AS/u, "no design document column");
     });

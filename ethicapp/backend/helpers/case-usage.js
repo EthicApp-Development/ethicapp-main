@@ -92,10 +92,7 @@ export function caseOwnDesignsJsonSql(caseAlias, userParam) {
     return `COALESCE((
         SELECT json_agg(json_build_object(
             'id', own_design.id,
-            'title', NULLIF(COALESCE(
-                own_design.design #>> '{metainfo,title}',
-                own_design.design ->> 'title'
-            ), ''),
+            'title', NULLIF(own_design.design ->> 'title', ''),
             'archived', COALESCE(own_design.archived, false)
         ) ORDER BY COALESCE(own_design.archived, false), own_design.id DESC)
         FROM designs own_design

@@ -7,7 +7,7 @@ import { requireLaunchableDesign } from "../helpers/activity-owner-helper.js";
 import { checkDesignServicesBeforeLaunch } from "../helpers/ai-service-launch-notice.js";
 import { requireRole } from "../helpers/auth-helper.js";
 import { buildDesignCopyDocument } from "../helpers/design-copy.js";
-import { withoutRowDerivedFields } from "../helpers/design-document.js";
+import { designFromOwnRow, normalizeDesignRow } from "../helpers/design-listing.js";
 import {
     caseVideosJsonSql,
     normalizeCaseVideoSummaries,
@@ -27,7 +27,6 @@ import { requestCaseCopyAnalyses } from "../helpers/case-lifecycle-helper.js";
 import { copyReadyDesignAnalyses } from "../helpers/design-analyses-helper.js";
 import { checkDesignCase } from "../helpers/design-case-association.js";
 import { isCaseCopyableBy, isListedDesignImportableBy } from "../helpers/design-import.js";
-import { designCreatedAt, designUsesAiServices } from "../helpers/design-list-fields.js";
 import {
     designCompleteness,
     invalidDesignDocumentRefusal,
@@ -221,81 +220,6 @@ router.get("/languages", async (req, res) => {
     }
 });
 
-function normalizeDesignRow(row) {
-    const creatorName = getDesignAuthorName(row, row.design);
-    const visibility = normalizeVisibility(row.visibility, row.public ? PUBLIC_VISIBILITY : PRIVATE_VISIBILITY);
-    const design = {
-        ...row.design,
-        id: row.id,
-        public: isPublicVisibility(visibility),
-        visibility,
-        locked: row.locked,
-        archived: row.archived === true,
-        licenseCode: row.license_code || DESIGN_DEFAULT_LICENSE,
-        languageCode: row.language_code || DEFAULT_LANGUAGE_CODE,
-        attributionText: row.attribution_text,
-        originalDesignId: row.original_design_id,
-        importedFromDesignId: row.imported_from_design_id,
-        sourceDesignTitle: row.source_design_title,
-        sourceDesignAuthor: row.source_design_author,
-        sourceDesignLicenseCode: row.source_design_license_code,
-        isEditableCopy: row.is_editable_copy !== false,
-        caseId: row.case_id,
-        tags: Array.isArray(row.tags) ? row.tags : [],
-        associatedCase: row.case_id ? {
-            id: row.case_id,
-            title: row.case_title,
-            authorFirstname: row.case_author_firstname,
-            authorLastname: row.case_author_lastname,
-            authorEmail: row.case_author_email,
-            visibility: row.case_visibility || PRIVATE_VISIBILITY,
-            licenseCode: row.case_license_code || CASE_DEFAULT_LICENSE,
-            languageCode: row.case_language_code || DEFAULT_LANGUAGE_CODE,
-            archived: row.case_archived === true,
-            attributionText: row.case_attribution_text,
-            originalCaseId: row.case_original_case_id,
-            importedFromCaseId: row.case_imported_from_case_id,
-            sourceCaseTitle: row.case_source_case_title,
-            sourceCaseAuthor: row.case_source_case_author,
-            sourceCaseLicenseCode: row.case_source_case_license_code,
-            isEditableCopy: row.case_is_editable_copy !== false,
-            rightsStatus: row.case_rights_status,
-            licenseNotes: row.case_license_notes,
-            permissionStatement: row.case_permission_statement,
-            commercialSource: row.case_commercial_source,
-        } : null,
-        userOwned: row.user_owned,
-
-        // For the launch wizard's list (#967).
-        createdAt:      designCreatedAt(row.created_at),
-        usesAiServices: designUsesAiServices(row.design),
-
-        // The design's stable UUID (#1297), which the takeout export uses.
-        uuid: row.design_uuid,
-
-        // The stored completeness (#1325): null until the design is saved
-        // as a v2 document.
-        complete: row.complete ?? null,
-    };
-
-    if (!row.user_owned && creatorName) {
-        // An anonymized creator's address names no one, so none is shown.
-        const email = row.creator_anonymized === true
-            ? design.metainfo?.email
-            : row.creator_email || design.metainfo?.email;
-        design.metainfo = {
-            ...(design.metainfo || {}),
-            authorName: creatorName,
-            email,
-        };
-        if (!email) {
-            delete design.metainfo.email;
-        }
-    }
-
-    return design;
-}
-
 async function getUniqueDesignCopyTitle(client, userId, baseTitle, languageCode) {
     for (let copyIndex = 0; copyIndex < 1000; copyIndex += 1) {
         const candidateTitle = buildLocalizedCopyTitle(baseTitle, languageCode, copyIndex);
@@ -303,7 +227,7 @@ async function getUniqueDesignCopyTitle(client, userId, baseTitle, languageCode)
             SELECT id
             FROM designs
             WHERE creator = $1
-              AND COALESCE(design #>> '{metainfo,title}', design ->> 'title') = $2
+              AND design ->> 'title' = $2
             LIMIT 1;
         `, [userId, candidateTitle]);
 
@@ -477,7 +401,9 @@ router.get("/designs/:id", async (req, res) => {
         const result = await rpg2.singleSQL({
             dbcon: config.dbconnString,
             sql: `
-                SELECT design, complete, completeness_errors
+                SELECT id, design_uuid, design, creator, visibility, public, locked,
+                       archived, case_id, language_code, license_code,
+                       attribution_text, created_at, complete, completeness_errors
                 FROM designs
                 WHERE id = $1
                   AND ${READABLE_DESIGN_CONDITION}
@@ -488,15 +414,10 @@ router.get("/designs/:id", async (req, res) => {
             ],
         });
 
-        // Check if the design was found
+        // Check if the design was found. The document and the row's fields
+        // come side by side (#1326).
         if (result && result.design) {
-            // The stored completeness (#1325) comes beside the document.
-            return res.json({
-                status:             "ok",
-                result:             JSON.stringify(result.design),
-                complete:           result.complete ?? null,
-                completenessErrors: result.completeness_errors ?? null,
-            });
+            return res.json({ status: "ok", result: designFromOwnRow(result, req.session?.uid) });
         } else {
             return res.status(404).json({ status: "err", message: "Design not found" });
         }
@@ -506,6 +427,11 @@ router.get("/designs/:id", async (req, res) => {
     }
 });
 
+// Saving a design (#1326): the document is the request's `design`, stored
+// exactly as sent, and the column fields (case, visibility, license,
+// attribution, language, tags) come only from their own top-level fields.
+// Nothing is copied from the document into the columns or from the columns
+// into the document.
 router.post("/designs", async (req, res) => {
     if (!requireRole(req, res, "P")) {
         return;
@@ -537,10 +463,11 @@ router.post("/designs", async (req, res) => {
             return res.status(400).json({ status: "err", message: "Invalid input: Design data is required." });
         }
 
-        // The document to store is refused when malformed, before anything
-        // is read or written; a well-formed one is saved with its
-        // completeness (#1325).
-        const validation = validateDesign(withoutRowDerivedFields(design));
+        // The document to store, exactly the sent `design` (#1326), is
+        // refused when malformed, before anything is read or written; a
+        // well-formed one is saved with its completeness (#1325). Row fields
+        // sent inside it are refused: a v2 document is closed.
+        const validation = validateDesign(design);
         if (validation.shapeErrors.length > 0) {
             const invalid = invalidDesignDocumentRefusal(validation.shapeErrors);
             return res.status(invalid.status).json(invalid.body);
@@ -558,14 +485,13 @@ router.post("/designs", async (req, res) => {
         }
         const { caseId } = caseCheck;
 
-        const designNoId = withoutRowDerivedFields(design);
-        const configurationCheck = await validateServiceConfigurations(designNoId);
+        const configurationCheck = await validateServiceConfigurations(design);
         if (configurationCheck.errors.length > 0) {
             const invalid = invalidConfigurationResponse(configurationCheck);
             return res.status(invalid.status).json(invalid.body);
         }
         // A required case input whose analysis is not ready refuses the save (#1220).
-        const caseInputCheck = await checkDesignCaseInputs(designNoId, caseId);
+        const caseInputCheck = await checkDesignCaseInputs(design, caseId);
         if (caseInputCheck.missing.length > 0) {
             const refused = missingCaseInputsResponse(caseInputCheck, configurationCheck.warnings);
             return res.status(refused.status).json(refused.body);
@@ -607,7 +533,7 @@ router.post("/designs", async (req, res) => {
             `,
             sqlParams: [
                 rpg2.param("plain", sessionUid), // Pass the session user ID as creator
-                rpg2.param("plain", JSON.stringify(designNoId)), // Serialize the design object
+                rpg2.param("plain", JSON.stringify(design)),
                 rpg2.param("plain", caseId),
                 rpg2.param("plain", nextVisibility),
                 rpg2.param("plain", isPublicVisibility(nextVisibility)),
@@ -643,6 +569,9 @@ router.post("/designs", async (req, res) => {
     }
 });
 
+// Saves like POST /designs: `design` is stored as sent. A visibility, license,
+// attribution or language the request leaves out keeps its stored value, the
+// case follows checkDesignCase and the tags become the sent tag ids.
 router.patch("/designs/:id", async (req, res) => {
     if (!requireRole(req, res, "P")) {
         return;
@@ -675,10 +604,11 @@ router.patch("/designs/:id", async (req, res) => {
             return res.status(400).json({ status: "err", message: "Invalid input" });
         }
 
-        // The document to store is refused when malformed, before anything
-        // is read or written; a well-formed one is saved with its
-        // completeness (#1325).
-        const validation = validateDesign(withoutRowDerivedFields(design));
+        // The document to store, exactly the sent `design` (#1326), is
+        // refused when malformed, before anything is read or written; a
+        // well-formed one is saved with its completeness (#1325). Row fields
+        // sent inside it are refused: a v2 document is closed.
+        const validation = validateDesign(design);
         if (validation.shapeErrors.length > 0) {
             const invalid = invalidDesignDocumentRefusal(validation.shapeErrors);
             return res.status(invalid.status).json(invalid.body);
@@ -735,7 +665,6 @@ router.patch("/designs/:id", async (req, res) => {
             return res.status(refused.status).json(refused.body);
         }
 
-        const designNoId = JSON.stringify(withoutRowDerivedFields(design));
         const nextVisibility = normalizeVisibility(visibility, existingDesign.visibility || PRIVATE_VISIBILITY);
         if (nextVisibility === PUBLIC_VISIBILITY && caseId) {
             const associatedCase = await rpg2.singleSQL({
@@ -766,7 +695,7 @@ router.patch("/designs/:id", async (req, res) => {
             dbcon: config.dbconnString,
             sql: UPDATE_UNLOCKED_DESIGN_SQL,
             sqlParams: [
-                rpg2.param("plain", designNoId),
+                rpg2.param("plain", JSON.stringify(design)),
                 rpg2.param("plain", caseId),
                 rpg2.param("plain", designId),
                 rpg2.param("plain", nextVisibility),
@@ -1229,7 +1158,7 @@ router.post("/designs/:id/duplicate", async (req, res) => {
                 return designNotFoundResponse(res);
             }
 
-            const designNoId = buildDesignCopyDocument(design.design, {
+            const copyDocument = buildDesignCopyDocument(design.design, {
                 title: await getUniqueDesignCopyTitle(
                     client,
                     sessionUid,
@@ -1252,7 +1181,7 @@ router.post("/designs/:id/duplicate", async (req, res) => {
             }
 
             // The copy's completeness is its own document's (#1325).
-            const copyCompleteness = designCompleteness(designNoId);
+            const copyCompleteness = designCompleteness(copyDocument);
             const sourceTitle = getDesignTitle(design.design);
             const sourceAuthor = getDesignAuthorName(design, design.design);
             const sourceLicenseCode = design.license_code || DESIGN_DEFAULT_LICENSE;
@@ -1269,7 +1198,7 @@ router.post("/designs/:id/duplicate", async (req, res) => {
                 RETURNING id;
             `, [
                 sessionUid,
-                designNoId,
+                copyDocument,
                 copiedCaseId,
                 DESIGN_DEFAULT_LICENSE,
                 design.attribution_text,
