@@ -568,18 +568,24 @@ colliding emails, V43 does not run either.
 ## Design Documents v2 Cutover
 
 The `ethicapp` image ships `/app/backend/scripts/upgrade-designs-to-v2.js`
-(#1327, epic #1321). It converts every stored design document
+(#1327 and #1350, epic #1321). It converts every stored design document
 (`designs.design`) to `ethicapp-design/v2` with `upgradeDesignV1ToV2`
-(#1324), and reports what it converts and what it cannot. It is a runbook step, run by hand inside the `ethicapp`
-container; the entrypoint never runs it. It needs no environment variable
-beyond the database connection the container already has.
+(#1324), stores what goes with the converted document (see "What `--apply`
+writes" below), and reports what it converts and what it cannot. It is a
+runbook step, run by hand in a one-off `ethicapp` container; the entrypoint
+never runs it. It needs no environment variable beyond the database
+connection the container already has.
 
 The script has two modes:
 
 - `--dry-run`, the default, reads every design in id order, in batches,
   converts it in memory and writes a report. It writes nothing: its database
   sessions are read-only (`default_transaction_read_only`), so it can run
-  against a live database or against a copy of one, at any time.
+  against a live database or against a copy of one, at any time. To compute
+  the input hash of a claim typology it also reads the AI service policy and
+  the AI Additions connection through the application's own database
+  connection, as saving a design does; those reads are not in a read-only
+  session, but they only read.
 - `--apply --cutover` converts in batches of `--batch-size` designs (100 by
   default), each batch in one transaction. It skips designs already v2, so a
   second run changes nothing, and it leaves unchanged every design it cannot
@@ -593,24 +599,81 @@ The script has two modes:
 Until the cutover release, the running application reads v1 design documents,
 so converting them earlier would break every design in use. Run
 `--apply --cutover` only during the cutover release's deployment, after the
-migration job and with that release's images. Take a backup first
+migration job and with that release's images, as "Running it at the cutover"
+below describes. Take a backup first
 ([`production-backup-runbook.md`](./production-backup-runbook.md)): the
 conversion has no reverse.
 
+### What `--apply` writes
+
+For each v1 design it converts, one statement writes, only while the stored
+document is still the one it read:
+
+- the v2 document;
+- its completeness, `designs.complete` and `designs.completeness_errors`
+  (V54), with the errors a save of that document would store;
+- when the design's creator is anonymized (a forgotten teacher,
+  `users.anonymized_at`) and the design has no `author_name`,
+  `designs.author_name` (V55, decision F): the v1 `metainfo.author`, trimmed,
+  which v2 drops. A blank author, or one that holds an email address, writes
+  nothing, and `metainfo.email` is never read. A design whose creator is not
+  anonymized gets no `author_name`, also when a forgotten teacher transferred
+  it to that creator: forgetting the creator later fills it.
+
+Then, in the same transaction, it rewrites the design's claim typology
+(`design_analyses`, service `case-analyst-claim-typology`, decision G) when
+the typology names questions by position (`p<n>-q<m>`, the unit ids before
+#1330), only while the stored typology is still the one it read:
+
+- Each typology's `questionId` becomes the key the conversion gave the
+  question at that v1 position, and its `phaseId` the key of that phase. A
+  typology that answers another text than the converted question's, that
+  records no text hash, or whose position holds no question keeps its
+  positional id and is listed in the report; it would not match anyway.
+- `input_hash` becomes the hash the claim typology adapter computes for the
+  converted design, so the next save of the design requests no new
+  generation. That happens only when the stored hash is the one the adapter
+  computed before #1330 for the same case, questions and evidence inventory,
+  and no generation is in flight. Otherwise the stored hash stays, and the
+  next save requests a generation, as it would have before the cutover. The
+  hash depends on the current AI service policy and AI Additions connection,
+  which the script reads as a save does. Nothing is sent to AI Additions.
+
+For a design already v2 that has no stored completeness, it stores the
+completeness alone. A design already v2 keeps its claim typology as it is,
+since the v1 positions the typology names are gone.
+
+### The report
+
 The report is JSON. It goes to standard output, or to the file named by
-`--report <path>` inside the container; progress and a one-line summary go to
-standard error. Run `docker compose exec` with `-T`, so that standard output
-carries only the report. Its `counts` give the designs in total, v1, already
-v2, with another kind of document, convertible, converted, changed
-concurrently, with shape errors and incomplete, and each warning, shape error
-and completeness code with the number of occurrences and of designs. Each
-entry of `designs` gives a design's id, UUID, creator user id and outcome
-(`convertible` or `converted`, `already-v2`, `shape-errors`,
-`changed-concurrently`), its warnings, shape errors and completeness errors,
-each as a code and a JSON Pointer path. Warning paths point into the v1
-document, error paths into the v2 one. The report holds no titles, design
-text, names or emails, but its user ids and design ids identify teachers'
-work: keep it with the deployment's records, not in public places.
+`--report <path>` inside the container; progress, a one-line summary and the
+log lines of the external services registry go to standard error. Run
+`docker compose` with `-T`, so that standard output carries only the report.
+
+Its `counts` give the designs in total, v1, already v2, with another kind of
+document, convertible, converted, already v2 without completeness and with
+it stored, changed concurrently, with shape errors and incomplete; the
+author names to keep; the claim typologies that name questions by position,
+those to rewrite and rewritten, and their positional units, units to rewrite
+and units kept; and the number of occurrences and of designs of each warning,
+shape error and completeness code, and the number of each author name
+outcome, kept unit reason and input hash outcome.
+
+Each entry of `designs` gives a design's id, UUID, creator user id and outcome
+(`convertible` or `converted`, `already-v2`, `completeness-pending` or
+`completeness-stored`, `shape-errors`, `changed-concurrently`), its warnings,
+shape errors and completeness errors, each as a code and a JSON Pointer path,
+`authorName` (`from-metainfo`, `blank`, `email`, or null when no name is to
+be kept), and `claimTypology`, null unless the design's typology names
+questions by position. A `claimTypology` gives the typology's status, its
+positional units, the units to rewrite, the units kept with their reason
+(`text-changed`, `no-text-hash`, `no-question`), what happens to the input
+hash (`rewritten`, `out-of-date`, `in-flight`, `not-applicable`,
+`unverified`) and an outcome (`rewritable` or `rewritten`, `unchanged`,
+`changed-concurrently`). Warning paths point into the v1 document, error
+paths into the v2 one. The report holds no titles, design text, names or
+emails, but its user ids and design ids identify teachers' work: keep it with
+the deployment's records, not in public places.
 
 Each converted document, and each design already v2, is validated as saving
 a design validates it (`validateDesign`, #1325), which the report names in
@@ -627,12 +690,13 @@ its `completenessSource` (`design-validation`):
   an item type that is not available (converted ranking designs, decision
   D), or an item that breaks its type's rules.
 
-So the dry run's `incomplete` count, and its count for each completeness
-code, are what `--apply` will store as each design's completeness. The
-cutover release's `--apply` writes it with the converted design (#1350); the
-script on `main` writes only the converted document.
+So the dry run's `incomplete` count, its count for each completeness code,
+its author names and its claim typologies are what `--apply` will store.
 
-A dry run in the local Compose stack:
+### Dry runs before the cutover
+
+A dry run can run against a running stack at any time, with `exec`. In the
+local Compose stack:
 
 ```bash
 docker compose exec -T ethicapp \
@@ -651,8 +715,64 @@ docker compose --project-name "$COMPOSE_PROJECT_NAME" \
   > "design-upgrade-dry-run-$(date +%Y-%m-%d).json"
 ```
 
-At the cutover, the same command with `--apply --cutover` in place of
-`--dry-run` converts the designs.
+### Running it at the cutover
+
+The conversion runs before the cutover release's web service takes traffic.
+That release reads only v2 documents: until the script has converted them,
+every v1 design lists with an empty title and launch refuses it. It also runs
+before the canonical activity seed, which replaces a v1 seed design it finds
+by title with the manifest's v2 document; a design already v2 keeps its
+positional claim typology.
+
+So the script runs in a one-off container of the new `ethicapp` image, after
+the migration job and before the services start:
+
+- `--entrypoint node` replaces `/app/entrypoint.sh`, which ignores the
+  command it is given and starts the web process. Without the entrypoint, the
+  container runs neither the web process nor the seeds.
+- `-e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false` sets the canonical seed's
+  existing switch to off for that run. The entrypoint, which reads it (and
+  runs the seed when `NODE_ENV` is `development`), does not run, so the
+  switch is a safeguard that states the intent; no new variable is needed.
+- `docker compose run` starts the services `ethicapp` depends on. In the
+  local stack these include `flyway`, so the migrations are applied first.
+  Locally, the backend's dependencies come from the
+  `ethicapp_backend_node_modules` volume, which the development entrypoint
+  fills the first time the stack starts.
+
+On a deployed installation, from the deployment workspace:
+
+1. Take a backup.
+2. Stop the old release's `ethicapp` and `ethicapp-pdf-worker` services, or
+   put NGINX in maintenance mode ("NGINX Maintenance Mode" above), so that no
+   teacher saves a design while the script runs.
+3. Pull the cutover release's images and run the migration job.
+4. Run the dry run with the new image, and read its report:
+
+   ```bash
+   cd "$DEPLOY_PATH"
+   set -a && . apps/ethicapp/generated/compose.env && set +a
+   docker compose --project-name "$COMPOSE_PROJECT_NAME" \
+     --env-file apps/ethicapp/generated/compose.env \
+     run --rm -T --entrypoint node -e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false \
+     ethicapp /app/backend/scripts/upgrade-designs-to-v2.js --dry-run \
+     > "design-upgrade-dry-run-$(date +%Y-%m-%d).json"
+   ```
+
+5. Run the same command with `--apply --cutover` in place of `--dry-run`, and
+   keep its report:
+
+   ```bash
+   docker compose --project-name "$COMPOSE_PROJECT_NAME" \
+     --env-file apps/ethicapp/generated/compose.env \
+     run --rm -T --entrypoint node -e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false \
+     ethicapp /app/backend/scripts/upgrade-designs-to-v2.js --apply --cutover \
+     > "design-upgrade-apply-$(date +%Y-%m-%d).json"
+   ```
+
+   If its `changedConcurrently` count is not zero, run it again.
+6. Start the services (`docker compose ... up -d`), and take NGINX out of
+   maintenance mode if it was in it.
 
 ## Health Diagnostics Targets
 

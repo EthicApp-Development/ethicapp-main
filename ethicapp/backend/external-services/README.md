@@ -2384,11 +2384,16 @@ question; its callbacks come from the `case-analyst-api` Keycloak client.
   `invalid-result` and `adapter-error`.
 - **Typologies stored before #1330.** They name questions by position
   (`p<phase>-q<question>`), which no item key matches, and their input hash
-  was computed over those ids. After the design v2 cutover each question of
-  such a design has no typology (the tutor's reason is `no-typology`) until
-  the analysis is generated again: the design's first save requests it, since
-  its input hash differs, and so does an explicit generation from the design
-  view. A copy of such a design requests it when it is created.
+  was computed over those ids. The design v2 cutover script rewrites them
+  when it converts their design (#1350, decision G; `deploy/README.md`,
+  "Design Documents v2 Cutover"): each position becomes the key of the item
+  the conversion made of that question, and the input hash becomes the one
+  this adapter computes for the converted design, when the stored one was
+  current, so no generation is requested. A typology whose text hash no
+  longer matches its converted question keeps its positional id, and so a
+  question in that case has no typology (the tutor's reason is
+  `no-typology`) until the analysis is generated again: by a save whose input
+  hash differs, or by an explicit generation from the design view.
 
 The teacher's design view shows the typology read-only
 (`components/claim-typology-panel.component.js` and
