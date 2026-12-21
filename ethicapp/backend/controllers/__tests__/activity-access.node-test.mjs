@@ -122,6 +122,9 @@ const SD_DESIGN = { type: "semantic_differential", phases: [] };
 const JOIN_CODE = "JOIN42";
 // The document a launch reads to store its time mode (#1109).
 let launchedDesign = SD_DESIGN;
+// The completeness the launch transaction reads when it locks the design
+// (#1355); undefined reads the design's own, as the route's check does.
+let completeWhenLocked;
 
 function rowsFor(sql, params = []) {
     const [first, second] = params.map(Number);
@@ -145,8 +148,11 @@ function rowsFor(sql, params = []) {
             ? [{ design_id: first, owned: design.creator === second, complete: design.complete }]
             : [];
     }
-    if (/^\s*SELECT design\s+FROM designs\s+WHERE id = \$1;\s*$/u.test(sql)) {
-        return designs.has(first) ? [{ design: launchedDesign }] : [];
+    if (/^\s*SELECT design, complete\s+FROM designs\s+WHERE id = \$1\s+FOR UPDATE;\s*$/u.test(sql)) {
+        const design = designs.get(first);
+        return design
+            ? [{ design: launchedDesign, complete: completeWhenLocked ?? design.complete }]
+            : [];
     }
 
     // What the endpoints read once the check lets them through.
@@ -352,6 +358,27 @@ describe("POST /activities", () => {
             assert.deepEqual(body, { error: "Design not found." });
         } finally {
             designs.set(OTHER_DESIGN_ID, { ...designs.get(OTHER_DESIGN_ID), complete: true });
+        }
+    });
+
+    it("refuses with the same 409 a design that became incomplete before the launch locked it", async () => {
+        // A save committed an incomplete document between the check and the
+        // launch transaction (#1355, epic #1321, decision B).
+        completeWhenLocked = false;
+        try {
+            const { status, body } = await launch(OWNER);
+
+            assert.equal(status, 409);
+            assert.deepEqual(body, {
+                error: "This design is not complete and cannot be launched.",
+                code:  "DESIGN_INCOMPLETE",
+            });
+            const statements = db.queries.map(({ sql }) => sql.trim());
+            assert.equal(statements.at(-1), "ROLLBACK");
+            assert.ok(!statements.includes("COMMIT"));
+            assert.ok(!writes().some(({ sql }) => /INSERT INTO activity|UPDATE designs/u.test(sql)));
+        } finally {
+            completeWhenLocked = undefined;
         }
     });
 

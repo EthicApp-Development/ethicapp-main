@@ -1,7 +1,8 @@
 // Integration tests for the activity launch transaction, the AI service
-// policy pin and the time mode (#1109), against a real PostgreSQL database
-// with every migration applied (the time mode needs V45). Snapshot and lock
-// behavior cannot be checked with fakes.
+// policy pin, the time mode (#1109) and the completeness recheck (#1355),
+// against a real PostgreSQL database with every migration applied (the time
+// mode needs V45, the stored completeness V54). Snapshot and lock behavior
+// cannot be checked with fakes.
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. The tests insert users, designs, sessions and
@@ -13,8 +14,9 @@ import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import pg from "pg";
 
-import { launchActivity } from "../activity-launch-helper.js";
+import { DesignIncompleteAtLaunchError, launchActivity } from "../activity-launch-helper.js";
 import { pinSessionPolicy } from "../ai-service-policy.js";
+import { UPDATE_UNLOCKED_DESIGN_SQL } from "../design-update.js";
 
 const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
 const SKIP_REASON = DATABASE_URL
@@ -40,18 +42,26 @@ async function query(sql, params = []) {
 // A design whose first phase has a duration, and a second one without.
 const TIMED_DESIGN = { phases: [{ durationMinutes: 10 }, {}] };
 
-async function createFixture({ document = {} } = {}) {
+// The stored completeness (V54) of an incomplete design.
+const INCOMPLETENESS_ERRORS = [{ code: "no-phases", path: "/phases" }];
+
+// A design stored complete unless `complete` says otherwise (#1355): launch
+// refuses one whose stored completeness is not true.
+async function createFixture({ document = {}, complete = true } = {}) {
     const suffix = randomUUID();
     const [user] = await query(`
         INSERT INTO users (name, mail, role)
         VALUES ('Integration teacher', $1, 'P')
         RETURNING id;
     `, [`${suffix}@integration.test`]);
+    const completenessErrors = complete === null
+        ? null
+        : JSON.stringify(complete ? [] : INCOMPLETENESS_ERRORS);
     const [design] = await query(`
-        INSERT INTO designs (creator, design)
-        VALUES ($1, $2::jsonb)
+        INSERT INTO designs (creator, design, complete, completeness_errors)
+        VALUES ($1, $2::jsonb, $3, $4::jsonb)
         RETURNING id;
-    `, [user.id, JSON.stringify(document)]);
+    `, [user.id, JSON.stringify(document), complete, completenessErrors]);
     const [session] = await query(`
         INSERT INTO sessions (name, descr, creator, time, status, type)
         VALUES ('Integration session', '', $1, now(), 1, 'R')
@@ -78,6 +88,40 @@ async function sessionState(sessionId) {
         WHERE id = $1;
     `, [sessionId]);
     return { pin: Number(row.pin), code: row.code, activities: Number(row.activities) };
+}
+
+async function designState(designId) {
+    const [row] = await query(`
+        SELECT locked,
+               complete,
+               (SELECT count(*) FROM activity WHERE activity.design = designs.id) AS activities
+        FROM designs
+        WHERE id = $1;
+    `, [designId]);
+    return { locked: row.locked === true, complete: row.complete, activities: Number(row.activities) };
+}
+
+// A save of the design as PATCH /designs/:id writes it: the content update
+// with its completeness, only while the design is not locked. The row's other
+// fields are written back as they are.
+async function saveDesign(client, designId, { complete }) {
+    const [row] = await query(`
+        SELECT case_id, visibility, public, license_code, attribution_text, language_code
+        FROM designs
+        WHERE id = $1;
+    `, [designId]);
+    return client.query(UPDATE_UNLOCKED_DESIGN_SQL, [
+        JSON.stringify({ phases: [] }),
+        row.case_id,
+        designId,
+        row.visibility,
+        row.public,
+        row.license_code,
+        row.attribution_text,
+        row.language_code,
+        complete,
+        JSON.stringify(complete ? [] : INCOMPLETENESS_ERRORS),
+    ]);
 }
 
 async function storedTimeMode(sessionId) {
@@ -222,4 +266,114 @@ test("a concurrent launch keeps the pin of the launch that committed first", {
     } finally {
         clientA.release();
     }
+});
+
+// Decision B of epic #1321 (#1355): the route checks the stored completeness
+// before the launch transaction. A save that commits an incomplete document
+// in between is seen when the launch locks the design's row.
+test("a launch refuses a design whose stored completeness is not true, and leaves nothing", {
+    skip: SKIP_REASON,
+}, async () => {
+    for (const complete of [false, null]) {
+        const { designId, sessionId } = await createFixture({ complete });
+        const before = await sessionState(sessionId);
+
+        await assert.rejects(
+            launchActivity({ sessionId, designId, sessionCode: "INT020" }, { connect }),
+            DesignIncompleteAtLaunchError,
+            String(complete)
+        );
+
+        assert.deepEqual(await sessionState(sessionId), before, String(complete));
+        assert.deepEqual(await designState(designId), { locked: false, complete, activities: 0 });
+    }
+});
+
+test("a launch that waits for a save of an incomplete design is refused once the save commits", {
+    skip: SKIP_REASON,
+}, async () => {
+    const { designId, sessionId } = await createFixture();
+    const before = await sessionState(sessionId);
+
+    // The save updates the design and holds its transaction open.
+    const saving = await connect();
+    try {
+        await saving.query("BEGIN");
+        const saved = await saveDesign(saving, designId, { complete: false });
+        assert.equal(saved.rowCount, 1);
+
+        // The launch passed the route's check (the committed row is still
+        // complete) and waits for the save's lock on the design's row.
+        const launching = await connect();
+        const [{ pid }] = (await launching.query("SELECT pg_backend_pid() AS pid;")).rows;
+        const launch = launchActivity(
+            { sessionId, designId, sessionCode: "INT021" },
+            { connect: async () => launching }
+        );
+        const refused = assert.rejects(launch, DesignIncompleteAtLaunchError);
+        await waitUntilBlockedOnLock(pid);
+
+        await saving.query("COMMIT");
+        await refused;
+    } catch (error) {
+        await saving.query("ROLLBACK").catch(() => {});
+        throw error;
+    } finally {
+        saving.release();
+    }
+
+    assert.deepEqual(await sessionState(sessionId), before);
+    assert.deepEqual(await designState(designId), { locked: false, complete: false, activities: 0 });
+});
+
+test("a save that waits for a launch finds the design locked, and the launch stands", {
+    skip: SKIP_REASON,
+}, async () => {
+    const { designId, sessionId } = await createFixture();
+
+    // The launch runs up to its COMMIT, which waits, so its transaction
+    // holds the design's row.
+    const launching = await connect();
+    let reachCommit;
+    let commitLaunch;
+    const atCommit = new Promise((resolve) => {
+        reachCommit = resolve;
+    });
+    const committing = new Promise((resolve) => {
+        commitLaunch = resolve;
+    });
+    const heldClient = {
+        async query(sql, params) {
+            if (sql === "COMMIT") {
+                reachCommit();
+                await committing;
+            }
+            return launching.query(sql, params);
+        },
+        release: () => launching.release(),
+    };
+    const launch = launchActivity(
+        { sessionId, designId, sessionCode: "INT022" },
+        { connect: async () => heldClient }
+    );
+
+    const saving = await connect();
+    try {
+        await Promise.race([atCommit, launch]);
+
+        const [{ pid }] = (await saving.query("SELECT pg_backend_pid() AS pid;")).rows;
+        const save = saveDesign(saving, designId, { complete: false });
+        await waitUntilBlockedOnLock(pid);
+
+        commitLaunch();
+        await launch;
+        const saved = await save;
+        assert.equal(saved.rowCount, 0, "the design was locked when the save went on");
+    } finally {
+        commitLaunch();
+        await launch.catch(() => {});
+        saving.release();
+    }
+
+    assert.deepEqual(await designState(designId), { locked: true, complete: true, activities: 1 });
 });

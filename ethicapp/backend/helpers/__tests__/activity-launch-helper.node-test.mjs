@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { launchActivity } from "../activity-launch-helper.js";
+import {
+    DesignIncompleteAtLaunchError,
+    designIncompleteAtLaunchRefusal,
+    launchActivity,
+} from "../activity-launch-helper.js";
 
 const normalize = sql => sql.replace(/\s+/g, " ").trim();
 
+const DESIGN_SELECT = "SELECT design, complete FROM designs WHERE id = $1 FOR UPDATE;";
+
 // A fake `pg` client that records statements, optionally failing on one of
-// them. `design` is the document the launch reads from `designs`.
-function makeClient({ failOn = null, design = null } = {}) {
+// them. `design` and `complete` are the document and the stored completeness
+// the launch reads from `designs`; `missing` answers no row.
+function makeClient({ failOn = null, design = null, complete = true, missing = false } = {}) {
     const log = [];
     const params = [];
     const client = {
@@ -19,8 +26,8 @@ function makeClient({ failOn = null, design = null } = {}) {
             if (failOn && failOn.test(statement)) {
                 throw new Error(`Failed: ${statement}`);
             }
-            if (design && /^SELECT design FROM designs WHERE id = \$1;$/u.test(statement)) {
-                return { rows: [{ design }] };
+            if (statement === DESIGN_SELECT) {
+                return { rows: missing ? [] : [{ design, complete }] };
             }
             return { rows: [] };
         },
@@ -61,7 +68,7 @@ test("launchActivity: pins the session inside the launch transaction", async () 
     assert.equal(log[1], "PIN");
     assert.match(log[2], /^UPDATE sessions SET code = \$1 WHERE id = \$2 AND code IS NULL;$/);
     assert.match(log[3], /^UPDATE sessions SET ai_services_enabled = \$1 WHERE id = \$2 AND NOT EXISTS \(/);
-    assert.match(log[4], /^SELECT design FROM designs WHERE id = \$1;$/);
+    assert.equal(log[4], DESIGN_SELECT);
     assert.match(log[5], /^UPDATE sessions SET time_mode = \$1 WHERE id = \$2 AND NOT EXISTS \(/);
     assert.match(log[6], /^INSERT INTO activity \(design, session\)/);
     assert.match(log[7], /^UPDATE designs SET locked = TRUE WHERE id = \$1;$/);
@@ -100,7 +107,7 @@ test("launchActivity: stores the time mode of a design with durations (#1109)", 
         assert.match(log[index], /NOT EXISTS \( SELECT 1 FROM activity WHERE activity.session = sessions.id \)/);
         assert.ok(index < log.findIndex(statement => statement.startsWith("INSERT INTO activity")));
         // The design is read inside the transaction, with the launch's design id.
-        assert.deepEqual(params[log.indexOf("SELECT design FROM designs WHERE id = $1;") - 1], [34]);
+        assert.deepEqual(params[log.indexOf(DESIGN_SELECT) - 1], [34]);
         return params[index - 1];
     };
 
@@ -145,4 +152,68 @@ test("launchActivity: a failing pin rolls back before anything else runs", async
 
     assert.deepEqual(log, ["BEGIN", "ROLLBACK"]);
     assert.ok(client.released);
+});
+
+// Decision B of epic #1321 (#1355): the route checks completeness before the
+// transaction, and a save may commit an incomplete document in between. The
+// launch locks the design's row and checks again.
+test("launchActivity: refuses a design that is no longer complete when its row is locked", async () => {
+    for (const complete of [false, null]) {
+        const { client, log, params } = makeClient({ design: { phases: [] }, complete });
+        const { pin } = makePin(log);
+
+        await assert.rejects(
+            launchActivity(LAUNCH, { connect: async () => client, pinSessionPolicy: pin }),
+            (error) => {
+                assert.ok(error instanceof DesignIncompleteAtLaunchError);
+                assert.equal(error.code, "DESIGN_INCOMPLETE");
+                return true;
+            },
+            String(complete)
+        );
+
+        // The row is read FOR UPDATE inside the transaction, with the design id.
+        assert.deepEqual(params[log.indexOf(DESIGN_SELECT) - 1], [34]);
+        assert.equal(log.at(-1), "ROLLBACK");
+        assert.equal(log.at(-2), DESIGN_SELECT);
+        assert.ok(!log.includes("COMMIT"));
+        assert.ok(!log.some(statement => statement.startsWith("INSERT INTO activity")));
+        assert.ok(!log.some(statement => statement.startsWith("UPDATE designs")));
+        assert.ok(!log.some(statement => statement.startsWith("UPDATE sessions SET time_mode")));
+        assert.ok(client.released);
+    }
+});
+
+test("launchActivity: a complete design launches as before", async () => {
+    const { client, log } = makeClient({ design: { phases: [] }, complete: true });
+    const { pin } = makePin(log);
+
+    assert.deepEqual(
+        await launchActivity(LAUNCH, { connect: async () => client, pinSessionPolicy: pin }),
+        { policyVersionId: 5 }
+    );
+    assert.ok(log.includes("INSERT INTO activity (design, session) VALUES ($1, $2);"));
+    assert.equal(log.at(-1), "COMMIT");
+});
+
+test("launchActivity: a design id with no row is left to the activity insert", async () => {
+    // The foreign key refuses the insert, as before the completeness check.
+    const { client, log } = makeClient({ missing: true, failOn: /^INSERT INTO activity/ });
+    const { pin } = makePin(log);
+
+    await assert.rejects(
+        launchActivity(LAUNCH, { connect: async () => client, pinSessionPolicy: pin }),
+        /Failed: INSERT INTO activity/
+    );
+    assert.equal(log.at(-1), "ROLLBACK");
+});
+
+test("designIncompleteAtLaunchRefusal: the launch check's 409 for an incomplete design", () => {
+    assert.deepEqual(designIncompleteAtLaunchRefusal(), {
+        status: 409,
+        body:   {
+            error: "This design is not complete and cannot be launched.",
+            code:  "DESIGN_INCOMPLETE",
+        },
+    });
 });
