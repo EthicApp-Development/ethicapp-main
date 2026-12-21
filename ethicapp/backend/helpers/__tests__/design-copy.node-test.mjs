@@ -3,6 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 import { URL } from "node:url";
 import { buildDesignCopyDocument } from "../design-copy.js";
+import { ROW_DERIVED_DESIGN_FIELDS } from "../design-document.js";
 
 const V2_EXAMPLE = JSON.parse(fs.readFileSync(new URL(
     "../../../../canonical-schemas/design/examples/ethicapp-design-v2/valid/mixed-item-types.json",
@@ -102,4 +103,84 @@ test("buildDesignCopyDocument keeps each phase's duration", () => {
 
     assert.equal(copy.phases[0].durationMinutes, 15);
     assert.equal(Object.hasOwn(copy.phases[1], "durationMinutes"), false);
+});
+
+// A v1 document the cutover has not converted yet (#1355): the copy is the
+// one made before #1326 (via #1351). Addresses are placeholders.
+function sourceDesignV1() {
+    return {
+        id:                 42,
+        // A document saved from the listed design carries its UUID (#1297).
+        uuid:               "0b7c1f0e-5d4a-4c55-9a43-2f3b8f6f1a01",
+        type:               "semantic_differential",
+        public:             true,
+        visibility:         "public",
+        locked:             true,
+        complete:           true,
+        // The row-derived fields of the listed design, its case author's
+        // email included (epic #1296).
+        associatedCase:     { id: 9, authorEmail: "case-author@example.org" },
+        sourceDesignAuthor: "Source Author",
+        metainfo:           {
+            title:  "Reporting a colleague",
+            author: "Source Author",
+            email:  "source-author@example.org",
+        },
+        phases:             [{
+            mode:             "individual",
+            durationMinutes:  25,
+            externalServices: {
+                enabledServiceIds: ["polyadic-devils-advocate"],
+                configurations:    { "polyadic-devils-advocate": { llm_tier: "basic" } },
+            },
+        }],
+    };
+}
+
+test("buildDesignCopyDocument: a v1 copy holds no email and no row-derived field (#1355)", () => {
+    const copy = buildDesignCopyDocument(sourceDesignV1(), { title: "Reporting a colleague (copy)" });
+
+    for (const field of ROW_DERIVED_DESIGN_FIELDS) {
+        assert.equal(Object.hasOwn(copy, field), false, field);
+    }
+    assert.equal(JSON.stringify(copy).includes("@"), false, "no address is left anywhere");
+    assert.deepEqual(copy, {
+        type:     "semantic_differential",
+        title:    "Reporting a colleague (copy)",
+        public:   false,
+        locked:   false,
+        metainfo: { title: "Reporting a colleague (copy)", author: "Source Author" },
+        phases:   sourceDesignV1().phases,
+    });
+});
+
+test("buildDesignCopyDocument: a v1 copy without metainfo gets the title in a new one", () => {
+    const source = sourceDesignV1();
+    delete source.metainfo;
+
+    const copy = buildDesignCopyDocument(source, { title: "Copy" });
+
+    assert.deepEqual(copy.metainfo, { title: "Copy" });
+    assert.equal(copy.title, "Copy");
+});
+
+test("buildDesignCopyDocument: a v1 copy does not change its source", () => {
+    const source = sourceDesignV1();
+    const copy = buildDesignCopyDocument(source, { title: "Copy" });
+
+    copy.phases[0].externalServices.configurations["polyadic-devils-advocate"].llm_tier = "advanced";
+
+    assert.deepEqual(source, sourceDesignV1());
+});
+
+test("buildDesignCopyDocument: a v2 copy keeps every field and key of its source, and adds none (#1355)", () => {
+    const source = sourceDesign();
+
+    const copy = buildDesignCopyDocument(source, { title: "Copy" });
+
+    assert.deepEqual(Object.keys(copy).sort(), Object.keys(source).sort());
+    assert.deepEqual(allKeys(copy), allKeys(source));
+    for (const field of ["public", "locked", "metainfo"]) {
+        assert.equal(Object.hasOwn(copy, field), false, field);
+    }
 });
