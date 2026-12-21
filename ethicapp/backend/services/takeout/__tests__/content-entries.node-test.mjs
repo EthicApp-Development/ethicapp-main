@@ -280,6 +280,7 @@ function listedDesign(overrides = {}) {
         createdAt:      "2026-04-01T12:00:00.000Z",
         usesAiServices: false,
         uuid:           UUID.designValid,
+        complete:       null,
         ...overrides,
     });
 }

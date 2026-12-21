@@ -42,7 +42,8 @@ const REQUEST_TRIGGERS = Object.freeze([
 export const DESIGN_ANALYSES_SKIPPED = Object.freeze({
     NOT_FOUND:   "not-found",
     LOCKED:      "locked",
-    INVALID:     "invalid",
+    // The stored completeness (designs.complete, #1325) is not true.
+    INCOMPLETE:  "incomplete",
     NO_CASE:     "no-case",
     NO_SERVICES: "no-services",
 });
@@ -166,7 +167,7 @@ export async function readDesignForAnalyses(designId, query = rpg2.execSQL) {
     const rows = await query({
         dbcon: config.dbconnString,
         sql:   `
-            SELECT d.id, d.creator, d.locked, d.case_id, d.design,
+            SELECT d.id, d.creator, d.locked, d.complete, d.case_id, d.design,
                    ${designFingerprintSql("d")} AS design_fingerprint,
                    c.language_code AS case_language_code
             FROM designs AS d
@@ -260,8 +261,9 @@ async function requestServiceAnalysis(
  * requested after its ready analyses were copied. A saved design
  * (`trigger: "updated"`) dispatches `design-updated`.
  *
- * Nothing is requested for a locked design, a design whose document is not
- * `valid: true`, or a design without a case. Otherwise each design-scoped
+ * Nothing is requested for a locked design, a design whose stored
+ * completeness (`designs.complete`, #1325) is not true, or a design without a
+ * case. Otherwise each design-scoped
  * adapter that is usable under the current policy version and exports
  * designAnalysisInput() is asked whether it applies and for its input hash.
  * A generation is reserved and the trigger's hook dispatched, unless the stored
@@ -306,10 +308,10 @@ export async function requestDesignAnalyses(
         return skipped(DESIGN_ANALYSES_SKIPPED.LOCKED);
     }
 
-    const design = parseDesignDocument(designRow.design);
-    if (design?.valid !== true) {
-        return skipped(DESIGN_ANALYSES_SKIPPED.INVALID);
+    if (designRow.complete !== true) {
+        return skipped(DESIGN_ANALYSES_SKIPPED.INCOMPLETE);
     }
+    const design = parseDesignDocument(designRow.design);
     if (!designRow.case_id) {
         return skipped(DESIGN_ANALYSES_SKIPPED.NO_CASE);
     }

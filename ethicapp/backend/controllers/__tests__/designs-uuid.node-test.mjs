@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { after, beforeEach, describe, it } from "node:test";
 
 import designsRouter from "../designs.js";
+import { completeDesignV2 } from "./design-v2-documents.mjs";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 
 const OWNER_ID = 7;
@@ -121,11 +122,9 @@ describe("POST /designs/:id/duplicate gives the copy its own UUID (#1297)", () =
 describe("saving a design does not store its UUID in the document (#1297)", () => {
     // The editor sends back the object GET /designs returned, `uuid` included.
     const listedDesign = {
-        id:       DESIGN_ID,
-        uuid:     DESIGN_UUID,
-        type:     "semantic_differential",
-        metainfo: { title: "Design" },
-        phases:   [],
+        id:   DESIGN_ID,
+        uuid: DESIGN_UUID,
+        ...completeDesignV2(),
     };
 
     it("POST /designs drops `id` and `uuid` from the stored document", async () => {
@@ -139,11 +138,7 @@ describe("saving a design does not store its UUID in the document (#1297)", () =
         const insert = designWrite(/^\s*INSERT INTO designs\s*\(/u);
         assert.doesNotMatch(insert.sql, /design_uuid/u);
         const document = parsedDocument(insert.params[1]);
-        assert.deepEqual(document, {
-            type:     "semantic_differential",
-            metainfo: { title: "Design" },
-            phases:   [],
-        });
+        assert.deepEqual(document, completeDesignV2());
     });
 
     it("PATCH /designs/:id drops `id` and `uuid` and leaves the column alone", async () => {

@@ -50,6 +50,8 @@ export const ROW_DERIVED_DESIGN_FIELDS = Object.freeze([
     // Computed for the launch wizard's list (#967).
     "createdAt",
     "usesAiServices",
+    // designs.complete, the stored completeness (#1325).
+    "complete",
 ]);
 
 /**

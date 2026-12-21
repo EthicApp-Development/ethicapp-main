@@ -449,12 +449,13 @@ const TUTOR_PHASE = { externalServices: { enabledServiceIds: ["argumentation-tut
 function tutorDesign(questionText) {
     return {
         type:   "semantic_differential",
-        valid:  true,
         phases: [{ ...TUTOR_PHASE, questions: [{ q_text: questionText }] }],
     };
 }
 
-// A valid design with a case and one tutor question, as a save stores it.
+// A complete design with a case and one tutor question, as a save stores it:
+// with its stored completeness (designs.complete, #1325), which analyses
+// require. The document stays a v1 one, which the tutor's input reads.
 async function createSavedDesign(questionText) {
     const { userId, designId, serviceId } = await createDesign();
     const [ethicalCase] = await dbQuery(`
@@ -466,7 +467,9 @@ async function createSavedDesign(questionText) {
     await dbQuery(`
         UPDATE designs
         SET design = $2::jsonb,
-            case_id = $3
+            case_id = $3,
+            complete = true,
+            completeness_errors = '[]'::jsonb
         WHERE id = $1;
     `, [designId, JSON.stringify(tutorDesign(questionText)), ethicalCase.id]);
     return { userId, designId, serviceId, caseId: ethicalCase.id };
@@ -476,7 +479,9 @@ async function createSavedDesign(questionText) {
 async function saveDesign(designId, questionText) {
     await dbQuery(`
         UPDATE designs
-        SET design = $2::jsonb
+        SET design = $2::jsonb,
+            complete = true,
+            completeness_errors = '[]'::jsonb
         WHERE id = $1
           AND locked IS NOT TRUE;
     `, [designId, JSON.stringify(tutorDesign(questionText))]);

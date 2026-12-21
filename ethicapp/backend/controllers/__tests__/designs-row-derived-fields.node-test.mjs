@@ -11,6 +11,7 @@ import { after, beforeEach, describe, it } from "node:test";
 
 import designsRouter from "../designs.js";
 import { ROW_DERIVED_DESIGN_FIELDS } from "../../helpers/design-document.js";
+import { completeDesignV2 } from "./design-v2-documents.mjs";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 
 const OWNER_ID = 7;
@@ -160,8 +161,21 @@ describe("the row-derived fields of a listed design (epic #1296)", () => {
         assert.equal(design.associatedCase.authorEmail, CASE_AUTHOR_EMAIL, "the editor gets the case author");
     });
 
-    it("are not stored by POST /designs, which keeps the schema's fields", async () => {
-        const design = await listedDesign();
+    // A save validates the document it stores, without the row-derived fields
+    // (#1325): a v2 document sent with them is stored without them. The v1
+    // fields the list returns beside them (`public`, `locked`, `userOwned`,
+    // `metainfo`) are not v2 fields, so a listed v1 design sent back as it is
+    // is refused.
+    async function v2DocumentWithRowFields() {
+        const listed = await listedDesign();
+        const rowFields = Object.fromEntries(ROW_DERIVED_DESIGN_FIELDS
+            .filter(field => Object.hasOwn(listed, field))
+            .map(field => [field, listed[field]]));
+        return { ...rowFields, ...completeDesignV2() };
+    }
+
+    it("are not stored by POST /designs", async () => {
+        const design = await v2DocumentWithRowFields();
 
         const { status } = await send({
             method: "POST",
@@ -171,12 +185,12 @@ describe("the row-derived fields of a listed design (epic #1296)", () => {
 
         assert.equal(status, 200);
         const document = writtenDocument(/^\s*INSERT INTO designs\s*\(/u, 1);
-        assertStorable(document);
-        assert.deepEqual(document, { ...authoredDocument(), public: false, locked: false, userOwned: true });
+        assertStorable(document, { emails: [] });
+        assert.deepEqual(document, completeDesignV2());
     });
 
     it("are not stored by PATCH /designs/:id", async () => {
-        const design = await listedDesign();
+        const design = await v2DocumentWithRowFields();
 
         const { status } = await send({
             method: "PATCH",
@@ -186,8 +200,21 @@ describe("the row-derived fields of a listed design (epic #1296)", () => {
 
         assert.equal(status, 200);
         const document = writtenDocument(/^\s*UPDATE designs\s+SET design = \$1/u, 0);
-        assertStorable(document);
-        assert.deepEqual(document, { ...authoredDocument(), public: false, locked: false, userOwned: true });
+        assertStorable(document, { emails: [] });
+        assert.deepEqual(document, completeDesignV2());
+    });
+
+    it("leave a listed v1 design refused as it is", async () => {
+        const design = await listedDesign();
+
+        const { status, body } = await send({
+            method: "POST",
+            path:   "/designs",
+            body:   { design, visibility: "private" },
+        });
+
+        assert.equal(status, 400);
+        assert.equal(body.code, "INVALID_DESIGN_DOCUMENT");
     });
 
     it("are not copied by POST /designs/:id/duplicate from a document saved with them", async () => {

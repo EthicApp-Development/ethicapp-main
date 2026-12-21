@@ -1,8 +1,10 @@
 // GET /designs/:id/valid answers only for a design the teacher may read under
 // GET /designs/:id's rule, their own or a public one, and gives any other
-// design the same 404 as a missing one (#929, epic #923). PostgreSQL is a fake
-// pg pool that applies the readable-design condition when the SQL carries it,
-// so a query without the condition would leak the row.
+// design the same 404 as a missing one (#929, epic #923). It answers the
+// stored completeness (`designs.complete`, #1325), never the document's own
+// `valid` flag. PostgreSQL is a fake pg pool that applies the readable-design
+// condition when the SQL carries it, so a query without the condition would
+// leak the row.
 import assert from "node:assert/strict";
 import { after, beforeEach, describe, it } from "node:test";
 
@@ -16,18 +18,23 @@ const STUDENT_ID = 30;
 const OWN_DESIGN_ID = 12;
 const PUBLIC_DESIGN_ID = 13;
 const PRIVATE_DESIGN_ID = 14;
+const UNCONVERTED_DESIGN_ID = 15;
 const MISSING_DESIGN_ID = 999;
 
+// `design` is the stored document: its `valid` flag disagrees with the stored
+// completeness, which is the one answered.
 const designs = new Map([
-    [OWN_DESIGN_ID, { creator: TEACHER_ID, visibility: "private", valid: "true" }],
-    [PUBLIC_DESIGN_ID, { creator: OTHER_TEACHER_ID, visibility: "public", valid: "false" }],
-    [PRIVATE_DESIGN_ID, { creator: OTHER_TEACHER_ID, visibility: "private", valid: "true" }],
+    [OWN_DESIGN_ID, { creator: TEACHER_ID, visibility: "private", complete: true, design: { valid: false } }],
+    [PUBLIC_DESIGN_ID, { creator: OTHER_TEACHER_ID, visibility: "public", complete: false, design: { valid: true } }],
+    [PRIVATE_DESIGN_ID, { creator: OTHER_TEACHER_ID, visibility: "private", complete: true }],
+    // A v1 design the cutover has not converted has no completeness.
+    [UNCONVERTED_DESIGN_ID, { creator: TEACHER_ID, visibility: "private", complete: null, design: { valid: true } }],
 ]);
 
 const READABLE_CONDITION = /AND \(creator = \$2 OR visibility = 'public'\)/u;
 
 function rowsFor(sql, params) {
-    if (!/design ->> 'valid' AS valid\s+FROM designs/u.test(sql)) {
+    if (!/SELECT id, complete\s+FROM designs/u.test(sql)) {
         return [];
     }
     const [designId, uid] = params;
@@ -39,7 +46,7 @@ function rowsFor(sql, params) {
     if (READABLE_CONDITION.test(sql) && !readable) {
         return [];
     }
-    return [{ id: Number(designId), valid: design.valid }];
+    return [{ id: Number(designId), complete: design.complete }];
 }
 
 function sameId(left, right) {
@@ -57,7 +64,7 @@ function checkValidity(designId, session = { uid: TEACHER_ID, role: "P" }) {
 }
 
 function validityQueries() {
-    return db.queries.filter(query => /design ->> 'valid'/u.test(query.sql));
+    return db.queries.filter(query => /SELECT id, complete\s+FROM designs/u.test(query.sql));
 }
 
 describe("GET /designs/:id/valid", () => {
@@ -73,6 +80,13 @@ describe("GET /designs/:id/valid", () => {
 
     it("answers the validity of another teacher's public design", async () => {
         const { status, body } = await checkValidity(PUBLIC_DESIGN_ID);
+
+        assert.equal(status, 200);
+        assert.deepEqual(body, { status: "ok", valid: false });
+    });
+
+    it("answers a design without a stored completeness as not valid", async () => {
+        const { status, body } = await checkValidity(UNCONVERTED_DESIGN_ID);
 
         assert.equal(status, 200);
         assert.deepEqual(body, { status: "ok", valid: false });

@@ -15,6 +15,13 @@ import designsRouter, { OWN_DESIGN_CASE_SQL } from "../designs.js";
 import { ASSOCIABLE_CASE_SQL } from "../../helpers/design-case-association.js";
 import externalServicesRegistry from "../../services/external-services.service.js";
 import { normalizeDescriptor } from "../../services/capability-descriptors.service.js";
+import {
+    ITEM_KEYS,
+    PHASE_KEYS,
+    completeDesignV2,
+    individualPhase,
+    semanticDifferentialItem,
+} from "./design-v2-documents.mjs";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 
 const OWNER_ID = 7;
@@ -129,21 +136,21 @@ beforeEach(() => {
 afterEach(() => mock.restoreAll());
 
 function reviewerDesign(configuration = {}) {
-    return {
-        type:     "semantic_differential",
-        metainfo: { title: "Design" },
-        phases:   [
-            { mode: "individual", prevPhasesResponse: [] },
-            {
+    return completeDesignV2({
+        phases: [
+            individualPhase(PHASE_KEYS[0]),
+            individualPhase(PHASE_KEYS[1], {
                 mode:               "team",
-                prevPhasesResponse: [],
+                stdntAmount:        3,
+                grouping_algorithm: "random",
+                items:              [semanticDifferentialItem(ITEM_KEYS[1])],
                 externalServices:   {
                     enabledServiceIds: [REVIEWER],
                     configurations:    { [REVIEWER]: configuration },
                 },
-            },
+            }),
         ],
-    };
+    });
 }
 
 function send(method, caseId, design = reviewerDesign()) {
