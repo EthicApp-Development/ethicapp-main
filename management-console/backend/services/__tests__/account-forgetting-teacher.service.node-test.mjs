@@ -250,6 +250,9 @@ describe('forgetTeacher', () => {
       'UPDATE differential_chat SET',
       'UPDATE chat SET',
       'UPDATE actor_selection SET',
+      // The generic model's responses and chat messages (#1370).
+      'WITH redacted AS',
+      'UPDATE chat_messages SET',
       'SELECT id, raw_payload,',
       'SELECT id, outbound_payload',
       'UPDATE sesusers SET',

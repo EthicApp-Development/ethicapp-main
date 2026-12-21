@@ -66,8 +66,11 @@ export const LOCK_TAKEOUT_REQUESTS_SQL = 'LOCK TABLE takeout_requests IN SHARE R
 // was placed in a group of, wrote a response or a chat message in, or that
 // AI service work of the account belongs to, as the activity documents of a
 // package find their participants (ethicapp/backend/services/takeout/
-// activity-queries.js, PARTICIPANTS_SQL). The account's own sessions are
-// left out: their teacher is the account.
+// activity-queries.js, PARTICIPANTS_SQL). Responses and chat messages are
+// read from the legacy tables and from the generic model (V56, #1370): a
+// response through its item instance's session, a message through its
+// room's. The account's own sessions are left out: their teacher is the
+// account.
 export const PARTICIPATION_TAKEOUT_OWNERS_SQL = `
   WITH account_sessions AS (
       SELECT su.sesid AS session_id
@@ -102,6 +105,16 @@ export const PARTICIPATION_TAKEOUT_OWNERS_SQL = `
       FROM chat AS c
       LEFT JOIN stages AS st ON st.id = c.stageid
       WHERE c.uid = $1
+      UNION
+      SELECT item.session_id
+      FROM responses AS response
+      JOIN item_instances AS item ON item.id = response.item_instance_id
+      WHERE response.user_id = $1
+      UNION
+      SELECT room.session_id
+      FROM chat_messages AS message
+      JOIN chat_rooms AS room ON room.id = message.chat_room_id
+      WHERE message.user_id = $1
       UNION
       SELECT job.session_id
       FROM external_service_jobs AS job
