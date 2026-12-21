@@ -172,6 +172,8 @@ function parsedDocument(value) {
     return typeof value === "string" ? JSON.parse(value) : value;
 }
 
+const LIST_QUERY = /\bFROM designs d\b[\s\S]*ORDER BY d\.id DESC/u;
+const SOURCE_QUERY = /^\s*SELECT\b[\s\S]*\bFROM designs d\b[\s\S]*WHERE d\.id = \$1\b/u;
 const INSERT_DESIGN = /^\s*INSERT INTO designs\s*\(creator, design, case_id/u;
 const INSERT_COPY = /^\s*INSERT INTO designs\s*\(/u;
 const UPDATE_DESIGN = /^\s*UPDATE designs\s+SET design = \$1/u;
@@ -237,6 +239,40 @@ describe("GET /designs returns the document beside the row (#1326)", () => {
 
         assert.equal(design.authorName, "Former Teacher 31");
         assert.equal(design.authorEmail, null);
+    });
+
+    it("selects author_name and attributes an anonymized creator's design to it (#1353)", async () => {
+        listRows = [listRow({
+            creator:            OTHER_ID,
+            user_owned:         false,
+            visibility:         "public",
+            creator_firstname:  "Former",
+            creator_lastname:   "Teacher 31",
+            creator_name:       "Former Teacher 31",
+            creator_email:      "anon-teacher-31@anonymous.invalid",
+            creator_anonymized: true,
+            author_name:        "Tomasa Teacher",
+        })];
+
+        const [design] = await listedDesigns();
+
+        assert.match(writeOf(LIST_QUERY).sql, /\bd\.author_name\b/u);
+        assert.equal(design.authorName, "Tomasa Teacher");
+        assert.equal(design.authorEmail, null);
+        assert.equal(Object.hasOwn(design, "author_name"), false, "a row field the list does not return");
+    });
+
+    it("ignores author_name while the creator is not anonymized (#1353)", async () => {
+        listRows = [listRow({
+            creator:     OTHER_ID,
+            user_owned:  false,
+            visibility:  "public",
+            author_name: "Tomasa Teacher",
+        })];
+
+        const [design] = await listedDesigns();
+
+        assert.equal(design.authorName, "Olivia Owner");
     });
 });
 
@@ -418,6 +454,32 @@ describe("POST /designs/:id/duplicate keeps every key (#1326)", () => {
         );
         assert.equal(insert.params[8], "Reporting a colleague", "source_design_title");
         assert.equal(insert.params[9], "Olivia Owner", "source_design_author");
+    });
+
+    it("attributes an import of a forgotten teacher's design to the author_name it selects (#1353)", async () => {
+        sourceRow = listRow({
+            creator:            OTHER_ID,
+            visibility:         "public",
+            user_owned:         false,
+            creator_firstname:  "Former",
+            creator_lastname:   "Teacher 31",
+            creator_name:       "Former Teacher 31",
+            creator_email:      "anon-teacher-31@anonymous.invalid",
+            creator_anonymized: true,
+            author_name:        "Tomasa Teacher",
+        });
+
+        const { status } = await send({ method: "POST", path: `/designs/${DESIGN_ID}/duplicate` });
+
+        assert.equal(status, 200);
+        assert.match(writeOf(SOURCE_QUERY).sql, /\bd\.author_name\b/u);
+        const insert = writeOf(INSERT_COPY);
+        assert.equal(insert.params[9], "Tomasa Teacher", "source_design_author");
+        assert.equal(
+            insert.params[5],
+            "\"Reporting a colleague\", by Tomasa Teacher, licensed CC-BY-SA-4.0"
+        );
+        assert.doesNotMatch(insert.sql, /\bauthor_name\b/u, "the copy does not inherit author_name");
     });
 
     it("stores a complete source's copy as complete, with every key unchanged (#1325)", async () => {
