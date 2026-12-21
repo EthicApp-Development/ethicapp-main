@@ -1,5 +1,6 @@
 import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
+import { copyDesignAnalysesAtLaunch } from "./activity-design-analyses.js";
 import { DESIGN_INCOMPLETE_CODE } from "./activity-owner-helper.js";
 import { pinSessionPolicy as defaultPinSessionPolicy } from "./ai-service-policy.js";
 import { TIME_MODES, launchTimeMode } from "./session-time-mode.js";
@@ -41,7 +42,9 @@ export function designIncompleteAtLaunchRefusal() {
  * Launches an activity in one transaction: pins the session to the current AI
  * service policy version, assigns the session code (only if it has none yet),
  * stores the AI services switch (#970) and the time mode (#1109), creates the
- * `activity` row and locks the design. Any failure rolls back all of it.
+ * `activity` row, copies the design analyses ready for it (#1369,
+ * helpers/activity-design-analyses.js) and locks the design. Any failure rolls
+ * back all of it.
  *
  * The pin runs first because it only moves while the session has no activity.
  * The switch and the time mode follow the same rule: a relaunch keeps the
@@ -67,13 +70,20 @@ export function designIncompleteAtLaunchRefusal() {
  *        Checks out a `pg` client.
  * @param {(client: Object, sessionId: number|string) => Promise<number|null>}
  *        [dependencies.pinSessionPolicy]
+ * @param {Function} [dependencies.copyDesignAnalyses] - Copies the design
+ *        analyses ready for the activity's design (#1369,
+ *        copyDesignAnalysesAtLaunch()).
  * @returns {Promise<{ policyVersionId: number|null }>} The version the session is
  *          pinned to.
  * @throws {DesignIncompleteAtLaunchError} when the design is not complete.
  */
 export async function launchActivity(
     { sessionId, designId, sessionCode, aiServicesEnabled = true, timeMode = TIME_MODES.NONE },
-    { connect = defaultConnect, pinSessionPolicy = defaultPinSessionPolicy } = {}
+    {
+        connect = defaultConnect,
+        pinSessionPolicy = defaultPinSessionPolicy,
+        copyDesignAnalyses = copyDesignAnalysesAtLaunch,
+    } = {}
 ) {
     const client = await connect();
 
@@ -121,10 +131,16 @@ export async function launchActivity(
               );
         `, [launchTimeMode(timeMode, designRows[0]?.design), sessionId]);
 
-        await client.query(`
+        const { rows: activityRows = [] } = await client.query(`
             INSERT INTO activity (design, session)
-            VALUES ($1, $2);
+            VALUES ($1, $2)
+            RETURNING id;
         `, [designId, sessionId]);
+        await copyDesignAnalyses(client, {
+            activityId: activityRows[0]?.id,
+            designId,
+            snapshot:   designRows[0]?.design,
+        });
 
         await client.query(`
             UPDATE designs

@@ -109,6 +109,43 @@ test("registerService: passes design analyses functions bound to the service id"
     assert.ok(received.caseAnalyses, "case analyses access is still passed");
 });
 
+test("registerService: a stored result is offered to the design's activities (#1369)", async () => {
+    const stored = { design_id: 5, service_id: "svc-design", status: "ready", input_hash: "sha256:a" };
+    const { store, calls } = makeStore();
+    store.completeDesignAnalysis = async (args) => {
+        calls.push({ name: "completeDesignAnalysis", args });
+        return stored;
+    };
+    store.adoptDesignAnalysis = async (row) => {
+        calls.push({ name: "adoptDesignAnalysis", args: row });
+        return [];
+    };
+    await registerDesignTool(store);
+
+    assert.equal(
+        await received.designAnalyses.complete({ jobId: JOB_ID, documentSchema: "claim-typology/v1", document: {} }),
+        stored
+    );
+    assert.deepEqual(calls.map(call => call.name), ["completeDesignAnalysis", "adoptDesignAnalysis"]);
+    assert.equal(calls[1].args, stored, "after the result is stored, with the stored row");
+});
+
+test("registerService: a superseded result is offered to no activity (#1369)", async () => {
+    const { store, calls } = makeStore();
+    store.completeDesignAnalysis = async (args) => {
+        calls.push({ name: "completeDesignAnalysis", args });
+        return null;
+    };
+    store.adoptDesignAnalysis = async () => assert.fail("nothing was stored");
+    await registerDesignTool(store);
+
+    assert.equal(
+        await received.designAnalyses.complete({ jobId: JOB_ID, documentSchema: "claim-typology/v1", document: {} }),
+        null
+    );
+    assert.deepEqual(calls.map(call => call.name), ["completeDesignAnalysis"]);
+});
+
 test("designAnalyses.markProcessing: the analysis with its job id, or null", async () => {
     const started = makeStore();
     await registerDesignTool(started.store);
