@@ -66,9 +66,10 @@
           "minimum": 1
         },
         "grouping_algorithm": {
-          "description": "How team phases form groups: \"random\", or null where the phase does not group, such as individual phases.",
+          "description": "How team phases form groups: \"random\" forms new groups; \"preserve\" keeps the groups of the closest earlier team phase (helpers/groups-helper.js), which the editor offers from the second phase on; null where the phase does not group, such as individual phases. Whether \"preserve\" has an earlier grouped phase to keep is a reference check of design validation (#1325), not of this schema.",
           "type": ["string", "null"],
-          "enum": ["random", null]
+          "enum": ["random",
+        "preserve", null]
         },
         "instructions": {
           "description": "Phase instructions written by the teacher, interpreted as instructionsContentType says. May be empty.",

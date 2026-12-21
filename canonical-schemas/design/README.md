@@ -14,7 +14,7 @@ phases[]
   chat                    boolean
   anonymous               boolean
   stdntAmount             integer >= 1
-  grouping_algorithm      "random" | null
+  grouping_algorithm      "random" | "preserve" | null
   instructions            string, may be empty
   instructionsContentType "text/plain" | "text/markdown", optional
   durationMinutes         integer 1-180, optional
@@ -41,7 +41,7 @@ Every object is closed (`additionalProperties: false`), so a field the schema do
 
 Phase settings keep their v1 names and ranges, so `durationMinutes`, `grouping_algorithm`, `externalServices.configurations` and the text content types mean what `../README.md` says of v1. Three things change:
 
-- every phase setting is required, individual phases included, so a phase never loses `chat`, `anonymous`, `stdntAmount` or `grouping_algorithm` when its mode changes. An individual phase writes `grouping_algorithm: null`;
+- every phase setting is required, individual phases included, so a phase never loses `chat`, `anonymous`, `stdntAmount` or `grouping_algorithm` when its mode changes. An individual phase writes `grouping_algorithm: null`. `"preserve"`, which the v1 schema omitted although the editor and the runtime use it, keeps the groups of the closest earlier team phase;
 - `instructions` is required and may be empty. A missing `instructionsContentType` still means `text/plain`, as a missing `q_text_content_type` does in a semantic-differential definition;
 - `prevPhasesResponse` names phase keys, and `externalServices.contextItemKeys` names the items the agents of the phase's enabled services receive as context (roadmap decision 6). A missing or empty `contextItemKeys` means every item of the phase. The upgrade from v1 writes every item's key.
 
