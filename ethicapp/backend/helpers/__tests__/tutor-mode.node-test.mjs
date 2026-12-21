@@ -14,13 +14,14 @@ import {
     tutorNeedsDesignAnalysis,
     tutorPhaseModes,
 } from "../tutor-mode.js";
+import { designV2, itemKey } from "./design-v2-analysis-fixtures.mjs";
 
 const INVENTORY_ID = "case-analyst-evidence-inventory";
 const TYPOLOGY_ID = "case-analyst-claim-typology";
 
 const QUESTION_TEXT = "Should Sebastián tell his mother?";
 const QUESTION = Object.freeze({
-    id:       "p2-q1",
+    id:       itemKey(2, 1),
     text:     QUESTION_TEXT,
     textHash: sha256Text(QUESTION_TEXT),
 });
@@ -324,7 +325,7 @@ test("loadTutorModeInputs: no case or no design reads nothing", async () => {
 // ─── expectedTutorModes ──────────────────────────────────────────────────────
 
 test("expectedTutorModes: the mode each question would get now, by unit id", async () => {
-    const changed = { id: "p2-q2", textHash: sha256Text("What now?") };
+    const changed = { id: itemKey(2, 2), textHash: sha256Text("What now?") };
     const reads = fakeReads({
         typologyRow: row("ready", typologyDocument([
             typologyFor(QUESTION),
@@ -338,8 +339,8 @@ test("expectedTutorModes: the mode each question would get now, by unit id", asy
     );
 
     assert.deepEqual(modes, {
-        "p2-q1": { mode: "enhanced", reason: null, requestedMode: "enhanced" },
-        "p2-q2": { mode: "basic", reason: "typology-out-of-date", requestedMode: "enhanced" },
+        [itemKey(2, 1)]: { mode: "enhanced", reason: null, requestedMode: "enhanced" },
+        [itemKey(2, 2)]: { mode: "basic", reason: "typology-out-of-date", requestedMode: "enhanced" },
     });
     assert.equal(reads.reads.length, 2, "the analyses are read once for every question");
 });
@@ -432,11 +433,11 @@ test("decideTutorMode: evaluation_mode is sent only when the tutor declares it",
 });
 
 test("expectedTutorModes: questions of a basic phase are basic-selected", async () => {
-    const design = {
-        type:   "semantic_differential",
-        phases: [tutorPhase({ evaluation_mode: "basic" }), tutorPhase()],
-    };
-    const units = [{ ...QUESTION, id: "p1-q1", phaseNumber: 1 }, { ...QUESTION, id: "p2-q1", phaseNumber: 2 }];
+    const design = designV2([tutorPhase({ evaluation_mode: "basic" }), tutorPhase()]);
+    const units = [
+        { ...QUESTION, id: itemKey(1, 1), phaseNumber: 1 },
+        { ...QUESTION, id: itemKey(2, 1), phaseNumber: 2 },
+    ];
 
     const modes = await expectedTutorModes(
         { units, design, caseId: 34, designId: 12 },
@@ -444,36 +445,35 @@ test("expectedTutorModes: questions of a basic phase are basic-selected", async 
     );
 
     assert.deepEqual(modes, {
-        "p1-q1": { mode: "basic", reason: "basic-selected", requestedMode: "basic" },
-        "p2-q1": { mode: "enhanced", reason: null, requestedMode: "enhanced" },
+        [itemKey(1, 1)]: { mode: "basic", reason: "basic-selected", requestedMode: "basic" },
+        [itemKey(2, 1)]: { mode: "enhanced", reason: null, requestedMode: "enhanced" },
     });
 });
 
 test("expectedTutorModes: when every phase is basic, no analysis is read", async () => {
     const registry = fakeRegistry();
     const reads = fakeReads();
-    const design = { type: "semantic_differential", phases: [tutorPhase({ evaluation_mode: "basic" })] };
+    const design = designV2([tutorPhase({ evaluation_mode: "basic" })]);
 
     const modes = await expectedTutorModes(
-        { units: [{ ...QUESTION, id: "p1-q1", phaseNumber: 1 }], design, caseId: 34, designId: 12 },
+        { units: [{ ...QUESTION, id: itemKey(1, 1), phaseNumber: 1 }], design, caseId: 34, designId: 12 },
         { registry, ...reads }
     );
 
-    assert.deepEqual(modes, { "p1-q1": { mode: "basic", reason: "basic-selected", requestedMode: "basic" } });
+    assert.deepEqual(modes, {
+        [itemKey(1, 1)]: { mode: "basic", reason: "basic-selected", requestedMode: "basic" },
+    });
     assert.deepEqual(registry.calls, []);
     assert.deepEqual(reads.reads, []);
 });
 
 test("tutorPhaseModes: the tutor's phases and the mode each requests", () => {
-    const design = {
-        type:   "semantic_differential",
-        phases: [
-            tutorPhase({ evaluation_mode: "basic" }),
-            { questions: [{ q_text: "No tutor." }] },
-            tutorPhase(),
-            tutorPhase({ evaluation_mode: "enhanced", llm_tier: "advanced" }),
-        ],
-    };
+    const design = designV2([
+        tutorPhase({ evaluation_mode: "basic" }),
+        { questions: [{ q_text: "No tutor." }] },
+        tutorPhase(),
+        tutorPhase({ evaluation_mode: "enhanced", llm_tier: "advanced" }),
+    ]);
 
     assert.deepEqual(tutorPhaseModes(design), [
         { phaseNumber: 1, requestedMode: "basic", reason: "basic-selected" },

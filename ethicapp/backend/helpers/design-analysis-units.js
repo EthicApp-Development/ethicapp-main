@@ -1,3 +1,8 @@
+import { isKey } from "../../common/modules/item-keys.js";
+import {
+    DESIGN_V2_SCHEMA_VERSION,
+    SEMANTIC_DIFFERENTIAL_TYPE,
+} from "../services/design-upgrade/design-v2-contract.js";
 import { sha256Text } from "./analysis-input-hash.js";
 import { phaseExternalServices } from "./phase-external-services.js";
 import { plainTextOf } from "./rich-text-helper.js";
@@ -13,29 +18,55 @@ import { plainTextOf } from "./rich-text-helper.js";
  * selectDesignAnalysisUnits()), so a phase without such a consumer costs
  * nothing.
  *
- * The one unit so far is `question`: a non-empty semantic differential
- * question, as plain text (#768), trimmed. Phases and questions have no stable
- * ids in a design, so they are identified by position, 1-based as at runtime:
- * `phaseNumber` is `stages.number` (the phase index + 1) and `questionNumber`
- * is `differential.orden` (the question index + 1, counting empty questions
- * too). The positional id is `p<phaseNumber>-q<questionNumber>`. Each question
- * also carries the hash of its text, so a stored result can tell when its
- * question changed.
+ * The one unit so far is `question`: a semantic differential item of an
+ * `ethicapp-design/v2` document with a non-empty question, as plain text
+ * (#768), trimmed. A unit is identified by its item's key (#1330, roadmap
+ * #1294 decision 13), a lowercase UUID v4 that stays when the item moves and
+ * when the design is copied, so an analysis survives both. Each unit also
+ * carries the hash of its text, so a stored result can tell when its question
+ * changed, and its phase's key.
+ *
+ * `phaseNumber` and `questionNumber` are the unit's position in the design,
+ * 1-based as at runtime: the phase index + 1 (`stages.number`) and the item
+ * index + 1 within its phase (`differential.orden`, counting every item). They
+ * say where to show a unit, and map a runtime question back to its item
+ * (findQuestionUnit()); they never identify a unit.
+ *
+ * Designs of any other version have no units: the cutover converts every
+ * stored design to v2 and nothing upgrades a design on read (epic #1321).
  */
 
 export const QUESTION_UNIT = "question";
 
-export function questionUnitId(phaseNumber, questionNumber) {
-    return `p${phaseNumber}-q${questionNumber}`;
-}
-
-function questionText(question) {
-    const text = plainTextOf(question?.q_text, question?.q_text_content_type);
+function questionText(definition) {
+    const text = plainTextOf(definition?.q_text, definition?.q_text_content_type);
     return typeof text === "string" ? text.trim() : "";
 }
 
-function isSemanticDifferential(design) {
-    return design?.type === "semantic_differential" && Array.isArray(design.phases);
+function isDesignV2(design) {
+    return design?.schemaVersion === DESIGN_V2_SCHEMA_VERSION && Array.isArray(design.phases);
+}
+
+// The question unit of an item, or null when the item is not a semantic
+// differential with a key and a non-empty question.
+function questionUnitOf(item, { phaseKey, phaseNumber, questionNumber }) {
+    if (item?.type !== SEMANTIC_DIFFERENTIAL_TYPE || !isKey(item.key)) {
+        return null;
+    }
+
+    const text = questionText(item.definition);
+    if (!text) {
+        return null;
+    }
+
+    return {
+        id:       item.key,
+        phaseKey,
+        phaseNumber,
+        questionNumber,
+        text,
+        textHash: sha256Text(text),
+    };
 }
 
 /**
@@ -49,13 +80,14 @@ function isSemanticDifferential(design) {
  *     Whether an enabled service needs the phase's units, given the phase's
  *     stored configuration of that service (`{}` when it has none, #870).
  *     Without it every enabled service needs them.
- * @returns {Array<{id: string, phaseNumber: number, questionNumber: number,
- *     text: string, textHash: string}>} In design order. Empty for ranking
- *     designs, malformed designs and designs without such phases.
+ * @returns {Array<{id: string, phaseKey: string|null, phaseNumber: number,
+ *     questionNumber: number, text: string, textHash: string}>} In design
+ *     order. Empty for designs that are not v2, malformed designs and designs
+ *     without such phases.
  */
 export function selectQuestionUnits(design, { serviceIds, needs = null } = {}) {
     const wanted = new Set(serviceIds ?? []);
-    if (wanted.size === 0 || !isSemanticDifferential(design)) {
+    if (wanted.size === 0 || !isDesignV2(design)) {
         return [];
     }
 
@@ -68,22 +100,17 @@ export function selectQuestionUnits(design, { serviceIds, needs = null } = {}) {
             return;
         }
 
-        const questions = Array.isArray(phase?.questions) ? phase.questions : [];
-        questions.forEach((question, questionIndex) => {
-            const text = questionText(question);
-            if (!text) {
-                return;
-            }
-
-            const phaseNumber = phaseIndex + 1;
-            const questionNumber = questionIndex + 1;
-            selected.push({
-                id:       questionUnitId(phaseNumber, questionNumber),
-                phaseNumber,
-                questionNumber,
-                text,
-                textHash: sha256Text(text),
+        const phaseKey = isKey(phase?.key) ? phase.key : null;
+        const items = Array.isArray(phase?.items) ? phase.items : [];
+        items.forEach((item, itemIndex) => {
+            const unit = questionUnitOf(item, {
+                phaseKey,
+                phaseNumber:    phaseIndex + 1,
+                questionNumber: itemIndex + 1,
             });
+            if (unit) {
+                selected.push(unit);
+            }
         });
     });
 
@@ -93,19 +120,25 @@ export function selectQuestionUnits(design, { serviceIds, needs = null } = {}) {
 /**
  * The question at a runtime position (#850), when its phase enables one of
  * `serviceIds`: the phase's `stages.number` and the question's
- * `differential.orden`.
+ * `differential.orden`, which point at the item at that position in the
+ * design. The unit it returns is identified by that item's key.
  *
- * @returns {{id: string, phaseNumber: number, questionNumber: number,
- *     text: string, textHash: string}|null} As selectQuestionUnits() returns
- *     it, or null when the position holds no such question.
+ * @returns {{id: string, phaseKey: string|null, phaseNumber: number,
+ *     questionNumber: number, text: string, textHash: string}|null} As
+ *     selectQuestionUnits() returns it, or null when the position holds no
+ *     such question.
  */
 export function findQuestionUnit(
     design,
     { phaseNumber, questionNumber } = {},
     { serviceIds } = {}
 ) {
-    const id = questionUnitId(phaseNumber, questionNumber);
-    return selectQuestionUnits(design, { serviceIds }).find(question => question.id === id) ?? null;
+    if (!Number.isInteger(phaseNumber) || !Number.isInteger(questionNumber)) {
+        return null;
+    }
+    return selectQuestionUnits(design, { serviceIds }).find(question =>
+        question.phaseNumber === phaseNumber && question.questionNumber === questionNumber
+    ) ?? null;
 }
 
 // The service ids the phases of a design enable, without duplicates.
@@ -122,14 +155,15 @@ async function defaultRegistry() {
 
 // Why a producer selects no unit of a design (explainDesignAnalysisUnits()).
 export const NO_UNITS_REASONS = Object.freeze({
-    // The design is not a semantic differential, or the unit is unknown.
+    // The design is not a v2 document, or the unit is unknown.
     NOT_APPLICABLE:     "not-applicable",
     // No phase enables a consumer of the producer's documents.
     NO_CONSUMER:        "no-consumer",
     // Phases enable consumers, but the policy, its per-adapter switches or a
     // missing AI Additions connection make none of them usable.
     CONSUMERS_UNUSABLE: "consumers-unusable",
-    // The phases of the usable consumers have no non-empty question.
+    // The phases of the usable consumers have no semantic differential item
+    // with a non-empty question.
     NO_QUESTIONS:       "no-questions",
     // The phases of the usable consumers have questions, but no consumer
     // needs them with the phase's configuration (#870), for example a tutor
@@ -183,7 +217,7 @@ export async function explainDesignAnalysisUnits(
     { producerId, design, unit = QUESTION_UNIT },
     { registry } = {}
 ) {
-    if (unit !== QUESTION_UNIT || !isSemanticDifferential(design)) {
+    if (unit !== QUESTION_UNIT || !isDesignV2(design)) {
         return { units: [], reason: NO_UNITS_REASONS.NOT_APPLICABLE, consumerIds: [] };
     }
 

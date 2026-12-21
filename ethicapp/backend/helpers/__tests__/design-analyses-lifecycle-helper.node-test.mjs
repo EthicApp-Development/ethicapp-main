@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import {
+    designAnalysisInput as claimTypologyInput,
+} from "../../external-services/adapters/case-analyst-claim-typology.adapter.js";
 import { NON_SESSION_HOOKS } from "../../services/external-services.service.js";
+import { hashAnalysisInput } from "../analysis-input-hash.js";
+import { buildDesignCopyDocument } from "../design-copy.js";
+import { selectQuestionUnits } from "../design-analysis-units.js";
+import { findQuestionTypology } from "../tutor-claim-typology.js";
+import { designV2 } from "./design-v2-analysis-fixtures.mjs";
 import {
     buildDesignHookContext,
     dispatchDesignHook,
@@ -576,4 +584,112 @@ test("resolveDesignAnalysisInput: the adapter's input, or no hash without an exp
         { input: null, hash: null }
     );
     assert.deepEqual(loads, [42, 42], "the case is read only for adapters with an export");
+});
+
+// ─── analyses of copied and reordered v2 designs (#1330) ─────────────────────
+
+const TYPOLOGY_SERVICE = "case-analyst-claim-typology";
+const TUTOR_SERVICE = "argumentation-tutor-system";
+
+// The claim typology's real input, with the tutor as its usable consumer and
+// no evidence inventory.
+function typologyInputOf(args) {
+    return claimTypologyInput(args, {
+        registry: {
+            getDesignAnalysisConsumerIds: producerId => (
+                producerId === TYPOLOGY_SERVICE ? [TUTOR_SERVICE] : []
+            ),
+            usableServiceIds:             async serviceIds => serviceIds,
+        },
+        getAnalysis: async () => null,
+    });
+}
+
+const TUTOR_DESIGN = designV2([
+    { questions: ["Warm-up without the tutor."] },
+    {
+        externalServices: { enabledServiceIds: [TUTOR_SERVICE] },
+        questions:        ["Should Ana report it?", "Should she tell her manager?"],
+    },
+]);
+
+// The typology document a generation for `design` would store: one typology
+// per question, by item key, with the hash of the text it answers.
+function typologyDocumentFor(design) {
+    return {
+        schemaVersion: "claim-typology/v1",
+        typologies:    selectQuestionUnits(design, { serviceIds: [TUTOR_SERVICE] }).map(unit => ({
+            questionId:       unit.id,
+            phaseId:          unit.phaseKey,
+            focalAction:      "report it",
+            types:            [{ id: "AF1", label: "Report", description: "Report it.", stance: "in_favor" }],
+            questionTextHash: unit.textHash,
+        })),
+    };
+}
+
+// requestDesignAnalyses() for a design whose stored claim typology row has
+// `inputHash`, as a copy holds it after copyReadyDesignAnalyses().
+async function requestTypology(design, inputHash, { trigger = "created", designCase = DESIGN_CASE } = {}) {
+    const store = makeStore({
+        [TYPOLOGY_SERVICE]: { input_hash: inputHash, status: "ready", error_code: null, is_stale: false },
+    });
+    const { dependencies } = makeSaveDependencies({
+        designRow: { ...SAVED_ROW, id: 6, design },
+        designCase,
+        inputs:    { [TYPOLOGY_SERVICE]: typologyInputOf },
+        store,
+    });
+    const result = await requestDesignAnalyses(6, { trigger, dependencies });
+    return result.services.map(({ serviceId, outcome }) => [serviceId, outcome]);
+}
+
+test("a copied v2 design keeps its claim typology: its creation runs nothing, and the typology still answers", async () => {
+    const { hash } = await typologyInputOf({ design: TUTOR_DESIGN, designCase: DESIGN_CASE });
+    const copy = buildDesignCopyDocument(TUTOR_DESIGN, { title: "Copy of the design" });
+    const copiedCase = { ...DESIGN_CASE, id: 43, title: "Copy of the case" };
+
+    assert.deepEqual(await requestTypology(copy, hash, { designCase: copiedCase }),
+        [[TYPOLOGY_SERVICE, "unchanged"]], "the copied row covers the copy's input");
+
+    const copied = typologyDocumentFor(TUTOR_DESIGN);
+    for (const unit of selectQuestionUnits(copy, { serviceIds: [TUTOR_SERVICE] })) {
+        assert.equal(findQuestionTypology(copied, unit).reason, null, `the copy's question ${unit.text}`);
+    }
+});
+
+test("a save that only reorders a v2 design's items runs nothing, and each typology follows its item", async () => {
+    const { hash } = await typologyInputOf({ design: TUTOR_DESIGN, designCase: DESIGN_CASE });
+    const reordered = structuredClone(TUTOR_DESIGN);
+    reordered.phases.reverse();
+    reordered.phases[0].items.reverse();
+
+    assert.deepEqual(await requestTypology(reordered, hash, { trigger: "updated" }),
+        [[TYPOLOGY_SERVICE, "unchanged"]]);
+
+    const stored = typologyDocumentFor(TUTOR_DESIGN);
+    const units = selectQuestionUnits(reordered, { serviceIds: [TUTOR_SERVICE] });
+    assert.deepEqual(units.map(unit => unit.text), ["Should she tell her manager?", "Should Ana report it?"]);
+    for (const unit of units) {
+        const { typology } = findQuestionTypology(stored, unit);
+        assert.equal(typology.questionId, unit.id);
+        assert.equal(typology.questionTextHash, unit.textHash);
+    }
+});
+
+// After the cutover, a typology generated before #1330 holds positional ids
+// and the input hash of those ids: the design's first save requests it again.
+test("an analysis stored with positional ids is requested again by the first save of the v2 design", async () => {
+    const { input } = await typologyInputOf({ design: TUTOR_DESIGN, designCase: DESIGN_CASE });
+    const legacyHash = hashAnalysisInput({
+        case:              { language: "es_CL", contentHash: DESIGN_CASE.contentHash },
+        questions:         input.questions.map(({ phaseNumber, questionNumber, textHash }) => ({
+            id: `p${phaseNumber}-q${questionNumber}`,
+            textHash,
+        })),
+        evidenceInventory: null,
+    });
+
+    assert.deepEqual(await requestTypology(TUTOR_DESIGN, legacyHash, { trigger: "updated" }),
+        [[TYPOLOGY_SERVICE, "requested"]]);
 });

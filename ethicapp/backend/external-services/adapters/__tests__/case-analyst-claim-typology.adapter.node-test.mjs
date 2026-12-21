@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { hashAnalysisInput, sha256Text } from "../../../helpers/analysis-input-hash.js";
+import { buildDesignCopyDocument } from "../../../helpers/design-copy.js";
+import {
+    designV2,
+    itemKey,
+    phaseKey,
+} from "../../../helpers/__tests__/design-v2-analysis-fixtures.mjs";
 import { AiAdditionsNotConfiguredError } from "../../../services/ai-additions-client.service.js";
 import {
     annotateTypology,
@@ -22,15 +28,25 @@ const JOB_ID = "c1a2b3c4-0000-4000-8000-000000000849";
 
 const TUTOR = { externalServices: { enabledServiceIds: ["argumentation-tutor-system"] } };
 
-function designWith(phases) {
-    return { type: "semantic_differential", valid: true, phases };
-}
+const designWith = designV2;
 
 const DESIGN = designWith([
-    { ...TUTOR, questions: [{ q_text: "Should Camila omit the data?" }, { q_text: " " }, { q_text: "Why?" }] },
-    { questions: [{ q_text: "Not discussed with the tutor." }] },
+    { ...TUTOR, questions: ["Should Camila omit the data?", " ", "Why?"] },
+    { questions: ["Not discussed with the tutor."] },
     { ...TUTOR, questions: [{ q_text: "**Is** the request acceptable?", q_text_content_type: "text/markdown" }] },
 ]);
+
+// The input hash of DESIGN_CASE's questions without an inventory, as
+// designAnalysisInput() hashes them: by id, whatever their order.
+function questionsHash(questions) {
+    return hashAnalysisInput({
+        case:              { language: "es_CL", contentHash: "sha256:pdf" },
+        questions:         questions
+            .map(({ id, textHash }) => ({ id, textHash }))
+            .sort((a, b) => (a.id < b.id ? -1 : Number(a.id > b.id))),
+        evidenceInventory: null,
+    });
+}
 
 const DESIGN_CASE = { id: 57, title: "The report data", languageCode: "es_CL", contentHash: "sha256:pdf" };
 
@@ -79,38 +95,77 @@ function quietly(action) {
 
 // ─── input ───────────────────────────────────────────────────────────────────
 
-test("designAnalysisInput: selects the tutor questions with positional ids", async () => {
+test("designAnalysisInput: selects the tutor questions, identified by item key (#1330)", async () => {
     const { input, hash } = await inputOf();
 
     assert.deepEqual(input.case, { language: "es_CL", contentHash: "sha256:pdf", title: "The report data" });
-    assert.deepEqual(input.questions.map(({ id, phaseNumber, questionNumber, text }) => [
-        id, phaseNumber, questionNumber, text,
+    assert.deepEqual(input.questions.map(({ id, phaseKey: key, phaseNumber, questionNumber, text }) => [
+        id, key, phaseNumber, questionNumber, text,
     ]), [
-        ["p1-q1", 1, 1, "Should Camila omit the data?"],
-        ["p1-q3", 1, 3, "Why?"],
-        ["p3-q1", 3, 1, "Is the request acceptable?"],
+        [itemKey(1, 1), phaseKey(1), 1, 1, "Should Camila omit the data?"],
+        [itemKey(1, 3), phaseKey(1), 1, 3, "Why?"],
+        [itemKey(3, 1), phaseKey(3), 3, 1, "Is the request acceptable?"],
     ]);
     assert.equal(input.evidenceInventory, null);
-    assert.equal(hash, hashAnalysisInput({
-        case:              { language: "es_CL", contentHash: "sha256:pdf" },
-        questions:         input.questions.map(({ id, textHash }) => ({ id, textHash })),
-        evidenceInventory: null,
-    }));
+    assert.equal(hash, questionsHash(input.questions));
 });
 
-// The input hash decides whether a save runs the typology again, so the
-// selection by consumers (#863) must keep it for unchanged inputs.
+// The input hash decides whether a save runs the typology again, so it must
+// stay the same for unchanged inputs. #1330 changed it once: questions are
+// identified by item key, and hashed by id whatever their order.
 test("designAnalysisInput: the hash of a fixed input is pinned", async () => {
     const { hash } = await inputOf();
 
-    assert.equal(hash, "sha256:ca11c9ef0d5ec6dfb02c4e984585c93fa22d3d7a50db27c4f1d87fdb235f3894");
+    assert.equal(hash, "sha256:a6d8d4483445f1a56f8832e80e33f3751b03b8a210c5a8e103d1f604a4a8c07d");
+});
+
+test("designAnalysisInput: reordering items or phases keeps the hash; the request follows the new order", async () => {
+    const { input: before, hash } = await inputOf();
+
+    const reordered = structuredClone(DESIGN);
+    reordered.phases[0].items.reverse();
+    reordered.phases.reverse();
+    const { input: after, hash: reorderedHash } = await inputOf(reordered);
+
+    assert.equal(reorderedHash, hash, "a save that only moves items runs nothing");
+    assert.deepEqual(after.questions.map(question => question.id),
+        [itemKey(3, 1), itemKey(1, 3), itemKey(1, 1)]);
+    assert.deepEqual(
+        Object.fromEntries(after.questions.map(({ id, textHash }) => [id, textHash])),
+        Object.fromEntries(before.questions.map(({ id, textHash }) => [id, textHash]))
+    );
+});
+
+test("designAnalysisInput: a copy of the design keeps the hash, since it keeps its item keys", async () => {
+    const { hash } = await inputOf();
+    const copy = buildDesignCopyDocument(DESIGN, { title: "Copy of the design" });
+
+    assert.equal((await inputOf(copy, { ...DESIGN_CASE, id: 99, title: "Copy of the case" })).hash, hash);
+});
+
+test("designAnalysisInput: an analysis stored with positional ids does not cover the v2 input", async () => {
+    const { input, hash } = await inputOf();
+    const positional = input.questions.map(({ phaseNumber, questionNumber, textHash }) => ({
+        id: `p${phaseNumber}-q${questionNumber}`,
+        textHash,
+    }));
+    const legacyHash = hashAnalysisInput({
+        case:              { language: "es_CL", contentHash: "sha256:pdf" },
+        questions:         positional,
+        evidenceInventory: null,
+    });
+
+    assert.notEqual(hash, legacyHash, "the first save after the cutover requests the typology again");
 });
 
 test("designAnalysisInput: declines without a case, without tutor questions, or without the tutor", async () => {
     assert.equal(await inputOf(DESIGN, null), null);
-    assert.equal(await inputOf(designWith([{ questions: [{ q_text: "No tutor here." }] }])), null);
-    assert.equal(await inputOf(designWith([{ ...TUTOR, questions: [{ q_text: "" }] }])), null);
-    assert.equal(await inputOf({ ...DESIGN, type: "ranking" }), null);
+    assert.equal(await inputOf(designWith([{ questions: ["No tutor here."] }])), null);
+    assert.equal(await inputOf(designWith([{ ...TUTOR, questions: [""] }])), null);
+    assert.equal(await inputOf({
+        type:   "semantic_differential",
+        phases: [{ ...TUTOR, questions: [{ q_text: "A v1 design is not read." }] }],
+    }), null);
 
     let inventoryRead = false;
     assert.equal(await inputOf(DESIGN, DESIGN_CASE, {
@@ -121,14 +176,14 @@ test("designAnalysisInput: declines without a case, without tutor questions, or 
 });
 
 test("designAnalysisInput: sends the first 30 tutor questions of a larger design", async () => {
-    const questions = Array.from({ length: 32 }, (_, index) => ({ q_text: `Question ${index + 1}?` }));
+    const questions = Array.from({ length: 32 }, (_, index) => `Question ${index + 1}?`);
     const design = designWith([{ ...TUTOR, questions }]);
 
     const { input } = await quietly(() => inputOf(design));
 
     assert.equal(MAX_CLAIM_TYPOLOGY_QUESTIONS, 30);
     assert.equal(input.questions.length, 30);
-    assert.equal(input.questions.at(-1).id, "p1-q30");
+    assert.equal(input.questions.at(-1).id, itemKey(1, 30));
 });
 
 test("designAnalysisInput: the hash changes with a question, the case, its language or its inventory", async () => {
@@ -141,11 +196,11 @@ test("designAnalysisInput: the hash changes with a question, the case, its langu
         "a copied case keeps the hash");
 
     const edited = structuredClone(DESIGN);
-    edited.phases[0].questions[2].q_text = "Why not?";
+    edited.phases[0].items[2].definition.q_text = "Why not?";
     assert.notEqual(await hashOf(edited), base);
 
     const untouchedPhase = structuredClone(DESIGN);
-    untouchedPhase.phases[1].questions[0].q_text = "Changed outside the tutor.";
+    untouchedPhase.phases[1].items[0].definition.q_text = "Changed outside the tutor.";
     assert.equal(await hashOf(untouchedPhase), base, "phases without the tutor do not count");
 
     const timed = structuredClone(DESIGN);
@@ -217,9 +272,9 @@ test("buildClaimTypologyRequest: one claim-typology-request/v1 for every questio
         schemaVersion: "claim-typology-request/v1",
         case:          { id: "57", title: "The report data", text: "Camila works...", language: "es_CL" },
         questions:     [
-            { id: "p1-q1", phaseId: 1, text: "Should Camila omit the data?" },
-            { id: "p1-q3", phaseId: 1, text: "Why?" },
-            { id: "p3-q1", phaseId: 3, text: "Is the request acceptable?" },
+            { id: itemKey(1, 1), phaseId: phaseKey(1), text: "Should Camila omit the data?" },
+            { id: itemKey(1, 3), phaseId: phaseKey(1), text: "Why?" },
+            { id: itemKey(3, 1), phaseId: phaseKey(3), text: "Is the request acceptable?" },
         ],
         evidenceInventory: INVENTORY,
         clientContext:     {
@@ -228,15 +283,27 @@ test("buildClaimTypologyRequest: one claim-typology-request/v1 for every questio
             designId:           "128",
             caseId:             "57",
             questionTextHashes: {
-                "p1-q1": sha256Text("Should Camila omit the data?"),
-                "p1-q3": sha256Text("Why?"),
-                "p3-q1": sha256Text("Is the request acceptable?"),
+                [itemKey(1, 1)]: sha256Text("Should Camila omit the data?"),
+                [itemKey(1, 3)]: sha256Text("Why?"),
+                [itemKey(3, 1)]: sha256Text("Is the request acceptable?"),
             },
         },
     });
-    for (const question of request.questions) {
-        assert.equal(Number.isInteger(question.phaseId), true, "phaseId is the integer phase number");
-    }
+});
+
+test("buildClaimTypologyRequest: a question without a phase key sends its phase number", () => {
+    const request = buildClaimTypologyRequest({
+        designId: 1,
+        caseId:   57,
+        jobId:    JOB_ID,
+        caseText: "x",
+        input:    {
+            case:      { language: "en_US", title: "A case" },
+            questions: [{ id: itemKey(1, 1), phaseKey: null, phaseNumber: 1, text: "Q?", textHash: "h" }],
+        },
+    });
+
+    assert.deepEqual(request.questions, [{ id: itemKey(1, 1), phaseId: 1, text: "Q?" }]);
 });
 
 test("buildClaimTypologyRequest: no inventory key without one, and a title fallback", async () => {
@@ -330,7 +397,8 @@ test("design hooks: waits for the case text and sends one request, keeping the j
     assert.equal(requests[0].method, "POST");
     assert.equal(requests[0].basePath, CASE_ANALYST_API_BASE_PATH);
     assert.equal(requests[0].body.case.text, "Text.");
-    assert.deepEqual(requests[0].body.questions.map(question => question.id), ["p1-q1", "p1-q3", "p3-q1"]);
+    assert.deepEqual(requests[0].body.questions.map(question => question.id),
+        [itemKey(1, 1), itemKey(1, 3), itemKey(3, 1)]);
     assert.equal(requests[0].body.clientContext.correlationId, JOB_ID);
     assert.deepEqual(results, [], "the callback-received handler settles the job");
 });
@@ -447,8 +515,8 @@ const TYPOLOGY_DOCUMENT = {
     language:      "es_CL",
     typologies:    [
         {
-            questionId:  "p1-q1",
-            phaseId:     1,
+            questionId:  itemKey(1, 1),
+            phaseId:     phaseKey(1),
             focalAction: "Leave the two districts out of the report",
             types:       [
                 { id: "AF1", label: "Omit", description: "...", stance: "in_favor", relatedEvidenceIds: ["EV2"] },
@@ -456,8 +524,8 @@ const TYPOLOGY_DOCUMENT = {
             ],
         },
         {
-            questionId:  "p3-q1",
-            phaseId:     3,
+            questionId:  itemKey(3, 1),
+            phaseId:     phaseKey(3),
             focalAction: "Ask an analyst to omit data",
             types:       [{ id: "AF1", label: "Acceptable", description: "...", stance: "conditional" }],
         },
@@ -475,7 +543,7 @@ const CLIENT_CONTEXT = {
     service:            "case-analyst-claim-typology",
     correlationId:      JOB_ID,
     designId:           "128",
-    questionTextHashes: { "p1-q1": "sha256:one" },
+    questionTextHashes: { [itemKey(1, 1)]: "sha256:one" },
 };
 
 async function runCallback({ designAnalyses, payload, jobId = JOB_ID }) {
@@ -509,8 +577,8 @@ test("callback-received: stores a completed typology with each question's text h
     const stored = calls[0].args.document;
     assert.deepEqual(stored.generation, TYPOLOGY_DOCUMENT.generation);
     assert.deepEqual(stored.typologies.map(typology => [typology.questionId, typology.questionTextHash]), [
-        ["p1-q1", "sha256:one"],
-        ["p3-q1", null],
+        [itemKey(1, 1), "sha256:one"],
+        [itemKey(3, 1), null],
     ]);
     assert.deepEqual(stored.typologies[0].types, TYPOLOGY_DOCUMENT.typologies[0].types);
     assert.equal(results[0].status, "completed");
@@ -593,11 +661,11 @@ test("callback-received: skips a callback that matches no job", async () => {
 test("annotateTypology: keeps the typology and adds its question text hash", () => {
     const typology = TYPOLOGY_DOCUMENT.typologies[0];
 
-    assert.deepEqual(annotateTypology(typology, { "p1-q1": "sha256:x" }), {
+    assert.deepEqual(annotateTypology(typology, { [itemKey(1, 1)]: "sha256:x" }), {
         ...typology, questionTextHash: "sha256:x",
     });
     assert.equal(annotateTypology(typology, null).questionTextHash, null);
-    assert.equal(annotateTypology(typology, { "p1-q1": 7 }).questionTextHash, null);
+    assert.equal(annotateTypology(typology, { [itemKey(1, 1)]: 7 }).questionTextHash, null);
 });
 
 test("getUiTranslations: Spanish and English texts", async () => {

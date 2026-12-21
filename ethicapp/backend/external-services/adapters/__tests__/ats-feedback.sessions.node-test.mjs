@@ -2,28 +2,28 @@
 // has an evidence inventory and the question an up-to-date claim typology,
 // otherwise in the basic mode (#865). The adapter runs with a fake AI
 // Additions client, a fake registry and fake database reads: differential 101
-// and 102 are the first and second questions of phase 2.
+// and 102 are the first and second questions of phase 2. The typologies name
+// questions by item key (#1330); the tutor sessions keep their runtime key,
+// `p<phase>-q<question>`.
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import { sha256Text } from "../../../helpers/analysis-input-hash.js";
 import { loadTutorModeInputs } from "../../../helpers/tutor-mode.js";
+import { designV2, itemKey, phaseKey } from "../../../helpers/__tests__/design-v2-analysis-fixtures.mjs";
 import * as atsFeedback from "../ats-feedback.adapter.js";
 
 const Q1 = "Should Sebastián tell his mother?";
 const Q2 = "What should the school do?";
 
-const DESIGN = Object.freeze({
-    type:   "semantic_differential",
-    phases: [
-        { questions: [{ q_text: "Warm-up without the tutor." }] },
-        {
-            instructions:     "Answer both questions.",
-            externalServices: { enabledServiceIds: ["argumentation-tutor-system"] },
-            questions:        [{ q_text: Q1 }, { q_text: Q2 }],
-        },
-    ],
-});
+const DESIGN = Object.freeze(designV2([
+    { questions: ["Warm-up without the tutor."] },
+    {
+        instructions:     "Answer both questions.",
+        externalServices: { enabledServiceIds: ["argumentation-tutor-system"] },
+        questions:        [Q1, Q2],
+    },
+]));
 
 const POSITIONS = Object.freeze({
     101: { phaseNumber: 2, questionNumber: 1 },
@@ -33,7 +33,7 @@ const POSITIONS = Object.freeze({
 function typologyFor(questionId, text, focalAction) {
     return {
         questionId,
-        phaseId:          2,
+        phaseId:          phaseKey(2),
         focalAction,
         questionTextHash: sha256Text(text),
         types:            [{
@@ -49,9 +49,9 @@ function typologyFor(questionId, text, focalAction) {
 const TYPOLOGY_DOCUMENT = Object.freeze({
     schemaVersion: "claim-typology/v1",
     typologies:    [
-        typologyFor("p2-q1", Q1, "tell his mother"),
+        typologyFor(itemKey(2, 1), Q1, "tell his mother"),
         // Generated for an earlier text of the second question.
-        typologyFor("p2-q2", "What should the teacher do?", "act as a teacher"),
+        typologyFor(itemKey(2, 2), "What should the teacher do?", "act as a teacher"),
     ],
 });
 
@@ -447,8 +447,8 @@ test("a tutor that rejects the context gets the session without it, logged once"
         typologyDocument: {
             ...TYPOLOGY_DOCUMENT,
             typologies: [
-                typologyFor("p2-q1", Q1, "tell his mother"),
-                typologyFor("p2-q2", Q2, "act as a school"),
+                typologyFor(itemKey(2, 1), Q1, "tell his mother"),
+                typologyFor(itemKey(2, 2), Q2, "act as a school"),
             ],
         },
     });
@@ -479,8 +479,8 @@ test("a tutor without context support is not offered one again for a while", asy
         typologyDocument: {
             ...TYPOLOGY_DOCUMENT,
             typologies: [
-                typologyFor("p2-q1", Q1, "tell his mother"),
-                typologyFor("p2-q2", Q2, "act as a school"),
+                typologyFor(itemKey(2, 1), Q1, "tell his mother"),
+                typologyFor(itemKey(2, 2), Q2, "act as a school"),
             ],
         },
     });
@@ -537,7 +537,8 @@ test("phase-ended deletes the tutor session of every question of the phase", asy
 
 test("findTutorQuestion: the question unit at a position of a tutor phase (#863)", () => {
     assert.deepEqual(atsFeedback.findTutorQuestion(DESIGN, POSITIONS[102]), {
-        id:             "p2-q2",
+        id:             itemKey(2, 2),
+        phaseKey:       phaseKey(2),
         phaseNumber:    2,
         questionNumber: 2,
         text:           Q2,

@@ -47,10 +47,12 @@ export async function getUiTranslations() {
 
 /**
  * Applies to designs with a case and at least one tutor question. The input
- * is the case's language and PDF hash, and the selected questions. The hash
- * covers the case, the language and each question's position and text hash,
- * which is everything the result depends on; design and case ids are left out,
- * so a copy of the design keeps the same hash.
+ * is the case's language and PDF hash, and the selected questions, identified
+ * by item key (#1330). The hash covers the case, the language and each
+ * question's key, position and text hash, which is everything the result
+ * depends on (the result lists positions, so moving an item runs it again);
+ * design and case ids are left out, so a copy of the design, which keeps its
+ * item keys, keeps the same hash.
  */
 export function designAnalysisInput({ design, designCase }) {
     if (!designCase) {
@@ -71,7 +73,9 @@ export function designAnalysisInput({ design, designCase }) {
         input: { case: caseInput, questions },
         hash:  hashAnalysisInput({
             case:      caseInput,
-            questions: questions.map(({ id, textHash }) => ({ id, textHash })),
+            questions: questions.map(({ id, phaseNumber, questionNumber, textHash }) => ({
+                id, phaseNumber, questionNumber, textHash,
+            })),
         }),
     };
 }
