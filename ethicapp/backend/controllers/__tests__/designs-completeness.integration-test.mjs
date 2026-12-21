@@ -300,10 +300,12 @@ describe("the readers of the stored completeness", { skip: SKIP_REASON }, () => 
         assert.equal(byId.get(incompleteId).complete, false);
         assert.equal(byId.get(unconvertedId).complete, null);
 
+        // The document and the row's fields side by side (#1326).
         const { body: detail } = await asTeacher({ path: `/designs/${incompleteId}` });
-        assert.deepEqual(JSON.parse(detail.result), incompleteDesignV2());
-        assert.equal(detail.complete, false);
-        assert.deepEqual(detail.completenessErrors, app.validateDesign(incompleteDesignV2()).completenessErrors);
+        assert.deepEqual(detail.result.design, incompleteDesignV2());
+        assert.equal(detail.result.complete, false);
+        assert.deepEqual(detail.result.completenessErrors,
+            app.validateDesign(incompleteDesignV2()).completenessErrors);
     });
 
     it("the launch check lets only a complete design through", async () => {
