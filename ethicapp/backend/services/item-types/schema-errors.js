@@ -35,10 +35,6 @@ function joinPath(basePath, segments) {
     return [basePath, ...segments].filter(segment => segment !== "").join(".");
 }
 
-function isAtOrBelow(location, ancestor) {
-    return location === ancestor || location.startsWith(`${ancestor}/`);
-}
-
 /**
  * Maps the errors of a @cfworker/json-schema result to shape errors
  * (`schema-violation`, see item-type-errors.js), one per failing value:
@@ -65,9 +61,16 @@ export function shapeErrorsFromSchemaErrors(errors, basePath) {
             additionalLocations.add(`${instanceLocation}/${encodeSegment(match[1])}`);
         }
     }
-    const otherLocations = leaves
-        .filter(({ keyword }) => keyword !== "additionalProperties" && keyword !== "false")
-        .map(({ instanceLocation }) => instanceLocation);
+    // A property reported as additional is a declared one whose value fails
+    // when any other error lies inside it, at any depth: a failing keyword on
+    // the value itself, or any error below it, including an unknown property
+    // of a nested object.
+    const failsInside = location => leaves.some(other => (
+        other.instanceLocation.startsWith(`${location}/`)
+        || (other.instanceLocation === location
+            && other.keyword !== "false"
+            && other.keyword !== "additionalProperties")
+    ));
 
     const shapeErrors = [];
     const seen = new Set();
@@ -78,7 +81,7 @@ export function shapeErrorsFromSchemaErrors(errors, basePath) {
             continue; // reported at the property, by its `false` error
         }
         if (keyword === "false" && additionalLocations.has(instanceLocation)) {
-            if (otherLocations.some(location => isAtOrBelow(location, instanceLocation))) {
+            if (failsInside(instanceLocation)) {
                 continue; // a declared property with an invalid value
             }
             reportedKeyword = "additionalProperties";

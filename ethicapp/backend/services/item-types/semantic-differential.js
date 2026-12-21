@@ -10,15 +10,19 @@ export const MIN_JUSTIFICATION_LENGTH = 5;
 const REQUIRED_TEXTS = ["q_text", "l_pole", "r_pole"];
 
 /**
- * The completeness rules of a semantic differential definition, which v1
- * applied as conditional schema rules and editor checks:
+ * The completeness rules of a semantic differential definition, as
+ * canonical-schemas/items/README.md lists them, from v1's conditional schema
+ * rules and the editor's checks:
  *
  * - the question and both poles are written (not only whitespace);
  * - the scale has at least two points;
- * - a minimum justification length requires justification, and is at least
- *   five words. "No justification, so no minimum length" is the same rule
- *   read the other way, so it is reported once, at
- *   `justification_minimum_length_required`.
+ * - without justification there is no minimum length: neither
+ *   `justification_minimum_length_required` nor a `min_just_length` other
+ *   than 0 (both reported as `minimum-length-without-justification`, at the
+ *   field that breaks the rule);
+ * - with justification and a required minimum length, that length is at least
+ *   five words. Without justification this is not reported, so the errors
+ *   never ask for a length of 5 and of 0 at once.
  *
  * Runs only on a definition that matches `semantic-differential/v1`.
  * @param {object} definition
@@ -38,20 +42,28 @@ export function semanticDifferentialRules(definition) {
             minimum: MIN_POINTS,
         });
     }
-    if (definition.justification_minimum_length_required) {
-        if (!definition.just_required) {
+    if (!definition.just_required) {
+        if (definition.justification_minimum_length_required) {
             errors.push({
                 code: COMPLETENESS_ERROR_CODES.MINIMUM_LENGTH_WITHOUT_JUSTIFICATION,
                 path: "definition.justification_minimum_length_required",
             });
         }
-        if (definition.min_just_length < MIN_JUSTIFICATION_LENGTH) {
+        if (definition.min_just_length !== 0) {
             errors.push({
-                code:    COMPLETENESS_ERROR_CODES.MINIMUM_LENGTH_TOO_SHORT,
-                path:    "definition.min_just_length",
-                minimum: MIN_JUSTIFICATION_LENGTH,
+                code: COMPLETENESS_ERROR_CODES.MINIMUM_LENGTH_WITHOUT_JUSTIFICATION,
+                path: "definition.min_just_length",
             });
         }
+    } else if (
+        definition.justification_minimum_length_required
+        && definition.min_just_length < MIN_JUSTIFICATION_LENGTH
+    ) {
+        errors.push({
+            code:    COMPLETENESS_ERROR_CODES.MINIMUM_LENGTH_TOO_SHORT,
+            path:    "definition.min_just_length",
+            minimum: MIN_JUSTIFICATION_LENGTH,
+        });
     }
     return errors;
 }
@@ -60,7 +72,6 @@ export function semanticDifferentialRules(definition) {
 export const semanticDifferentialEntry = Object.freeze({
     type:             SEMANTIC_DIFFERENTIAL,
     definitionSchema: "semantic-differential/v1",
-    schemaFile:       "semantic-differential/definition-v1.schema.json",
     rules:            semanticDifferentialRules,
     available:        true,
 });

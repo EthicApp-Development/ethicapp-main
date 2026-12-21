@@ -15,6 +15,7 @@ import {
     SHAPE_ERROR_CODES,
     createItemTypeRegistry,
 } from "../index.js";
+import { definitionSchemaFile } from "../item-type-schemas.js";
 
 // Fixture schemas follow the contract of #1322 until its schemas reach main.
 // ITEM_SCHEMA_ROOT points the same tests at another copy, for example the
@@ -211,6 +212,17 @@ describe("shape errors (#1323)", () => {
         assert.equal(result.available, false);
     });
 
+    it("reports an unknown property of a nested object only at that property", () => {
+        const { shapeErrors } = registry.validateItemDefinition(rlItem([
+            element(KEY_A),
+            { ...element(KEY_B), wc: 5, type: "order" },
+        ]));
+        assert.deepEqual(shapeErrors.map(({ path: errorPath, keyword }) => `${errorPath} ${keyword}`), [
+            "definition.elements.1.wc additionalProperties",
+            "definition.elements.1.type additionalProperties",
+        ]);
+    });
+
     it("accepts empty texts in shape: they are completeness errors", () => {
         const result = registry.validateItemDefinition(sdItem({ q_text: "", l_pole: "", r_pole: "" }));
         assert.deepEqual(result.shapeErrors, []);
@@ -244,8 +256,29 @@ describe("semantic differential completeness (#1323)", () => {
         assert.deepEqual(completeness({ points: 2 }), []);
     });
 
-    it("requires justification when a minimum justification length is required", () => {
-        assert.deepEqual(completeness({ just_required: false }), [{
+    it("refuses a minimum justification length without justification", () => {
+        assert.deepEqual(completeness({ just_required: false }), [
+            {
+                code: COMPLETENESS_ERROR_CODES.MINIMUM_LENGTH_WITHOUT_JUSTIFICATION,
+                path: "definition.justification_minimum_length_required",
+            },
+            {
+                code: COMPLETENESS_ERROR_CODES.MINIMUM_LENGTH_WITHOUT_JUSTIFICATION,
+                path: "definition.min_just_length",
+            },
+        ]);
+        assert.deepEqual(completeness({
+            just_required:                         false,
+            justification_minimum_length_required: false,
+            min_just_length:                       3,
+        }), [{
+            code: COMPLETENESS_ERROR_CODES.MINIMUM_LENGTH_WITHOUT_JUSTIFICATION,
+            path: "definition.min_just_length",
+        }]);
+    });
+
+    it("does not ask for a length of five without justification", () => {
+        assert.deepEqual(completeness({ just_required: false, min_just_length: 0 }), [{
             code: COMPLETENESS_ERROR_CODES.MINIMUM_LENGTH_WITHOUT_JUSTIFICATION,
             path: "definition.justification_minimum_length_required",
         }]);
@@ -280,7 +313,7 @@ describe("semantic differential completeness (#1323)", () => {
             q_text:          "",
             points:          1,
             just_required:   false,
-            min_just_length: 0,
+            min_just_length: 4,
         })), [
             { code: COMPLETENESS_ERROR_CODES.EMPTY_TEXT, path: "definition.q_text" },
             { code: COMPLETENESS_ERROR_CODES.TOO_FEW_POINTS, path: "definition.points" },
@@ -288,7 +321,10 @@ describe("semantic differential completeness (#1323)", () => {
                 code: COMPLETENESS_ERROR_CODES.MINIMUM_LENGTH_WITHOUT_JUSTIFICATION,
                 path: "definition.justification_minimum_length_required",
             },
-            { code: COMPLETENESS_ERROR_CODES.MINIMUM_LENGTH_TOO_SHORT, path: "definition.min_just_length" },
+            {
+                code: COMPLETENESS_ERROR_CODES.MINIMUM_LENGTH_WITHOUT_JUSTIFICATION,
+                path: "definition.min_just_length",
+            },
         ]);
     });
 });
@@ -316,6 +352,27 @@ describe("rankable list completeness (#1323)", () => {
             { code: COMPLETENESS_ERROR_CODES.EMPTY_TEXT, path: "definition.elements.0.name" },
             { code: COMPLETENESS_ERROR_CODES.EMPTY_TEXT, path: "definition.elements.2.name" },
         ]);
+    });
+
+    it("justifies an element's order only when the element requires a justification", () => {
+        const justifiedOrder = { ...element(KEY_B), just_required: true, justify_order: true };
+        const orderWithoutJustification = { ...element(KEY_C), justify_order: true };
+        assert.deepEqual(completeness([element(KEY_A), justifiedOrder, orderWithoutJustification]), [{
+            code: COMPLETENESS_ERROR_CODES.JUSTIFY_ORDER_WITHOUT_JUSTIFICATION,
+            path: "definition.elements.2.justify_order",
+        }]);
+    });
+
+    it("needs no prompt, and accepts an empty one", () => {
+        for (const prompt of [{}, { q_text: "" }, { q_text: "Rank them", q_text_content_type: "text/markdown" }]) {
+            const item = rlItem();
+            Object.assign(item.definition, prompt);
+            assert.deepEqual(registry.validateItemDefinition(item), {
+                shapeErrors:        [],
+                completenessErrors: [],
+                available:          false,
+            }, JSON.stringify(prompt));
+        }
     });
 
     it("requires unique element keys, reporting each repetition", () => {
@@ -402,11 +459,33 @@ describe("schema loading (#1323)", () => {
         });
     });
 
+    it("finds a definition schema's file from its id, <type>/v<n>", () => {
+        assert.deepEqual(definitionSchemaFile("semantic-differential/v1"), {
+            type: SEMANTIC_DIFFERENTIAL,
+            file: "semantic-differential/definition-v1.schema.json",
+        });
+        assert.deepEqual(definitionSchemaFile("rankable-list/v12"), {
+            type: RANKABLE_LIST,
+            file: "rankable-list/definition-v12.schema.json",
+        });
+        for (const id of ["semantic-differential", "Semantic-differential/v1", "rankable-list/v0",
+            "../rankable-list/v1", "rankable-list/v1/", "rankable--list/v1"]) {
+            assert.throws(() => definitionSchemaFile(id), /not a definition schema id/, id);
+        }
+    });
+
+    it("refuses an entry whose definition schema belongs to another type", () => {
+        const sd = registry.getItemType(SEMANTIC_DIFFERENTIAL);
+        assert.throws(() => createItemTypeRegistry({
+            schemaRoot: SCHEMA_ROOT,
+            entries:    [{ ...sd, definitionSchema: "rankable-list/v1" }],
+        }), /declares the definition schema of "rankable-list"/);
+    });
+
     it("refuses a type registered twice", () => {
         const sd = registry.getItemType(SEMANTIC_DIFFERENTIAL);
-        const entry = { ...sd, schemaFile: "semantic-differential/definition-v1.schema.json" };
         assert.throws(
-            () => createItemTypeRegistry({ schemaRoot: SCHEMA_ROOT, entries: [entry, entry] }),
+            () => createItemTypeRegistry({ schemaRoot: SCHEMA_ROOT, entries: [sd, sd] }),
             /registered twice/,
         );
     });

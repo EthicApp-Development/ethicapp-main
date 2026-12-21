@@ -22,6 +22,27 @@ function toDirectoryUrl(schemaRoot) {
     return url;
 }
 
+// An item type id and a definition schema id, as ethicapp-design-v2.schema.json
+// writes them (canonical-schemas/items/README.md).
+const TYPE_ID = "[a-z][a-z0-9]*(?:-[a-z0-9]+)*";
+const DEFINITION_SCHEMA_PATTERN = new RegExp(`^(${TYPE_ID})/v([1-9][0-9]*)$`, "u");
+
+/**
+ * The file of a definition schema, relative to the schema root:
+ * `<type>/v<n>` is `<type>/definition-v<n>.schema.json`.
+ * @param {string} definitionSchema
+ * @returns {{ type: string, file: string }}
+ * @throws {Error} when `definitionSchema` is not `<type>/v<n>`
+ */
+export function definitionSchemaFile(definitionSchema) {
+    const match = DEFINITION_SCHEMA_PATTERN.exec(definitionSchema);
+    if (!match) {
+        throw new Error(`"${definitionSchema}" is not a definition schema id (<type>/v<n>).`);
+    }
+    const [, type, version] = match;
+    return { type, file: `${type}/definition-v${version}.schema.json` };
+}
+
 /**
  * Reads and parses one schema file of an item type.
  * @param {URL|string} schemaRoot a directory, as a file URL or an absolute path

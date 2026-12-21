@@ -10,6 +10,7 @@ export const MIN_ELEMENTS = 2;
  *
  * - at least two elements;
  * - every element has a name (not only whitespace);
+ * - an element justifies its order only if it requires a justification;
  * - every element key is a key (see item-keys.js) and no two elements share
  *   one. A repeated key is reported at each element after the first.
  *
@@ -35,6 +36,12 @@ export function rankableListRules(definition) {
         if (element.name.trim() === "") {
             errors.push({ code: COMPLETENESS_ERROR_CODES.EMPTY_TEXT, path: `${path}.name` });
         }
+        if (element.justify_order && !element.just_required) {
+            errors.push({
+                code: COMPLETENESS_ERROR_CODES.JUSTIFY_ORDER_WITHOUT_JUSTIFICATION,
+                path: `${path}.justify_order`,
+            });
+        }
         if (!isKey(element.key)) {
             errors.push({ code: COMPLETENESS_ERROR_CODES.INVALID_KEY, path: `${path}.key` });
         } else if (seenKeys.has(element.key)) {
@@ -53,7 +60,6 @@ export function rankableListRules(definition) {
 export const rankableListEntry = Object.freeze({
     type:             RANKABLE_LIST,
     definitionSchema: "rankable-list/v1",
-    schemaFile:       "rankable-list/definition-v1.schema.json",
     rules:            rankableListRules,
     available:        false,
 });

@@ -27,12 +27,16 @@ export const COMPLETENESS_ERROR_CODES = Object.freeze({
     EMPTY_TEXT:                           "empty-text",
     // A semantic differential scale has fewer points than `minimum`.
     TOO_FEW_POINTS:                       "too-few-points",
-    // A minimum justification length is required but justification is not.
+    // A minimum justification length is set (the flag, or a min_just_length
+    // other than 0) but justification is not required.
     MINIMUM_LENGTH_WITHOUT_JUSTIFICATION: "minimum-length-without-justification",
     // The minimum justification length is below `minimum`.
     MINIMUM_LENGTH_TOO_SHORT:             "minimum-length-too-short",
     // A rankable list has fewer elements than `minimum`.
     TOO_FEW_ELEMENTS:                     "too-few-elements",
+    // A rankable list element justifies its order without requiring a
+    // justification.
+    JUSTIFY_ORDER_WITHOUT_JUSTIFICATION:  "justify-order-without-justification",
     // An element key is not a key (a lowercase UUID v4, see item-keys.js).
     INVALID_KEY:                          "invalid-key",
     // An element key repeats an earlier element's key.

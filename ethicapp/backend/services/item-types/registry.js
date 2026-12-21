@@ -2,6 +2,7 @@ import { SHAPE_ERROR_CODES } from "./item-type-errors.js";
 import {
     DEFAULT_ITEM_SCHEMA_ROOT,
     createDefinitionValidator,
+    definitionSchemaFile,
     readItemSchema,
 } from "./item-type-schemas.js";
 import { rankableListEntry } from "./rankable-list.js";
@@ -40,7 +41,13 @@ function isPlainObject(value) {
 }
 
 function loadEntry(entry, schemaRoot) {
-    const schema = readItemSchema(schemaRoot, entry.schemaFile, entry.type);
+    const { type, file } = definitionSchemaFile(entry.definitionSchema);
+    if (type !== entry.type) {
+        throw new Error(
+            `Item type "${entry.type}" declares the definition schema of "${type}".`,
+        );
+    }
+    const schema = readItemSchema(schemaRoot, file, entry.type);
     const validator = createDefinitionValidator(schema);
     return {
         entry: Object.freeze({
