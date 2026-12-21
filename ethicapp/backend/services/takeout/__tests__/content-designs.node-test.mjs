@@ -231,7 +231,10 @@ describe("takeout v2 design entries (#1332)", () => {
         assert.equal(design.exported, true);
         assert.equal(design.title, "");
         assert.equal(design.complete, false);
-        assert.deepEqual(design.completenessErrors, [{ code: "empty-text", path: "/phases/0/instructions" }]);
+        assert.deepEqual(design.completenessErrors, [
+            { code: "empty-text", path: "/title" },
+            { code: "empty-text", path: "/phases/0/instructions" },
+        ]);
         assert.equal(entryAt(result, `designs/${UUID.incomplete}/envelope.json`).document.title, "");
         assertValidManifest(result);
     });
