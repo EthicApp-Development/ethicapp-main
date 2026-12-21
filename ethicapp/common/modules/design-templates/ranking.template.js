@@ -1,33 +1,8 @@
-// Ranking Template
-export const rankingTemplate = { 
-    "metainfo": {
-        "title":         null,
-        "author":        null,
-        "creation_date": null // To be initialized dynamically
-    },
-    "roles":  [],
-    "type":   "ranking",
-    "phases": [
-        {
-            "mode":               "individual",
-            "chat":               false,
-            "anonymous":          true,
-            "grouping_algorithm": "random",
-            "prevPhasesResponse": [],
-            "stdntAmount":        3,
-            "q_text":             "",
-            "roles":              []
-        }
-    ]
-};
-
+// The response of a v1 ranking activity, for the runtime
+// (backend/helpers/student-activity-state-helper.js). New designs are
+// `ethicapp-design/v2` documents (design-v2.template.js); converted ranking
+// designs hold rankable-list items, which the editor does not create until the
+// rankable list epic (epic #1321, decision D).
 export const rankingResponseTemplate = {
     items: []
-};
-
-export const rankingItemTemplate = {
-    order: 0,
-    description: '',
-    actor_id: 0,
-    phase_id: 0,
 };
