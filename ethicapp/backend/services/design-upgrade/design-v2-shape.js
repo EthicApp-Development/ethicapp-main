@@ -11,8 +11,10 @@
 //
 // The key rules the schema cannot express (keys unique within the design,
 // `prevPhasesResponse` naming earlier phases, `contextItemKeys` naming items
-// of the same phase, `preserve` having an earlier grouped phase) belong to
-// design validation on save (#1325) and are not checked here.
+// of the same phase) are not checked here: design validation on save
+// (helpers/design-validation.js, #1325) adds them, with helpers/design-key-rules.js,
+// and checks completeness, including whether a `preserve` phase has an
+// earlier grouped phase.
 //
 // Errors are `{ code, path, keyword, message }`, with the codes of the
 // registry's SHAPE_ERROR_CODES. `path` is a JSON Pointer (RFC 6901) into the
