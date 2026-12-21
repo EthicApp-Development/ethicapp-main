@@ -1,5 +1,5 @@
 // Integration tests for the activity documents of a takeout package (#1301,
-// epic #1296), against a real PostgreSQL database with migrations V1-V52
+// epic #1296), against a real PostgreSQL database with every migration
 // applied. They seed a teacher's semantic differential and ranking
 // activities (phases, groups, participants with an anonymized one,
 // responses, chat with replies, a teacher's message and an AI service's
@@ -40,12 +40,14 @@ async function createUser(role, name, sex = null) {
     return { id: user.id, mail };
 }
 
-async function createDesign(teacherId, type, title) {
+// An ethicapp-design/v2 document (#1332): it has a root title and no design
+// type, so each activity's type comes from its session.
+async function createDesign(teacherId, title) {
     return one(`
         INSERT INTO designs (creator, design)
         VALUES ($1, $2::jsonb)
         RETURNING id, design_uuid::text AS design_uuid
-    `, [teacherId, JSON.stringify({ type, metainfo: { title }, phases: [] })]);
+    `, [teacherId, JSON.stringify({ schemaVersion: "ethicapp-design/v2", title, phases: [] })]);
 }
 
 async function createSession(teacherId, { name, type, status, timeMode = "none" }) {
@@ -102,8 +104,8 @@ describe("takeout activity documents on PostgreSQL (#1301)", { skip: SKIP_REASON
         const student = await createUser("A", "Camila Fuentes", "F");
         const classmate = await createUser("A", "Jordan Lee", "M");
         const forgotten = await createUser("A", "Forgotten student", "F");
-        const sdDesign = await createDesign(teacher.id, "semantic_differential", "Bridge case");
-        const rankingDesign = await createDesign(teacher.id, "ranking", "Stakeholders");
+        const sdDesign = await createDesign(teacher.id, "Bridge case");
+        const rankingDesign = await createDesign(teacher.id, "Stakeholders");
 
         // A session created and never launched: no document.
         await createSession(teacher.id, { name: "Never launched", type: "T", status: 1 });
@@ -283,8 +285,7 @@ describe("takeout activity documents on PostgreSQL (#1301)", { skip: SKIP_REASON
         const otherSession = await createSession(otherTeacher.id, {
             name: "Not mine", type: "T", status: 1,
         });
-        await launch(otherSession, (await createDesign(otherTeacher.id,
-            "semantic_differential", "Other")).id);
+        await launch(otherSession, (await createDesign(otherTeacher.id, "Other")).id);
         await join(otherSession, [student.id]);
 
         fixture = {

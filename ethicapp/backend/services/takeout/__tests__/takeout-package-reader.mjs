@@ -1,5 +1,5 @@
-// Reads and checks a takeout package written by the assembly (#1302), for
-// the unit and integration tests. This file is a test helper, not a test: its
+// Reads and checks an ethicapp-takeout/v2 package written by the assembly
+// (#1302, #1332), for the unit and integration tests. This file is a test helper, not a test: its
 // name does not end in .node-test.mjs.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -7,6 +7,8 @@ import { readFileSync } from "node:fs";
 import { URL } from "node:url";
 import { Validator } from "@cfworker/json-schema";
 import { unzipSync } from "fflate";
+
+import { validateDesign } from "../../../helpers/design-validation.js";
 
 const SCHEMAS_URL = new URL("../../../../../canonical-schemas/", import.meta.url);
 
@@ -17,13 +19,15 @@ function validatorOf(relativePath) {
 
 // Independent of the assembly's own validators: compiled here from the files.
 const VALIDATORS = {
-    manifest:            validatorOf("takeout/takeout-manifest-v1.schema.json"),
+    manifest:            validatorOf("takeout/takeout-manifest-v2.schema.json"),
     case_envelope:       validatorOf("takeout/takeout-case-envelope-v1.schema.json"),
-    design_envelope:     validatorOf("takeout/takeout-design-envelope-v1.schema.json"),
+    design_envelope:     validatorOf("takeout/takeout-design-envelope-v2.schema.json"),
     activity_document:   validatorOf("takeout/ethicapp-activity-export-v1.schema.json"),
     case_representation: validatorOf("case-document-representation-v1.schema.json"),
-    design_document:     validatorOf("ethicapp-v1.schema.json"),
+    design_document:     validatorOf("design/ethicapp-design-v2.schema.json"),
 };
+
+const findings = errors => errors.map(({ code, path }) => ({ code, path }));
 
 /**
  * The compression method of each entry, from the zip's central directory
@@ -63,10 +67,12 @@ function describeErrors(result) {
 /**
  * Unzips a package and checks it as a whole: the manifest validates and
  * lists every other entry once, with its byte count and SHA-256; every JSON
- * entry except design documents validates; each design document's validity
- * is the one the manifest records; every path an envelope or a
- * representation names is in the zip; JSON entries are deflated and PDFs and
- * PNGs stored.
+ * entry validates against its schema; each design document also passes the
+ * design validation of the item type registry and the key rules, and its
+ * completeness is the one the manifest records; activity documents are of
+ * the manifest's activity format; every path an envelope or a
+ * representation names is in the zip; a design left out has no entry; JSON
+ * entries are deflated and PDFs and PNGs stored.
  * @param {Uint8Array} bytes
  * @returns {{ manifest: object, files: Record<string, Uint8Array>, json: (path: string) => any }}
  */
@@ -85,7 +91,9 @@ export function readTakeoutPackage(bytes) {
 
     const methods = compressionMethods(bytes);
     assert.equal(methods.get("manifest.json"), 8);
-    const designValidity = new Map(manifest.designValidations.map(item => [item.document, item.valid]));
+    const exportedDesigns = new Map(manifest.designs
+        .filter(design => design.exported)
+        .map(design => [design.document, design]));
 
     for (const entry of manifest.entries) {
         const content = files[entry.path];
@@ -99,11 +107,21 @@ export function readTakeoutPackage(bytes) {
         }
         const document = json(entry.path);
         const result = VALIDATORS[entry.kind].validate(document);
-        if (entry.kind === "design_document") {
-            assert.equal(result.valid, designValidity.get(entry.path), `${entry.path} validity`);
-            continue;
-        }
         assert.equal(result.valid, true, `${entry.path}:\n${describeErrors(result)}`);
+
+        if (entry.kind === "design_document") {
+            const design = exportedDesigns.get(entry.path);
+            assert.ok(design, `${entry.path} has a result in the manifest`);
+            const { shapeErrors, completenessErrors } = validateDesign(document);
+            assert.deepEqual(shapeErrors, [], `${entry.path} has the v2 shape`);
+            assert.equal(design.complete, completenessErrors.length === 0, `${entry.path} completeness`);
+            assert.deepEqual(design.completenessErrors, findings(completenessErrors),
+                `${entry.path} completeness errors`);
+            assert.equal(design.title, document.title);
+        }
+        if (entry.kind === "activity_document") {
+            assert.equal(document.schemaVersion, manifest.activityFormat);
+        }
 
         if (entry.kind === "case_envelope") {
             const { pdf, representation, renderedPages } = document.files;
@@ -124,12 +142,19 @@ export function readTakeoutPackage(bytes) {
         }
         if (entry.kind === "design_envelope") {
             assert.ok(files[document.document]);
+            assert.equal(exportedDesigns.get(document.document)?.designUuid, document.designUuid);
+            assert.equal(exportedDesigns.get(document.document)?.title, document.title);
             if (document.case?.included) {
                 assert.ok(files[document.case.envelope]);
             }
         }
     }
-    assert.equal(manifest.designValidations.length,
-        manifest.entries.filter(entry => entry.kind === "design_document").length);
+    assert.equal(exportedDesigns.size,
+        manifest.entries.filter(entry => entry.kind === "design_document").length,
+        "one result per design document");
+    for (const design of manifest.designs.filter(result => !result.exported)) {
+        assert.equal(inZip.some(name => name.includes(design.designUuid)), false,
+            `${design.designUuid}, left out, has no entry`);
+    }
     return { manifest, files, json };
 }

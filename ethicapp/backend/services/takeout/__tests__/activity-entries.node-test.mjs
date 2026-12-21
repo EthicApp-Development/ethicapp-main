@@ -796,4 +796,11 @@ describe("takeout activity helpers (#1301)", () => {
         assert.equal(designTypeOf({ design_type: null, session_type: "r" }), "ranking");
         assert.equal(designTypeOf({ design_type: "other", session_type: null }), null);
     });
+
+    it("reads the design's root title, as ethicapp-design/v2 holds it (#1332)", () => {
+        assert.match(queries.ACTIVITY_SESSIONS_SQL, /d\.design ->> 'title' AS "designTitle"/u);
+        assert.doesNotMatch(queries.ACTIVITY_SESSIONS_SQL, /metainfo/u);
+        // A v2 document has no design type: the session's own type decides.
+        assert.equal(designTypeOf({ design_type: null, session_type: "R" }), "ranking");
+    });
 });

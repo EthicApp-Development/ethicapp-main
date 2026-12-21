@@ -5,12 +5,14 @@ import { poolQuery } from "../external-service-jobs.service.js";
 
 /**
  * Pieces shared by the case and design builders of a takeout package
- * (#1300, epic #1296): defaults for their dependencies, the package paths of
+ * (#1300, epic #1296; #1332): defaults for their dependencies, the package paths of
  * canonical-schemas/takeout/README.md ("Zip layout"), and the SQL of tags by
  * code.
  */
 
-export const PACKAGE_FORMAT = "ethicapp-takeout/v1";
+// The format of every package this release writes (#1332); v1 is no longer
+// written (canonical-schemas/takeout/README.md, "Versions").
+export const PACKAGE_FORMAT = "ethicapp-takeout/v2";
 
 /** The default `dbQuery`: the backend's pool, as the takeout store uses it. */
 export const defaultDbQuery = poolQuery;

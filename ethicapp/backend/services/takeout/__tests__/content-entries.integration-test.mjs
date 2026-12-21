@@ -1,11 +1,13 @@
 // Integration tests for the case and design builders of a takeout package
-// (#1300, epic #1296), against a real PostgreSQL database with migrations
-// V1-V52 applied and a temporary uploads root. Two teachers: the exporting
-// teacher has a seeded case with a rendered PDF in seed-assets, a copy that
-// shares that PDF, and an archived case without rendered pages; a design on
-// their own case, one on the other teacher's case, and an archived copy that
-// does not validate. Every document is validated against its schema, and the
-// builders' results together form a valid manifest.
+// (#1300, epic #1296; v2 design entries, #1332), against a real PostgreSQL
+// database with every migration applied and a temporary uploads root. Two
+// teachers: the exporting teacher has a seeded case with a rendered PDF in
+// seed-assets, a copy that shares that PDF, and an archived case without
+// rendered pages; a v2 design on their own case, a v1 design the cutover
+// left on the other teacher's case, an archived incomplete v2 copy, and a
+// stored document that is not a design. Every document is validated against
+// its schema, and the builders' results together form a valid
+// ethicapp-takeout/v2 manifest.
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. The rows it inserts are not removed.
@@ -21,9 +23,9 @@ import { URL } from "node:url";
 import { Validator } from "@cfworker/json-schema";
 import pg from "pg";
 
-import { ROW_DERIVED_DESIGN_FIELDS } from "../../../helpers/design-document.js";
 import { buildCaseEntries, buildDesignEntries } from "../content-entries.js";
 import { leafErrors } from "../content-schemas.js";
+import { completeDesignV2, incompleteDesignV2, leftoverDesignV1 } from "./takeout-design-fixtures.mjs";
 
 const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
 const SKIP_REASON = DATABASE_URL
@@ -123,54 +125,16 @@ async function insertAuthor(caseId, { firstname, lastname, email, userId, order,
 }
 
 async function insertDesign(creator, { document, caseId, archived = false,
-    originalDesignId = null }) {
+    originalDesignId = null, sourceDesignAuthor = null }) {
     const [row] = await dbQuery(
         `INSERT INTO designs (creator, design, case_id, archived, original_design_id,
-                              source_design_title)
+                              source_design_title, source_design_author)
          VALUES ($1, $2::jsonb, $3, $4, $5::integer,
-                 CASE WHEN $5::integer IS NULL THEN NULL ELSE 'Source design' END)
+                 CASE WHEN $5::integer IS NULL THEN NULL ELSE 'Source design' END, $6)
          RETURNING id, design_uuid`,
-        [creator, JSON.stringify(document), caseId, archived, originalDesignId]
+        [creator, JSON.stringify(document), caseId, archived, originalDesignId, sourceDesignAuthor]
     );
     return row;
-}
-
-function designDocument({ title, institution = "Universidad", creationDate = 1767225600000,
-    email }) {
-    return {
-        type:     "semantic_differential",
-        valid:    true,
-        public:   false,
-        metainfo: {
-            title,
-            author:      "Ana Rojas",
-            institution,
-            email,
-            ...(creationDate === null ? {} : { creation_date: creationDate }),
-        },
-        phases: [{
-            chat:               false,
-            mode:               "individual",
-            anonymous:          false,
-            stdntAmount:        1,
-            grouping_algorithm: null,
-            prevPhasesResponse: [],
-            questions:          [{
-                q_text:     "Should she report it?",
-                ans_format: {
-                    l_pole:                                "Yes",
-                    r_pole:                                "No",
-                    values:                                7,
-                    just_required:                         false,
-                    justification_minimum_length_required: false,
-                    min_just_length:                       0,
-                },
-            }],
-        }],
-        caseId:       999,
-        tags:         [1],
-        languageCode: "es_CL",
-    };
 }
 
 function writeRender(root, caseRow, pageCount) {
@@ -289,18 +253,20 @@ test("the case and design entries of a teacher's package", { skip: SKIP_REASON }
         });
 
         const ownDesign = await insertDesign(teacher.id, {
-            document: designDocument({ title: "Own case design", email: teacher.mail }),
+            document: completeDesignV2({ title: "Own case design" }),
             caseId:   seeded.id,
         });
         await dbQuery(
             "INSERT INTO designs_tags (design_id, tag_id, assigned_by) VALUES ($1, $2, $3)",
             [ownDesign.id, tags.tagId, teacher.id]
         );
-        // Saved from the designs list, as the editor did before epic #1296's
-        // fix: with the associated case, whose author email is a colleague's.
+        // A v1 design the cutover left, saved from the designs list as the
+        // editor did before epic #1296's fix: with the teacher's email in
+        // metainfo and the associated case, whose author email is a colleague's.
         const referencingDesign = await insertDesign(teacher.id, {
             document: {
-                ...designDocument({ title: "Referencing design", email: teacher.mail }),
+                ...leftoverDesignV1({ email: teacher.mail }),
+                metainfo:           { title: "Referencing design", author: "IT teacher", email: teacher.mail },
                 visibility:         "private",
                 sourceDesignAuthor: "Luis Soto",
                 createdAt:          "2026-04-01T12:00:00.000Z",
@@ -315,16 +281,18 @@ test("the case and design entries of a teacher's package", { skip: SKIP_REASON }
             },
             caseId: othersCase.id,
         });
-        const brokenDesign = await insertDesign(teacher.id, {
-            document: designDocument({
-                title: "Broken copy", institution: "", creationDate: null, email: teacher.mail,
-            }),
-            caseId:           copy.id,
-            archived:         true,
-            originalDesignId: ownDesign.id,
+        // An archived, incomplete copy whose source author was recorded by
+        // email, as a copy of a design whose author had no name did.
+        const incompleteCopy = await insertDesign(teacher.id, {
+            document:           incompleteDesignV2(),
+            caseId:             copy.id,
+            archived:           true,
+            originalDesignId:   ownDesign.id,
+            sourceDesignAuthor: colleagueEmail,
         });
+        const notADesign = await insertDesign(teacher.id, { document: [], caseId: null });
         const othersDesign = await insertDesign(other.id, {
-            document: designDocument({ title: "Not exported", email: colleagueEmail }),
+            document: completeDesignV2({ title: "Not exported" }),
             caseId:   othersCase.id,
         });
 
@@ -336,13 +304,14 @@ test("the case and design entries of a teacher's package", { skip: SKIP_REASON }
             now:         () => Date.parse("2026-12-20T10:15:00.000Z"),
             logger:      silentLogger,
         });
-        const designs = await buildDesignEntries({ userId: teacher.id, dbQuery });
+        const designs = await buildDesignEntries({ userId: teacher.id, dbQuery, logger: silentLogger });
 
         // Every document is valid against its schema.
         const validators = {
             case_envelope:       validatorOf("takeout/takeout-case-envelope-v1.schema.json"),
             case_representation: validatorOf("case-document-representation-v1.schema.json"),
-            design_envelope:     validatorOf("takeout/takeout-design-envelope-v1.schema.json"),
+            design_envelope:     validatorOf("takeout/takeout-design-envelope-v2.schema.json"),
+            design_document:     validatorOf("design/ethicapp-design-v2.schema.json"),
         };
         const entries = [...cases.entries, ...designs.entries];
         for (const entry of entries) {
@@ -355,16 +324,17 @@ test("the case and design entries of a teacher's package", { skip: SKIP_REASON }
                     `${entry.sourceFile} is inside the uploads root`);
             }
         }
-        assertValid(validatorOf("takeout/takeout-manifest-v1.schema.json"), {
-            schemaVersion:     "takeout-manifest/v1",
-            kind:              "ethicapp_takeout_manifest",
-            format:            "ethicapp-takeout/v1",
-            generatedAt:       "2026-12-20T10:15:00.000Z",
-            source:            { baseUrl: BASE_URL },
-            teacher:           { name: "IT teacher" },
-            entries:           entries.map(({ path: entryPath, kind, mediaType }) =>
+        assertValid(validatorOf("takeout/takeout-manifest-v2.schema.json"), {
+            schemaVersion:  "takeout-manifest/v2",
+            kind:           "ethicapp_takeout_manifest",
+            format:         "ethicapp-takeout/v2",
+            generatedAt:    "2026-12-20T10:15:00.000Z",
+            source:         { baseUrl: BASE_URL },
+            teacher:        { name: "IT teacher" },
+            activityFormat: "ethicapp-activity-export/v1",
+            entries:        entries.map(({ path: entryPath, kind, mediaType }) =>
                 ({ path: entryPath, kind, mediaType })),
-            designValidations: designs.designValidations,
+            designs:        designs.designs,
         }, "the manifest");
 
         // Cases: the teacher's three, archived included, none of the other's.
@@ -403,13 +373,22 @@ test("the case and design entries of a teacher's package", { skip: SKIP_REASON }
         assert.deepEqual(archivedEnvelope.files,
             { pdf: null, representation: null, renderedPages: [] });
 
-        // Designs: the teacher's three, archived included, none of the other's.
+        // Designs: the teacher's four, archived included, none of the other's;
+        // three exported and one left out.
+        assert.deepEqual(designs.designs.map(design => [design.designUuid, design.exported,
+            design.storedFormat]), [
+            [ownDesign.design_uuid, true, "ethicapp-design/v2"],
+            [referencingDesign.design_uuid, true, "ethicapp-v1"],
+            [incompleteCopy.design_uuid, true, "ethicapp-design/v2"],
+            [notADesign.design_uuid, false, "unknown"],
+        ]);
         const designEnvelopes = designs.entries.filter(entry => entry.kind === "design_envelope")
             .map(entry => entry.document);
         assert.deepEqual(designEnvelopes.map(envelope => envelope.designUuid),
-            [ownDesign.design_uuid, referencingDesign.design_uuid, brokenDesign.design_uuid]);
+            [ownDesign.design_uuid, referencingDesign.design_uuid, incompleteCopy.design_uuid]);
         assert.ok(entries.every(entry => !entry.path.includes(othersDesign.design_uuid)));
-        const [ownEnvelope, referencingEnvelope, brokenEnvelope] = designEnvelopes;
+        assert.ok(entries.every(entry => !entry.path.includes(notADesign.design_uuid)));
+        const [ownEnvelope, referencingEnvelope, copyDesignEnvelope] = designEnvelopes;
 
         assert.deepEqual(ownEnvelope.case, {
             caseUuid: seeded.case_uuid,
@@ -426,25 +405,32 @@ test("the case and design entries of a teacher's package", { skip: SKIP_REASON }
         });
         assert.ok(entries.every(entry => !entry.path.includes(othersCase.case_uuid)),
             "another teacher's case has no entry");
-        assert.equal(brokenEnvelope.archived, true);
-        assert.equal(brokenEnvelope.lineage.originalDesignUuid, ownDesign.design_uuid);
-        assert.equal(brokenEnvelope.case.caseUuid, copy.case_uuid);
+        assert.equal(copyDesignEnvelope.archived, true);
+        assert.equal(copyDesignEnvelope.lineage.originalDesignUuid, ownDesign.design_uuid);
+        assert.equal(copyDesignEnvelope.lineage.sourceAuthor, null, "a source author email is dropped");
+        assert.equal(copyDesignEnvelope.case.caseUuid, copy.case_uuid);
+        assert.equal(ownEnvelope.author, "IT teacher");
+        assert.equal(referencingEnvelope.title, "Referencing design");
 
-        assert.deepEqual(designs.designValidations.map(result => result.valid),
-            [true, true, false]);
-        for (const entry of designs.entries.filter(item => item.kind === "design_document")) {
-            for (const field of ROW_DERIVED_DESIGN_FIELDS) {
-                assert.equal(Object.hasOwn(entry.document, field), false, `${entry.path} ${field}`);
-            }
-        }
+        const [ownResult, referencingResult, copyResult] = designs.designs;
+        assert.equal(ownResult.complete, true);
+        assert.equal(referencingResult.upgradeWarnings.length > 0, true);
+        assert.equal(copyResult.complete, false);
+        assert.deepEqual(copyResult.completenessErrors, [{ code: "empty-text", path: "/phases/0/instructions" }]);
+        const ownDocument = designs.entries.find(entry => entry.path === ownResult.document).document;
+        assert.deepEqual(ownDocument, completeDesignV2({ title: "Own case design" }), "a v2 design goes out as stored");
+        const referencingDocument = designs.entries
+            .find(entry => entry.path === referencingResult.document).document;
+        assert.equal(referencingDocument.schemaVersion, "ethicapp-design/v2");
+        assert.equal(Object.hasOwn(referencingDocument, "metainfo"), false);
+        assert.equal(Object.hasOwn(referencingDocument, "associatedCase"), false);
 
-        // No email of an author or of the other teacher leaves the database.
+        // No email leaves the database: not an author's, not the other
+        // teacher's, not the teacher's own.
         const text = JSON.stringify(entries.map(entry => entry.document ?? null));
         assert.equal(text.includes(colleagueEmail), false);
         assert.equal(text.includes("ana-author@example.org"), false);
-        const nonDesignDocuments = entries.filter(entry => entry.kind !== "design_document");
-        assert.doesNotMatch(JSON.stringify(nonDesignDocuments.map(entry => entry.document ?? null)),
-            /@/u);
+        assert.doesNotMatch(text, /@/u);
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
     }
