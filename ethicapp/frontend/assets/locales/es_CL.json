@@ -612,6 +612,7 @@
 	"context_items_question": "Pregunta {{number}}:",
 	"context_items_question_without_text": "(sin texto)",
 	"context_items_at_least_one": "Debe quedar al menos una pregunta seleccionada.",
+	"design_viewer_unavailable_items": "Esta fase tiene preguntas de un tipo que todavía no está disponible ({{count}}), así que no se muestran aquí.",
 	"design_archive_error": "No se pudo actualizar el estado de archivo del diseño.",
 	"design_delete_in_use": "No se puede eliminar este diseño porque una actividad lo usa. Puedes archivarlo.",
 	"design_delete_failed": "No se pudo eliminar el diseño. Inténtalo nuevamente en unos minutos.",

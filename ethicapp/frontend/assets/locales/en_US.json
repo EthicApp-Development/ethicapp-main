@@ -617,6 +617,7 @@
 	"context_items_question": "Question {{number}}:",
 	"context_items_question_without_text": "(no text)",
 	"context_items_at_least_one": "At least one question must stay selected.",
+	"design_viewer_unavailable_items": "This phase has questions of a type that is not available yet ({{count}}), so they are not shown here.",
 	"design_archive_error": "Could not update the design archive status.",
 	"design_delete_in_use": "This design cannot be deleted because an activity uses it. You can archive it instead.",
 	"design_delete_failed": "Could not delete the design. Please try again in a few minutes.",
