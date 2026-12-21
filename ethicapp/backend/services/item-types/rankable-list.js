@@ -1,0 +1,59 @@
+import { isKey } from "../../../common/modules/item-keys.js";
+import { COMPLETENESS_ERROR_CODES } from "./item-type-errors.js";
+
+export const RANKABLE_LIST = "rankable-list";
+
+export const MIN_ELEMENTS = 2;
+
+/**
+ * The completeness rules of a rankable list definition:
+ *
+ * - at least two elements;
+ * - every element has a name (not only whitespace);
+ * - every element key is a key (see item-keys.js) and no two elements share
+ *   one. A repeated key is reported at each element after the first.
+ *
+ * Runs only on a definition that matches `rankable-list/v1`. Should that
+ * schema already constrain the key format, the `invalid-key` rule never fires
+ * here and a malformed key is a shape error instead.
+ * @param {object} definition
+ * @returns {Array<{code: string, path: string}>}
+ */
+export function rankableListRules(definition) {
+    const errors = [];
+    const { elements } = definition;
+    if (elements.length < MIN_ELEMENTS) {
+        errors.push({
+            code:    COMPLETENESS_ERROR_CODES.TOO_FEW_ELEMENTS,
+            path:    "definition.elements",
+            minimum: MIN_ELEMENTS,
+        });
+    }
+    const seenKeys = new Set();
+    elements.forEach((element, index) => {
+        const path = `definition.elements.${index}`;
+        if (element.name.trim() === "") {
+            errors.push({ code: COMPLETENESS_ERROR_CODES.EMPTY_TEXT, path: `${path}.name` });
+        }
+        if (!isKey(element.key)) {
+            errors.push({ code: COMPLETENESS_ERROR_CODES.INVALID_KEY, path: `${path}.key` });
+        } else if (seenKeys.has(element.key)) {
+            errors.push({ code: COMPLETENESS_ERROR_CODES.DUPLICATE_KEY, path: `${path}.key` });
+        }
+        seenKeys.add(element.key);
+    });
+    return errors;
+}
+
+/**
+ * The registry entry, before its schema is loaded (see registry.js). Not
+ * available until the rankable list epic (decision D): converted ranking
+ * designs are saved and kept, but the editor and launch refuse them.
+ */
+export const rankableListEntry = Object.freeze({
+    type:             RANKABLE_LIST,
+    definitionSchema: "rankable-list/v1",
+    schemaFile:       "rankable-list/definition-v1.schema.json",
+    rules:            rankableListRules,
+    available:        false,
+});

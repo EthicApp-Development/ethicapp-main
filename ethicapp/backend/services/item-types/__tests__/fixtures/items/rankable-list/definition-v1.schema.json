@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Test fixture standing in for canonical-schemas/items/rankable-list/definition-v1.schema.json (#1322) until it reaches main. It follows the contract agreed for epic #1321; element names may be empty.",
+  "title": "Rankable list definition (fixture)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["elements"],
+  "properties": {
+    "elements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "name", "just_required", "justify_order", "min_just_length"],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "name": { "type": "string" },
+          "just_required": { "type": "boolean" },
+          "justify_order": { "type": "boolean" },
+          "min_just_length": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  }
+}
