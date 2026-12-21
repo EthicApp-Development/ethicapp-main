@@ -15,8 +15,12 @@
 // the row's `author_name` (#1353; getDesignAuthorName).
 // The teacher's own designs carry null in both. The stored completeness
 // (#1325) is a row field too: `complete`, and on GET /designs/:id also
-// `completenessErrors`.
+// `completenessErrors`. So is `available` (#1331, decision D): whether every
+// item type the document uses is available, computed from the stored
+// document (helpers/design-availability.js); the library hides edit and
+// launch for a design that is not.
 
+import { isDesignAvailable } from "./design-availability.js";
 import { designCreatedAt, designUsesAiServices } from "./design-list-fields.js";
 import {
     CASE_DEFAULT_LICENSE,
@@ -125,7 +129,10 @@ export function normalizeDesignRow(row) {
 
         // The stored completeness (#1325): null until the design is saved
         // as a v2 document.
-        complete: row.complete ?? null,
+        complete:  row.complete ?? null,
+        // Whether it can be edited and launched (#1331): null for a document
+        // that is not v2.
+        available: isDesignAvailable(document),
     };
 }
 
@@ -141,12 +148,13 @@ export function normalizeDesignRow(row) {
  * @returns {object}
  */
 export function designFromOwnRow(row, userId) {
+    const document = storedDocument(row.design);
     const visibility = normalizeVisibility(
         row.visibility,
         row.public ? PUBLIC_VISIBILITY : PRIVATE_VISIBILITY
     );
     return {
-        design:          storedDocument(row.design),
+        design:          document,
         id:              row.id,
         uuid:            row.design_uuid,
         public:          isPublicVisibility(visibility),
@@ -164,5 +172,7 @@ export function designFromOwnRow(row, userId) {
         // not yet saved as a v2 document.
         complete:           row.complete ?? null,
         completenessErrors: row.completeness_errors ?? null,
+        // Whether it can be edited and launched (#1331), as in the list.
+        available:          isDesignAvailable(document),
     };
 }

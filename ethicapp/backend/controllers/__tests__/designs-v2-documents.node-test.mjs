@@ -112,7 +112,7 @@ function listRow(overrides = {}) {
 }
 
 const LISTED_FIELDS = [
-    "archived", "associatedCase", "attributionText", "authorEmail", "authorName", "caseId",
+    "archived", "associatedCase", "attributionText", "authorEmail", "authorName", "available", "caseId",
     "complete", "createdAt", "design", "id", "importedFromDesignId", "isEditableCopy", "languageCode",
     "licenseCode", "locked", "originalDesignId", "public", "sourceDesignAuthor",
     "sourceDesignLicenseCode", "sourceDesignTitle", "tags", "userOwned", "usesAiServices",
@@ -205,6 +205,30 @@ describe("GET /designs returns the document beside the row (#1326)", () => {
         assert.deepEqual(Object.keys(design.design), Object.keys(v2Document()));
     });
 
+    it("says whether the design is available, from its item types (#1331)", async () => {
+        listRows = [
+            listRow(),
+            listRow({ id: DESIGN_ID + 1, design: completeDesignV2() }),
+            listRow({ id: DESIGN_ID + 2, design: { metainfo: { title: "v1" }, phases: [] } }),
+        ];
+
+        const designs = await listedDesigns();
+
+        assert.deepEqual(designs.map(design => [design.id, design.available]), [
+            [DESIGN_ID, false],
+            [DESIGN_ID + 1, true],
+            [DESIGN_ID + 2, null],
+        ], "a rankable list is not available yet; a v1 document has no availability");
+    });
+
+    it("does not let the design document override availability (#1331)", async () => {
+        listRows = [listRow({ design: { ...v2Document(), available: true } })];
+
+        const [design] = await listedDesigns();
+
+        assert.equal(design.available, false);
+    });
+
     it("names no author for the teacher's own design", async () => {
         const [design] = await listedDesigns();
 
@@ -288,6 +312,16 @@ describe("GET /designs/:id returns the document beside the row (#1326)", () => {
         assert.equal(body.result.caseId, null);
         assert.equal(body.result.complete, true);
         assert.deepEqual(body.result.completenessErrors, []);
+        assert.equal(body.result.available, false, "its rankable list is not available yet (#1331)");
+    });
+
+    it("says a design with only available item types is available (#1331)", async () => {
+        sourceRow = listRow({ design: completeDesignV2() });
+
+        const { status, body } = await send({ path: `/designs/${DESIGN_ID}` });
+
+        assert.equal(status, 200);
+        assert.equal(body.result.available, true);
     });
 });
 
@@ -498,6 +532,19 @@ describe("POST /designs/:id/duplicate keeps every key (#1326)", () => {
         }
         assert.equal(insert.params[12], true, "complete");
         assert.equal(insert.params[13], "[]", "completeness_errors");
+    });
+
+    it("keeps an unavailable source's item types, so the copy is unavailable too (#1331)", async () => {
+        const { status } = await send({ method: "POST", path: `/designs/${DESIGN_ID}/duplicate` });
+
+        assert.equal(status, 200);
+        const insert = writeOf(INSERT_COPY);
+        const copy = parsedDocument(insert.params[1]);
+        const types = document => document.phases.flatMap(phase => phase.items.map(item => item.type));
+        assert.deepEqual(types(copy), types(v2Document()));
+        assert.ok(types(copy).includes("rankable-list"));
+        assert.equal(insert.params[12], false, "complete");
+        assert.ok(JSON.parse(insert.params[13]).some(error => error.code === "item-type-unavailable"));
     });
 
     it("gives the copy a title no other design of the teacher has, compared at the root", async () => {

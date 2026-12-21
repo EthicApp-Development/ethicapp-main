@@ -58,3 +58,33 @@ export function completeDesignV2(fields = {}) {
 export function incompleteDesignV2() {
     return completeDesignV2({ phases: [individualPhase(PHASE_KEYS[0], { instructions: "" })] });
 }
+
+export const ELEMENT_KEYS = Object.freeze([
+    "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e01",
+    "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e02",
+]);
+
+/** A complete rankable list, an item type not available yet (#1331). */
+export function rankableListItem(key = ITEM_KEYS[1]) {
+    return {
+        key,
+        type:             "rankable-list",
+        definitionSchema: "rankable-list/v1",
+        definition:       {
+            q_text:   "Order the people by how much responsibility they bear.",
+            elements: [
+                { key: ELEMENT_KEYS[0], name: "Ana", just_required: true, justify_order: true, min_just_length: 0 },
+                { key: ELEMENT_KEYS[1], name: "Her colleague", just_required: false, justify_order: false, min_just_length: 0 },
+            ],
+        },
+    };
+}
+
+/**
+ * A converted ranking design: one individual phase with a rankable list. It
+ * has the right shape, and is incomplete only because its item type is not
+ * available (#1331).
+ */
+export function rankingDesignV2() {
+    return completeDesignV2({ phases: [individualPhase(PHASE_KEYS[0], { items: [rankableListItem()] })] });
+}

@@ -22,6 +22,7 @@ import {
     SESSION_OWNERSHIP_SQL,
 } from "../../helpers/activity-owner-helper.js";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
+import { rankingDesignV2 } from "./design-v2-documents.mjs";
 
 const OWNER = Object.freeze({ uid: 5, role: "P" });
 const OTHER_TEACHER = Object.freeze({ uid: 6, role: "P" });
@@ -39,6 +40,7 @@ const DESIGN_ID = 1;
 const OTHER_DESIGN_ID = 2;
 const INCOMPLETE_DESIGN_ID = 3;
 const UNCONVERTED_DESIGN_ID = 4;
+const UNAVAILABLE_DESIGN_ID = 5;
 const UNKNOWN_ID = 999;
 
 // --- Fake PostgreSQL -------------------------------------------------------
@@ -60,12 +62,17 @@ const phases = new Map([
 ]);
 // The other teacher's design is public: launching still needs one's own.
 // `complete` is the stored completeness (#1325); a v1 design the cutover has
-// not converted has none.
+// not converted has none. A converted ranking design holds a rankable list,
+// an item type not available yet (#1331), and is stored incomplete.
+const RANKING_DOCUMENT = rankingDesignV2();
 const designs = new Map([
     [DESIGN_ID, { creator: OWNER.uid, visibility: "private", complete: true }],
     [OTHER_DESIGN_ID, { creator: OTHER_TEACHER.uid, visibility: "public", complete: true }],
     [INCOMPLETE_DESIGN_ID, { creator: OWNER.uid, visibility: "private", complete: false }],
     [UNCONVERTED_DESIGN_ID, { creator: OWNER.uid, visibility: "private", complete: null }],
+    [UNAVAILABLE_DESIGN_ID, {
+        creator: OWNER.uid, visibility: "private", complete: false, design: RANKING_DOCUMENT,
+    }],
 ]);
 const groups = new Map([
     [GROUP_ID, { stageid: PHASE_ID, members: [STUDENT.uid, PEER.uid] }],
@@ -142,7 +149,12 @@ function rowsFor(sql, params = []) {
     if (sql === DESIGN_LAUNCH_SQL) {
         const design = designs.get(first);
         return design
-            ? [{ design_id: first, owned: design.creator === second, complete: design.complete }]
+            ? [{
+                design_id: first,
+                owned:     design.creator === second,
+                complete:  design.complete,
+                design:    design.design ?? null,
+            }]
             : [];
     }
     if (/^\s*SELECT design\s+FROM designs\s+WHERE id = \$1;\s*$/u.test(sql)) {
@@ -340,6 +352,28 @@ describe("POST /activities", () => {
                 code:  "DESIGN_INCOMPLETE",
             });
             assert.deepEqual(writes(), []);
+        }
+    });
+
+    it("refuses the owner's unavailable design with its own code, before its completeness (#1331)", async () => {
+        const { status, body } = await launch(OWNER, { designId: UNAVAILABLE_DESIGN_ID });
+
+        assert.equal(status, 409);
+        assert.equal(body.code, "ITEM_TYPE_NOT_AVAILABLE");
+        assert.deepEqual(body.itemTypes, ["rankable-list"]);
+        assert.deepEqual(writes(), []);
+    });
+
+    it("answers another teacher's unavailable design as unknown (#1331)", async () => {
+        const design = designs.get(UNAVAILABLE_DESIGN_ID);
+        designs.set(UNAVAILABLE_DESIGN_ID, { ...design, creator: OTHER_TEACHER.uid });
+        try {
+            const { status, body } = await launch(OWNER, { designId: UNAVAILABLE_DESIGN_ID });
+
+            assert.equal(status, 404);
+            assert.deepEqual(body, { error: "Design not found." });
+        } finally {
+            designs.set(UNAVAILABLE_DESIGN_ID, design);
         }
     });
 

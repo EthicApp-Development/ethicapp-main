@@ -24,6 +24,7 @@
 import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
 import { requireRole } from "./auth-helper.js";
+import { itemTypeNotAvailableRefusal, unavailableItemTypes } from "./design-availability.js";
 
 // $1 session id, $2 requester id. One row when the session exists.
 export const SESSION_OWNERSHIP_SQL = `
@@ -127,11 +128,13 @@ export async function requirePhaseOwner(req, res, phaseId) {
 // share requireOwnerOrParticipant.
 
 // $1 design id, $2 requester id. One row when the design exists, with its
-// stored completeness (#1325).
+// stored completeness (#1325) and its document, whose item types say whether
+// it is available (#1331).
 export const DESIGN_LAUNCH_SQL = `
     SELECT d.id AS design_id,
            COALESCE(d.creator = $2, false) AS owned,
-           d.complete
+           d.complete,
+           d.design
     FROM designs AS d
     WHERE d.id = $1
 `;
@@ -186,12 +189,18 @@ export const SESSION_ACCESS_SQL = `
  * Answers 401 without a signed-in user, 403 for any role other than P, and
  * the same 404 for an unknown design and for another teacher's (#923).
  *
- * The teacher's design must also be complete: its stored completeness
- * (`designs.complete`, which every save computes, #1325) must be true.
- * Otherwise it answers 409 with DESIGN_INCOMPLETE_CODE, also for a design
- * with no stored completeness, such as a v1 design the cutover has not
- * converted. `requireComplete: false` skips that check, for the reads that
- * prepare a launch and report the design's state themselves.
+ * The teacher's design must also be available and complete:
+ * - every item type it uses must be available in the item type registry
+ *   (#1331, decision D of epic #1321). Otherwise it answers 409 with
+ *   ITEM_TYPE_NOT_AVAILABLE_CODE (helpers/design-availability.js) and the
+ *   unavailable types, before completeness: such a design is incomplete too,
+ *   but the teacher cannot complete it, so the answer gives the reason;
+ * - its stored completeness (`designs.complete`, which every save computes,
+ *   #1325) must be true. Otherwise it answers 409 with DESIGN_INCOMPLETE_CODE,
+ *   also for a design with no stored completeness, such as a v1 design the
+ *   cutover has not converted.
+ * `requireComplete: false` skips both checks, for the reads that prepare a
+ * launch and report the design's state themselves.
  *
  * @param {Object} req - Express request.
  * @param {Object} res - Express response.
@@ -221,6 +230,12 @@ export async function requireLaunchableDesign(req, res, designId, { requireCompl
 
     if (rows.length === 0 || rows[0].owned !== true) {
         res.status(404).json({ error: "Design not found." });
+        return null;
+    }
+    const notAvailable = requireComplete ? unavailableItemTypes(rows[0].design) : null;
+    if (notAvailable !== null && notAvailable.length > 0) {
+        const refusal = itemTypeNotAvailableRefusal(notAvailable);
+        res.status(refusal.status).json(refusal.body);
         return null;
     }
     if (requireComplete && rows[0].complete !== true) {

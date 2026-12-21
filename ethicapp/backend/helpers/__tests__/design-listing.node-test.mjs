@@ -76,6 +76,7 @@ describe("designFromOwnRow (#1326)", () => {
             createdAt:       "2026-04-01T12:00:00.000Z",
             complete:           true,
             completenessErrors: [],
+            available:          true,
         });
     });
 

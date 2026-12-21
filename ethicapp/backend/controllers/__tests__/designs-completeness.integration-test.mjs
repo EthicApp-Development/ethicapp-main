@@ -20,6 +20,7 @@ import { requestRouter } from "./fake-pg-pool.mjs";
 import {
     completeDesignV2,
     incompleteDesignV2,
+    rankingDesignV2,
 } from "./design-v2-documents.mjs";
 
 const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
@@ -319,6 +320,29 @@ describe("the readers of the stored completeness", { skip: SKIP_REASON }, () => 
                 },
             });
         }
+    });
+
+    it("a converted ranking design is listed as not available and refused before its completeness (#1331)", async () => {
+        const rankingId = await createDesign(rankingDesignV2());
+        assert.equal((await storedCompleteness(rankingId)).complete, false);
+
+        const { body: list } = await asTeacher({ path: "/designs" });
+        const byId = new Map(list.result.map(design => [Number(design.id), design]));
+        assert.equal(byId.get(rankingId).available, false);
+        assert.equal(byId.get(completeId).available, true);
+        assert.equal(byId.get(unconvertedId).available, null);
+
+        const { body: detail } = await asTeacher({ path: `/designs/${rankingId}` });
+        assert.equal(detail.result.available, false);
+
+        assert.deepEqual(await launchCheck(rankingId), {
+            status: 409,
+            body:   {
+                error:     "This design uses an item type that is not available yet and cannot be launched.",
+                code:      "ITEM_TYPE_NOT_AVAILABLE",
+                itemTypes: ["rankable-list"],
+            },
+        });
     });
 
     it("the design analyses read it with the design row", async () => {
