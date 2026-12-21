@@ -12,15 +12,18 @@
 //   offers only View, Duplicate, Archive and Delete. It is not "errors":
 //   the teacher cannot fix it, and the launch wizard does not count it among
 //   the designs with errors.
-// - "in-use": activities use it, or it is locked. It cannot be edited or
-//   deleted, whatever its errors, so the row offers "Duplicate to edit".
 // - "errors": its stored completeness is not true (isListedDesignValid,
 //   #1325), the same rule the launch wizard and the server's launch check
-//   use, so "With errors" here lists the designs the wizard leaves out. The
-//   number is the count of the stored completeness errors when the answer
-//   carries them; the designs list does not, so the row says "With errors"
-//   without a number.
+//   use, so "With errors" here lists the designs the wizard leaves out,
+//   including one in use that an edit left incomplete. The number is the
+//   count of the stored completeness errors when the answer carries them; the
+//   designs list does not, so the row says "With errors" without a number.
+// - "in-use": activities use it, or it is locked. It can be edited, since
+//   each activity runs the copy of the design it was launched with (#1368,
+//   epic #1364, decision D), but not deleted.
 // - "ready": it can be edited and launched.
+// `inUse` is the flag beside the status that keeps Delete disabled, also for
+// a design in use whose status is "errors" or "unavailable".
 // `shared` and `archived` are flags beside the status, not statuses: an
 // archived design keeps its status in the Archived tab.
 
@@ -84,7 +87,7 @@ export function activityCountsByDesign(activities) {
  *   shows "With errors" without a number.
  *   `activityCount` is 0 for a design that is locked without activities of
  *   this teacher. `inUse` says whether activities use it or it is locked,
- *   also when its status is "unavailable".
+ *   also when its status is "errors" or "unavailable".
  */
 export function deriveDesignStatus(design, activityCounts = new Map()) {
     const activityCount = activityCounts.get(designIdOf(design?.id)) || 0;
@@ -94,10 +97,10 @@ export function deriveDesignStatus(design, activityCounts = new Map()) {
     let status = DESIGN_STATUS_READY;
     if (!isListedDesignAvailable(design)) {
         status = DESIGN_STATUS_UNAVAILABLE;
-    } else if (inUse) {
-        status = DESIGN_STATUS_IN_USE;
     } else if (hasErrors) {
         status = DESIGN_STATUS_ERRORS;
+    } else if (inUse) {
+        status = DESIGN_STATUS_IN_USE;
     }
 
     return {

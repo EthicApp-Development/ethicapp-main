@@ -21,7 +21,6 @@ import {
     ROW_ACTION_ARCHIVE,
     ROW_ACTION_DELETE,
     ROW_ACTION_DUPLICATE,
-    ROW_ACTION_DUPLICATE_TO_EDIT,
     ROW_ACTION_EDIT,
     ROW_ACTION_FIX,
     ROW_ACTION_RESTORE,
@@ -377,13 +376,6 @@ export function DesignsPageController($scope, $location, $translate, toast,
         }
     }
 
-    async function duplicateToEdit(id) {
-        const copyId = await copyDesign(id);
-        if (copyId !== null && copyId !== undefined) {
-            $scope.navigateTo(`/designs/${copyId}/edit`);
-        }
-    }
-
     async function setArchived(id, archived) {
         const title = await titleOf(id);
         try {
@@ -422,14 +414,13 @@ export function DesignsPageController($scope, $location, $translate, toast,
     }
 
     const ACTIONS = {
-        [ROW_ACTION_EDIT]:              id => $scope.navigateTo(`/designs/${id}/edit`),
-        [ROW_ACTION_FIX]:               id => $scope.navigateTo(`/designs/${id}/edit`),
-        [ROW_ACTION_VIEW]:              id => $scope.navigateTo(`/designs/${id}`),
-        [ROW_ACTION_DUPLICATE_TO_EDIT]: duplicateToEdit,
-        [ROW_ACTION_DUPLICATE]:         duplicate,
-        [ROW_ACTION_ARCHIVE]:           id => setArchived(id, true),
-        [ROW_ACTION_RESTORE]:           id => setArchived(id, false),
-        [ROW_ACTION_DELETE]:            deleteDesign,
+        [ROW_ACTION_EDIT]:      id => $scope.navigateTo(`/designs/${id}/edit`),
+        [ROW_ACTION_FIX]:       id => $scope.navigateTo(`/designs/${id}/edit`),
+        [ROW_ACTION_VIEW]:      id => $scope.navigateTo(`/designs/${id}`),
+        [ROW_ACTION_DUPLICATE]: duplicate,
+        [ROW_ACTION_ARCHIVE]:   id => setArchived(id, true),
+        [ROW_ACTION_RESTORE]:   id => setArchived(id, false),
+        [ROW_ACTION_DELETE]:    deleteDesign,
     };
 
     vm.runAction = async function(row, action) {

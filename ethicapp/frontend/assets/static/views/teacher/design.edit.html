@@ -210,7 +210,6 @@
                                     <label>
                                         <input
                                             type="checkbox"
-                                            ng-disabled="dec.locked"
                                             ng-checked="dec.isExternalServiceEnabled(phase, service.id)"
                                             ng-click="dec.setExternalServiceEnabled(phase, service.id, !dec.isExternalServiceEnabled(phase, service.id))">
                                         <strong>{{ dec.serviceLabel(service) }}</strong>
@@ -226,7 +225,6 @@
                                     service-id="service.id"
                                     stored-configurations="dec.storedConfigurationsFor(service.id)"
                                     server-errors="dec.serverErrorsFor(phase, service.id)"
-                                    read-only="dec.locked"
                                     on-errors-change="dec.setServiceSettingErrors(phase, serviceId, count)">
                                 </service-configuration-form>
                                 <!-- The case analyses this service needs under its settings (#1220), as the server's validator reports them. -->
@@ -246,8 +244,7 @@
                             <!-- The questions the phase's agents receive (#1329), once a service is enabled. -->
                             <context-items-picker
                                 ng-if="dec.hasEnabledExternalService(phase)"
-                                phase="phase"
-                                read-only="dec.locked">
+                                phase="phase">
                             </context-items-picker>
                         </div>
                     </div>

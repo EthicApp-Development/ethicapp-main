@@ -125,8 +125,8 @@ never the request's own values:
      adapters;
    - the session was launched, the phase is its current phase and the activity
      is in progress;
-   - the phase's design (the locked design, `getPhaseExternalServices`, as for
-     phase hooks) enables the adapter;
+   - the phase's design (the activity's snapshot, `getPhaseExternalServices`,
+     as for phase hooks) enables the adapter;
    - the group belongs to that phase (`teams`), and the user takes part in the
      session (`sesusers`).
 
@@ -2113,8 +2113,9 @@ design ones are wrapped in `helpers/design-analyses-helper.js`. What differs:
 - **Request.** `requested_at` and `requested_by` describe the latest request,
   not the first one.
 - **Locked designs.** A design used by a launched activity (`designs.locked`)
-  keeps its analyses as they are. It cannot be saved, so it requests nothing,
-  and generating or editing answers `409 DESIGN_LOCKED`.
+  keeps its analyses as they are. It can be saved (#1368), but its saves
+  request nothing, and generating or editing answers `409 DESIGN_LOCKED`,
+  until #1369 copies the analyses into each activity.
 
 ### Input export
 

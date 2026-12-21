@@ -1,8 +1,8 @@
 // Integration tests for the activity launch transaction, the AI service
 // policy pin, the time mode (#1109) and the completeness recheck (#1355),
 // against a real PostgreSQL database with every migration applied (the time
-// mode needs V45, the stored completeness V54). Snapshot and lock behavior
-// cannot be checked with fakes.
+// mode needs V45, the stored completeness V54, the design snapshot V56).
+// Snapshot and lock behavior cannot be checked with fakes.
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. The tests insert users, designs, sessions and
@@ -16,7 +16,7 @@ import pg from "pg";
 
 import { DesignIncompleteAtLaunchError, launchActivity } from "../activity-launch-helper.js";
 import { pinSessionPolicy } from "../ai-service-policy.js";
-import { UPDATE_UNLOCKED_DESIGN_SQL } from "../design-update.js";
+import { UPDATE_DESIGN_SQL } from "../design-update.js";
 
 const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
 const SKIP_REASON = DATABASE_URL
@@ -41,6 +41,14 @@ async function query(sql, params = []) {
 
 // A design whose first phase has a duration, and a second one without.
 const TIMED_DESIGN = { phases: [{ durationMinutes: 10 }, {}] };
+
+// A document with a design schema version, which a launch copies into the
+// activity's snapshot (#1368).
+const V2_DOCUMENT = {
+    schemaVersion: "ethicapp-design/v2",
+    title:         "Launched",
+    phases:        [],
+};
 
 // The stored completeness (V54) of an incomplete design.
 const INCOMPLETENESS_ERRORS = [{ code: "no-phases", path: "/phases" }];
@@ -102,15 +110,15 @@ async function designState(designId) {
 }
 
 // A save of the design as PATCH /designs/:id writes it: the content update
-// with its completeness, only while the design is not locked. The row's other
-// fields are written back as they are.
+// with its completeness, whether or not the design is locked (#1368). The
+// row's other fields are written back as they are.
 async function saveDesign(client, designId, { complete }) {
     const [row] = await query(`
         SELECT case_id, visibility, public, license_code, attribution_text, language_code
         FROM designs
         WHERE id = $1;
     `, [designId]);
-    return client.query(UPDATE_UNLOCKED_DESIGN_SQL, [
+    return client.query(UPDATE_DESIGN_SQL, [
         JSON.stringify({ phases: [] }),
         row.case_id,
         designId,
@@ -326,10 +334,13 @@ test("a launch that waits for a save of an incomplete design is refused once the
     assert.deepEqual(await designState(designId), { locked: false, complete: false, activities: 0 });
 });
 
-test("a save that waits for a launch finds the design locked, and the launch stands", {
+// Epic #1364, decision D (#1368): a save no longer refuses a launched design.
+// One that waits for a launch changes the design once the launch commits, and
+// the activity keeps the snapshot of the row the launch locked.
+test("a save that waits for a launch changes the design after it, not the activity's snapshot", {
     skip: SKIP_REASON,
 }, async () => {
-    const { designId, sessionId } = await createFixture();
+    const { designId, sessionId } = await createFixture({ document: V2_DOCUMENT });
 
     // The launch runs up to its COMMIT, which waits, so its transaction
     // holds the design's row.
@@ -368,12 +379,22 @@ test("a save that waits for a launch finds the design locked, and the launch sta
         commitLaunch();
         await launch;
         const saved = await save;
-        assert.equal(saved.rowCount, 0, "the design was locked when the save went on");
+        assert.equal(saved.rowCount, 1, "the save went on once the launch committed");
     } finally {
         commitLaunch();
         await launch.catch(() => {});
         saving.release();
     }
 
-    assert.deepEqual(await designState(designId), { locked: true, complete: true, activities: 1 });
+    // The launch still sets the lock, which no save reads.
+    assert.deepEqual(await designState(designId), { locked: true, complete: false, activities: 1 });
+    const [activity] = await query(`
+        SELECT design_snapshot, design_schema_version
+        FROM activity
+        WHERE session = $1;
+    `, [sessionId]);
+    assert.deepEqual(activity, {
+        design_snapshot:       V2_DOCUMENT,
+        design_schema_version: "ethicapp-design/v2",
+    });
 });

@@ -46,8 +46,10 @@ const DesignItemController = function() {
         return this.isAvailable() && this.isValid();
     };
 
+    // A launched design can be edited too: its activities run the copy they
+    // were launched with (#1368, epic #1364, decision D).
     this.canEdit = function() {
-        return this.isAvailable() && this.design?.locked !== true;
+        return this.isAvailable();
     };
 
     this.getAuthorLabel = function() {

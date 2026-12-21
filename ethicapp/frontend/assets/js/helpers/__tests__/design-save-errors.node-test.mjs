@@ -10,10 +10,12 @@ import {
 } from "../design-save-errors.js";
 
 describe("designSaveErrorMessageKey (#730)", () => {
-    it("explains a save refused because the design is locked", () => {
+    // A launched design is saved like any other (#1368): no save answers
+    // DESIGN_LOCKED, and a stray one is a generic failure.
+    it("has no message of its own for DESIGN_LOCKED", () => {
         const rejection = { status: 409, data: { status: "err", code: "DESIGN_LOCKED" } };
 
-        assert.equal(designSaveErrorMessageKey(rejection), "save_design_locked");
+        assert.equal(designSaveErrorMessageKey(rejection), "save_design_failure");
     });
 
     it("explains a save refused because of external service settings (#731)", () => {

@@ -25,13 +25,14 @@ const IN_USE = { status: "in-use", errorCount: 0, activityCount: 5 };
 const ids = entries => entries.map(entry => entry.id);
 
 describe("designs table, the visible action", () => {
-    it("is Edit for a ready design, Fix for one with errors and Duplicate to edit for one in use", () => {
+    // A launched design is edited like any other (#1368, epic #1364, decision D).
+    it("is Edit for a ready design or one in use, and Fix for one with errors", () => {
         assert.equal(primaryRowAction(READY).id, "edit");
         assert.equal(primaryRowAction(ERRORS).id, "fix");
-        assert.equal(primaryRowAction(IN_USE).id, "duplicate-to-edit");
+        assert.equal(primaryRowAction(IN_USE).id, "edit");
         assert.equal(primaryRowAction(READY).key, "designs_action_edit");
         assert.equal(primaryRowAction(ERRORS).key, "designs_action_fix");
-        assert.equal(primaryRowAction(IN_USE).key, "designs_action_duplicate_to_edit");
+        assert.equal(primaryRowAction(IN_USE).key, "designs_action_edit");
     });
 
     it("is Restore for any archived design", () => {
@@ -144,13 +145,14 @@ describe("designs table, the lists", () => {
         const tables = buildDesignTables(DESIGNS, ACTIVITIES);
         const byId = new Map(tables.mine.map(row => [row.id, row]));
 
-        assert.equal(byId.get(1).primary.id, "duplicate-to-edit", "used by two activities");
+        assert.equal(byId.get(1).primary.id, "edit", "used by two activities");
         assert.deepEqual(byId.get(1).status.params, { count: 2 });
         assert.equal(byId.get(2).primary.id, "fix");
         assert.equal(byId.get(2).sharing.disabled, true);
         assert.equal(byId.get(2).caseTitle, "Bridge");
         assert.equal(byId.get(2).phaseCountKey, "launch_wizard_phases_other");
-        assert.equal(byId.get(3).primary.id, "duplicate-to-edit", "locked");
+        assert.equal(byId.get(3).primary.id, "edit", "locked");
+        assert.equal(byId.get(3).menu.at(-1).disabled, true, "a locked design is not deleted");
         assert.equal(tables.archived[0].primary.id, "restore");
         assert.deepEqual(ids(tables.archived[0].menu), ["view", "duplicate", "delete"]);
     });
