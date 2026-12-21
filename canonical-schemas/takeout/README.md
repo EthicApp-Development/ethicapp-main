@@ -1,15 +1,22 @@
 # Takeout Package Schemas
 
-A takeout package holds everything a teacher owns in EthicApp: their cases with their files, their designs and their activities (epic #1296, roadmap #1294 decisions 10 and 12). It is a zip in the format `ethicapp-takeout/v1`. This directory defines its documents:
+A takeout package holds everything a teacher owns in EthicApp: their cases with their files, their designs and their activities (epic #1296, roadmap #1294 decisions 10 and 12). It is a zip in one of two formats:
 
-| Schema | `schemaVersion` | Document |
-| --- | --- | --- |
-| `takeout-manifest-v1.schema.json` | `takeout-manifest/v1` | `manifest.json`, at the root of the zip |
-| `takeout-case-envelope-v1.schema.json` | `takeout-case-envelope/v1` | the envelope of each case |
-| `takeout-design-envelope-v1.schema.json` | `takeout-design-envelope/v1` | the envelope of each design |
-| `ethicapp-activity-export-v1.schema.json` | `ethicapp-activity-export/v1` | one document per activity |
+- `ethicapp-takeout/v2` (#1332, epic #1321), which EthicApp writes since design documents v2. Each design is an `ethicapp-design/v2` document (`../design/ethicapp-design-v2.schema.json`), and the manifest records each design's completeness;
+- `ethicapp-takeout/v1` (#1296), which EthicApp wrote before. Each design is its legacy v1 document (`../ethicapp-v1.schema.json`), and the manifest records whether it validates against that schema. Packages already downloaded stay in this format, and the takeout import reads them.
 
-The design documents themselves follow `../ethicapp-v1.schema.json`, and the rendered representation of each case follows `../case-document-representation-v1.schema.json`. `examples/` holds one directory per schema; together, the examples describe one package.
+This directory defines the documents of both:
+
+| Schema | `schemaVersion` | Document | Format |
+| --- | --- | --- | --- |
+| `takeout-manifest-v2.schema.json` | `takeout-manifest/v2` | `manifest.json`, at the root of the zip | v2 |
+| `takeout-design-envelope-v2.schema.json` | `takeout-design-envelope/v2` | the envelope of each design | v2 |
+| `takeout-manifest-v1.schema.json` | `takeout-manifest/v1` | `manifest.json`, at the root of the zip | v1 |
+| `takeout-design-envelope-v1.schema.json` | `takeout-design-envelope/v1` | the envelope of each design | v1 |
+| `takeout-case-envelope-v1.schema.json` | `takeout-case-envelope/v1` | the envelope of each case | v1 and v2 |
+| `ethicapp-activity-export-v1.schema.json` | `ethicapp-activity-export/v1` | one document per activity | v1 and v2 |
+
+The rendered representation of each case follows `../case-document-representation-v1.schema.json` in both formats. `examples/` holds one directory per schema; the examples of each format describe one package.
 
 ## Zip layout
 
@@ -26,7 +33,7 @@ designs/<designUuid>/design.json           design_document       application/jso
 activities/<n>/activity.json               activity_document     application/json
 ```
 
-The second column is the entry's `kind` in the manifest and the third its media type. The manifest schema ties each kind to its path pattern and media type.
+Both formats use this layout. The second column is the entry's `kind` in the manifest and the third its media type. Each manifest schema ties each kind to its path pattern and media type, the same in v1 and v2. In v2, `design.json` is an `ethicapp-design/v2` document, and only exported designs have a directory (see Manifest).
 
 - `<caseUuid>` is `ethical_cases.case_uuid`, and `<designUuid>` is `designs.design_uuid` (#1297).
 - `<n>` in `rendered/page-<n>.png` is the page number, from 1, as the PDF render worker names the files.
@@ -37,24 +44,53 @@ The second column is the entry's `kind` in the manifest and the third its media 
 
 The package carries every case and every design whose `creator` is the teacher, archived ones included, and every activity whose session the teacher created. A design that uses another teacher's case carries a reference to that case and none of its files (#1296, review decision 1).
 
-Left out of the package: visibility (roadmap decision 12; an import makes everything private), case and design analyses, cases and designs of other teachers beyond the reference above, participants' emails and devices, and the AI services' `raw_payload` (review decision 6).
+Left out of the package: visibility (roadmap decision 12; an import makes everything private), case and design analyses, cases and designs of other teachers beyond the reference above, participants' emails and devices, the AI services' `raw_payload` (review decision 6), and, in v2, authors' emails: a design document has no `metainfo`, and envelopes name authors by name only.
 
 ## Manifest
 
-`manifest.json` holds:
+`manifest.json` of an `ethicapp-takeout/v2` package holds:
 
-- `format`, always `ethicapp-takeout/v1`. A reader that does not know the format refuses the package;
+- `format`, always `ethicapp-takeout/v2`. A reader that does not know the format refuses the package;
 - `generatedAt`;
 - `source.baseUrl`, the public base URL of the installation that made the package;
 - `teacher.name`, the teacher's name, with no email and no account id;
+- `activityFormat`, the `schemaVersion` of every activity document in the package. Today it is `ethicapp-activity-export/v1`, the activity model of v1 (see Activity documents). The generic item model epic of roadmap #1294 replaces the current activity tables and adds the format of its activity documents to this property's values; the builder behind it is an interface (`ethicapp/backend/services/takeout/activity-exporter.js`);
 - `entries`, described above;
-- `designValidations`, one result per design document. The export never blocks on a design that does not validate (review decision 2). The document goes out as stored, minus the fields that come from the designs row (listed below), and its result records whether it validates against `ethicapp-v1.schema.json` and, if it does not, its errors. Each error has the output unit shape of `@cfworker/json-schema` (`instanceLocation`, `keyword`, `keywordLocation`, `error`). Builders should keep the leaf errors and drop the wrappers that `oneOf` and `allOf` add (`A subschema had errors.`), as the schema tests do when they report failures.
+- `designs`, one result per design whose creator is the teacher, in the order of their database ids.
 
-The editor used to save the design as the designs API lists it, with fields of the designs row and its joins merged in, so stored documents may hold them. The package's design document drops every one of them that `ethicapp-v1.schema.json` does not define: `id`, `uuid`, `caseId`, `tags`, `languageCode`, `visibility`, `archived`, `licenseCode`, `attributionText`, `originalDesignId`, `importedFromDesignId`, `sourceDesignTitle`, `sourceDesignAuthor`, `sourceDesignLicenseCode`, `isEditableCopy`, `associatedCase`, `createdAt` and `usesAiServices` (`ROW_DERIVED_DESIGN_FIELDS` in `ethicapp/backend/helpers/design-document.js`). The row is their source of truth, and the envelope carries what the package needs of it. `associatedCase` holds the case author's email, which a package never carries (decision "No author emails"). The fields the schema defines, `public`, `locked`, `userOwned` and `metainfo`, stay as stored, so that validation results do not change.
+The export never blocks on a design (#1296, review decision 2). Each result is one of two shapes, told apart by `exported`.
 
-A design document keeps the rest of its `metainfo` as stored, except `metainfo.email`: it stays only when it is the teacher's own address, compared case-insensitively after trimming, and any other address is dropped (#1342). A copy of another teacher's design imported before that change holds the source author's address there, and a downloaded package is out of reach of the management console's erasure (decision "No author emails"). The schema makes `metainfo.email` optional, so dropping it does not change the validation result.
+An exported design (`exported: true`) has its envelope and its document in the package. The result gives:
+
+- `designUuid`, `title` (the document's root title, which may be empty) and `document`, the path of `design.json`;
+- `storedFormat`: `ethicapp-design/v2` when the design was stored as v2 and goes out exactly as stored, or `ethicapp-v1` when the cutover left it as a v1 document and the package holds it converted in memory with `upgradeDesignV1ToV2` (#1324);
+- `upgradeWarnings`: what that conversion repaired, filled in or dropped, empty for a design stored as v2. Paths point into the stored v1 document, which is not in the package. A converted design gets new phase and item keys each time a package is made;
+- `complete` and `completenessErrors`: the design's completeness (epic #1321, decision B), computed on the document the package holds. Launch and design analyses accept only a complete design. A ranking design converted at the cutover is incomplete while the rankable list is not available (`item-type-unavailable`, decision D). Paths point into the exported document.
+
+A design left out (`exported: false`) has no entry in the package. Its stored document is not an `ethicapp-design/v2` document of the right shape, and cannot be converted into one. The result gives its `designUuid`, `title` (the stored document's `metainfo.title` or root title, null when it has none), `storedFormat` (`ethicapp-design/v2`, `ethicapp-v1`, or `unknown` for a value that is not an object or names another `schemaVersion`) and `errors`, at least one.
+
+Errors and warnings are `{ code, path }`: a stable machine code in kebab case, the one the design validation (`ethicapp/backend/helpers/design-validation.js`) or the upgrade gives, and a JSON Pointer (RFC 6901), the empty string for the whole document. They carry no value of the document, so the manifest quotes no text a teacher wrote.
+
+A design document in a v2 package validates against `../design/ethicapp-design-v2.schema.json`, its items against the definition schemas their `definitionSchema` names (`../items/`), and its keys satisfy the key rules of `../design/README.md`. The package assembly validates every design document before writing it, as it validates every other JSON entry.
+
+## Design envelopes
+
+A design is its document, at `designs/<designUuid>/design.json`, plus an envelope. In v2, the document is an `ethicapp-design/v2` document, which holds content only (roadmap decision 12): a v2 design stored as such goes out unchanged, with no field to remove. The envelope, `takeout-design-envelope/v2`, holds the design's UUID, title (the document's root `title`), author, case, language, license, attribution text, tags, `archived`, creation time, lineage as UUIDs and text snapshots, and the path of the document.
+
+`author` is the name the design is attributed to: its creator's name, or, when the creator's account was anonymized, the name forgetting kept in `designs.author_name` (V55, #1353; `getDesignAuthorName` in `ethicapp/backend/helpers/sharing-policy-helper.js`). It replaces the v1 document's `metainfo.author`. It is null when there is no name, and it is never an email: the builder reads no email for it.
+
+`lineage.sourceAuthor` is `designs.source_design_author` unless it holds an email address. A copy of a design whose author had no name recorded that author's email there, and a package never carries another teacher's email. Both name fields reject an `@` in the schema.
+
+`case` is null for a design without a case, and otherwise one of:
+
+- `{ caseUuid, included: true, envelope }` for the teacher's own case, which is in the package;
+- `{ caseUuid, included: false, title, attribution, licenseCode }` for another teacher's case. Its files are not in the package: a public case may be `used_with_permission` or `commercial_license`, which do not allow redistributing it. An import reconnects the design when the target installation has a case with that UUID.
+
+The case reference, tags, codes and UUIDs are defined as in v1.
 
 ## Case envelopes
+
+The case envelope, `takeout-case-envelope/v1`, is the same in both formats.
 
 A case is its content (the PDF and its rendered representation) plus an envelope. The envelope holds the case's UUID, title, language, license, attribution text, the rights columns of V6 (`rights_status`, `license_notes`, `permission_statement`, `commercial_source`), authors, tags, videos, linked documents, `archived`, creation and update times, lineage and the paths of its files.
 
@@ -65,7 +101,7 @@ A case is its content (the PDF and its rendered representation) plus an envelope
 - removes what is local to the source installation: `metadata.source.storagePath`, and each image's `url` and `storagePath`. Each image keeps its `packagePath`, the one location the schema then requires;
 - removes `metadata.author.email` (see Authors), which the schema makes optional;
 - keeps every `packagePath` as the worker wrote it, relative to the case's directory (`source/case.pdf`, `rendered/page-<n>.png`);
-- sets `metadata.export` to `{ exportedAt, sourceInstance: <source.baseUrl>, packageFormat: "ethicapp-takeout/v1" }`.
+- sets `metadata.export` to `{ exportedAt, sourceInstance: <source.baseUrl>, packageFormat }`, where `packageFormat` is the package's `format`: `ethicapp-takeout/v2` in the packages EthicApp writes now, `ethicapp-takeout/v1` in older ones.
 
 The test `a case's representation, as the package copies it, is a valid representation` applies these steps to a manifest shaped as the worker writes it.
 
@@ -81,16 +117,9 @@ The test `a case's representation, as the package copies it, is a valid represen
 
 **Lineage** gives the cases a copy came from (`original_case_id`, `imported_from_case_id`) as UUIDs, and the text snapshots taken when the copy was made. It is informational: the UUIDs name cases of the source installation.
 
-## Design envelopes
-
-A design is its v1 document, at `designs/<designUuid>/design.json`, plus an envelope with its UUID, title (the document's `metainfo.title`), case, language, license, attribution text, tags, `archived`, creation time, lineage as UUIDs and text snapshots, and the path of the document.
-
-`case` is null for a design without a case, and otherwise one of:
-
-- `{ caseUuid, included: true, envelope }` for the teacher's own case, which is in the package;
-- `{ caseUuid, included: false, title, attribution, licenseCode }` for another teacher's case. Its files are not in the package: a public case may be `used_with_permission` or `commercial_license`, which do not allow redistributing it. An import reconnects the design when the target installation has a case with that UUID.
-
 ## Activity documents
+
+The activity document is the same in both formats. An `ethicapp-takeout/v2` manifest names it in `activityFormat` (see Manifest).
 
 An activity document, `ethicapp-activity-export/v1`, is one activity of the current data model, for the teacher's records and for research. It is exported and never imported (roadmap decision 10). It holds:
 
@@ -109,10 +138,71 @@ An activity document, `ethicapp-activity-export/v1`, is one activity of the curr
 
 **AI service results.** Each result carries `adapterResult`, the stored `external_service_results.adapter_result`: the outcome the service's adapter recorded after handling the callback, such as the chat messages Polyadic published with their agent names. It is null when the adapter stored none, and the participant erasure redacts it as it redacts the other payloads (V31). `sanitized_payload` is left out: the current code never writes it (callbacks store `raw_payload` and `adapter_result`, `ethicapp/backend/services/external-services.service.js`, `recordCallbackResult`), so it would always be null (#1296, decision taken during wave 1). `raw_payload` stays out, as it may hold unsanitized text.
 
+## Differences between v1 and v2
+
+| | `ethicapp-takeout/v1` | `ethicapp-takeout/v2` |
+| --- | --- | --- |
+| Design document | the stored v1 document, without the fields of the designs row and without another teacher's `metainfo.email`; an empty `metainfo.institution` filled with the installation's name | an `ethicapp-design/v2` document: exactly as stored, or converted from v1 with `upgradeDesignV1ToV2` |
+| Designs that do not validate | exported as stored, with their errors | left out, listed with their errors; validity is the v2 shape, which every saved design has |
+| Manifest per design | `designValidations`: valid or not against `ethicapp-v1.schema.json`, with `@cfworker/json-schema` errors | `designs`: exported or not, the stored format, the upgrade warnings, and the completeness, with `{ code, path }` errors |
+| Design envelope | `takeout-design-envelope/v1`: `title` from `metainfo.title`, may be null; no author | `takeout-design-envelope/v2`: `title` from the root title, a string; `author` by name; `lineage.sourceAuthor` without emails |
+| Activity format | implied: `ethicapp-activity-export/v1` | named in `activityFormat` |
+| Case envelope, case files, activity documents, layout | as described above | the same as v1 |
+| `metadata.export.packageFormat` of a case representation | `ethicapp-takeout/v1` | `ethicapp-takeout/v2` |
+
+## What an import accepts
+
+The takeout import (a later epic of roadmap #1294) reads both formats. It dispatches on `manifest.json`'s `format` and refuses any other.
+
+From an `ethicapp-takeout/v1` package it accepts:
+
+- every design document listed in `designValidations`, valid or not, and converts it with `upgradeDesignV1ToV2` before storing it; a document the upgrade cannot convert is listed in the import summary;
+- `metainfo` as the document holds it, which the upgrade drops; the author comes from the importing account;
+- a design envelope whose `title` is null.
+
+From an `ethicapp-takeout/v2` package it accepts:
+
+- the design documents of exported designs, which it validates again with the target installation's registry: an item type the target does not know, or a definition it refuses, is listed in the import summary. The keys are kept;
+- designs listed as left out, which it reports in the summary with their title;
+- an `author` that is null.
+
+From both, it accepts case envelopes, case files and representations as `takeout-case-envelope/v1` and `case-document-representation-v1` define them; reconnects each design to its case by `caseUuid`; drops tags the target installation lacks and lists them; imports everything as private; recognizes a case or a design that already exists by its UUID; and ignores activity documents, which are exported and never imported (roadmap decision 10).
+
+## The v1 format
+
+What follows describes `ethicapp-takeout/v1` packages, which EthicApp no longer writes.
+
+### Manifest v1
+
+`manifest.json` of an `ethicapp-takeout/v1` package holds:
+
+- `format`, always `ethicapp-takeout/v1`. A reader that does not know the format refuses the package;
+- `generatedAt`;
+- `source.baseUrl`, the public base URL of the installation that made the package;
+- `teacher.name`, the teacher's name, with no email and no account id;
+- `entries`, described above;
+- `designValidations`, one result per design document. The export never blocks on a design that does not validate (review decision 2). The document goes out as stored, minus the fields that come from the designs row (listed below), and its result records whether it validates against `ethicapp-v1.schema.json` and, if it does not, its errors. Each error has the output unit shape of `@cfworker/json-schema` (`instanceLocation`, `keyword`, `keywordLocation`, `error`). Builders should keep the leaf errors and drop the wrappers that `oneOf` and `allOf` add (`A subschema had errors.`), as the schema tests do when they report failures.
+
+The editor used to save the design as the designs API lists it, with fields of the designs row and its joins merged in, so stored documents may hold them. The package's design document drops every one of them that `ethicapp-v1.schema.json` does not define: `id`, `uuid`, `caseId`, `tags`, `languageCode`, `visibility`, `archived`, `licenseCode`, `attributionText`, `originalDesignId`, `importedFromDesignId`, `sourceDesignTitle`, `sourceDesignAuthor`, `sourceDesignLicenseCode`, `isEditableCopy`, `associatedCase`, `createdAt` and `usesAiServices` (`ROW_DERIVED_DESIGN_FIELDS` in `ethicapp/backend/helpers/design-document.js`). The row is their source of truth, and the envelope carries what the package needs of it. `associatedCase` holds the case author's email, which a package never carries (decision "No author emails"). The fields the schema defines, `public`, `locked`, `userOwned` and `metainfo`, stay as stored, so that validation results do not change.
+
+A design document keeps the rest of its `metainfo` as stored, except `metainfo.email`: it stays only when it is the teacher's own address, compared case-insensitively after trimming, and any other address is dropped (#1342). A copy of another teacher's design imported before that change holds the source author's address there, and a downloaded package is out of reach of the management console's erasure (decision "No author emails"). The schema makes `metainfo.email` optional, so dropping it does not change the validation result.
+
+### Design envelopes v1
+
+In v1, a design is its v1 document, at `designs/<designUuid>/design.json`, plus an envelope with its UUID, title (the document's `metainfo.title`), case, language, license, attribution text, tags, `archived`, creation time, lineage as UUIDs and text snapshots, and the path of the document.
+
+`case` is null for a design without a case, and otherwise one of:
+
+- `{ caseUuid, included: true, envelope }` for the teacher's own case, which is in the package;
+- `{ caseUuid, included: false, title, attribution, licenseCode }` for another teacher's case. Its files are not in the package: a public case may be `used_with_permission` or `commercial_license`, which do not allow redistributing it. An import reconnects the design when the target installation has a case with that UUID.
+
 ## Versions
 
-Each document names its schema in `schemaVersion`, and the package names its format in `manifest.json`'s `format`. A breaking change, such as removing or renaming a field, changing a type or making a field required, makes a v2 schema next to v1, and a package that uses it is `ethicapp-takeout/v2`. Adding an optional field keeps v1, as `ethicapp-v1.schema.json` did with `durationMinutes` (#1107). Every object in these schemas is closed (`additionalProperties: false`), so a release with the older schema rejects a document that carries the new field.
+Each document names its schema in `schemaVersion`, and the package names its format in `manifest.json`'s `format`. A breaking change, such as removing or renaming a field, changing a type or making a field required, makes a new schema version next to the old one, and a package that uses it has a new format: v2 replaced the design document, the design envelope and the manifest's design results, so it is `ethicapp-takeout/v2`. Adding an optional field keeps the version, as `ethicapp-v1.schema.json` did with `durationMinutes` (#1107). Every object in these schemas is closed (`additionalProperties: false`), so a release with the older schema rejects a document that carries the new field. `ethicapp-takeout/v2` is unreleased until the cutover release of roadmap #1294, and the generic item model epic still adds its activity format to it before then.
 
 ## Tests
 
-`npm run test:schemas` (repository root) runs `__tests__/takeout-schemas.node-test.mjs` with the other canonical schema tests. It compiles each schema with `@cfworker/json-schema`, validates every example, rejects invalid documents for each schema, checks that the examples form one consistent package, validates the example's mediation decision records against `../ai-additions/mediation-decision.v1.schema.json`, and checks the package copy of a case representation described above.
+`npm run test:schemas` (repository root) runs the canonical schema tests, these among them:
+
+- `__tests__/takeout-schemas.node-test.mjs` covers v1. It compiles each schema with `@cfworker/json-schema`, validates every example, rejects invalid documents for each schema, checks that the examples form one consistent package, validates the example's mediation decision records against `../ai-additions/mediation-decision.v1.schema.json`, and checks the package copy of a case representation described above;
+- `__tests__/takeout-schemas-v2.node-test.mjs` covers what v2 adds. It validates the v2 examples, rejects invalid manifests and envelopes (a completeness that disagrees with its errors, warnings on a design stored as v2, a design left out with a document, a warning that carries a value, an author email), checks that v2 keeps the entries, case reference, tags and lineage of v1, that a v1 design document fails the design v2 schema, and that the v2 examples form one consistent package.
