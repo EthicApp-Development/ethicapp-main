@@ -6,6 +6,7 @@
 // the wizard's controller only wires them to the page.
 
 import {
+    isListedDesignAvailable,
     isListedDesignValid,
     listedDesignPhases,
     listedDesignTitle,
@@ -35,9 +36,13 @@ function isOwnActiveDesign(design) {
     return design?.userOwned === true && design.archived !== true;
 }
 
-/** A design the teacher can launch: their own, not archived and valid. */
+/**
+ * A design the teacher can launch: their own, not archived, available (#1331)
+ * and valid.
+ */
 export function isLaunchableDesign(design) {
-    return isOwnActiveDesign(design) && isListedDesignValid(design);
+    return isOwnActiveDesign(design) && isListedDesignAvailable(design)
+        && isListedDesignValid(design);
 }
 
 /** The launchable designs among `designs`, in their original order. */
@@ -47,11 +52,15 @@ export function launchableDesigns(designs) {
 
 /**
  * How many of the teacher's own designs, not archived, are left out of the
- * list because they have errors. The footer says so and links to Diseños.
+ * list because they have errors. The footer says so and links to Diseños,
+ * filtered by "With errors". A design that is not available yet (#1331) is
+ * left out of the list too, but is not counted: the teacher cannot fix it,
+ * and the "With errors" filter does not list it.
  */
 export function countDesignsWithErrors(designs) {
     return (Array.isArray(designs) ? designs : [])
-        .filter(design => isOwnActiveDesign(design) && !isListedDesignValid(design))
+        .filter(design => isOwnActiveDesign(design) && isListedDesignAvailable(design)
+            && !isListedDesignValid(design))
         .length;
 }
 

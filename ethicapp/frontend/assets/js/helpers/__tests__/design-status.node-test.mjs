@@ -83,6 +83,7 @@ describe("deriveDesignStatus (#974)", () => {
             status:        "ready",
             errorCount:    0,
             activityCount: 0,
+            inUse:         false,
             shared:        false,
             archived:      false,
             own:           true,
@@ -146,6 +147,41 @@ describe("deriveDesignStatus (#974)", () => {
 
     it("says whether the design is the teacher's own", () => {
         assert.equal(deriveDesignStatus(design(1, { userOwned: false })).own, false);
+    });
+});
+
+// A converted ranking design (#1331): the server says `available: false`, and
+// stores it incomplete.
+describe("deriveDesignStatus, a design not available yet (#1331)", () => {
+    function unavailable(id, overrides = {}) {
+        return design(id, { valid: false, available: false, ...overrides });
+    }
+
+    it("says it is unavailable, not with errors", () => {
+        const status = deriveDesignStatus(unavailable(1));
+        assert.equal(status.status, "unavailable");
+        assert.equal(status.errorCount, 0);
+        assert.equal(status.inUse, false);
+    });
+
+    it("puts unavailable before in use, and keeps whether it is in use", () => {
+        const counts = activityCountsByDesign([{ designId: 1 }, { designId: 1 }]);
+        const status = deriveDesignStatus(unavailable(1, { locked: true }), counts);
+        assert.equal(status.status, "unavailable");
+        assert.equal(status.inUse, true);
+        assert.equal(status.activityCount, 2);
+    });
+
+    it("keeps the archived flag", () => {
+        const status = deriveDesignStatus(unavailable(1, { archived: true }));
+        assert.equal(status.status, "unavailable");
+        assert.equal(status.archived, true);
+    });
+
+    it("does not mark a design whose answer says nothing about availability", () => {
+        assert.equal(deriveDesignStatus(design(1, { available: null })).status, "ready");
+        assert.equal(deriveDesignStatus(design(1)).status, "ready");
+        assert.equal(deriveDesignStatus(design(1, { available: true })).status, "ready");
     });
 });
 

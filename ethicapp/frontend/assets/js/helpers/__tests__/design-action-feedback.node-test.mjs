@@ -71,6 +71,12 @@ describe("notices", () => {
         });
     });
 
+    it("offers no Edit copy for a copy that cannot be edited (#1331)", () => {
+        const notice = duplicateNotice(99, "Ranking (copia)", { editable: false });
+        assert.equal(notice.messageKey, "designs_notice_duplicated");
+        assert.deepEqual(notice.actions, []);
+    });
+
     it("offers no link without the copy's id, and no name without its title", () => {
         const notice = duplicateNotice(undefined, "");
         assert.equal(notice.messageKey, "designs_notice_duplicated_untitled");

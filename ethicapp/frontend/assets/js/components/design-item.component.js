@@ -1,4 +1,5 @@
 import {
+    isListedDesignAvailable,
     isListedDesignValid,
     listedDesignPhases,
     listedDesignTitle,
@@ -33,6 +34,20 @@ const DesignItemController = function() {
 
     this.isValid = function() {
         return isListedDesignValid(this.design);
+    };
+
+    // A design that uses an item type not available yet (#1331) shows a
+    // "Not available yet" badge, and is neither edited nor launched.
+    this.isAvailable = function() {
+        return isListedDesignAvailable(this.design);
+    };
+
+    this.canLaunch = function() {
+        return this.isAvailable() && this.isValid();
+    };
+
+    this.canEdit = function() {
+        return this.isAvailable() && this.design?.locked !== true;
     };
 
     this.getAuthorLabel = function() {

@@ -61,9 +61,13 @@ export function failureNotice(messageKey) {
     return { messageKey, params: {}, tone: NOTICE_TONE_DANGER, actions: [] };
 }
 
-/** "Created "<copy>"", with "Edit copy". */
-export function duplicateNotice(copyId, copyTitle) {
-    const actions = copyId === null || copyId === undefined
+/**
+ * "Created "<copy>"", with "Edit copy" unless the copy cannot be edited: the
+ * copy of a design that is not available yet is not available either
+ * (#1331).
+ */
+export function duplicateNotice(copyId, copyTitle, { editable = true } = {}) {
+    const actions = copyId === null || copyId === undefined || !editable
         ? []
         : [{ id: NOTICE_ACTION_EDIT_COPY, key: "designs_notice_edit_copy", designId: copyId }];
     return titledNotice("designs_notice_duplicated", copyTitle, { actions });

@@ -157,7 +157,11 @@ describe("DesignEditorController loading (#1329)", () => {
         const { vm, calls } = createEditor({ document: ranking, detail: { design: ranking, id: 8 } });
         await vm.ready;
 
-        assert.deepEqual(vm.support, { editable: false, reasonKey: "design_editor_item_type_unavailable" });
+        assert.deepEqual(vm.support, {
+            editable:  false,
+            reasonKey: "designs_unavailable_tooltip",
+            badgeKey:  "designs_status_unavailable",
+        });
         assert.equal(vm.loaded, true);
         await vm.saveDesign();
         assert.equal(calls.updates.length, 0, "nothing is saved");

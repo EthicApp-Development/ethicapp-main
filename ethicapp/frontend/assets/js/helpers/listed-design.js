@@ -44,6 +44,18 @@ export function isListedDesignValid(entry) {
 }
 
 /**
+ * Whether the design can be edited and launched (#1331, decision D of epic
+ * #1321): the server says `available: false` when the document uses an item
+ * type that is not available yet, such as the rankable list of a converted
+ * ranking design. Such a design stays in the library, where it can be viewed,
+ * duplicated, archived and deleted. A design without the field (a v1
+ * document, or one the page added after saving it) is not marked.
+ */
+export function isListedDesignAvailable(entry) {
+    return entry?.available !== false;
+}
+
+/**
  * How many completeness errors the server stored for the design, when the
  * answer carries them (`completenessErrors`, GET /designs/:id), else 0: the
  * list returns only `complete`, and the page then says "With errors" without

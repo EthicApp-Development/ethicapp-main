@@ -38,6 +38,7 @@ import {
     sharedRowMatchesSearch,
 } from "../../helpers/designs-shared-table.js";
 import { designMatchesLaunchSearch } from "../../helpers/launch-design-list.js";
+import { isListedDesignAvailable } from "../../helpers/listed-design.js";
 import {
     DELETE_CHOICE_ARCHIVE,
     DELETE_CHOICE_DELETE,
@@ -362,11 +363,17 @@ export function DesignsPageController($scope, $location, $translate, toast,
         }
     }
 
-    // "Duplicate" stays on the page and names the copy, with "Edit copy".
+    // "Duplicate" stays on the page and names the copy, with "Edit copy"
+    // when the copy can be edited (not for a copy of a design that is not
+    // available yet, #1331).
     async function duplicate(id) {
         const copyId = await copyDesign(id);
         if (copyId !== null) {
-            vm.showNotice(duplicateNotice(copyId, await titleOf(copyId)));
+            const designs = await DesignCatalogService.getDesigns();
+            const copy = Array.isArray(designs) ? designs.find(item => item?.id === copyId) : null;
+            vm.showNotice(duplicateNotice(copyId, findDesignTitle(designs, copyId), {
+                editable: isListedDesignAvailable(copy),
+            }));
         }
     }
 

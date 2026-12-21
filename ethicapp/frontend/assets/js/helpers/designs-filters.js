@@ -4,7 +4,9 @@
 // "Shared". A design's status comes from `helpers/design-status.js`, so each
 // chip lists exactly the rows whose Status column says it; "Shared" is a flag
 // beside the status and lists the designs whose sharing switch is on. There
-// is no type filter (epic #966, decision of 2026-11-01).
+// is no type filter (epic #966, decision of 2026-11-01). A design that is not
+// available yet (#1331) has no chip of its own: "All" lists it, and no other
+// status chip does, since its Status column says "Not available yet".
 //
 // The search covers the title, the case and the tags, without accents or
 // case, with the launch wizard's matcher.

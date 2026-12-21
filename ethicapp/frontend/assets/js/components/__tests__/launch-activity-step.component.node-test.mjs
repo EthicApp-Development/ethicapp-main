@@ -332,6 +332,12 @@ describe("launchErrorKey", () => {
         assert.equal(launchErrorKey(new LaunchActivityError("activity", httpError(409))),
             "launch_wizard_error_failed");
     });
+
+    it("says a design that is not available yet cannot be launched (#1331)", () => {
+        assert.equal(launchErrorKey(new LaunchActivityError("activity",
+            httpError(409, { code: "ITEM_TYPE_NOT_AVAILABLE", itemTypes: ["rankable-list"] }))),
+        "launch_wizard_error_item_type_unavailable");
+    });
 });
 
 describe("launch step template", () => {

@@ -50,6 +50,11 @@ export function launchErrorKey(error) {
     if (error?.code === "ACTIVITY_DESCRIPTION_REQUIRED") {
         return "launch_wizard_error_description_required";
     }
+    // The server refuses a design that uses an item type not available yet
+    // (#1331), before its completeness.
+    if (error?.status === 409 && error.code === "ITEM_TYPE_NOT_AVAILABLE") {
+        return "launch_wizard_error_item_type_unavailable";
+    }
     // The server refuses a design whose stored completeness is not true (#1325).
     if (error?.status === 409 && error.code === "DESIGN_INCOMPLETE") {
         return "launch_wizard_error_design_incomplete";

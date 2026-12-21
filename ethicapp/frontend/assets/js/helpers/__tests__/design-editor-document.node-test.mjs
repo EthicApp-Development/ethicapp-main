@@ -68,8 +68,12 @@ describe("designEditorSupport (#1329)", () => {
     it("does not edit a design with rankable-list items, not available yet (decision D)", () => {
         const ranking = { ...DOCUMENT, phases: [{ key: "p", items: [{ key: "i", type: "rankable-list" }] }] };
 
-        assert.deepEqual(designEditorSupport(ranking),
-            { editable: false, reasonKey: "design_editor_item_type_unavailable" });
+        // The warning says what the library's badge and its tooltip say (#1331).
+        assert.deepEqual(designEditorSupport(ranking), {
+            editable:  false,
+            reasonKey: "designs_unavailable_tooltip",
+            badgeKey:  "designs_status_unavailable",
+        });
     });
 });
 

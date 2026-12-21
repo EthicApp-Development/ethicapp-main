@@ -10,11 +10,17 @@
 import {
     DESIGN_STATUS_ERRORS,
     DESIGN_STATUS_IN_USE,
+    DESIGN_STATUS_UNAVAILABLE,
     activityCountsByDesign,
     deriveDesignStatus,
 } from "./design-status.js";
 import { orderDesignsForLaunch, phaseCountKey } from "./launch-design-list.js";
-import { isListedDesignValid, listedDesignPhases, listedDesignTitle } from "./listed-design.js";
+import {
+    isListedDesignAvailable,
+    isListedDesignValid,
+    listedDesignPhases,
+    listedDesignTitle,
+} from "./listed-design.js";
 import { plannedDurationListText } from "./phase-duration.js";
 
 export const DESIGNS_TAB_MINE = "mine";
@@ -50,10 +56,20 @@ export function tabSearchValue(tab) {
  * tone for the styles. A design with errors whose count the answer does not
  * carry (the designs list returns only `complete`, #1325) says "With errors"
  * without a number, and a design locked
- * without activities of this teacher says "In use" without a number.
+ * without activities of this teacher says "In use" without a number. A
+ * design that is not available (#1331) shows a "Not available yet" badge,
+ * with a tooltip, `tooltipKey`, that says why.
  */
 export function statusLabel(statusInfo) {
     const { status, errorCount = 0, activityCount = 0 } = statusInfo || {};
+    if (status === DESIGN_STATUS_UNAVAILABLE) {
+        return {
+            key:        "designs_status_unavailable",
+            params:     {},
+            tone:       "unavailable",
+            tooltipKey: "designs_unavailable_tooltip",
+        };
+    }
     if (status === DESIGN_STATUS_IN_USE) {
         if (activityCount > 0) {
             return {
@@ -86,14 +102,19 @@ function primaryAction(id, key, icon) {
 }
 
 /**
- * The row's one visible action: "Restore" in the Archived tab; else "Edit"
- * for a ready design, "Fix" for one with errors (both open the editor) and
- * "Duplicate to edit" for one in use, which cannot be edited.
+ * The row's one visible action: "Restore" in the Archived tab; else "View"
+ * for a design that is not available (#1331), which cannot be edited, and
+ * whose copies cannot be edited either; "Edit" for a ready design, "Fix" for
+ * one with errors (both open the editor) and "Duplicate to edit" for one in
+ * use, which cannot be edited.
  */
 export function primaryRowAction(statusInfo, { archived = false } = {}) {
     if (archived) {
         return primaryAction(ROW_ACTION_RESTORE, "designs_action_restore",
             "fa-solid fa-rotate-left");
+    }
+    if (statusInfo?.status === DESIGN_STATUS_UNAVAILABLE) {
+        return primaryAction(ROW_ACTION_VIEW, "designs_action_view", "fa-regular fa-eye");
     }
     if (statusInfo?.status === DESIGN_STATUS_IN_USE) {
         return primaryAction(ROW_ACTION_DUPLICATE_TO_EDIT, "designs_action_duplicate_to_edit",
@@ -115,7 +136,9 @@ function deleteEntry(statusInfo) {
         disabled: false,
         reason:   null,
     };
-    if (statusInfo?.status !== DESIGN_STATUS_IN_USE) {
+    // A design in use cannot be deleted, whatever its status.
+    const inUse = statusInfo?.inUse ?? statusInfo?.status === DESIGN_STATUS_IN_USE;
+    if (!inUse) {
         return entry;
     }
     const count = statusInfo.activityCount || 0;
@@ -132,11 +155,16 @@ function deleteEntry(statusInfo) {
 /**
  * The entries of the row's "⋯" menu: View, Duplicate and, outside the
  * Archived tab, Archive; then Delete, last and in red, disabled with its
- * reason for a design in use. There is no launch entry.
+ * reason for a design in use. There is no launch entry. View is left out
+ * when it is already the row's visible action (an unavailable design,
+ * #1331).
  */
 export function rowMenuEntries(statusInfo, { archived = false } = {}) {
+    const viewIsPrimary = primaryRowAction(statusInfo, { archived }).id === ROW_ACTION_VIEW;
     const entries = [
-        { id: ROW_ACTION_VIEW, key: "designs_action_view", icon: "fa-regular fa-eye" },
+        ...(viewIsPrimary
+            ? []
+            : [{ id: ROW_ACTION_VIEW, key: "designs_action_view", icon: "fa-regular fa-eye" }]),
         { id: ROW_ACTION_DUPLICATE, key: "designs_action_duplicate", icon: "fa-regular fa-clone" },
     ];
     if (!archived) {
@@ -153,12 +181,15 @@ export function rowMenuEntries(statusInfo, { archived = false } = {}) {
 /**
  * Whether the row's sharing switch can be used, and why not. A design with
  * errors cannot be shared (today's card hid the switch for it), nor can an
- * archived one.
+ * archived one, nor one that is not available (#1331).
  * @returns {{ disabled: boolean, reasonKey: string|null }}
  */
 export function sharingState(design, { archived = false } = {}) {
     if (archived) {
         return { disabled: true, reasonKey: "designs_sharing_disabled_archived" };
+    }
+    if (!isListedDesignAvailable(design)) {
+        return { disabled: true, reasonKey: "designs_sharing_disabled_unavailable" };
     }
     if (!isListedDesignValid(design)) {
         return { disabled: true, reasonKey: "designs_sharing_disabled_errors" };

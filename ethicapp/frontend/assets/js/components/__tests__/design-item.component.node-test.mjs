@@ -86,6 +86,28 @@ describe("design-item, a listed design", () => {
         assert.equal(v1.hasAuthorEmail(), false);
     });
 
+    // A converted ranking design (#1331): a badge, and neither edit nor launch.
+    it("offers neither edit nor launch for a design not available yet", () => {
+        const unavailable = card({ ...LISTED, complete: false, available: false });
+        assert.equal(unavailable.isAvailable(), false);
+        assert.equal(unavailable.canEdit(), false);
+        assert.equal(unavailable.canLaunch(), false);
+        assert.equal(card({ ...LISTED, available: false }).canLaunch(), false, "even if complete");
+
+        const ready = card(LISTED);
+        assert.equal(ready.isAvailable(), true);
+        assert.equal(ready.canEdit(), true);
+        assert.equal(ready.canLaunch(), true);
+        assert.equal(card({ ...LISTED, locked: true }).canEdit(), false);
+    });
+
+    it("shows the badge and gates edit and launch in its template", () => {
+        const template = readView("fragments/design-item.template.html");
+        assert.match(template, /ng-if="!\$ctrl\.isAvailable\(\)"[^>]*>\s*<span[^>]*designs-status-unavailable/u);
+        assert.match(template, /\$ctrl\.isFunction\(\$ctrl\.onLaunch\) && \$ctrl\.canLaunch\(\)/u);
+        assert.match(template, /\$ctrl\.isFunction\(\$ctrl\.onEdit\) && \$ctrl\.canEdit\(\)/u);
+    });
+
     it("reads no document field in its template", () => {
         const template = readView("fragments/design-item.template.html");
         assert.doesNotMatch(template, /metainfo|\$ctrl\.design\.(phases|valid|type)\b/u);

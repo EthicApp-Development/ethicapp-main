@@ -51,8 +51,12 @@ export function editorColumnsFromEntry(entry, listed = null, fallbackLanguage = 
 /**
  * Whether the editor can edit the document: a v2 document whose items all
  * have a type the editor edits. Otherwise the reason, as a translation key.
+ * For items of a type that is not available yet, the editor says what the
+ * library's "Not available yet" badge and its tooltip say (#1331): `badgeKey`
+ * and the tooltip's text as `reasonKey`.
  * @param {object|null} document
- * @returns {{ editable: true } | { editable: false, reasonKey: string }}
+ * @returns {{ editable: true }
+ *   | { editable: false, reasonKey: string, badgeKey?: string }}
  */
 export function designEditorSupport(document) {
     if (!isPlainObject(document) || document.schemaVersion !== DESIGN_V2_SCHEMA_VERSION
@@ -62,7 +66,11 @@ export function designEditorSupport(document) {
     const unsupported = document.phases.some(phase => !Array.isArray(phase?.items)
         || phase.items.some(item => !EDITABLE_ITEM_TYPES.includes(item?.type)));
     if (unsupported) {
-        return { editable: false, reasonKey: "design_editor_item_type_unavailable" };
+        return {
+            editable:  false,
+            reasonKey: "designs_unavailable_tooltip",
+            badgeKey:  "designs_status_unavailable",
+        };
     }
     return { editable: true };
 }

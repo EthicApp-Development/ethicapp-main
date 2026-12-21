@@ -298,7 +298,6 @@ import sdStudentResponseDetailComponent
     from "../../components/sd-student-response-detail.component.js";
 import sdGroupResponseDetailComponent from "../../components/sd-group-response-detail.component.js";
 import { designDescriptionComponent } from "../../components/design-description.component.js";
-import rankingItemEditorComponent from "../../components/ranking-item-editor.component.js";
 import sdItemEditorComponent from "../../components/sd-item-editor.component.js";
 import groupingModeSelectorComponent from "../../components/grouping-mode-selector.component.js";
 import serviceConfigurationFormComponent
@@ -379,7 +378,6 @@ app.component('itemMover', itemMoverComponent);
 app.component('itemDeleter', itemDeleterComponent);
 app.component('itemDuplicator', itemDuplicatorComponent);
 app.component('designErrorSummary', designErrorSummaryComponent);
-app.component('rankingItemEditor', rankingItemEditorComponent);
 app.component('sdItemEditor', sdItemEditorComponent);
 app.component('designItem', designItemComponent);
 app.component("launchDesignPreview", launchDesignPreviewComponent);
