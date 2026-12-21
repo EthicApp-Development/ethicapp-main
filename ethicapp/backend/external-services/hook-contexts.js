@@ -168,7 +168,7 @@ export function resolveContextItemKeys(designPhase) {
  *     `id`, `phase_id`, `item_key`, `item_type`.
  * @param {Object} args.response - The stored `responses` row: `id`,
  *     `item_instance_id`, `user_id`, `group_id`, `response_schema`, `body`,
- *     `iteration`.
+ *     `iteration` (from 1).
  * @returns {Readonly<Object>} `{ contextVersion, sessionId, phaseId,
  *     phaseKey, phaseNumber, groupId, userId, responseId, itemInstanceId,
  *     itemKey, itemType, responseSchema, body, iteration, source }`.
@@ -187,8 +187,9 @@ export function buildStudentResponseSubmittedContext({ session, phase, itemInsta
         "A hook context's response answers another item instance.");
 
     const responseId = positiveId(response.id, "responseId");
-    if (!Number.isSafeInteger(response.iteration) || response.iteration < 0) {
-        throw new TypeError("A hook context needs a non-negative integer iteration.");
+    // Iterations count submissions from 1 (V56, responses_iteration_check).
+    if (!Number.isSafeInteger(response.iteration) || response.iteration < 1) {
+        throw new TypeError("A hook context needs a positive integer iteration.");
     }
     if (!isPlainObject(response.body)) {
         throw new TypeError("A hook context needs the response body as an object.");

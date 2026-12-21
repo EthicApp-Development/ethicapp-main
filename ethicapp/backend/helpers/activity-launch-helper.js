@@ -1,5 +1,6 @@
 import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
+import { copyDesignAnalysesAtLaunch } from "./activity-design-analyses.js";
 import { DESIGN_INCOMPLETE_CODE } from "./activity-owner-helper.js";
 import { pinSessionPolicy as defaultPinSessionPolicy } from "./ai-service-policy.js";
 import { TIME_MODES, launchTimeMode } from "./session-time-mode.js";
@@ -66,8 +67,9 @@ export function designSnapshotOf(document) {
  * Launches an activity in one transaction: pins the session to the current AI
  * service policy version, assigns the session code (only if it has none yet),
  * stores the AI services switch (#970) and the time mode (#1109), creates the
- * `activity` row with the design's snapshot (#1368) and locks the design. Any
- * failure rolls back all of it.
+ * `activity` row with the design's snapshot (#1368), copies the design
+ * analyses ready for it (#1369, helpers/activity-design-analyses.js) and locks
+ * the design. Any failure rolls back all of it.
  *
  * The pin runs first because it only moves while the session has no activity.
  * The switch and the time mode follow the same rule: a relaunch keeps the
@@ -98,13 +100,20 @@ export function designSnapshotOf(document) {
  *        Checks out a `pg` client.
  * @param {(client: Object, sessionId: number|string) => Promise<number|null>}
  *        [dependencies.pinSessionPolicy]
+ * @param {Function} [dependencies.copyDesignAnalyses] - Copies the design
+ *        analyses ready for the activity's design (#1369,
+ *        copyDesignAnalysesAtLaunch()).
  * @returns {Promise<{ policyVersionId: number|null, activityId: number|null }>} The
  *          version the session is pinned to, and the new activity's id.
  * @throws {DesignIncompleteAtLaunchError} when the design is not complete.
  */
 export async function launchActivity(
     { sessionId, designId, sessionCode, aiServicesEnabled = true, timeMode = TIME_MODES.NONE },
-    { connect = defaultConnect, pinSessionPolicy = defaultPinSessionPolicy } = {}
+    {
+        connect = defaultConnect,
+        pinSessionPolicy = defaultPinSessionPolicy,
+        copyDesignAnalyses = copyDesignAnalysesAtLaunch,
+    } = {}
 ) {
     const client = await connect();
 
@@ -164,6 +173,11 @@ export async function launchActivity(
             schemaVersion,
         ]);
         const activityId = activity ? Number(activity.id) : null;
+        await copyDesignAnalyses(client, {
+            activityId,
+            designId,
+            snapshot,
+        });
 
         await client.query(`
             UPDATE designs

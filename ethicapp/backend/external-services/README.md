@@ -2094,6 +2094,15 @@ service, holding the current result, outside the design document, whose schema
 does not change. Deleting a design deletes its analyses (`ON DELETE CASCADE`).
 Raw callbacks still go to `external_service_results`.
 
+A running activity never reads `design_analyses`: the ready analyses of its
+design are copied at launch into `activity_design_analyses` (V56, #1369), one
+row per activity and service, and an analysis not ready at launch is adopted
+when its result is stored, if its input hash equals the hash of the activity's
+design snapshot. The copy never changes afterwards, so editing or
+regenerating the design does not reach the activity. See
+`helpers/activity-design-analyses.js` for the readiness rule. Activities
+launched before the snapshot existed read the design's analysis until #1380.
+
 Design analyses follow the case analyses lifecycle: the same statuses, the same
 15-minute stale window, and completion and failure conditional on the job id of
 the current generation (see "Statuses" and "Reserving generations" above). The
@@ -2170,16 +2179,18 @@ same `{ documentSchema, unit }` under `consumes`:
 
 A unit is the design element an analysis is about. The one unit so far is
 `question`: a semantic differential item of an `ethicapp-design/v2` document
-with a non-empty question, as plain text. A unit's `id` is its item key
+with a non-empty question, as plain text, among the items the phase's services
+receive as context (#1369): the phase's `externalServices.contextItemKeys`, or
+every item of the phase when it names none. A selected item that is not such
+a question is no unit, and the phase does not fall back to its other items.
+A unit's `id` is its item key
 (#1330, roadmap #1294 decision 13), a lowercase UUID v4 that stays when the
 item moves within its phase or to another phase and when the design is
 copied, so an analysis follows its items through both. Each question carries
 `textHash`, the SHA-256 of its text, so a result can tell which questions
 changed, and `phaseKey`, the key of its phase. `phaseNumber` and
-`questionNumber` are its position, 1-based as at runtime (`stages.number`
-and `differential.orden`, which counts every item of the phase): they say
-where the design view shows it and map a runtime question back to its item,
-and never identify it. Designs of any other version have no units; nothing
+`questionNumber` are its position, 1-based, counting every item of the
+phase: they say where the design view shows it and never identify it. Designs of any other version have no units; nothing
 upgrades a design on read (epic #1321).
 
 A producer analyses only the units its consumers need.
@@ -2235,13 +2246,15 @@ through the analysis endpoint (see "API"), so the backend is the one source of
 the selection.
 
 `selectQuestionUnits(design, { serviceIds, needs })` and
-`findQuestionUnit(design, position, { serviceIds })` select by enabled service
-ids without the policy (`needs` is the optional per-phase predicate above);
-`findQuestionUnit()` takes a runtime position `{ phaseNumber, questionNumber }`
-and returns the unit of the item at that position.
-The tutor finds its own question with them (`findTutorQuestion()` in
-`adapters/ats-feedback.adapter.js`), and `mock-design-analysis` selects the
-tutor's questions with them.
+`findQuestionUnitByKey(design, itemKey, { serviceIds })` select by enabled
+service ids without the policy (`needs` is the optional per-phase predicate
+above); `findQuestionUnitByKey()` returns the unit of the item with that key.
+The tutor finds its own question in the activity's design snapshot with
+`findTutorQuestionUnit(snapshot, itemKey)` (`helpers/tutor-mode.js`, #1369),
+and `mock-design-analysis` selects the tutor's questions with
+`selectQuestionUnits()`. Until #1376 passes item keys from hook contexts,
+`findTutorQuestion()` in `adapters/ats-feedback.adapter.js` turns the runtime
+position (`stages.number`, `differential.orden`) into the item key first.
 
 ### Analyses on creation and save
 

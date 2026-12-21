@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { sha256Text } from "../analysis-input-hash.js";
+import { findQuestionTypology } from "../tutor-claim-typology.js";
 import {
     decideTutorMode,
     DEFAULT_REQUESTED_TUTOR_MODE,
     expectedTutorModes,
+    findTutorQuestionUnit,
     loadTutorModeInputs,
     phaseRequestedTutorMode,
     requestedTutorMode,
@@ -320,6 +322,127 @@ test("loadTutorModeInputs: no case or no design reads nothing", async () => {
 
     assert.deepEqual(reads.reads, []);
     assert.equal(decideTutorMode(loaded, QUESTION).reason, TUTOR_MODE_REASONS.NO_INVENTORY);
+});
+
+// ─── the activity's copy (#1369) ─────────────────────────────────────────────
+
+// Reads of a session whose activity has a design snapshot: `copy` is the
+// activity's activity_design_analyses row, `liveRow` the design's own row.
+function activityReads({ copy = null, liveRow = null } = {}) {
+    const reads = [];
+    return {
+        reads,
+        getCaseAnalysisRow: async (args) => {
+            reads.push(args);
+            return row("ready", INVENTORY_DOCUMENT);
+        },
+        getActivityAnalysisRow: async (args) => {
+            reads.push(args);
+            return copy;
+        },
+        getDesignAnalysisRow: async (args) => {
+            reads.push(args);
+            return liveRow;
+        },
+    };
+}
+
+const COPY = Object.freeze({
+    activity_id:     7,
+    service_id:      TYPOLOGY_ID,
+    document_schema: "claim-typology/v1",
+    document:        typologyDocument(),
+    input_hash:      "sha256:launch",
+    source:          "launch",
+});
+
+test("loadTutorModeInputs: a session of an activity with a snapshot reads the activity's copy", async () => {
+    const reads = activityReads({ copy: COPY });
+
+    const loaded = await loadTutorModeInputs(
+        { caseId: 34, designId: 12, sessionId: 5, activityId: 7 },
+        { registry: fakeRegistry(), ...reads }
+    );
+
+    assert.deepEqual(reads.reads, [
+        { caseId: 34, serviceId: INVENTORY_ID },
+        { activityId: 7, serviceId: TYPOLOGY_ID },
+    ], "the design's analysis is not read");
+    assert.equal(loaded.typology.analysis.document, COPY.document);
+    assert.equal(loaded.typology.analysis.source, "launch");
+    assert.equal(decideTutorMode(loaded, QUESTION).mode, "enhanced");
+});
+
+test("loadTutorModeInputs: without a copy, the design's analysis gives its status and never its document", async () => {
+    const reasonWith = async (liveRow) => {
+        const reads = activityReads({ liveRow });
+        const loaded = await loadTutorModeInputs(
+            { caseId: 34, designId: 12, sessionId: 5, activityId: 7 },
+            { registry: fakeRegistry(), ...reads }
+        );
+        assert.deepEqual(reads.reads.slice(1), [
+            { activityId: 7, serviceId: TYPOLOGY_ID },
+            { designId: 12, serviceId: TYPOLOGY_ID },
+        ]);
+        assert.equal(loaded.typology.analysis?.document ?? null, null);
+        return decideTutorMode(loaded, QUESTION).reason;
+    };
+
+    // The live document answers the question, but the activity has not
+    // adopted it: its input hash differs from the snapshot's.
+    assert.equal(await reasonWith(row("ready", typologyDocument())), TUTOR_MODE_REASONS.NO_TYPOLOGY);
+    assert.equal(await reasonWith(row("processing", typologyDocument())), TUTOR_MODE_REASONS.TYPOLOGY_PENDING);
+    assert.equal(await reasonWith(row("requested", null, { is_stale: true })), TUTOR_MODE_REASONS.TYPOLOGY_FAILED);
+    assert.equal(await reasonWith(row("failed", null)), TUTOR_MODE_REASONS.TYPOLOGY_FAILED);
+    assert.equal(await reasonWith(null), TUTOR_MODE_REASONS.NO_TYPOLOGY);
+});
+
+test("loadTutorModeInputs: an activity without a snapshot reads the design's live analysis (until #1380)", async () => {
+    const reads = activityReads({ copy: COPY, liveRow: row("ready", typologyDocument()) });
+
+    const loaded = await loadTutorModeInputs(
+        { caseId: 34, designId: 12, sessionId: 5, activityId: null },
+        { registry: fakeRegistry(), ...reads }
+    );
+
+    assert.deepEqual(reads.reads.slice(1), [{ designId: 12, serviceId: TYPOLOGY_ID }]);
+    assert.equal(decideTutorMode(loaded, QUESTION).mode, "enhanced");
+});
+
+test("findTutorQuestionUnit: the tutor's unit of an item key, among the phase's context items", () => {
+    const tutor = selected => ({
+        externalServices: {
+            enabledServiceIds: ["argumentation-tutor-system"],
+            ...(selected ? { contextItemKeys: selected } : {}),
+        },
+    });
+    const snapshot = designV2([
+        { questions: ["Not a tutor phase?"] },
+        { ...tutor([itemKey(2, 2)]), questions: [QUESTION_TEXT, "Should he wait?"] },
+        { ...tutor(null), questions: ["Should he leave?", ""] },
+    ]);
+
+    assert.equal(findTutorQuestionUnit(snapshot, itemKey(2, 2)).text, "Should he wait?");
+    assert.equal(findTutorQuestionUnit(snapshot, itemKey(2, 1)), null, "left out of contextItemKeys");
+    assert.equal(findTutorQuestionUnit(snapshot, itemKey(3, 1)).text, "Should he leave?",
+        "every question of a phase without contextItemKeys");
+    assert.equal(findTutorQuestionUnit(snapshot, itemKey(3, 2)), null, "an empty question");
+    assert.equal(findTutorQuestionUnit(snapshot, itemKey(1, 1)), null, "a phase without the tutor");
+});
+
+test("findTutorQuestionUnit: the copy's typology is looked up by item key and text", () => {
+    const tutorPhase = { externalServices: { enabledServiceIds: ["argumentation-tutor-system"] } };
+    const snapshot = designV2([{ ...tutorPhase }, { ...tutorPhase, questions: [QUESTION_TEXT] }]);
+    const unit = findTutorQuestionUnit(snapshot, itemKey(2, 1));
+
+    assert.equal(findQuestionTypology(COPY.document, unit).reason, null);
+    assert.equal(findQuestionTypology(COPY.document, unit).typology.questionId, itemKey(2, 1));
+
+    // The live design was edited after launch: its text no longer matches the
+    // copy, but the activity reads its snapshot, whose text does.
+    const edited = designV2([{ ...tutorPhase }, { ...tutorPhase, questions: ["Should he tell her now?"] }]);
+    assert.equal(findQuestionTypology(COPY.document, findTutorQuestionUnit(edited, itemKey(2, 1))).reason,
+        "out-of-date");
 });
 
 // ─── expectedTutorModes ──────────────────────────────────────────────────────

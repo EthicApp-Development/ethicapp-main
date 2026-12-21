@@ -29,8 +29,10 @@ function summarize(text) {
     [/^SELECT tmid AS group_id, content FROM differential_chat/, 'SELECT authored messages'],
     [/^UPDATE differential_selection/, 'UPDATE differential_selection'],
     [/^UPDATE differential_chat/, 'UPDATE differential_chat'],
-    [/^UPDATE chat/, 'UPDATE chat'],
+    [/^UPDATE chat SET/, 'UPDATE chat'],
     [/^UPDATE actor_selection/, 'UPDATE actor_selection'],
+    [/^WITH redacted AS .* UPDATE responses AS response SET body/, 'UPDATE responses'],
+    [/^UPDATE chat_messages SET/, 'UPDATE chat_messages'],
     [/^SELECT id, raw_payload/, 'SELECT external results'],
     [/^SELECT id, outbound_payload/, 'SELECT external jobs'],
     [/^UPDATE sesusers/, 'UPDATE sesusers'],
@@ -169,6 +171,9 @@ describe('forgetStudent', () => {
       'UPDATE differential_chat',
       'UPDATE chat',
       'UPDATE actor_selection',
+      // The generic model's responses and chat messages (#1370).
+      'UPDATE responses',
+      'UPDATE chat_messages',
       'SELECT external results',
       'SELECT external jobs',
       'UPDATE sesusers',
@@ -207,6 +212,10 @@ describe('forgetStudent', () => {
 
     const chat = pool.clientCalls.find((call) => call.step === 'UPDATE chat');
     assert.deepEqual(chat.params, ['[erased]', 22]);
+    const messages = pool.clientCalls.find((call) => call.step === 'UPDATE chat_messages');
+    assert.deepEqual(messages.params, ['[erased]', 22]);
+    const responses = pool.clientCalls.find((call) => call.step === 'UPDATE responses');
+    assert.deepEqual(responses.params.slice(0, 2), ['[erased]', 22]);
   });
 
   for (const [label, user, expectedEmail, code] of [

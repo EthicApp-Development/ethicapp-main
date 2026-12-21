@@ -270,3 +270,49 @@ test("designIncompleteAtLaunchRefusal: the launch check's 409 for an incomplete 
         },
     });
 });
+
+test("launchActivity: copies the design analyses for the new activity, in the transaction (#1369)", async () => {
+    const DESIGN = { schemaVersion: "ethicapp-design/v2", phases: [] };
+    const { client, log } = makeClient({ design: DESIGN });
+    const insert = client.query.bind(client);
+    client.query = async (sql, values) => {
+        const result = await insert(sql, values);
+        return normalize(sql).startsWith("INSERT INTO activity") ? { rows: [{ id: 77 }] } : result;
+    };
+    const { pin } = makePin(log);
+    const calls = [];
+
+    await launchActivity(LAUNCH, {
+        connect:            async () => client,
+        pinSessionPolicy:   pin,
+        copyDesignAnalyses: async (usedClient, args) => {
+            calls.push({ usedClient, args });
+            log.push("COPY");
+        },
+    });
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].usedClient, client);
+    assert.deepEqual(calls[0].args, { activityId: 77, designId: 34, snapshot: DESIGN });
+    const insertIndex = log.findIndex(statement => statement.startsWith("INSERT INTO activity"));
+    assert.equal(log[insertIndex + 1], "COPY", "right after the activity insert");
+    assert.equal(log.at(-1), "COMMIT");
+});
+
+test("launchActivity: a failed copy rolls the launch back (#1369)", async () => {
+    const { client, log } = makeClient();
+    const { pin } = makePin(log);
+
+    await assert.rejects(
+        launchActivity(LAUNCH, {
+            connect:            async () => client,
+            pinSessionPolicy:   pin,
+            copyDesignAnalyses: async () => {
+                throw new Error("copy failed");
+            },
+        }),
+        /copy failed/
+    );
+    assert.equal(log.at(-1), "ROLLBACK");
+    assert.ok(!log.includes("COMMIT"));
+});

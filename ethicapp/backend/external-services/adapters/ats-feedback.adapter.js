@@ -2,10 +2,10 @@ import * as config from "../../config/database.config.js";
 import * as rpg2 from "../../db/rest-pg-2.js";
 import { loadSessionActivityLocale } from "../../helpers/activity-locale.js";
 import { activityDesignDocumentSql } from "../../helpers/activity-design.js";
-import { findQuestionUnit } from "../../helpers/design-analysis-units.js";
 import {
     decideTutorMode,
     DEFAULT_REQUESTED_TUTOR_MODE,
+    findTutorQuestionUnit,
     loadTutorModeInputs,
     requestedTutorMode,
     TUTOR_MODE_REASONS,
@@ -15,7 +15,6 @@ import {
 import defaultAiAdditionsClient from "../../services/ai-additions-client.service.js";
 import {
     activityLocale,
-    ARGUMENTATION_TUTOR_SERVICE_ID,
     buildArgumentClientContext,
     buildFeedbackPayloadFromExternalResult,
     buildStudentFeedback,
@@ -175,17 +174,33 @@ export function tutorQuestionKey(context, position = {}) {
     return questionId ? `question-${questionId}` : "phase";
 }
 
+// The key of the item at a runtime position: the phase's `stages.number` and
+// the question's `differential.orden`, which count every item of the phase.
+// TODO(#1376): the hook context v2 carries the item key (`itemKey`); pass it
+// to findTutorQuestionUnit() and drop this position lookup.
+function itemKeyAtPosition(design, { phaseNumber, questionNumber } = {}) {
+    if (!Number.isInteger(phaseNumber) || !Number.isInteger(questionNumber)) {
+        return null;
+    }
+    const phases = Array.isArray(design?.phases) ? design.phases : [];
+    const items = phases[phaseNumber - 1]?.items;
+    return Array.isArray(items) ? items[questionNumber - 1]?.key ?? null : null;
+}
+
 /**
  * The design's question at a runtime position (#850), when its phase enables
  * the tutor: a question unit (helpers/design-analysis-units.js), identified by
  * its item key, whose text is the one the question's claim typology answers.
+ * The unit is found by item key (findTutorQuestionUnit(), #1369); the runtime
+ * still names questions by position until #1376.
  *
- * @param {Object|null} design - The session's design document.
+ * @param {Object|null} design - The activity's design snapshot, or the live
+ *     design of an activity launched before snapshots (#1380 removes it).
  * @param {{phaseNumber: number, questionNumber: number}} position
- * @returns {Object|null} As findQuestionUnit() returns it.
+ * @returns {Object|null} As findTutorQuestionUnit() returns it.
  */
 export function findTutorQuestion(design, position) {
-    return findQuestionUnit(design, position, { serviceIds: [ARGUMENTATION_TUTOR_SERVICE_ID] });
+    return findTutorQuestionUnit(design, itemKeyAtPosition(design, position));
 }
 
 /**
@@ -327,9 +342,11 @@ async function loadCaseText(caseId) {
 
 /**
  * What a tutor session is built from: the EthicApp session's name and
- * description, the activity's design (id, document, case and language) and
- * the case text. The document is the one the activity runs (its snapshot,
- * #1368); the id, case and language are columns of the design's row.
+ * description, the activity's design (id, document, case and language), the
+ * activity and its design snapshot (#1369), and the case text. The document
+ * is the one the activity runs (its snapshot, #1368, or the live design for an
+ * activity without one); the id, case and language are columns of the design's
+ * row.
  */
 async function loadSessionContext(context) {
     const row = await rpg2.singleSQL({
@@ -337,7 +354,7 @@ async function loadSessionContext(context) {
         sql:   `
             SELECT s.name, s.descr, ds.id AS design_id,
                    ${activityDesignDocumentSql("a", "ds")} AS design, ds.case_id,
-                   ds.language_code
+                   ds.language_code, a.id AS activity_id, a.design_snapshot
             FROM sessions AS s
             LEFT JOIN activity AS a
                 ON a.session = s.id
@@ -355,6 +372,8 @@ async function loadSessionContext(context) {
         sessionDescription: normalizeText(row?.descr),
         designId:           positiveIdOrNull(row?.design_id),
         design:             row?.design ?? null,
+        activityId:         positiveIdOrNull(row?.activity_id),
+        designSnapshot:     row?.design_snapshot ?? null,
         languageCode:       normalizeText(row?.language_code) || null,
         caseId,
         caseText:           await loadCaseText(caseId),
@@ -482,9 +501,14 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
         const options = { requestedMode: requestedTutorMode(context.serviceConfiguration) };
         try {
             const inputs = await dependencies.loadTutorModeInputs({
-                caseId:    sessionContext?.caseId ?? null,
-                designId:  sessionContext?.designId ?? null,
-                sessionId: context.sessionId,
+                caseId:     sessionContext?.caseId ?? null,
+                designId:   sessionContext?.designId ?? null,
+                sessionId:  context.sessionId,
+                // The activity's copy of the typology (#1369); an activity
+                // without a snapshot reads the design's (#1380 removes it).
+                activityId: sessionContext?.designSnapshot
+                    ? sessionContext.activityId ?? null
+                    : null,
             });
             return decideTutorMode(inputs, tutorQuestion, options);
         } catch (error) {
@@ -521,7 +545,13 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
 
     async function createQuestionSession(context, position, questionKey) {
         const sessionContext = await dependencies.loadSessionContext(context);
-        const tutorQuestion = findTutorQuestion(sessionContext?.design, position);
+        // Units come from the activity's design snapshot (#1369); an activity
+        // launched before snapshots falls back to the live design, until
+        // #1380 removes such activities.
+        const tutorQuestion = findTutorQuestion(
+            sessionContext?.designSnapshot ?? sessionContext?.design,
+            position
+        );
         const runtimeQuestionText = tutorQuestion
             ? ""
             : await dependencies.resolveQuestionText(context);
