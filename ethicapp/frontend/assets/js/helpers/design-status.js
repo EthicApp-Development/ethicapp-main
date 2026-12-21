@@ -6,6 +6,12 @@
 // apart by type (epic #966, decision of 2026-11-01).
 //
 // A design's status is one of, in this order of precedence:
+// - "unavailable": it uses an item type that is not available yet
+//   (isListedDesignAvailable, #1331), such as a converted ranking design. It
+//   cannot be edited or launched, whether or not it is in use, so the row
+//   offers only View, Duplicate, Archive and Delete. It is not "errors":
+//   the teacher cannot fix it, and the launch wizard does not count it among
+//   the designs with errors.
 // - "in-use": activities use it, or it is locked. It cannot be edited or
 //   deleted, whatever its errors, so the row offers "Duplicate to edit".
 // - "errors": its stored completeness is not true (isListedDesignValid,
@@ -19,11 +25,16 @@
 // archived design keeps its status in the Archived tab.
 
 import { launchStatsByDesign } from "./launch-design-list.js";
-import { isListedDesignValid, listedDesignErrorCount } from "./listed-design.js";
+import {
+    isListedDesignAvailable,
+    isListedDesignValid,
+    listedDesignErrorCount,
+} from "./listed-design.js";
 
 export const DESIGN_STATUS_READY = "ready";
 export const DESIGN_STATUS_ERRORS = "errors";
 export const DESIGN_STATUS_IN_USE = "in-use";
+export const DESIGN_STATUS_UNAVAILABLE = "unavailable";
 
 export const IMPORT_STATE_IMPORTABLE = "importable";
 export const IMPORT_STATE_IMPORTED = "imported";
@@ -61,9 +72,10 @@ export function activityCountsByDesign(activities) {
  * @param {object} design - A design of GET /designs.
  * @param {Map<number, number>} [activityCounts] - From `activityCountsByDesign`.
  * @returns {{
- *   status: "ready"|"errors"|"in-use",
+ *   status: "ready"|"errors"|"in-use"|"unavailable",
  *   errorCount: number,
  *   activityCount: number,
+ *   inUse: boolean,
  *   shared: boolean,
  *   archived: boolean,
  *   own: boolean,
@@ -71,7 +83,8 @@ export function activityCountsByDesign(activities) {
  *   with errors when the answer carries them, and 0 otherwise; the page then
  *   shows "With errors" without a number.
  *   `activityCount` is 0 for a design that is locked without activities of
- *   this teacher.
+ *   this teacher. `inUse` says whether activities use it or it is locked,
+ *   also when its status is "unavailable".
  */
 export function deriveDesignStatus(design, activityCounts = new Map()) {
     const activityCount = activityCounts.get(designIdOf(design?.id)) || 0;
@@ -79,7 +92,9 @@ export function deriveDesignStatus(design, activityCounts = new Map()) {
     const hasErrors = !isListedDesignValid(design);
 
     let status = DESIGN_STATUS_READY;
-    if (inUse) {
+    if (!isListedDesignAvailable(design)) {
+        status = DESIGN_STATUS_UNAVAILABLE;
+    } else if (inUse) {
         status = DESIGN_STATUS_IN_USE;
     } else if (hasErrors) {
         status = DESIGN_STATUS_ERRORS;
@@ -89,6 +104,7 @@ export function deriveDesignStatus(design, activityCounts = new Map()) {
         status,
         errorCount: status === DESIGN_STATUS_ERRORS ? countDesignErrors(design) : 0,
         activityCount,
+        inUse,
         shared:     design?.visibility === "public" || design?.public === true,
         archived:   design?.archived === true,
         own:        design?.userOwned === true,

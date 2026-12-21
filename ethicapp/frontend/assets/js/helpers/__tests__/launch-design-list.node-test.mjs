@@ -55,6 +55,23 @@ describe("launchable designs", () => {
         assert.equal(countDesignsWithErrors(designs), 2);
         assert.equal(countDesignsWithErrors(undefined), 0);
     });
+
+    // A converted ranking design (#1331): stored incomplete, and not
+    // available. It is left out of the list, but not counted among the
+    // designs with errors, which the "With errors" filter lists.
+    it("leaves out a design not available yet without counting it as one with errors", () => {
+        const unavailable = design(2, { valid: false, available: false });
+        assert.equal(isLaunchableDesign(unavailable), false);
+        assert.equal(isLaunchableDesign(design(3, { available: false })), false,
+            "even if the answer said it was complete");
+        assert.equal(isLaunchableDesign(design(4, { available: true })), true);
+
+        const designs = [design(1), unavailable, design(5, { valid: false })];
+        assert.equal(countDesignsWithErrors(designs), 1);
+        const list = buildLaunchList(designs, []);
+        assert.deepEqual(list.rows.map(row => row.id), [1]);
+        assert.equal(list.designsWithErrors, 1);
+    });
 });
 
 describe("launch statistics", () => {

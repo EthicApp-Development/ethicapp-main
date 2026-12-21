@@ -183,6 +183,72 @@ describe("designs table, the lists", () => {
     });
 });
 
+// A converted ranking design (#1331, decision D of epic #1321): the server
+// says `available: false`. It can be viewed, duplicated, archived and
+// deleted, but not edited, launched or shared.
+describe("designs table, a design not available yet (#1331)", () => {
+    const UNAVAILABLE = { status: "unavailable", errorCount: 0, activityCount: 0, inUse: false };
+    const UNAVAILABLE_IN_USE = { ...UNAVAILABLE, activityCount: 2, inUse: true };
+    const unavailable = (id, fields = {}) => listedDesign({
+        id, userOwned: true, valid: false, available: false, title: `R${id}`, ...fields,
+    });
+    const EDITING = ["edit", "fix", "duplicate-to-edit"];
+
+    it("shows a 'Not available yet' badge with a tooltip in the Status column", () => {
+        assert.deepEqual(statusLabel(UNAVAILABLE), {
+            key:        "designs_status_unavailable",
+            params:     {},
+            tone:       "unavailable",
+            tooltipKey: "designs_unavailable_tooltip",
+        });
+        assert.equal(statusLabel(READY).tooltipKey, undefined);
+    });
+
+    it("offers View as the visible action, never edit, and Restore in the Archived tab", () => {
+        for (const status of [UNAVAILABLE, UNAVAILABLE_IN_USE]) {
+            assert.equal(primaryRowAction(status).id, "view");
+            assert.equal(primaryRowAction(status).key, "designs_action_view");
+        }
+        assert.equal(primaryRowAction(UNAVAILABLE, { archived: true }).id, "restore");
+    });
+
+    it("keeps Duplicate, Archive and Delete in the menu, without View twice, edit or launch", () => {
+        const menu = rowMenuEntries(UNAVAILABLE);
+        assert.deepEqual(ids(menu), ["duplicate", "archive", "delete"]);
+        assert.equal(menu.some(entry => EDITING.includes(entry.id) || /launch/u.test(entry.key)), false);
+        assert.equal(menu.at(-1).disabled, false);
+        assert.deepEqual(ids(rowMenuEntries(UNAVAILABLE, { archived: true })), ["view", "duplicate", "delete"]);
+    });
+
+    it("keeps Delete disabled while activities use it", () => {
+        const remove = rowMenuEntries(UNAVAILABLE_IN_USE).at(-1);
+        assert.equal(remove.disabled, true);
+        assert.deepEqual(remove.reason, { key: "designs_delete_in_use_other", params: { count: 2 } });
+    });
+
+    it("cannot be shared, and says why", () => {
+        assert.deepEqual(sharingState(unavailable(1)),
+            { disabled: true, reasonKey: "designs_sharing_disabled_unavailable" });
+        assert.deepEqual(sharingState(unavailable(1), { archived: true }),
+            { disabled: true, reasonKey: "designs_sharing_disabled_archived" });
+    });
+
+    it("builds its row from the listed design, in use or not", () => {
+        const tables = buildDesignTables(
+            [unavailable(1, { createdAt: "2026-01-01T00:00:00Z" }), unavailable(2, { locked: true })],
+            [{ designId: 2 }],
+        );
+        const byId = new Map(tables.mine.map(row => [row.id, row]));
+        for (const id of [1, 2]) {
+            assert.equal(byId.get(id).status.key, "designs_status_unavailable");
+            assert.equal(byId.get(id).primary.id, "view");
+            assert.equal(byId.get(id).sharing.disabled, true);
+        }
+        assert.equal(byId.get(1).menu.at(-1).disabled, false);
+        assert.equal(byId.get(2).menu.at(-1).disabled, true, "used by an activity");
+    });
+});
+
 describe("designs page, the tab in the URL", () => {
     it("reads the tab, defaulting to My designs", () => {
         assert.equal(tabFromSearch({}), DESIGNS_TAB_MINE);

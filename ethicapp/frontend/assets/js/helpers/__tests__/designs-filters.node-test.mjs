@@ -46,6 +46,24 @@ function makeRows() {
 
 const ids = rows => rows.map(row => row.id).sort((left, right) => left - right);
 
+// A converted ranking design (#1331) has its own status: "All" lists it,
+// and the status chips do not, so "With errors" (the launch wizard's link)
+// leaves it out.
+describe("designs filters, a design not available yet (#1331)", () => {
+    const rows = buildDesignTables([
+        listedDesign({ id: 1, userOwned: true, valid: true, title: "Ready" }),
+        listedDesign({ id: 2, userOwned: true, valid: false, available: false, title: "Ranking" }),
+        listedDesign({ id: 3, userOwned: true, valid: false, available: false, locked: true, title: "Used" }),
+    ], []).mine;
+
+    it("is listed under All only, among the status chips", () => {
+        assert.deepEqual(ids(filterDesignRows(rows)), [1, 2, 3]);
+        assert.deepEqual(ids(filterDesignRows(rows, { status: DESIGNS_FILTER_READY })), [1]);
+        assert.deepEqual(ids(filterDesignRows(rows, { status: DESIGNS_FILTER_ERRORS })), []);
+        assert.deepEqual(ids(filterDesignRows(rows, { status: DESIGNS_FILTER_IN_USE })), []);
+    });
+});
+
 describe("designs filters, status chips", () => {
     const rows = makeRows();
 

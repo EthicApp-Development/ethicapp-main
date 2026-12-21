@@ -345,6 +345,29 @@ describe("designs page, action feedback", () => {
         assert.equal(vm.notice, null);
     });
 
+    // A converted ranking design (#1331): its copy is not available either,
+    // so the notice offers no Edit copy.
+    it("offers no Edit copy after duplicating a design not available yet", async () => {
+        const designs = makeDesigns();
+        const { vm } = createPage({
+            catalog: {
+                getDesigns:      async () => designs,
+                duplicateDesign: async () => {
+                    designs.push(listedDesign({
+                        id: 99, userOwned: true, valid: false, available: false, title: "Ranking (copy)",
+                    }));
+                    return 99;
+                },
+            },
+        });
+        await vm.ready;
+        const duplicate = rowOf(vm, 1).menu.find(entry => entry.id === "duplicate");
+        await vm.runAction(rowOf(vm, 1), duplicate);
+        assert.equal(vm.notice.messageKey, "designs_notice_duplicated");
+        assert.deepEqual(vm.notice.params, { title: "Ranking (copy)" });
+        assert.deepEqual(vm.notice.actions, []);
+    });
+
     it("says when an archive fails", async () => {
         const originalError = console.error;
         console.error = () => {};

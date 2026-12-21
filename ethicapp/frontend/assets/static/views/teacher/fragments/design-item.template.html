@@ -4,7 +4,11 @@
             <div class="col-sm-12">
                 <p><i class="fa-solid fa-info-circle" aria-hidden="true"></i> {{ 'title_colon' | translate }} <a ng-href="#!/designs/{{$ctrl.design.id}}" class="text-decoration-none">{{$ctrl.getTitle()}}</a></p>
                 <p ng-if="!$ctrl.isOwner"><i class="fa-solid fa-user" aria-hidden="true"></i> {{ 'author' | translate }}: <a ng-if="$ctrl.getAuthorLabel() && $ctrl.hasAuthorEmail()" href="mailto:{{$ctrl.design.authorEmail}}" target="_blank">{{$ctrl.getAuthorLabel()}}</a><span ng-if="$ctrl.getAuthorLabel() && !$ctrl.hasAuthorEmail()">{{$ctrl.getAuthorLabel()}}</span><span ng-if="!$ctrl.getAuthorLabel()">{{ 'unknown' | translate }}</span></p>
-                <p ng-if="!$ctrl.isValid()"><i class="text-warning fa-solid fa-xmark" aria-hidden="true"></i> {{ 'invalid_design_warning_text' | translate }}</p>
+                <p ng-if="!$ctrl.isAvailable()" class="design-item-unavailable">
+                    <span class="designs-status designs-status-unavailable" title="{{ 'designs_unavailable_tooltip' | translate }}">{{ 'designs_status_unavailable' | translate }}</span>
+                    <span class="text-muted">{{ 'designs_unavailable_tooltip' | translate }}</span>
+                </p>
+                <p ng-if="$ctrl.isAvailable() && !$ctrl.isValid()"><i class="text-warning fa-solid fa-xmark" aria-hidden="true"></i> {{ 'invalid_design_warning_text' | translate }}</p>
                 <p ng-if="$ctrl.isValid()"><i class="text-success fa-solid fa-check" aria-hidden="true"></i> {{ 'valid_design_text' | translate }}</p>
                 <p ng-if="$ctrl.isOwner && $ctrl.design.locked">
                     <i class="text-warning fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {{ 'design_cannot_delete_used_by_activity' | translate }}
@@ -39,10 +43,10 @@
     <div class="panel-footer teacher-card-actions-footer design-item-actions"
          ng-if="$ctrl.isOwner && ($ctrl.isFunction($ctrl.onLaunch) || $ctrl.isFunction($ctrl.onEdit) || $ctrl.isFunction($ctrl.onTogglePublic))">
         <div class="teacher-card-action-buttons design-item-button-group">
-            <button ng-show="$ctrl.isFunction($ctrl.onLaunch) && $ctrl.isValid()" class="btn btn-default btn-sm" ng-click="$ctrl.onLaunch($ctrl.design.id)">
+            <button ng-show="$ctrl.isFunction($ctrl.onLaunch) && $ctrl.canLaunch()" class="btn btn-default btn-sm" ng-click="$ctrl.onLaunch($ctrl.design.id)">
                 <i class="fa fa-rocket"></i> {{ 'launch_activity_button_text' | translate }}
             </button>
-            <button ng-show="$ctrl.isFunction($ctrl.onEdit) && !$ctrl.design.locked" class="btn btn-default btn-sm" ng-click="$ctrl.onEdit($ctrl.design.id)">
+            <button ng-show="$ctrl.isFunction($ctrl.onEdit) && $ctrl.canEdit()" class="btn btn-default btn-sm" ng-click="$ctrl.onEdit($ctrl.design.id)">
                 <i class="fa fa-pencil"></i> {{ 'edit' | translate }}
             </button>
         </div>

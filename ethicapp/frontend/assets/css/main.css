@@ -6282,6 +6282,17 @@ button.launch-wizard-step-body:focus-visible .launch-wizard-step-name {
     color: var(--designs-in-use);
 }
 
+/* A design that is not available yet (#1331): a badge with a tooltip. */
+.designs-status-unavailable {
+    border: 1px solid var(--designs-line, #d9dde8);
+    border-radius: 10px;
+    color: var(--designs-muted, #5f6577);
+    cursor: help;
+    display: inline-block;
+    font-size: 12px;
+    padding: 1px 8px;
+}
+
 /* Shown beside the switch only in the compact rows. */
 .designs-sharing-label {
     color: var(--designs-muted);

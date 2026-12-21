@@ -10,7 +10,8 @@
     <div class="alert alert-warning design-editor-unavailable" role="alert"
         ng-if="dec.loaded && !dec.support.editable"
         data-testid="design-editor-unavailable">
-        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true" ng-if="!dec.support.badgeKey"></i>
+        <span class="designs-status designs-status-unavailable" ng-if="dec.support.badgeKey">{{ dec.support.badgeKey | translate }}</span>
         {{ dec.support.reasonKey | translate }}
         <p class="design-editor-unavailable-actions">
             <button type="button" class="btn btn-default btn-sm" ng-click="navigateTo('/designs')">
