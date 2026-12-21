@@ -1,0 +1,411 @@
+// Integration tests for the design analyses of an activity (#1369, epic
+// #1364), against a real PostgreSQL database with migrations V1 to V56
+// applied (`activity.design_snapshot` and `activity_design_analyses` are
+// V56's): the copy at launch inside the launch transaction, the late adoption
+// by input hash, the conditions both put on the stored analysis, and the lock
+// that orders a launch with a result being stored cannot be checked with
+// fakes.
+//
+// The hashes are the claim typology adapter's real ones, with the tutor as
+// its usable consumer and no evidence inventory; the case is a fixed
+// description. Activities with a snapshot are inserted by the fixtures, so
+// these tests do not depend on the launch writing the snapshot (#1368).
+//
+// Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
+// to a disposable database.
+
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+import test from "node:test";
+import pg from "pg";
+
+import {
+    adoptDesignAnalysis,
+    copyDesignAnalysesAtLaunch,
+    getActivityDesignAnalysis,
+} from "../activity-design-analyses.js";
+import { launchActivity } from "../activity-launch-helper.js";
+import { completeDesignAnalysis } from "../design-analyses-helper.js";
+import { selectQuestionUnits } from "../design-analysis-units.js";
+import { findTutorQuestionUnit } from "../tutor-mode.js";
+import { findQuestionTypology } from "../tutor-claim-typology.js";
+import {
+    designAnalysisInput as claimTypologyInput,
+} from "../../external-services/adapters/case-analyst-claim-typology.adapter.js";
+import { designV2, itemKey } from "./design-v2-analysis-fixtures.mjs";
+
+const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
+const SKIP_REASON = DATABASE_URL
+    ? false
+    : "ETHICAPP_INTEGRATION_DATABASE_URL is not set; integration tests skipped.";
+
+let pool = null;
+
+function getPool() {
+    pool ??= new pg.Pool({ connectionString: DATABASE_URL, max: 6 });
+    return pool;
+}
+
+const dbQuery = async (sql, params = []) => (await getPool().query(sql, params)).rows;
+
+// The helpers' query signature, over the integration pool.
+const query = ({ sql, sqlParams }) => dbQuery(sql, sqlParams);
+
+const connect = () => getPool().connect();
+
+test.after(async () => {
+    await pool?.end();
+});
+
+const TYPOLOGY_SERVICE = "case-analyst-claim-typology";
+const TUTOR_SERVICE = "argumentation-tutor-system";
+const DESIGN_CASE = Object.freeze({ id: 1, title: "A case", languageCode: "es", contentHash: "sha256:pdf" });
+const TUTOR = { externalServices: { enabledServiceIds: [TUTOR_SERVICE] } };
+
+// The claim typology's real input hash, under a policy where the tutor is
+// usable, without an evidence inventory.
+function typologyInputOf(args) {
+    return claimTypologyInput(args, {
+        registry: {
+            getDesignAnalysisConsumerIds: producerId => (
+                producerId === TYPOLOGY_SERVICE ? [TUTOR_SERVICE] : []
+            ),
+            usableServiceIds: async serviceIds => serviceIds,
+        },
+        getAnalysis: async () => null,
+    });
+}
+
+const registry = {
+    async initialize() {},
+    getDesignAnalysisInputBuilder: serviceId => (
+        serviceId === TYPOLOGY_SERVICE ? typologyInputOf : null
+    ),
+};
+
+const dependencies = { registry, loadCase: async () => DESIGN_CASE };
+
+async function hashOf(design) {
+    return (await typologyInputOf({ design, designCase: DESIGN_CASE })).hash;
+}
+
+function designWith(text, secondText = "Should she wait?") {
+    return designV2([{ ...TUTOR, questions: [text, secondText] }]);
+}
+
+// One typology per question of `design`, by item key, with the hash of the
+// text it answers.
+function typologyDocumentFor(design, focalAction = "report it") {
+    return {
+        schemaVersion: "claim-typology/v1",
+        kind:          "design_claim_typology",
+        language:      "es_CL",
+        typologies:    selectQuestionUnits(design, { serviceIds: [TUTOR_SERVICE] }).map(unit => ({
+            questionId:       unit.id,
+            phaseId:          unit.phaseKey,
+            focalAction,
+            types:            [{ id: "AF1", label: "Report", description: "Report it.", stance: "in_favor" }],
+            questionTextHash: unit.textHash,
+        })),
+    };
+}
+
+async function createDesign(design) {
+    const suffix = randomUUID();
+    const [user] = await dbQuery(`
+        INSERT INTO users (name, mail, role)
+        VALUES ('Integration teacher', $1, 'P')
+        RETURNING id;
+    `, [`${suffix}@integration.test`]);
+    const [row] = await dbQuery(`
+        INSERT INTO designs (creator, design, complete, completeness_errors)
+        VALUES ($1, $2::jsonb, TRUE, '[]'::jsonb)
+        RETURNING id;
+    `, [user.id, JSON.stringify(design)]);
+    return { userId: user.id, designId: row.id };
+}
+
+async function createSession(userId) {
+    const [session] = await dbQuery(`
+        INSERT INTO sessions (name, descr, creator, time, status, type)
+        VALUES ('Integration session', '', $1, now(), 1, 'R')
+        RETURNING id;
+    `, [userId]);
+    return session.id;
+}
+
+// An activity launched with `snapshot` (as #1368 stores it), or without one
+// (an activity launched before the snapshot existed).
+async function insertActivity({ userId, designId, snapshot = null }) {
+    const sessionId = await createSession(userId);
+    const [activity] = await dbQuery(`
+        INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+        VALUES ($1, $2, $3::jsonb, $4)
+        RETURNING id;
+    `, [
+        designId,
+        sessionId,
+        snapshot === null ? null : JSON.stringify(snapshot),
+        snapshot?.schemaVersion ?? null,
+    ]);
+    return activity.id;
+}
+
+// A design analysis row as a finished generation leaves it.
+async function storeAnalysis({ designId, inputHash, document, status = "ready", errorCode = null }) {
+    await dbQuery(`
+        INSERT INTO design_analyses
+            (design_id, service_id, status, document_schema, document, input_hash,
+             error_code, generated_at)
+        VALUES ($1, $2, $3, 'claim-typology/v1', $4::jsonb, $5, $6, now())
+        ON CONFLICT (design_id, service_id) DO UPDATE
+        SET status = EXCLUDED.status,
+            document = EXCLUDED.document,
+            input_hash = EXCLUDED.input_hash,
+            error_code = EXCLUDED.error_code,
+            job_id = NULL;
+    `, [designId, TYPOLOGY_SERVICE, status, document === null ? null : JSON.stringify(document),
+        inputHash, errorCode]);
+}
+
+// A generation in flight under a new job id, then its result stored as the
+// callback stores it; returns the stored row.
+async function generate({ designId, inputHash, document }) {
+    const jobId = randomUUID();
+    await dbQuery(`
+        INSERT INTO design_analyses
+            (design_id, service_id, status, job_id, input_hash)
+        VALUES ($1, $2, 'processing', $3, $4)
+        ON CONFLICT (design_id, service_id) DO UPDATE
+        SET status = 'processing', job_id = EXCLUDED.job_id, input_hash = EXCLUDED.input_hash;
+    `, [designId, TYPOLOGY_SERVICE, jobId, inputHash]);
+    const stored = await completeDesignAnalysis({
+        serviceId:      TYPOLOGY_SERVICE,
+        jobId,
+        documentSchema: "claim-typology/v1",
+        document,
+    }, query);
+    assert.ok(stored, "the result is stored");
+    return stored;
+}
+
+async function copyOf(activityId) {
+    return getActivityDesignAnalysis({ activityId, serviceId: TYPOLOGY_SERVICE }, query);
+}
+
+async function launch({ userId, designId }) {
+    const sessionId = await createSession(userId);
+    await launchActivity({ sessionId, designId, sessionCode: "IT1369" }, {
+        connect,
+        copyDesignAnalyses: (client, args) => copyDesignAnalysesAtLaunch(client, args, dependencies),
+    });
+    const [activity] = await dbQuery("SELECT id FROM activity WHERE session = $1;", [sessionId]);
+    return activity.id;
+}
+
+test("a launch copies the design's ready analysis for its design", { skip: SKIP_REASON }, async () => {
+    const design = designWith("Should Ana report it?");
+    const { userId, designId } = await createDesign(design);
+    const document = typologyDocumentFor(design);
+    const inputHash = await hashOf(design);
+    await storeAnalysis({ designId, inputHash, document });
+
+    const activityId = await launch({ userId, designId });
+
+    const copy = await copyOf(activityId);
+    assert.equal(copy.source, "launch");
+    assert.equal(copy.input_hash, inputHash);
+    assert.equal(copy.document_schema, "claim-typology/v1");
+    assert.deepEqual(copy.document, document);
+    assert.ok(copy.copied_at instanceof Date);
+
+    // The tutor finds the question in the snapshot by item key, and its
+    // typology in the copy.
+    const unit = findTutorQuestionUnit(design, itemKey(1, 1));
+    assert.equal(findQuestionTypology(copy.document, unit).reason, null);
+});
+
+test("a launch copies no stale, failed or in-flight analysis", { skip: SKIP_REASON }, async () => {
+    // The analysis answers an earlier text of the first question.
+    const earlier = designWith("Should Ana report it?");
+    const design = designWith("Should Ana report it to her boss?");
+    const stale = await createDesign(design);
+    await storeAnalysis({
+        designId:  stale.designId,
+        inputHash: await hashOf(earlier),
+        document:  typologyDocumentFor(earlier),
+    });
+    assert.equal(await copyOf(await launch(stale)), null, "a stale input hash");
+
+    // The latest generation for the current input failed, keeping the
+    // document of an earlier one.
+    const failed = await createDesign(design);
+    await storeAnalysis({
+        designId:  failed.designId,
+        inputHash: await hashOf(design),
+        document:  typologyDocumentFor(earlier),
+        errorCode: "service-timeout",
+    });
+    assert.equal(await copyOf(await launch(failed)), null, "a failed latest generation");
+
+    const inFlight = await createDesign(design);
+    await storeAnalysis({
+        designId:  inFlight.designId,
+        inputHash: await hashOf(design),
+        document:  null,
+        status:    "processing",
+    });
+    assert.equal(await copyOf(await launch(inFlight)), null, "a generation in flight");
+});
+
+test("a late analysis is adopted by the activities whose snapshot has its hash", { skip: SKIP_REASON }, async () => {
+    const design = designWith("Should Ana report it?");
+    const { userId, designId } = await createDesign(design);
+    const first = await insertActivity({ userId, designId, snapshot: design });
+    const second = await insertActivity({ userId, designId, snapshot: design });
+    const document = typologyDocumentFor(design);
+
+    const stored = await generate({ designId, inputHash: await hashOf(design), document });
+    const adopted = await adoptDesignAnalysis(stored, { ...dependencies, query });
+
+    assert.deepEqual(adopted.sort((a, b) => a - b), [first, second].sort((a, b) => a - b));
+    for (const activityId of [first, second]) {
+        const copy = await copyOf(activityId);
+        assert.equal(copy.source, "adopted");
+        assert.equal(copy.input_hash, stored.input_hash);
+        assert.deepEqual(copy.document, document);
+    }
+
+    // Offering it again adopts nothing more.
+    assert.deepEqual(await adoptDesignAnalysis(stored, { ...dependencies, query }), []);
+});
+
+test("a late analysis with another hash is refused, and activities without a snapshot adopt nothing", {
+    skip: SKIP_REASON,
+}, async () => {
+    // The activity was launched before the first question was corrected.
+    const launched = designWith("Should Ana report it?");
+    const corrected = designWith("Should Ana report it to her boss?");
+    const { userId, designId } = await createDesign(corrected);
+    const older = await insertActivity({ userId, designId, snapshot: launched });
+    const legacy = await insertActivity({ userId, designId, snapshot: null });
+    const current = await insertActivity({ userId, designId, snapshot: corrected });
+
+    const stored = await generate({
+        designId,
+        inputHash: await hashOf(corrected),
+        document:  typologyDocumentFor(corrected),
+    });
+    assert.deepEqual(await adoptDesignAnalysis(stored, { ...dependencies, query }), [current]);
+
+    assert.equal(await copyOf(older), null, "a different hash");
+    assert.equal(await copyOf(legacy), null, "no snapshot: the live analysis is read instead");
+    assert.equal((await copyOf(current)).source, "adopted");
+});
+
+test("an analysis superseded before adoption is not adopted under the old hash", { skip: SKIP_REASON }, async () => {
+    const design = designWith("Should Ana report it?");
+    const { userId, designId } = await createDesign(design);
+    const activityId = await insertActivity({ userId, designId, snapshot: design });
+
+    const stored = await generate({
+        designId,
+        inputHash: await hashOf(design),
+        document:  typologyDocumentFor(design),
+    });
+    // A new generation for another input is reserved before the adoption runs.
+    await dbQuery(`
+        UPDATE design_analyses
+        SET status = 'requested', job_id = gen_random_uuid(), input_hash = 'sha256:newer'
+        WHERE design_id = $1 AND service_id = $2;
+    `, [designId, TYPOLOGY_SERVICE]);
+
+    assert.deepEqual(await adoptDesignAnalysis(stored, { ...dependencies, query }), []);
+    assert.equal(await copyOf(activityId), null);
+});
+
+test("editing and regenerating the design after launch leaves the activity's copy unchanged", {
+    skip: SKIP_REASON,
+}, async () => {
+    const design = designWith("Should Ana report it?");
+    const { userId, designId } = await createDesign(design);
+    const document = typologyDocumentFor(design);
+    await storeAnalysis({ designId, inputHash: await hashOf(design), document });
+    const activityId = await launch({ userId, designId });
+    // The snapshot #1368 stores at launch.
+    await dbQuery(`
+        UPDATE activity
+        SET design_snapshot = $2::jsonb, design_schema_version = $3
+        WHERE id = $1;
+    `, [activityId, JSON.stringify(design), design.schemaVersion]);
+    const before = await copyOf(activityId);
+
+    // The teacher corrects the question, and the analysis is regenerated.
+    const edited = designWith("Should Ana report it to her boss?");
+    await dbQuery("UPDATE designs SET design = $2::jsonb WHERE id = $1;", [designId, JSON.stringify(edited)]);
+    const regenerated = typologyDocumentFor(edited, "report it to her boss");
+    const stored = await generate({ designId, inputHash: await hashOf(edited), document: regenerated });
+    assert.deepEqual(await adoptDesignAnalysis(stored, { ...dependencies, query }), []);
+
+    const after = await copyOf(activityId);
+    assert.deepEqual(after, before);
+    assert.equal(after.source, "launch");
+    assert.deepEqual(after.document, document);
+
+    // The tutor reads the snapshot's question against the copy, which still
+    // answers it; the live design's question no longer would.
+    assert.equal(findQuestionTypology(after.document, findTutorQuestionUnit(design, itemKey(1, 1))).reason, null);
+    assert.equal(findQuestionTypology(after.document, findTutorQuestionUnit(edited, itemKey(1, 1))).reason,
+        "out-of-date");
+});
+
+async function waitUntilBlockedOnLock(pid) {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+        const [row] = await dbQuery("SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1;", [pid]);
+        if (row?.wait_event_type === "Lock") {
+            return;
+        }
+        await delay(50);
+    }
+    throw new Error(`Backend ${pid} never waited on a lock.`);
+}
+
+test("a launch waits for a result being stored, and copies it", { skip: SKIP_REASON }, async () => {
+    const design = designWith("Should Ana report it?");
+    const { userId, designId } = await createDesign(design);
+    const inputHash = await hashOf(design);
+    await storeAnalysis({ designId, inputHash, document: null, status: "processing" });
+    const document = typologyDocumentFor(design);
+
+    // The callback's update is in progress when the launch reads the analyses.
+    const storing = await connect();
+    let launching = null;
+    try {
+        await storing.query("BEGIN");
+        await storing.query(`
+            UPDATE design_analyses
+            SET status = 'ready', document = $3::jsonb, generated_at = now()
+            WHERE design_id = $1 AND service_id = $2;
+        `, [designId, TYPOLOGY_SERVICE, JSON.stringify(document)]);
+
+        launching = await connect();
+        const [{ pid }] = (await launching.query("SELECT pg_backend_pid() AS pid;")).rows;
+        const sessionId = await createSession(userId);
+        const launched = launchActivity({ sessionId, designId, sessionCode: "IT1369" }, {
+            connect:            async () => launching,
+            copyDesignAnalyses: (client, args) => copyDesignAnalysesAtLaunch(client, args, dependencies),
+        });
+        await waitUntilBlockedOnLock(pid);
+        await storing.query("COMMIT");
+        await launched;
+
+        const [activity] = await dbQuery("SELECT id FROM activity WHERE session = $1;", [sessionId]);
+        const copy = await copyOf(activity.id);
+        assert.equal(copy?.source, "launch");
+        assert.deepEqual(copy.document, document);
+    } finally {
+        await storing.query("ROLLBACK").catch(() => {});
+        storing.release();
+    }
+});

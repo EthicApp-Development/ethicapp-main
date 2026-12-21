@@ -8,6 +8,7 @@ import {
     failCaseAnalysis,
     markCaseAnalysisProcessing,
 } from "../helpers/case-analyses-helper.js";
+import { adoptDesignAnalysis } from "../helpers/activity-design-analyses.js";
 import {
     completeDesignAnalysis,
     failDesignAnalysis,
@@ -150,6 +151,7 @@ const DEFAULT_DESIGN_ANALYSES_STORE = Object.freeze({
     markDesignAnalysisProcessing,
     completeDesignAnalysis,
     failDesignAnalysis,
+    adoptDesignAnalysis,
 });
 
 function isValidHookName(hookName) {
@@ -396,8 +398,20 @@ function createDesignAnalysesAccess(store, serviceId) {
             });
             return analysis ? { ...analysis, jobId } : null;
         },
-        complete: ({ jobId, documentSchema, document }) =>
-            store.completeDesignAnalysis({ serviceId, jobId, documentSchema, document }),
+        // Stores the result, then offers it to the activities of the design
+        // that have no copy of this service (#1369): each adopts it when
+        // its design snapshot has the same input hash. Adoption runs after
+        // the result is stored and never fails the callback
+        // (adoptDesignAnalysis()).
+        async complete({ jobId, documentSchema, document }) {
+            const stored = await store.completeDesignAnalysis({
+                serviceId, jobId, documentSchema, document,
+            });
+            if (stored && typeof store.adoptDesignAnalysis === "function") {
+                await store.adoptDesignAnalysis(stored);
+            }
+            return stored;
+        },
         fail: ({ jobId, errorCode, errorMessage }) =>
             store.failDesignAnalysis({ serviceId, jobId, errorCode, errorMessage }),
     };

@@ -1,4 +1,5 @@
 import { isKey } from "../../common/modules/item-keys.js";
+import { resolveContextItemKeys } from "../external-services/hook-contexts.js";
 import {
     DESIGN_V2_SCHEMA_VERSION,
     SEMANTIC_DIFFERENTIAL_TYPE,
@@ -20,17 +21,21 @@ import { plainTextOf } from "./rich-text-helper.js";
  *
  * The one unit so far is `question`: a semantic differential item of an
  * `ethicapp-design/v2` document with a non-empty question, as plain text
- * (#768), trimmed. A unit is identified by its item's key (#1330, roadmap
- * #1294 decision 13), a lowercase UUID v4 that stays when the item moves and
- * when the design is copied, so an analysis survives both. Each unit also
- * carries the hash of its text, so a stored result can tell when its question
- * changed, and its phase's key.
+ * (#768), trimmed, among the items the phase's services receive as context
+ * (#1369): the phase's `externalServices.contextItemKeys`, or every item of
+ * the phase when it names none (resolveContextItemKeys(), roadmap #1294
+ * decision 6). A selected item that is not such a question is no unit, and
+ * the phase does not fall back to its other items. A unit is identified by
+ * its item's key (#1330, roadmap #1294 decision 13), a lowercase UUID v4 that
+ * stays when the item moves and when the design is copied, so an analysis
+ * survives both. Each unit also carries the hash of its text, so a stored
+ * result can tell when its question changed, and its phase's key.
  *
  * `phaseNumber` and `questionNumber` are the unit's position in the design,
- * 1-based as at runtime: the phase index + 1 (`stages.number`) and the item
- * index + 1 within its phase (`differential.orden`, counting every item). They
- * say where to show a unit, and map a runtime question back to its item
- * (findQuestionUnit()); they never identify a unit.
+ * 1-based: the phase index + 1 and the item index + 1 within its phase,
+ * counting every item. They say where to show a unit; they never identify
+ * one. A running activity finds its units in its design snapshot by item key
+ * (findQuestionUnitByKey()).
  *
  * Designs of any other version have no units: the cutover converts every
  * stored design to v2 and nothing upgrades a design on read (epic #1321).
@@ -108,8 +113,12 @@ export function selectQuestionUnits(design, { serviceIds, needs = null } = {}) {
         }
 
         const phaseKey = isKey(phase?.key) ? phase.key : null;
+        const contextKeys = new Set(resolveContextItemKeys(phase));
         const items = Array.isArray(phase?.items) ? phase.items : [];
         items.forEach((item, itemIndex) => {
+            if (!contextKeys.has(item?.key)) {
+                return;
+            }
             const unit = questionUnitOf(item, {
                 phaseKey,
                 phaseNumber:    phaseIndex + 1,
@@ -125,27 +134,25 @@ export function selectQuestionUnits(design, { serviceIds, needs = null } = {}) {
 }
 
 /**
- * The question at a runtime position (#850), when its phase enables one of
- * `serviceIds`: the phase's `stages.number` and the question's
- * `differential.orden`, which point at the item at that position in the
- * design. The unit it returns is identified by that item's key.
+ * The question unit of the item with key `itemKey`, when its phase enables
+ * one of `serviceIds` and the item is one of the phase's units (see
+ * selectQuestionUnits(), contextItemKeys included). It replaces the lookup by
+ * runtime position (`stages.number` and `differential.orden`, #850): a
+ * running activity names its items by key in its design snapshot.
  *
+ * @param {Object|null} design - A design document, an activity's snapshot.
+ * @param {string} itemKey
+ * @param {Object} options
+ * @param {Iterable<string>} options.serviceIds - As for selectQuestionUnits().
  * @returns {{id: string, phaseKey: string|null, phaseNumber: number,
  *     questionNumber: number, text: string, textHash: string}|null} As
- *     selectQuestionUnits() returns it, or null when the position holds no
- *     such question.
+ *     selectQuestionUnits() returns it, or null.
  */
-export function findQuestionUnit(
-    design,
-    { phaseNumber, questionNumber } = {},
-    { serviceIds } = {}
-) {
-    if (!Number.isInteger(phaseNumber) || !Number.isInteger(questionNumber)) {
+export function findQuestionUnitByKey(design, itemKey, { serviceIds } = {}) {
+    if (!isKey(itemKey)) {
         return null;
     }
-    return selectQuestionUnits(design, { serviceIds }).find(question =>
-        question.phaseNumber === phaseNumber && question.questionNumber === questionNumber
-    ) ?? null;
+    return selectQuestionUnits(design, { serviceIds }).find(unit => unit.id === itemKey) ?? null;
 }
 
 // The service ids the phases of a design enable, without duplicates.

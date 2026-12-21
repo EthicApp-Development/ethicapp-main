@@ -4,7 +4,7 @@ import test from "node:test";
 import { sha256Text } from "../analysis-input-hash.js";
 import {
     explainDesignAnalysisUnits,
-    findQuestionUnit,
+    findQuestionUnitByKey,
     NO_UNITS_REASONS,
     QUESTION_UNIT,
     selectDesignAnalysisUnits,
@@ -175,21 +175,81 @@ test("the question unit", () => {
     assert.equal(QUESTION_UNIT, "question");
 });
 
-test("findQuestionUnit: the item at a runtime position, identified by its key (#850)", () => {
+test("findQuestionUnitByKey: the unit of an item key, wherever the item sits (#1369)", () => {
     const design = designV2([
         { questions: ["No tutor here."] },
         { ...TUTOR, questions: [" ", "Should Ana report it?"] },
     ]);
-    const find = position => findQuestionUnit(design, position, { serviceIds: [TUTOR_ID] });
+    const find = key => findQuestionUnitByKey(design, key, { serviceIds: [TUTOR_ID] });
 
-    assert.equal(find({ phaseNumber: 2, questionNumber: 2 }).text, "Should Ana report it?");
-    assert.equal(find({ phaseNumber: 2, questionNumber: 2 }).id, itemKey(2, 2));
-    assert.equal(find({ phaseNumber: 2, questionNumber: 1 }), null);
-    assert.equal(find({ phaseNumber: 1, questionNumber: 1 }), null);
-    assert.equal(find({ phaseNumber: null, questionNumber: 2 }), null);
-    assert.equal(find({}), null);
-    assert.equal(findQuestionUnit(null, { phaseNumber: 2, questionNumber: 2 }, { serviceIds: [TUTOR_ID] }), null);
-    assert.equal(findQuestionUnit(design, { phaseNumber: 2, questionNumber: 2 }), null);
+    assert.equal(find(itemKey(2, 2)).text, "Should Ana report it?");
+    assert.equal(find(itemKey(2, 2)).id, itemKey(2, 2));
+    assert.equal(find(itemKey(2, 2)).questionNumber, 2);
+    assert.equal(find(itemKey(2, 1)), null, "an empty question");
+    assert.equal(find(itemKey(1, 1)), null, "a phase without the tutor");
+    assert.equal(find(itemKey(9, 9)), null, "an unknown key");
+    assert.equal(find("p2-q2"), null, "a positional id is no key");
+    assert.equal(find(null), null);
+    assert.equal(findQuestionUnitByKey(null, itemKey(2, 2), { serviceIds: [TUTOR_ID] }), null);
+    assert.equal(findQuestionUnitByKey(design, itemKey(2, 2)), null, "no services");
+
+    const moved = designV2([
+        { ...TUTOR, questions: [{ q_text: "Should Ana report it?", key: itemKey(2, 2) }] },
+    ]);
+    assert.equal(findQuestionUnitByKey(moved, itemKey(2, 2), { serviceIds: [TUTOR_ID] }).phaseNumber, 1,
+        "the key follows the item");
+});
+
+// ─── contextItemKeys (#1369) ─────────────────────────────────────────────────
+
+function contextPhase(contextItemKeys, questions) {
+    return {
+        externalServices: {
+            enabledServiceIds: [TUTOR_ID],
+            ...(contextItemKeys === undefined ? {} : { contextItemKeys }),
+        },
+        questions,
+    };
+}
+
+test("selectQuestionUnits: without contextItemKeys every non-empty question of the phase is a unit", () => {
+    const questions = ["First?", " ", "Third?"];
+    for (const contextItemKeys of [undefined, [], null, "not a list"]) {
+        const design = designV2([contextPhase(contextItemKeys, questions)]);
+        assert.deepEqual(ids(selectQuestionUnits(design, { serviceIds: [TUTOR_ID] })),
+            [itemKey(1, 1), itemKey(1, 3)], JSON.stringify(contextItemKeys));
+    }
+});
+
+test("selectQuestionUnits: contextItemKeys selects the phase's units among its questions", () => {
+    const design = designV2([
+        contextPhase([itemKey(1, 3)], ["First?", "Second?", "Third?"]),
+        contextPhase([itemKey(2, 1), itemKey(2, 2)], ["Fourth?", "Fifth?"]),
+    ]);
+
+    const units = selectQuestionUnits(design, { serviceIds: [TUTOR_ID] });
+    assert.deepEqual(ids(units), [itemKey(1, 3), itemKey(2, 1), itemKey(2, 2)]);
+    assert.deepEqual(units.map(unit => [unit.phaseNumber, unit.questionNumber]), [[1, 3], [2, 1], [2, 2]],
+        "positions still count every item");
+});
+
+test("selectQuestionUnits: a selected item that is no question is no unit, and the phase does not fall back", () => {
+    const rankable = "30000000-0000-4000-8000-000000000001";
+    const design = designV2([{
+        externalServices: {
+            enabledServiceIds: [TUTOR_ID],
+            contextItemKeys:   [itemKey(1, 1), rankable, itemKey(9, 9)],
+        },
+        items: [
+            questionItem(" ", itemKey(1, 1)),
+            rankableListItem(rankable),
+            questionItem("Not selected?", itemKey(1, 3)),
+        ],
+    }]);
+
+    assert.deepEqual(selectQuestionUnits(design, { serviceIds: [TUTOR_ID] }), []);
+    assert.equal(findQuestionUnitByKey(design, itemKey(1, 3), { serviceIds: [TUTOR_ID] }), null,
+        "an item left out of contextItemKeys is not found by key");
 });
 
 // ─── selectDesignAnalysisUnits ───────────────────────────────────────────────
