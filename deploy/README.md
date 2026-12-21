@@ -565,6 +565,83 @@ an earlier image after V43 needs the database restored from the backup taken
 before the migration. Flyway applies V42 before V43, so when V42 stops on
 colliding emails, V43 does not run either.
 
+## Design Documents v2 Cutover
+
+The `ethicapp` image ships `/app/backend/scripts/upgrade-designs-to-v2.js`
+(#1327, epic #1321). It converts every stored design document
+(`designs.design`) to `ethicapp-design/v2` with `upgradeDesignV1ToV2`
+(#1324), and reports what it converts and what it cannot. It is a runbook step, run by hand inside the `ethicapp`
+container; the entrypoint never runs it. It needs no environment variable
+beyond the database connection the container already has.
+
+The script has two modes:
+
+- `--dry-run`, the default, reads every design in id order, in batches,
+  converts it in memory and writes a report. It writes nothing: its database
+  sessions are read-only (`default_transaction_read_only`), so it can run
+  against a live database or against a copy of one, at any time.
+- `--apply --cutover` converts in batches of `--batch-size` designs (100 by
+  default), each batch in one transaction. It skips designs already v2, so a
+  second run changes nothing, and it leaves unchanged every design it cannot
+  convert, which the report lists. A design saved between the read and the
+  write keeps what its author saved and is reported as
+  `changed-concurrently`; run the script again to convert it. If a batch
+  fails, the batches before it stay converted and the run stops; running it
+  again continues where it stopped.
+
+`--apply` without `--cutover` is refused before connecting to the database.
+Until the cutover release, the running application reads v1 design documents,
+so converting them earlier would break every design in use. Run
+`--apply --cutover` only during the cutover release's deployment, after the
+migration job and with that release's images. Take a backup first
+([`production-backup-runbook.md`](./production-backup-runbook.md)): the
+conversion has no reverse.
+
+The report is JSON. It goes to standard output, or to the file named by
+`--report <path>` inside the container; progress and a one-line summary go to
+standard error. Run `docker compose exec` with `-T`, so that standard output
+carries only the report. Its `counts` give the designs in total, v1, already
+v2, with another kind of document, convertible, converted, changed
+concurrently, with shape errors and incomplete, and each warning, shape error
+and completeness code with the number of occurrences and of designs. Each
+entry of `designs` gives a design's id, UUID, creator user id and outcome
+(`convertible` or `converted`, `already-v2`, `shape-errors`,
+`changed-concurrently`), its warnings, shape errors and completeness errors,
+each as a code and a JSON Pointer path. Warning paths point into the v1
+document, error paths into the v2 one. The report holds no titles, design
+text, names or emails, but its user ids and design ids identify teachers'
+work: keep it with the deployment's records, not in public places.
+
+On `main`, completeness follows an interim rule, named in the report's
+`completenessSource` (`item-types-and-design-minimum`): a design is
+incomplete when it has no phase, a phase without items, an item type that is
+not available (converted ranking designs, decision D) or an item that breaks
+its type's rules. The cutover release replaces it with the design validation
+that saving designs uses (#1325), and its `--apply` also stores each design's
+completeness.
+
+A dry run in the local Compose stack:
+
+```bash
+docker compose exec -T ethicapp \
+  node /app/backend/scripts/upgrade-designs-to-v2.js --dry-run > design-upgrade-dry-run.json
+```
+
+On a deployed installation, from the deployment workspace:
+
+```bash
+cd "$DEPLOY_PATH"
+set -a && . apps/ethicapp/generated/compose.env && set +a
+docker compose --project-name "$COMPOSE_PROJECT_NAME" \
+  --env-file apps/ethicapp/generated/compose.env \
+  exec -T ethicapp \
+  node /app/backend/scripts/upgrade-designs-to-v2.js --dry-run \
+  > "design-upgrade-dry-run-$(date +%Y-%m-%d).json"
+```
+
+At the cutover, the same command with `--apply --cutover` in place of
+`--dry-run` converts the designs.
+
 ## Health Diagnostics Targets
 
 `MNG_HEALTH_CHECK_TARGETS` is the allowlist used by the management-console
