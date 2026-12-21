@@ -33,7 +33,6 @@ export const DESIGNS_PAGE_SIZE = 20;
 
 export const ROW_ACTION_EDIT = "edit";
 export const ROW_ACTION_FIX = "fix";
-export const ROW_ACTION_DUPLICATE_TO_EDIT = "duplicate-to-edit";
 export const ROW_ACTION_RESTORE = "restore";
 export const ROW_ACTION_VIEW = "view";
 export const ROW_ACTION_DUPLICATE = "duplicate";
@@ -55,8 +54,8 @@ export function tabSearchValue(tab) {
  * What the Status column says, as a translation key, its parameters and a
  * tone for the styles. A design with errors whose count the answer does not
  * carry (the designs list returns only `complete`, #1325) says "With errors"
- * without a number, and a design locked
- * without activities of this teacher says "In use" without a number. A
+ * without a number, and a launched design (`locked`) without activities of
+ * this teacher says "In use" without a number. A
  * design that is not available (#1331) shows a "Not available yet" badge,
  * with a tooltip, `tooltipKey`, that says why.
  */
@@ -104,9 +103,8 @@ function primaryAction(id, key, icon) {
 /**
  * The row's one visible action: "Restore" in the Archived tab; else "View"
  * for a design that is not available (#1331), which cannot be edited, and
- * whose copies cannot be edited either; "Edit" for a ready design, "Fix" for
- * one with errors (both open the editor) and "Duplicate to edit" for one in
- * use, which cannot be edited.
+ * whose copies cannot be edited either; "Fix" for a design with errors and
+ * "Edit" for any other, in use or not (#1368): both open the editor.
  */
 export function primaryRowAction(statusInfo, { archived = false } = {}) {
     if (archived) {
@@ -115,10 +113,6 @@ export function primaryRowAction(statusInfo, { archived = false } = {}) {
     }
     if (statusInfo?.status === DESIGN_STATUS_UNAVAILABLE) {
         return primaryAction(ROW_ACTION_VIEW, "designs_action_view", "fa-regular fa-eye");
-    }
-    if (statusInfo?.status === DESIGN_STATUS_IN_USE) {
-        return primaryAction(ROW_ACTION_DUPLICATE_TO_EDIT, "designs_action_duplicate_to_edit",
-            "fa-regular fa-clone");
     }
     if (statusInfo?.status === DESIGN_STATUS_ERRORS) {
         return primaryAction(ROW_ACTION_FIX, "designs_action_fix",

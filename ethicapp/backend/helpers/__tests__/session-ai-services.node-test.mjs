@@ -16,6 +16,10 @@ import {
     getEnabledExternalServiceIdsBySessionId,
     getPhaseExternalServices,
 } from "../designs-helper.js";
+import {
+    PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL,
+    SESSION_ACTIVITY_DESIGN_DOCUMENT_SQL,
+} from "../activity-design.js";
 import { dispatchPhaseHook } from "../external-service-dispatch.js";
 import { servicesNotRunningAtLaunch } from "../ai-service-launch-notice.js";
 import { installFakePgPool } from "../../controllers/__tests__/fake-pg-pool.mjs";
@@ -48,14 +52,14 @@ const db = installFakePgPool((sql, params = []) => {
     if (sql === SESSION_ACTIVITY_DESIGN_SQL) {
         return switches.has(id) ? [{ design: DESIGN_ID, ai_services_enabled: switches.get(id) }] : [];
     }
-    if (/SELECT sesid, number\s+FROM stages/u.test(sql)) {
-        return phases.has(id) ? [{ sesid: phases.get(id), number: 1 }] : [];
+    // The design the activity runs (helpers/activity-design.js, #1368).
+    if (sql === PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL) {
+        return phases.has(id)
+            ? [{ session_id: phases.get(id), phase_number: 1, design: DESIGN }]
+            : [];
     }
-    if (/SELECT design\s+FROM activity/u.test(sql)) {
-        return [{ design: DESIGN_ID }];
-    }
-    if (/SELECT design\s+FROM designs/u.test(sql)) {
-        return [{ design: DESIGN }];
+    if (sql === SESSION_ACTIVITY_DESIGN_DOCUMENT_SQL) {
+        return switches.has(id) ? [{ design: DESIGN }] : [];
     }
     return [];
 });
@@ -64,7 +68,8 @@ after(() => db.restore());
 
 beforeEach(() => db.reset());
 
-const designReads = () => db.queries.filter(({ sql }) => /FROM designs/u.test(sql));
+const designReads = () => db.queries.filter(({ sql }) => sql === PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL
+    || sql === SESSION_ACTIVITY_DESIGN_DOCUMENT_SQL);
 
 function fakeRegistry() {
     const calls = [];

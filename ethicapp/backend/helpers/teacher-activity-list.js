@@ -13,8 +13,11 @@
 // - The current phase is the session's `current_stage`, joined to `stages`
 //   by its primary key. It is NULL before the first phase starts and once the
 //   activity is finished (FINISH_SESSION_SQL clears it).
-// - The phase count is the length of the design document's `phases`, the
-//   total the dashboard's bar shows (`designObj.phases.length`).
+// - The title and the phase count are those of the design the activity runs
+//   (its snapshot, #1368, helpers/activity-design.js), so an edit of the
+//   design after launch changes neither. The phase count is the length of
+//   its `phases`, the total the dashboard's bar shows
+//   (`designObj.phases.length`).
 // - The participants are counted once for all of the teacher's sessions, in a
 //   grouped subquery joined by session id, instead of a subquery per row:
 //   `sesusers` has no index that starts with the session id.
@@ -25,6 +28,9 @@
 
 import { sessionAiServicesEnabled } from "./session-ai-services.js";
 import { sessionTimeMode } from "./session-time-mode.js";
+import { activityDesignDocumentSql } from "./activity-design.js";
+
+const ACTIVITY_DESIGN = activityDesignDocumentSql("activity", "designs");
 
 // The role of students in `users.role`.
 const STUDENT_ROLE = "A";
@@ -48,7 +54,7 @@ export const TEACHER_ACTIVITIES_SQL = `
         sessions.status,
         sessions.type,
         designs.id AS "designId",
-        designs.design ->> 'title' AS "designTitle",
+        ${ACTIVITY_DESIGN} ->> 'title' AS "designTitle",
         sessions.ai_services_enabled,
         sessions.time_mode,
         sessions.finished_at AS "finishedAt",
@@ -57,8 +63,8 @@ export const TEACHER_ACTIVITIES_SQL = `
         current_phase.number AS "currentPhaseNumber",
         current_phase.type AS "currentPhaseMode",
         CASE
-            WHEN jsonb_typeof(designs.design -> 'phases') = 'array'
-                THEN jsonb_array_length(designs.design -> 'phases')
+            WHEN jsonb_typeof(${ACTIVITY_DESIGN} -> 'phases') = 'array'
+                THEN jsonb_array_length(${ACTIVITY_DESIGN} -> 'phases')
             ELSE 0
         END AS "phaseCount",
         COALESCE(participants.count, 0) AS "participantCount"

@@ -16,8 +16,8 @@
 //
 // The launch keeps today's flow: GET /designs/:id/valid, POST /sessions,
 // POST /activities (with `aiServices: false` when turned off, #970, and the
-// `timeMode` when the time card is shown, #1109), the design locked locally,
-// then the activity's dashboard.
+// `timeMode` when the time card is shown, #1109), the design marked in use
+// locally, then the activity's dashboard.
 
 import {
     isActivityDescriptionValid,
@@ -223,8 +223,10 @@ function LaunchActivityStepController($scope, $rootScope, $timeout, $window,
                     timeMode:   launchTimeModeField(vm.timeModeView, vm.timeMode),
                 });
 
-            // The server locked the design; the catalog follows. Its local
-            // lock toggles, so a design already locked is left as it is.
+            // The server marked the design as launched (`locked`); the
+            // catalog follows, so the Designs page shows it in use and keeps
+            // it from being deleted. It stays editable (#1368). The local
+            // flag toggles, so a design already marked is left as it is.
             if (design.locked !== true) {
                 await DesignCatalogService.lockDesign(vm.designId, true);
             }

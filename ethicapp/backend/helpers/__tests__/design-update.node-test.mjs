@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-    DESIGN_LOCKED_CODE,
-    UPDATE_UNLOCKED_DESIGN_SQL,
-    designLockedRefusal,
+    UPDATE_DESIGN_SQL,
+    designNotFoundRefusal,
     designUpdateRefusal,
 } from "../design-update.js";
 
@@ -15,18 +14,16 @@ test("designUpdateRefusal: the owner may update an unlocked design", () => {
         "ids compare as numbers and a null lock is unlocked");
 });
 
-test("designUpdateRefusal: a locked design answers 409 DESIGN_LOCKED (#730)", () => {
-    const refusal = designUpdateRefusal({ id: 1, creator: OWNER, locked: true }, OWNER);
-
-    assert.equal(refusal.status, 409);
-    assert.equal(refusal.body.code, DESIGN_LOCKED_CODE);
-    assert.equal(refusal.body.status, "err");
-    assert.deepEqual(refusal, designLockedRefusal());
+// Epic #1364, decision D (#1368): activities run their snapshots, so a
+// launched design is saved like any other.
+test("designUpdateRefusal: the owner may update a locked design", () => {
+    assert.equal(designUpdateRefusal({ id: 1, creator: OWNER, locked: true }, OWNER), null);
 });
 
 test("designUpdateRefusal: 404 for a missing design, including singleSQL's empty row", () => {
     for (const existing of [undefined, null, {}]) {
-        assert.equal(designUpdateRefusal(existing, OWNER).status, 404, JSON.stringify(existing));
+        assert.deepEqual(designUpdateRefusal(existing, OWNER), designNotFoundRefusal(),
+            JSON.stringify(existing));
     }
 });
 
@@ -40,9 +37,9 @@ test("designUpdateRefusal: another teacher's design gets a missing design's 404 
     assert.deepEqual(designUpdateRefusal(unlocked, undefined), missing);
 });
 
-test("the content UPDATE repeats the lock check and reports whether it ran", () => {
-    const sql = UPDATE_UNLOCKED_DESIGN_SQL.replace(/\s+/gu, " ");
+test("the content UPDATE ignores the lock and reports whether it ran", () => {
+    const sql = UPDATE_DESIGN_SQL.replace(/\s+/gu, " ");
 
-    assert.match(sql, /WHERE id = \$3 AND locked IS NOT TRUE RETURNING id/u);
-    assert.doesNotMatch(sql, /SET[^;]*\blocked\s*=/u, "the update never changes the lock");
+    assert.match(sql, /WHERE id = \$3 RETURNING id/u);
+    assert.doesNotMatch(sql, /\blocked\b/u, "the update neither reads nor changes the lock");
 });

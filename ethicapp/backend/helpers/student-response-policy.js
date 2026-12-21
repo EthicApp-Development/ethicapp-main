@@ -56,6 +56,7 @@ import * as rpg2 from "../db/rest-pg-2.js";
 import { getStatusCode } from "../../common/modules/session-status.js";
 import { isSessionParticipant } from "./activity-owner-helper.js";
 import { summarizeSecurityRefusal } from "./log-safety.js";
+import { activityDesignDocumentSql } from "./activity-design.js";
 
 export const STUDENT_RESPONSE_REFUSED_EVENT = "student_response_refused";
 
@@ -76,17 +77,19 @@ export const RESPONSE_REFUSAL_CODES = Object.freeze({
 const FINISHED_STATUS = getStatusCode("finished");
 
 // $1 session id. The session's state and the type of the design its activity
-// runs; one row when the session exists. For the grace window: what started
-// the current phase, the seconds since it started by the database's clock,
-// and the session's phase before it. All three are null without a current
-// phase; the last two also for a phase started before V45 (no started_at)
-// and for the first phase (no previous one).
+// runs (its snapshot, #1368: the v1 `type`, which a v2 document does not
+// have, until #1372 rewrites the policy); one row when the session exists.
+// For the grace window: what started the current phase, the seconds since it
+// started by the database's clock, and the session's phase before it. All
+// three are null without a current phase; the last two also for a phase
+// started before V45 (no started_at) and for the first phase (no previous
+// one).
 export const STUDENT_RESPONSE_SESSION_SQL = `
     SELECT s.status,
            COALESCE(s.archived, false) AS archived,
            s.current_stage,
            (
-               SELECT d.design->>'type'
+               SELECT ${activityDesignDocumentSql("a", "d")}->>'type'
                FROM activity AS a
                INNER JOIN designs AS d
                    ON d.id = a.design

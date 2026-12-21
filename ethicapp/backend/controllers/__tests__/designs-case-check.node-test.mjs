@@ -16,7 +16,7 @@ import {
     DESIGN_CASE_REFUSED_EVENT,
     associableCaseSql,
 } from "../../helpers/design-case-association.js";
-import { UPDATE_UNLOCKED_DESIGN_SQL } from "../../helpers/design-update.js";
+import { UPDATE_DESIGN_SQL } from "../../helpers/design-update.js";
 import { completeDesignV2 } from "./design-v2-documents.mjs";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 
@@ -77,11 +77,10 @@ function rowsFor(sql, params = []) {
         const row = cases.get(Number(params[0]));
         return row ? [{ id: Number(params[0]), ...row }] : [];
     }
-    if (/SELECT id, creator, locked, design, visibility/u.test(sql)) {
+    if (/SELECT id, creator, design, visibility/u.test(sql)) {
         const row = designs.get(Number(params[0]));
         return row ? [{
             id:               Number(params[0]),
-            locked:           false,
             design:           JSON.stringify({ phases: [] }),
             license_code:     "CC-BY-4.0",
             attribution_text: null,
@@ -92,7 +91,7 @@ function rowsFor(sql, params = []) {
     if (/^\s*INSERT INTO designs\s*\(/u.test(sql)) {
         return [{ id: NEW_DESIGN_ID }];
     }
-    if (sql === UPDATE_UNLOCKED_DESIGN_SQL) {
+    if (sql === UPDATE_DESIGN_SQL) {
         return [{ id: params[2] }];
     }
     return [];
@@ -156,7 +155,7 @@ function insertedCaseId() {
 }
 
 function updatedCaseId() {
-    const update = db.queries.find(query => query.sql === UPDATE_UNLOCKED_DESIGN_SQL);
+    const update = db.queries.find(query => query.sql === UPDATE_DESIGN_SQL);
     return update.params[1];
 }
 

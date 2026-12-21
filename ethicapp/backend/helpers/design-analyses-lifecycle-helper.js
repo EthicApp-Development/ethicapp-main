@@ -41,7 +41,6 @@ const REQUEST_TRIGGERS = Object.freeze([
 // Why a created or saved design requested no analysis at all.
 export const DESIGN_ANALYSES_SKIPPED = Object.freeze({
     NOT_FOUND:   "not-found",
-    LOCKED:      "locked",
     // The stored completeness (designs.complete, #1325) is not true.
     INCOMPLETE:  "incomplete",
     NO_CASE:     "no-case",
@@ -167,7 +166,7 @@ export async function readDesignForAnalyses(designId, query = rpg2.execSQL) {
     const rows = await query({
         dbcon: config.dbconnString,
         sql:   `
-            SELECT d.id, d.creator, d.locked, d.complete, d.case_id, d.design,
+            SELECT d.id, d.creator, d.complete, d.case_id, d.design,
                    ${designFingerprintSql("d")} AS design_fingerprint,
                    c.language_code AS case_language_code
             FROM designs AS d
@@ -261,9 +260,11 @@ async function requestServiceAnalysis(
  * requested after its ready analyses were copied. A saved design
  * (`trigger: "updated"`) dispatches `design-updated`.
  *
- * Nothing is requested for a locked design, a design whose stored
- * completeness (`designs.complete`, #1325) is not true, or a design without a
- * case. Otherwise each design-scoped
+ * Nothing is requested for a design whose stored completeness
+ * (`designs.complete`, #1325) is not true, or a design without a case. A
+ * launched design is requested like any other (#1368, epic #1364, decision
+ * D): its activities keep the copies made at launch (#1369). Otherwise each
+ * design-scoped
  * adapter that is usable under the current policy version and exports
  * designAnalysisInput() is asked whether it applies and for its input hash.
  * A generation is reserved and the trigger's hook dispatched, unless the stored
@@ -304,10 +305,6 @@ export async function requestDesignAnalyses(
     if (!designRow) {
         return skipped(DESIGN_ANALYSES_SKIPPED.NOT_FOUND);
     }
-    if (designRow.locked === true) {
-        return skipped(DESIGN_ANALYSES_SKIPPED.LOCKED);
-    }
-
     if (designRow.complete !== true) {
         return skipped(DESIGN_ANALYSES_SKIPPED.INCOMPLETE);
     }

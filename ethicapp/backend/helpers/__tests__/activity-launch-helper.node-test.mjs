@@ -4,12 +4,23 @@ import test from "node:test";
 import {
     DesignIncompleteAtLaunchError,
     designIncompleteAtLaunchRefusal,
+    designSnapshotOf,
     launchActivity,
 } from "../activity-launch-helper.js";
 
 const normalize = sql => sql.replace(/\s+/g, " ").trim();
 
 const DESIGN_SELECT = "SELECT design, complete FROM designs WHERE id = $1 FOR UPDATE;";
+const ACTIVITY_INSERT = "INSERT INTO activity (design, session, design_snapshot, design_schema_version) "
+    + "VALUES ($1, $2, $3::jsonb, $4) RETURNING id;";
+const ACTIVITY_ID = 88;
+
+// A complete ethicapp-design/v2 document, as a save stores it.
+const V2_DOCUMENT = Object.freeze({
+    schemaVersion: "ethicapp-design/v2",
+    title:         "Privacy",
+    phases:        [{ key: "f611309f-8bd8-4872-be0b-64eb4e6d96b4", items: [] }],
+});
 
 // A fake `pg` client that records statements, optionally failing on one of
 // them. `design` and `complete` are the document and the stored completeness
@@ -28,6 +39,9 @@ function makeClient({ failOn = null, design = null, complete = true, missing = f
             }
             if (statement === DESIGN_SELECT) {
                 return { rows: missing ? [] : [{ design, complete }] };
+            }
+            if (statement === ACTIVITY_INSERT) {
+                return { rows: [{ id: ACTIVITY_ID }] };
             }
             return { rows: [] };
         },
@@ -59,7 +73,7 @@ test("launchActivity: pins the session inside the launch transaction", async () 
         pinSessionPolicy: pin,
     });
 
-    assert.deepEqual(result, { policyVersionId: 5 });
+    assert.deepEqual(result, { policyVersionId: 5, activityId: ACTIVITY_ID });
     assert.equal(calls.length, 1);
     assert.equal(calls[0].client, client);
     assert.equal(calls[0].sessionId, 12);
@@ -70,7 +84,7 @@ test("launchActivity: pins the session inside the launch transaction", async () 
     assert.match(log[3], /^UPDATE sessions SET ai_services_enabled = \$1 WHERE id = \$2 AND NOT EXISTS \(/);
     assert.equal(log[4], DESIGN_SELECT);
     assert.match(log[5], /^UPDATE sessions SET time_mode = \$1 WHERE id = \$2 AND NOT EXISTS \(/);
-    assert.match(log[6], /^INSERT INTO activity \(design, session\)/);
+    assert.equal(log[6], ACTIVITY_INSERT);
     assert.match(log[7], /^UPDATE designs SET locked = TRUE WHERE id = \$1;$/);
     assert.equal(log[8], "COMMIT");
     assert.equal(log.length, 9);
@@ -190,10 +204,49 @@ test("launchActivity: a complete design launches as before", async () => {
 
     assert.deepEqual(
         await launchActivity(LAUNCH, { connect: async () => client, pinSessionPolicy: pin }),
-        { policyVersionId: 5 }
+        { policyVersionId: 5, activityId: ACTIVITY_ID }
     );
-    assert.ok(log.includes("INSERT INTO activity (design, session) VALUES ($1, $2) RETURNING id;"));
+    assert.ok(log.includes(ACTIVITY_INSERT));
     assert.equal(log.at(-1), "COMMIT");
+});
+
+// Roadmap #1294, decision 1 (#1368): the activity insert stores the document
+// of the row the launch holds FOR UPDATE, with its schema version.
+test("launchActivity: stores the design's snapshot from the row it locked", async () => {
+    const { client, log, params } = makeClient({ design: V2_DOCUMENT, complete: true });
+    const { pin } = makePin(log);
+
+    await launchActivity(LAUNCH, { connect: async () => client, pinSessionPolicy: pin });
+
+    const insert = log.indexOf(ACTIVITY_INSERT);
+    assert.ok(insert > log.indexOf(DESIGN_SELECT), "after the design's row is locked");
+    const [designId, sessionId, snapshot, schemaVersion] = params[insert - 1];
+    assert.deepEqual([designId, sessionId], [34, 12]);
+    assert.deepEqual(JSON.parse(snapshot), V2_DOCUMENT);
+    assert.equal(schemaVersion, "ethicapp-design/v2");
+    assert.equal(log.at(-1), "COMMIT");
+});
+
+test("launchActivity: a document without a design schema version is launched without a snapshot", async () => {
+    const { client, log, params } = makeClient({ design: { phases: [] }, complete: true });
+    const { pin } = makePin(log);
+
+    await launchActivity(LAUNCH, { connect: async () => client, pinSessionPolicy: pin });
+
+    assert.deepEqual(params[log.indexOf(ACTIVITY_INSERT) - 1], [34, 12, null, null]);
+});
+
+test("designSnapshotOf: the document and its version, or nothing without a design version", () => {
+    assert.deepEqual(designSnapshotOf(V2_DOCUMENT),
+        { snapshot: V2_DOCUMENT, schemaVersion: "ethicapp-design/v2" });
+    assert.deepEqual(designSnapshotOf({ schemaVersion: "ethicapp-design/v3", phases: [] }),
+        { snapshot: { schemaVersion: "ethicapp-design/v3", phases: [] }, schemaVersion: "ethicapp-design/v3" });
+    for (const document of [null, undefined, {}, { phases: [] }, [], "ethicapp-design/v2",
+        { schemaVersion: "ethicapp-design/v0" }, { schemaVersion: "ethicapp-takeout/v2" },
+        { schemaVersion: 2 }]) {
+        assert.deepEqual(designSnapshotOf(document), { snapshot: null, schemaVersion: null },
+            JSON.stringify(document));
+    }
 });
 
 test("launchActivity: a design id with no row is left to the activity insert", async () => {

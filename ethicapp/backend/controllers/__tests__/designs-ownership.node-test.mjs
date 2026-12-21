@@ -68,7 +68,7 @@ function rowsFor(sql, params = []) {
     }
     if (/^\s*UPDATE designs\s+SET design = \$1/u.test(sql)) {
         const design = designs.get(Number(params[2]));
-        return design && !design.locked ? [{ id: design.id }] : [];
+        return design ? [{ id: design.id }] : [];
     }
     if (/^\s*DELETE FROM designs\b/u.test(sql)) {
         return designRows(params[0]).map(design => ({ id: design.id }));
@@ -171,11 +171,14 @@ describe("the owner's design routes", () => {
         assert.ok(writes().some(sql => /^UPDATE designs\s+SET design = \$1/u.test(sql)));
     });
 
-    it("PATCH /designs/:id keeps the 409 for the owner's locked design", async () => {
+    // A launched design is edited like any other: its activities run their
+    // snapshots (#1368, epic #1364, decision D).
+    it("PATCH /designs/:id updates the owner's locked design", async () => {
         const { status, body } = await send("PATCH /designs/:id", OWN_LOCKED_DESIGN_ID);
 
-        assert.equal(status, 409);
-        assert.equal(body.code, "DESIGN_LOCKED");
+        assert.equal(status, 200);
+        assert.equal(body.status, "ok");
+        assert.ok(writes().some(sql => /^UPDATE designs\s+SET design = \$1/u.test(sql)));
     });
 
     it("PATCH /designs/:id/toggle_public publishes the owner's design", async () => {

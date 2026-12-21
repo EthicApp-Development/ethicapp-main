@@ -1,6 +1,7 @@
 import * as config from "../../config/database.config.js";
 import * as rpg2 from "../../db/rest-pg-2.js";
 import { loadSessionActivityLocale } from "../../helpers/activity-locale.js";
+import { activityDesignDocumentSql } from "../../helpers/activity-design.js";
 import {
     decideTutorMode,
     DEFAULT_REQUESTED_TUTOR_MODE,
@@ -342,13 +343,17 @@ async function loadCaseText(caseId) {
 /**
  * What a tutor session is built from: the EthicApp session's name and
  * description, the activity's design (id, document, case and language), the
- * activity and its design snapshot (#1369), and the case text.
+ * activity and its design snapshot (#1369), and the case text. The document
+ * is the one the activity runs (its snapshot, #1368, or the live design for an
+ * activity without one); the id, case and language are columns of the design's
+ * row.
  */
 async function loadSessionContext(context) {
     const row = await rpg2.singleSQL({
         dbcon: config.dbconnString,
         sql:   `
-            SELECT s.name, s.descr, ds.id AS design_id, ds.design, ds.case_id,
+            SELECT s.name, s.descr, ds.id AS design_id,
+                   ${activityDesignDocumentSql("a", "ds")} AS design, ds.case_id,
                    ds.language_code, a.id AS activity_id, a.design_snapshot
             FROM sessions AS s
             LEFT JOIN activity AS a

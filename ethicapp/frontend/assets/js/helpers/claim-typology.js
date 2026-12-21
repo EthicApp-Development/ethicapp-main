@@ -40,7 +40,6 @@ const UNKNOWN_STANCE = Object.freeze({
 const GENERATE_NOTICES = Object.freeze({
     "busy":           { type: "warning", key: "case_analysis_generate_busy" },
     "disabled":       { type: "warning", key: "claim_typology_generate_disabled" },
-    "locked":         { type: "warning", key: "claim_typology_locked_note" },
     "not-applicable": { type: "warning", key: "claim_typology_generate_not_applicable" },
     "changed":        { type: "warning", key: "claim_typology_generate_changed" },
     "error":          { type: "danger", key: "case_analysis_generate_failed" },
@@ -165,13 +164,12 @@ export function claimTypologyGenerateNotice(outcome) {
 }
 
 /**
- * Whether the teacher can ask for a new generation: the design is theirs and
- * not locked, the typology covers questions, its service is usable, and no
- * fresh generation is in flight.
+ * Whether the teacher can ask for a new generation: the design is theirs,
+ * launched or not (#1368, epic #1364, decision D), the typology covers
+ * questions, its service is usable, and no fresh generation is in flight.
  */
 export function canGenerateClaimTypology({ design, analysis, units, producerUsable }) {
     return design?.userOwned === true
-        && design.locked !== true
         && Boolean(design.caseId)
         && Array.isArray(units) && units.length > 0
         && producerUsable === true

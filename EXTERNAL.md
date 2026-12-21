@@ -1786,7 +1786,8 @@ editor shows its fields below the service, in the UI language
   the server's field errors (#731) show next to their fields;
 - when the service does not respond, a notice lists the stored values, which
   are kept unchanged;
-- locked designs show the settings read-only;
+- a launched design's settings can be edited like any other's: each activity
+  runs the snapshot of the design it was launched with (#1368);
 - services that use a language model carry a notice.
 
 The design and activity views show the same settings read-only (#757):

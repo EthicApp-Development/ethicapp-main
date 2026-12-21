@@ -119,11 +119,15 @@ describe("deriveDesignStatus (#974)", () => {
         assert.equal(status.errorCount, 0);
     });
 
-    it("puts in use before errors", () => {
+    // An edit can leave a launched design incomplete (#1368); the launch
+    // wizard leaves it out, so "With errors" lists it.
+    it("puts errors before in use, and keeps whether it is in use", () => {
         const counts = activityCountsByDesign([{ designId: 1 }]);
         const status = deriveDesignStatus(designWithThreeErrors(1), counts);
-        assert.equal(status.status, "in-use");
-        assert.equal(status.errorCount, 0);
+        assert.equal(status.status, "errors");
+        assert.equal(status.errorCount, 3);
+        assert.equal(status.inUse, true);
+        assert.equal(status.activityCount, 1);
     });
 
     it("says a locked design is in use even without activities of this teacher", () => {

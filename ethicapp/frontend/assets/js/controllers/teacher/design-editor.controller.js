@@ -61,7 +61,6 @@ export function DesignEditorController($scope, $translate, $timeout,
     vm.design = null;
     // The design's column fields, saved beside the document.
     vm.columns = { caseId: null, tags: [], languageCode: undefined };
-    vm.locked = false;
     // Whether this editor can edit the document (helpers/design-editor-document.js).
     vm.support = { editable: false, reasonKey: null };
     vm.loaded = false;
@@ -242,7 +241,6 @@ export function DesignEditorController($scope, $translate, $timeout,
             LanguageCatalogService.getDefaultLanguageCode(vm.languages, "en_US");
         vm.design = designDocument;
         vm.columns = editorColumnsFromEntry(entry, listed, fallbackLanguage);
-        vm.locked = entry.locked === true;
         vm.support = designEditorSupport(designDocument);
         vm.setCompleteness(detail ?? { complete: listed?.complete });
         vm.loaded = true;

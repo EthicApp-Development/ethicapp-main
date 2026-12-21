@@ -482,15 +482,15 @@ async function createSavedDesign(questionText, document = tutorDesign(questionTe
     return { userId, designId, serviceId, caseId: ethicalCase.id };
 }
 
-// The content update of PATCH /designs/:id.
+// The content update of PATCH /designs/:id, which a launched design goes
+// through too (#1368).
 async function saveDesign(designId, questionText, document = tutorDesign(questionText)) {
     await dbQuery(`
         UPDATE designs
         SET design = $2::jsonb,
             complete = true,
             completeness_errors = '[]'::jsonb
-        WHERE id = $1
-          AND locked IS NOT TRUE;
+        WHERE id = $1;
     `, [designId, JSON.stringify(document)]);
 }
 
@@ -644,7 +644,7 @@ test("design analyses on save: a reservation waits for a save in progress, then 
     assert.equal((await getDesignAnalysis(ids, query)).input_hash, "hash-old");
 });
 
-test("design analyses: an explicit generation from an outdated or locked design reserves nothing", { skip: SKIP_REASON }, async () => {
+test("design analyses: an explicit generation from an outdated design reserves nothing", { skip: SKIP_REASON }, async () => {
     const ids = await createSavedDesign("OLD question");
     const outdated = await currentSnapshot(ids.designId);
     await saveDesign(ids.designId, "NEW question");
@@ -653,14 +653,58 @@ test("design analyses: an explicit generation from an outdated or locked design 
         await reserveGenerationResult({ ...ids, inputHash: "hash-1", designSnapshot: outdated }, query),
         { designChanged: true, reservation: null }
     );
-
-    const current = await currentSnapshot(ids.designId);
-    await dbQuery("UPDATE designs SET locked = true WHERE id = $1;", [ids.designId]);
-    assert.deepEqual(
-        await reserveGenerationResult({ ...ids, inputHash: "hash-1", designSnapshot: current }, query),
-        { designChanged: true, reservation: null }
-    );
     assert.equal(await getDesignAnalysis(ids, query), null);
+});
+
+// Launches a design as POST /activities leaves it: an activity of a session
+// of its creator, and the design locked.
+async function launchDesign(ids) {
+    const [session] = await dbQuery(`
+        INSERT INTO sessions (name, descr, creator, time, status, type)
+        VALUES ('Launched session', '', $1, now(), 1, 'T')
+        RETURNING id;
+    `, [ids.userId]);
+    await dbQuery("INSERT INTO activity (design, session) VALUES ($1, $2);", [ids.designId, session.id]);
+    await dbQuery("UPDATE designs SET locked = true WHERE id = $1;", [ids.designId]);
+}
+
+// Epic #1364, decision D (#1368): a launched design's analyses behave like
+// any other design's; its activities keep their own copies (#1369).
+test("design analyses of a launched design: a save requests them, and generation and review succeed", { skip: SKIP_REASON }, async () => {
+    const ids = await createSavedDesign("OLD question");
+    await launchDesign(ids);
+
+    // A save of the launched design requests its analysis.
+    await saveDesign(ids.designId, "NEW question");
+    const saved = await runSaveRequest(ids).result;
+    assert.equal(saved.skipped, null);
+    assert.equal(saved.services[0].outcome, "requested");
+    let row = await getDesignAnalysis(ids, query);
+    assert.equal(row.status, "ready");
+    assert.equal(await storedQuestion(ids), "NEW question");
+
+    // An explicit generation is reserved, and completes.
+    const { designChanged, reservation } = await reserveGenerationResult({
+        ...ids, inputHash: "hash-generate", userId: ids.userId,
+        designSnapshot: await currentSnapshot(ids.designId),
+    }, query);
+    assert.equal(designChanged, false);
+    assert.ok(reservation, "the generation is reserved");
+    assert.ok(await markDesignAnalysisProcessing({ ...ids, jobId: reservation.job_id }, query));
+    assert.ok(await completeDesignAnalysis({
+        serviceId:      ids.serviceId,
+        jobId:          reservation.job_id,
+        documentSchema: MOCK_DESIGN_ANALYSIS_SCHEMA,
+        document:       { generated: true },
+    }, query));
+
+    // A teacher's edit is stored.
+    assert.ok(await saveReviewedDesignAnalysis({
+        ...ids, documentSchema: MOCK_DESIGN_ANALYSIS_SCHEMA, document: { reviewed: true }, userId: ids.userId,
+    }, query));
+    row = await getDesignAnalysis(ids, query);
+    assert.deepEqual(row.document, { reviewed: true });
+    assert.ok(row.reviewed_at);
 });
 
 // ─── v2 designs: analyses identified by item key (#1330) ─────────────────────

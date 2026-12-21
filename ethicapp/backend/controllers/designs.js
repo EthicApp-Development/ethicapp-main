@@ -35,9 +35,9 @@ import {
 import { scheduleDesignAnalyses } from "../helpers/design-analyses-lifecycle-helper.js";
 import { DESIGN_HOOK_TRIGGERS } from "../helpers/design-analysis-hooks.js";
 import {
-    designLockedRefusal,
+    designNotFoundRefusal,
     designUpdateRefusal,
-    UPDATE_UNLOCKED_DESIGN_SQL,
+    UPDATE_DESIGN_SQL,
 } from "../helpers/design-update.js";
 import { ensureCasePdfRenderJob } from "../helpers/pdf-render-jobs-helper.js";
 import externalServicesRegistry from "../services/external-services.service.js";
@@ -623,7 +623,7 @@ router.patch("/designs/:id", async (req, res) => {
         const existingDesign = await rpg2.singleSQL({
             dbcon: config.dbconnString,
             sql: `
-                SELECT id, creator, locked, design, visibility, license_code,
+                SELECT id, creator, design, visibility, license_code,
                        attribution_text, language_code, case_id
                 FROM designs
                 WHERE id = $1
@@ -631,6 +631,8 @@ router.patch("/designs/:id", async (req, res) => {
             sqlParams: [rpg2.param("plain", designId)],
         });
 
+        // A launched design is saved like any other (#1368, epic #1364,
+        // decision D): its activities run their snapshots.
         const refusal = designUpdateRefusal(existingDesign, sessionUid);
         if (refusal) {
             return res.status(refusal.status).json(refusal.body);
@@ -690,10 +692,10 @@ router.patch("/designs/:id", async (req, res) => {
             }
         }
 
-        // Update the design unless it was locked in the meantime
+        // Update the design. No row means it was deleted in the meantime.
         const updated = await rpg2.singleSQL({
             dbcon: config.dbconnString,
-            sql: UPDATE_UNLOCKED_DESIGN_SQL,
+            sql: UPDATE_DESIGN_SQL,
             sqlParams: [
                 rpg2.param("plain", JSON.stringify(design)),
                 rpg2.param("plain", caseId),
@@ -708,8 +710,8 @@ router.patch("/designs/:id", async (req, res) => {
             ],
         });
         if (!updated?.id) {
-            const locked = designLockedRefusal();
-            return res.status(locked.status).json(locked.body);
+            const missing = designNotFoundRefusal();
+            return res.status(missing.status).json(missing.body);
         }
         await replaceDesignTags(designId, parsedTagIds, sessionUid);
 

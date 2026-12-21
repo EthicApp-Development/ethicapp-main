@@ -4,6 +4,7 @@ import express from "express";
 import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
 import { requirePhaseOwner } from "../helpers/activity-owner-helper.js";
+import { getActivityDesignByPhaseId } from "../helpers/activity-design.js";
 
 const router = express.Router();
 
@@ -22,25 +23,16 @@ router.get("/phases/:id/stats", async (req, res) => {
 
         const { phaseId } = owner;
 
-        // Retrieve the design associated with the phase
-        const designResult = await rpg2.execSQL({
-            dbcon: config.dbconnString,
-            sql: `
-                SELECT d.design
-                FROM designs d
-                INNER JOIN activity a ON d.id = a.design
-                INNER JOIN stages s ON a.session = s.sesid
-                WHERE s.id = $1
-            `,
-            sqlParams: [rpg2.param('plain', phaseId)],
-        });
+        // Retrieve the design the phase's activity runs (its snapshot,
+        // #1368). The statistics still dispatch on the v1 `type`, which a v2
+        // document does not have, until #1374 rewrites them.
+        const located = await getActivityDesignByPhaseId(phaseId);
 
-        if (designResult.length === 0) {
+        if (!located?.design) {
             return res.status(404).json({ error: "Design not found for the specified phase." });
         }
 
-        const design = designResult[0].design;
-        const designType = design.type;
+        const designType = located.design.type;
 
         // Validate if the design type has a corresponding statistics function
         const computeStats = designStatistics[designType];

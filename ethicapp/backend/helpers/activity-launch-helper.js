@@ -38,13 +38,38 @@ export function designIncompleteAtLaunchRefusal() {
     };
 }
 
+// The schema versions a design snapshot can carry, as V56's
+// activity_design_snapshot_check accepts them.
+const DESIGN_SCHEMA_VERSION_PATTERN = /^ethicapp-design\/v[1-9][0-9]*$/u;
+
+/**
+ * The snapshot an activity launched from `document` stores (#1368): the
+ * design's document as the launch read it, and its `schemaVersion`. A
+ * document without a design schema version gets no snapshot (both null), and
+ * its activity reads the live design through the fallback of
+ * helpers/activity-design.js. A save stores only v2 documents and the v2
+ * cutover leaves no complete v1 design, so only integration fixtures launch
+ * such a document; #1380 removes the case with the fallback.
+ * @param {unknown} document The stored `designs.design`.
+ * @returns {{ snapshot: Object|null, schemaVersion: string|null }}
+ */
+export function designSnapshotOf(document) {
+    const schemaVersion = document && typeof document === "object" && !Array.isArray(document)
+        ? document.schemaVersion
+        : undefined;
+    if (typeof schemaVersion !== "string" || !DESIGN_SCHEMA_VERSION_PATTERN.test(schemaVersion)) {
+        return { snapshot: null, schemaVersion: null };
+    }
+    return { snapshot: document, schemaVersion };
+}
+
 /**
  * Launches an activity in one transaction: pins the session to the current AI
  * service policy version, assigns the session code (only if it has none yet),
  * stores the AI services switch (#970) and the time mode (#1109), creates the
- * `activity` row, copies the design analyses ready for it (#1369,
- * helpers/activity-design-analyses.js) and locks the design. Any failure rolls
- * back all of it.
+ * `activity` row with the design's snapshot (#1368), copies the design
+ * analyses ready for it (#1369, helpers/activity-design-analyses.js) and locks
+ * the design. Any failure rolls back all of it.
  *
  * The pin runs first because it only moves while the session has no activity.
  * The switch and the time mode follow the same rule: a relaunch keeps the
@@ -54,10 +79,15 @@ export function designIncompleteAtLaunchRefusal() {
  * stored completeness (`designs.complete`, #1325) is true; otherwise it rolls
  * back and throws DesignIncompleteAtLaunchError (#1355, epic #1321, decision
  * B). The row lock orders the launch with a save of the same design: a save
- * that commits first is seen here, and one that waits finds the design locked
- * (UPDATE_UNLOCKED_DESIGN_SQL in helpers/design-update.js). A design id with
- * no row is not refused here: the activity insert fails on its foreign key,
- * as before.
+ * that commits first is seen here, in the completeness and in the snapshot,
+ * and one that waits changes the design after the launch commits, never the
+ * activity's snapshot (epic #1364, decision D). A design id with no row is not
+ * refused here: the activity insert fails on its foreign key, as before.
+ *
+ * The snapshot is the document of that same row (designSnapshotOf), written
+ * by the activity insert. The launch still sets `designs.locked`, which no
+ * save reads any more; the design analyses still do until #1369, and #1380
+ * drops the column.
  *
  * @param {{ sessionId: number|string, designId: number|string, sessionCode: string,
  *          aiServicesEnabled?: boolean, timeMode?: string }} launch
@@ -73,8 +103,8 @@ export function designIncompleteAtLaunchRefusal() {
  * @param {Function} [dependencies.copyDesignAnalyses] - Copies the design
  *        analyses ready for the activity's design (#1369,
  *        copyDesignAnalysesAtLaunch()).
- * @returns {Promise<{ policyVersionId: number|null }>} The version the session is
- *          pinned to.
+ * @returns {Promise<{ policyVersionId: number|null, activityId: number|null }>} The
+ *          version the session is pinned to, and the new activity's id.
  * @throws {DesignIncompleteAtLaunchError} when the design is not complete.
  */
 export async function launchActivity(
@@ -131,15 +161,22 @@ export async function launchActivity(
               );
         `, [launchTimeMode(timeMode, designRows[0]?.design), sessionId]);
 
-        const { rows: activityRows = [] } = await client.query(`
-            INSERT INTO activity (design, session)
-            VALUES ($1, $2)
+        const { snapshot, schemaVersion } = designSnapshotOf(designRows[0]?.design);
+        const { rows: [activity] = [] } = await client.query(`
+            INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+            VALUES ($1, $2, $3::jsonb, $4)
             RETURNING id;
-        `, [designId, sessionId]);
-        await copyDesignAnalyses(client, {
-            activityId: activityRows[0]?.id,
+        `, [
             designId,
-            snapshot:   designRows[0]?.design,
+            sessionId,
+            snapshot === null ? null : JSON.stringify(snapshot),
+            schemaVersion,
+        ]);
+        const activityId = activity ? Number(activity.id) : null;
+        await copyDesignAnalyses(client, {
+            activityId,
+            designId,
+            snapshot,
         });
 
         await client.query(`
@@ -149,7 +186,7 @@ export async function launchActivity(
         `, [designId]);
 
         await client.query("COMMIT");
-        return { policyVersionId };
+        return { policyVersionId, activityId };
     } catch (error) {
         await client.query("ROLLBACK").catch((rollbackError) => {
             console.error("Error rolling back activity launch:", rollbackError);

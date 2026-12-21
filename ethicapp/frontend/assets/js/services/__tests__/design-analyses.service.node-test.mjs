@@ -70,7 +70,6 @@ describe("DesignAnalysesService.generateAnalysis", () => {
 
     it("tells the refusals apart", async () => {
         const cases = [
-            [httpError(409, "DESIGN_LOCKED"), "locked"],
             [httpError(409, "DESIGN_ANALYSIS_PROCESSING"), "busy"],
             [httpError(409, "DESIGN_ANALYSIS_NOT_APPLICABLE"), "not-applicable"],
             [httpError(409, "DESIGN_CHANGED"), "changed"],

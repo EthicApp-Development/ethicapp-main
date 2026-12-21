@@ -31,7 +31,9 @@ describe("SQL readers of a design's title (#1326)", () => {
             const text = source(path);
 
             assert.doesNotMatch(text, METAINFO_SQL_PATH);
-            assert.match(text, /design ->> 'title'/u);
+            // The design's own title, or that of the design an activity runs
+            // (its snapshot, #1368, through activityDesignDocumentSql).
+            assert.match(text, /(?:design|\$\{ACTIVITY_DESIGN\}) ->> 'title'/u);
         });
     }
 });

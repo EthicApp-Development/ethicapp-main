@@ -210,14 +210,15 @@ describe("designs page, row actions", () => {
         assert.deepEqual(calls.navigated, ["/designs/1/edit", "/designs/2/edit"]);
     });
 
-    it("duplicates a design in use and opens the copy in the editor", async () => {
+    // A launched design is edited like any other (#1368, epic #1364, decision D).
+    it("edits a design in use in the editor, without duplicating it", async () => {
         const { vm, calls } = createPage();
         await vm.ready;
         const row = rowOf(vm, 3);
-        assert.equal(row.primary.id, "duplicate-to-edit");
+        assert.equal(row.primary.id, "edit");
         await vm.runAction(row, row.primary);
-        assert.deepEqual(calls.duplicated, [3]);
-        assert.deepEqual(calls.navigated, ["/designs/99/edit"]);
+        assert.deepEqual(calls.duplicated, []);
+        assert.deepEqual(calls.navigated, ["/designs/3/edit"]);
     });
 
     it("stays on the page and says so when the duplicate fails", async () => {
@@ -228,7 +229,8 @@ describe("designs page, row actions", () => {
                 catalog: { duplicateDesign: async () => { throw new Error("nope"); } },
             });
             await vm.ready;
-            await vm.runAction(rowOf(vm, 3), rowOf(vm, 3).primary);
+            const duplicate = rowOf(vm, 3).menu.find(entry => entry.id === "duplicate");
+            await vm.runAction(rowOf(vm, 3), duplicate);
             await settle();
             assert.deepEqual(calls.navigated, []);
             assert.equal(vm.notice.messageKey, "designs_duplicate_failed");

@@ -10,6 +10,10 @@ import { requireSessionOwnerOrParticipant } from "../../helpers/activity-owner-h
 import { sessionAiServicesEnabled } from "../../helpers/session-ai-services.js";
 import { sessionTimeMode } from "../../helpers/session-time-mode.js";
 import { designTitleOf } from "../../helpers/teacher-activity-list.js";
+import { activityDesignDocumentSql } from "../../helpers/activity-design.js";
+
+// The design the activity runs (its snapshot, #1368).
+const ACTIVITY_DESIGN = activityDesignDocumentSql("activity", "designs");
 
 const router = express.Router();
 
@@ -51,8 +55,8 @@ router.get("/activities/:session_id/descriptor", async (req, res) => {
                 sessions.ai_services_enabled,
                 sessions.time_mode,
                 designs.id AS designId,
-                designs.design ->> 'title' AS "designTitle",
-                designs.design
+                ${ACTIVITY_DESIGN} ->> 'title' AS "designTitle",
+                ${ACTIVITY_DESIGN} AS design
             FROM activity
             INNER JOIN sessions
                 ON activity.session = sessions.id
@@ -113,7 +117,7 @@ router.get("/activities/:session_id/descriptor", async (req, res) => {
 export async function getDesignTypeBySessionId(sessionId) {
     const result = await rpg2.execSQL({
         sql: `
-            SELECT d.design->>'type' AS design_type
+            SELECT ${activityDesignDocumentSql("a", "d")}->>'type' AS design_type
             FROM activity AS a
             INNER JOIN designs AS d
                 ON a.design = d.id
