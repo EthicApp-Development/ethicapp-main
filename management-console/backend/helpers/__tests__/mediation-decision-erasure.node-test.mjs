@@ -113,7 +113,7 @@ function createFakeClient({
       if (text.startsWith('SELECT tmid AS group_id, content FROM differential_chat')) {
         return { rows: messages };
       }
-      if (text.startsWith('SELECT id, group_id, result_id')) {
+      if (text.startsWith('WITH matched AS')) {
         return { rows: decisions };
       }
       if (text.startsWith('SELECT firstname, lastname, name FROM users')) {
@@ -173,13 +173,46 @@ test('reasons in the groups the user wrote in lose the user\'s names and quotes'
     ]
   });
 
-  // Only the groups the user wrote in, from both chat tables.
+  // Only the groups the user wrote in, from both legacy chat tables and the
+  // generic model's rooms (#1370).
   const messagesQuery = client.calls[0];
-  assert.match(messagesQuery.sql, /FROM differential_chat .* UNION ALL .* FROM chat/);
+  assert.match(messagesQuery.sql,
+    /FROM differential_chat .* UNION ALL .* FROM chat .* UNION ALL SELECT room\.group_id, message\.content FROM chat_messages AS message JOIN chat_rooms AS room ON room\.id = message\.chat_room_id WHERE message\.user_id = \$1$/);
   assert.deepEqual(messagesQuery.params, [41]);
-  const decisionsQuery = client.calls.find(call => call.sql.startsWith('SELECT id, group_id, result_id'));
-  assert.deepEqual(decisionsQuery.params, [[301]]);
-  assert.match(decisionsQuery.sql, /FOR UPDATE$/);
+  const decisionsQuery = client.calls.find(call => call.sql.startsWith('WITH matched AS'));
+  assert.deepEqual(decisionsQuery.params, [[301], 41]);
+  // The decisions of those groups, of their rooms, and those linked to the
+  // user's messages (epic decision C), locked.
+  assert.match(decisionsQuery.sql, /WHERE group_id = ANY\(\$1::integer\[\]\) UNION/);
+  assert.match(decisionsQuery.sql, /ON decision\.chat_room_id = room\.id WHERE room\.group_id = ANY\(\$1::integer\[\]\) UNION/);
+  assert.match(decisionsQuery.sql,
+    /JOIN external_service_mediation_decision_messages AS link ON link\.chat_message_id = message\.id WHERE message\.user_id = \$2 \)/);
+  assert.match(decisionsQuery.sql, /coalesce\(decision\.group_id, room\.group_id\) AS group_id/);
+  assert.match(decisionsQuery.sql, /FOR UPDATE OF decision$/);
+});
+
+test('a decision of no group, linked to the user\'s message, is redacted with all of the user\'s messages', async () => {
+  const otherMessage = 'La supervisora no puede pedirnos firmar algo que no revisamos nunca.';
+  const reason = 'Ana insiste en que la supervisora no puede pedirnos firmar algo; y que firmar el registro sin revisarlo pone en riesgo.';
+  const client = createFakeClient({
+    messages: [{ group_id: 301, content: ANA_MESSAGE }, { group_id: 302, content: otherMessage }],
+    decisions: [{ id: '4', group_id: null, result_id: null, decision_id: DECISION_A, reason }]
+  });
+
+  assert.deepEqual(await redactMediationDecisionReasons(client, 41, P), { decisions: 1, results: 0 });
+  const update = client.calls.find(call => call.sql.startsWith('UPDATE external_service_mediation_decisions'));
+  assert.deepEqual(update.params, ['4', `${P} insiste en que ${P}; y ${P}.`]);
+});
+
+test('a decision is redacted with the messages of its own group only', async () => {
+  const otherMessage = 'La supervisora no puede pedirnos firmar algo que no revisamos nunca.';
+  const reason = 'Alguien dijo que la supervisora no puede pedirnos firmar algo.';
+  const client = createFakeClient({
+    messages: [{ group_id: 301, content: ANA_MESSAGE }, { group_id: 302, content: otherMessage }],
+    decisions: [{ id: '5', group_id: 301, result_id: null, decision_id: DECISION_A, reason }]
+  });
+
+  assert.deepEqual(await redactMediationDecisionReasons(client, 41, P), { decisions: 0, results: 0 });
 });
 
 test('a decision without a stored callback is redacted on its own', async () => {

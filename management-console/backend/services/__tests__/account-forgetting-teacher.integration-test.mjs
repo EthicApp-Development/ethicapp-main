@@ -4,7 +4,9 @@
 // teacher's materials and in other teachers' copies, the teacher's name
 // kept in `designs.author_name` (V55, #1353), the refusals, the race with an
 // activity opened while the teacher is being forgotten, concurrent
-// forgettings and edits, the preview, and the indexes V32 adds.
+// forgettings and edits, the preview, and the indexes V32 adds. A design
+// used by an activity launched with a design snapshot is kept, and the
+// teacher's chat messages of the generic model are replaced (V56, #1370).
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. ethicapp's finishing of the activities (#881) is
@@ -223,11 +225,37 @@ async function teacherWithMaterials() {
     associatedCase: { id: unrelatedCase, authorFirstname: 'Olga', authorLastname: 'Other', authorEmail: other.mail }
   });
 
+  // The activity was launched with a copy of the design (V56, #1368); the
+  // design stays used, and kept, all the same (epic #1364, decision D).
+  await query(
+    `
+      UPDATE activity
+      SET design_snapshot = '{"schemaVersion": "ethicapp-design/v2"}'::jsonb,
+          design_schema_version = 'ethicapp-design/v2'
+      WHERE session = $1
+    `,
+    [finishedActivity]
+  );
+
   // A chat message the teacher posted, and a classmate's.
   const student = await insertUser({ role: 'A' });
   await query('INSERT INTO chat (uid, content, sesid) VALUES ($1, $2, $4), ($3, $5, $4)', [
     teacher.id, 'Teacher message', student.id, finishedActivity, 'Student message'
   ]);
+  // The same in a room of the generic model (V56, #1370).
+  const stage = await one("INSERT INTO stages (number, type, sesid) VALUES (1, 'team', $1) RETURNING id", [finishedActivity]);
+  const team = await one('INSERT INTO teams (sesid, stageid) VALUES ($1, $2) RETURNING id', [finishedActivity, stage.id]);
+  const room = await one(
+    'INSERT INTO chat_rooms (session_id, phase_id, group_id) VALUES ($1, $2, $3) RETURNING id',
+    [finishedActivity, stage.id, team.id]
+  );
+  await query(
+    `
+      INSERT INTO chat_messages (chat_room_id, user_id, content, content_type)
+      VALUES ($1, $2, 'Teacher **message**', 'text/markdown'), ($1, $3, 'Student message', 'text/plain')
+    `,
+    [room.id, teacher.id, student.id]
+  );
 
   await query(
     `
@@ -405,6 +433,20 @@ test('V32: forgetting a teacher deletes, keeps and erases as decided, in one tra
   assert.equal(Number(user.anonymization_run_id), result.runId);
   const chat = await query('SELECT uid, content FROM chat WHERE sesid = $1 ORDER BY id', [m.finishedActivity]);
   assert.deepEqual(chat.map((row) => row.content), [PLACEHOLDER, 'Student message']);
+  const roomMessages = await query(
+    `
+      SELECT message.content, message.content_type
+      FROM chat_messages AS message
+      JOIN chat_rooms AS room ON room.id = message.chat_room_id
+      WHERE room.session_id = $1
+      ORDER BY message.id
+    `,
+    [m.finishedActivity]
+  );
+  assert.deepEqual(roomMessages, [
+    { content: PLACEHOLDER, content_type: 'text/plain' },
+    { content: 'Student message', content_type: 'text/plain' }
+  ]);
   assert.equal((await one('SELECT count(*)::int AS n FROM user_passkeys WHERE user_id = $1', [m.teacher.id])).n, 0);
 
   // The background work it leaves for ethicapp.

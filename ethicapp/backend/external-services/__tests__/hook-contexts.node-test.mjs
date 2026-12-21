@@ -47,7 +47,7 @@ function responseRow(overrides = {}) {
         response_schema:  "semantic-differential-response/v1",
         body:             { value: 4, justification: "Because it is fair." },
         item_revision:    1,
-        iteration:        0,
+        iteration:        1,
         submitted_at:     new Date("2026-12-21T10:00:00Z"),
         ...overrides,
     };
@@ -116,7 +116,7 @@ test("student-response-submitted: the response, its item instance and the phase"
         itemType:       "semantic-differential",
         responseSchema: "semantic-differential-response/v1",
         body:           { value: 4, justification: "Because it is fair." },
-        iteration:      0,
+        iteration:      1,
         source:         { kind: "response", id: 9001 },
     });
 });
@@ -146,6 +146,8 @@ test("student-response-submitted: refuses rows that do not belong together or ar
     assert.throws(build({ response: { id: 0 } }), /responseId/u);
     assert.throws(build({ response: { user_id: null } }), /userId/u);
     assert.throws(build({ response: { iteration: -1 } }), /iteration/u);
+    assert.throws(build({ response: { iteration: 0 } }), /iteration/u);
+    assert.throws(build({ response: { iteration: 1.5 } }), /iteration/u);
     assert.throws(build({ response: { body: "4" } }), /body/u);
     assert.throws(build({ response: { response_schema: "semantic-differential/v1" } }), /responseSchema/u);
     assert.throws(build({ itemInstance: { item_key: ITEM_KEY.toUpperCase() } }), /itemKey/u);

@@ -2,6 +2,7 @@ import {
     eraseExternalServicePayloads,
     recordUserErasureRequests,
 } from "./student-ai-service-data-helper.js";
+import { redactActivityTexts } from "./activity-text-redaction.js";
 import { redactMediationDecisionReasons } from "./mediation-decision-erasure.js";
 import { handleAccountTakeouts } from "./takeout-package-helper.js";
 import {
@@ -390,6 +391,11 @@ async function anonymizeAccountInTransaction(client, runId, user, options) {
         [options.placeholderText, user.id]
     );
 
+    // The same text in the generic model (V56, #1370): the free text of the
+    // account's responses and its chat messages. Both models are handled
+    // until #1380 drops the legacy tables above.
+    const activityTexts = await redactActivityTexts(client, user.id, options.placeholderText);
+
     const externalPayloads = await eraseExternalServicePayloads(client, user.id, options.placeholderText);
 
     const sessionDeviceResult = await client.query(
@@ -480,6 +486,8 @@ async function anonymizeAccountInTransaction(client, runId, user, options) {
         differentialChatMessages: differentialChatResult.rowCount || 0,
         chatMessages: rankingChatResult.rowCount || 0,
         actorSelectionDescriptions: actorSelectionResult.rowCount || 0,
+        responseBodies: activityTexts.responseBodies,
+        chatMessageContents: activityTexts.chatMessageContents,
         externalServiceResults: externalPayloads.results,
         externalServiceJobs: externalPayloads.jobs,
         mediationDecisionReasons: mediationDecisions.decisions,
@@ -499,6 +507,8 @@ async function anonymizeAccountInTransaction(client, runId, user, options) {
         `differential_chat messages updated: ${counts.differentialChatMessages}.`,
         `chat messages updated: ${counts.chatMessages}.`,
         `actor_selection descriptions updated: ${counts.actorSelectionDescriptions}.`,
+        `responses bodies redacted: ${counts.responseBodies}.`,
+        `chat_messages contents updated: ${counts.chatMessageContents}.`,
         `external_service_results payloads erased: ${counts.externalServiceResults}.`,
         `external_service_jobs payloads erased: ${counts.externalServiceJobs}.`,
         `mediation decision reasons redacted: ${counts.mediationDecisionReasons}.`,

@@ -6,8 +6,9 @@
 // an erased author email, copies included, also as a case author's email
 // stored in a design) expired and their files queued; a recipient's and an
 // unrelated teacher's packages kept; the same from the scheduled job's
-// per-account step; and a build in progress, or a request recorded, while
-// the forgetting runs.
+// per-account step; participation found through the responses and chat
+// messages of the generic model (V56, #1370); and a build in progress, or a
+// request recorded, while the forgetting runs.
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. ethicapp's processor is not run: its markDone and
@@ -26,6 +27,7 @@ import {
   createAnonymizationRun,
   parseStudentAnonymizationOptions
 } from '../../helpers/student-anonymization-helper.js';
+import { insertChatMessage, insertGenericActivity, insertResponse } from './fixtures/generic-model-fixtures.mjs';
 
 const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
 const SKIP_REASON = DATABASE_URL
@@ -403,6 +405,72 @@ test('V52: the scheduled job\'s per-account step expires the same packages', { s
   assert.equal(step.counts.takeoutRequestsInvalidated, 1);
   assert.deepEqual(await takeoutOf(ready.id), { status: 'expired', file_path: null });
   assert.deepEqual(await uploadDeletionsOf(student.id), expectedDeletions([ready.filePath], runId));
+});
+
+// A teacher whose activity of the generic model holds a response of the
+// student, and one whose activity holds a chat message of the student, with
+// a ready package each; the student joined neither session nor group.
+async function genericParticipation(studentId) {
+  const responseTeacher = await insertUser();
+  const responded = await insertGenericActivity(query, responseTeacher.id);
+  await insertResponse(query, {
+    itemInstanceId: responded.itemInstanceId,
+    userId: studentId,
+    body: { value: 4, justification: 'A justification' }
+  });
+  const messageTeacher = await insertUser();
+  const chatted = await insertGenericActivity(query, messageTeacher.id);
+  await insertChatMessage(query, { roomId: chatted.roomIds[0], userId: studentId, content: 'A message' });
+  return {
+    responseReady: await insertTakeout(responseTeacher.id, 'ready'),
+    messageReady: await insertTakeout(messageTeacher.id, 'ready')
+  };
+}
+
+test('V56: forgetting a student expires the packages of the activities holding their responses or messages', {
+  skip: SKIP_REASON
+}, async () => {
+  const student = await insertUser({ role: 'A' });
+  const { responseReady, messageReady } = await genericParticipation(student.id);
+  const otherTeacher = await insertUser();
+  await insertGenericActivity(query, otherTeacher.id);
+  const otherReady = await insertTakeout(otherTeacher.id, 'ready');
+
+  const result = await service().forgetStudent({
+    adminUserId: ADMIN_USER_ID,
+    userId: student.id,
+    expectedEmail: student.mail
+  });
+
+  for (const request of [responseReady, messageReady]) {
+    assert.deepEqual(await takeoutOf(request.id), { status: 'expired', file_path: null }, request.filePath);
+  }
+  assert.deepEqual(await takeoutOf(otherReady.id), { status: 'ready', file_path: otherReady.filePath });
+  assert.deepEqual(await uploadDeletionsOf(student.id), expectedDeletions([
+    responseReady.filePath,
+    messageReady.filePath
+  ], result.runId));
+});
+
+test('V56: the scheduled job\'s per-account step finds the same participation', { skip: SKIP_REASON }, async () => {
+  const student = await insertUser({ role: 'A' });
+  const { responseReady, messageReady } = await genericParticipation(student.id);
+
+  const options = { ...parseStudentAnonymizationOptions([], {}), dryRun: false };
+  const client = await getPool().connect();
+  let runId;
+  try {
+    runId = await createAnonymizationRun(client, options, 1);
+  } finally {
+    client.release();
+  }
+  const step = await anonymizeStudentAccount(getPool(), runId, { id: student.id }, options);
+
+  assert.equal(step.status, 'succeeded');
+  assert.equal(step.counts.takeoutRequestsInvalidated, 2);
+  for (const request of [responseReady, messageReady]) {
+    assert.deepEqual(await takeoutOf(request.id), { status: 'expired', file_path: null }, request.filePath);
+  }
 });
 
 test('V52: a build that completes, or a request recorded, while the forgetting runs waits and serves nothing of it', {
