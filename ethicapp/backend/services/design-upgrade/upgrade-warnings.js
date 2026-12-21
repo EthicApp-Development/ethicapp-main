@@ -16,8 +16,17 @@ export const UPGRADE_WARNING_CODES = Object.freeze({
     // same as the absent field did at runtime, or is the editor's default.
     FIELD_DEFAULTED:               "field-defaulted",
     // A field held a value the v2 shape forbids (`detail.value`), replaced
-    // with `detail.replacement`.
+    // with `detail.replacement`. A boolean stored as a string that
+    // PostgreSQL reads as a boolean, as the v1 runtime did ("yes", "0"...),
+    // becomes that boolean (parsePostgresBoolean in field-readers.js).
     FIELD_REPAIRED:                "field-repaired",
+    // A semantic differential question that does not require a
+    // justification had a minimum length: `min_just_length` above 0, or
+    // `justification_minimum_length_required` true (`detail.value`). The v1
+    // editor accepted it and the runtime never applied it without a
+    // justification; the v2 rules call it incomplete, so it was cleared
+    // (`detail.replacement`: 0 or false).
+    JUSTIFICATION_MINIMUM_CLEARED: "justification-minimum-cleared",
     // The root title and `metainfo.title` differ; `metainfo.title`, the one
     // the library shows, was kept and the root's dropped.
     TITLE_CONFLICT:                "title-conflict",

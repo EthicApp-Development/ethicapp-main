@@ -1,14 +1,16 @@
 // Integration tests for the cutover script of design documents v2 (#1327,
 // epic #1321), against a real PostgreSQL database with migrations applied:
 // seeded v1 designs read in batches, converted in one transaction per batch,
-// designs already v2 and malformed ones left as they are, a second run that
-// changes nothing, a design saved between the read and the write left as
-// saved, and dry-run sessions that cannot write.
+// designs already v2 and malformed ones left as they are (a key rule broken
+// included), the completeness of design validation (#1325) reported in the
+// dry run as apply's documents have it, a second run that changes nothing, a
+// design saved between the read and the write left as saved, and dry-run
+// sessions that cannot write.
 //
 // The script converts every design in the database, not only the ones these
 // tests insert, so point ETHICAPP_INTEGRATION_DATABASE_URL at a disposable
 // database. Run with `npm run test:integration`.
-/* global URL */
+/* global URL, structuredClone */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -17,7 +19,7 @@ import test from "node:test";
 import pg from "pg";
 
 import { upgradeDesignV1ToV2 } from "../../../services/design-upgrade/upgrade-design-v1-to-v2.js";
-import { validateDesignV2Shape } from "../../../services/design-upgrade/design-v2-shape.js";
+import { validateDesign } from "../../../helpers/design-validation.js";
 import { main } from "../../upgrade-designs-to-v2.js";
 import { createPgDesignStore } from "../pg-design-store.js";
 import { OUTCOMES, RUN_MODES, runDesignUpgrade } from "../run-design-upgrade.js";
@@ -81,6 +83,23 @@ function entriesFor(report, ids) {
     return new Map(report.designs.filter(({ id }) => ids.includes(id)).map(entry => [entry.id, entry]));
 }
 
+// A v1 design that design validation calls incomplete for its phases only:
+// blank instructions, and a team phase without a grouping algorithm.
+function incompletePhasesDesign() {
+    const design = fixture("seed-one-phase-ai.json");
+    const [phase] = design.phases;
+    phase.instructions = "   ";
+    design.phases.push({ ...structuredClone(phase), mode: "team", grouping_algorithm: null });
+    return design;
+}
+
+// A v2 design that repeats a key, which a save refuses.
+function duplicateKeyDesign() {
+    const design = upgradeDesignV1ToV2(fixture("seed-three-phases-ai.json")).document;
+    design.phases[1].key = design.phases[0].key;
+    return design;
+}
+
 async function seed() {
     const creator = await createTeacher();
     const semanticDifferential = await insertDesign(creator, fixture("seed-five-phases-ai.json"));
@@ -94,9 +113,16 @@ async function seed() {
         phases:        [],
     });
     const empty = await insertDesign(creator, null);
-    const ids = [semanticDifferential, ranking, v2, unsupported, empty].map(({ id }) => id);
-    return { creator, semanticDifferential, ranking, v2, unsupported, empty, ids };
+    const incomplete = await insertDesign(creator, incompletePhasesDesign());
+    const duplicateKey = await insertDesign(creator, duplicateKeyDesign());
+    const ids = [semanticDifferential, ranking, v2, unsupported, empty, incomplete, duplicateKey]
+        .map(({ id }) => id);
+    return {
+        creator, semanticDifferential, ranking, v2, unsupported, empty, incomplete, duplicateKey, ids,
+    };
 }
+
+const codes = errors => errors.map(({ code }) => code);
 
 test("upgrade designs: a dry run converts in memory and changes no row", {
     skip: SKIP_REASON,
@@ -123,6 +149,25 @@ test("upgrade designs: a dry run converts in memory and changes no row", {
     assert.equal(entries.get(seeded.ranking.id).creatorId, seeded.creator);
     const ids = report.designs.map(({ id }) => id);
     assert.deepEqual(ids, [...ids].sort((a, b) => a - b));
+
+    assert.equal(report.completenessSource, "design-validation");
+    assert.deepEqual(entries.get(seeded.semanticDifferential.id).completenessErrors, []);
+    // Not available (decision D), and its only phase has no instructions.
+    assert.deepEqual(entries.get(seeded.ranking.id).completenessErrors, [
+        { code: "empty-text", path: "/phases/0/instructions" },
+        { code: "item-type-unavailable", path: "/phases/0/items/0/type" },
+    ]);
+    const incomplete = entries.get(seeded.incomplete.id);
+    assert.equal(incomplete.outcome, OUTCOMES.CONVERTIBLE);
+    assert.deepEqual(incomplete.completenessErrors, [
+        { code: "empty-text", path: "/phases/0/instructions" },
+        { code: "empty-text", path: "/phases/1/instructions" },
+        { code: "grouping-algorithm-missing", path: "/phases/1/grouping_algorithm" },
+    ]);
+    const duplicateKey = entries.get(seeded.duplicateKey.id);
+    assert.equal(duplicateKey.outcome, OUTCOMES.SHAPE_ERRORS);
+    assert.deepEqual(codes(duplicateKey.shapeErrors), ["unique-key"]);
+    assert.equal(duplicateKey.completenessErrors, null);
 });
 
 test("upgrade designs: apply converts v1 rows in batches and a second run changes nothing", {
@@ -130,6 +175,10 @@ test("upgrade designs: apply converts v1 rows in batches and a second run change
 }, async () => {
     const seeded = await seed();
     const before = await storedDesigns(seeded.ids);
+    const dryRun = entriesFor(await runDesignUpgrade({
+        store:     createPgDesignStore(getPool()),
+        batchSize: 2,
+    }), seeded.ids);
 
     const first = await runDesignUpgrade({
         store:     createPgDesignStore(getPool()),
@@ -139,12 +188,19 @@ test("upgrade designs: apply converts v1 rows in batches and a second run change
 
     const after = await storedDesigns(seeded.ids);
     const entries = entriesFor(first, seeded.ids);
-    for (const { id, uuid } of [seeded.semanticDifferential, seeded.ranking]) {
+    for (const { id, uuid } of [seeded.semanticDifferential, seeded.ranking, seeded.incomplete]) {
         assert.equal(entries.get(id).outcome, OUTCOMES.CONVERTED);
         const stored = after.get(id);
         assert.equal(stored.uuid, uuid);
         assert.equal(stored.design.schemaVersion, "ethicapp-design/v2");
-        assert.deepEqual(validateDesignV2Shape(stored.design), []);
+        // What a save of the written document would store, as the dry run
+        // reported it.
+        const { shapeErrors, completenessErrors } = validateDesign(stored.design);
+        assert.deepEqual(shapeErrors, []);
+        assert.deepEqual(
+            completenessErrors.map(({ code, path }) => ({ code, path })),
+            dryRun.get(id).completenessErrors,
+        );
     }
     assert.equal(
         after.get(seeded.semanticDifferential.id).design.title,
@@ -152,9 +208,10 @@ test("upgrade designs: apply converts v1 rows in batches and a second run change
     );
     assert.equal(after.get(seeded.semanticDifferential.id).design.phases.length, 5);
     assert.equal(after.get(seeded.ranking.id).design.phases[0].items[0].type, "rankable-list");
-    for (const { id } of [seeded.v2, seeded.unsupported, seeded.empty]) {
+    for (const { id } of [seeded.v2, seeded.unsupported, seeded.empty, seeded.duplicateKey]) {
         assert.equal(after.get(id).text, before.get(id).text);
     }
+    assert.equal(entries.get(seeded.duplicateKey.id).outcome, OUTCOMES.SHAPE_ERRORS);
 
     const second = await runDesignUpgrade({
         store:     createPgDesignStore(getPool()),

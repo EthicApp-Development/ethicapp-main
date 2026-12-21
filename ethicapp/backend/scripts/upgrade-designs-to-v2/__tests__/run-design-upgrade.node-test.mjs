@@ -1,21 +1,28 @@
 // The cutover script's core (#1327, epic #1321) over a fake store: the dry
 // run writes nothing; apply converts v1 designs in batches, skips v2 ones,
-// leaves designs with shape errors unchanged and listed, and a second run
-// changes nothing; a design saved between the read and the write is skipped;
-// and the report holds codes and paths, never design text or names.
+// leaves designs with shape errors (key rules included) unchanged and listed,
+// and a second run changes nothing; a design saved between the read and the
+// write is skipped; completeness is validateDesign's (#1325), as a save
+// stores it; and the report holds codes and paths, never design text or
+// names.
 /* global URL, structuredClone */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { describe, it } from "node:test";
 
 import { upgradeDesignV1ToV2 } from "../../../services/design-upgrade/upgrade-design-v1-to-v2.js";
-import { validateDesignV2Shape } from "../../../services/design-upgrade/design-v2-shape.js";
-import { INTERIM_COMPLETENESS_CODES } from "../interim-completeness.js";
 import {
+    DESIGN_COMPLETENESS_ERROR_CODES as COMPLETENESS,
+    KEY_RULE_CODES,
+    validateDesign,
+} from "../../../helpers/design-validation.js";
+import {
+    DESIGN_VALIDATION_SOURCE,
     INVALID_DOCUMENT_CODE,
     OUTCOMES,
     REPORT_FORMAT,
     RUN_MODES,
+    createSharedValidation,
     runDesignUpgrade,
 } from "../run-design-upgrade.js";
 import { createFakeDesignStore } from "./fake-design-store.mjs";
@@ -40,8 +47,27 @@ function incompleteDesign() {
     return design;
 }
 
+// Incomplete only by the design-level rules of design validation: blank
+// instructions, a team phase that preserves groups no earlier team phase
+// formed, and a team phase without a grouping algorithm.
+function incompletePhasesDesign() {
+    const design = structuredClone(SEMANTIC_DIFFERENTIAL);
+    const [phase] = design.phases;
+    Object.assign(phase, { mode: "team", grouping_algorithm: "preserve", instructions: " \n " });
+    design.phases.push({ ...structuredClone(phase), grouping_algorithm: null, instructions: "Go on." });
+    return design;
+}
+
+// A stored v2 design that repeats a key: a key rule, at the shape level.
+function duplicateKeyDesign() {
+    const design = structuredClone(V2);
+    design.phases[1].items[0].key = design.phases[0].key;
+    return design;
+}
+
 // A v1 design with shape errors: the upgrade repairs every v1 value it
-// meets, so the test validates this one design with an extra error.
+// meets, so the test validates this one design with an extra error. Other
+// documents get validateDesign's shape errors, as by default.
 function upgradeWithMalformedTitle(document) {
     return upgradeDesignV1ToV2(document, {
         validate: upgraded => upgraded.title === MALFORMED_TITLE
@@ -51,7 +77,7 @@ function upgradeWithMalformedTitle(document) {
                 keyword: "maxLength",
                 message: `Instance "${MALFORMED_TITLE}" is too long.`,
             }]
-            : validateDesignV2Shape(upgraded),
+            : validateDesign(upgraded).shapeErrors,
     });
 }
 
@@ -63,9 +89,11 @@ function storedDesigns() {
         { id: 5, document: RANKING },
         { id: 8, document: incompleteDesign() },
         { id: 9, document: { schemaVersion: "ethicapp-design/v3", title: "x", phases: [] } },
+        { id: 10, document: incompletePhasesDesign() },
         { id: 12, document: null },
         { id: 13, document: [] },
         { id: 21, document: { ...V2, title: 7 } },
+        { id: 22, document: duplicateKeyDesign() },
     ];
 }
 
@@ -101,6 +129,7 @@ describe("runDesignUpgrade: dry run", () => {
         assert.equal(report.reportFormat, REPORT_FORMAT);
         assert.equal(report.mode, RUN_MODES.DRY_RUN);
         assert.equal(report.startedAt, "2026-12-21T12:00:00.000Z");
+        assert.equal(report.completenessSource, DESIGN_VALIDATION_SOURCE);
         assert.deepEqual(outcomes(report), {
             1:  OUTCOMES.CONVERTIBLE,
             2:  OUTCOMES.ALREADY_V2,
@@ -108,30 +137,36 @@ describe("runDesignUpgrade: dry run", () => {
             5:  OUTCOMES.CONVERTIBLE,
             8:  OUTCOMES.CONVERTIBLE,
             9:  OUTCOMES.SHAPE_ERRORS,
+            10: OUTCOMES.CONVERTIBLE,
             12: OUTCOMES.SHAPE_ERRORS,
             13: OUTCOMES.SHAPE_ERRORS,
             21: OUTCOMES.SHAPE_ERRORS,
+            22: OUTCOMES.SHAPE_ERRORS,
         });
         const { byWarningCode, byShapeErrorCode, byCompletenessCode, ...totals } = report.counts;
         assert.deepEqual(totals, {
-            total:               9,
-            v1:                  4,
-            alreadyV2:           2,
+            total:               11,
+            v1:                  5,
+            alreadyV2:           3,
             otherDocuments:      3,
-            convertible:         3,
+            convertible:         4,
             converted:           0,
             changedConcurrently: 0,
-            withShapeErrors:     5,
-            incomplete:          2,
+            withShapeErrors:     6,
+            incomplete:          3,
         });
         assert.deepEqual(byShapeErrorCode, {
-            [INVALID_DOCUMENT_CODE]:      { occurrences: 2, designs: 2 },
-            "schema-violation":           { occurrences: 2, designs: 2 },
-            "unsupported-schema-version": { occurrences: 1, designs: 1 },
+            [KEY_RULE_CODES.CONTEXT_ITEM_NOT_IN_PHASE]: { occurrences: 1, designs: 1 },
+            [INVALID_DOCUMENT_CODE]:                    { occurrences: 2, designs: 2 },
+            "schema-violation":                         { occurrences: 2, designs: 2 },
+            [KEY_RULE_CODES.UNIQUE_KEY]:                { occurrences: 1, designs: 1 },
+            "unsupported-schema-version":               { occurrences: 1, designs: 1 },
         });
         assert.deepEqual(byCompletenessCode, {
-            "empty-text":                                 { occurrences: 1, designs: 1 },
-            [INTERIM_COMPLETENESS_CODES.ITEM_TYPE_UNAVAILABLE]: { occurrences: 2, designs: 1 },
+            [COMPLETENESS.EMPTY_TEXT]:                          { occurrences: 3, designs: 3 },
+            [COMPLETENESS.GROUPING_ALGORITHM_MISSING]:          { occurrences: 1, designs: 1 },
+            [COMPLETENESS.ITEM_TYPE_UNAVAILABLE]:               { occurrences: 2, designs: 1 },
+            [COMPLETENESS.PRESERVE_WITHOUT_EARLIER_TEAM_PHASE]: { occurrences: 1, designs: 1 },
         });
         assert.equal(byWarningCode["ranking-justification-flag-ignored"].designs, 1);
         assert.equal(byWarningCode["ranking-justification-flag-ignored"].occurrences, 2);
@@ -153,10 +188,29 @@ describe("runDesignUpgrade: dry run", () => {
             shapeErrors:        [],
             completenessErrors: [{ code: "empty-text", path: "/phases/0/items/0/definition/q_text" }],
         });
-        assert.deepEqual(byId.get(5).completenessErrors, [0, 1].map(phase => ({
-            code: INTERIM_COMPLETENESS_CODES.ITEM_TYPE_UNAVAILABLE,
-            path: `/phases/${phase}/items/0/type`,
-        })));
+        // A converted ranking design: not available (decision D), and its
+        // second phase had no instructions.
+        assert.deepEqual(byId.get(5).completenessErrors, [
+            { code: COMPLETENESS.ITEM_TYPE_UNAVAILABLE, path: "/phases/0/items/0/type" },
+            { code: COMPLETENESS.EMPTY_TEXT, path: "/phases/1/instructions" },
+            { code: COMPLETENESS.ITEM_TYPE_UNAVAILABLE, path: "/phases/1/items/0/type" },
+        ]);
+        assert.deepEqual(byId.get(10).completenessErrors, [
+            { code: COMPLETENESS.EMPTY_TEXT, path: "/phases/0/instructions" },
+            {
+                code: COMPLETENESS.PRESERVE_WITHOUT_EARLIER_TEAM_PHASE,
+                path: "/phases/0/grouping_algorithm",
+            },
+            { code: COMPLETENESS.GROUPING_ALGORITHM_MISSING, path: "/phases/1/grouping_algorithm" },
+        ]);
+        assert.deepEqual(byId.get(22).shapeErrors, [
+            { code: KEY_RULE_CODES.UNIQUE_KEY, path: "/phases/1/items/0/key" },
+            {
+                code: KEY_RULE_CODES.CONTEXT_ITEM_NOT_IN_PHASE,
+                path: "/phases/1/externalServices/contextItemKeys/0",
+            },
+        ]);
+        assert.equal(byId.get(22).completenessErrors, null);
         assert.deepEqual(byId.get(5).warnings.slice(0, 2), [
             { code: "field-defaulted", path: "/phases/0/chat" },
             { code: "field-defaulted", path: "/phases/0/anonymous" },
@@ -214,15 +268,15 @@ describe("runDesignUpgrade: apply", () => {
         const report = await run(store, { mode: RUN_MODES.APPLY });
 
         assert.equal(report.mode, RUN_MODES.APPLY);
-        assert.deepEqual(store.calls.writes, [[1, 5, 8]]);
-        for (const id of [1, 5, 8]) {
+        assert.deepEqual(store.calls.writes, [[1, 5, 8, 10]]);
+        for (const id of [1, 5, 8, 10]) {
             const converted = store.document(id);
             assert.equal(converted.schemaVersion, "ethicapp-design/v2");
-            assert.deepEqual(validateDesignV2Shape(converted), []);
+            assert.deepEqual(validateDesign(converted).shapeErrors, []);
             assert.equal(Object.hasOwn(converted, "metainfo"), false);
         }
         assert.equal(store.document(1).title, SEMANTIC_DIFFERENTIAL.metainfo.title);
-        for (const id of [2, 3, 9, 12, 13, 21]) {
+        for (const id of [2, 3, 9, 12, 13, 21, 22]) {
             assert.equal(store.documentText(id), before[id], `design ${id} changed`);
         }
         assert.deepEqual(outcomes(report), {
@@ -232,13 +286,15 @@ describe("runDesignUpgrade: apply", () => {
             5:  OUTCOMES.CONVERTED,
             8:  OUTCOMES.CONVERTED,
             9:  OUTCOMES.SHAPE_ERRORS,
+            10: OUTCOMES.CONVERTED,
             12: OUTCOMES.SHAPE_ERRORS,
             13: OUTCOMES.SHAPE_ERRORS,
             21: OUTCOMES.SHAPE_ERRORS,
+            22: OUTCOMES.SHAPE_ERRORS,
         });
-        assert.equal(report.counts.convertible, 3);
-        assert.equal(report.counts.converted, 3);
-        assert.equal(report.counts.withShapeErrors, 5);
+        assert.equal(report.counts.convertible, 4);
+        assert.equal(report.counts.converted, 4);
+        assert.equal(report.counts.withShapeErrors, 6);
     });
 
     it("changes nothing when run a second time", async () => {
@@ -251,11 +307,11 @@ describe("runDesignUpgrade: apply", () => {
 
         assert.deepEqual(store.calls.writes, []);
         assert.deepEqual(snapshot(store, ALL_IDS), afterFirst);
-        assert.equal(second.counts.alreadyV2, 5);
+        assert.equal(second.counts.alreadyV2, 7);
         assert.equal(second.counts.v1, 1);
         assert.equal(second.counts.convertible, 0);
         assert.equal(second.counts.converted, 0);
-        assert.equal(second.counts.incomplete, 2);
+        assert.equal(second.counts.incomplete, 3);
         assert.deepEqual(outcomes(second)[3], OUTCOMES.SHAPE_ERRORS);
     });
 
@@ -330,6 +386,95 @@ describe("runDesignUpgrade: apply", () => {
         );
         assert.equal(store.document(1).schemaVersion, "ethicapp-design/v2");
         assert.equal(Object.hasOwn(store.document(3), "schemaVersion"), false);
+    });
+});
+
+describe("runDesignUpgrade: design validation", () => {
+    const codesAndPaths = errors => errors.map(({ code, path }) => ({ code, path }));
+
+    it("validates with validateDesign by default, as a save does", async () => {
+        const store = createFakeDesignStore([
+            { id: 1, document: SEMANTIC_DIFFERENTIAL },
+            { id: 2, document: duplicateKeyDesign() },
+            { id: 3, document: incompletePhasesDesign() },
+        ]);
+
+        const report = await runDesignUpgrade({ store, mode: RUN_MODES.APPLY });
+
+        assert.equal(report.completenessSource, DESIGN_VALIDATION_SOURCE);
+        assert.deepEqual(outcomes(report), {
+            1: OUTCOMES.CONVERTED,
+            2: OUTCOMES.SHAPE_ERRORS,
+            3: OUTCOMES.CONVERTED,
+        });
+        assert.deepEqual(store.calls.writes, [[1, 3]]);
+        assert.deepEqual(store.document(2), duplicateKeyDesign());
+        assert.deepEqual(
+            report.designs[1].shapeErrors.map(({ code }) => code),
+            [KEY_RULE_CODES.UNIQUE_KEY, KEY_RULE_CODES.CONTEXT_ITEM_NOT_IN_PHASE],
+        );
+        assert.deepEqual(report.designs[2].completenessErrors.map(({ code }) => code), [
+            COMPLETENESS.EMPTY_TEXT,
+            COMPLETENESS.PRESERVE_WITHOUT_EARLIER_TEAM_PHASE,
+            COMPLETENESS.GROUPING_ALGORITHM_MISSING,
+        ]);
+    });
+
+    it("leaves a v1 design whose conversion breaks a key rule unchanged", async () => {
+        const store = createFakeDesignStore([{ id: 1, document: SEMANTIC_DIFFERENTIAL }]);
+        const before = store.documentText(1);
+        const sameKey = "00000000-0000-4000-8000-000000000001";
+
+        const report = await runDesignUpgrade({
+            store,
+            mode:    RUN_MODES.APPLY,
+            upgrade: document => upgradeDesignV1ToV2(document, {
+                newKey:   () => sameKey,
+                validate: upgraded => validateDesign(upgraded).shapeErrors,
+            }),
+        });
+
+        assert.deepEqual(outcomes(report), { 1: OUTCOMES.SHAPE_ERRORS });
+        assert.deepEqual(report.designs[0].shapeErrors, [
+            { code: KEY_RULE_CODES.UNIQUE_KEY, path: "/phases/0/items/0/key" },
+        ]);
+        assert.equal(report.designs[0].completenessErrors, null);
+        assert.deepEqual(store.calls.writes, []);
+        assert.equal(store.documentText(1), before);
+    });
+
+    it("reports in the dry run the completeness of the documents apply writes", async () => {
+        const store = createFakeDesignStore(storedDesigns());
+        const dryRun = await run(store);
+        await run(store, { mode: RUN_MODES.APPLY });
+
+        const converted = dryRun.designs.filter(({ outcome }) => outcome === OUTCOMES.CONVERTIBLE);
+        assert.deepEqual(converted.map(({ id }) => id), [1, 5, 8, 10]);
+        for (const entry of converted) {
+            const written = validateDesign(store.document(entry.id));
+            assert.deepEqual(written.shapeErrors, []);
+            assert.deepEqual(codesAndPaths(written.completenessErrors), entry.completenessErrors);
+        }
+        assert.equal(
+            converted.filter(({ completenessErrors }) => completenessErrors.length > 0).length,
+            3,
+        );
+    });
+
+    it("validates each document once for both its shape and its completeness", () => {
+        const calls = [];
+        const validation = createSharedValidation(document => {
+            calls.push(document);
+            return { shapeErrors: [], completenessErrors: [{ code: "x", path: "" }] };
+        });
+        const document = {};
+
+        assert.deepEqual(validation.shapeErrors(document), []);
+        assert.deepEqual(validation.completenessErrors(document), [{ code: "x", path: "" }]);
+        validation.completenessErrors({});
+
+        assert.equal(calls.length, 2);
+        assert.equal(calls[0], document);
     });
 });
 
