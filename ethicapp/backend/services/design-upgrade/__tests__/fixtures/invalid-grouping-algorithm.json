@@ -1,0 +1,85 @@
+{
+    "type": "semantic_differential",
+    "roles": [],
+    "valid": true,
+    "public": false,
+    "metainfo": {
+        "title": "Grouping outside the enum",
+        "author": "Example Teacher",
+        "institution": "Example Institution",
+        "creation_date": 1767225600000
+    },
+    "phases": [
+        {
+            "mode": "team",
+            "chat": true,
+            "anonymous": true,
+            "stdntAmount": 3,
+            "grouping_algorithm": "random",
+            "prevPhasesResponse": [],
+            "instructions": "Discuss in teams.",
+            "questions": [
+                {
+                    "q_text": "Is the decision fair?",
+                    "ans_format": {
+                        "l_pole": "Fair",
+                        "r_pole": "Unfair",
+                        "values": 5,
+                        "just_required": false,
+                        "justification_minimum_length_required": false,
+                        "min_just_length": 0
+                    }
+                }
+            ]
+        },
+        {
+            "mode": "team",
+            "chat": true,
+            "anonymous": true,
+            "stdntAmount": 3,
+            "grouping_algorithm": "preserve",
+            "prevPhasesResponse": [1],
+            "instructions": "Keep your team.",
+            "questions": [
+                {
+                    "q_text": "Is the decision fair now?",
+                    "ans_format": {
+                        "l_pole": "Fair",
+                        "r_pole": "Unfair",
+                        "values": 5,
+                        "just_required": false,
+                        "justification_minimum_length_required": false,
+                        "min_just_length": 0
+                    }
+                }
+            ]
+        },
+        {
+            "mode": "team",
+            "chat": "yes",
+            "stdntAmount": 0,
+            "grouping_algorithm": 2,
+            "prevPhasesResponse": [],
+            "instructions": "New teams.",
+            "questions": [
+                {
+                    "q_text": "Final answer?",
+                    "ans_format": {
+                        "l_pole": "Yes",
+                        "r_pole": "No",
+                        "values": 7,
+                        "just_required": false,
+                        "justification_minimum_length_required": false,
+                        "min_just_length": 0
+                    }
+                }
+            ]
+        },
+        {
+            "mode": "plenary",
+            "prevPhasesResponse": [],
+            "instructions": "Unknown mode.",
+            "questions": []
+        }
+    ]
+}

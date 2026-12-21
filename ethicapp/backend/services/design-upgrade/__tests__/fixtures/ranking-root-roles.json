@@ -1,0 +1,23 @@
+{
+    "type": "ranking",
+    "valid": false,
+    "public": false,
+    "metainfo": {
+        "title": "Ranking with design-level roles",
+        "author": "Example Teacher",
+        "institution": "Example Institution",
+        "creation_date": 1767225600000
+    },
+    "roles": [
+        { "name": "First option", "wc": 0, "justification_required": false, "justification_minimum_length_required": false },
+        { "name": "Second option", "type": "role", "wc": 8, "justification_required": true, "justification_minimum_length_required": true }
+    ],
+    "phases": [
+        {
+            "mode": "individual",
+            "prevPhasesResponse": [],
+            "q_text": "Rank the options.",
+            "roles": []
+        }
+    ]
+}

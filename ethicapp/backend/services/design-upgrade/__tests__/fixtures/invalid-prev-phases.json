@@ -1,0 +1,45 @@
+{
+    "type": "semantic_differential",
+    "roles": [],
+    "valid": true,
+    "public": false,
+    "metainfo": {
+        "title": "Previous phases pointing nowhere",
+        "author": "Example Teacher",
+        "institution": "Example Institution",
+        "creation_date": 1767225600000
+    },
+    "phases": [
+        {
+            "mode": "individual",
+            "prevPhasesResponse": [1],
+            "instructions": "First phase.",
+            "questions": [
+                { "q_text": "Q1", "ans_format": { "l_pole": "A", "r_pole": "B", "values": 2, "just_required": false, "justification_minimum_length_required": false, "min_just_length": 0 } }
+            ]
+        },
+        {
+            "mode": "individual",
+            "prevPhasesResponse": [1, 1, 0, 9, 3],
+            "instructions": "Second phase.",
+            "questions": [
+                { "q_text": "Q2", "ans_format": { "l_pole": "A", "r_pole": "B", "values": 2, "just_required": false, "justification_minimum_length_required": false, "min_just_length": 0 } }
+            ]
+        },
+        {
+            "mode": "individual",
+            "prevPhasesResponse": ["2", 1, "first", 1.5],
+            "instructions": "Third phase.",
+            "questions": [
+                { "q_text": "Q3", "ans_format": { "l_pole": "A", "r_pole": "B", "values": 2, "just_required": false, "justification_minimum_length_required": false, "min_just_length": 0 } }
+            ]
+        },
+        {
+            "mode": "individual",
+            "instructions": "Fourth phase, without prevPhasesResponse.",
+            "questions": [
+                { "q_text": "Q4", "ans_format": { "l_pole": "A", "r_pole": "B", "values": 2, "just_required": false, "justification_minimum_length_required": false, "min_just_length": 0 } }
+            ]
+        }
+    ]
+}
