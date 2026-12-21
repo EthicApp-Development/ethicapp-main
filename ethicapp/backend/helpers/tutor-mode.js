@@ -399,7 +399,8 @@ function unitRequestedMode(design, unit) {
 
 /**
  * The mode each question would get if its tutor session were created now,
- * under the current policy: `{ [unit id]: { mode, reason, requestedMode } }`.
+ * under the current policy: `{ [unit id]: { mode, reason, requestedMode } }`,
+ * by item key (#1330).
  * A question of a phase that requests the basic mode is `basic-selected`
  * (#870); when every question is, no analysis is read.
  *

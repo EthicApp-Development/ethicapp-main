@@ -14,7 +14,8 @@ import {
  * - `units`: the units the producer currently selects for the design
  *   (explainDesignAnalysisUnits(): consumers, what they need with each
  *   phase's configuration, the AI service policy and its per-adapter
- *   switches), as `{ id, phaseNumber, questionNumber, text, textHash }`.
+ *   switches), as `{ id, phaseKey, phaseNumber, questionNumber, text,
+ *   textHash }`, where `id` is the item key (#1330).
  * - `unitsReason`: why there are none (NO_UNITS_REASONS), else null.
  * - `tutorModes`: when the Argumentation Tutor is one of the usable consumers,
  *   the mode each of its questions would get if its session were created now

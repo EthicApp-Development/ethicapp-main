@@ -2,16 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { describeDesignAnalysisUnits } from "../design-analysis-view.js";
+import { designV2, itemKey } from "./design-v2-analysis-fixtures.mjs";
 
 const TUTOR_ID = "argumentation-tutor-system";
 
-const DESIGN = Object.freeze({
-    type:   "semantic_differential",
-    phases: [
-        { externalServices: { enabledServiceIds: ["other-consumer"] }, questions: [{ q_text: "Other?" }] },
-        { externalServices: { enabledServiceIds: [TUTOR_ID] }, questions: [{ q_text: "Tutor?" }] },
-    ],
-});
+const DESIGN = Object.freeze(designV2([
+    { externalServices: { enabledServiceIds: ["other-consumer"] }, questions: ["Other?"] },
+    { externalServices: { enabledServiceIds: [TUTOR_ID] }, questions: ["Tutor?"] },
+]));
 const DESIGN_ROW = Object.freeze({ id: 12, case_id: 34, design: DESIGN });
 
 function fakeDependencies(explained) {
@@ -30,7 +28,7 @@ function fakeDependencies(explained) {
 }
 
 test("describeDesignAnalysisUnits: the selected units and the tutor questions' expected modes", async () => {
-    const units = [{ id: "p1-q1" }, { id: "p2-q1" }];
+    const units = [{ id: itemKey(1, 1) }, { id: itemKey(2, 1) }];
     const dependencies = fakeDependencies({ units, reason: null, consumerIds: ["other-consumer", TUTOR_ID] });
 
     const described = await describeDesignAnalysisUnits(
@@ -41,13 +39,13 @@ test("describeDesignAnalysisUnits: the selected units and the tutor questions' e
     assert.deepEqual(described, {
         units,
         unitsReason: null,
-        tutorModes:  { "p2-q1": { mode: "basic", reason: "no-inventory" } },
+        tutorModes:  { [itemKey(2, 1)]: { mode: "basic", reason: "no-inventory" } },
         tutorPhases: [{ phaseNumber: 2, requestedMode: "enhanced", reason: null }],
     });
     assert.deepEqual(dependencies.calls.explain,
         [{ producerId: "case-analyst-claim-typology", design: DESIGN }]);
     const [{ units: tutorUnits, design, caseId, designId }] = dependencies.calls.tutorModes;
-    assert.deepEqual(tutorUnits.map(unit => unit.id), ["p2-q1"],
+    assert.deepEqual(tutorUnits.map(unit => unit.id), [itemKey(2, 1)],
         "only the questions of the tutor's phases get a tutor mode");
     assert.equal(design, DESIGN, "the design gives each phase's requested mode");
     assert.equal(caseId, 34);
@@ -62,12 +60,12 @@ test("describeDesignAnalysisUnits: a basic tutor phase is listed with basic-sele
             enabledServiceIds: [TUTOR_ID],
             ...(configuration ? { configurations: { [TUTOR_ID]: configuration } } : {}),
         },
-        questions: [{ q_text: text }],
+        questions: [text],
     });
-    const design = {
-        type:   "semantic_differential",
-        phases: [tutorPhase({ evaluation_mode: "basic" }, "Basic?"), tutorPhase(null, "Enhanced?")],
-    };
+    const design = designV2([
+        tutorPhase({ evaluation_mode: "basic" }, "Basic?"),
+        tutorPhase(null, "Enhanced?"),
+    ]);
     const registry = {
         getDesignAnalysisConsumerIds: () => [TUTOR_ID],
         usableServiceIds:             async serviceIds => serviceIds,
@@ -80,9 +78,9 @@ test("describeDesignAnalysisUnits: a basic tutor phase is listed with basic-sele
         { registry, tutorModes }
     );
 
-    assert.deepEqual(described.units.map(unit => unit.id), ["p2-q1"]);
+    assert.deepEqual(described.units.map(unit => unit.id), [itemKey(2, 1)]);
     assert.equal(described.unitsReason, null);
-    assert.deepEqual(described.tutorModes, { "p1-q1": 1, "p2-q1": 2 },
+    assert.deepEqual(described.tutorModes, { [itemKey(1, 1)]: 1, [itemKey(2, 1)]: 2 },
         "every tutor question has an expected mode, basic-selected ones included");
     assert.deepEqual(described.tutorPhases, [
         { phaseNumber: 1, requestedMode: "basic", reason: "basic-selected" },

@@ -2160,12 +2160,18 @@ same `{ documentSchema, unit }` under `consumes`:
 | `argumentation-tutor-system` | `consumes: [{ documentSchema: "claim-typology/v1", unit: "question" }]` |
 
 A unit is the design element an analysis is about. The one unit so far is
-`question`: a non-empty semantic differential question, as plain text.
-Questions have no stable ids, so they are identified by position, 1-based as
-at runtime: `phaseNumber` is `stages.number`, `questionNumber` is
-`differential.orden`, and the id is `p<phaseNumber>-q<questionNumber>`. Each
-question carries `textHash`, the SHA-256 of its text, so a result can tell
-which questions changed.
+`question`: a semantic differential item of an `ethicapp-design/v2` document
+with a non-empty question, as plain text. A unit's `id` is its item key
+(#1330, roadmap #1294 decision 13), a lowercase UUID v4 that stays when the
+item moves within its phase or to another phase and when the design is
+copied, so an analysis follows its items through both. Each question carries
+`textHash`, the SHA-256 of its text, so a result can tell which questions
+changed, and `phaseKey`, the key of its phase. `phaseNumber` and
+`questionNumber` are its position, 1-based as at runtime (`stages.number`
+and `differential.orden`, which counts every item of the phase): they say
+where the design view shows it and map a runtime question back to its item,
+and never identify it. Designs of any other version have no units; nothing
+upgrades a design on read (epic #1321).
 
 A producer analyses only the units its consumers need.
 `selectDesignAnalysisUnits({ producerId, design })`
@@ -2210,7 +2216,7 @@ it back requests them again.
 
 `explainDesignAnalysisUnits()` returns the same selection as `{ units,
 reason, consumerIds }` (#865): `reason` says why nothing is selected
-(`not-applicable` for a ranking design or an unknown unit, `no-consumer`,
+(`not-applicable` for a design that is not v2 or an unknown unit, `no-consumer`,
 `consumers-unusable` when the policy, a per-adapter switch or a missing
 connection leaves no consumer usable, `no-questions`, and `not-needed` when
 the consumers' phases have questions but no consumer needs them with the
@@ -2221,7 +2227,9 @@ the selection.
 
 `selectQuestionUnits(design, { serviceIds, needs })` and
 `findQuestionUnit(design, position, { serviceIds })` select by enabled service
-ids without the policy (`needs` is the optional per-phase predicate above).
+ids without the policy (`needs` is the optional per-phase predicate above);
+`findQuestionUnit()` takes a runtime position `{ phaseNumber, questionNumber }`
+and returns the unit of the item at that position.
 The tutor finds its own question with them (`findTutorQuestion()` in
 `adapters/ats-feedback.adapter.js`), and `mock-design-analysis` selects the
 tutor's questions with them.
@@ -2315,9 +2323,11 @@ at least one tutor question (`selectQuestionUnits()` with
 `argumentation-tutor-system`, whatever the policy). Its input is the case's language and
 `contentHash` and the selected tutor questions, and its `mock-design-analysis/v1`
 document holds `phaseCount` (tutor phases with questions), `questionCount` and
-`questions` (`id`, `phaseNumber`, `questionNumber`, `text`, `textHash`,
-`wordCount`). It calls no external service, so it exercises analyses on save,
-unchanged saves, copies and regeneration locally.
+`questions` (`id`, the item key, `phaseNumber`, `questionNumber`, `text`,
+`textHash`, `wordCount`). Its hash covers each question's key, position and
+text hash, since the document lists positions. It calls no external service,
+so it exercises analyses on save, unchanged saves, copies and regeneration
+locally.
 
 ### Claim typology adapter
 
@@ -2339,16 +2349,20 @@ question; its callbacks come from the `case-analyst-api` Keycloak client.
   analysis holds an `evidence-inventory/v1` document, whatever the status of a
   generation in flight), the input carries it.
 - **Hash.** The case language as Case Analyst receives it (`es_CL` for `es`
-  and `es_*`, `en_US` otherwise), the case `contentHash`, each question's id
-  and text hash, and the hash of the inventory document. A copy of the design
-  keeps the hash; an edited question, a new case PDF, or a regenerated or
-  edited inventory changes it, so the next valid save runs the typology again.
+  and `es_*`, `en_US` otherwise), the case `contentHash`, the id (item key)
+  and text hash of each question sent, sorted by id, and the hash of the
+  inventory document. Each typology answers its own question, so the order of
+  the questions does not count: a save that only moves items runs nothing
+  (#1330). A copy of the design keeps its item keys, so it keeps the hash; an
+  edited question, a new case PDF, or a regenerated or edited inventory
+  changes it, so the next valid save runs the typology again.
 - **Request.** The `design-created` and `design-updated` handlers (the same
   one) start the generation, wait for the case text
   (`waitForCaseDocumentText()`) and send one
   `POST /claim-typologies` with `basePath: "/case-analyst/api/v1"`: a
   `claim-typology-request/v1` with `case{id, title, text, language}`,
-  `questions[{id: "p<phase>-q<question>", phaseId: <phase number>, text}]`,
+  `questions[{id: <item key>, phaseId: <phase key>, text}]` (the phase
+  number when the phase has no valid key),
   the optional `evidenceInventory` and
   `clientContext{service, correlationId: <job id>, designId, caseId,
   questionTextHashes}`. The job stays `dispatched` until the callback.
@@ -2368,6 +2382,13 @@ question; its callbacks come from the `case-analyst-api` Keycloak client.
   (the core codes the result schema names, such as `llm_refused`, map to
   their public code; unknown ones are `service-internal-error`),
   `invalid-result` and `adapter-error`.
+- **Typologies stored before #1330.** They name questions by position
+  (`p<phase>-q<question>`), which no item key matches, and their input hash
+  was computed over those ids. After the design v2 cutover each question of
+  such a design has no typology (the tutor's reason is `no-typology`) until
+  the analysis is generated again: the design's first save requests it, since
+  its input hash differs, and so does an explicit generation from the design
+  view. A copy of such a design requests it when it is created.
 
 The teacher's design view shows the typology read-only
 (`components/claim-typology-panel.component.js` and
@@ -2423,16 +2444,19 @@ does not upgrade a running session.
 
 - **Session key.** The first response to a question creates its session. The
   key is `<sessionId>:<phaseId>:<question key>`, where the question key is the
-  positional id `p<stages.number>-q<differential.orden>`
+  runtime position `p<stages.number>-q<differential.orden>`
   (`tutorQuestionKey()`), or `question-<runtime id>` when the runtime question
-  does not map to a position (for example a ranking item). The submission
+  does not map to a position (for example a ranking item). It names the
+  session of a started phase's question and is recorded as `questionKey`;
+  design analyses identify the same question by its item key instead. The submission
   counters that choose between a first analysis and a comparison are kept per
   question and student, so a student's second answer to a question is
   compared with their first answer to the same question. `phase-ended`
   deletes the sessions of every question of the phase.
 - **Question text.** The session's `question` is the design's question at that
   position as plain text (`findTutorQuestion()`, a question unit of
-  `helpers/design-analysis-units.js`), the same text the typology answers.
+  `helpers/design-analysis-units.js`, identified by its item key), the same
+  text the typology answers.
   Without one it is the runtime question's text, then the phase's first
   question, then its instructions, as before #850.
 - **The rule.** `decideTutorMode(inputs, question, { requestedMode })` in
@@ -2441,7 +2465,8 @@ does not upgrade a running session.
   `basic-selected`. Otherwise a question runs enhanced when the case's
   `case-analyst-evidence-inventory` analysis has a document, the design's
   `case-analyst-claim-typology` analysis has a typology for the question
-  whose `questionTextHash` matches the question text, and both adapters are
+  whose `questionId` is the question's item key and whose `questionTextHash`
+  matches the question text, and both adapters are
   usable under the AI service policy, including their per-adapter switches
   (#864). A document kept while a new generation is in flight, or after a
   failed one, is used under the same conditions. A session follows the policy

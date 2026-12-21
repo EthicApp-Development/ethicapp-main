@@ -1,7 +1,7 @@
 import * as config from "../../config/database.config.js";
 import * as rpg2 from "../../db/rest-pg-2.js";
 import { loadSessionActivityLocale } from "../../helpers/activity-locale.js";
-import { findQuestionUnit, questionUnitId } from "../../helpers/design-analysis-units.js";
+import { findQuestionUnit } from "../../helpers/design-analysis-units.js";
 import {
     decideTutorMode,
     DEFAULT_REQUESTED_TUTOR_MODE,
@@ -155,16 +155,19 @@ export async function requestAtsJson(pathname, { method = "GET", body = null } =
 
 /**
  * The key of the question a response answers, within its phase (#850): the
- * positional id `p<stages.number>-q<differential.orden>` when the runtime
- * question maps back to its position in the design, otherwise its runtime id
- * (`question-<id>`, for example a ranking item), or `phase` for a response
- * without a question.
+ * runtime position `p<stages.number>-q<differential.orden>` when the runtime
+ * question has one, otherwise its runtime id (`question-<id>`, for example a
+ * ranking item), or `phase` for a response without a question. It names the
+ * tutor session of a started phase's question, where the position is fixed
+ * when the phase starts, and the activity view reads the question number back
+ * from it (helpers/tutor-mode-records.js). Design analyses identify the
+ * question by its item key instead (helpers/design-analysis-units.js, #1330).
  */
 export function tutorQuestionKey(context, position = {}) {
     const phaseNumber = positiveIdOrNull(position?.phaseNumber);
     const questionNumber = positiveIdOrNull(position?.questionNumber);
     if (phaseNumber && questionNumber) {
-        return questionUnitId(phaseNumber, questionNumber);
+        return `p${phaseNumber}-q${questionNumber}`;
     }
 
     const questionId = positiveIdOrNull(context?.questionId);
@@ -173,8 +176,8 @@ export function tutorQuestionKey(context, position = {}) {
 
 /**
  * The design's question at a runtime position (#850), when its phase enables
- * the tutor: a question unit (helpers/design-analysis-units.js), whose text is
- * the one the question's claim typology answers.
+ * the tutor: a question unit (helpers/design-analysis-units.js), identified by
+ * its item key, whose text is the one the question's claim typology answers.
  *
  * @param {Object|null} design - The session's design document.
  * @param {{phaseNumber: number, questionNumber: number}} position
