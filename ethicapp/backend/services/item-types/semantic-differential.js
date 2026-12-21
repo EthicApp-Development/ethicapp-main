@@ -1,4 +1,12 @@
 import { COMPLETENESS_ERROR_CODES } from "./item-type-errors.js";
+import {
+    SEMANTIC_DIFFERENTIAL_REPORT_COLUMNS,
+    SEMANTIC_DIFFERENTIAL_RESPONSE_SCHEMA,
+    normalizeSemanticDifferentialResponse,
+    semanticDifferentialReportRow,
+    semanticDifferentialResponseRules,
+    semanticDifferentialStatistics,
+} from "./semantic-differential-responses.js";
 
 export const SEMANTIC_DIFFERENTIAL = "semantic-differential";
 
@@ -68,10 +76,19 @@ export function semanticDifferentialRules(definition) {
     return errors;
 }
 
-/** The registry entry, before its schema is loaded (see registry.js). */
+/**
+ * The registry entry, before its schemas are loaded (see registry.js), with
+ * the runtime of semantic-differential-responses.js (#1366).
+ */
 export const semanticDifferentialEntry = Object.freeze({
-    type:             SEMANTIC_DIFFERENTIAL,
-    definitionSchema: "semantic-differential/v1",
-    rules:            semanticDifferentialRules,
-    available:        true,
+    type:              SEMANTIC_DIFFERENTIAL,
+    definitionSchema:  "semantic-differential/v1",
+    rules:             semanticDifferentialRules,
+    available:         true,
+    responseSchema:    SEMANTIC_DIFFERENTIAL_RESPONSE_SCHEMA,
+    responseRules:     semanticDifferentialResponseRules,
+    normalizeResponse: normalizeSemanticDifferentialResponse,
+    statistics:        semanticDifferentialStatistics,
+    reportColumns:     SEMANTIC_DIFFERENTIAL_REPORT_COLUMNS,
+    reportRow:         semanticDifferentialReportRow,
 });

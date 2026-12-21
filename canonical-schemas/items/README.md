@@ -41,6 +41,21 @@ Completeness rules for the registry, from the conditional rules of v1 (`ans_form
 
 `semantic-differential-response/v1` holds `value`, the point picked (an integer from 1), and an optional plain-text `justification`. Both depend on the definition, and the registry checks them against it: `value` is at most `points`, and the justification is present and long enough when the definition says so.
 
+The registry counts the minimum length in words: the justification is trimmed and split on whitespace, as the v1 route counted it, and one that is empty once trimmed counts as none. The minimum is `min_just_length` when `justification_minimum_length_required` is true and none otherwise (the v1 route applied `min_just_length` whatever the flag said). It applies to any justification given, required or not.
+
+## The registry's runtime
+
+Epic #1364 (#1366) adds what the runtime needs to the registry, in `ethicapp/backend/services/item-types/`. Each function exists on a registry built with `createItemTypeRegistry()` and as a module export that uses the default registry. Only available types have a runtime: the rankable list has no response schema yet, and every function below refuses it as `unavailable-type`.
+
+| Function | Returns |
+| --- | --- |
+| `materializeItem(item)` | `{ itemKey, itemType, definitionSchema, definition }` for an item of a v2 design snapshot, with a copy of its definition. It throws an `ItemTypeRuntimeError` (`code`, `errors`) for an item that is not an object, an unknown or unavailable type, another definition schema, a definition that does not match it, or a key that is not a key. Completeness is launch's check and is not repeated. |
+| `validateResponse({ itemType, definition, responseSchema, body })` | `{ ok, errors, responseSchema, response }`. `responseSchema` is optional and must be the type's when given. The body is validated against the response schema first, then against the definition's rules. When `ok`, `response` is the body to store (the justification trimmed, or left out when empty) and `responseSchema` the id to store with it. |
+| `responseStatistics({ itemType, definition, responses })` | The statistics of one item's current responses (one body per participant). For a semantic differential: `count`, `completeCount` (with a justification where one is required, the count `GET /phases/:id/stats` reports), `distribution` (one `{ value, count }` per point), and `mean`, `standardDeviation` and `coefficientOfVariation`, null without responses. |
+| `reportColumns(itemType)`, `reportRow({ itemType, definition, body })` | The item's columns of the responses report, in order, and one response's values for them. For a semantic differential: `question_text` (plain text), `left_pole`, `right_pole`, `max_scale_range`, `selected_value` and `comment`, the columns of the current responses CSV that come from the question and the answer. |
+
+Response errors are `{ code, path, ...details }` with stable codes (`RESPONSE_ERROR_CODES` in `item-type-errors.js`), and `path` names the argument the value came in, such as `body.value`. `unknown-type`, `unavailable-type`, `response-schema-mismatch` and `invalid-definition` come from the item instance or the caller. The participant's mistakes are `schema-violation` (with the JSON Schema `keyword`; its English `message` is for logs only), `value-out-of-scale` (with `minimum` and `maximum`), `justification-required` and `justification-too-short` (with `minimum`, in words).
+
 ## rankable-list/v1
 
 An optional prompt and the elements participants put in order. Converted v1 ranking designs hold these items, and the registry marks the type as not available to the editor or to launch until the rankable list epic (decision D).

@@ -43,6 +43,77 @@ export const COMPLETENESS_ERROR_CODES = Object.freeze({
     DUPLICATE_KEY:                        "duplicate-key",
 });
 
+/**
+ * Response errors (#1366): `validateResponse` refuses a response. Paths name
+ * the argument the offending value came in: `itemType`, `responseSchema`,
+ * `definition...` or `body...`, for example `body.value`.
+ *
+ * The first four come from the item instance or the caller, not from the
+ * participant: the participant's own mistakes are `schema-violation` and the
+ * rule codes after it. Schema violations keep the validator's English
+ * `message` for logs only; it is never shown to the participant.
+ */
+export const RESPONSE_ERROR_CODES = Object.freeze({
+    // `itemType` names no registered item type.
+    UNKNOWN_TYPE:             "unknown-type",
+    // The item type is registered but not available (decision D of #1321).
+    UNAVAILABLE_TYPE:         "unavailable-type",
+    // `responseSchema` is not the one the type's entry declares
+    // (detail: `expected`).
+    RESPONSE_SCHEMA_MISMATCH: "response-schema-mismatch",
+    // The item instance's definition does not match its definition schema
+    // (details: `keyword`, `message`).
+    INVALID_DEFINITION:       "invalid-definition",
+    // The body does not match the response schema (details: `keyword`,
+    // `message`): not an object, a missing or non-integer value, a value
+    // below 1, a justification that is not a string, an unknown property.
+    SCHEMA_VIOLATION:         "schema-violation",
+    // The value is above the scale (details: `minimum`, `maximum`).
+    VALUE_OUT_OF_SCALE:       "value-out-of-scale",
+    // The definition requires a justification and the body has none, or only
+    // whitespace.
+    JUSTIFICATION_REQUIRED:   "justification-required",
+    // The justification has fewer words than the definition's minimum
+    // (detail: `minimum`, in words).
+    JUSTIFICATION_TOO_SHORT:  "justification-too-short",
+});
+
+/**
+ * Runtime errors (#1366): `materializeItem`, `responseStatistics`,
+ * `reportColumns` and `reportRow` throw an `ItemTypeRuntimeError` with one of
+ * these codes, or with a shape error code (see SHAPE_ERROR_CODES) when the
+ * item to materialize does not match its definition schema.
+ */
+export const RUNTIME_ERROR_CODES = Object.freeze({
+    // The type names no registered item type.
+    UNKNOWN_TYPE:       "unknown-type",
+    // The item type is registered but not available.
+    UNAVAILABLE_TYPE:   "unavailable-type",
+    // The definition does not match the type's definition schema.
+    INVALID_DEFINITION: "invalid-definition",
+    // The item's key is not a key (see item-keys.js).
+    INVALID_KEY:        "invalid-key",
+});
+
+/**
+ * The item type registry cannot do what was asked with this item or type
+ * (#1366). `code` is the first error's code; `errors` lists every error as
+ * `{ code, path, ...details }`. A server-side problem: the item comes from a
+ * design snapshot that launch validated.
+ */
+export class ItemTypeRuntimeError extends Error {
+    /**
+     * @param {string} message
+     * @param {Array<{code: string, path: string}>} errors
+     */
+    constructor(message, errors) {
+        super(message);
+        this.name = "ItemTypeRuntimeError";
+        this.code = errors[0]?.code;
+        this.errors = errors;
+    }
+}
+
 /** The schema files of an item type cannot be loaded. */
 export class ItemTypeSchemaError extends Error {
     /**
