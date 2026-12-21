@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "ethicapp-design/v2",
+  "title": "",
+  "phases": [
+    {
+      "key": "f611309f-8bd8-4872-be0b-64eb4e6d96b4",
+      "mode": "individual",
+      "chat": false,
+      "anonymous": false,
+      "stdntAmount": 1,
+      "grouping_algorithm": null,
+      "instructions": "",
+      "prevPhasesResponse": [],
+      "items": [
+        {
+          "key": "eb9e4486-8f31-480d-835e-514d11fbf215",
+          "type": "semantic-differential",
+          "definitionSchema": "semantic-differential/v1",
+          "definition": {
+            "q_text": "",
+            "l_pole": "",
+            "r_pole": "",
+            "points": 0,
+            "just_required": false,
+            "justification_minimum_length_required": true,
+            "min_just_length": 0
+          }
+        }
+      ]
+    }
+  ]
+}
