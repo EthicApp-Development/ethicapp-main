@@ -1,0 +1,10 @@
+{
+  "q_text": "Should Ana report her colleague?",
+  "q_text_content_type": "text/plain",
+  "l_pole": "She must report",
+  "r_pole": "She must not report",
+  "just_required": true,
+  "justification_minimum_length_required": true,
+  "min_just_length": 20,
+  "values": 7
+}

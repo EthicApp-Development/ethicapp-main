@@ -1,0 +1,26 @@
+{
+  "q_text": "Order the people by how much responsibility they bear.",
+  "elements": [
+    {
+      "key": "27d3c07e-4ccd-401e-8993-7f54935756b2",
+      "name": "Ana",
+      "just_required": true,
+      "justify_order": true,
+      "min_just_length": 10
+    },
+    {
+      "key": "93b7048e-563d-4cea-9444-634bb3784585",
+      "name": "Her colleague",
+      "just_required": true,
+      "justify_order": false,
+      "min_just_length": 0
+    },
+    {
+      "key": "38b9cdc1-8aef-439c-8650-97d0e1b41074",
+      "name": "The hospital",
+      "just_required": false,
+      "justify_order": false,
+      "min_just_length": 0
+    }
+  ]
+}

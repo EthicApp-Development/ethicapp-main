@@ -1,0 +1,18 @@
+{
+  "elements": [
+    {
+      "key": "27d3c07e-4ccd-401e-8993-7f54935756b2",
+      "name": "Ana",
+      "just_required": true,
+      "justify_order": true,
+      "min_just_length": 10
+    },
+    {
+      "key": "93b7048e-563d-4cea-9444-634bb3784585",
+      "name": "Her colleague",
+      "just_required": true,
+      "justify_order": false,
+      "min_just_length": 0
+    }
+  ]
+}

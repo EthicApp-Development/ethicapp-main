@@ -1,0 +1,9 @@
+{
+  "q_text": "How serious is the colleague's mistake?",
+  "l_pole": "Minor",
+  "r_pole": "Very serious",
+  "points": 5,
+  "just_required": false,
+  "justification_minimum_length_required": false,
+  "min_just_length": 0
+}
