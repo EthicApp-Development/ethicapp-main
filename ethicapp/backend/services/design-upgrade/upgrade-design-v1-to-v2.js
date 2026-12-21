@@ -26,10 +26,10 @@
 //   dropped content is recorded as a warning (upgrade-warnings.js). The
 //   result is not required to be complete (decision B): empty texts stay
 //   empty.
-import { randomUUID } from "node:crypto";
-
+import { newKey as defaultNewKey } from "../../../common/modules/item-keys.js";
 import { ROW_DERIVED_DESIGN_FIELDS } from "../../helpers/design-document.js";
 import { convertPhase } from "./convert-phase.js";
+import { validateDesignV2Shape } from "./design-v2-shape.js";
 import {
     DESIGN_V2_SCHEMA_VERSION,
     V1_RANKING,
@@ -46,17 +46,6 @@ const ROOT_FIELDS = ["title", "description", "metainfo", "type", "roles", "phase
 // Not content: the editor's validity flag and the fields that come from the
 // designs row (helpers/design-document.js).
 const SILENT_ROOT_FIELDS = ["valid", "public", "locked", "userOwned", ...ROW_DERIVED_DESIGN_FIELDS];
-
-// TODO(#1323): default to `newKey` from ethicapp/common/modules/item-keys.js
-// once the item type registry merges. Same format: a UUID v4.
-const defaultNewKey = () => randomUUID();
-
-// TODO(#1322, #1323): default to validating against
-// canonical-schemas/design/ethicapp-design-v2.schema.json and each item with
-// `validateItemDefinition` (shape errors only) from
-// ethicapp/backend/services/item-types/, once both merge. Until then callers
-// that need validation inject it.
-const defaultValidate = () => [];
 
 function nonEmptyString(value) {
     return typeof value === "string" && value !== "" ? value : null;
@@ -119,10 +108,11 @@ function inputPhases(document, log) {
  *     newKey?: () => string,
  *     validate?: (document: object) => Array<object>,
  * }} [options]
- *   - `newKey` generates each phase and item key (default: a random UUID v4).
- *     A counter-based generator makes the output fully deterministic.
+ *   - `newKey` generates each phase and item key (default: `newKey` from
+ *     common/modules/item-keys.js, a lowercase UUID v4). A counter-based
+ *     generator makes the output fully deterministic.
  *   - `validate` returns the errors of a v2 document, empty when it is valid
- *     in shape (default: none yet; see the TODO above).
+ *     in shape (default: `validateDesignV2Shape`, design-v2-shape.js).
  * @returns {{ document: object|null, warnings: UpgradeWarning[], errors: Array<object> }}
  *   A v2 input (`schemaVersion: "ethicapp-design/v2"`) is returned as is:
  *   `document` is the same object, not a copy, with no warnings, and the
@@ -132,7 +122,7 @@ function inputPhases(document, log) {
  * @throws {TypeError} When `document` is not an object.
  */
 export function upgradeDesignV1ToV2(document, options = {}) {
-    const { newKey = defaultNewKey, validate = defaultValidate } = options;
+    const { newKey = defaultNewKey, validate = validateDesignV2Shape } = options;
     if (!isPlainObject(document)) {
         throw new TypeError("upgradeDesignV1ToV2 expects a design document object");
     }

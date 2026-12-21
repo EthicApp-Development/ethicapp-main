@@ -1,19 +1,12 @@
-// A test-only validator of the design v2 contract (epic #1321), injected as
-// upgradeDesignV1ToV2's `options.validate` until the real design v2 schema
-// (#1322) and the item type registry (#1323) merge. It checks the shape with
-// design-v2-contract.schema.json and the references the schema cannot:
-// keys unique within the design, `prevPhasesResponse` naming earlier phases,
-// and `contextItemKeys` naming items of the same phase.
-/* global URL */
-import fs from "node:fs";
-import { Validator } from "@cfworker/json-schema";
+// Test-only checks of the key rules the design v2 schema cannot express
+// (epic #1321): keys unique within the design, `prevPhasesResponse` naming
+// earlier phases, and `contextItemKeys` naming items of the same phase.
+// Design validation on save (#1325) owns these rules; until it merges, the
+// tests add them to upgradeDesignV1ToV2's default shape validation, so every
+// converted fixture is checked against both.
+import { validateDesignV2Shape } from "../design-v2-shape.js";
 
-const schema = JSON.parse(
-    fs.readFileSync(new URL("./design-v2-contract.schema.json", import.meta.url), "utf8"),
-);
-const shapeValidator = new Validator(schema, "2020-12", false);
-
-function referenceErrors(document) {
+export function referenceErrors(document) {
     const errors = [];
     const seen = new Set();
     const claim = (key, path) => {
@@ -57,18 +50,14 @@ function referenceErrors(document) {
 }
 
 /**
+ * The default shape validation, then, on a document of the right shape, the
+ * key rules.
  * @param {object} document
- * @returns {Array<{ path: string, error: string }>} Empty when valid.
+ * @returns {Array<object>} Empty when valid.
  */
-export function validateAgainstContract(document) {
-    const result = shapeValidator.validate(document);
-    if (!result.valid) {
-        return result.errors.map(({ instanceLocation, error }) => ({
-            path: instanceLocation.replace(/^#/u, ""),
-            error,
-        }));
-    }
-    return referenceErrors(document);
+export function validateWithReferences(document) {
+    const shapeErrors = validateDesignV2Shape(document);
+    return shapeErrors.length > 0 ? shapeErrors : referenceErrors(document);
 }
 
 /**

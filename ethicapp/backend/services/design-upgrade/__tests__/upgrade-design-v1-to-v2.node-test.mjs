@@ -1,7 +1,8 @@
 // upgradeDesignV1ToV2 (#1324) over the canonical seeds, ranking designs and
 // anonymized shapes of the invalid designs the takeout live check found.
-// Documents are validated against the design v2 contract with a test-only
-// validator (contract-validator.mjs) until the real schema and registry merge.
+// Documents are validated with the default shape validation (the design v2
+// schema and the item type registry) plus the key rules of
+// reference-checks.mjs, which design validation on save (#1325) will own.
 /* global URL, structuredClone */
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -12,7 +13,7 @@ import {
     UPGRADE_WARNING_CODES as CODES,
     upgradeDesignV1ToV2,
 } from "../upgrade-design-v1-to-v2.js";
-import { counterKeys, validateAgainstContract } from "./contract-validator.mjs";
+import { counterKeys, referenceErrors, validateWithReferences } from "./reference-checks.mjs";
 
 const FIXTURES = new URL("./fixtures/", import.meta.url);
 const FIXTURE_NAMES = fs.readdirSync(FIXTURES).filter(name => name.endsWith(".json")).sort();
@@ -25,7 +26,7 @@ function fixture(name) {
 function upgrade(name, options = {}) {
     return upgradeDesignV1ToV2(fixture(name), {
         newKey:   counterKeys(),
-        validate: validateAgainstContract,
+        validate: validateWithReferences,
         ...options,
     });
 }
@@ -281,7 +282,7 @@ describe("ranking designs", () => {
         input.phases[0].q_text_content_type = "text/markdown";
         const result = upgradeDesignV1ToV2(input, {
             newKey:   counterKeys(),
-            validate: validateAgainstContract,
+            validate: validateWithReferences,
         });
         assert.deepEqual(result.errors, []);
         const { definition } = result.document.phases[0].items[0];
@@ -407,7 +408,7 @@ describe("repairs", () => {
         input.phases[0].q_text = "Read the case first.";
         const result = upgradeDesignV1ToV2(input, {
             newKey:   counterKeys(),
-            validate: validateAgainstContract,
+            validate: validateWithReferences,
         });
         assert.deepEqual(result.errors, []);
         assert.equal(result.document.phases[0].instructions, "Read the case first.");
@@ -534,7 +535,7 @@ describe("repairs", () => {
         delete input.type;
         const result = upgradeDesignV1ToV2(input, {
             newKey:   counterKeys(),
-            validate: validateAgainstContract,
+            validate: validateWithReferences,
         });
         assert.deepEqual(result.errors, []);
         assert.equal(result.document.phases[0].items[0].type, "semantic-differential");
@@ -547,7 +548,7 @@ describe("repairs", () => {
         input.roles = [{ name: "Unused" }];
         const result = upgradeDesignV1ToV2(input, {
             newKey:   counterKeys(),
-            validate: validateAgainstContract,
+            validate: validateWithReferences,
         });
         assert.deepEqual(result.errors, []);
         assert.equal(result.document.title, "");
@@ -594,7 +595,7 @@ describe("inputs that are not converted", () => {
         const snapshot = structuredClone(document);
         const again = upgradeDesignV1ToV2(document, {
             newKey:   () => assert.fail("a v2 document needs no keys"),
-            validate: validateAgainstContract,
+            validate: validateWithReferences,
         });
         assert.equal(again.document, document);
         assert.deepEqual(again.document, snapshot);
@@ -604,7 +605,7 @@ describe("inputs that are not converted", () => {
 
     it("passes a v2 document's validation errors through", () => {
         const document = { schemaVersion: "ethicapp-design/v2", title: "x", phases: [], extra: 1 };
-        const result = upgradeDesignV1ToV2(document, { validate: validateAgainstContract });
+        const result = upgradeDesignV1ToV2(document, { validate: validateWithReferences });
         assert.equal(result.document, document);
         assert.deepEqual(result.warnings, []);
         assert.equal(result.errors.length > 0, true);
@@ -644,8 +645,29 @@ describe("options", () => {
         assert.deepEqual(result.errors, errors);
     });
 
-    it("validates nothing by default until the v2 schema and the registry merge", () => {
+    it("validates the shape by default", () => {
         assert.deepEqual(upgradeDesignV1ToV2(fixture("seed-one-phase-ai.json")).errors, []);
+        const result = upgradeDesignV1ToV2(fixture("seed-one-phase-ai.json"), {
+            newKey: () => "not-a-key",
+        });
+        assert.equal(result.errors.length > 0, true);
+        for (const error of result.errors) {
+            assert.equal(error.code, "schema-violation");
+            assert.match(error.path, /\/(?:key|contextItemKeys\/\d+)$/u);
+        }
+    });
+
+    it("generates lowercase UUID v4 keys by default", () => {
+        const { document } = upgradeDesignV1ToV2(fixture("seed-three-phases-ai.json"));
+        const keys = document.phases.flatMap(phase => [
+            phase.key,
+            ...phase.items.map(item => item.key),
+        ]);
+        assert.equal(new Set(keys).size, keys.length);
+        for (const value of keys) {
+            assert.match(value, UUID_V4);
+        }
+        assert.deepEqual(referenceErrors(document), []);
     });
 });
 
@@ -656,7 +678,7 @@ describe("the test validator", () => {
         second.items[0].key = first.key;
         first.prevPhasesResponse = [second.key];
         second.externalServices.contextItemKeys = [first.items[0].key];
-        assert.deepEqual(validateAgainstContract(document).map(error => error.path), [
+        assert.deepEqual(validateWithReferences(document).map(error => error.path), [
             "/phases/0/prevPhasesResponse/0",
             "/phases/1/items/0/key",
             "/phases/1/externalServices/contextItemKeys/0",
