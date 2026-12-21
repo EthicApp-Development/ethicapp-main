@@ -13,19 +13,24 @@
  * 3. a start by the deadline runner (`trigger: "deadline"`, #1110) goes on
  *    only when the activity's time mode is hard and the current phase's
  *    deadline has passed and was not yet handled, which it marks handled;
- * 4. the design's phase after the current one is read from the database, not
- *    from the request, and it must be one that can run: a phase whose
- *    services require a case input (#1220) that the case's analyses do not
- *    provide is refused, and the teacher is told what is missing;
+ * 4. the phase after the current one is read from the activity's design
+ *    snapshot (#1368, helpers/activity-design.js), not from the request, and
+ *    it must be one that can run: a phase with no mode, an unknown grouping or
+ *    an item whose type the item type registry does not make available
+ *    (#1371) is refused, and so is a phase whose services require a case input
+ *    (#1220) that the case's analyses do not provide, telling the teacher what
+ *    is missing;
  * 5. a start by the teacher marks the current phase's deadline, if it has
  *    one, as handled, so that the runner never acts on it;
  * 6. phases numbered above the current one, left by a start that failed
  *    halfway before this transaction existed, are removed with their items
- *    and groups;
- * 7. the phase, its items and, for a team phase, its groups are inserted;
- *    the phase records its start, what started it and, in an activity with
- *    a time mode, its duration and deadline (epic #1105), all from the
- *    database's clock;
+ *    and groups; their item instances and chat rooms go with them, through
+ *    the cascades of V56;
+ * 7. the phase, its item instances (helpers/phase-items-helper.js) and, for
+ *    a team phase, its groups and one chat room per group
+ *    (helpers/phase-chat-rooms.js) are inserted; the phase records its start,
+ *    what started it and, in an activity with a time mode, its duration and
+ *    deadline (epic #1105), all from the database's clock;
  * 8. the session moves to the new phase (TRANSITION_SESSION_SQL).
  *
  * Any failure rolls all of it back. Only after the commit are the students'
@@ -45,13 +50,19 @@ import defaultPhaseClockNotifier from "./phase-clock-notifier.js";
 import { dispatchPhaseHook as defaultDispatchPhaseHook } from "./external-service-dispatch.js";
 import { shouldDispatchActivityStarted } from "./activity-lifecycle-helper.js";
 import { TRANSITION_SESSION_SQL } from "./teacher-activity-writes.js";
-import { phaseItemWriters } from "./phase-items-helper.js";
+import {
+    insertItemInstances,
+    materializePhaseItems,
+    unavailableItemTypeProblem,
+} from "./phase-items-helper.js";
+import { openChatRooms } from "./phase-chat-rooms.js";
 import { groupingAlgorithms, insertGroups } from "./groups-helper.js";
 import { isValidPhaseDuration } from "./phase-duration.js";
 import { phaseExternalServices } from "./phase-external-services.js";
 import { activityDesignDocumentSql } from "./activity-design.js";
 import externalServicesRegistry from "../services/external-services.service.js";
 import { checkCaseInputsWithRegistry } from "../services/case-input-validation.service.js";
+import { getItemTypeRegistry, ItemTypeRuntimeError } from "../services/item-types/index.js";
 
 const IN_PROGRESS = getStatusCode("in_progress");
 const FINISHED = getStatusCode("finished");
@@ -111,7 +122,9 @@ export const LEFTOVER_PHASES_SQL = `
     ORDER BY id
 `;
 
-// $1 phase ids, in this order.
+// $1 phase ids, in this order. Item instances and chat rooms cascade from
+// stages (V56), and rooms also from teams. differential and actors hold the
+// items of phases started before #1371, until #1380 drops them.
 export const DELETE_LEFTOVER_PHASES_SQL = [
     `DELETE FROM teamusers AS tu
      USING teams AS t
@@ -147,25 +160,52 @@ export const MARK_DEADLINE_HANDLED_SQL = `
 `;
 
 // $1 number, $2 type (the phase's mode), $3 anon, $4 chat, $5 session id,
-// $6 prev_ans, $7 question, $8 grouping, $9 start_trigger, $10
-// duration_seconds, or null for a phase without a deadline. started_at and
-// ends_at come from the database's clock.
+// $6 prev_ans, $7 grouping, $8 start_trigger, $9 duration_seconds, or null
+// for a phase without a deadline. started_at and ends_at come from the
+// database's clock. `question`, a v1 ranking phase's text, is left null: a v2
+// item carries its own text.
 export const INSERT_PHASE_SQL = `
     INSERT INTO stages (
-        number, type, anon, chat, sesid, prev_ans, question, grouping,
+        number, type, anon, chat, sesid, prev_ans, grouping,
         started_at, start_trigger, duration_seconds, ends_at
     )
     VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8,
-        now(), $9, $10, now() + $10::integer * interval '1 second'
+        $1, $2, $3, $4, $5, $6, $7,
+        now(), $8, $9, now() + $9::integer * interval '1 second'
     )
     RETURNING id
 `;
 
 /**
- * The `stages` columns of a design's phase, as the dashboard used to send
- * them: the mode as the type, the previous phases whose answers are shown as
- * JSON, and `size:algorithm` as the grouping of a team phase.
+ * The numbers (from 1, as `stages.number`) of the earlier phases whose
+ * responses phase `phaseIndex` shows: its `prevPhasesResponse`, which holds
+ * phase keys in a v2 design, resolved against the design's phases, in the
+ * design's order. A key of no earlier phase, which design validation refuses,
+ * is left out.
+ *
+ * `stages.prev_ans` keeps phase numbers, as before v2, so that the readers of
+ * previous responses, which take phase numbers, need no change (#1372).
+ *
+ * @param {Object[]} phases The design's phases.
+ * @param {number} phaseIndex The phase's index in `phases`, from 0.
+ * @returns {number[]}
+ */
+export function previousPhaseNumbers(phases, phaseIndex) {
+    const keys = phases[phaseIndex]?.prevPhasesResponse;
+    if (!Array.isArray(keys)) {
+        return [];
+    }
+    const wanted = new Set(keys);
+    return phases.slice(0, phaseIndex)
+        .map((phase, index) => (wanted.has(phase?.key) ? index + 1 : null))
+        .filter(number => number !== null);
+}
+
+/**
+ * The `stages` columns of phase `phaseIndex` of a v2 design, as the dashboard
+ * used to send them: the mode as the type, the numbers of the previous phases
+ * whose answers are shown as JSON (previousPhaseNumbers), and
+ * `size:algorithm` as the grouping of a team phase.
  *
  * `durationSeconds` is the phase's `durationMinutes` (#1107) in seconds when
  * the activity has a time mode (`soft` or `hard`), and null otherwise: for
@@ -173,10 +213,12 @@ export const INSERT_PHASE_SQL = `
  * valid one, which saving a design refuses (helpers/design-validation.js): such
  * a phase runs untimed rather than failing to start.
  *
- * @param {Object} phase A phase of the design (`designs.design.phases[]`).
+ * @param {Object[]} phases The design's phases.
+ * @param {number} phaseIndex The phase's index in `phases`, from 0.
  * @param {string} [timeMode] The session's `time_mode`.
  */
-export function phaseColumns(phase, timeMode = "none") {
+export function phaseColumns(phases, phaseIndex, timeMode = "none") {
+    const phase = phases[phaseIndex];
     const timed = TIMED_MODES.has(timeMode) && isValidPhaseDuration(phase.durationMinutes);
     const grouping = phase.mode === "team"
         ? `${phase.stdntAmount}:${phase.grouping_algorithm}`
@@ -185,22 +227,31 @@ export function phaseColumns(phase, timeMode = "none") {
         type:            phase.mode,
         anon:            phase.anonymous || false,
         chat:            phase.chat || false,
-        prevAns:         JSON.stringify(phase.prevPhasesResponse) || null,
-        question:        phase.q_text || null,
+        prevAns:         JSON.stringify(previousPhaseNumbers(phases, phaseIndex)),
         grouping,
         durationSeconds: timed ? phase.durationMinutes * 60 : null,
     };
 }
 
 /**
- * Why the design's phase cannot be started, or null when it can.
+ * Why the design's phase cannot be started, or null when it can: a phase of
+ * an `ethicapp-design/v2` document needs a mode and its items, each of a type
+ * the item type registry makes available, and a team phase a known grouping.
+ *
+ * @param {Object} phase
+ * @param {{ isAvailable: (type: unknown) => boolean }} [registry]
+ * @returns {string|null}
  */
-export function phaseDesignProblem(designType, phase) {
-    if (!phaseItemWriters[designType]) {
-        return `Unsupported design type: ${designType}`;
-    }
+export function phaseDesignProblem(phase, registry = getItemTypeRegistry()) {
     if (!phase || typeof phase !== "object" || typeof phase.mode !== "string" || !phase.mode) {
         return "The design's phase has no mode.";
+    }
+    if (!Array.isArray(phase.items)) {
+        return "The design's phase has no items.";
+    }
+    const unavailable = unavailableItemTypeProblem(phase, registry);
+    if (unavailable) {
+        return unavailable;
     }
     if (phase.mode !== "team") {
         return null;
@@ -281,6 +332,9 @@ function defaultNotifyPhaseStarted(sessionId, transition) {
  *        provide (#1220); checkPhaseCaseInputs() by default.
  * @param {() => number} [dependencies.random] For the random grouping.
  * @param {{ warn: Function, error: Function }} [dependencies.logger]
+ * @param {{ isAvailable: Function, materializeItem: Function }} [dependencies.itemTypes]
+ *        The item type registry (services/item-types/); the default one,
+ *        built on first use, when omitted.
  */
 export function createPhaseStarter({
     connect = defaultConnect,
@@ -290,7 +344,10 @@ export function createPhaseStarter({
     checkCaseInputs = checkPhaseCaseInputs,
     random = Math.random,
     logger = console,
+    itemTypes = null,
 } = {}) {
+    const registry = () => itemTypes ?? getItemTypeRegistry();
+
     async function removeLeftoverPhases(client, sessionId, currentPhaseNumber) {
         const { rows } = await client.query(LEFTOVER_PHASES_SQL, [sessionId, currentPhaseNumber]);
         if (rows.length === 0) {
@@ -313,6 +370,20 @@ export function createPhaseStarter({
             random,
         });
         return insertGroups(client, { sessionId, phaseId, groups });
+    }
+
+    // The phase's item instances, or the reason they cannot be materialized.
+    // Launch refused an incomplete design, so a refusal here means a snapshot
+    // that no longer passes the registry.
+    function materialize(phase) {
+        try {
+            return { instances: materializePhaseItems(phase, registry()) };
+        } catch (error) {
+            if (error instanceof ItemTypeRuntimeError) {
+                return { problem: error.message };
+            }
+            throw error;
+        }
     }
 
     // Rolled back: nothing was written.
@@ -375,9 +446,13 @@ export function createPhaseStarter({
         }
 
         const phase = phases[currentPhaseNumber];
-        const problem = phaseDesignProblem(design.type, phase);
+        const problem = phaseDesignProblem(phase, registry());
         if (problem) {
             return settle({ status: "invalid_design", problem });
+        }
+        const materialized = materialize(phase);
+        if (materialized.problem) {
+            return settle({ status: "invalid_design", problem: materialized.problem });
         }
 
         // A phase whose services cannot run without a case input the case's
@@ -403,7 +478,7 @@ export function createPhaseStarter({
         await removeLeftoverPhases(client, sessionId, currentPhaseNumber);
 
         const number = currentPhaseNumber + 1;
-        const columns = phaseColumns(phase, session.time_mode);
+        const columns = phaseColumns(phases, currentPhaseNumber, session.time_mode);
         const { rows: [inserted] } = await client.query(INSERT_PHASE_SQL, [
             number,
             columns.type,
@@ -411,17 +486,23 @@ export function createPhaseStarter({
             columns.chat,
             sessionId,
             columns.prevAns,
-            columns.question,
             columns.grouping,
             trigger,
             columns.durationSeconds,
         ]);
         const phaseId = Number(inserted.id);
 
-        await phaseItemWriters[design.type](client, { phase, phaseId, sessionId, teacherId });
+        await insertItemInstances(client, {
+            sessionId,
+            phaseId,
+            instances: materialized.instances,
+        });
 
         if (phase.mode === "team") {
-            await formGroups(client, { phase, phaseId, sessionId, currentPhaseNumber });
+            const groupIds = await formGroups(client, {
+                phase, phaseId, sessionId, currentPhaseNumber,
+            });
+            await openChatRooms(client, { sessionId, phaseId, groupIds });
         }
 
         const moved = await client.query(TRANSITION_SESSION_SQL,

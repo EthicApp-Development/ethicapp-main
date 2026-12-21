@@ -133,7 +133,8 @@ export function semanticDifferentialItem(question, path, { newKey, log }) {
 
 /**
  * An element of a rankable list from a v1 role, with the justification the
- * runtime applies today (rankingItems in helpers/phase-items-helper.js): a
+ * v1 runtime applied (rankingItems in helpers/phase-items-helper.js, until
+ * #1371): a
  * role with a `type` is justified, in order when the type is "order", with
  * `wc` as the minimum length. `justification_required` and
  * `justification_minimum_length_required` are not read at runtime; a warning
