@@ -308,6 +308,7 @@ import phaseExternalServicesSummaryComponent
 import richTextComponent from "../../components/rich-text.component.js";
 import richTextEditorComponent from "../../components/rich-text-editor.component.js";
 import previousPhasesSelectorComponent from "../../components/previous-phases-selector.component.js";
+import contextItemsPickerComponent from "../../components/context-items-picker.component.js";
 import numericInputWithSpinbuttonComponent from "../../components/numeric-input-with-spinbutton.component.js";
 import phaseMoverComponent from "../../components/phase-mover.component.js";
 import itemDeleterComponent from "../../components/item-deleter.component.js";
@@ -371,6 +372,7 @@ app.component("phaseExternalServicesSummary", phaseExternalServicesSummaryCompon
 app.component("richText", richTextComponent);
 app.component("richTextEditor", richTextEditorComponent);
 app.component('previousPhasesSelector', previousPhasesSelectorComponent);
+app.component('contextItemsPicker', contextItemsPickerComponent);
 app.component('numericInputWithSpinbutton', numericInputWithSpinbuttonComponent);
 app.component('phaseMover', phaseMoverComponent);
 app.component('itemMover', itemMoverComponent);
