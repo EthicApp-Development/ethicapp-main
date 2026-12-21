@@ -11,6 +11,8 @@
 //
 // Another teacher's design names its author from the creator's account:
 // `authorName`, and `authorEmail` unless the account was anonymized (#877).
+// An anonymized creator's design is attributed to the name forgetting kept,
+// the row's `author_name` (#1353; getDesignAuthorName).
 // The teacher's own designs carry null in both. The stored completeness
 // (#1325) is a row field too: `complete`, and on GET /designs/:id also
 // `completenessErrors`.

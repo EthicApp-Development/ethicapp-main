@@ -821,6 +821,7 @@ router.get("/designs", async (req, res) => {
                        d.is_editable_copy,
                        d.case_id,
                        d.created_at,
+                       d.author_name,
                        c.id IS NOT NULL AS case_found,
                        c.creator AS case_creator,
                        c.title AS case_title,
@@ -1134,7 +1135,7 @@ router.post("/designs/:id/duplicate", async (req, res) => {
             const designResult = await client.query(`
                 SELECT d.id, d.creator, d.design, d.visibility, d.license_code, d.attribution_text,
                        d.language_code, d.archived,
-                       d.case_id, d.original_design_id,
+                       d.case_id, d.original_design_id, d.author_name,
                        c.language_code AS case_language_code,
                        u.firstname AS creator_firstname, u.lastname AS creator_lastname,
                        u.name AS creator_name, u.mail AS creator_email,
