@@ -37,6 +37,8 @@ const OTHER_PHASE_ID = 200;
 const GROUP_ID = 77;
 const DESIGN_ID = 1;
 const OTHER_DESIGN_ID = 2;
+const INCOMPLETE_DESIGN_ID = 3;
+const UNCONVERTED_DESIGN_ID = 4;
 const UNKNOWN_ID = 999;
 
 // --- Fake PostgreSQL -------------------------------------------------------
@@ -57,9 +59,13 @@ const phases = new Map([
     [OTHER_PHASE_ID, { sesid: OTHER_SESSION_ID }],
 ]);
 // The other teacher's design is public: launching still needs one's own.
+// `complete` is the stored completeness (#1325); a v1 design the cutover has
+// not converted has none.
 const designs = new Map([
-    [DESIGN_ID, { creator: OWNER.uid, visibility: "private" }],
-    [OTHER_DESIGN_ID, { creator: OTHER_TEACHER.uid, visibility: "public" }],
+    [DESIGN_ID, { creator: OWNER.uid, visibility: "private", complete: true }],
+    [OTHER_DESIGN_ID, { creator: OTHER_TEACHER.uid, visibility: "public", complete: true }],
+    [INCOMPLETE_DESIGN_ID, { creator: OWNER.uid, visibility: "private", complete: false }],
+    [UNCONVERTED_DESIGN_ID, { creator: OWNER.uid, visibility: "private", complete: null }],
 ]);
 const groups = new Map([
     [GROUP_ID, { stageid: PHASE_ID, members: [STUDENT.uid, PEER.uid] }],
@@ -135,7 +141,9 @@ function rowsFor(sql, params = []) {
     }
     if (sql === DESIGN_LAUNCH_SQL) {
         const design = designs.get(first);
-        return design ? [{ design_id: first, owned: design.creator === second }] : [];
+        return design
+            ? [{ design_id: first, owned: design.creator === second, complete: design.complete }]
+            : [];
     }
     if (/^\s*SELECT design\s+FROM designs\s+WHERE id = \$1;\s*$/u.test(sql)) {
         return designs.has(first) ? [{ design: launchedDesign }] : [];
@@ -319,6 +327,32 @@ describe("POST /activities", () => {
         assert.equal(status, 404);
         assert.deepEqual(body, { error: "Design not found." });
         assert.deepEqual(writes(), []);
+    });
+
+    it("refuses the owner's incomplete design with 409 and a code, without writing", async () => {
+        for (const designId of [INCOMPLETE_DESIGN_ID, UNCONVERTED_DESIGN_ID]) {
+            db.reset();
+            const { status, body } = await launch(OWNER, { designId });
+
+            assert.equal(status, 409, `design ${designId}`);
+            assert.deepEqual(body, {
+                error: "This design is not complete and cannot be launched.",
+                code:  "DESIGN_INCOMPLETE",
+            });
+            assert.deepEqual(writes(), []);
+        }
+    });
+
+    it("answers another teacher's design as unknown before its completeness", async () => {
+        designs.set(OTHER_DESIGN_ID, { ...designs.get(OTHER_DESIGN_ID), complete: false });
+        try {
+            const { status, body } = await launch(OWNER, { designId: OTHER_DESIGN_ID });
+
+            assert.equal(status, 404);
+            assert.deepEqual(body, { error: "Design not found." });
+        } finally {
+            designs.set(OTHER_DESIGN_ID, { ...designs.get(OTHER_DESIGN_ID), complete: true });
+        }
     });
 
     it("launches the activity for the owner with the owner's design", async () => {

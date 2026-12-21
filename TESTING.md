@@ -56,9 +56,9 @@ Integration tests should be explicit about their infrastructure requirements and
 
 The `test:integration` scripts run their files one at a time (`--test-concurrency=1`). All files share one database, and some assert on global state, such as the current AI service policy version, which a file running in parallel would change.
 
-Current integration suites (one disposable database with migrations V1 to V53 applied serves all three):
+Current integration suites (one disposable database with migrations V1 to V54 applied serves all three):
 
-- `ethicapp/backend`: `npm run test:integration` runs `**/*.integration-test.mjs` against the database in `ETHICAPP_INTEGRATION_DATABASE_URL`, which must have migrations V1 to V52 or later applied (the fixtures insert accounts without a RUT, one suite checks that V43 dropped `users.rut`, another checks the phase clock columns that V45 adds, another stores mediation decisions in the V46 table, with the coverage evidence column of V47, and the takeout suites read the design UUIDs of V51 and the `takeout_requests` table of V52). When the variable is unset, the suites are skipped with a message saying so. They insert rows that are not cleaned up (AI service policy versions are append-only), so point them at a disposable database. For example:
+- `ethicapp/backend`: `npm run test:integration` runs `**/*.integration-test.mjs` against the database in `ETHICAPP_INTEGRATION_DATABASE_URL`, which must have migrations V1 to V54 or later applied (the fixtures insert accounts without a RUT, one suite checks that V43 dropped `users.rut`, another checks the phase clock columns that V45 adds, another stores mediation decisions in the V46 table, with the coverage evidence column of V47, the takeout suites read the design UUIDs of V51 and the `takeout_requests` table of V52, and the design completeness suite checks the `designs.complete` and `designs.completeness_errors` columns of V54, their check, and the values the design save routes store and the launch check, `GET /designs/:id/valid` and design analyses read). When the variable is unset, the suites are skipped with a message saying so. They insert rows that are not cleaned up (AI service policy versions are append-only), so point them at a disposable database. For example:
 
   ```bash
   docker network create ethicapp-it

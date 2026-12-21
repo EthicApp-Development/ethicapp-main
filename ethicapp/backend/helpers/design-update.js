@@ -7,9 +7,10 @@
 
 export const DESIGN_LOCKED_CODE = "DESIGN_LOCKED";
 
-// The content update. `locked IS NOT TRUE` repeats the lock check inside the
-// UPDATE itself, so a design locked after the check is still not modified;
-// no returned row means the design is locked.
+// The content update, with the document's completeness (#1325): $9 complete
+// and $10 completeness_errors. `locked IS NOT TRUE` repeats the lock check
+// inside the UPDATE itself, so a design locked after the check is still not
+// modified; no returned row means the design is locked.
 export const UPDATE_UNLOCKED_DESIGN_SQL = `
     UPDATE designs
     SET design = $1,
@@ -18,7 +19,9 @@ export const UPDATE_UNLOCKED_DESIGN_SQL = `
         public = $5,
         license_code = $6,
         attribution_text = $7,
-        language_code = $8
+        language_code = $8,
+        complete = $9,
+        completeness_errors = $10
     WHERE id = $3
       AND locked IS NOT TRUE
     RETURNING id

@@ -126,13 +126,18 @@ export async function requirePhaseOwner(req, res, phaseId) {
 // too, for one phase or for a whole session; both owner-or-participant checks
 // share requireOwnerOrParticipant.
 
-// $1 design id, $2 requester id. One row when the design exists.
+// $1 design id, $2 requester id. One row when the design exists, with its
+// stored completeness (#1325).
 export const DESIGN_LAUNCH_SQL = `
     SELECT d.id AS design_id,
-           COALESCE(d.creator = $2, false) AS owned
+           COALESCE(d.creator = $2, false) AS owned,
+           d.complete
     FROM designs AS d
     WHERE d.id = $1
 `;
+
+// The refusal code of a launch with a design that is not complete.
+export const DESIGN_INCOMPLETE_CODE = "DESIGN_INCOMPLETE";
 
 // The owner and participant flags of session `s` for `requester`, a users row
 // joined only while the account is not anonymized. A participant is a user
@@ -181,12 +186,20 @@ export const SESSION_ACCESS_SQL = `
  * Answers 401 without a signed-in user, 403 for any role other than P, and
  * the same 404 for an unknown design and for another teacher's (#923).
  *
+ * The teacher's design must also be complete: its stored completeness
+ * (`designs.complete`, which every save computes, #1325) must be true.
+ * Otherwise it answers 409 with DESIGN_INCOMPLETE_CODE, also for a design
+ * with no stored completeness, such as a v1 design the cutover has not
+ * converted. `requireComplete: false` skips that check, for the reads that
+ * prepare a launch and report the design's state themselves.
+ *
  * @param {Object} req - Express request.
  * @param {Object} res - Express response.
  * @param {number|string} designId - The design id from the request.
+ * @param {{requireComplete?: boolean}} [options]
  * @returns {Promise<{designId: number}|null>} null once a response was sent.
  */
-export async function requireLaunchableDesign(req, res, designId) {
+export async function requireLaunchableDesign(req, res, designId, { requireComplete = true } = {}) {
     if (!requireRole(req, res, "P")) {
         return null;
     }
@@ -208,6 +221,13 @@ export async function requireLaunchableDesign(req, res, designId) {
 
     if (rows.length === 0 || rows[0].owned !== true) {
         res.status(404).json({ error: "Design not found." });
+        return null;
+    }
+    if (requireComplete && rows[0].complete !== true) {
+        res.status(409).json({
+            error: "This design is not complete and cannot be launched.",
+            code:  DESIGN_INCOMPLETE_CODE,
+        });
         return null;
     }
 

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { after, beforeEach, describe, it } from "node:test";
 
 import designsRouter from "../designs.js";
+import { completeDesignV2 } from "./design-v2-documents.mjs";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 
 const TEACHER_ID = 7;
@@ -15,14 +16,20 @@ const STUDENT_SESSION = { uid: 31, role: "A" };
 const TEACHER_SESSION = { uid: TEACHER_ID, role: "P" };
 
 const OWNED_DESIGN = {
-    id:      DESIGN_ID,
-    creator: TEACHER_ID,
-    design:  { metainfo: { title: "A design" }, phases: [] },
+    id:                  DESIGN_ID,
+    creator:             TEACHER_ID,
+    design:              completeDesignV2({ phases: [] }),
+    complete:            false,
+    completeness_errors: [{ code: "no-phases", path: "/phases" }],
 };
 
 function rowsFor(sql) {
-    if (/^\s*SELECT design\s+FROM designs\s+WHERE id = \$1/u.test(sql)) {
-        return [{ design: OWNED_DESIGN.design }];
+    if (/^\s*SELECT design, complete, completeness_errors\s+FROM designs\s+WHERE id = \$1/u.test(sql)) {
+        return [{
+            design:              OWNED_DESIGN.design,
+            complete:            OWNED_DESIGN.complete,
+            completeness_errors: OWNED_DESIGN.completeness_errors,
+        }];
     }
     if (/^\s*SELECT id, creator\b[\s\S]*?\bFROM designs\s+WHERE id = \$1/u.test(sql)) {
         return [{ id: DESIGN_ID, creator: TEACHER_ID }];
@@ -47,7 +54,7 @@ beforeEach(() => {
     db.reset();
 });
 
-const DESIGN_BODY = { design: { metainfo: { title: "A design" }, phases: [] } };
+const DESIGN_BODY = { design: completeDesignV2() };
 
 const AUTHORING_ROUTES = [
     { method: "GET", path: `/designs/${DESIGN_ID}` },
@@ -118,6 +125,9 @@ describe("design authoring endpoints require role P", () => {
 
         assert.equal(status, 200);
         assert.deepEqual(JSON.parse(body.result), OWNED_DESIGN.design);
+        // The stored completeness comes beside the document (#1325).
+        assert.equal(body.complete, false);
+        assert.deepEqual(body.completenessErrors, OWNED_DESIGN.completeness_errors);
     });
 
     it("lets a teacher archive their design", async () => {

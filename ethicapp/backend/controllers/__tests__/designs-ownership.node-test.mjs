@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { after, beforeEach, describe, it } from "node:test";
 
 import designsRouter from "../designs.js";
+import { completeDesignV2 } from "./design-v2-documents.mjs";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 
 const OWNER_ID = 7;
@@ -102,7 +103,7 @@ const routes = {
     "PATCH /designs/:id": designId => ({
         method: "PATCH",
         path:   `/designs/${designId}`,
-        body:   { design: { phases: [] }, visibility: "private" },
+        body:   { design: completeDesignV2(), visibility: "private" },
     }),
     "PATCH /designs/:id/toggle_public": designId => ({
         method: "PATCH",

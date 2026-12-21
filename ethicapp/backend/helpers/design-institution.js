@@ -2,9 +2,9 @@
 // name, `institution.name` (V9), which administrators edit in the management
 // console (#1341). canonical-schemas/ethicapp-v1.schema.json requires a
 // non-empty `institution`, and the teacher interface has no source for it, so
-// the server fills it:
-// - POST /designs, when the new document arrives without one;
-// - the takeout package, for designs stored without one before that.
+// the takeout package fills it for v1 designs stored without one. POST /designs
+// filled it too until saves required ethicapp-design/v2 documents (#1325),
+// which hold no `metainfo`.
 // A non-empty value is kept as it is: an imported copy keeps its source's
 // institution, which names the design's origin. When the installation has no
 // name, nothing is filled and the document stays as it is.

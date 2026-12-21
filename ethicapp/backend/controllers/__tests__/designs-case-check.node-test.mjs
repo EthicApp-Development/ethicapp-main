@@ -17,6 +17,7 @@ import {
     associableCaseSql,
 } from "../../helpers/design-case-association.js";
 import { UPDATE_UNLOCKED_DESIGN_SQL } from "../../helpers/design-update.js";
+import { completeDesignV2 } from "./design-v2-documents.mjs";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 
 const TEACHER = Object.freeze({ uid: 7, role: "P" });
@@ -111,7 +112,7 @@ afterEach(() => {
     warn.mock.restore();
 });
 
-const DESIGN = Object.freeze({ type: "semantic_differential", phases: [] });
+const DESIGN = Object.freeze(completeDesignV2());
 
 function createDesign(body) {
     return requestRouter(designsRouter, {

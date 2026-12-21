@@ -9,10 +9,6 @@ import { requireRole } from "../helpers/auth-helper.js";
 import { buildDesignCopyDocument } from "../helpers/design-copy.js";
 import { withoutRowDerivedFields } from "../helpers/design-document.js";
 import {
-    readInstallationName,
-    withInstallationInstitution,
-} from "../helpers/design-institution.js";
-import {
     caseVideosJsonSql,
     normalizeCaseVideoSummaries,
 } from "../helpers/case-videos.js";
@@ -32,6 +28,11 @@ import { copyReadyDesignAnalyses } from "../helpers/design-analyses-helper.js";
 import { checkDesignCase } from "../helpers/design-case-association.js";
 import { isCaseCopyableBy, isListedDesignImportableBy } from "../helpers/design-import.js";
 import { designCreatedAt, designUsesAiServices } from "../helpers/design-list-fields.js";
+import {
+    designCompleteness,
+    invalidDesignDocumentRefusal,
+    validateDesign,
+} from "../helpers/design-validation.js";
 import { scheduleDesignAnalyses } from "../helpers/design-analyses-lifecycle-helper.js";
 import { DESIGN_HOOK_TRIGGERS } from "../helpers/design-analysis-hooks.js";
 import {
@@ -40,8 +41,6 @@ import {
     UPDATE_UNLOCKED_DESIGN_SQL,
 } from "../helpers/design-update.js";
 import { ensureCasePdfRenderJob } from "../helpers/pdf-render-jobs-helper.js";
-import { phaseFieldsRefusal } from "../helpers/design-phase-fields.js";
-import { phaseDurationRefusal } from "../helpers/phase-duration.js";
 import externalServicesRegistry from "../services/external-services.service.js";
 import {
     checkCaseInputsWithRegistry,
@@ -273,6 +272,10 @@ function normalizeDesignRow(row) {
 
         // The design's stable UUID (#1297), which the takeout export uses.
         uuid: row.design_uuid,
+
+        // The stored completeness (#1325): null until the design is saved
+        // as a v2 document.
+        complete: row.complete ?? null,
     };
 
     if (!row.user_owned && creatorName) {
@@ -474,7 +477,7 @@ router.get("/designs/:id", async (req, res) => {
         const result = await rpg2.singleSQL({
             dbcon: config.dbconnString,
             sql: `
-                SELECT design
+                SELECT design, complete, completeness_errors
                 FROM designs
                 WHERE id = $1
                   AND ${READABLE_DESIGN_CONDITION}
@@ -487,7 +490,13 @@ router.get("/designs/:id", async (req, res) => {
 
         // Check if the design was found
         if (result && result.design) {
-            return res.json({ status: "ok", result: JSON.stringify(result.design) });
+            // The stored completeness (#1325) comes beside the document.
+            return res.json({
+                status:             "ok",
+                result:             JSON.stringify(result.design),
+                complete:           result.complete ?? null,
+                completenessErrors: result.completeness_errors ?? null,
+            });
         } else {
             return res.status(404).json({ status: "err", message: "Design not found" });
         }
@@ -528,14 +537,13 @@ router.post("/designs", async (req, res) => {
             return res.status(400).json({ status: "err", message: "Invalid input: Design data is required." });
         }
 
-        const durationRefusal = phaseDurationRefusal(design);
-        if (durationRefusal) {
-            return res.status(durationRefusal.status).json(durationRefusal.body);
-        }
-
-        const phaseFieldsCheck = phaseFieldsRefusal(design);
-        if (phaseFieldsCheck) {
-            return res.status(phaseFieldsCheck.status).json(phaseFieldsCheck.body);
+        // The document to store is refused when malformed, before anything
+        // is read or written; a well-formed one is saved with its
+        // completeness (#1325).
+        const validation = validateDesign(withoutRowDerivedFields(design));
+        if (validation.shapeErrors.length > 0) {
+            const invalid = invalidDesignDocumentRefusal(validation.shapeErrors);
+            return res.status(invalid.status).json(invalid.body);
         }
 
         const parsedTagIds = parseTagIds(tagIdsSnake.length ? tagIdsSnake : tagIds);
@@ -588,30 +596,26 @@ router.post("/designs", async (req, res) => {
             }
         }
 
-        // The installation's name is the institution of a new design that
-        // has none (#1341).
-        const newDocument = withInstallationInstitution(
-            designNoId,
-            await readInstallationName(sql => rpg2.execSQL({ dbcon: config.dbconnString, sql }))
-        );
-
         // Insert the new design into the database
         const result = await rpg2.singleSQL({
             dbcon: config.dbconnString,
             sql: `
-                INSERT INTO designs (creator, design, case_id, visibility, public, license_code, attribution_text, language_code)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                INSERT INTO designs (creator, design, case_id, visibility, public, license_code,
+                                     attribution_text, language_code, complete, completeness_errors)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
                 RETURNING id
             `,
             sqlParams: [
                 rpg2.param("plain", sessionUid), // Pass the session user ID as creator
-                rpg2.param("plain", JSON.stringify(newDocument)), // Serialize the design object
+                rpg2.param("plain", JSON.stringify(designNoId)), // Serialize the design object
                 rpg2.param("plain", caseId),
                 rpg2.param("plain", nextVisibility),
                 rpg2.param("plain", isPublicVisibility(nextVisibility)),
                 rpg2.param("plain", normalizeLicenseCode(licenseCode ?? licenseCodeSnake, DESIGN_DEFAULT_LICENSE)),
                 rpg2.param("plain", attributionText ?? attributionTextSnake ?? null),
                 rpg2.param("plain", normalizeLanguageCode(languageCode ?? languageCodeSnake)),
+                rpg2.param("plain", validation.completenessErrors.length === 0),
+                rpg2.param("plain", JSON.stringify(validation.completenessErrors)),
             ],
         });
 
@@ -671,14 +675,13 @@ router.patch("/designs/:id", async (req, res) => {
             return res.status(400).json({ status: "err", message: "Invalid input" });
         }
 
-        const durationRefusal = phaseDurationRefusal(design);
-        if (durationRefusal) {
-            return res.status(durationRefusal.status).json(durationRefusal.body);
-        }
-
-        const phaseFieldsCheck = phaseFieldsRefusal(design);
-        if (phaseFieldsCheck) {
-            return res.status(phaseFieldsCheck.status).json(phaseFieldsCheck.body);
+        // The document to store is refused when malformed, before anything
+        // is read or written; a well-formed one is saved with its
+        // completeness (#1325).
+        const validation = validateDesign(withoutRowDerivedFields(design));
+        if (validation.shapeErrors.length > 0) {
+            const invalid = invalidDesignDocumentRefusal(validation.shapeErrors);
+            return res.status(invalid.status).json(invalid.body);
         }
 
         const parsedTagIds = parseTagIds(tagIdsSnake.length ? tagIdsSnake : tagIds);
@@ -771,6 +774,8 @@ router.patch("/designs/:id", async (req, res) => {
                 rpg2.param("plain", normalizeLicenseCode(licenseCode ?? licenseCodeSnake, existingDesign.license_code || DESIGN_DEFAULT_LICENSE)),
                 rpg2.param("plain", attributionText ?? attributionTextSnake ?? existingDesign.attribution_text ?? null),
                 rpg2.param("plain", normalizeLanguageCode(languageCode ?? languageCodeSnake, existingDesign.language_code || DEFAULT_LANGUAGE_CODE)),
+                rpg2.param("plain", validation.completenessErrors.length === 0),
+                rpg2.param("plain", JSON.stringify(validation.completenessErrors)),
             ],
         });
         if (!updated?.id) {
@@ -881,6 +886,7 @@ router.get("/designs", async (req, res) => {
                 SELECT DISTINCT ON (d.id) d.id, d.design, d.public, d.visibility, d.locked, d.archived, d.license_code,
                        d.language_code,
                        d.design_uuid,
+                       d.complete,
                        d.attribution_text, d.original_design_id, d.imported_from_design_id,
                        d.source_design_title, d.source_design_author, d.source_design_license_code,
                        d.is_editable_copy,
@@ -1245,6 +1251,8 @@ router.post("/designs/:id/duplicate", async (req, res) => {
                 });
             }
 
+            // The copy's completeness is its own document's (#1325).
+            const copyCompleteness = designCompleteness(designNoId);
             const sourceTitle = getDesignTitle(design.design);
             const sourceAuthor = getDesignAuthorName(design, design.design);
             const sourceLicenseCode = design.license_code || DESIGN_DEFAULT_LICENSE;
@@ -1253,11 +1261,11 @@ router.post("/designs/:id/duplicate", async (req, res) => {
                     (creator, design, case_id, visibility, public, locked, license_code, attribution_text,
                      original_design_id, imported_from_design_id, source_design_title,
                      source_design_author, source_design_license_code, is_editable_copy, language_code,
-                     archived)
+                     archived, complete, completeness_errors)
                 VALUES
                     ($1, $2, $3, 'private', false, false, $4, COALESCE($5, $6),
                      $7, $8, $9, $10, $11, true, $12,
-                     false)
+                     false, $13, $14)
                 RETURNING id;
             `, [
                 sessionUid,
@@ -1276,6 +1284,8 @@ router.post("/designs/:id/duplicate", async (req, res) => {
                 sourceAuthor,
                 sourceLicenseCode,
                 normalizeLanguageCode(design.language_code),
+                copyCompleteness.complete,
+                copyCompleteness.completenessErrors && JSON.stringify(copyCompleteness.completenessErrors),
             ]);
 
             await client.query(`
@@ -1400,11 +1410,12 @@ router.get('/designs/:id/valid', async (req, res) => {
             return res.status(400).json({ status: 'err', message: 'Invalid design ID' });
         }
 
-        // Query the database for the design's valid flag
+        // The design's stored completeness (#1325). A design not yet
+        // converted to v2 has none, and is not valid.
         const result = await rpg2.singleSQL({
             dbcon: config.dbconnString,
             sql: `
-                SELECT id, design ->> 'valid' AS valid
+                SELECT id, complete
                 FROM designs
                 WHERE id = $1
                   AND ${READABLE_DESIGN_CONDITION}
@@ -1421,9 +1432,7 @@ router.get('/designs/:id/valid', async (req, res) => {
             return designNotFoundResponse(res);
         }
 
-        // Convert 'valid' to a boolean
-        const isValid = result.valid === 'true';
-        return res.status(200).json({ status: 'ok', valid: isValid });
+        return res.status(200).json({ status: 'ok', valid: result.complete === true });
 
     } catch (err) {
         console.error('Error in GET /designs/:id/valid:', err);
@@ -1435,12 +1444,14 @@ router.get('/designs/:id/valid', async (req, res) => {
 // activity launched now (#969), for the launch wizard's step 2. It answers only
 // for a design the teacher may launch, under POST /activities' rule
 // (requireLaunchableDesign: their own design); any other design gets the same
-// 404 as a missing one (#923, #929). Validity is not required: an invalid
-// design of the teacher's still exists for them, GET /designs/:id/valid
-// reports it, and the launch checks it first.
+// 404 as a missing one (#923, #929). Completeness is not required: an
+// incomplete design of the teacher's still exists for them,
+// GET /designs/:id/valid reports it, and the launch refuses it (#1325).
 router.get("/designs/:id/ai-services", async (req, res) => {
     try {
-        const launchable = await requireLaunchableDesign(req, res, req.params.id);
+        const launchable = await requireLaunchableDesign(req, res, req.params.id, {
+            requireComplete: false,
+        });
         if (!launchable) {
             return;
         }

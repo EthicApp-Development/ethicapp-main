@@ -168,7 +168,7 @@ export const INSERT_PHASE_SQL = `
  * `durationSeconds` is the phase's `durationMinutes` (#1107) in seconds when
  * the activity has a time mode (`soft` or `hard`), and null otherwise: for
  * `none`, for a phase without a duration, and for a duration that is not a
- * valid one, which saving a design refuses (helpers/phase-duration.js): such
+ * valid one, which saving a design refuses (helpers/design-validation.js): such
  * a phase runs untimed rather than failing to start.
  *
  * @param {Object} phase A phase of the design (`designs.design.phases[]`).

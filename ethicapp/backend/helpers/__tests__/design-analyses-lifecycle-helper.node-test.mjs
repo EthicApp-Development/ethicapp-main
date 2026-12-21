@@ -180,7 +180,8 @@ test("dispatchDesignHook: nothing is dispatched without reservations", async () 
 const SAVED_ROW = {
     ...DESIGN_ROW,
     id:                 5,
-    design:             { valid: true, type: "semantic_differential", phases: [] },
+    complete:           true,
+    design:             { type: "semantic_differential", phases: [] },
     design_fingerprint: "fingerprint-1",
 };
 
@@ -274,7 +275,7 @@ function makeSaveDependencies({
     };
 }
 
-test("requestDesignAnalyses: a valid design with a case requests each applicable service", async () => {
+test("requestDesignAnalyses: a complete design with a case requests each applicable service", async () => {
     const received = [];
     const { dependencies, dispatched, store } = makeSaveDependencies({
         inputs: {
@@ -427,10 +428,13 @@ test("requestDesignAnalyses: a save overtaken by a newer save reserves and dispa
     assert.deepEqual(dispatched, []);
 });
 
-test("requestDesignAnalyses: invalid, locked, case-less and missing designs request nothing", async () => {
+test("requestDesignAnalyses: incomplete, locked, case-less and missing designs request nothing", async () => {
     const cases = [
-        ["invalid", { ...SAVED_ROW, design: { ...SAVED_ROW.design, valid: false } }],
-        ["invalid", { ...SAVED_ROW, design: { phases: [] } }],
+        ["incomplete", { ...SAVED_ROW, complete: false }],
+        // No stored completeness: a design the cutover has not converted.
+        ["incomplete", { ...SAVED_ROW, complete: null }],
+        // The document's own `valid` flag is not read (#1325).
+        ["incomplete", { ...SAVED_ROW, complete: null, design: { ...SAVED_ROW.design, valid: true } }],
         ["locked", { ...SAVED_ROW, locked: true }],
         ["no-case", { ...SAVED_ROW, case_id: null }],
         ["not-found", null],
