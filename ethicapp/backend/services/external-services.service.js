@@ -747,6 +747,12 @@ export class ExternalServicesRegistry {
                         : [],
                 }
                 : null,
+
+            // The item types whose responses the adapter processes (#1367),
+            // for servicesForItemType() in catalog.js; [] when undeclared.
+            supportedItemTypes: Array.isArray(service.supportedItemTypes)
+                ? [...service.supportedItemTypes]
+                : [],
         };
 
         this.services.set(normalizedService.id, normalizedService);
