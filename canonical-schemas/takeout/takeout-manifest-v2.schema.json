@@ -1,0 +1,311 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.ethicapp.local/takeout/takeout-manifest-v2.schema.json",
+  "title": "EthicApp Takeout Manifest v2",
+  "description": "The manifest.json at the root of an ethicapp-takeout/v2 package: the package format, the installation and teacher it comes from, the format of its activity documents, every other entry of the zip, and one result per design the teacher owns: whether it was exported as an ethicapp-design/v2 document, how it was stored, the warnings of its conversion when it was stored as v1, and its completeness. See canonical-schemas/takeout/README.md.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "kind",
+    "format",
+    "generatedAt",
+    "source",
+    "teacher",
+    "activityFormat",
+    "entries",
+    "designs"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "takeout-manifest/v2"
+    },
+    "kind": {
+      "type": "string",
+      "const": "ethicapp_takeout_manifest"
+    },
+    "format": {
+      "type": "string",
+      "const": "ethicapp-takeout/v2",
+      "description": "The package format. A reader that does not know it refuses the package."
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "object",
+      "description": "The installation that made the package.",
+      "required": ["baseUrl"],
+      "properties": {
+        "baseUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://",
+          "description": "The installation's public base URL."
+        }
+      },
+      "additionalProperties": false
+    },
+    "teacher": {
+      "type": "object",
+      "description": "The teacher whose data the package holds. Name only: no email or account id.",
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "activityFormat": {
+      "type": "string",
+      "enum": ["ethicapp-activity-export/v1"],
+      "description": "The schemaVersion of every activity_document entry: the format the installation's activity builder writes. ethicapp-activity-export/v1 is the activity model of ethicapp-takeout/v1 (takeout/ethicapp-activity-export-v1.schema.json). The generic item model epic (roadmap #1294) adds the format of its activity documents here."
+    },
+    "entries": {
+      "type": "array",
+      "description": "Every entry of the zip except manifest.json itself, each once.",
+      "items": { "$ref": "#/$defs/entry" },
+      "uniqueItems": true
+    },
+    "designs": {
+      "type": "array",
+      "description": "One result per design whose creator is the teacher, in designs id order, exported or not. The export never blocks on a design (#1296, review decision 2; #1332).",
+      "items": { "$ref": "#/$defs/design" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "entryKind": {
+      "type": "string",
+      "enum": [
+        "case_envelope",
+        "case_pdf",
+        "case_representation",
+        "case_rendered_page",
+        "design_envelope",
+        "design_document",
+        "activity_document"
+      ]
+    },
+    "entry": {
+      "type": "object",
+      "required": ["path", "kind", "mediaType"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path of the entry in the zip, from the package root, with forward slashes."
+        },
+        "kind": { "$ref": "#/$defs/entryKind" },
+        "mediaType": {
+          "type": "string",
+          "enum": ["application/json", "application/pdf", "image/png"]
+        },
+        "byteCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "case_envelope" } } },
+          "then": {
+            "properties": {
+              "path": {
+                "pattern": "^cases/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/envelope\\.json$"
+              },
+              "mediaType": { "const": "application/json" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "case_pdf" } } },
+          "then": {
+            "properties": {
+              "path": {
+                "pattern": "^cases/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/source/case\\.pdf$"
+              },
+              "mediaType": { "const": "application/pdf" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "case_representation" } } },
+          "then": {
+            "properties": {
+              "path": {
+                "pattern": "^cases/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/representation\\.json$"
+              },
+              "mediaType": { "const": "application/json" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "case_rendered_page" } } },
+          "then": {
+            "properties": {
+              "path": {
+                "pattern": "^cases/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/rendered/page-[1-9][0-9]*\\.png$"
+              },
+              "mediaType": { "const": "image/png" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "design_envelope" } } },
+          "then": {
+            "properties": {
+              "path": {
+                "pattern": "^designs/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/envelope\\.json$"
+              },
+              "mediaType": { "const": "application/json" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "design_document" } } },
+          "then": {
+            "properties": {
+              "path": {
+                "pattern": "^designs/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/design\\.json$"
+              },
+              "mediaType": { "const": "application/json" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "activity_document" } } },
+          "then": {
+            "properties": {
+              "path": { "pattern": "^activities/[1-9][0-9]*/activity\\.json$" },
+              "mediaType": { "const": "application/json" }
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "uuid": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "code": {
+      "type": "string",
+      "description": "A stable machine code in kebab case, such as empty-text or field-defaulted.",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "jsonPointer": {
+      "type": "string",
+      "description": "A JSON Pointer (RFC 6901); the empty string is the whole document.",
+      "pattern": "^(?:/(?:[^~/]|~[01])*)*$"
+    },
+    "finding": {
+      "type": "object",
+      "description": "An error or a warning: its code and where it is, with no value of the document.",
+      "required": ["code", "path"],
+      "properties": {
+        "code": { "$ref": "#/$defs/code" },
+        "path": { "$ref": "#/$defs/jsonPointer" }
+      },
+      "additionalProperties": false
+    },
+    "design": {
+      "oneOf": [
+        { "$ref": "#/$defs/exportedDesign" },
+        { "$ref": "#/$defs/designNotExported" }
+      ]
+    },
+    "exportedDesign": {
+      "type": "object",
+      "description": "A design in the package: its envelope at designs/<designUuid>/envelope.json and its ethicapp-design/v2 document at `document`, which validates against ../design/ethicapp-design-v2.schema.json and the item type registry.",
+      "required": [
+        "designUuid",
+        "title",
+        "exported",
+        "document",
+        "storedFormat",
+        "upgradeWarnings",
+        "complete",
+        "completenessErrors"
+      ],
+      "properties": {
+        "designUuid": { "$ref": "#/$defs/uuid" },
+        "title": {
+          "type": "string",
+          "description": "The document's title, as its envelope gives it. May be empty."
+        },
+        "exported": { "const": true },
+        "document": {
+          "type": "string",
+          "pattern": "^designs/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/design\\.json$",
+          "description": "Package path of the design document."
+        },
+        "storedFormat": {
+          "type": "string",
+          "enum": ["ethicapp-design/v2", "ethicapp-v1"],
+          "description": "How designs.design was stored: an ethicapp-design/v2 document, exported as stored, or a legacy document (canonical-schemas/ethicapp-v1.schema.json, without schemaVersion) that the cutover left unconverted, exported converted."
+        },
+        "upgradeWarnings": {
+          "type": "array",
+          "description": "What upgradeDesignV1ToV2 repaired, filled in or dropped when the design was stored as v1 and converted for the package; empty for a design stored as v2. Paths point into the stored v1 document, which is not in the package.",
+          "items": { "$ref": "#/$defs/finding" }
+        },
+        "complete": {
+          "type": "boolean",
+          "description": "Whether the exported document is complete (decision B of epic #1321): launch and design analyses accept it."
+        },
+        "completenessErrors": {
+          "type": "array",
+          "description": "Why the exported document is not complete, empty when it is. Paths point into the exported document.",
+          "items": { "$ref": "#/$defs/finding" }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "complete": { "const": true } } },
+          "then": { "properties": { "completenessErrors": { "maxItems": 0 } } },
+          "else": { "properties": { "completenessErrors": { "minItems": 1 } } }
+        },
+        {
+          "if": { "properties": { "storedFormat": { "const": "ethicapp-design/v2" } } },
+          "then": { "properties": { "upgradeWarnings": { "maxItems": 0 } } }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "designNotExported": {
+      "type": "object",
+      "description": "A design left out of the package: its stored document is not an ethicapp-design/v2 document with the right shape and cannot be converted into one. Neither its envelope nor its document is in the package.",
+      "required": ["designUuid", "title", "exported", "storedFormat", "errors"],
+      "properties": {
+        "designUuid": { "$ref": "#/$defs/uuid" },
+        "title": {
+          "type": ["string", "null"],
+          "description": "The stored document's title (metainfo.title of a v1 document, else its root title), so the teacher can tell which design is missing; null when it has none."
+        },
+        "exported": { "const": false },
+        "storedFormat": {
+          "type": "string",
+          "enum": ["ethicapp-design/v2", "ethicapp-v1", "unknown"],
+          "description": "How designs.design was stored: an ethicapp-design/v2 document, a legacy ethicapp-v1 document, or neither (not an object, or another schemaVersion)."
+        },
+        "errors": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Why the design could not be exported: the shape errors of the stored v2 document, or of the document its conversion gave, or why it could not be converted. Paths point into the document they were found in.",
+          "items": { "$ref": "#/$defs/finding" }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

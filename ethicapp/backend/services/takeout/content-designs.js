@@ -1,12 +1,7 @@
-import {
-    ROW_DERIVED_DESIGN_FIELDS,
-    withoutRowDerivedFields,
-} from "../../helpers/design-document.js";
-import {
-    readInstallationName,
-    withInstallationInstitution,
-} from "../../helpers/design-institution.js";
-import { DESIGN_SCHEMA_FILE, validateDesignDocument } from "./content-schemas.js";
+import { validateDesign } from "../../helpers/design-validation.js";
+import { getDesignAuthorName } from "../../helpers/sharing-policy-helper.js";
+import { DESIGN_V2_SCHEMA_VERSION } from "../design-upgrade/design-v2-contract.js";
+import { upgradeDesignV1ToV2 } from "../design-upgrade/upgrade-design-v1-to-v2.js";
 import {
     assertTakeoutUserId,
     caseEnvelopePath,
@@ -20,46 +15,48 @@ import {
 } from "./content-shared.js";
 
 /**
- * The design entries of a takeout package (#1300, epic #1296): every design
- * the teacher created, archived ones included, as its v1 document and an
- * envelope (takeout-design-envelope/v1), plus one validation result per
- * document for the manifest. canonical-schemas/takeout/README.md ("Design
+ * The design entries of an `ethicapp-takeout/v2` package (#1332, epic #1321;
+ * #1300, epic #1296 for v1): every design the teacher created, archived ones
+ * included, as an `ethicapp-design/v2` document and an envelope
+ * (takeout-design-envelope/v2), plus one result per design for the
+ * manifest's `designs`. canonical-schemas/takeout/README.md ("Design
  * envelopes", "Manifest") is the contract.
  *
- * - The document goes out as stored, without the fields GET /designs derives
- *   from the row (ROW_DERIVED_DOCUMENT_FIELDS) and without a `metainfo.email`
- *   that is not the exporting teacher's own address (#1342); nothing else is
- *   corrected (#1296, review decision 2). The row is their source of truth,
- *   and the envelope carries what the package needs of it.
- * - An empty or missing `metainfo.institution` is filled with the
- *   installation's name, read once per package, before validation, when the
- *   installation has one (#1341, helpers/design-institution.js). A non-empty
- *   one goes out as stored.
- * - A design that does not validate against ethicapp-v1.schema.json is
- *   exported all the same, with its leaf errors in `designValidations`.
+ * - A design stored as v2 goes out exactly as stored: the document holds
+ *   content only (roadmap #1294, decision 12), so nothing is removed from it.
+ * - A design the cutover left as v1 is converted in memory with
+ *   upgradeDesignV1ToV2, with fresh keys; the manifest records the
+ *   conversion's warnings, by code and path. Its `metainfo` does not reach
+ *   the package.
+ * - A design whose document does not have the v2 shape (schema, item type
+ *   registry and key rules, helpers/design-validation.js), as stored or once
+ *   converted, is not exported: the manifest lists it with its errors, and
+ *   the package is built all the same (#1296, review decision 2).
+ * - Each exported document's completeness is computed with validateDesign,
+ *   on the document the package holds.
+ * - The envelope names the design's author with getDesignAuthorName, so a
+ *   forgotten teacher's design keeps its `author_name` (V55, #1353). No email
+ *   is read: the author is a name or null.
  * - The teacher's own case is referenced as included, by the path of its
  *   envelope, which the case builder writes. Another teacher's case is a
  *   reference only (UUID, title, attribution, license), without files
  *   (#1296, review decision 1).
  */
 
-export const DESIGN_ENVELOPE_SCHEMA_VERSION = "takeout-design-envelope/v1";
+export const DESIGN_ENVELOPE_SCHEMA_VERSION = "takeout-design-envelope/v2";
 export const DESIGN_ENVELOPE_KIND = "ethicapp_takeout_design_envelope";
 
-// Fields of a stored document whose source of truth is the designs row: the
-// top-level fields normalizeDesignRow (controllers/designs.js) merges into a
-// listed design that ethicapp-v1.schema.json does not define. The editor sent
-// them back on save until the save routes dropped them, so stored documents
-// may hold them. Beyond the stale `caseId`, `tags` and `languageCode` of
-// review decision 2, they include `associatedCase`, whose `authorEmail` is the
-// case author's (decision "No author emails"), and the source design's author.
-// The fields the schema defines (`public`, `locked`, `userOwned`, `metainfo`)
-// stay as stored, so that validation results do not change, except for a
-// `metainfo.email` that is not the teacher's (packageDesignDocument) and an
-// empty `metainfo.institution`, which is filled (#1341). The list lives in
-// helpers/design-document.js, which the save routes share.
-export const ROW_DERIVED_DOCUMENT_FIELDS = ROW_DERIVED_DESIGN_FIELDS;
+/** How a design was stored (`storedFormat` in the manifest). */
+export const STORED_FORMAT = Object.freeze({
+    V2:      DESIGN_V2_SCHEMA_VERSION,
+    V1:      "ethicapp-v1",
+    UNKNOWN: "unknown",
+});
 
+/** The code of a v1 design whose conversion threw. */
+export const UPGRADE_FAILED_CODE = "upgrade-failed";
+
+// No creator email is selected: an author is attributed by name only.
 export const OWN_DESIGNS_SQL = `
     SELECT d.id,
            d.design_uuid,
@@ -69,6 +66,11 @@ export const OWN_DESIGNS_SQL = `
            d.attribution_text,
            COALESCE(d.archived, false) AS archived,
            d.created_at,
+           d.author_name,
+           creator.firstname AS creator_firstname,
+           creator.lastname AS creator_lastname,
+           creator.name AS creator_name,
+           creator.anonymized_at IS NOT NULL AS creator_anonymized,
            original_design.design_uuid AS original_design_uuid,
            imported_from_design.design_uuid AS imported_from_design_uuid,
            d.source_design_title,
@@ -81,6 +83,7 @@ export const OWN_DESIGNS_SQL = `
            c.license_code AS case_license_code,
            ${tagCodesJsonSql("designs_tags", "design_id", "d")} AS tags
     FROM designs d
+    LEFT JOIN users creator ON creator.id = d.creator
     LEFT JOIN designs original_design ON original_design.id = d.original_design_id
     LEFT JOIN designs imported_from_design ON imported_from_design.id = d.imported_from_design_id
     LEFT JOIN ethical_cases c ON c.id = d.case_id
@@ -88,57 +91,123 @@ export const OWN_DESIGNS_SQL = `
     ORDER BY d.id
 `;
 
-// The exporting teacher's own address, the only one a design document in
-// the package may keep at `metainfo.email` (#1342).
-export const TEACHER_EMAIL_SQL = `
-    SELECT mail
-    FROM users
-    WHERE id = $1
-`;
-
 function isPlainObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function comparableEmail(value) {
-    return typeof value === "string" ? value.trim().toLowerCase() : "";
+function parsedDocument(value) {
+    if (typeof value !== "string") {
+        return value ?? null;
+    }
+    try {
+        return JSON.parse(value);
+    } catch {
+        return value;
+    }
 }
 
 /**
- * The package's copy of a stored design document: the document without
- * ROW_DERIVED_DOCUMENT_FIELDS, and without its `metainfo.email` unless that
- * is the exporting teacher's own address, compared case-insensitively after
- * trimming (#1342). A copy imported from a colleague's design may hold the
- * colleague's address there, and a downloaded zip is out of reach of the
- * console's erasure (#1296, decision "No author emails"). The schema makes
- * the email optional, so dropping an address does not change the validation
- * result. A stored value that is not an object goes out as it is, and its
- * validation records why it is not a design.
+ * How a stored design document was stored: `ethicapp-design/v2`, a legacy
+ * `ethicapp-v1` document (an object without `schemaVersion`), or neither.
  * @param {unknown} stored
- * @param {Object} [options]
- * @param {string|null} [options.teacherEmail] - The exporting teacher's
- *     address; without one, every `metainfo.email` is dropped.
- * @returns {unknown}
+ * @returns {string} One of STORED_FORMAT.
  */
-export function packageDesignDocument(stored, { teacherEmail = null } = {}) {
+export function storedFormatOf(stored) {
     if (!isPlainObject(stored)) {
-        return stored ?? null;
+        return STORED_FORMAT.UNKNOWN;
     }
-    const document = withoutRowDerivedFields(structuredClone(stored));
-    const { metainfo } = document;
-    const ownEmail = comparableEmail(teacherEmail);
-    if (isPlainObject(metainfo) && Object.hasOwn(metainfo, "email")
-        && (!ownEmail || comparableEmail(metainfo.email) !== ownEmail)) {
-        delete metainfo.email;
+    if (stored.schemaVersion === DESIGN_V2_SCHEMA_VERSION) {
+        return STORED_FORMAT.V2;
     }
-    return document;
+    return stored.schemaVersion === undefined ? STORED_FORMAT.V1 : STORED_FORMAT.UNKNOWN;
 }
 
-function designTitle(document) {
-    const title = isPlainObject(document) && isPlainObject(document.metainfo)
-        ? document.metainfo.title
+// What the manifest keeps of an error or a warning: its code and where it
+// is, never the values involved, which may quote the document.
+function findings(list) {
+    return list.map(({ code, path }) => ({ code: String(code), path: String(path ?? "") }));
+}
+
+function nonEmptyString(value) {
+    return typeof value === "string" && value !== "" ? value : null;
+}
+
+// The title a design left out is listed under: the one the library shows.
+function storedTitle(stored) {
+    if (!isPlainObject(stored)) {
+        return null;
+    }
+    const metainfoTitle = isPlainObject(stored.metainfo)
+        ? nonEmptyString(stored.metainfo.title)
         : null;
-    return typeof title === "string" ? title : null;
+    return metainfoTitle ?? (typeof stored.title === "string" ? stored.title : null);
+}
+
+/**
+ * A name as an envelope may carry it: trimmed, and null when it is empty or
+ * holds an email address. getDesignAuthorName and the copy routes fall back
+ * to an account's email when it has no name, and a package never carries
+ * another teacher's email (#1296, decision "No author emails").
+ * @param {unknown} value
+ * @returns {string|null}
+ */
+export function nameWithoutEmail(value) {
+    const name = typeof value === "string" ? value.trim() : "";
+    return name === "" || name.includes("@") ? null : name;
+}
+
+/**
+ * The package's copy of a stored design document (#1332): the document the
+ * package holds, how it was stored, the warnings of its conversion and its
+ * completeness, or the errors that keep it out of the package.
+ * @param {unknown} storedValue - designs.design as the database returns it.
+ * @param {Object} [options]
+ * @param {() => string} [options.newKey] - Key generator for the conversion
+ *     of a v1 document (default: upgradeDesignV1ToV2's).
+ * @param {object} [options.registry] - The item type registry (default:
+ *     validateDesign's).
+ * @returns {{ storedFormat: string, exported: true, document: object,
+ *     upgradeWarnings: Array<{ code: string, path: string }>,
+ *     complete: boolean, completenessErrors: Array<{ code: string, path: string }> }
+ *   | { storedFormat: string, exported: false,
+ *     errors: Array<{ code: string, path: string }> }}
+ */
+export function packageDesignDocument(storedValue, { newKey, registry } = {}) {
+    const stored = parsedDocument(storedValue);
+    const storedFormat = storedFormatOf(stored);
+    const leftOut = errors => ({ storedFormat, exported: false, errors: findings(errors) });
+
+    let document;
+    let upgradeWarnings = [];
+    if (storedFormat === STORED_FORMAT.V1) {
+        let upgraded;
+        try {
+            upgraded = upgradeDesignV1ToV2(stored, newKey ? { newKey } : {});
+        } catch {
+            return leftOut([{ code: UPGRADE_FAILED_CODE, path: "" }]);
+        }
+        if (upgraded.document === null || upgraded.errors.length > 0) {
+            return leftOut(upgraded.errors);
+        }
+        document = upgraded.document;
+        upgradeWarnings = findings(upgraded.warnings);
+    } else {
+        document = isPlainObject(stored) ? structuredClone(stored) : stored;
+    }
+
+    const { shapeErrors, completenessErrors } = validateDesign(document,
+        registry ? { registry } : undefined);
+    if (shapeErrors.length > 0) {
+        return leftOut(shapeErrors);
+    }
+    return {
+        storedFormat,
+        exported:           true,
+        document,
+        upgradeWarnings,
+        complete:           completenessErrors.length === 0,
+        completenessErrors: findings(completenessErrors),
+    };
 }
 
 function caseReference(row) {
@@ -158,21 +227,33 @@ function caseReference(row) {
     };
 }
 
-function designEntries(row, { teacherEmail, installationName }) {
+function designEntries(row, options) {
     const designUuid = packageUuid(row.design_uuid);
     const directory = designDirectory(designUuid);
     const documentPath = `${directory}/design.json`;
-    const document = withInstallationInstitution(
-        packageDesignDocument(row.design, { teacherEmail }),
-        installationName
-    );
-    const validation = validateDesignDocument(document);
+    const stored = parsedDocument(row.design);
+    const packaged = packageDesignDocument(stored, options);
 
+    if (!packaged.exported) {
+        return {
+            entries: [],
+            design:  {
+                designUuid,
+                title:        storedTitle(stored),
+                exported:     false,
+                storedFormat: packaged.storedFormat,
+                errors:       packaged.errors,
+            },
+        };
+    }
+
+    const { document } = packaged;
     const envelope = {
         schemaVersion: DESIGN_ENVELOPE_SCHEMA_VERSION,
         kind:          DESIGN_ENVELOPE_KIND,
         designUuid,
-        title:         designTitle(document),
+        title:         document.title,
+        author:        nameWithoutEmail(getDesignAuthorName(row, stored)),
         case:          caseReference(row),
         languageCode:  textOrNull(row.language_code),
         licenseCode:   textOrNull(row.license_code),
@@ -184,7 +265,7 @@ function designEntries(row, { teacherEmail, installationName }) {
             originalDesignUuid:     packageUuid(row.original_design_uuid),
             importedFromDesignUuid: packageUuid(row.imported_from_design_uuid),
             sourceTitle:            textOrNull(row.source_design_title),
-            sourceAuthor:           textOrNull(row.source_design_author),
+            sourceAuthor:           nameWithoutEmail(row.source_design_author),
             sourceLicenseCode:      textOrNull(row.source_design_license_code),
         },
         document: documentPath,
@@ -205,39 +286,53 @@ function designEntries(row, { teacherEmail, installationName }) {
                 document,
             },
         ],
-        validation: {
+        design: {
             designUuid,
-            document: documentPath,
-            schema:   DESIGN_SCHEMA_FILE,
-            valid:    validation.valid,
-            errors:   validation.errors,
+            title:              document.title,
+            exported:           true,
+            document:           documentPath,
+            storedFormat:       packaged.storedFormat,
+            upgradeWarnings:    packaged.upgradeWarnings,
+            complete:           packaged.complete,
+            completenessErrors: packaged.completenessErrors,
         },
     };
 }
 
 /**
- * The design entries of the teacher's takeout package and the validation
- * result of each design document. See content-entries.js for the builder
- * contract.
+ * The design entries of the teacher's takeout package and the manifest
+ * result of each design. See content-entries.js for the builder contract.
  * @param {Object} options
  * @param {number} options.userId - The teacher.
  * @param {(sql: string, params: unknown[]) => Promise<object[]>} [options.dbQuery]
- * @returns {Promise<{ entries: Array<object>, designValidations: Array<object> }>}
+ * @param {{ warn: Function }} [options.logger]
+ * @param {() => string} [options.newKey] - The keys of converted v1
+ *     documents, for tests.
+ * @param {object} [options.registry] - The item type registry, for tests.
+ * @returns {Promise<{ entries: Array<object>, designs: Array<object> }>}
  */
-export async function buildDesignEntries({ userId, dbQuery = defaultDbQuery } = {}) {
+export async function buildDesignEntries({
+    userId,
+    dbQuery = defaultDbQuery,
+    logger = console,
+    newKey,
+    registry,
+} = {}) {
     assertTakeoutUserId(userId);
     const rows = await dbQuery(OWN_DESIGNS_SQL, [Number(userId)]);
-    const [teacher] = await dbQuery(TEACHER_EMAIL_SQL, [Number(userId)]);
-    const installationName = await readInstallationName(dbQuery);
     const entries = [];
-    const designValidations = [];
+    const designs = [];
     for (const row of rows) {
-        const built = designEntries(row, {
-            teacherEmail: teacher?.mail ?? null,
-            installationName,
-        });
+        const built = designEntries(row, { newKey, registry });
+        if (!built.design.exported) {
+            // Where and why, never a value of the document.
+            logger.warn(`[takeout] Design ${built.design.designUuid} is not exported.`, {
+                storedFormat: built.design.storedFormat,
+                errors:       built.design.errors.slice(0, 10),
+            });
+        }
         entries.push(...built.entries);
-        designValidations.push(built.validation);
+        designs.push(built.design);
     }
-    return { entries, designValidations };
+    return { entries, designs };
 }

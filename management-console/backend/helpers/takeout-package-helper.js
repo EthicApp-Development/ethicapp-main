@@ -3,14 +3,31 @@
 //
 // ethicapp builds a teacher's takeout package in the background and stores it
 // under the protected uploads volume as takeouts/<user_id>/<request_id>.zip.
-// A package holds the teacher's own cases and designs as stored, except that
-// a design's metainfo.email goes out only when it is the teacher's own
-// address (ethicapp #1342). Packages built before that may hold another
-// author's metainfo.email, in a copy of another teacher's design, and older
-// ones also a case author's email at associatedCase.authorEmail, which
-// packages now drop. Packages last 7 days, so the expiry below still covers
-// them. A package also holds the teacher's activities, with their
-// participants' names, pseudonym numbers, responses and chat messages.
+// A package holds the teacher's own cases and designs, and the teacher's
+// activities, with their participants' names, pseudonym numbers, responses
+// and chat messages. What it may hold of another teacher depends on its
+// format:
+//
+// - ethicapp-takeout/v2 (ethicapp #1332), written since design documents
+//   v2: a design document holds content only, with no metainfo, and its
+//   envelope names the design's author and a copy's source author by name,
+//   never by email (ethicapp's services/takeout/content-designs.js). Case
+//   envelopes and representations name authors without their emails. Names
+//   are attribution, which forgetting keeps (decision of 2026-10-29), so a v2
+//   package holds no other teacher's email.
+// - ethicapp-takeout/v1, written before: a design's metainfo.email went out
+//   only when it was the teacher's own address (ethicapp #1342), but
+//   packages built before that may hold another author's metainfo.email, in
+//   a copy of another teacher's design, and older ones also a case author's
+//   email at associatedCase.authorEmail. Packages last 7 days, so a v1
+//   package built before the release that brings v2 stays downloadable for
+//   up to 7 days after it.
+//
+// The expiry below does not tell the formats apart: it expires every package
+// that may hold the account, through the account's participation in
+// activities or through an author email that forgetting erases
+// (helpers/teacher-materials-helper.js). For v2 packages the second reason
+// is conservative; it keeps the v1 packages still downloadable covered.
 // Forgetting an account must leave none of its data downloadable, so, inside
 // the forgetting transaction:
 //

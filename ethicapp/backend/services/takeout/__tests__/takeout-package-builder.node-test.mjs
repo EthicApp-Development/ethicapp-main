@@ -1,7 +1,8 @@
-// The assembly of a takeout package (#1302, epic #1296) with fake builders
-// and a temporary uploads root: the zip it writes, the manifest, the checks
-// before writing (representations left out, invalid documents refused,
-// inconsistent paths), and the zip writer's streaming.
+// The assembly of a takeout package (#1302, epic #1296; ethicapp-takeout/v2,
+// #1332) with fake builders and a temporary uploads root: the zip it writes,
+// the manifest, the checks before writing (representations left out, invalid
+// documents refused, inconsistent paths), the activity exporter interface,
+// and the zip writer's streaming.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -11,6 +12,11 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { URL } from "node:url";
 import { unzipSync } from "fflate";
 
+import {
+    LEGACY_ACTIVITY_FORMAT,
+    assertActivityExporter,
+    legacyActivityExporter,
+} from "../activity-exporter.js";
 import { packageRepresentation } from "../content-cases.js";
 import {
     FALLBACK_TEACHER_NAME,
@@ -25,6 +31,7 @@ import {
 } from "../takeout-package-contents.js";
 import { loadTakeoutSchemas } from "../takeout-schemas.js";
 import { createZipFileWriter } from "../zip-file-writer.js";
+import { completeDesignV2 } from "./takeout-design-fixtures.mjs";
 import { compressionMethods, readTakeoutPackage } from "./takeout-package-reader.mjs";
 
 const EXAMPLES_URL = new URL("../../../../../canonical-schemas/takeout/examples/", import.meta.url);
@@ -99,39 +106,6 @@ function storedRepresentation(uuid) {
     };
 }
 
-function validDesignDocument() {
-    return {
-        type:     "semantic_differential",
-        valid:    true,
-        public:   false,
-        metainfo: {
-            title:         "Bridge dilemma",
-            author:        "Ana Rojas",
-            institution:   "Universidad",
-            creation_date: 1767225600000,
-        },
-        phases: [{
-            chat:               false,
-            mode:               "individual",
-            anonymous:          false,
-            stdntAmount:        1,
-            grouping_algorithm: null,
-            prevPhasesResponse: [],
-            questions:          [{
-                q_text:     "Should she report it?",
-                ans_format: {
-                    l_pole:                                "Yes",
-                    r_pole:                                "No",
-                    values:                                7,
-                    just_required:                         false,
-                    justification_minimum_length_required: false,
-                    min_just_length:                       0,
-                },
-            }],
-        }],
-    };
-}
-
 /**
  * The entries a case builder lists for case `uuid`, with its files written
  * under `root`: its PDF unless `pdf` is false, and a representation with two
@@ -186,29 +160,38 @@ function caseEntries(root, uuid, { pdf = true, representation } = {}) {
     ];
 }
 
-function designResult({ valid = true } = {}) {
-    const envelope = structuredClone(example("takeout-design-envelope-v1/design-with-own-case.json"));
-    const document = validDesignDocument();
-    if (!valid) {
-        document.metainfo.institution = "";
+const LEFT_OUT_DESIGN_UUID = "e6c3a9d4-8b5f-4c0a-9d2e-4f3a5b6c7d8e";
+
+// What the design builder gives: one exported design on the teacher's own
+// case and, with `leftOut`, one design listed as not exported.
+function designResult({ document = completeDesignV2(), leftOut = false } = {}) {
+    const envelope = structuredClone(example("takeout-design-envelope-v2/design-with-own-case.json"));
+    envelope.title = document.title;
+    const designs = [{
+        designUuid:         envelope.designUuid,
+        title:              document.title,
+        exported:           true,
+        document:           envelope.document,
+        storedFormat:       "ethicapp-design/v2",
+        upgradeWarnings:    [],
+        complete:           true,
+        completenessErrors: [],
+    }];
+    if (leftOut) {
+        designs.push({
+            designUuid:   LEFT_OUT_DESIGN_UUID,
+            title:        "Old design",
+            exported:     false,
+            storedFormat: "ethicapp-v1",
+            errors:       [{ code: "unique-key", path: "/phases/0/items/0/key" }],
+        });
     }
     return {
         entries: [
             { path: `designs/${envelope.designUuid}/envelope.json`, kind: "design_envelope", mediaType: "application/json", document: envelope },
             { path: envelope.document, kind: "design_document", mediaType: "application/json", document },
         ],
-        designValidations: [{
-            designUuid: envelope.designUuid,
-            document:   envelope.document,
-            schema:     "ethicapp-v1.schema.json",
-            valid,
-            errors:     valid ? [] : [{
-                instanceLocation: "#/metainfo/institution",
-                keyword:          "minLength",
-                keywordLocation:  "#/properties/metainfo/properties/institution/minLength",
-                error:            "String is too short (0 < 1).",
-            }],
-        }],
+        designs,
     };
 }
 
@@ -251,6 +234,8 @@ describe("takeout package assembly (#1302)", () => {
         cases = () => caseEntries(root, CASE_UUID),
         designs = () => designResult(),
         activities = () => activityEntries(),
+        activityFormat = LEGACY_ACTIVITY_FORMAT,
+        activitySchemaFile = legacyActivityExporter.schemaFile,
         dbQuery = fakeDb(),
         logger = silentLogger,
         baseUrl = BASE_URL,
@@ -270,6 +255,10 @@ describe("takeout package assembly (#1302)", () => {
                     calls.push({ builder: "designs", options });
                     return designs();
                 },
+            },
+            activityExporter: {
+                format:               activityFormat,
+                schemaFile:           activitySchemaFile,
                 buildActivityEntries: async (options) => {
                     calls.push({ builder: "activities", options });
                     return { entries: activities() };
@@ -286,11 +275,14 @@ describe("takeout package assembly (#1302)", () => {
         const { manifest, files, json } = readTakeoutPackage(fs.readFileSync(outputPath));
         assert.equal(result.entryCount, manifest.entries.length);
         assert.equal(manifest.entries.length, 1 + 1 + 1 + 2 + 2 + 2);
-        assert.equal(manifest.format, "ethicapp-takeout/v1");
+        assert.equal(manifest.schemaVersion, "takeout-manifest/v2");
+        assert.equal(manifest.format, "ethicapp-takeout/v2");
+        assert.equal(manifest.activityFormat, "ethicapp-activity-export/v1");
         assert.equal(manifest.generatedAt, "2026-12-20T10:15:00.000Z");
         assert.deepEqual(manifest.source, { baseUrl: BASE_URL });
         assert.deepEqual(manifest.teacher, { name: "Ana Rojas" });
-        assert.deepEqual(manifest.designValidations, designResult().designValidations);
+        assert.deepEqual(manifest.designs, designResult().designs);
+        assert.deepEqual(json(manifest.designs[0].document), completeDesignV2());
         assert.deepEqual(
             Buffer.from(files[`cases/${CASE_UUID}/source/case.pdf`]).toString(),
             `%PDF-1.7 ${CASE_UUID}`
@@ -312,6 +304,7 @@ describe("takeout package assembly (#1302)", () => {
         assert.equal(byBuilder.cases.uploadsPath, root);
         assert.equal(new Date(byBuilder.cases.now()).getTime(), NOW);
         assert.equal(byBuilder.designs.userId, TEACHER);
+        assert.equal(byBuilder.designs.logger, silentLogger);
         assert.equal(byBuilder.activities.userId, TEACHER);
         assert.equal(new Date(byBuilder.activities.now()).getTime(), NOW);
         assert.deepEqual(calls.find(call => call.sql).params, [TEACHER]);
@@ -359,20 +352,47 @@ describe("takeout package assembly (#1302)", () => {
         assert.equal(files[`cases/${CASE_UUID}/rendered/page-1.png`], undefined);
     });
 
-    it("exports a design document that does not validate, with its errors in the manifest", async () => {
-        await makeBuilder({ designs: () => designResult({ valid: false }) })({ request: request(), outputPath });
+    it("lists a design the builder left out, without failing the package", async () => {
+        await makeBuilder({ designs: () => designResult({ leftOut: true }) })({ request: request(), outputPath });
 
-        const { manifest, json } = readTakeoutPackage(fs.readFileSync(outputPath));
-        const [validation] = manifest.designValidations;
-        assert.equal(validation.valid, false);
-        assert.equal(validation.errors[0].keyword, "minLength");
-        assert.equal(json(validation.document).metainfo.institution, "");
+        const { manifest, files } = readTakeoutPackage(fs.readFileSync(outputPath));
+        const leftOut = manifest.designs.find(design => !design.exported);
+        assert.equal(leftOut.designUuid, LEFT_OUT_DESIGN_UUID);
+        assert.deepEqual(leftOut.errors, [{ code: "unique-key", path: "/phases/0/items/0/key" }]);
+        assert.equal(Object.keys(files).some(name => name.includes(LEFT_OUT_DESIGN_UUID)), false);
+    });
+
+    it("fails on a design document without the v2 shape, which only a builder bug would write", async () => {
+        const v1Document = { type: "semantic_differential", title: "Old", metainfo: { title: "Old" }, phases: [] };
+        await assert.rejects(
+            makeBuilder({ designs: () => designResult({ document: v1Document }) })({ request: request(), outputPath }),
+            { code: "INVALID_PACKAGE_ENTRY" }
+        );
+    });
+
+    it("fails on an activity document of another format than the exporter's", async () => {
+        const builder = makeBuilder({
+            activities: () => {
+                const [entry] = activityEntries();
+                entry.document.schemaVersion = "ethicapp-activity-export/v2";
+                return [entry];
+            },
+        });
+        await assert.rejects(builder({ request: request(), outputPath }), { code: "INVALID_PACKAGE_ENTRY" });
+    });
+
+    it("fails when the activity exporter names a format the manifest does not know", async () => {
+        const builder = makeBuilder({
+            activityFormat: "ethicapp-activity-export/v9",
+            activities:     () => [],
+        });
+        await assert.rejects(builder({ request: request(), outputPath }), { code: "INVALID_PACKAGE_ENTRY" });
     });
 
     it("writes a package with no case, design or activity", async () => {
         const builder = makeBuilder({
             cases:      () => [],
-            designs:    () => ({ entries: [], designValidations: [] }),
+            designs:    () => ({ entries: [], designs: [] }),
             activities: () => [],
         });
 
@@ -380,6 +400,7 @@ describe("takeout package assembly (#1302)", () => {
 
         const { manifest, files } = readTakeoutPackage(fs.readFileSync(outputPath));
         assert.deepEqual(manifest.entries, []);
+        assert.deepEqual(manifest.designs, []);
         assert.deepEqual(Object.keys(files), ["manifest.json"]);
     });
 
@@ -447,6 +468,34 @@ describe("takeout package assembly (#1302)", () => {
 
     it("loads every schema it applies", () => {
         assert.doesNotThrow(() => loadTakeoutSchemas());
+    });
+});
+
+describe("takeout activity exporter (#1332)", () => {
+    it("is the current data model's activity builder until the generic model replaces it", () => {
+        assert.equal(legacyActivityExporter.format, "ethicapp-activity-export/v1");
+        assert.equal(legacyActivityExporter.schemaFile, "takeout/ethicapp-activity-export-v1.schema.json");
+        assert.equal(typeof legacyActivityExporter.buildActivityEntries, "function");
+        assert.equal(assertActivityExporter(legacyActivityExporter), legacyActivityExporter);
+        const manifestSchema = JSON.parse(fs.readFileSync(
+            new URL("../../../../../canonical-schemas/takeout/takeout-manifest-v2.schema.json", import.meta.url),
+            "utf8"
+        ));
+        assert.ok(manifestSchema.properties.activityFormat.enum.includes(legacyActivityExporter.format));
+    });
+
+    it("refuses an exporter without its format, schema or builder", () => {
+        const builder = async () => ({ entries: [] });
+        for (const exporter of [
+            null,
+            { schemaFile: "a.json", buildActivityEntries: builder },
+            { format: "x/v1", buildActivityEntries: builder },
+            { format: "x/v1", schemaFile: "a.json" },
+        ]) {
+            assert.throws(() => assertActivityExporter(exporter), TypeError);
+            assert.throws(() => createTakeoutPackageBuilder({ baseUrl: BASE_URL, activityExporter: exporter }),
+                TypeError);
+        }
     });
 });
 
