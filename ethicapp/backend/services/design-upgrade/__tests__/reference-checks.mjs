@@ -1,63 +1,29 @@
-// Test-only checks of the key rules the design v2 schema cannot express
-// (epic #1321): keys unique within the design, `prevPhasesResponse` naming
-// earlier phases, and `contextItemKeys` naming items of the same phase.
-// Design validation on save (#1325) owns these rules; until it merges, the
-// tests add them to upgradeDesignV1ToV2's default shape validation, so every
-// converted fixture is checked against both.
-import { validateDesignV2Shape } from "../design-v2-shape.js";
+// The shape validation the upgrade tests check every converted document
+// with: design validation on save (helpers/design-validation.js, #1325),
+// which adds the key rules the design v2 schema cannot express (keys unique
+// within the design, `prevPhasesResponse` naming earlier phases, and
+// `contextItemKeys` naming items of the same phase) to the upgrade's default
+// shape validation.
+import { validateDesign } from "../../../helpers/design-validation.js";
+import { keyRuleErrors } from "../../../helpers/design-key-rules.js";
 
+/**
+ * The key rule errors of a document of the right shape.
+ * @param {object} document
+ * @returns {Array<object>} Empty when valid.
+ */
 export function referenceErrors(document) {
-    const errors = [];
-    const seen = new Set();
-    const claim = (key, path) => {
-        if (seen.has(key)) {
-            errors.push({ path, error: `Duplicate key ${key}` });
-        }
-        seen.add(key);
-    };
-    const earlierPhaseKeys = new Set();
-    document.phases.forEach((phase, phaseIndex) => {
-        const phasePath = `/phases/${phaseIndex}`;
-        claim(phase.key, `${phasePath}/key`);
-        phase.prevPhasesResponse.forEach((key, index) => {
-            if (!earlierPhaseKeys.has(key)) {
-                errors.push({
-                    path:  `${phasePath}/prevPhasesResponse/${index}`,
-                    error: `Not an earlier phase: ${key}`,
-                });
-            }
-        });
-        const itemKeys = new Set();
-        phase.items.forEach((item, itemIndex) => {
-            const itemPath = `${phasePath}/items/${itemIndex}`;
-            claim(item.key, `${itemPath}/key`);
-            itemKeys.add(item.key);
-            (item.definition.elements ?? []).forEach((element, elementIndex) => {
-                claim(element.key, `${itemPath}/definition/elements/${elementIndex}/key`);
-            });
-        });
-        (phase.externalServices?.contextItemKeys ?? []).forEach((key, index) => {
-            if (!itemKeys.has(key)) {
-                errors.push({
-                    path:  `${phasePath}/externalServices/contextItemKeys/${index}`,
-                    error: `Not an item of the phase: ${key}`,
-                });
-            }
-        });
-        earlierPhaseKeys.add(phase.key);
-    });
-    return errors;
+    return keyRuleErrors(document);
 }
 
 /**
- * The default shape validation, then, on a document of the right shape, the
- * key rules.
+ * The shape errors design validation on save reports: the default shape
+ * validation, then, on a document of the right shape, the key rules.
  * @param {object} document
  * @returns {Array<object>} Empty when valid.
  */
 export function validateWithReferences(document) {
-    const shapeErrors = validateDesignV2Shape(document);
-    return shapeErrors.length > 0 ? shapeErrors : referenceErrors(document);
+    return validateDesign(document).shapeErrors;
 }
 
 /**

@@ -612,13 +612,25 @@ document, error paths into the v2 one. The report holds no titles, design
 text, names or emails, but its user ids and design ids identify teachers'
 work: keep it with the deployment's records, not in public places.
 
-On `main`, completeness follows an interim rule, named in the report's
-`completenessSource` (`item-types-and-design-minimum`): a design is
-incomplete when it has no phase, a phase without items, an item type that is
-not available (converted ranking designs, decision D) or an item that breaks
-its type's rules. The cutover release replaces it with the design validation
-that saving designs uses (#1325), and its `--apply` also stores each design's
-completeness.
+Each converted document, and each design already v2, is validated as saving
+a design validates it (`validateDesign`, #1325), which the report names in
+its `completenessSource` (`design-validation`):
+
+- Shape errors, the key rules among them (keys unique within the design,
+  `prevPhasesResponse` naming earlier phases, the AI services' context items
+  naming items of the same phase), make a design `shape-errors`, and
+  `--apply` leaves it unchanged.
+- Otherwise its completeness errors are the ones the design is stored with.
+  A design is incomplete when it has no phase, a phase without items or
+  without instructions, a team phase without a grouping algorithm, a team
+  phase that keeps the groups of an earlier team phase that does not exist,
+  an item type that is not available (converted ranking designs, decision
+  D), or an item that breaks its type's rules.
+
+So the dry run's `incomplete` count, and its count for each completeness
+code, are what `--apply` will store as each design's completeness. The
+cutover release's `--apply` writes it with the converted design (#1350); the
+script on `main` writes only the converted document.
 
 A dry run in the local Compose stack:
 

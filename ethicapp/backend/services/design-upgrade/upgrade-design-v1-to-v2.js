@@ -22,10 +22,14 @@
 //   the converted design keeps the title teachers see. `description` comes
 //   from the root, else from `metainfo`. `metainfo` and every field that is
 //   not content are dropped.
-// - Values the v2 shape forbids are repaired. Every repair, default and
-//   dropped content is recorded as a warning (upgrade-warnings.js). The
-//   result is not required to be complete (decision B): empty texts stay
-//   empty.
+// - Values the v2 shape forbids are repaired. Booleans stored as strings
+//   are read as PostgreSQL, which the v1 runtime used, read them. Every
+//   repair, default and dropped content is recorded as a warning
+//   (upgrade-warnings.js). The result is not required to be complete
+//   (decision B): empty texts stay empty.
+// - A semantic differential question without justification loses its
+//   minimum justification length, which the runtime never applied and the
+//   v2 rules would call incomplete (convert-items.js).
 import { newKey as defaultNewKey } from "../../../common/modules/item-keys.js";
 import { ROW_DERIVED_DESIGN_FIELDS } from "../../helpers/design-document.js";
 import { convertPhase } from "./convert-phase.js";

@@ -4,14 +4,21 @@
 // batch's converted designs in one transaction, through the store. It does no
 // I/O of its own: the store, the upgrade and the completeness are injected.
 //
+// Each converted document, and each design already v2, is validated as a
+// save validates it (validateDesign, helpers/design-validation.js, #1325):
+// its shape errors, the key rules among them, are the upgrade's errors, and
+// the completeness errors of a document without shape errors are the ones
+// the design will be stored with.
+//
 // Each design gets one outcome:
 //
 // - `already-v2`: stored as `ethicapp-design/v2`; never written;
 // - `convertible` (dry run) or `converted` (apply): a v1 design whose v2
 //   document has no shape errors;
 // - `shape-errors`: left unchanged. A v1 design whose v2 document has shape
-//   errors, a document that is not an object (`invalid-document`), or one
-//   with another `schemaVersion` (`unsupported-schema-version`);
+//   errors (a key rule broken included), a design already v2 that has them, a
+//   document that is not an object (`invalid-document`), or one with another
+//   `schemaVersion` (`unsupported-schema-version`);
 // - `changed-concurrently` (apply only): convertible, but the stored document
 //   changed between the read and the write, so it was not written. A later
 //   run converts it.
@@ -21,7 +28,7 @@
 // `detail` and a schema error's `message` can quote the design's content.
 import { upgradeDesignV1ToV2 } from "../../services/design-upgrade/upgrade-design-v1-to-v2.js";
 import { DESIGN_V2_SCHEMA_VERSION } from "../../services/design-upgrade/design-v2-contract.js";
-import { computeInterimCompleteness } from "./interim-completeness.js";
+import { validateDesign } from "../../helpers/design-validation.js";
 
 export const REPORT_FORMAT = "ethicapp-design-upgrade-report/v1";
 
@@ -40,9 +47,9 @@ export const OUTCOMES = Object.freeze({
 
 export const INVALID_DOCUMENT_CODE = "invalid-document";
 
-// Which rules the report's completeness follows. The cutover release, which
-// switches to validateDesign (#1325), names its own.
-export const INTERIM_COMPLETENESS_SOURCE = "item-types-and-design-minimum";
+// Which rules the report's completeness follows: validateDesign's, the ones
+// a save stores.
+export const DESIGN_VALIDATION_SOURCE = "design-validation";
 
 export const DEFAULT_BATCH_SIZE = 100;
 
@@ -51,6 +58,28 @@ function isPlainObject(value) {
 }
 
 const codeAndPath = ({ code, path }) => ({ code, path });
+
+/**
+ * validateDesign once per document: the upgrade's shape check and the
+ * completeness read the same result, since the upgrade validates the very
+ * document it returns.
+ * @param {(document: unknown) => { shapeErrors: object[], completenessErrors: object[] }} validate
+ */
+export function createSharedValidation(validate = validateDesign) {
+    const results = new WeakMap();
+    const resultOf = document => {
+        if (!results.has(document)) {
+            results.set(document, validate(document));
+        }
+        return results.get(document);
+    };
+    return {
+        shapeErrors:        document => resultOf(document).shapeErrors,
+        completenessErrors: document => resultOf(document).completenessErrors,
+    };
+}
+
+const defaultValidation = createSharedValidation();
 
 /**
  * Converts one stored design in memory.
@@ -181,11 +210,11 @@ function countDesign(counts, kind, entry) {
  *   calls `store.writeBatch`.
  * @param {number} [options.batchSize]
  * @param {(document: object) => { document: object|null, warnings: object[], errors: object[] }}
- *   [options.upgrade] Defaults to upgradeDesignV1ToV2 with its default keys
- *   and shape validation.
+ *   [options.upgrade] Defaults to upgradeDesignV1ToV2 with its default keys,
+ *   whose errors are validateDesign's shape errors.
  * @param {(document: object) => Array<{ code: string, path: string }>}
  *   [options.computeCompleteness] The completeness errors of a v2 document
- *   with no shape errors; defaults to computeInterimCompleteness.
+ *   with no shape errors; defaults to validateDesign's.
  * @param {string} [options.completenessSource] Named in the report.
  * @param {(message: string) => void} [options.log] Progress, counts only.
  * @param {() => Date} [options.now]
@@ -194,9 +223,11 @@ export async function runDesignUpgrade({
     store,
     mode = RUN_MODES.DRY_RUN,
     batchSize = DEFAULT_BATCH_SIZE,
-    upgrade = document => upgradeDesignV1ToV2(document),
-    computeCompleteness = computeInterimCompleteness,
-    completenessSource = INTERIM_COMPLETENESS_SOURCE,
+    upgrade = document => upgradeDesignV1ToV2(document, {
+        validate: defaultValidation.shapeErrors,
+    }),
+    computeCompleteness = defaultValidation.completenessErrors,
+    completenessSource = DESIGN_VALIDATION_SOURCE,
     log = () => {},
     now = () => new Date(),
 }) {

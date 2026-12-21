@@ -40,13 +40,65 @@ export function readString(source, field, path, log, fallback = "") {
     });
 }
 
+// The spellings PostgreSQL's boolean input accepts (boolin), each with the
+// shortest prefix it also accepts: "t", "tr" and "tru" read as true, but "o"
+// is neither "on" nor "off".
+const POSTGRES_BOOLEAN_WORDS = Object.freeze([
+    { word: "true", shortest: 1, value: true },
+    { word: "yes", shortest: 1, value: true },
+    { word: "on", shortest: 2, value: true },
+    { word: "1", shortest: 1, value: true },
+    { word: "false", shortest: 1, value: false },
+    { word: "no", shortest: 1, value: false },
+    { word: "off", shortest: 2, value: false },
+    { word: "0", shortest: 1, value: false },
+]);
+
+// The whitespace boolin skips around the value (C's isspace).
+const ASCII_SPACE_AROUND = /^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/gu;
+
 /**
- * A boolean field. Anything else becomes `fallback`.
+ * A string read as PostgreSQL reads it as a boolean, which is how the v1
+ * runtime read a design's booleans: the phase's `anon` and `chat` columns and
+ * the items' `justify` column take the design's value as sent
+ * (helpers/phase-start-helper.js, helpers/phase-items-helper.js). Surrounding
+ * ASCII whitespace is ignored and case does not matter; `true`, `yes`, `on`, `1`
+ * and their unique prefixes are true, `false`, `no`, `off`, `0` and theirs
+ * are false.
+ * @param {string} text
+ * @returns {boolean|null} null when PostgreSQL refuses the string.
+ */
+export function parsePostgresBoolean(text) {
+    const trimmed = text.replace(ASCII_SPACE_AROUND, "").toLowerCase();
+    const match = POSTGRES_BOOLEAN_WORDS.find(({ word, shortest }) => trimmed.length >= shortest
+        && word.startsWith(trimmed));
+    return match === undefined ? null : match.value;
+}
+
+/**
+ * A value as a boolean: itself when it is one, a string as PostgreSQL reads
+ * it (parsePostgresBoolean), and null for anything else.
+ * @param {unknown} value
+ * @returns {boolean|null}
+ */
+export function asBoolean(value) {
+    if (typeof value === "boolean") {
+        return value;
+    }
+    return typeof value === "string" ? parsePostgresBoolean(value) : null;
+}
+
+/**
+ * A field read as a boolean: a boolean, or a string PostgreSQL reads as one
+ * (asBoolean), with a warning. Anything else becomes `fallback`.
  */
 export function readBoolean(source, field, path, log, fallback = false) {
     return settle({
         source, field, path, log, fallback,
-        accept: value => ({ ok: typeof value === "boolean", value }),
+        accept: value => {
+            const boolean = asBoolean(value);
+            return { ok: boolean !== null, value: boolean };
+        },
     });
 }
 
