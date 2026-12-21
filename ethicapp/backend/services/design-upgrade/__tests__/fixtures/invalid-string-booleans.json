@@ -1,0 +1,91 @@
+{
+    "type": "semantic_differential",
+    "roles": [],
+    "valid": true,
+    "public": false,
+    "metainfo": {
+        "title": "Booleans stored as strings",
+        "author": "Example Teacher",
+        "institution": "Example Institution",
+        "creation_date": 1767225600000
+    },
+    "phases": [
+        {
+            "mode": "team",
+            "chat": " Yes ",
+            "anonymous": "0",
+            "stdntAmount": 3,
+            "grouping_algorithm": "random",
+            "prevPhasesResponse": [],
+            "instructions": "Discuss in teams.",
+            "questions": [
+                {
+                    "q_text": "Is the decision fair?",
+                    "ans_format": {
+                        "l_pole": "Fair",
+                        "r_pole": "Unfair",
+                        "values": 5,
+                        "just_required": "TRUE",
+                        "justification_minimum_length_required": "t",
+                        "min_just_length": 10
+                    }
+                },
+                {
+                    "q_text": "Is the decision legal?",
+                    "ans_format": {
+                        "l_pole": "Legal",
+                        "r_pole": "Illegal",
+                        "values": 5,
+                        "just_required": "off",
+                        "justification_minimum_length_required": "on",
+                        "min_just_length": 10
+                    }
+                },
+                {
+                    "q_text": "Would you decide the same?",
+                    "ans_format": {
+                        "l_pole": "Yes",
+                        "r_pole": "No",
+                        "values": 5,
+                        "just_required": "maybe",
+                        "justification_minimum_length_required": false,
+                        "min_just_length": 0
+                    }
+                }
+            ]
+        },
+        {
+            "mode": "individual",
+            "chat": "n",
+            "anonymous": "of",
+            "stdntAmount": 1,
+            "grouping_algorithm": null,
+            "prevPhasesResponse": [1],
+            "instructions": "Answer on your own.",
+            "questions": [
+                {
+                    "q_text": "Is the decision fair now?",
+                    "ans_format": {
+                        "l_pole": "Fair",
+                        "r_pole": "Unfair",
+                        "values": 5,
+                        "just_required": false,
+                        "justification_minimum_length_required": false,
+                        "min_just_length": 5
+                    }
+                },
+                {
+                    "q_text": "Is the decision legal now?",
+                    "ans_format": {
+                        "l_pole": "Legal",
+                        "r_pole": "Illegal",
+                        "values": 5,
+                        "just_required": false,
+                        "justification_minimum_length_required": true,
+                        "min_just_length": 0
+                    }
+                }
+            ]
+        }
+    ]
+}

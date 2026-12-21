@@ -14,6 +14,7 @@ import {
     upgradeDesignV1ToV2,
 } from "../upgrade-design-v1-to-v2.js";
 import { counterKeys, referenceErrors, validateWithReferences } from "./reference-checks.mjs";
+import { validateDesign } from "../../../helpers/design-validation.js";
 
 const FIXTURES = new URL("./fixtures/", import.meta.url);
 const FIXTURE_NAMES = fs.readdirSync(FIXTURES).filter(name => name.endsWith(".json")).sort();
@@ -347,15 +348,16 @@ describe("repairs", () => {
             ["random", "preserve", null, null],
         );
         assert.deepEqual(phases.map(phase => phase.mode), ["team", "team", "team", "individual"]);
+        // "yes" reads as true, as PostgreSQL read it at runtime.
         assert.deepEqual(
             [phases[2].chat, phases[2].anonymous, phases[2].stdntAmount],
-            [false, false, 1],
+            [true, false, 1],
         );
         assert.deepEqual(result.warnings, [
             {
                 code:   CODES.FIELD_REPAIRED,
                 path:   "/phases/2/chat",
-                detail: { value: "yes", replacement: false },
+                detail: { value: "yes", replacement: true },
             },
             {
                 code:   CODES.FIELD_DEFAULTED,
@@ -441,6 +443,8 @@ describe("repairs", () => {
             justification_minimum_length_required: false,
             min_just_length:                       0,
         });
+        // `just_required: "yes"` reads as true, as PostgreSQL read it at
+        // runtime; the negative minimum length becomes 0.
         assert.deepEqual(definitions[2], {
             q_text:              "A question with **Markdown**",
             q_text_content_type: "text/markdown",
@@ -448,7 +452,7 @@ describe("repairs", () => {
             r_pole:              "Right",
             points:              5,
 
-            just_required:                         false,
+            just_required:                         true,
             justification_minimum_length_required: false,
             min_just_length:                       0,
         });
@@ -472,6 +476,96 @@ describe("repairs", () => {
                 + "/phases/0/questions/2/ans_format/justification_minimum_length_required",
             `${CODES.ITEM_DROPPED} /phases/0/questions/3`,
         ]);
+    });
+
+    it("read booleans stored as strings as PostgreSQL reads them", () => {
+        const result = upgrade("invalid-string-booleans.json");
+        const [team, individual] = result.document.phases;
+        assert.deepEqual([team.chat, team.anonymous], [true, false]);
+        assert.deepEqual([individual.chat, individual.anonymous], [false, false]);
+        const justification = ({ definition }) => [
+            definition.just_required,
+            definition.justification_minimum_length_required,
+            definition.min_just_length,
+        ];
+        assert.deepEqual(team.items.map(justification), [
+            [true, true, 10],
+            [false, false, 0],
+            [false, false, 0],
+        ]);
+        const repaired = (path, value, replacement) => ({
+            code:   CODES.FIELD_REPAIRED,
+            path,
+            detail: { value, replacement },
+        });
+        const cleared = (path, value, replacement) => ({
+            code:   CODES.JUSTIFICATION_MINIMUM_CLEARED,
+            path,
+            detail: { value, replacement },
+        });
+        const format = (phase, question) => `/phases/${phase}/questions/${question}/ans_format`;
+        assert.deepEqual(result.warnings, [
+            repaired("/phases/0/chat", " Yes ", true),
+            repaired("/phases/0/anonymous", "0", false),
+            repaired(`${format(0, 0)}/just_required`, "TRUE", true),
+            repaired(`${format(0, 0)}/justification_minimum_length_required`, "t", true),
+            repaired(`${format(0, 1)}/just_required`, "off", false),
+            repaired(`${format(0, 1)}/justification_minimum_length_required`, "on", true),
+            cleared(`${format(0, 1)}/justification_minimum_length_required`, true, false),
+            cleared(`${format(0, 1)}/min_just_length`, 10, 0),
+            // Neither true nor false for PostgreSQL: the default, as before.
+            repaired(`${format(0, 2)}/just_required`, "maybe", false),
+            repaired("/phases/1/chat", "n", false),
+            repaired("/phases/1/anonymous", "of", false),
+            cleared(`${format(1, 0)}/min_just_length`, 5, 0),
+            cleared(`${format(1, 1)}/justification_minimum_length_required`, true, false),
+        ]);
+    });
+
+    it("clear the minimum length of a question without justification, which v2 calls incomplete", () => {
+        const result = upgrade("invalid-string-booleans.json");
+        // Without the clearing, each cleared field would be a
+        // `minimum-length-without-justification` error.
+        assert.deepEqual(validateDesign(result.document).completenessErrors, []);
+    });
+
+    it("read the ignored ranking flags and randomize_item_order as PostgreSQL reads booleans", () => {
+        const input = fixture("ranking-phase-roles.json");
+        const [patient, family, , insurer] = input.phases[0].roles;
+        // Kept: justified, with a minimum length. "yes" agrees, so no warning.
+        patient.justification_required = "yes";
+        // Kept: justified, no minimum. " F " reads as false and disagrees.
+        family.justification_required = " F ";
+        // Neither true nor false: ignored, as a value that is not a boolean.
+        insurer.justification_required = "maybe";
+        insurer.justification_minimum_length_required = "1";
+        input.phases[1].randomize_item_order = "Yes";
+        const result = upgradeDesignV1ToV2(input, {
+            newKey:   counterKeys(),
+            validate: validateWithReferences,
+        });
+        assert.deepEqual(result.errors, []);
+        assert.deepEqual(
+            result.warnings.filter(({ code }) => code === CODES.RANKING_JUSTIFICATION_IGNORED
+                || code === CODES.FIELD_DROPPED),
+            [
+                {
+                    code:   CODES.RANKING_JUSTIFICATION_IGNORED,
+                    path:   "/phases/0/roles/1/justification_required",
+                    detail: { value: " F ", kept: true },
+                },
+                {
+                    code:   CODES.RANKING_JUSTIFICATION_IGNORED,
+                    path:   "/phases/0/roles/3/justification_minimum_length_required",
+                    detail: { value: "1", kept: false },
+                },
+                {
+                    code:   CODES.FIELD_DROPPED,
+                    path:   "/phases/1/randomize_item_order",
+                    detail: { value: "Yes", reason: "never applied at runtime" },
+                },
+            ],
+        );
     });
 
     it("drop previous phases that point nowhere or are not earlier phases", () => {
