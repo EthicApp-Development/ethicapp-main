@@ -24,8 +24,12 @@ import { getUploadSha256 } from "./pdf-render-jobs-helper.js";
  * (waitForCaseDocumentText()).
  */
 
-async function getCaseRow(caseId) {
-    const rows = await rpg2.execSQL({
+/**
+ * The case row loadDesignCase() reads. `query` is rpg2.execSQL's signature;
+ * the design cutover script passes its own pool's (#1350).
+ */
+export async function getCaseRow(caseId, query = rpg2.execSQL) {
+    const rows = await query({
         dbcon: config.dbconnString,
         sql:   `
             SELECT c.id, c.title, c.language_code, c.pdf_path,

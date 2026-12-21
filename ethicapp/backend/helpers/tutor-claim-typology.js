@@ -84,8 +84,10 @@ export async function loadEvidenceInventory(caseId, { getAnalysis = getCaseAnaly
  * answers the given question text: the typology whose `questionId` is the
  * question's item key, and whose `questionTextHash` is the hash of its
  * current text. A document generated before #1330 names questions by
- * position (`p<phase>-q<question>`), which no item key matches, so it holds
- * no typology for any question until the analysis is generated again.
+ * position (`p<phase>-q<question>`), which no item key matches; the design
+ * cutover rewrites those ids to item keys (#1350), and a typology it could
+ * not rewrite holds nothing for its question until the analysis is
+ * generated again.
  *
  * @param {Object|null} document - The stored claim-typology/v1 document.
  * @param {{id: string, textHash: string}} question - A question unit

@@ -21,8 +21,10 @@ Converts the stored designs to ethicapp-design/v2 (epic #1321).
 
 Options:
   --dry-run          Convert in memory and report; write nothing (the default).
-  --apply            Write the converted designs, one transaction per batch.
-                     Refused unless --cutover is also given.
+  --apply            Write the converted designs with their completeness, a
+                     forgotten teacher's name and the claim typology by item
+                     key, one transaction per batch. Refused unless --cutover
+                     is also given.
   --cutover          Confirm that this is the cutover release, whose application
                      reads v2 designs.
   --report <path>    Write the JSON report to <path> (default: standard output).

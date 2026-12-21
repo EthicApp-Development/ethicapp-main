@@ -230,4 +230,18 @@ async function multiSQL(params) {
 
 
 // Exports
-export { smartArrayConvert, param, getDBInstance, execSQL, singleSQL, multiSQL };
+/**
+ * Closes the shared pool, if one was opened, so that a one-off script can
+ * exit as soon as it is done instead of waiting for idle clients to time
+ * out. The next query opens a new pool.
+ */
+async function endPool() {
+    if (pool === null) {
+        return;
+    }
+    const ending = pool;
+    pool = null;
+    await ending.end();
+}
+
+export { smartArrayConvert, param, getDBInstance, execSQL, singleSQL, multiSQL, endPool };

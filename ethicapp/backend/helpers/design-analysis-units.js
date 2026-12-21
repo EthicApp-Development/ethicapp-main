@@ -47,9 +47,16 @@ function isDesignV2(design) {
     return design?.schemaVersion === DESIGN_V2_SCHEMA_VERSION && Array.isArray(design.phases);
 }
 
-// The question unit of an item, or null when the item is not a semantic
-// differential with a key and a non-empty question.
-function questionUnitOf(item, { phaseKey, phaseNumber, questionNumber }) {
+/**
+ * The question unit of an item, or null when the item is not a semantic
+ * differential with a key and a non-empty question. The cutover script uses
+ * it to compare a stored typology's text hash with a converted item's
+ * (#1350).
+ *
+ * @param {Object} item - An item of a v2 phase.
+ * @param {{phaseKey: string|null, phaseNumber: number, questionNumber: number}} position
+ */
+export function questionUnitOf(item, { phaseKey, phaseNumber, questionNumber }) {
     if (item?.type !== SEMANTIC_DIFFERENTIAL_TYPE || !isKey(item.key)) {
         return null;
     }
