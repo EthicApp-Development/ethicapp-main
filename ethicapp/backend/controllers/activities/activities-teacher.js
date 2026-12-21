@@ -4,7 +4,11 @@ import express from "express";
 import * as config from "../../config/database.config.js";
 import * as rpg2 from "../../db/rest-pg-2.js";
 import * as ActivitiesHelper from "../../helpers/activities-helper.js";
-import { launchActivity } from "../../helpers/activity-launch-helper.js";
+import {
+    DesignIncompleteAtLaunchError,
+    designIncompleteAtLaunchRefusal,
+    launchActivity,
+} from "../../helpers/activity-launch-helper.js";
 import { servicesNotRunningAtLaunch } from "../../helpers/ai-service-launch-notice.js";
 import { requireRole } from "../../helpers/auth-helper.js";
 import {
@@ -236,6 +240,11 @@ router.post("/activities", async (req, res) => {
             }),
         });
     } catch (error) {
+        // The design became incomplete after the check above (#1355).
+        if (error instanceof DesignIncompleteAtLaunchError) {
+            const { status, body } = designIncompleteAtLaunchRefusal();
+            return res.status(status).json(body);
+        }
         console.error("Error in POST /activities endpoint:", error);
         return res.status(500).json({ status: "err", message: "Error processing activity addition" });
     }

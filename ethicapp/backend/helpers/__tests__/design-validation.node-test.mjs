@@ -105,7 +105,7 @@ function phase(key, fields = {}) {
 }
 
 function design(phases) {
-    return { schemaVersion: "ethicapp-design/v2", title: "", phases };
+    return { schemaVersion: "ethicapp-design/v2", title: "Reporting a colleague", phases };
 }
 
 function codesAndPaths(errors) {
@@ -299,6 +299,28 @@ describe("validateDesign: completeness", () => {
     it("needs at least one phase", () => {
         assert.deepEqual(validateDesign(design([])).completenessErrors, [
             { code: DESIGN_COMPLETENESS_ERROR_CODES.NO_PHASES, path: "/phases" },
+        ]);
+    });
+
+    it("needs a title, which launch sends as the session's name (#1355)", () => {
+        for (const title of ["", "   ", "\n\t "]) {
+            const document = { ...design([phase(KEY_1, { items: [sdItem(KEY_2)] })]), title };
+            assert.deepEqual(validateDesign(document).completenessErrors, [
+                { code: DESIGN_COMPLETENESS_ERROR_CODES.EMPTY_TEXT, path: "/title" },
+            ], JSON.stringify(title));
+        }
+        const titled = { ...design([phase(KEY_1, { items: [sdItem(KEY_2)] })]), title: " A " };
+        assert.deepEqual(validateDesign(titled).completenessErrors, []);
+    });
+
+    it("reports an empty title before the design's other errors, without phase or item keys", () => {
+        assert.deepEqual(validateDesign({ ...design([]), title: "" }).completenessErrors, [
+            { code: "empty-text", path: "/title" },
+            { code: "no-phases", path: "/phases" },
+        ]);
+        assert.deepEqual(validateDesign({ ...design([phase(KEY_1)]), title: " " }).completenessErrors, [
+            { code: "empty-text", path: "/title" },
+            { code: "phase-without-items", path: "/phases/0/items", phaseKey: KEY_1 },
         ]);
     });
 

@@ -1,11 +1,40 @@
 import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
+import { DESIGN_INCOMPLETE_CODE } from "./activity-owner-helper.js";
 import { pinSessionPolicy as defaultPinSessionPolicy } from "./ai-service-policy.js";
 import { TIME_MODES, launchTimeMode } from "./session-time-mode.js";
 
 async function defaultConnect() {
     const db = await rpg2.getDBInstance(config.dbconnString);
     return db.connect();
+}
+
+/**
+ * Thrown by launchActivity when the design is no longer complete once the
+ * launch transaction holds its row: a save committed an incomplete document
+ * after the route's check (requireLaunchableDesign). Nothing is left behind.
+ */
+export class DesignIncompleteAtLaunchError extends Error {
+    constructor(designId) {
+        super(`Design ${designId} is not complete and cannot be launched.`);
+        this.name = "DesignIncompleteAtLaunchError";
+        this.code = DESIGN_INCOMPLETE_CODE;
+    }
+}
+
+/**
+ * The 409 answer of POST /activities for DesignIncompleteAtLaunchError: the
+ * same as requireLaunchableDesign's for an incomplete design.
+ * @returns {{ status: number, body: { error: string, code: string } }}
+ */
+export function designIncompleteAtLaunchRefusal() {
+    return {
+        status: 409,
+        body:   {
+            error: "This design is not complete and cannot be launched.",
+            code:  DESIGN_INCOMPLETE_CODE,
+        },
+    };
 }
 
 /**
@@ -17,6 +46,15 @@ async function defaultConnect() {
  * The pin runs first because it only moves while the session has no activity.
  * The switch and the time mode follow the same rule: a relaunch keeps the
  * stored ones.
+ *
+ * The design's row is read FOR UPDATE, and the launch goes on only while its
+ * stored completeness (`designs.complete`, #1325) is true; otherwise it rolls
+ * back and throws DesignIncompleteAtLaunchError (#1355, epic #1321, decision
+ * B). The row lock orders the launch with a save of the same design: a save
+ * that commits first is seen here, and one that waits finds the design locked
+ * (UPDATE_UNLOCKED_DESIGN_SQL in helpers/design-update.js). A design id with
+ * no row is not refused here: the activity insert fails on its foreign key,
+ * as before.
  *
  * @param {{ sessionId: number|string, designId: number|string, sessionCode: string,
  *          aiServicesEnabled?: boolean, timeMode?: string }} launch
@@ -31,6 +69,7 @@ async function defaultConnect() {
  *        [dependencies.pinSessionPolicy]
  * @returns {Promise<{ policyVersionId: number|null }>} The version the session is
  *          pinned to.
+ * @throws {DesignIncompleteAtLaunchError} when the design is not complete.
  */
 export async function launchActivity(
     { sessionId, designId, sessionCode, aiServicesEnabled = true, timeMode = TIME_MODES.NONE },
@@ -62,10 +101,14 @@ export async function launchActivity(
         `, [aiServicesEnabled !== false, sessionId]);
 
         const { rows: designRows = [] } = await client.query(`
-            SELECT design
+            SELECT design, complete
             FROM designs
-            WHERE id = $1;
+            WHERE id = $1
+            FOR UPDATE;
         `, [designId]);
+        if (designRows.length > 0 && designRows[0].complete !== true) {
+            throw new DesignIncompleteAtLaunchError(designId);
+        }
 
         await client.query(`
             UPDATE sessions

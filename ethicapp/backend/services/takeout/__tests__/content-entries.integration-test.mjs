@@ -416,7 +416,10 @@ test("the case and design entries of a teacher's package", { skip: SKIP_REASON }
         assert.equal(ownResult.complete, true);
         assert.equal(referencingResult.upgradeWarnings.length > 0, true);
         assert.equal(copyResult.complete, false);
-        assert.deepEqual(copyResult.completenessErrors, [{ code: "empty-text", path: "/phases/0/instructions" }]);
+        assert.deepEqual(copyResult.completenessErrors, [
+            { code: "empty-text", path: "/title" },
+            { code: "empty-text", path: "/phases/0/instructions" },
+        ]);
         const ownDocument = designs.entries.find(entry => entry.path === ownResult.document).document;
         assert.deepEqual(ownDocument, completeDesignV2({ title: "Own case design" }), "a v2 design goes out as stored");
         const referencingDocument = designs.entries

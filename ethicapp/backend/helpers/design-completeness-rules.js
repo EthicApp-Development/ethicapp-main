@@ -4,10 +4,13 @@
 // scales, justification) are the item type registry's
 // (services/item-types/); these rules look at the design around the items.
 //
-// From the v1 editor's `valid` flag
-// (frontend/assets/js/helpers/phase-validation-helpers.js), the rules that
-// still apply to a v2 document:
+// The rules behind the v1 editor's `valid` flag that still apply to a v2
+// document (the editor shows the server's completeness since #1329), and the
+// title, which launch needs:
 //
+// - `empty-text` at `/title`: the design has a title (not only whitespace).
+//   Launch sends it as the session's name, and POST /sessions refuses an
+//   empty one (#1355);
 // - `no-phases`: the design has at least one phase;
 // - `phase-without-items`: each phase has at least one item;
 // - `empty-text` at a phase's `instructions`: the instructions participants
@@ -71,17 +74,21 @@ function groupingErrors(phase, phasePath, formsGroupsBefore) {
 /**
  * The design-level completeness errors of a v2 design document of the right
  * shape, in document order.
- * @param {{ phases: Array<object> }} document
+ * @param {{ title: string, phases: Array<object> }} document
  * @param {{ isAvailable: (type: string) => boolean }} options
  *   `isAvailable` says whether launch accepts items of a type.
  * @returns {Array<{ code: string, path: string, type?: string }>}
  */
 export function designCompletenessErrors(document, { isAvailable }) {
+    const errors = [];
+    if (isBlank(document.title)) {
+        errors.push({ code: CODES.EMPTY_TEXT, path: "/title" });
+    }
     if (document.phases.length === 0) {
-        return [{ code: CODES.NO_PHASES, path: "/phases" }];
+        errors.push({ code: CODES.NO_PHASES, path: "/phases" });
+        return errors;
     }
 
-    const errors = [];
     let formsGroupsBefore = false;
     document.phases.forEach((phase, phaseIndex) => {
         const phasePath = `/phases/${phaseIndex}`;
