@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { hashAnalysisInput, sha256Text } from "../../../helpers/analysis-input-hash.js";
+import { designV2, itemKey } from "../../../helpers/__tests__/design-v2-analysis-fixtures.mjs";
 import {
     buildMockDesignAnalysis,
     designAnalysisInput,
@@ -13,13 +14,11 @@ const JOB_ID = "f1a2b3c4-0000-4000-8000-000000000091";
 
 const TUTOR = { externalServices: { enabledServiceIds: ["argumentation-tutor-system"] } };
 
-function designWith(phases) {
-    return { type: "semantic_differential", valid: true, phases };
-}
+const designWith = designV2;
 
 const DESIGN = designWith([
-    { ...TUTOR, questions: [{ q_text: "Should Ana report it?" }, { q_text: " " }, { q_text: "Why?" }] },
-    { questions: [{ q_text: "Not discussed with the tutor." }] },
+    { ...TUTOR, questions: ["Should Ana report it?", " ", "Why?"] },
+    { questions: ["Not discussed with the tutor."] },
     { ...TUTOR, questions: [{ q_text: "**Who** is responsible?", q_text_content_type: "text/markdown" }] },
 ]);
 
@@ -27,37 +26,39 @@ const DESIGN_CASE = { id: 42, title: "A case", languageCode: "es", contentHash: 
 
 // ─── input ───────────────────────────────────────────────────────────────────
 
-test("designAnalysisInput: selects the tutor questions with positional ids", () => {
+test("designAnalysisInput: selects the tutor questions, identified by item key (#1330)", () => {
     const { input, hash } = designAnalysisInput({ design: DESIGN, designCase: DESIGN_CASE });
 
     assert.deepEqual(input.case, { languageCode: "es", contentHash: "sha256:pdf" });
     assert.deepEqual(input.questions.map(({ id, phaseNumber, questionNumber, text }) => [
         id, phaseNumber, questionNumber, text,
     ]), [
-        ["p1-q1", 1, 1, "Should Ana report it?"],
-        ["p1-q3", 1, 3, "Why?"],
-        ["p3-q1", 3, 1, "Who is responsible?"],
+        [itemKey(1, 1), 1, 1, "Should Ana report it?"],
+        [itemKey(1, 3), 1, 3, "Why?"],
+        [itemKey(3, 1), 3, 1, "Who is responsible?"],
     ]);
     assert.equal(input.questions[0].textHash, sha256Text("Should Ana report it?"));
     assert.equal(hash, hashAnalysisInput({
         case:      input.case,
-        questions: input.questions.map(({ id, textHash }) => ({ id, textHash })),
+        questions: input.questions.map(({ id, phaseNumber, questionNumber, textHash }) => ({
+            id, phaseNumber, questionNumber, textHash,
+        })),
     }));
 });
 
 test("designAnalysisInput: declines without a case or without tutor questions", () => {
     assert.equal(designAnalysisInput({ design: DESIGN, designCase: null }), null);
     assert.equal(designAnalysisInput({
-        design:     designWith([{ questions: [{ q_text: "No tutor here." }] }]),
+        design:     designWith([{ questions: ["No tutor here."] }]),
         designCase: DESIGN_CASE,
     }), null);
     assert.equal(designAnalysisInput({
-        design:     designWith([{ ...TUTOR, questions: [{ q_text: "" }] }]),
+        design:     designWith([{ ...TUTOR, questions: [""] }]),
         designCase: DESIGN_CASE,
     }), null);
 });
 
-test("designAnalysisInput: the hash changes with a question, the case or its language only", () => {
+test("designAnalysisInput: the hash changes with a question, its position, the case or its language only", () => {
     const hashOf = (design, designCase = DESIGN_CASE) =>
         designAnalysisInput({ design, designCase }).hash;
     const base = hashOf(DESIGN);
@@ -67,16 +68,20 @@ test("designAnalysisInput: the hash changes with a question, the case or its lan
         "a copied case keeps the hash");
 
     const edited = structuredClone(DESIGN);
-    edited.phases[0].questions[2].q_text = "Why not?";
+    edited.phases[0].items[2].definition.q_text = "Why not?";
     assert.notEqual(hashOf(edited), base);
 
     const untouchedPhase = structuredClone(DESIGN);
-    untouchedPhase.phases[1].questions[0].q_text = "Changed outside the tutor.";
+    untouchedPhase.phases[1].items[0].definition.q_text = "Changed outside the tutor.";
     assert.equal(hashOf(untouchedPhase), base, "phases without the tutor do not count");
 
     const timed = structuredClone(DESIGN);
     timed.phases[0].durationMinutes = 15;
     assert.equal(hashOf(timed), base, "a phase duration does not make the analysis stale (#1107)");
+
+    const moved = structuredClone(DESIGN);
+    moved.phases[0].items.reverse();
+    assert.notEqual(hashOf(moved), base, "the document lists positions, so moving an item runs it again");
 
     assert.notEqual(hashOf(DESIGN, { ...DESIGN_CASE, contentHash: "sha256:other" }), base);
     assert.notEqual(hashOf(DESIGN, { ...DESIGN_CASE, languageCode: "en" }), base);
@@ -92,9 +97,9 @@ test("buildMockDesignAnalysis: counts tutor phases, questions and words", () => 
     assert.equal(document.phaseCount, 2);
     assert.equal(document.questionCount, 3);
     assert.deepEqual(document.questions.map(({ id, wordCount }) => [id, wordCount]), [
-        ["p1-q1", 4],
-        ["p1-q3", 1],
-        ["p3-q1", 3],
+        [itemKey(1, 1), 4],
+        [itemKey(1, 3), 1],
+        [itemKey(3, 1), 3],
     ]);
 });
 

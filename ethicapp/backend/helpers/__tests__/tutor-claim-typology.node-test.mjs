@@ -8,10 +8,12 @@ import {
     toTutorClaimTypology,
     TYPOLOGY_ABSENT_REASONS,
 } from "../tutor-claim-typology.js";
+import { selectQuestionUnits } from "../design-analysis-units.js";
+import { designV2, itemKey, phaseKey } from "./design-v2-analysis-fixtures.mjs";
 
 const QUESTION_TEXT = "Should Sebastián tell his mother?";
 const QUESTION = Object.freeze({
-    id:       "p2-q1",
+    id:       itemKey(2, 1),
     text:     QUESTION_TEXT,
     textHash: sha256Text(QUESTION_TEXT),
 });
@@ -32,8 +34,8 @@ function typologyDocument(typology = {}) {
         kind:          "design_claim_typology",
         language:      "en_US",
         typologies:    [{
-            questionId:       "p2-q1",
-            phaseId:          2,
+            questionId:       itemKey(2, 1),
+            phaseId:          phaseKey(2),
             focalAction:      "tell his mother",
             questionTextHash: QUESTION.textHash,
             types:            [
@@ -67,12 +69,61 @@ test("findQuestionTypology: out of date, missing or foreign typologies give none
         { typology: null, reason: TYPOLOGY_ABSENT_REASONS.OUT_OF_DATE });
     assert.deepEqual(findQuestionTypology(typologyDocument({ questionTextHash: null }), QUESTION),
         { typology: null, reason: TYPOLOGY_ABSENT_REASONS.OUT_OF_DATE });
-    assert.deepEqual(findQuestionTypology(typologyDocument(), { ...QUESTION, id: "p2-q2" }),
+    assert.deepEqual(findQuestionTypology(typologyDocument(), { ...QUESTION, id: itemKey(2, 2) }),
         { typology: null, reason: TYPOLOGY_ABSENT_REASONS.NO_TYPOLOGY });
     for (const document of [null, {}, { schemaVersion: "mock-design-analysis/v1", typologies: [] }]) {
         assert.deepEqual(findQuestionTypology(document, QUESTION),
             { typology: null, reason: TYPOLOGY_ABSENT_REASONS.NO_ANALYSIS });
     }
+});
+
+// The tutor matches a question's typology by item key and text hash (#1330),
+// so the typology follows its item when the design is reordered.
+test("findQuestionTypology: a typology follows its item when the design is reordered", () => {
+    const TUTOR = { externalServices: { enabledServiceIds: ["argumentation-tutor-system"] } };
+    const other = "What should the school do?";
+    const design = designV2([
+        { questions: ["Warm-up."] },
+        { ...TUTOR, questions: [QUESTION_TEXT, other] },
+    ]);
+    const reordered = structuredClone(design);
+    reordered.phases.reverse();
+    reordered.phases[0].items.reverse();
+    const unitOf = (document, text) => selectQuestionUnits(document, {
+        serviceIds: ["argumentation-tutor-system"],
+    }).find(unit => unit.text === text);
+
+    const moved = unitOf(reordered, QUESTION_TEXT);
+    assert.deepEqual([moved.phaseNumber, moved.questionNumber], [1, 2]);
+    assert.equal(moved.id, unitOf(design, QUESTION_TEXT).id);
+    assert.deepEqual(findQuestionTypology(typologyDocument(), moved),
+        { typology: typologyDocument().typologies[0], reason: null });
+    assert.equal(findQuestionTypology(typologyDocument(), unitOf(reordered, other)).reason,
+        TYPOLOGY_ABSENT_REASONS.NO_TYPOLOGY, "another item of the phase does not take it");
+});
+
+test("findQuestionTypology: an item whose text changed keeps its key and does not match", () => {
+    const TUTOR = { externalServices: { enabledServiceIds: ["argumentation-tutor-system"] } };
+    const edited = designV2([
+        { questions: ["Warm-up."] },
+        { ...TUTOR, questions: ["Should he tell his father?"] },
+    ]);
+    const [unit] = selectQuestionUnits(edited, { serviceIds: ["argumentation-tutor-system"] });
+
+    assert.equal(unit.id, QUESTION.id);
+    assert.deepEqual(findQuestionTypology(typologyDocument(), unit),
+        { typology: null, reason: TYPOLOGY_ABSENT_REASONS.OUT_OF_DATE });
+});
+
+// A typology generated before #1330 names its question by position. No item
+// key matches it, so the question has no typology until the analysis is
+// generated again (the first save after the cutover, or an explicit
+// generation), and the tutor runs in the basic mode meanwhile.
+test("findQuestionTypology: a typology stored with a positional id matches no item", () => {
+    const legacy = typologyDocument({ questionId: "p2-q1", phaseId: 2 });
+
+    assert.deepEqual(findQuestionTypology(legacy, QUESTION),
+        { typology: null, reason: TYPOLOGY_ABSENT_REASONS.NO_TYPOLOGY });
 });
 
 test("toTutorClaimTypology: maps claim-typology/v1 to tutor-claim-typology/v1 without relatedFacts", () => {

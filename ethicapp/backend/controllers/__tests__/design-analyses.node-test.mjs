@@ -49,13 +49,20 @@ const STALE_ROW = { ...BUSY_ROW, service_id: "svc-stale", is_stale: true };
 const DESIGN_SERVICES = ["svc-ready", "svc-busy", "svc-stale", "svc-new"];
 
 // What describeDesignAnalysisUnits() returns for DESIGN_ROW (#865).
+// A unit is identified by its item key (#1330).
+const ITEM_KEY = "20000000-0000-4000-8000-000001000001";
 const UNIT = Object.freeze({
-    id: "p1-q1", phaseNumber: 1, questionNumber: 1, text: "Why?", textHash: "sha256:why",
+    id:             ITEM_KEY,
+    phaseKey:       "10000000-0000-4000-8000-000000000001",
+    phaseNumber:    1,
+    questionNumber: 1,
+    text:           "Why?",
+    textHash:       "sha256:why",
 });
 const SELECTION = Object.freeze({
     units:       [UNIT],
     unitsReason: null,
-    tutorModes:  { "p1-q1": { mode: "basic", reason: "no-inventory", requestedMode: "enhanced" } },
+    tutorModes:  { [ITEM_KEY]: { mode: "basic", reason: "no-inventory", requestedMode: "enhanced" } },
     tutorPhases: [
         { phaseNumber: 1, requestedMode: "enhanced", reason: null },
         { phaseNumber: 2, requestedMode: "basic", reason: "basic-selected" },
@@ -63,7 +70,7 @@ const SELECTION = Object.freeze({
 });
 
 // What the adapter's designAnalysisInput() returns for DESIGN_ROW.
-const ANALYSIS_INPUT = { input: { questions: ["p1-q1"] }, hash: "sha256:input" };
+const ANALYSIS_INPUT = { input: { questions: [ITEM_KEY] }, hash: "sha256:input" };
 
 // The condition of reserveDesignAnalysisGeneration() and saveReviewedDesignAnalysis().
 const isInFlight = row => ["requested", "processing"].includes(row.status) && !row.is_stale;

@@ -158,12 +158,15 @@ export function caseAnalystLanguage(languageCode) {
  * switch, and that needs it with the phase's configuration, so a tutor phase
  * set to the basic mode is left out (selectDesignAnalysisUnits(), #870).
  *
- * Questions keep their positional ids (`p<phase>-q<question>`); a design with
- * more than MAX_CLAIM_TYPOLOGY_QUESTIONS selected questions sends the first
- * ones and logs a warning. The hash covers the case language, the case PDF
- * hash, each question's id and text hash, and the evidence inventory's
- * content hash. Design and case ids and the case title are left out, so a
- * copy of the design keeps the same hash.
+ * A question is identified by its item key (#1330); a design with more than
+ * MAX_CLAIM_TYPOLOGY_QUESTIONS selected questions sends the first ones, in
+ * design order, and logs a warning. The hash covers the case language, the
+ * case PDF hash, the id and text hash of each question sent, and the evidence
+ * inventory's content hash. Each typology answers its own question, so the
+ * questions are hashed as a set, by id: moving items does not change the hash,
+ * and a save that only reorders them runs nothing. Design and case ids and the
+ * case title are left out, so a copy of the design, which keeps its item keys,
+ * keeps the same hash.
  *
  * @param {{design: Object, designCase: Object|null}} args
  * @param {Object} [dependencies] - Overrides for tests: `registry` (see
@@ -207,8 +210,10 @@ export async function designAnalysisInput(
             evidenceInventory: inventory?.document ?? null,
         },
         hash: hashAnalysisInput({
-            case:              caseInput,
-            questions:         questions.map(({ id, textHash }) => ({ id, textHash })),
+            case:      caseInput,
+            questions: questions
+                .map(({ id, textHash }) => ({ id, textHash }))
+                .sort((a, b) => (a.id < b.id ? -1 : Number(a.id > b.id))),
             evidenceInventory: inventory?.hash ?? null,
         }),
     };
@@ -220,8 +225,9 @@ function caseTitle(title, caseId) {
 }
 
 /**
- * The claim-typology-request/v1 body. `phaseId` is the question's phase
- * number (1-based, as the positional id). `clientContext` carries
+ * The claim-typology-request/v1 body. A question's `id` is its item key and
+ * its `phaseId` the key of its phase (#1330); Case Analyst echoes both
+ * unchanged. `clientContext` carries
  * `questionTextHashes`, the text hash of each question by id: Case Analyst
  * returns the clientContext unchanged, and the stored typologies record the
  * hash of the text they answer (see annotateTypology()).
@@ -246,7 +252,7 @@ export function buildClaimTypologyRequest({ designId, caseId, jobId, input, case
         },
         questions: questions.map(question => ({
             id:      question.id,
-            phaseId: question.phaseNumber,
+            phaseId: question.phaseKey ?? question.phaseNumber,
             text:    question.text.slice(0, MAX_QUESTION_TEXT_LENGTH),
         })),
         clientContext: {
