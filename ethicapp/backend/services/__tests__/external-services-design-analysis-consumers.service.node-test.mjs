@@ -12,6 +12,7 @@ import {
     selectDesignAnalysisUnits,
     selectQuestionUnits,
 } from "../../helpers/design-analysis-units.js";
+import { designV2, itemKey } from "../../helpers/__tests__/design-v2-analysis-fixtures.mjs";
 import { ExternalServicesRegistry } from "../external-services.service.js";
 import { captureWarnings } from "./capture-warnings.mjs";
 
@@ -62,23 +63,19 @@ const DESIGN_CASE = { id: 57, title: "The report data", languageCode: "es_CL", c
 function phase(enabledServiceIds, texts) {
     return {
         externalServices: { enabledServiceIds },
-        questions:        texts.map(q_text => ({ q_text })),
+        questions:        texts,
     };
 }
 
 // Phase 1 uses the tutor, phase 2 the test consumer, phase 3 both, phase 4
 // the development consumer and phase 5 nothing.
-const DESIGN = {
-    type:   "semantic_differential",
-    valid:  true,
-    phases: [
-        phase([TUTOR], ["Should Camila omit the data?"]),
-        phase([TEST_CONSUMER], ["Who is affected?"]),
-        phase([TUTOR, TEST_CONSUMER], ["Is the request acceptable?"]),
-        phase([TEST_DEV_CONSUMER], ["What would you do?"]),
-        phase([], ["Not analysed."]),
-    ],
-};
+const DESIGN = designV2([
+    phase([TUTOR], ["Should Camila omit the data?"]),
+    phase([TEST_CONSUMER], ["Who is affected?"]),
+    phase([TUTOR, TEST_CONSUMER], ["Is the request acceptable?"]),
+    phase([TEST_DEV_CONSUMER], ["What would you do?"]),
+    phase([], ["Not analysed."]),
+]);
 
 function selectedIds(units) {
     return units.map(unit => unit.id);
@@ -174,30 +171,27 @@ test("shipped catalog: the selection is the questions of the tutor's phases, as 
 
     const selected = await selectFor(registry);
 
-    assert.deepEqual(selectedIds(selected), ["p1-q1", "p3-q1"]);
+    assert.deepEqual(selectedIds(selected), [itemKey(1, 1), itemKey(3, 1)]);
     assert.deepEqual(selected, selectQuestionUnits(DESIGN, { serviceIds: [TUTOR] }));
 });
 
-test("shipped catalog: the claim typology input hash is unchanged by #863", async () => {
+test("shipped catalog: the claim typology input hash is pinned", async () => {
     const { registry } = await makeRegistry();
     const tutorPhase = { externalServices: { enabledServiceIds: [TUTOR] } };
-    const design = {
-        type:   "semantic_differential",
-        valid:  true,
-        phases: [
-            { ...tutorPhase, questions: [{ q_text: "Should Camila omit the data?" }, { q_text: " " }, { q_text: "Why?" }] },
-            { questions: [{ q_text: "Not discussed with the tutor." }] },
-            { ...tutorPhase, questions: [{ q_text: "**Is** the request acceptable?", q_text_content_type: "text/markdown" }] },
-        ],
-    };
+    const design = designV2([
+        { ...tutorPhase, questions: ["Should Camila omit the data?", " ", "Why?"] },
+        { questions: ["Not discussed with the tutor."] },
+        { ...tutorPhase, questions: [{ q_text: "**Is** the request acceptable?", q_text_content_type: "text/markdown" }] },
+    ]);
 
     const { hash } = await designAnalysisInput(
         { design, designCase: DESIGN_CASE },
         { registry, getAnalysis: async () => null }
     );
 
-    // Computed with selectTutorQuestions() before #863, for the same fixture.
-    assert.equal(hash, "sha256:ca11c9ef0d5ec6dfb02c4e984585c93fa22d3d7a50db27c4f1d87fdb235f3894");
+    // The same fixture as the adapter's pinned hash. It held from #849 to
+    // #1330, which identifies questions by item key and hashes them by id.
+    assert.equal(hash, "sha256:a6d8d4483445f1a56f8832e80e33f3751b03b8a210c5a8e103d1f604a4a8c07d");
 });
 
 test("shipped catalog: switching the tutor off removes its phases", async () => {
@@ -222,11 +216,11 @@ test("shipped catalog: the policy is read only when a phase enables a consumer",
     const { registry, policy } = await makeRegistry();
     const reads = policy.reads;
 
-    assert.deepEqual(await selectFor(registry, {
-        type:   "semantic_differential",
-        phases: [phase([], ["No consumer here."]), phase(["polyadic-devils-advocate"], ["Nor here."])],
-    }), []);
-    assert.deepEqual(await selectFor(registry, { ...DESIGN, type: "ranking" }), []);
+    assert.deepEqual(await selectFor(registry, designV2([
+        phase([], ["No consumer here."]),
+        phase(["polyadic-devils-advocate"], ["Nor here."]),
+    ])), []);
+    assert.deepEqual(await selectFor(registry, { type: "ranking", phases: DESIGN.phases }), []);
     assert.deepEqual(await selectFor(registry, null), []);
     assert.equal(policy.reads, reads);
 
@@ -241,13 +235,13 @@ test("test consumer: its phases are selected too", async () => {
 
     assert.deepEqual(registry.getDesignAnalysisConsumerIds(CLAIM_TYPOLOGY), [TUTOR, TEST_CONSUMER],
         "the development consumer is not registered");
-    assert.deepEqual(selectedIds(await selectFor(registry)), ["p1-q1", "p2-q1", "p3-q1"]);
+    assert.deepEqual(selectedIds(await selectFor(registry)), [itemKey(1, 1), itemKey(2, 1), itemKey(3, 1)]);
 
     const { input } = await designAnalysisInput(
         { design: DESIGN, designCase: DESIGN_CASE },
         { registry, getAnalysis: async () => null }
     );
-    assert.deepEqual(selectedIds(input.questions), ["p1-q1", "p2-q1", "p3-q1"]);
+    assert.deepEqual(selectedIds(input.questions), [itemKey(1, 1), itemKey(2, 1), itemKey(3, 1)]);
 });
 
 test("test consumer: a development consumer counts when development adapters are on", async () => {
@@ -256,7 +250,8 @@ test("test consumer: a development consumer counts when development adapters are
         developmentAdapters: true,
     });
 
-    assert.deepEqual(selectedIds(await selectFor(registry)), ["p1-q1", "p2-q1", "p3-q1", "p4-q1"]);
+    assert.deepEqual(selectedIds(await selectFor(registry)),
+        [itemKey(1, 1), itemKey(2, 1), itemKey(3, 1), itemKey(4, 1)]);
 });
 
 test("test consumer: switching it off through the policy removes its phases", async () => {
@@ -265,14 +260,14 @@ test("test consumer: switching it off through the policy removes its phases", as
         manifestServices: withTestConsumers(),
         version:          policyVersion({ allowed: ["case-analyst", "argumentation-tutor"] }),
     });
-    assert.deepEqual(selectedIds(await selectFor(service.registry)), ["p1-q1", "p3-q1"]);
+    assert.deepEqual(selectedIds(await selectFor(service.registry)), [itemKey(1, 1), itemKey(3, 1)]);
 
     // Its own per-adapter switch (#864).
     const adapter = await makeRegistry({
         manifestServices: withTestConsumers(),
         version:          policyVersion({ disabled: [TEST_CONSUMER] }),
     });
-    assert.deepEqual(selectedIds(await selectFor(adapter.registry)), ["p1-q1", "p3-q1"]);
+    assert.deepEqual(selectedIds(await selectFor(adapter.registry)), [itemKey(1, 1), itemKey(3, 1)]);
 });
 
 test("test consumer: a phase stays selected while one of its consumers is usable", async () => {
@@ -282,7 +277,7 @@ test("test consumer: a phase stays selected while one of its consumers is usable
     });
 
     // Phase 3 enables the switched-off tutor and the usable test consumer.
-    assert.deepEqual(selectedIds(await selectFor(registry)), ["p2-q1", "p3-q1"]);
+    assert.deepEqual(selectedIds(await selectFor(registry)), [itemKey(2, 1), itemKey(3, 1)]);
 });
 
 // ─── The tutor's requested mode (#870) ───────────────────────────────────────
@@ -295,30 +290,26 @@ function tutorPhase(evaluationMode, texts, enabledServiceIds = [TUTOR]) {
                 ? { configurations: { [TUTOR]: { evaluation_mode: evaluationMode } } }
                 : {}),
         },
-        questions: texts.map(q_text => ({ q_text })),
+        questions: texts,
     };
 }
 
 // The fixture of the pinned hash, with the tutor's phases configured.
 function pinnedDesign(evaluationMode) {
-    return {
-        type:   "semantic_differential",
-        valid:  true,
-        phases: [
-            {
-                ...tutorPhase(evaluationMode, []),
-                questions: [{ q_text: "Should Camila omit the data?" }, { q_text: " " }, { q_text: "Why?" }],
-            },
-            { questions: [{ q_text: "Not discussed with the tutor." }] },
-            {
-                ...tutorPhase(evaluationMode, []),
-                questions: [{ q_text: "**Is** the request acceptable?", q_text_content_type: "text/markdown" }],
-            },
-        ],
-    };
+    return designV2([
+        {
+            ...tutorPhase(evaluationMode, []),
+            questions: ["Should Camila omit the data?", " ", "Why?"],
+        },
+        { questions: ["Not discussed with the tutor."] },
+        {
+            ...tutorPhase(evaluationMode, []),
+            questions: [{ q_text: "**Is** the request acceptable?", q_text_content_type: "text/markdown" }],
+        },
+    ]);
 }
 
-const PINNED_HASH = "sha256:ca11c9ef0d5ec6dfb02c4e984585c93fa22d3d7a50db27c4f1d87fdb235f3894";
+const PINNED_HASH = "sha256:a6d8d4483445f1a56f8832e80e33f3751b03b8a210c5a8e103d1f604a4a8c07d";
 
 async function typologyInput(registry, design) {
     return designAnalysisInput({ design, designCase: DESIGN_CASE }, { registry, getAnalysis: async () => null });
@@ -349,35 +340,27 @@ test("tutor mode: the pinned hash holds with no stored mode and with an explicit
 
 test("tutor mode: a basic and an enhanced phase get a typology for the enhanced one only", async () => {
     const { registry } = await makeRegistry();
-    const mixed = {
-        type:   "semantic_differential",
-        valid:  true,
-        phases: [
-            tutorPhase("basic", ["Should Camila omit the data?"]),
-            tutorPhase("enhanced", ["Is the request acceptable?"]),
-        ],
-    };
+    const mixed = designV2([
+        tutorPhase("basic", ["Should Camila omit the data?"]),
+        tutorPhase("enhanced", ["Is the request acceptable?"]),
+    ]);
 
     const { input, hash } = await typologyInput(registry, mixed);
-    assert.deepEqual(selectedIds(input.questions), ["p2-q1"]);
+    assert.deepEqual(selectedIds(input.questions), [itemKey(2, 1)]);
 
     // Switching the basic phase to enhanced requests its questions, and the
     // input hash follows; switching back restores it.
     const switched = structuredClone(mixed);
     switched.phases[0].externalServices.configurations[TUTOR].evaluation_mode = "enhanced";
     const after = await typologyInput(registry, switched);
-    assert.deepEqual(selectedIds(after.input.questions), ["p1-q1", "p2-q1"]);
+    assert.deepEqual(selectedIds(after.input.questions), [itemKey(1, 1), itemKey(2, 1)]);
     assert.notEqual(after.hash, hash);
     assert.equal((await typologyInput(registry, structuredClone(mixed))).hash, hash);
 });
 
 test("tutor mode: a design whose tutor phases are all basic gets no typology, and says why", async () => {
     const { registry } = await makeRegistry();
-    const allBasic = {
-        type:   "semantic_differential",
-        valid:  true,
-        phases: [tutorPhase("basic", ["Should Camila omit the data?"])],
-    };
+    const allBasic = designV2([tutorPhase("basic", ["Should Camila omit the data?"])]);
 
     assert.equal(await typologyInput(registry, allBasic), null);
     const explained = await explainDesignAnalysisUnits({ producerId: CLAIM_TYPOLOGY, design: allBasic }, { registry });
@@ -387,16 +370,12 @@ test("tutor mode: a design whose tutor phases are all basic gets no typology, an
 
 test("tutor mode: a basic tutor phase stays selected for another consumer that needs it", async () => {
     const { registry } = await makeRegistry({ manifestServices: withTestConsumers() });
-    const design = {
-        type:   "semantic_differential",
-        valid:  true,
-        phases: [
-            tutorPhase("basic", ["Tutor only?"]),
-            tutorPhase("basic", ["Both?"], [TUTOR, TEST_CONSUMER]),
-        ],
-    };
+    const design = designV2([
+        tutorPhase("basic", ["Tutor only?"]),
+        tutorPhase("basic", ["Both?"], [TUTOR, TEST_CONSUMER]),
+    ]);
 
-    assert.deepEqual(selectedIds(await selectFor(registry, design)), ["p2-q1"]);
+    assert.deepEqual(selectedIds(await selectFor(registry, design)), [itemKey(2, 1)]);
 });
 
 // ─── Catalog warnings ────────────────────────────────────────────────────────

@@ -17,7 +17,7 @@ export const AI_ADDITIONS_SERVICE_IDS = Object.freeze([
 
 // The design elements a design analysis is about (epic #861, #863): its
 // `produces` and `consumes` declarations name one. `question` is a semantic
-// differential question, identified by position (helpers/design-analysis-units.js).
+// differential item, identified by its item key (helpers/design-analysis-units.js).
 export const DESIGN_ANALYSIS_UNITS = Object.freeze(["question"]);
 
 // The unit of a case analysis (#1220): one document per case, stored in
