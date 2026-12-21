@@ -305,6 +305,7 @@ Each manifest entry describes one service:
 | `enabled` | — | Removed (#812). An entry that declares it rejects the catalog; usability is decided at dispatch (see "Usability"). |
 | `studentOutputs` | no | Development adapters only (#1134): the documents the adapter publishes to students, as `[{ id, documentSchema, scopes, label, description }]`, the shape a capability descriptor's `student_outputs` takes once normalized. Each entry goes through the descriptor's normalizer, and its scopes must be among the entry's `scopes`. The key on a production adapter, a malformed list or entry, an unknown key or scope, or a repeated id rejects the catalog. Absent means none. See "Student result documents". |
 | `report` | no | `{ columnPrefix }`: the prefix of every column the adapter adds to activity reports (see "Report building"), lowercase letters and digits ending in `_`, such as `ats_`. Required when `hooks` lists `report-building`; two entries cannot declare the same prefix. A malformed declaration, or `report-building` without one, rejects the catalog. |
+| `supportedItemTypes` | no | The item types whose responses the adapter processes (#1367), as item type ids of the item type registry (`KNOWN_ITEM_TYPES` in `catalog.js`: `semantic-differential`, `rankable-list`), for example `["semantic-differential"]`. Only an entry that lists `student-response-submitted` (`RESPONSE_HOOKS`) may declare it; a malformed or empty list, an unknown or repeated type, or the key on another entry rejects the catalog. `__tests__/manifest.node-test.mjs` requires it on every shipped entry that lists the hook. From the cutover, a response hook reaches only the services that name the response's item type (`servicesForItemType()`, applied by #1376); room services declare none. See "Hook contexts v2" in `EXTERNAL.md`. |
 | `callbackAuth` | no | Inbound callback authorization. See below. |
 
 When `callbackAuth` is present, EthicApp verifies that the authenticated Keycloak
@@ -686,6 +687,12 @@ request. Dispatch sites additionally wrap dispatch in `try/catch`, so adapter
 failures are isolated from teacher and student requests.
 
 ## Hook Catalog
+
+The context fields below are the ones the running code sends. From the
+cutover of the generic item model (epic #1364), activity hooks carry the v2
+contexts built by `hook-contexts.js`, with `contextVersion: 2` and without
+`questionId` or `designType`; `EXTERNAL.md`, "Hook contexts v2", describes
+them.
 
 | Hook | Fired from | Enablement scope | Context fields (before registry injection) |
 | --- | --- | --- | --- |

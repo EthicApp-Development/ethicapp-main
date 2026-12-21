@@ -9,9 +9,12 @@ import {
     catalogWarnings,
     DESIGN_ANALYSIS_UNITS,
     developmentAdaptersEnabled,
+    KNOWN_ITEM_TYPES,
     manifestStudentOutputs,
     PARTICIPANT_ACTIVITY_HOOK,
     REPORT_BUILDING_HOOK,
+    RESPONSE_HOOKS,
+    servicesForItemType,
     validateCatalog,
     validateCatalogEntry,
 } from "../catalog.js";
@@ -580,4 +583,118 @@ test("developmentAdaptersEnabled: only an explicit true enables development adap
     for (const value of [undefined, "", "false", "1", "yes", "on"]) {
         assert.equal(developmentAdaptersEnabled({ EXTERNAL_SERVICES_DEVELOPMENT_ADAPTERS: value }), false, value);
     }
+});
+
+// ─── supportedItemTypes (#1367, epic #1364) ──────────────────────────────────
+
+test("KNOWN_ITEM_TYPES and RESPONSE_HOOKS: the item type registry's types and the hooks they filter", () => {
+    assert.deepEqual(KNOWN_ITEM_TYPES, ["semantic-differential", "rankable-list"]);
+    assert.deepEqual(RESPONSE_HOOKS, ["student-response-submitted"]);
+});
+
+test("validateCatalogEntry: accepts supportedItemTypes on an adapter that lists a response hook", () => {
+    const hooks = ["student-response-submitted", "callback-received"];
+
+    assert.deepEqual(validateCatalogEntry(productionEntry({
+        hooks, scopes: ["response"], supportedItemTypes: ["semantic-differential"],
+    })), []);
+    assert.deepEqual(validateCatalogEntry(developmentEntry({
+        hooks, scopes: ["response"], supportedItemTypes: ["semantic-differential", "rankable-list"],
+    })), []);
+    // Absent is valid: such an adapter receives no response hook once
+    // dispatch filters by item type; the shipped catalog requires it.
+    assert.deepEqual(validateCatalogEntry(productionEntry({ hooks, scopes: ["response"] })), []);
+});
+
+test("validateCatalogEntry: rejects a malformed supportedItemTypes", () => {
+    const entry = supportedItemTypes => productionEntry({
+        hooks: ["student-response-submitted"], scopes: ["response"], supportedItemTypes,
+    });
+
+    for (const value of ["semantic-differential", [], null, { type: "semantic-differential" }]) {
+        assertProblem(entry(value), "`supportedItemTypes` must be a non-empty list of item type ids");
+    }
+    assertProblem(entry(["semantic_differential"]), "unknown item types (semantic_differential)");
+    assertProblem(entry(["semantic-differential", 7]), "unknown item types (7)");
+    assertProblem(entry(["semantic-differential", "semantic-differential"]), "more than once");
+});
+
+test("validateCatalogEntry: supportedItemTypes is only for adapters that list a response hook", () => {
+    for (const hooks of [undefined, [], ["chat-message-received", PARTICIPANT_ACTIVITY_HOOK]]) {
+        assertProblem(
+            productionEntry({ hooks, scopes: ["chat"], supportedItemTypes: ["semantic-differential"] }),
+            "`supportedItemTypes` is only for adapters that list student-response-submitted"
+        );
+    }
+});
+
+test("initialize: a malformed supportedItemTypes rejects the catalog", async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "ethicapp-catalog-"));
+    const manifestPath = path.join(directory, "manifest.json");
+
+    try {
+        await fs.writeFile(manifestPath, JSON.stringify({
+            services: [productionEntry({
+                hooks:              ["student-response-submitted"],
+                scopes:             ["response"],
+                supportedItemTypes: ["semantic_differential"],
+            })],
+        }));
+        const registry = new ExternalServicesRegistry({
+            jobsService:   {},
+            importAdapter: async () => assert.fail("nothing is imported from an invalid catalog"),
+        });
+
+        await assert.rejects(
+            () => registry.initialize(manifestPath),
+            /svc-production: `supportedItemTypes` names unknown item types/
+        );
+        assert.equal(registry.initialized, false);
+    } finally {
+        await fs.rm(directory, { recursive: true, force: true });
+    }
+});
+
+test("registerService: a registered service keeps its supportedItemTypes, [] when undeclared", async () => {
+    const registry = new ExternalServicesRegistry({
+        jobsService:   {},
+        importAdapter: async () => ({ register: async () => {} }),
+    });
+
+    await registry.registerService(productionEntry({
+        id:                 "tutor",
+        requires:           ["argumentation-tutor"],
+        hooks:              ["student-response-submitted"],
+        scopes:             ["response"],
+        supportedItemTypes: ["semantic-differential"],
+    }), "/catalog/manifest.json");
+    await registry.registerService(productionEntry({
+        id: "room", hooks: ["chat-message-received"], scopes: ["chat"],
+    }), "/catalog/manifest.json");
+
+    assert.deepEqual(registry.getServiceById("tutor").supportedItemTypes, ["semantic-differential"]);
+    assert.deepEqual(registry.getServiceById("room").supportedItemTypes, []);
+    assert.deepEqual(
+        servicesForItemType([registry.getServiceById("tutor"), registry.getServiceById("room")],
+            "semantic-differential").map(service => service.id),
+        ["tutor"]
+    );
+});
+
+test("servicesForItemType: the services that declare the item type, in order", () => {
+    const services = [
+        { id: "a", supportedItemTypes: ["semantic-differential"] },
+        { id: "b" },
+        { id: "c", supportedItemTypes: ["rankable-list", "semantic-differential"] },
+        { id: "d", supportedItemTypes: ["rankable-list"] },
+        { id: "e", supportedItemTypes: "semantic-differential" },
+        null,
+    ];
+
+    assert.deepEqual(servicesForItemType(services, "semantic-differential").map(s => s.id), ["a", "c"]);
+    assert.deepEqual(servicesForItemType(services, "rankable-list").map(s => s.id), ["c", "d"]);
+    assert.deepEqual(servicesForItemType(services, "open-response"), []);
+    assert.deepEqual(servicesForItemType(services, ""), []);
+    assert.deepEqual(servicesForItemType(services, null), []);
+    assert.deepEqual(servicesForItemType(undefined, "semantic-differential"), []);
 });
