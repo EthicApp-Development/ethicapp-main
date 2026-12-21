@@ -4,8 +4,9 @@
 //   match the service's capability descriptor (#731);
 // - 404 CASE_NOT_AVAILABLE: the selected case can no longer be associated
 //   (#924);
-// - 400 INVALID_PHASE_DURATION: a phase duration is not a whole number of
-//   minutes from 1 to 180 (#1107);
+// - 400 INVALID_DESIGN_DOCUMENT: the document is not a well-formed
+//   ethicapp-design/v2 document (#1325); the server checks phase durations
+//   there too (#1107);
 // - 400 MISSING_CASE_INPUTS: a service needs a case analysis that is not
 //   ready (#1220);
 // - anything else is a generic failure.
@@ -17,8 +18,8 @@ export function designSaveErrorMessageKey(error) {
     if (error?.status === 400 && code === "INVALID_SERVICE_CONFIGURATION") {
         return "save_design_invalid_service_settings";
     }
-    if (error?.status === 400 && code === "INVALID_PHASE_DURATION") {
-        return "save_design_invalid_phase_duration";
+    if (error?.status === 400 && code === "INVALID_DESIGN_DOCUMENT") {
+        return "save_design_invalid_document";
     }
     if (isMissingCaseInputsSaveError(error)) {
         return "save_design_missing_case_inputs";

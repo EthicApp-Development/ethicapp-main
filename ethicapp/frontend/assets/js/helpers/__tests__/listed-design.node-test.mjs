@@ -7,6 +7,7 @@ import {
     isListedDesignValid,
     launchSessionFields,
     listedDesignDocument,
+    listedDesignErrorCount,
     listedDesignPhases,
     listedDesignTitle,
     phaseItems,
@@ -48,11 +49,18 @@ describe("listed design readers", () => {
         assert.deepEqual(phaseItems({}), []);
     });
 
-    it("say a design is valid only when its document says so", () => {
-        assert.equal(isListedDesignValid({ design: { valid: true } }), true);
-        assert.equal(isListedDesignValid({ design: { valid: false } }), false);
-        assert.equal(isListedDesignValid({ valid: true, design: {} }), false, "not a row field");
+    it("say a design is valid only when its stored completeness is true (#1325)", () => {
+        assert.equal(isListedDesignValid({ complete: true, design: {} }), true);
+        assert.equal(isListedDesignValid({ complete: false, design: {} }), false);
+        assert.equal(isListedDesignValid({ complete: null, design: {} }), false, "not yet v2");
+        assert.equal(isListedDesignValid({ design: { valid: true } }), false, "the v1 flag is not read");
         assert.equal(isListedDesignValid(null), false);
+    });
+
+    it("count the stored completeness errors when the answer carries them", () => {
+        assert.equal(listedDesignErrorCount({ completenessErrors: [{}, {}] }), 2);
+        assert.equal(listedDesignErrorCount({ complete: false }), 0);
+        assert.equal(listedDesignErrorCount(undefined), 0);
     });
 });
 

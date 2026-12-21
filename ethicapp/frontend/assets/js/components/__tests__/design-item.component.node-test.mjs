@@ -66,14 +66,16 @@ describe("design-item, a listed design", () => {
         id:          4,
         authorName:  "Andrea Rojas",
         authorEmail: "andrea@example.org",
-        design:      { title: " Bridge ", valid: true, phases: [{}, {}] },
+        complete:    true,
+        design:      { title: " Bridge ", phases: [{}, {}] },
     };
 
-    it("reads the title, the number of phases and the validity from the document", () => {
+    it("reads the title and phases from the document, and the stored completeness", () => {
         const ctrl = card(LISTED);
         assert.equal(ctrl.getTitle(), "Bridge");
         assert.equal(ctrl.getPhaseCount(), 2);
         assert.equal(ctrl.isValid(), true);
+        assert.equal(card({ ...LISTED, complete: null }).isValid(), false);
     });
 
     it("reads the author beside the document, never from metainfo", () => {

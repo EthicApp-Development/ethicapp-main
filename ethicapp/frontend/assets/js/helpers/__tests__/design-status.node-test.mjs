@@ -14,21 +14,9 @@ import {
 } from "../design-status.js";
 import { listedDesign } from "./fake-listed-design.mjs";
 
-function validQuestion() {
-    return {
-        q_text:     "How fair was this decision?",
-        ans_format: { l_pole: "Unfair", r_pole: "Fair", values: 7 },
-    };
-}
-
-function validPhases() {
-    return [{ mode: "individual", instructions: "Answer.", questions: [validQuestion()] }];
-}
-
 function design(id, overrides = {}) {
     return listedDesign({
         id,
-        type:                 "semantic_differential",
         userOwned:            true,
         archived:             false,
         valid:                true,
@@ -38,39 +26,36 @@ function design(id, overrides = {}) {
         originalDesignId:     null,
         importedFromDesignId: null,
         title:                `Design ${id}`,
-        phases:               validPhases(),
+        phases:               [],
         ...overrides,
     });
 }
 
-// Two errors in phase 1's item (question text, right pole) and one in phase 2
-// (missing instructions).
+// A design stored incomplete with three completeness errors (#1325), as
+// GET /designs/:id returns them.
 function designWithThreeErrors(id, overrides = {}) {
     return design(id, {
-        valid:  false,
-        phases: [
-            {
-                mode:         "individual",
-                instructions: "Answer.",
-                questions:    [{ q_text: "", ans_format: { l_pole: "Unfair", r_pole: "" } }],
-            },
-            { mode: "individual", instructions: "", questions: [validQuestion()] },
+        valid:              false,
+        completenessErrors: [
+            { code: "empty-text", path: "/phases/0/items/0/definition/q_text" },
+            { code: "empty-text", path: "/phases/0/items/0/definition/r_pole" },
+            { code: "empty-text", path: "/phases/1/instructions" },
         ],
         ...overrides,
     });
 }
 
-describe("countDesignErrors (#974)", () => {
-    it("counts nothing for a valid design", () => {
+describe("countDesignErrors (#974, #1325)", () => {
+    it("counts nothing for a complete design", () => {
         assert.equal(countDesignErrors(design(1)), 0);
     });
 
-    it("counts each message of the editor's validator", () => {
+    it("counts the stored completeness errors", () => {
         assert.equal(countDesignErrors(designWithThreeErrors(1)), 3);
     });
 
-    it("counts a design without phases as one error", () => {
-        assert.equal(countDesignErrors(design(1, { phases: [] })), 1);
+    it("counts nothing when the answer carries no errors, as the list", () => {
+        assert.equal(countDesignErrors(design(1, { valid: false })), 0);
     });
 });
 
@@ -110,14 +95,19 @@ describe("deriveDesignStatus (#974)", () => {
         assert.equal(status.errorCount, 3);
     });
 
-    it("follows the stored valid flag, as the launch wizard does", () => {
-        // Flag stale: the validator finds nothing, the design still is not launchable.
-        const stale = deriveDesignStatus(design(1, { valid: false }));
-        assert.equal(stale.status, "errors");
-        assert.equal(stale.errorCount, 0);
+    it("follows the stored completeness, as the launch wizard does", () => {
+        // The list carries no errors: "With errors" without a number.
+        const listed = deriveDesignStatus(design(1, { valid: false }));
+        assert.equal(listed.status, "errors");
+        assert.equal(listed.errorCount, 0);
 
-        const missingFlag = deriveDesignStatus(design(1, { valid: undefined }));
-        assert.equal(missingFlag.status, "errors");
+        // A design not yet saved as v2 has no completeness.
+        const missing = deriveDesignStatus(design(1, { valid: null }));
+        assert.equal(missing.status, "errors");
+
+        // The document's v1 `valid` flag is not read.
+        const v1Flag = deriveDesignStatus({ ...design(1, { valid: null }), design: { valid: true } });
+        assert.equal(v1Flag.status, "errors");
     });
 
     it("says a design used by activities is in use, with their number", () => {

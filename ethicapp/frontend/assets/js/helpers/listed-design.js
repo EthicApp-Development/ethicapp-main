@@ -3,9 +3,10 @@
 // `{ design, id, caseId, languageCode, tags, visibility, locked, ... }`.
 // The document is an `ethicapp-design/v2` document, which holds content only
 // (canonical-schemas/design/README.md): its title is at its root, its phases
-// hold keyed items. Every reader of a listed design's title, phases or
-// validity goes through these functions, so none reads the document's shape
-// on its own.
+// hold keyed items. The server stores each design's completeness beside its
+// document (#1325): `complete`, and on GET /designs/:id `completenessErrors`.
+// Every reader of a listed design's title, phases or completeness goes
+// through these functions, so none reads the document's shape on its own.
 
 function isPlainObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -34,13 +35,22 @@ export function phaseItems(phase) {
 }
 
 /**
- * Whether the design can be launched and shared. It reads the editor's
- * `valid` flag, which v1 documents store; design validation (#1325) replaces
- * it with the completeness the server stores beside the document, and this is
- * the one place that reads it.
+ * Whether the design can be launched and shared: its stored completeness is
+ * true (#1325). A design not yet saved as a v2 document has none (null) and
+ * is not complete. The document's own `valid` flag of v1 is never read.
  */
 export function isListedDesignValid(entry) {
-    return listedDesignDocument(entry)?.valid === true;
+    return entry?.complete === true;
+}
+
+/**
+ * How many completeness errors the server stored for the design, when the
+ * answer carries them (`completenessErrors`, GET /designs/:id), else 0: the
+ * list returns only `complete`, and the page then says "With errors" without
+ * a number.
+ */
+export function listedDesignErrorCount(entry) {
+    return Array.isArray(entry?.completenessErrors) ? entry.completenessErrors.length : 0;
 }
 
 /**
