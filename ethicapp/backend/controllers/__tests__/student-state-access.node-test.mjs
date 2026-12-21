@@ -289,11 +289,11 @@ describe("GET /activities/:id/users/:user_id/full_state", () => {
         assert.equal(db.queries[0].sql, SESSION_ACCESS_SQL);
         assert.deepEqual(flushedKeys(), [
             `descriptor:${SESSION_ID}:v2`,
-            `responses:${SESSION_ID}:${STUDENT.uid}:1`,
+            `responses:${SESSION_ID}:${STUDENT.uid}:1:v3`,
             `session:${SESSION_ID}:phases:v2`,
             `session:${SESSION_ID}:user:${STUDENT.uid}:groups:1`,
-            `session:${SESSION_ID}:user:${STUDENT.uid}:peer_responses:v2:semantic_differential`,
-            `tasks:${SESSION_ID}:phases:1`,
+            `session:${SESSION_ID}:user:${STUDENT.uid}:peer_responses:v3`,
+            `tasks:${SESSION_ID}:phases:1:v3`,
         ]);
     });
 });

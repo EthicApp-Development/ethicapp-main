@@ -1,0 +1,503 @@
+// Integration tests for responses with their history (#1372, epic #1364,
+// roadmap #1294 decision "Response history"), against a real PostgreSQL
+// database with migrations V1-V56 applied: POST /activities/:id/response on
+// item instances and the append-only responses table, the student state read
+// back from the latest iterations (full_state, current_phase_state and the
+// group's previous responses), and the teacher's history endpoint.
+//
+// Covered: each submission appended as the next iteration; an identical
+// resubmission answered with the stored row; the same body after the item's
+// revision rose stored again; a submission blocked on the unique constraint
+// by a concurrent one, retried as the next iteration; several concurrent
+// submissions stored with distinct iterations; the v1 body of the student
+// app; the state built from the latest iteration of instances that are not
+// superseded, with the v1 field names; and the history endpoint for the
+// activity's teacher, another teacher and a student.
+//
+// The Redis cache client's get, set and del are replaced by an in-memory map.
+// Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
+// to a disposable database. The tests insert users, designs, sessions,
+// phases, groups, item instances and responses, and do not remove them.
+
+import assert from "node:assert/strict";
+import { after, afterEach, before, beforeEach, describe, it, mock } from "node:test";
+import pg from "pg";
+
+import { requestRouter } from "../../__tests__/fake-pg-pool.mjs";
+import { createFixtures } from "./item-response-fixtures.mjs";
+
+const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
+const SKIP_REASON = DATABASE_URL
+    ? false
+    : "ETHICAPP_INTEGRATION_DATABASE_URL is not set; integration tests skipped.";
+
+if (SKIP_REASON) {
+    console.warn(SKIP_REASON);
+}
+
+let pool = null;
+const query = async (sql, params = []) => (await pool.query(sql, params)).rows;
+const fixtures = createFixtures(query);
+const cache = new Map();
+
+let app = null;
+
+async function loadApplication() {
+    process.env.DATABASE_URL = DATABASE_URL;
+    pool = new pg.Pool({ connectionString: DATABASE_URL, max: 8 });
+
+    const [
+        { default: studentRouter, responseSubmissionEffects },
+        { default: historyRouter },
+        { default: groupsRouter },
+        { storeResponse },
+        { default: redisClient },
+        config,
+        rpg2,
+    ] = await Promise.all([
+        import("../activities-student.js"),
+        import("../response-history.js"),
+        import("../../groups.js"),
+        import("../../../helpers/response-store.js"),
+        import("../../../db/redis.js"),
+        import("../../../config/database.config.js"),
+        import("../../../db/rest-pg-2.js"),
+    ]);
+    redisClient.disconnect();
+    redisClient.get = async key => cache.get(key) ?? null;
+    redisClient.set = async (key, value) => {
+        cache.set(key, value);
+        return "OK";
+    };
+    redisClient.del = async (...keys) => keys.filter(key => cache.delete(key)).length;
+
+    return {
+        studentRouter,
+        historyRouter,
+        groupsRouter,
+        responseSubmissionEffects,
+        storeResponse,
+        async close() {
+            delete redisClient.get;
+            delete redisClient.set;
+            delete redisClient.del;
+            await (await rpg2.getDBInstance(config.dbconnString)).end();
+            await pool.end();
+        },
+    };
+}
+
+const PHASES = [{}, { mode: "team", prevPhasesResponse: [1] }];
+
+function submit(student, sessionId, body) {
+    return requestRouter(app.studentRouter, {
+        method:  "POST",
+        path:    `/activities/${sessionId}/response`,
+        body,
+        session: student,
+    });
+}
+
+function answer(phase, body) {
+    return { itemInstanceId: phase.itemInstanceId, body };
+}
+
+async function history(activity, userId, session) {
+    return requestRouter(app.historyRouter, {
+        path: `/activities/${activity.sessionId}/users/${userId}/responses/history`,
+        session,
+    });
+}
+
+describe("responses with their history (#1372)", { skip: SKIP_REASON }, () => {
+    let teacher;
+    let otherTeacher;
+    let student;
+    let peer;
+    let notifyTeacher;
+    let dispatchHook;
+
+    before(async () => {
+        app = await loadApplication();
+        teacher = await fixtures.createUser("P");
+        otherTeacher = await fixtures.createUser("P");
+        student = await fixtures.createUser("A");
+        peer = await fixtures.createUser("A");
+    });
+
+    after(async () => {
+        await app?.close();
+    });
+
+    beforeEach(() => {
+        cache.clear();
+        notifyTeacher = mock.method(app.responseSubmissionEffects, "notifyTeacher", () => {});
+        dispatchHook = mock.method(app.responseSubmissionEffects, "dispatchHook", async () => {});
+    });
+
+    afterEach(() => {
+        mock.restoreAll();
+    });
+
+    it("appends each submission as the next iteration, and returns an identical one", async () => {
+        const activity = await fixtures.createActivity(teacher, [student], PHASES);
+        const first = await fixtures.startPhase(activity);
+
+        const one = await submit(student, activity.sessionId,
+            answer(first, { value: 3, justification: "  First thought  " }));
+        const two = await submit(student, activity.sessionId, answer(first, { value: 5 }));
+        const same = await submit(student, activity.sessionId, answer(first, { value: 5 }));
+
+        assert.deepEqual([one.status, two.status, same.status], [201, 201, 200]);
+        assert.deepEqual([one.body.response.iteration, two.body.response.iteration], [1, 2]);
+        assert.equal(same.body.created, false);
+        assert.equal(same.body.response.id, two.body.response.id);
+        assert.deepEqual(await fixtures.storedResponses(student.uid, first.itemInstanceId), [
+            {
+                body:            { value: 3, justification: "First thought" },
+                iteration:       1,
+                item_revision:   1,
+                group_id:        null,
+                response_schema: "semantic-differential-response/v1",
+            },
+            {
+                body:            { value: 5 },
+                iteration:       2,
+                item_revision:   1,
+                group_id:        null,
+                response_schema: "semantic-differential-response/v1",
+            },
+        ]);
+        // The identical resubmission set nothing off.
+        assert.equal(notifyTeacher.mock.callCount(), 2);
+        assert.equal(dispatchHook.mock.callCount(), 2);
+        assert.deepEqual(dispatchHook.mock.calls[1].arguments[0].source,
+            { kind: "response", id: two.body.response.id });
+    });
+
+    it("stores the same body again once the item's revision rose", async () => {
+        const activity = await fixtures.createActivity(teacher, [student], PHASES);
+        const first = await fixtures.startPhase(activity);
+
+        await submit(student, activity.sessionId, answer(first, { value: 4 }));
+        await query("UPDATE item_instances SET revision = 2 WHERE id = $1;", [first.itemInstanceId]);
+        const again = await submit(student, activity.sessionId, answer(first, { value: 4 }));
+
+        assert.equal(again.status, 201);
+        assert.deepEqual(
+            (await fixtures.storedResponses(student.uid, first.itemInstanceId))
+                .map(({ iteration, item_revision: revision }) => [iteration, revision]),
+            [[1, 1], [2, 2]]);
+    });
+
+    it("retries a submission that a concurrent one beat to the iteration", async () => {
+        const activity = await fixtures.createActivity(teacher, [student], PHASES);
+        const first = await fixtures.startPhase(activity);
+
+        // A concurrent submission holds iteration 1, not yet committed.
+        const concurrent = await pool.connect();
+        try {
+            await concurrent.query("BEGIN");
+            await concurrent.query(`
+                INSERT INTO responses (item_instance_id, user_id, response_schema, body,
+                                       item_revision, iteration)
+                VALUES ($1, $2, 'semantic-differential-response/v1', '{"value": 1}', 1, 1);
+            `, [first.itemInstanceId, student.uid]);
+
+            const connects = [];
+            const stored = app.storeResponse({
+                itemInstance:   { id: first.itemInstanceId, phaseId: first.id, revision: 1 },
+                userId:         student.uid,
+                responseSchema: "semantic-differential-response/v1",
+                body:           { value: 2 },
+            }, {
+                connect: async () => {
+                    connects.push(Date.now());
+                    return pool.connect();
+                },
+            });
+            // The store read no row and waits on the unique index.
+            await new Promise(resolve => setTimeout(resolve, 300));
+            await concurrent.query("COMMIT");
+
+            const { response, created } = await stored;
+            assert.equal(created, true);
+            assert.equal(response.iteration, 2);
+            assert.equal(connects.length, 2, "one retry");
+        } finally {
+            concurrent.release();
+        }
+        assert.deepEqual(
+            (await fixtures.storedResponses(student.uid, first.itemInstanceId))
+                .map(({ body, iteration }) => [body.value, iteration]),
+            [[1, 1], [2, 2]]);
+    });
+
+    it("stores concurrent submissions with distinct iterations", async () => {
+        const activity = await fixtures.createActivity(teacher, [student], PHASES);
+        const first = await fixtures.startPhase(activity);
+
+        const responses = await Promise.all([1, 2, 3, 4].map(value =>
+            submit(student, activity.sessionId, answer(first, { value }))));
+
+        assert.deepEqual(responses.map(({ status }) => status), [201, 201, 201, 201]);
+        const stored = await fixtures.storedResponses(student.uid, first.itemInstanceId);
+        assert.deepEqual(stored.map(({ iteration }) => iteration), [1, 2, 3, 4]);
+        assert.deepEqual(stored.map(({ body }) => body.value).sort(), [1, 2, 3, 4]);
+    });
+
+    it("stores concurrent identical submissions once", async () => {
+        const activity = await fixtures.createActivity(teacher, [student], PHASES);
+        const first = await fixtures.startPhase(activity);
+
+        const responses = await Promise.all([1, 2, 3].map(() =>
+            submit(student, activity.sessionId, answer(first, { value: 6 }))));
+
+        assert.deepEqual(responses.map(({ status }) => status).sort(), [200, 200, 201]);
+        assert.equal((await fixtures.storedResponses(student.uid, first.itemInstanceId)).length, 1);
+    });
+
+    it("accepts the student app's v1 body, with the item instance as questionId", async () => {
+        const activity = await fixtures.createActivity(teacher, [student], PHASES);
+        const first = await fixtures.startPhase(activity);
+
+        const response = await submit(student, activity.sessionId, {
+            phaseId: first.id, questionId: first.itemInstanceId, value: 2, justification: "",
+        });
+
+        assert.equal(response.status, 201);
+        assert.deepEqual(await fixtures.storedResponses(student.uid, first.itemInstanceId), [{
+            body:            { value: 2 },
+            iteration:       1,
+            item_revision:   1,
+            group_id:        null,
+            response_schema: "semantic-differential-response/v1",
+        }]);
+        assert.deepEqual(notifyTeacher.mock.calls[0].arguments[2], {
+            type: "semantic_differential", uid: student.uid, did: first.itemInstanceId, sel: 2, comment: null,
+        });
+    });
+
+    describe("the student state, read back from the latest iterations", () => {
+        let activity;
+        let first;
+        let second;
+
+        before(async () => {
+            activity = await fixtures.createActivity(teacher, [student, peer], PHASES);
+            first = await fixtures.startPhase(activity);
+            for (const [user, value] of [[student, 2], [student, 6], [peer, 3]]) {
+                const response = await submit(user, activity.sessionId,
+                    answer(first, { value, justification: `Value ${value}` }));
+                assert.equal(response.status, 201);
+            }
+            second = await fixtures.startPhase(activity, "teacher",
+                { groupMembers: [student, peer] });
+            for (const [user, value] of [[peer, 1], [peer, 4]]) {
+                await submit(user, activity.sessionId, answer(second, { value }));
+            }
+        });
+
+        function fullState(invalidate = true) {
+            return requestRouter(app.studentRouter, {
+                path:    `/activities/${activity.sessionId}/users/${student.uid}/full_state`
+                    + `?invalidate=${invalidate}`,
+                session: student,
+            });
+        }
+
+        it("gives full_state the item instances as tasks and the latest responses", async () => {
+            const { status, body } = await fullState();
+
+            assert.equal(status, 200);
+            const [phaseOne, phaseTwo] = body.state.phases.sort((a, b) => a.number - b.number);
+            assert.deepEqual(phaseOne.tasks.map(task => ({
+                id:             task.id,
+                itemInstanceId: task.itemInstanceId,
+                itemType:       task.itemType,
+                order:          task.order,
+                numValues:      task.numValues,
+                minWordCount:   task.minWordCount,
+                title:          task.title,
+            })), [{
+                id:             first.itemInstanceId,
+                itemInstanceId: first.itemInstanceId,
+                itemType:       "semantic-differential",
+                order:          1,
+                numValues:      7,
+                minWordCount:   0,
+                title:          "Is it fair?",
+            }]);
+            assert.equal(phaseOne.tasks[0].itemKey, activity.snapshot.phases[0].items[0].key);
+            assert.deepEqual(phaseOne.responses.map(response => ({
+                taskId:        response.taskId,
+                selection:     response.selection,
+                justification: response.justification,
+                iteration:     response.iteration,
+            })), [{
+                taskId:        first.itemInstanceId,
+                selection:     6,
+                justification: "Value 6",
+                iteration:     2,
+            }]);
+            // The peer's latest answer in the team phase they share.
+            assert.deepEqual(phaseTwo.peerResponses.map(response => ({
+                taskId:    response.taskId,
+                selection: response.selection,
+                iteration: response.iteration,
+                peer:      response.peer.id,
+            })), [{ taskId: second.itemInstanceId, selection: 4, iteration: 2, peer: peer.uid }]);
+            assert.deepEqual(phaseTwo.features.previousResponses, [1]);
+            assert.deepEqual(phaseOne.peerResponses, []);
+        });
+
+        it("gives current_phase_state the phase's item instances", async () => {
+            const { status, body } = await requestRouter(app.studentRouter, {
+                path:    `/activities/${activity.sessionId}/current_phase_state?invalidate=true`,
+                session: student,
+            });
+
+            assert.equal(status, 200);
+            assert.equal(body.phase.id, second.id);
+            assert.deepEqual(body.phase.tasks.map(({ id }) => id), [second.itemInstanceId]);
+            assert.deepEqual(body.phase.features.previousResponses, [1]);
+            assert.deepEqual(body.phase.responses.map(({ taskId }) => taskId),
+                [second.itemInstanceId]);
+        });
+
+        it("gives the group's previous responses the latest iteration of each member", async () => {
+            const { status, body } = await requestRouter(app.groupsRouter, {
+                path:    `/phases/${second.id}/user_group/${student.uid}/previous_responses`
+                    + "?phase_numbers=1&invalidate=true",
+                session: student,
+            });
+
+            assert.equal(status, 200);
+            const [task] = body.phases[0].tasks;
+            assert.equal(task.taskId, first.itemInstanceId);
+            assert.equal(task.order, 1);
+            assert.deepEqual(task.responses.map(({ userId, selection, iteration }) =>
+                [userId, selection, iteration]).sort((a, b) => a[0] - b[0]),
+            [[student.uid, 6, 2], [peer.uid, 3, 1]].sort((a, b) => a[0] - b[0]));
+        });
+
+        it("leaves out superseded item instances, and keeps them in the history", async () => {
+            await query("UPDATE item_instances SET superseded_at = now() WHERE id = $1;",
+                [first.itemInstanceId]);
+            const replacement = await fixtures.addItemInstance(activity, first.id, 1);
+
+            const { body } = await fullState();
+            const phaseOne = body.state.phases.find(phase => phase.number === 1);
+            assert.deepEqual(phaseOne.tasks.map(({ id }) => id), [replacement]);
+            assert.deepEqual(phaseOne.responses, []);
+
+            const { status, body: historyBody } = await history(activity, student.uid, teacher);
+            assert.equal(status, 200);
+            const superseded = historyBody.items.find(item =>
+                item.itemInstanceId === first.itemInstanceId);
+            assert.ok(superseded.supersededAt);
+            assert.deepEqual(superseded.responses.map(({ iteration }) => iteration), [1, 2]);
+        });
+    });
+
+    describe("GET /activities/:session_id/users/:user_id/responses/history", () => {
+        let activity;
+        let first;
+        let second;
+
+        before(async () => {
+            activity = await fixtures.createActivity(teacher, [student, peer], PHASES);
+            first = await fixtures.startPhase(activity);
+            await submit(student, activity.sessionId, answer(first, { value: 1 }));
+            await submit(student, activity.sessionId,
+                answer(first, { value: 2, justification: "Changed my mind" }));
+            second = await fixtures.startPhase(activity, "teacher",
+                { groupMembers: [student, peer] });
+            await submit(student, activity.sessionId, answer(second, { value: 7 }));
+            await submit(peer, activity.sessionId, answer(second, { value: 3 }));
+        });
+
+        it("gives the activity's teacher every iteration per item instance", async () => {
+            const { status, body } = await history(activity, student.uid, teacher);
+
+            assert.equal(status, 200);
+            assert.equal(body.sessionId, activity.sessionId);
+            assert.equal(body.userId, student.uid);
+            assert.deepEqual(body.items.map(item => ({
+                itemInstanceId: item.itemInstanceId,
+                phaseNumber:    item.phaseNumber,
+                itemKey:        item.itemKey,
+                itemType:       item.itemType,
+                revision:       item.revision,
+                responses:      item.responses.map(({ iteration, itemRevision, body: value, groupId }) =>
+                    ({ iteration, itemRevision, body: value, groupId })),
+            })), [
+                {
+                    itemInstanceId: first.itemInstanceId,
+                    phaseNumber:    1,
+                    itemKey:        activity.snapshot.phases[0].items[0].key,
+                    itemType:       "semantic-differential",
+                    revision:       1,
+                    responses:      [
+                        { iteration: 1, itemRevision: 1, body: { value: 1 }, groupId: null },
+                        {
+                            iteration:    2,
+                            itemRevision: 1,
+                            body:         { value: 2, justification: "Changed my mind" },
+                            groupId:      null,
+                        },
+                    ],
+                },
+                {
+                    itemInstanceId: second.itemInstanceId,
+                    phaseNumber:    2,
+                    itemKey:        activity.snapshot.phases[1].items[0].key,
+                    itemType:       "semantic-differential",
+                    revision:       1,
+                    responses:      [
+                        { iteration: 1, itemRevision: 1, body: { value: 7 }, groupId: second.groupId },
+                    ],
+                },
+            ]);
+            assert.ok(body.items[0].responses.every(({ submittedAt, responseId }) =>
+                typeof submittedAt === "string" && Number.isInteger(responseId)));
+        });
+
+        it("gives a participant without responses, or another user, no items", async () => {
+            const outsider = await fixtures.createUser("A");
+
+            const { status, body } = await history(activity, outsider.uid, teacher);
+
+            assert.equal(status, 200);
+            assert.deepEqual(body.items, []);
+        });
+
+        it("answers another teacher with 404 and a student with 403", async () => {
+            const other = await history(activity, student.uid, otherTeacher);
+            const asStudent = await history(activity, student.uid, student);
+            const unknown = await requestRouter(app.historyRouter, {
+                path:    `/activities/${2_000_000_000}/users/${student.uid}/responses/history`,
+                session: teacher,
+            });
+
+            assert.equal(other.status, 404);
+            assert.deepEqual(other.body, { error: "Session not found." });
+            assert.deepEqual(unknown, other);
+            assert.equal(asStudent.status, 403);
+        });
+    });
+
+    it("never stores a response to an item instance of another session", async () => {
+        const activity = await fixtures.createActivity(teacher, [student], PHASES);
+        await fixtures.startPhase(activity);
+        const other = await fixtures.createActivity(teacher, [student], PHASES);
+        const otherFirst = await fixtures.startPhase(other);
+
+        const response = await submit(student, activity.sessionId,
+            answer(otherFirst, { value: 1 }));
+
+        assert.equal(response.status, 400);
+        assert.equal(response.body.code, "QUESTION_NOT_IN_PHASE");
+        assert.deepEqual(await fixtures.storedResponses(student.uid, otherFirst.itemInstanceId), []);
+    });
+});

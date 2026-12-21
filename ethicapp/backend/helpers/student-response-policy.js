@@ -1,11 +1,13 @@
 /**
- * Whether a student may submit a response to the current phase of an
- * activity (`POST /activities/:id/response`, #927, epic #923), or to the
- * previous one just after an automatic advance (#1114).
+ * Whether a student may submit a response to an item instance of the current
+ * phase of an activity (`POST /activities/:id/response`, #927, epic #923), or
+ * of the previous one just after an automatic advance (#1114). Responses
+ * answer item instances (#1372, epic #1364): the request names one, and the
+ * policy finds it among the session's instances that are not superseded.
  *
  * The route checks role A first. This policy then answers one request with
- * either the phase and task the response goes to, or one refusal with a
- * stable code the student app maps to a localized message:
+ * either the phase and item instance the response goes to, or one refusal
+ * with a stable code the student app maps to a localized message:
  *
  * | Reason                                         | Status | Code                    |
  * |------------------------------------------------|--------|-------------------------|
@@ -13,32 +15,35 @@
  * | or anonymized account                          |        |                         |
  * | the activity is finished, or archived          | 409    | ACTIVITY_FINISHED       |
  * | the activity has no current phase              | 409    | NO_ACTIVE_PHASE         |
- * | `phaseId` in the payload is not the current    | 409    | PHASE_CHANGED           |
- * | phase, nor the previous one within the grace   |        |                         |
- * | window below                                   |        |                         |
- * | the design type takes no responses here        | 400    | UNSUPPORTED_DESIGN_TYPE |
- * | the question or ranking item is not in the     | 400    | QUESTION_NOT_IN_PHASE   |
- * | phase the response goes to                     |        |                         |
+ * | the phase answered (`phaseId` in the payload,  | 409    | PHASE_CHANGED           |
+ * | or else the item instance's phase) is not the  |        |                         |
+ * | current phase, nor the previous one within the |        |                         |
+ * | grace window below                             |        |                         |
+ * | the item instance is not in the session, is    | 400    | QUESTION_NOT_IN_PHASE   |
+ * | superseded, or is not in the `phaseId` given   |        |                         |
  *
- * The checks run in that order. The first one reuses the participant rule of
- * the activity endpoints (isSessionParticipant), so a session the student is
- * not enrolled in is answered as an unknown one and its state is never read.
- * That refusal is also logged as a security event, with ids only.
+ * The checks run in that order, except that without `phaseId` the item
+ * instance is read before the phase check, since its phase is the one
+ * answered. The first check reuses the participant rule of the activity
+ * endpoints (isSessionParticipant), so a session the student is not enrolled
+ * in is answered as an unknown one and its state is never read. That refusal
+ * is also logged as a security event, with ids only. UNSUPPORTED_DESIGN_TYPE
+ * is no longer returned: no check depends on the design's type (#1372); the
+ * code stays listed for the student app until #1377.
  *
  * Grace window after an automatic advance (#1114, epic #1105). When the
  * deadline runner of a hard-mode activity started the current phase
  * (`start_trigger = 'deadline'`) less than DEADLINE_GRACE_WINDOW_SECONDS ago,
- * a response whose `phaseId` is the session's immediately previous phase
- * (the highest-numbered phase below the current one) is accepted as if that
- * phase were current: its task is looked up in that phase, and the decision
- * names that phase, so the response is stored against it. This keeps the
- * drafts the student app sends at the deadline (#1118). Every other
- * `phaseId` that is not the current phase is still refused with
- * PHASE_CHANGED: after a teacher's start, after the window, an older phase,
- * a phase of another session, and any phase while the first one is current.
- * The elapsed time is measured by the database (`now() - started_at`), the
- * clock that wrote `started_at`, so the server's clock does not matter. A
- * response without `phaseId` still goes to the current phase.
+ * a response to the session's immediately previous phase (the
+ * highest-numbered phase below the current one) is accepted as if that
+ * phase were current, and the decision names that phase, so the response is
+ * stored against it. This keeps the drafts the student app sends at the
+ * deadline (#1118). Every other phase that is not the current one is still
+ * refused with PHASE_CHANGED: after a teacher's start, after the window, an
+ * older phase, a phase of another session, and any phase while the first one
+ * is current. The elapsed time is measured by the database (`now() -
+ * started_at`), the clock that wrote `started_at`, so the server's clock does
+ * not matter.
  *
  * Groups are deliberately not checked: a student without a group in a team
  * phase joined after the groups were formed, and may still submit (epic #923,
@@ -46,17 +51,16 @@
  * phase in the grace window follows the same rule: it must belong to the
  * session the student is enrolled in, and no group in it is required.
  *
- * Validating the value and the justification is left to the route's handlers,
- * which receive the task found here. Like the other access checks, this is a
- * read, not a lock: a phase that changes between the check and the write is
- * not caught.
+ * Validating the response body is left to the route, through the item type
+ * registry, with the item instance found here. Like the other access checks,
+ * this is a read, not a lock: a phase that changes between the check and the
+ * write is not caught.
  */
 import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
 import { getStatusCode } from "../../common/modules/session-status.js";
 import { isSessionParticipant } from "./activity-owner-helper.js";
 import { summarizeSecurityRefusal } from "./log-safety.js";
-import { activityDesignDocumentSql } from "./activity-design.js";
 
 export const STUDENT_RESPONSE_REFUSED_EVENT = "student_response_refused";
 
@@ -70,33 +74,23 @@ export const RESPONSE_REFUSAL_CODES = Object.freeze({
     ACTIVITY_FINISHED:       "ACTIVITY_FINISHED",
     NO_ACTIVE_PHASE:         "NO_ACTIVE_PHASE",
     PHASE_CHANGED:           "PHASE_CHANGED",
+    // No longer returned (#1372); listed until the student app drops it (#1377).
     UNSUPPORTED_DESIGN_TYPE: "UNSUPPORTED_DESIGN_TYPE",
     QUESTION_NOT_IN_PHASE:   "QUESTION_NOT_IN_PHASE",
 });
 
 const FINISHED_STATUS = getStatusCode("finished");
 
-// $1 session id. The session's state and the type of the design its activity
-// runs (its snapshot, #1368: the v1 `type`, which a v2 document does not
-// have, until #1372 rewrites the policy); one row when the session exists.
-// For the grace window: what started the current phase, the seconds since it
+// $1 session id. The session's state; one row when the session exists. For
+// the grace window: what started the current phase, the seconds since it
 // started by the database's clock, and the session's phase before it. All
 // three are null without a current phase; the last two also for a phase
 // started before V45 (no started_at) and for the first phase (no previous
-// one).
+// one). No activity is read: no check depends on its design (#1372).
 export const STUDENT_RESPONSE_SESSION_SQL = `
     SELECT s.status,
            COALESCE(s.archived, false) AS archived,
            s.current_stage,
-           (
-               SELECT ${activityDesignDocumentSql("a", "d")}->>'type'
-               FROM activity AS a
-               INNER JOIN designs AS d
-                   ON d.id = a.design
-               WHERE a.session = s.id
-               ORDER BY a.id DESC
-               LIMIT 1
-           ) AS design_type,
            current_phase.start_trigger AS current_phase_start_trigger,
            EXTRACT(EPOCH FROM (now() - current_phase.started_at))
                AS current_phase_seconds_since_start,
@@ -123,49 +117,21 @@ export const PHASE_START_SQL = `
     WHERE id = $1
 `;
 
-// $1 phase id, $2 question id. A semantic differential question of the phase.
-export const SEMANTIC_DIFFERENTIAL_TASK_SQL = `
-    SELECT id, num AS num_values, justify AS requires_justification,
-           word_count AS min_word_count
-    FROM differential
-    WHERE stageid = $1
-      AND id = $2
-    LIMIT 1;
-`;
-
-// $1 phase id, $2 item id. A ranking item (actor) of the phase.
-export const RANKING_TASK_SQL = `
-    SELECT id, justified AS requires_justification, word_count AS min_word_count
-    FROM actors
-    WHERE stageid = $1
-      AND id = $2
-    LIMIT 1;
+// $1 item instance id, $2 session id. The item instance, when it belongs to
+// the session and is not superseded (V56).
+export const STUDENT_RESPONSE_ITEM_INSTANCE_SQL = `
+    SELECT id, phase_id, item_key, item_type, definition, revision
+    FROM item_instances
+    WHERE id = $1
+      AND session_id = $2
+      AND superseded_at IS NULL
+    LIMIT 1
 `;
 
 function positiveInteger(value) {
     const number = Number(value);
     return Number.isSafeInteger(number) && number > 0 ? number : null;
 }
-
-/*
- * What each design type answers: the id of the task a response targets, the
- * query that finds that task in a phase, and the message when it is not
- * there. A ranking response names its item in `itemId`, or in `questionId`.
- */
-const TASKS_BY_DESIGN_TYPE = Object.freeze({
-    semantic_differential: {
-        taskId:   ({ questionId }) => positiveInteger(questionId),
-        sql:      SEMANTIC_DIFFERENTIAL_TASK_SQL,
-        notFound: "Question not found in the current phase.",
-    },
-    ranking: {
-        taskId:   ({ questionId, payload }) => positiveInteger(payload?.itemId ?? questionId),
-        sql:      RANKING_TASK_SQL,
-        notFound: "Ranking item not found in the current phase.",
-    },
-});
-
-export const STUDENT_RESPONSE_DESIGN_TYPES = Object.freeze(Object.keys(TASKS_BY_DESIGN_TYPE));
 
 function refusal(status, code, error) {
     return { allowed: false, status, code, error };
@@ -241,45 +207,61 @@ export async function previousPhaseTakesAnswers(phaseId, {
     });
 }
 
-async function findTask({ designType, phaseId, taskId }) {
+async function findItemInstance({ itemInstanceId, sessionId }) {
     const rows = await rpg2.execSQL({
         dbcon:     config.dbconnString,
-        sql:       TASKS_BY_DESIGN_TYPE[designType].sql,
+        sql:       STUDENT_RESPONSE_ITEM_INSTANCE_SQL,
         sqlParams: [
-            rpg2.param("plain", phaseId),
-            rpg2.param("plain", taskId),
+            rpg2.param("plain", itemInstanceId),
+            rpg2.param("plain", sessionId),
         ],
     });
-    return rows[0] ?? null;
+    const row = rows[0];
+    return row
+        ? {
+            id:         Number(row.id),
+            phaseId:    Number(row.phase_id),
+            itemKey:    row.item_key,
+            itemType:   row.item_type,
+            definition: typeof row.definition === "string"
+                ? JSON.parse(row.definition)
+                : row.definition,
+            revision: Number(row.revision),
+        }
+        : null;
 }
 
 /**
- * Decides whether student `userId` may submit `payload` to the current phase
- * of session `sessionId`, or to the previous one within the grace window.
+ * Decides whether student `userId` may answer item instance `itemInstanceId`
+ * in session `sessionId`: in the current phase, or in the previous one within
+ * the grace window.
  *
  * @param {Object} request
  * @param {number} request.sessionId - The session id from the route.
  * @param {number} request.userId - The signed-in student.
- * @param {number} request.questionId - `questionId` from the body.
- * @param {Object} request.payload - The request body; `phaseId` is optional.
+ * @param {number} request.itemInstanceId - The item instance answered.
+ * @param {unknown} [request.phaseId] - The phase the student loaded, from the
+ *     request; optional. Without it, the item instance's phase is the one
+ *     answered.
  * @param {Object} [dependencies] - Tests replace the database reads.
  * @param {(sessionId: number, userId: number) => Promise<boolean>}
  *     [dependencies.isParticipant]
  * @param {(sessionId: number) => Promise<Object|null>} [dependencies.readSession]
  *     A row of STUDENT_RESPONSE_SESSION_SQL, or null.
- * @param {(lookup: {designType: string, phaseId: number, taskId: number})
- *     => Promise<Object|null>} [dependencies.findTask]
+ * @param {(lookup: {itemInstanceId: number, sessionId: number})
+ *     => Promise<Object|null>} [dependencies.findItemInstance] The item
+ *     instance `{ id, phaseId, itemKey, itemType, definition, revision }`.
  * @param {(message: string, entry: Object) => void} [dependencies.warn]
  * @returns {Promise<{allowed: true, phaseId: number, previousPhase: boolean,
- *     designType: string, taskId: number, task: Object}|{allowed: false,
- *     status: number, code: string, error: string}>} `phaseId` is the phase
- *     the response goes to; `previousPhase` is true when that is the previous
- *     phase, accepted in the grace window.
+ *     itemInstance: Object}|{allowed: false, status: number, code: string,
+ *     error: string}>} `phaseId` is the phase the response goes to;
+ *     `previousPhase` is true when that is the previous phase, accepted in
+ *     the grace window.
  */
-export async function evaluateStudentResponse({ sessionId, userId, questionId, payload = {} }, {
+export async function evaluateStudentResponse({ sessionId, userId, itemInstanceId, phaseId }, {
     isParticipant = isSessionParticipant,
     readSession: readSessionState = readSession,
-    findTask: findPhaseTask = findTask,
+    findItemInstance: findInstance = findItemInstance,
     warn = console.warn,
 } = {}) {
     // A session the student is not enrolled in is answered as an unknown
@@ -308,38 +290,51 @@ export async function evaluateStudentResponse({ sessionId, userId, questionId, p
         return refusal(409, RESPONSE_REFUSAL_CODES.NO_ACTIVE_PHASE, "Session has no active phase.");
     }
 
-    let phaseId = currentPhaseId;
-    const loadedPhaseId = payload?.phaseId;
-    if (loadedPhaseId !== undefined && loadedPhaseId !== null
-        && positiveInteger(loadedPhaseId) !== currentPhaseId) {
-        if (!acceptsPreviousPhaseAnswer(session, positiveInteger(loadedPhaseId))) {
-            return refusal(409, RESPONSE_REFUSAL_CODES.PHASE_CHANGED,
-                "The activity moved to another phase. Reload it to answer the current phase.");
+    // The phase answered: the current one, or the previous one in the grace
+    // window; null when it is neither.
+    const answerablePhase = (answeredPhaseId) => {
+        if (answeredPhaseId === currentPhaseId) {
+            return currentPhaseId;
         }
-        phaseId = positiveInteger(loadedPhaseId);
+        return acceptsPreviousPhaseAnswer(session, answeredPhaseId) ? answeredPhaseId : null;
+    };
+    const phaseChanged = () => refusal(409, RESPONSE_REFUSAL_CODES.PHASE_CHANGED,
+        "The activity moved to another phase. Reload it to answer the current phase.");
+    const notInPhase = () => refusal(400, RESPONSE_REFUSAL_CODES.QUESTION_NOT_IN_PHASE,
+        "Item not found in the current phase.");
+
+    const instanceId = positiveInteger(itemInstanceId);
+    const loadedPhaseGiven = phaseId !== undefined && phaseId !== null;
+    let targetPhaseId = null;
+    if (loadedPhaseGiven) {
+        targetPhaseId = answerablePhase(positiveInteger(phaseId));
+        if (targetPhaseId === null) {
+            return phaseChanged();
+        }
     }
 
-    const designType = session.design_type;
-    const tasks = Object.hasOwn(TASKS_BY_DESIGN_TYPE, designType ?? "")
-        ? TASKS_BY_DESIGN_TYPE[designType]
-        : null;
-    if (!tasks) {
-        return refusal(400, RESPONSE_REFUSAL_CODES.UNSUPPORTED_DESIGN_TYPE,
-            `Unsupported design type: ${designType}`);
+    const itemInstance = instanceId === null
+        ? null
+        : await findInstance({ itemInstanceId: instanceId, sessionId });
+    if (!itemInstance) {
+        return notInPhase();
     }
 
-    const taskId = tasks.taskId({ questionId, payload });
-    const task = taskId === null ? null : await findPhaseTask({ designType, phaseId, taskId });
-    if (!task) {
-        return refusal(400, RESPONSE_REFUSAL_CODES.QUESTION_NOT_IN_PHASE, tasks.notFound);
+    if (loadedPhaseGiven) {
+        if (itemInstance.phaseId !== targetPhaseId) {
+            return notInPhase();
+        }
+    } else {
+        targetPhaseId = answerablePhase(itemInstance.phaseId);
+        if (targetPhaseId === null) {
+            return phaseChanged();
+        }
     }
 
     return {
         allowed:       true,
-        phaseId,
-        previousPhase: phaseId !== currentPhaseId,
-        designType,
-        taskId,
-        task,
+        phaseId:       targetPhaseId,
+        previousPhase: targetPhaseId !== currentPhaseId,
+        itemInstance,
     };
 }
