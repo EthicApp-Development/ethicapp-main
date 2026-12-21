@@ -20,7 +20,13 @@ import {
     LOCK_TEACHER_SQL,
     createPhaseStarter,
 } from "../../helpers/phase-start-helper.js";
-import { INSERT_DIFFERENTIAL_ITEMS_SQL } from "../../helpers/phase-items-helper.js";
+import { INSERT_ITEM_INSTANCES_SQL } from "../../helpers/phase-items-helper.js";
+import {
+    designKey,
+    designPhase,
+    designV2,
+    semanticDifferentialItem,
+} from "../../helpers/__tests__/phase-start-design-fixtures.mjs";
 import { TRANSITION_SESSION_SQL } from "../../helpers/teacher-activity-writes.js";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 
@@ -45,14 +51,10 @@ const sessions = new Map([
 ]);
 const anonymizedUserIds = new Set([FORGOTTEN_OWNER.uid]);
 
-const DESIGN = {
-    type:   "semantic_differential",
-    phases: [{
-        mode:      "individual",
-        anonymous: true,
-        questions: [{ q_text: "Q", ans_format: { l_pole: "L", r_pole: "R", values: 7 } }],
-    }],
-};
+const DESIGN = designV2([designPhase(designKey(1), {
+    anonymous: true,
+    items:     [semanticDifferentialItem(designKey(2), "Q")],
+})]);
 
 function rowsFor(sql, params = []) {
     if (sql === SESSION_OWNERSHIP_SQL) {
@@ -314,9 +316,9 @@ describe("POST /activities/:session_id/phases/next: outcomes", () => {
             "the ownership check runs first");
         assert.deepEqual(statements.slice(begin, begin + 3),
             ["BEGIN", LOCK_TEACHER_SQL, LOCK_SESSION_SQL]);
-        assert.ok(statements.includes(INSERT_DIFFERENTIAL_ITEMS_SQL));
+        assert.ok(statements.includes(INSERT_ITEM_INSTANCES_SQL));
         const insertedPhase = db.queries.find(({ sql }) => sql === INSERT_PHASE_SQL);
-        assert.equal(insertedPhase.params[8], "teacher", "the route starts as the teacher");
+        assert.equal(insertedPhase.params[7], "teacher", "the route starts as the teacher");
         assert.deepEqual(statements.slice(-2), [TRANSITION_SESSION_SQL, "COMMIT"]);
         assert.deepEqual(effects.slice(0, 2), [
             ["invalidate", SESSION_ID],

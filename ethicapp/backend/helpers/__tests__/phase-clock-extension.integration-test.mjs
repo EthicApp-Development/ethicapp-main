@@ -1,5 +1,5 @@
 // Integration tests for "+1 min" (#1112, epic #1105), against a real
-// PostgreSQL database with migrations V1-V45 applied: the one conditional
+// PostgreSQL database with migrations V1-V56 applied: the one conditional
 // statement that adds a minute to the current phase's deadline, with phases
 // started by the real phase starter. One extension adds 60 seconds, two with
 // the same expected deadline add it once, a finished activity, a phase that is
@@ -26,6 +26,12 @@ import {
     LOCK_SESSION_SQL,
     MARK_DEADLINE_HANDLED_SQL,
 } from "../phase-start-helper.js";
+import {
+    designKey,
+    designPhase,
+    designV2,
+    semanticDifferentialItem,
+} from "./phase-start-design-fixtures.mjs";
 
 const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
 const SKIP_REASON = DATABASE_URL
@@ -49,31 +55,16 @@ test.after(async () => {
     await pool?.end();
 });
 
-function phase(durationMinutes) {
-    return {
-        mode:               "individual",
-        anonymous:          false,
-        chat:               false,
-        prevPhasesResponse: [],
+// An individual phase with one item (ethicapp-design/v2, #1371).
+function phase(number, durationMinutes) {
+    return designPhase(designKey(number), {
         ...(durationMinutes === undefined ? {} : { durationMinutes }),
-        questions:          [{
-            q_text:     "Question",
-            ans_format: {
-                l_pole:          "Left",
-                r_pole:          "Right",
-                values:          7,
-                just_required:   false,
-                min_just_length: 0,
-            },
-        }],
-    };
+        items: [semanticDifferentialItem(designKey(100 + number), "Question")],
+    });
 }
 
 // Five minutes, then a phase without a duration, then ten minutes.
-const MIXED_DESIGN = {
-    type:   "semantic_differential",
-    phases: [phase(5), phase(), phase(10)],
-};
+const MIXED_DESIGN = designV2([phase(1, 5), phase(2), phase(3, 10)]);
 
 async function insertUser(role) {
     const [user] = await query(`

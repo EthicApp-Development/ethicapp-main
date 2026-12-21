@@ -19,8 +19,18 @@ import {
     createPhaseStarter,
     phaseColumns,
     phaseDesignProblem,
+    previousPhaseNumbers,
 } from "../phase-start-helper.js";
-import { INSERT_DIFFERENTIAL_ITEMS_SQL, INSERT_RANKING_ITEMS_SQL } from "../phase-items-helper.js";
+import { INSERT_ITEM_INSTANCES_SQL } from "../phase-items-helper.js";
+import { OPEN_CHAT_ROOMS_SQL } from "../phase-chat-rooms.js";
+import { getItemTypeRegistry } from "../../services/item-types/index.js";
+import {
+    designKey,
+    designPhase,
+    designV2,
+    rankableListItem,
+    semanticDifferentialItem,
+} from "./phase-start-design-fixtures.mjs";
 import {
     INSERT_TEAM_MEMBERS_SQL,
     INSERT_TEAM_SQL,
@@ -48,8 +58,8 @@ const NAMES = new Map([
     [ACTIVITY_DESIGN_SQL, "ACTIVITY_DESIGN"],
     [LEFTOVER_PHASES_SQL, "LEFTOVER_PHASES"],
     [INSERT_PHASE_SQL, "INSERT_PHASE"],
-    [INSERT_DIFFERENTIAL_ITEMS_SQL, "INSERT_DIFFERENTIAL_ITEMS"],
-    [INSERT_RANKING_ITEMS_SQL, "INSERT_RANKING_ITEMS"],
+    [INSERT_ITEM_INSTANCES_SQL, "INSERT_ITEM_INSTANCES"],
+    [OPEN_CHAT_ROOMS_SQL, "OPEN_CHAT_ROOMS"],
     [SESSION_STUDENTS_SQL, "SESSION_STUDENTS"],
     [LATEST_TEAM_PHASE_SQL, "LATEST_TEAM_PHASE"],
     [PHASE_GROUP_MEMBERS_SQL, "PHASE_GROUP_MEMBERS"],
@@ -59,63 +69,42 @@ const NAMES = new Map([
     ...DELETE_LEFTOVER_PHASES_SQL.map((sql, index) => [sql, `DELETE_LEFTOVER_${index}`]),
 ]);
 
-function question(text, overrides = {}) {
-    return {
-        q_text:     text,
-        ans_format: {
-            l_pole:          "Left",
-            r_pole:          "Right",
-            values:          7,
-            just_required:   true,
-            min_just_length: 5,
-        },
-        ...overrides,
-    };
-}
+const PHASE_KEYS = [designKey(1), designKey(2), designKey(3)];
+const ITEM_KEYS = [designKey(11), designKey(12), designKey(21), designKey(31)];
 
-const SD_DESIGN = {
-    type:   "semantic_differential",
-    phases: [
-        {
-            mode:               "individual",
-            anonymous:          true,
-            chat:               false,
-            grouping_algorithm: "random",
-            stdntAmount:        3,
-            prevPhasesResponse: [],
-            questions:          [
-                question("One"),
-                question("**Two**", { q_text_content_type: "text/markdown" }),
-            ],
-        },
-        {
-            mode:               "team",
-            anonymous:          false,
-            chat:               true,
-            grouping_algorithm: "random",
-            stdntAmount:        2,
-            prevPhasesResponse: [1],
-            questions:          [question("Three")],
-        },
-        {
-            mode:               "team",
-            anonymous:          true,
-            chat:               true,
-            grouping_algorithm: "preserve",
-            stdntAmount:        2,
-            questions:          [question("Four")],
-        },
-    ],
-};
-
-const RANKING_DESIGN = {
-    type:   "ranking",
-    phases: [{
-        mode:   "individual",
-        q_text: "Rank them",
-        roles:  [{ name: "First", type: "order", wc: 10 }, { name: "Second", type: null, wc: 0 }],
-    }],
-};
+// Individual, then a team with chat and random groups that shows phase 1's
+// responses, then an anonymous team with chat that keeps the groups and shows
+// both earlier phases' responses (keys out of order).
+const SD_DESIGN = designV2([
+    designPhase(PHASE_KEYS[0], {
+        anonymous:   true,
+        stdntAmount: 3,
+        items:       [
+            semanticDifferentialItem(ITEM_KEYS[0], "One"),
+            semanticDifferentialItem(ITEM_KEYS[1], "**Two**", {
+                q_text_content_type: "text/markdown",
+                just_required:       true,
+            }),
+        ],
+    }),
+    designPhase(PHASE_KEYS[1], {
+        mode:               "team",
+        chat:               true,
+        grouping_algorithm: "random",
+        stdntAmount:        2,
+        prevPhasesResponse: [PHASE_KEYS[0]],
+        items:              [semanticDifferentialItem(ITEM_KEYS[2], "Three")],
+    }),
+    designPhase(PHASE_KEYS[2], {
+        mode:               "team",
+        anonymous:          true,
+        chat:               true,
+        grouping_algorithm: "preserve",
+        stdntAmount:        2,
+        prevPhasesResponse: [PHASE_KEYS[1], PHASE_KEYS[0]],
+        items:              [semanticDifferentialItem(ITEM_KEYS[3], "Four")],
+    }),
+]);
 
 /**
  * A database for one request: the session's row, the current phase's number,
@@ -240,7 +229,7 @@ describe("starting the first phase", () => {
             "ACTIVITY_DESIGN",
             "LEFTOVER_PHASES",
             "INSERT_PHASE",
-            "INSERT_DIFFERENTIAL_ITEMS",
+            "INSERT_ITEM_INSTANCES",
             "TRANSITION_SESSION",
             "COMMIT",
             "INVALIDATE",
@@ -256,22 +245,23 @@ describe("starting the first phase", () => {
         assert.deepEqual(database.find("LOCK_SESSION").params, [SESSION]);
         assert.deepEqual(database.find("LEFTOVER_PHASES").params, [SESSION, 0]);
         assert.deepEqual(database.find("INSERT_PHASE").params,
-            [1, "individual", true, false, SESSION, "[]", null, null, "teacher", null]);
+            [1, "individual", true, false, SESSION, "[]", null, "teacher", null]);
         assert.deepEqual(database.find("TRANSITION_SESSION").params,
             [2, NEW_PHASE_ID, SESSION, TEACHER]);
 
-        const items = database.find("INSERT_DIFFERENTIAL_ITEMS").params;
-        assert.deepEqual(items.slice(0, 8), [
-            ["One", "**Two**"],
-            [null, "text/markdown"],
-            ["Left", "Left"],
-            ["Right", "Right"],
-            [1, 2],
-            [7, 7],
-            [true, true],
-            [5, 5],
-        ]);
-        assert.deepEqual(items.slice(8), [TEACHER, NEW_PHASE_ID, SESSION]);
+        // The phase's items, in order, from position 0, with their keys and
+        // a copy of their definitions.
+        const [sessionId, phaseId, keys, positions, types, schemas, definitions] =
+            database.find("INSERT_ITEM_INSTANCES").params;
+        assert.deepEqual([sessionId, phaseId], [SESSION, NEW_PHASE_ID]);
+        assert.deepEqual(keys, [ITEM_KEYS[0], ITEM_KEYS[1]]);
+        assert.deepEqual(positions, [0, 1]);
+        assert.deepEqual(types, ["semantic-differential", "semantic-differential"]);
+        assert.deepEqual(schemas, ["semantic-differential/v1", "semantic-differential/v1"]);
+        assert.deepEqual(definitions.map(text => JSON.parse(text)),
+            SD_DESIGN.phases[0].items.map(item => item.definition));
+        // An individual phase has no groups, hence no chat room.
+        assert.equal(database.names().includes("OPEN_CHAT_ROOMS"), false);
 
         // The first phase also starts the activity.
         const context = {
@@ -286,22 +276,91 @@ describe("starting the first phase", () => {
         ]);
     });
 
-    it("creates a ranking phase's roles", async () => {
-        const database = makeDatabase({ design: RANKING_DESIGN });
-        const { starter } = makeStarter(database);
+    it("refuses a phase with an item whose type is not available, writing nothing", async () => {
+        const design = designV2([designPhase(PHASE_KEYS[0], {
+            items: [
+                semanticDifferentialItem(ITEM_KEYS[0], "One"),
+                rankableListItem(ITEM_KEYS[1]),
+            ],
+        })]);
+        const database = makeDatabase({ design });
+        const { starter, hooks } = makeStarter(database);
+
+        const result = await starter.startNextPhase(START);
+
+        assert.deepEqual(result, {
+            status:  "invalid_design",
+            problem: "Item 2 of the phase has a type that is not available: \"rankable-list\"",
+        });
+        assert.equal(database.names().at(-1), "ROLLBACK");
+        assert.equal(database.names().some(name => /^(INSERT|TRANSITION)/u.test(name)), false);
+        assert.deepEqual(hooks, []);
+    });
+
+    it("refuses an item the registry does not materialize, writing nothing", async () => {
+        const broken = semanticDifferentialItem(ITEM_KEYS[0], "One");
+        delete broken.definition.points;
+        const database = makeDatabase({
+            design: designV2([designPhase(PHASE_KEYS[0], { items: [broken] })]),
+        });
+
+        const result = await makeStarter(database).starter.startNextPhase(START);
+
+        assert.equal(result.status, "invalid_design");
+        assert.match(result.problem, /Cannot materialize the item: schema-violation/u);
+        assert.equal(database.names().at(-1), "ROLLBACK");
+        assert.equal(database.names().includes("INSERT_PHASE"), false);
+    });
+
+    it("refuses a v1 phase, which has no items", async () => {
+        const design = {
+            type:   "semantic_differential",
+            phases: [{ mode: "individual", questions: [{ q_text: "One" }] }],
+        };
+        const result = await makeStarter(makeDatabase({ design })).starter.startNextPhase(START);
+
+        assert.deepEqual(result,
+            { status: "invalid_design", problem: "The design's phase has no items." });
+    });
+
+    it("uses the item type registry it is given", async () => {
+        const seen = [];
+        const itemTypes = {
+            isAvailable: (type) => {
+                seen.push(["available", type]);
+                return true;
+            },
+            materializeItem: (item) => {
+                seen.push(["materialize", item.key]);
+                return {
+                    itemKey:          item.key,
+                    itemType:         item.type,
+                    definitionSchema: item.definitionSchema,
+                    definition:       { copied: true },
+                };
+            },
+        };
+        const database = makeDatabase();
+        const starter = createPhaseStarter({
+            connect:                     async () => database.client,
+            invalidateStudentPhaseState: async () => {},
+            notifyPhaseStarted:          async () => {},
+            dispatchPhaseHook:           async () => {},
+            logger:                      { warn() {}, error() {} },
+            itemTypes,
+        });
 
         const result = await starter.startNextPhase(START);
 
         assert.equal(result.status, "started");
-        assert.deepEqual(database.find("INSERT_PHASE").params,
-            [1, "individual", false, false, SESSION, null, "Rank them", null, "teacher", null]);
-        assert.deepEqual(database.find("INSERT_RANKING_ITEMS").params, [
-            ["First", "Second"],
-            [true, false],
-            [true, false],
-            [10, 0],
-            NEW_PHASE_ID,
+        assert.deepEqual(seen, [
+            ["available", "semantic-differential"],
+            ["available", "semantic-differential"],
+            ["materialize", ITEM_KEYS[0]],
+            ["materialize", ITEM_KEYS[1]],
         ]);
+        assert.deepEqual(database.find("INSERT_ITEM_INSTANCES").params[6],
+            ["{\"copied\":true}", "{\"copied\":true}"]);
     });
 });
 
@@ -360,11 +419,12 @@ describe("starting a team phase", () => {
             "MARK_DEADLINE_HANDLED",
             "LEFTOVER_PHASES",
             "INSERT_PHASE",
-            "INSERT_DIFFERENTIAL_ITEMS",
+            "INSERT_ITEM_INSTANCES",
             "SESSION_STUDENTS",
             "INSERT_TEAM",
             "INSERT_TEAM",
             "INSERT_TEAM_MEMBERS",
+            "OPEN_CHAT_ROOMS",
             "TRANSITION_SESSION",
             "COMMIT",
             "INVALIDATE",
@@ -374,7 +434,7 @@ describe("starting a team phase", () => {
         // The phase it leaves will not be advanced by its deadline.
         assert.deepEqual(database.find("MARK_DEADLINE_HANDLED").params, [401]);
         assert.deepEqual(database.find("INSERT_PHASE").params,
-            [2, "team", false, true, SESSION, "[1]", null, "2:random", "teacher", null]);
+            [2, "team", false, true, SESSION, "[1]", "2:random", "teacher", null]);
         assert.deepEqual(database.find("INSERT_TEAM").params, [SESSION, NEW_PHASE_ID]);
         // [42, 43, 44, 45, 41] shuffled: groups [42, 43] and [44, 45], and 41
         // joins the first.
@@ -383,6 +443,11 @@ describe("starting a team phase", () => {
             [42, 43, 41, 44, 45],
             ["A", "B", "C", "A", "B"],
         ]);
+        // One chat room per group, in the groups' order.
+        assert.deepEqual(database.find("OPEN_CHAT_ROOMS").params,
+            [SESSION, NEW_PHASE_ID, [901, 902]]);
+        assert.deepEqual(database.find("INSERT_ITEM_INSTANCES").params.slice(0, 4),
+            [SESSION, NEW_PHASE_ID, [ITEM_KEYS[2]], [0]]);
 
         // Moving on from phase 1 does not start the activity again.
         assert.deepEqual(hooks.map(({ hookName, context }) => [hookName, context.phaseId]), [
@@ -417,6 +482,24 @@ describe("starting a team phase", () => {
             [44, 45, 42, 43, 41],
             ["A", "B", "A", "B", "C"],
         ]);
+        assert.deepEqual(database.find("OPEN_CHAT_ROOMS").params,
+            [SESSION, NEW_PHASE_ID, [901, 902]]);
+        // Phase 3 shows the responses of phases 1 and 2, by number.
+        assert.equal(database.find("INSERT_PHASE").params[5], "[1,2]");
+    });
+
+    it("opens the rooms of a team phase without chat too", async () => {
+        const design = JSON.parse(JSON.stringify(SD_DESIGN));
+        design.phases[1].chat = false;
+        const database = makeDatabase({ ...AT_PHASE_ONE, design, students: [41, 42] });
+
+        const result = await makeStarter(database).starter
+            .startNextPhase({ ...START, expectedPhaseNumber: 1 });
+
+        assert.equal(result.status, "started");
+        assert.equal(database.find("INSERT_PHASE").params[3], false);
+        assert.deepEqual(database.find("OPEN_CHAT_ROOMS").params,
+            [SESSION, NEW_PHASE_ID, [901]]);
     });
 
     it("creates no team when no student joined", async () => {
@@ -428,6 +511,7 @@ describe("starting a team phase", () => {
         assert.equal(result.status, "started");
         assert.equal(database.names().includes("INSERT_TEAM"), false);
         assert.equal(database.names().includes("INSERT_TEAM_MEMBERS"), false);
+        assert.equal(database.names().includes("OPEN_CHAT_ROOMS"), false);
     });
 });
 
@@ -512,15 +596,11 @@ describe("refusals, which roll back and announce nothing", () => {
     });
 
     it("refuses a design phase that cannot be started", async () => {
-        const design = {
-            type:   "semantic_differential",
-            phases: [{
-                mode:               "team",
-                grouping_algorithm: "alphabetical",
-                stdntAmount:        3,
-                questions:          [],
-            }],
-        };
+        const design = designV2([designPhase(PHASE_KEYS[0], {
+            mode:               "team",
+            grouping_algorithm: "alphabetical",
+            stdntAmount:        3,
+        })]);
         const { result } = await refused({ design });
         assert.deepEqual(result, {
             status:  "invalid_design",
@@ -585,10 +665,9 @@ describe("case inputs the phase's services require (#1220)", () => {
     });
 
     it("checks after the design's own problems, which come first", async () => {
-        const design = {
-            type:   "semantic_differential",
-            phases: [{ mode: "team", grouping_algorithm: "alphabetical", stdntAmount: 3 }],
-        };
+        const design = designV2([designPhase(PHASE_KEYS[0], {
+            mode: "team", grouping_algorithm: "alphabetical", stdntAmount: 3,
+        })]);
         const { requests, check } = recordingCheck(MISSING);
         const result = await makeStarter(makeDatabase({ design }), { checkCaseInputs: check })
             .starter.startNextPhase(START);
@@ -684,7 +763,7 @@ describe("failures", () => {
             /INSERT_TEAM_MEMBERS/u);
 
         const names = database.names();
-        assert.ok(names.indexOf("INSERT_DIFFERENTIAL_ITEMS")
+        assert.ok(names.indexOf("INSERT_ITEM_INSTANCES")
             < names.indexOf("INSERT_TEAM_MEMBERS"));
         assert.equal(names.at(-1), "ROLLBACK");
         assert.equal(names.includes("COMMIT"), false);
@@ -710,13 +789,10 @@ describe("failures", () => {
 });
 
 describe("the phase clock (epic #1105)", () => {
-    const TIMED_DESIGN = {
-        type:   "semantic_differential",
-        phases: [
-            { ...SD_DESIGN.phases[0], durationMinutes: 5 },
-            { ...SD_DESIGN.phases[0], durationMinutes: 10 },
-        ],
-    };
+    const TIMED_DESIGN = designV2([
+        { ...SD_DESIGN.phases[0], durationMinutes: 5 },
+        { ...SD_DESIGN.phases[0], key: designKey(4), durationMinutes: 10 },
+    ]);
     const atPhaseOne = (timeMode, overrides = {}) => ({
         session: {
             id: SESSION, creator: TEACHER, status: 2, current_stage: 401, time_mode: timeMode,
@@ -726,7 +802,7 @@ describe("the phase clock (epic #1105)", () => {
         ...overrides,
     });
     const AT_ONE = { ...START, expectedPhaseNumber: 1 };
-    const insertedClock = database => database.find("INSERT_PHASE").params.slice(8);
+    const insertedClock = database => database.find("INSERT_PHASE").params.slice(7);
 
     it("gives a timed phase its duration in an activity with a time mode", async () => {
         for (const timeMode of ["soft", "hard"]) {
@@ -784,7 +860,7 @@ describe("the phase clock (epic #1105)", () => {
                 "ACTIVITY_DESIGN",
                 "LEFTOVER_PHASES",
                 "INSERT_PHASE",
-                "INSERT_DIFFERENTIAL_ITEMS",
+                "INSERT_ITEM_INSTANCES",
                 "TRANSITION_SESSION",
                 "COMMIT",
                 "INVALIDATE",
@@ -855,7 +931,10 @@ describe("the phase clock (epic #1105)", () => {
                 deadlineDue: true,
                 design:      {
                     ...TIMED_DESIGN,
-                    phases: [TIMED_DESIGN.phases[0], { mode: "team", grouping_algorithm: "x" }],
+                    phases: [
+                        TIMED_DESIGN.phases[0],
+                        designPhase(designKey(4), { mode: "team", grouping_algorithm: "x" }),
+                    ],
                 },
             });
             const cases = [
@@ -881,10 +960,10 @@ describe("the phase clock (epic #1105)", () => {
         it("rolls the claim back when the start fails, so it can be tried again", async () => {
             const database = makeDatabase(atPhaseOne("hard", {
                 deadlineDue: true,
-                failOn:      "INSERT_DIFFERENTIAL_ITEMS",
+                failOn:      "INSERT_ITEM_INSTANCES",
             }));
             await assert.rejects(makeStarter(database).starter.startNextPhase(BY_DEADLINE),
-                /INSERT_DIFFERENTIAL_ITEMS/u);
+                /INSERT_ITEM_INSTANCES/u);
             assert.equal(database.names().at(-1), "ROLLBACK");
             assert.equal(database.names().includes("COMMIT"), false);
         });
@@ -892,64 +971,91 @@ describe("the phase clock (epic #1105)", () => {
 });
 
 describe("phaseColumns", () => {
-    it("takes the phase's settings from the design, as the dashboard used to send them", () => {
-        assert.deepEqual(phaseColumns(SD_DESIGN.phases[1]), {
+    it("takes the phase's settings from the v2 design, as the dashboard used to send them", () => {
+        assert.deepEqual(phaseColumns(SD_DESIGN.phases, 1), {
             type:            "team",
             anon:            false,
             chat:            true,
             prevAns:         "[1]",
-            question:        null,
             grouping:        "2:random",
             durationSeconds: null,
         });
-        assert.deepEqual(phaseColumns({ mode: "individual" }), {
+        assert.deepEqual(phaseColumns([{ mode: "individual" }], 0), {
             type:            "individual",
             anon:            false,
             chat:            false,
-            prevAns:         null,
-            question:        null,
+            prevAns:         "[]",
             grouping:        null,
             durationSeconds: null,
         });
     });
 
     it("gives the phase's duration in seconds only in an activity with a time mode", () => {
-        const timed = { mode: "individual", durationMinutes: 10 };
-        assert.equal(phaseColumns(timed, "soft").durationSeconds, 600);
-        assert.equal(phaseColumns(timed, "hard").durationSeconds, 600);
-        assert.equal(phaseColumns({ mode: "individual", durationMinutes: 180 }, "hard")
+        const timed = [{ mode: "individual", durationMinutes: 10 }];
+        assert.equal(phaseColumns(timed, 0, "soft").durationSeconds, 600);
+        assert.equal(phaseColumns(timed, 0, "hard").durationSeconds, 600);
+        assert.equal(phaseColumns([{ mode: "individual", durationMinutes: 180 }], 0, "hard")
             .durationSeconds, 10800);
-        assert.equal(phaseColumns(timed, "none").durationSeconds, null);
-        assert.equal(phaseColumns(timed).durationSeconds, null, "no time mode is 'none'");
-        assert.equal(phaseColumns({ mode: "individual" }, "hard").durationSeconds, null);
+        assert.equal(phaseColumns(timed, 0, "none").durationSeconds, null);
+        assert.equal(phaseColumns(timed, 0).durationSeconds, null, "no time mode is 'none'");
+        assert.equal(phaseColumns([{ mode: "individual" }], 0, "hard").durationSeconds, null);
     });
 
     it("gives no duration for one the design should not hold", () => {
         for (const durationMinutes of [0, -5, 1.5, "10", 181, null]) {
-            assert.equal(phaseColumns({ mode: "individual", durationMinutes }, "hard")
+            assert.equal(phaseColumns([{ mode: "individual", durationMinutes }], 0, "hard")
                 .durationSeconds, null, `durationMinutes ${JSON.stringify(durationMinutes)}`);
         }
     });
 });
 
+describe("previousPhaseNumbers", () => {
+    it("resolves the phase keys of prevPhasesResponse to phase numbers, in the design's order", () => {
+        assert.deepEqual(previousPhaseNumbers(SD_DESIGN.phases, 0), []);
+        assert.deepEqual(previousPhaseNumbers(SD_DESIGN.phases, 1), [1]);
+        assert.deepEqual(previousPhaseNumbers(SD_DESIGN.phases, 2), [1, 2]);
+    });
+
+    it("leaves out keys of no earlier phase, and reads a phase without the field as none", () => {
+        const phases = [
+            designPhase(designKey(1)),
+            designPhase(designKey(2), {
+                prevPhasesResponse: [designKey(9), designKey(3), designKey(2), designKey(1)],
+            }),
+            designPhase(designKey(3)),
+        ];
+        assert.deepEqual(previousPhaseNumbers(phases, 1), [1]);
+        assert.deepEqual(previousPhaseNumbers([{ mode: "individual" }], 0), []);
+        assert.deepEqual(previousPhaseNumbers([], 0), []);
+    });
+});
+
 describe("phaseDesignProblem", () => {
-    it("accepts the phases of both design types", () => {
+    const registry = getItemTypeRegistry();
+
+    it("accepts the phases of a v2 design whose items are of available types", () => {
         for (const phase of SD_DESIGN.phases) {
-            assert.equal(phaseDesignProblem("semantic_differential", phase), null);
+            assert.equal(phaseDesignProblem(phase, registry), null);
         }
-        assert.equal(phaseDesignProblem("ranking", RANKING_DESIGN.phases[0]), null);
+        assert.equal(phaseDesignProblem(designPhase(designKey(1)), registry), null,
+            "a phase without items, which launch refuses, is not refused again");
     });
 
     it("names what makes a phase impossible to start", () => {
-        assert.equal(phaseDesignProblem("jigsaw", { mode: "individual" }),
-            "Unsupported design type: jigsaw");
-        assert.equal(phaseDesignProblem("ranking", undefined), "The design's phase has no mode.");
-        assert.equal(phaseDesignProblem("ranking", { mode: "" }),
+        const phase = fields => designPhase(designKey(1), fields);
+        assert.equal(phaseDesignProblem(undefined, registry), "The design's phase has no mode.");
+        assert.equal(phaseDesignProblem(phase({ mode: "" }), registry),
             "The design's phase has no mode.");
-        const sizeless = { mode: "team", grouping_algorithm: "random", stdntAmount: 0 };
-        assert.equal(phaseDesignProblem("ranking", sizeless),
+        assert.equal(phaseDesignProblem(phase({ items: undefined }), registry),
+            "The design's phase has no items.");
+        assert.equal(phaseDesignProblem(phase({ items: [rankableListItem(designKey(2))] }), registry),
+            "Item 1 of the phase has a type that is not available: \"rankable-list\"");
+        assert.equal(phaseDesignProblem(phase({ items: [{ key: designKey(2), type: "essay" }] }),
+            registry), "Item 1 of the phase has a type that is not available: \"essay\"");
+        const sizeless = phase({ mode: "team", grouping_algorithm: "random", stdntAmount: 0 });
+        assert.equal(phaseDesignProblem(sizeless, registry),
             "The design's team phase has no valid group size.");
-        assert.equal(phaseDesignProblem("ranking", { mode: "team", grouping_algorithm: null }),
+        assert.equal(phaseDesignProblem(phase({ mode: "team", grouping_algorithm: null }), registry),
             "Unsupported grouping algorithm: null");
     });
 });
