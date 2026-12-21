@@ -23,6 +23,9 @@ COPY canonical-schemas/takeout /canonical-schemas/takeout
 # (services/item-types/) and checked by its tests.
 COPY canonical-schemas/design /canonical-schemas/design
 COPY canonical-schemas/items /canonical-schemas/items
+# The canonical seed manifest (#1328), whose v2 designs the backend tests check
+# with design validation, as the seed does before it writes anything.
+COPY database/seeds/canonical-activities/manifest.json /database/seeds/canonical-activities/manifest.json
 RUN npm test && touch /tmp/backend-tests-passed
 
 FROM node:26

@@ -13,7 +13,7 @@ const READERS = [
     "controllers/activities/activities-common.js",
     "helpers/case-usage.js",
     "helpers/teacher-activity-list.js",
-    "scripts/seed-canonical-activities.js",
+    "scripts/canonical-design-seed.js",
 ];
 
 // A JSON path into `metainfo` in SQL: `#>> '{metainfo,...}'` or `-> 'metainfo'`.

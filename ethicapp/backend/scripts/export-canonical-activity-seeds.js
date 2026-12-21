@@ -14,8 +14,10 @@ import {
     caseDocumentsJsonSql,
     normalizeCaseDocumentSummaries,
 } from "../helpers/case-documents.js";
+import { validateDesign } from "../helpers/design-validation.js";
+import { SEED_MANIFEST_VERSION, SeedManifestError } from "./canonical-design-seed.js";
 
-async function fetchCanonicalDesigns(pool, designIds) {
+export async function fetchCanonicalDesigns(pool, designIds) {
     if (designIds.length === 0) {
         throw new Error("Provide at least one design id with --design-ids=1,2,3.");
     }
@@ -23,6 +25,7 @@ async function fetchCanonicalDesigns(pool, designIds) {
     const result = await pool.query(
         `
             SELECT d.id AS design_id,
+                   d.design_uuid::text AS design_uuid,
                    d.creator,
                    d.design,
                    (d.visibility = 'public') AS public,
@@ -68,7 +71,30 @@ async function fetchCanonicalDesigns(pool, designIds) {
     return result.rows;
 }
 
-async function buildActivityEntry(row, usedKeys, assetsDir) {
+/**
+ * Refuses to export a design the seed would refuse: a document that is not
+ * `ethicapp-design/v2` (a v1 design the cutover has not converted) or that
+ * has shape errors. An incomplete design is exported, with a warning.
+ * @param {{ design_id: number, design: unknown }} row
+ * @throws {SeedManifestError}
+ */
+export function checkExportedDesign(row, { validate = validateDesign } = {}) {
+    const { shapeErrors, completenessErrors } = validate(row.design);
+    if (shapeErrors.length > 0) {
+        throw new SeedManifestError(
+            `Design ${row.design_id} is not a valid ethicapp-design/v2 document `
+            + "and cannot be exported:",
+            shapeErrors.map(error => `${error.path || "/"} ${error.code}`),
+        );
+    }
+    if (completenessErrors.length > 0) {
+        const count = completenessErrors.length;
+        console.warn(`Design ${row.design_id} is incomplete (${count} error(s)); `
+            + "the seed stores it as incomplete.");
+    }
+}
+
+export async function buildActivityEntry(row, usedKeys, assetsDir) {
     const title = getDesignTitle(row.design, `design-${row.design_id}`);
     const baseKey = slugify(title, `design-${row.design_id}`);
     let key = baseKey;
@@ -83,17 +109,18 @@ async function buildActivityEntry(row, usedKeys, assetsDir) {
 
     const activity = {
         key,
-        sourceDesignId: row.design_id,
-        ownerEmail: row.owner_email,
+        sourceDesignId:  row.design_id,
+        designUuid:      row.design_uuid,
+        ownerEmail:      row.owner_email,
         title,
-        public: row.public === true,
-        visibility: row.visibility || (row.public === true ? "public" : "private"),
-        locked: row.locked === true,
-        licenseCode: row.design_license_code || "CC-BY-SA-4.0",
+        public:          row.public === true,
+        visibility:      row.visibility || (row.public === true ? "public" : "private"),
+        locked:          row.locked === true,
+        licenseCode:     row.design_license_code || "CC-BY-SA-4.0",
         attributionText: row.design_attribution_text || null,
-        languageCode: row.design_language_code || row.case_language_code || "es_CL",
-        archived: row.design_archived === true,
-        design: row.design,
+        languageCode:    row.design_language_code || row.case_language_code || "es_CL",
+        archived:        row.design_archived === true,
+        design:          row.design,
     };
 
     if (row.case_id) {
@@ -109,22 +136,22 @@ async function buildActivityEntry(row, usedKeys, assetsDir) {
         }
 
         activity.case = {
-            sourceCaseId: row.case_id,
-            title: row.case_title,
-            authorFirstname: row.author_firstname,
-            authorLastname: row.author_lastname,
-            authorEmail: row.author_email,
-            pdfAsset: copied ? `assets/${assetName}` : null,
-            sourcePdfPath: row.pdf_path,
-            visibility: row.case_visibility || (row.public === true ? "public" : "private"),
-            licenseCode: row.case_license_code || "CC-BY-NC-SA-4.0",
-            attributionText: row.case_attribution_text || null,
-            rightsStatus: row.case_rights_status || "open_license",
-            licenseNotes: row.case_license_notes || null,
+            sourceCaseId:        row.case_id,
+            title:               row.case_title,
+            authorFirstname:     row.author_firstname,
+            authorLastname:      row.author_lastname,
+            authorEmail:         row.author_email,
+            pdfAsset:            copied ? `assets/${assetName}` : null,
+            sourcePdfPath:       row.pdf_path,
+            visibility:          row.case_visibility || (row.public === true ? "public" : "private"),
+            licenseCode:         row.case_license_code || "CC-BY-NC-SA-4.0",
+            attributionText:     row.case_attribution_text || null,
+            rightsStatus:        row.case_rights_status || "open_license",
+            licenseNotes:        row.case_license_notes || null,
             permissionStatement: row.case_permission_statement || null,
-            commercialSource: row.case_commercial_source || null,
-            languageCode: row.case_language_code || "es_CL",
-            archived: row.case_archived === true,
+            commercialSource:    row.case_commercial_source || null,
+            languageCode:        row.case_language_code || "es_CL",
+            archived:            row.case_archived === true,
         };
 
         // Optional: the case's YouTube video ids, in order (#781).
@@ -144,6 +171,20 @@ async function buildActivityEntry(row, usedKeys, assetsDir) {
     return activity;
 }
 
+/**
+ * The manifest the seed reads (database/seeds/canonical-activities/README.md):
+ * version 2, whose designs are ethicapp-design/v2 documents (epic #1321).
+ * @param {Array<object>} activities from buildActivityEntry
+ * @param {Date} [now]
+ */
+export function buildManifest(activities, now = new Date()) {
+    return {
+        version:    SEED_MANIFEST_VERSION,
+        exportedAt: now.toISOString(),
+        activities,
+    };
+}
+
 async function main() {
     const args = parseArgs(process.argv.slice(2));
     const designIds = parseIdList(args["design-ids"] || args.designIds);
@@ -161,6 +202,11 @@ async function main() {
             throw new Error(`Design id(s) not found: ${missingDesignIds.join(", ")}`);
         }
 
+        // Every design is checked before any file is written.
+        for (const row of rows) {
+            checkExportedDesign(row);
+        }
+
         const usedKeys = new Set();
         const activities = [];
 
@@ -171,11 +217,7 @@ async function main() {
             activities.push(await buildActivityEntry(row, usedKeys, assetsDir));
         }
 
-        const manifest = {
-            version: 1,
-            exportedAt: new Date().toISOString(),
-            activities,
-        };
+        const manifest = buildManifest(activities);
 
         await fs.writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
         console.info(`Exported ${activities.length} canonical activity seed(s) to ${manifestPath}.`);
@@ -184,7 +226,9 @@ async function main() {
     }
 }
 
-main().catch(error => {
-    console.error(error);
-    process.exit(1);
-});
+if (import.meta.main) {
+    main().catch(error => {
+        console.error(error);
+        process.exit(1);
+    });
+}

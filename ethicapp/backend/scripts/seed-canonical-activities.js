@@ -5,14 +5,13 @@ import {
     copyFileIfExists,
     createPool,
     defaultManifestPath,
-    getDesignTitle,
     parseArgs,
     uploadsRoot,
 } from "./canonical-activity-seed-utils.js";
+import { checkSeedManifest, upsertSeedDesign } from "./canonical-design-seed.js";
 import {
     CASE_DEFAULT_LICENSE,
     DEFAULT_LANGUAGE_CODE,
-    DESIGN_DEFAULT_LICENSE,
     OPEN_LICENSE_RIGHTS_STATUS,
     OWN_WORK_RIGHTS_STATUS,
     PRIVATE_VISIBILITY,
@@ -53,27 +52,6 @@ function getCaseVisibility(activity) {
 function getCaseLanguageCode(activity) {
     return normalizeLanguageCode(
         activity.case?.languageCode || activity.case?.language_code || activity.languageCode || activity.language_code,
-        DEFAULT_LANGUAGE_CODE
-    );
-}
-
-function getDesignVisibility(activity) {
-    return normalizeVisibility(
-        activity.visibility,
-        activity.public === true ? PUBLIC_VISIBILITY : PRIVATE_VISIBILITY
-    );
-}
-
-function getDesignLicenseCode(activity) {
-    return normalizeLicenseCode(
-        activity.licenseCode || activity.license_code,
-        DESIGN_DEFAULT_LICENSE
-    );
-}
-
-function getDesignLanguageCode(activity) {
-    return normalizeLanguageCode(
-        activity.languageCode || activity.language_code || activity.design?.languageCode || activity.design?.language_code || getCaseLanguageCode(activity),
         DEFAULT_LANGUAGE_CODE
     );
 }
@@ -161,10 +139,9 @@ async function readManifest(manifestPath) {
     const raw = await fs.readFile(manifestPath, "utf8");
     const manifest = JSON.parse(raw);
 
-    if (!Array.isArray(manifest.activities)) {
-        throw new Error("Canonical activity manifest must contain an activities array.");
-    }
-
+    // Refuses a manifest that is not version 2 or holds a malformed design,
+    // before anything is written.
+    checkSeedManifest(manifest);
     return manifest;
 }
 
@@ -572,88 +549,6 @@ async function upsertRenderedRepresentation(pool, activity, manifestDir, caseObj
     );
 }
 
-async function upsertDesign(pool, activity, ownerId, caseId) {
-    const title = getDesignTitle(activity.design, activity.title || activity.key);
-    const visibility = getDesignVisibility(activity);
-    const seedDesign = {
-        ...activity.design,
-        public: visibility === PUBLIC_VISIBILITY,
-        visibility,
-        locked: activity.locked === true,
-        caseId,
-    };
-    const licenseCode = getDesignLicenseCode(activity);
-    const languageCode = getDesignLanguageCode(activity);
-    const attributionText = activity.attributionText || activity.attribution_text || null;
-    const existing = await pool.query(
-        `
-            SELECT id
-            FROM designs
-            WHERE creator = $1
-              AND COALESCE(design ->> 'title', '') = $2
-            LIMIT 1
-        `,
-        [ownerId, title]
-    );
-
-    if (existing.rowCount > 0) {
-        const designId = existing.rows[0].id;
-        await pool.query(
-            `
-                UPDATE designs
-                SET design = $2,
-                    public = $3,
-                    visibility = $6,
-                    locked = $4,
-                    case_id = $5,
-                    license_code = $7,
-                    attribution_text = $8,
-                    language_code = $9,
-                    archived = false
-                WHERE id = $1
-            `,
-            [
-                designId,
-                seedDesign,
-                visibility === PUBLIC_VISIBILITY,
-                activity.locked === true,
-                caseId,
-                visibility,
-                licenseCode,
-                attributionText,
-                languageCode,
-            ]
-        );
-
-        return designId;
-    }
-
-    const inserted = await pool.query(
-        `
-            INSERT INTO designs
-                (creator, design, public, visibility, locked, case_id,
-                 license_code, attribution_text, language_code, archived)
-            VALUES
-                ($1, $2, $3, $4, $5, $6,
-                 $7, $8, $9, false)
-            RETURNING id
-        `,
-        [
-            ownerId,
-            seedDesign,
-            visibility === PUBLIC_VISIBILITY,
-            visibility,
-            activity.locked === true,
-            caseId,
-            licenseCode,
-            attributionText,
-            languageCode,
-        ]
-    );
-
-    return inserted.rows[0].id;
-}
-
 async function main() {
     const args = parseArgs(process.argv.slice(2));
     const manifestPath = args.manifest ? path.resolve(String(args.manifest)) : defaultManifestPath;
@@ -666,16 +561,18 @@ async function main() {
             const ownerId = await resolveOwnerId(pool, activity);
             const caseObj = await upsertCase(pool, activity, ownerId, manifestDir);
             await upsertRenderedRepresentation(pool, activity, manifestDir, caseObj);
-            const designId = await upsertDesign(pool, activity, ownerId, caseObj?.id || null);
+            const design = await upsertSeedDesign(pool, activity, ownerId, caseObj?.id || null);
 
-            console.info(`Seeded canonical activity "${activity.key}" as design ${designId}.`);
+            console.info(`Seeded canonical activity "${activity.key}" as design ${design.id} (${design.action}).`);
         }
     } finally {
         await pool.end();
     }
 }
 
-main().catch(error => {
-    console.error(error);
-    process.exit(1);
-});
+if (import.meta.main) {
+    main().catch(error => {
+        console.error(error);
+        process.exit(1);
+    });
+}
