@@ -71,7 +71,7 @@ An optional prompt and the elements participants put in order. Converted v1 rank
 | `elements[].justify_order` | boolean | `type` is `"order"` |
 | `elements[].min_just_length` | integer >= 0 | `wc` |
 
-Every element field is required. The v1 mapping follows what the runtime reads today (`rankingItems` in `ethicapp/backend/helpers/phase-items-helper.js`); v1's `justification_required` and `justification_minimum_length_required` are ignored there, so they have no v2 field.
+Every element field is required. The v1 mapping follows what the v1 runtime read (`rankingItems` in `ethicapp/backend/helpers/phase-items-helper.js`, removed by #1371); v1's `justification_required` and `justification_minimum_length_required` are ignored there, so they have no v2 field.
 
 Rules for the registry: element keys are unique within the item, and completeness asks for at least two elements, non-empty names, and `justify_order` only where `just_required` is true.
 
