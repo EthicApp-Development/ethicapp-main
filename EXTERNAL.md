@@ -1078,7 +1078,7 @@ never has a `null` source.
   "itemType": "semantic-differential",
   "responseSchema": "semantic-differential-response/v1",
   "body": { "value": 4, "justification": "Because it is fair." },
-  "iteration": 0,
+  "iteration": 1,
   "source": { "kind": "response", "id": 9001 }
 }
 ```
