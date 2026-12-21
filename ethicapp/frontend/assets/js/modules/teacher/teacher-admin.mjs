@@ -253,8 +253,6 @@ import { groupPhaseTableDirective } from "../../directives/group-phase-table.dir
 import { individualPhaseTableDirective } from "../../directives/individual-phase-table.directive.js";
 import phaseModeValueAdapter from "../../directives/phase-mode-value-adapter.directive.js";
 import phaseDeleterDirective from "../../directives/phase-deleter.directive.js";
-import validateDesignDirective from '../../directives/validate-design.directive.js';
-import validatePhaseDirective from '../../directives/validate-phase.directive.js';
 import { designViewerDirective } from '../../directives/design-viewer.directive.js';
 import copyToClipboardDirective from '../../directives/copy-to-clipboard.directive.js';
 import tooltipDirective from   '../../directives/tooltip.directive.js';
@@ -273,8 +271,6 @@ app.directive("phaseState", phaseStateDirective);
 app.directive("groupPhaseTable", groupPhaseTableDirective);
 app.directive("individualPhaseTable", individualPhaseTableDirective);
 app.directive("phaseModeValueAdapter", phaseModeValueAdapter);
-app.directive("validateDesign", validateDesignDirective);
-app.directive("validatePhase", validatePhaseDirective);
 app.directive("designViewer", designViewerDirective);
 app.directive("tooltip", ["$translate", "$timeout", tooltipDirective]);
 app.directive("copyToClipboard", copyToClipboardDirective);

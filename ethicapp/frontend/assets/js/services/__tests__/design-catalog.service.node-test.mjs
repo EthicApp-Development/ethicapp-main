@@ -61,6 +61,43 @@ describe("DesignCatalogService.updateDesign", () => {
     });
 });
 
+describe("DesignCatalogService.getDesignDetail (#1329)", () => {
+    function serviceAnswering(answer) {
+        const urls = [];
+        const $http = async () => ({ data: { status: "ok" } });
+        $http.get = async (url) => {
+            urls.push(url);
+            return answer();
+        };
+        const $rootScope = { $broadcast() {}, $emit() {}, $applyAsync(fn) { fn?.(); } };
+        return { service: DesignCatalogService($rootScope, $http), urls };
+    }
+
+    it("resolves the design with its stored completeness errors", async () => {
+        const result = {
+            design:             { schemaVersion: "ethicapp-design/v2", title: "D", phases: [] },
+            id:                 5,
+            complete:           false,
+            completenessErrors: [{ code: "no-phases", path: "/phases" }],
+        };
+        const { service, urls } = serviceAnswering(async () => ({ data: { status: "ok", result } }));
+
+        assert.equal(await service.getDesignDetail(5), result);
+        assert.deepEqual(urls, ["/designs/5"]);
+    });
+
+    it("rejects with the HTTP error, or when the answer has no design", async () => {
+        const rejection = { status: 404, data: { status: "err" } };
+        const refused = serviceAnswering(async () => {
+            throw rejection;
+        });
+        await assert.rejects(refused.service.getDesignDetail(5), error => error === rejection);
+
+        const malformed = serviceAnswering(async () => ({ data: { status: "ok" } }));
+        await assert.rejects(malformed.service.getDesignDetail(5), /Unexpected design response/u);
+    });
+});
+
 describe("DesignCatalogService.createDesign", () => {
     function createPostService(postOutcome) {
         const posts = [];

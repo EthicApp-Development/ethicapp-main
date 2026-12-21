@@ -1,101 +1,87 @@
+// The design editor's summary of what the server said about the design
+// (#1329): the completeness errors it stored with the last save (#1325),
+// grouped by phase and question in the design's current order, and the
+// reasons it refused the last save, if it did (INVALID_DESIGN_DOCUMENT).
+// Both come from helpers/design-error-view.js. Embedded videos the case does
+// not hold (#787) are warnings that do not make the design incomplete.
 const designErrorSummaryComponent = {
     bindings: {
-        validationErrors: "<",
-        // Embedded videos the design's case does not hold (#787): warnings
-        // that do not make the design invalid.
-        videoWarnings:    "<?",
-        scrollTo:         "&",
+        errorView:         "<",
+        refusalView:       "<?",
+        // Whether the server has said whether the design is complete.
+        completenessKnown: "<",
+        videoWarnings:     "<?",
+        scrollTo:          "&",
     },
     template: `
-<div class="panel panel-default">
+<div class="panel panel-default design-error-summary">
     <div class="panel-heading">
         {{ 'validation_summary_title_text' | translate }}
     </div>
     <div class="panel-body">
-        <div class="validation-errors" ng-if="!$ctrl.hasErrors()">
+        <div class="alert alert-danger design-save-refused" role="alert"
+            ng-if="$ctrl.refusalView.count > 0" data-testid="design-save-refused">
+            <p><strong>{{ 'design_save_refused_title' | translate }}</strong></p>
+            <ul class="list-unstyled">
+                <li ng-repeat="error in $ctrl.refusalView.list track by $index">
+                    <span ng-if="error.itemNumber">{{ 'design_error_location_question' | translate:{
+                        phase: error.phaseNumber, question: error.itemNumber } }}:</span>
+                    <span ng-if="error.phaseNumber && !error.itemNumber">
+                        {{ 'phase_title_prefix' | translate }} {{ error.phaseNumber }}:
+                    </span>
+                    {{ error.key | translate:error.params }}
+                </li>
+            </ul>
+        </div>
+
+        <div class="validation-errors" ng-if="!$ctrl.completenessKnown">
+            <p>{{ 'design_completeness_unknown' | translate }}</p>
+        </div>
+        <div class="validation-errors"
+            ng-if="$ctrl.completenessKnown && $ctrl.errorView.count === 0">
             <p>{{ 'valid_design_message' | translate }}</p>
         </div>
-        <div class="validation-errors" ng-if="$ctrl.hasErrors()">
+        <div class="validation-errors"
+            ng-if="$ctrl.completenessKnown && $ctrl.errorView.count > 0"
+            data-testid="design-completeness-errors">
             <p>{{ 'design_error_message' | translate }}</p>
-            
-            <hr style="margin-bottom:1em">                     
-            
-            <!-- Global Errors -->
-            <div ng-if="$ctrl.validationErrors.global.length > 0" class="error-section">
+            <p class="help-block">{{ 'design_errors_checked_on_save' | translate }}</p>
+
+            <hr style="margin-bottom:1em">
+
+            <div ng-if="$ctrl.errorView.design.length > 0" class="error-section">
                 <h4>{{ 'global_errors_title' | translate }}</h4>
                 <ul class="list-group">
-                    <li class="list-group-item" 
-                        ng-repeat="error in $ctrl.validationErrors.global">
-                        <span class="text-danger">{{ error | translate }}</span>
+                    <li class="list-group-item"
+                        ng-repeat="error in $ctrl.errorView.design track by $index">
+                        <span class="text-danger">{{ error.key | translate:error.params }}</span>
                     </li>
                 </ul>
             </div>
-            
-            <!-- Phase Errors -->
-            <div ng-repeat="phaseKey in $ctrl.getSortedPhaseErrorKeys()" class="error-section">
+
+            <div class="error-section"
+                ng-repeat="phase in $ctrl.errorView.phases track by phase.key">
                 <label>
-                    {{ 'phase_title_prefix' | translate }} {{ phaseKey.split('_')[1] }}
+                    {{ 'phase_title_prefix' | translate }} {{ phase.number }}
                 </label>
-            
-                <!-- Grouping Config Errors -->
-                <div ng-if="$ctrl.validationErrors.phases[phaseKey].groupingConfig.length > 0">
-                    <h5>{{ 'grouping_config_errors_title' | translate }}</h5>
-                    <ul class="list-group">
-                        <li class="list-group-item" 
-                            ng-repeat="error in $ctrl.validationErrors.phases[phaseKey].groupingConfig" 
-                            ng-click="$ctrl.scrollTo({ phaseKey: phaseKey })">
-                            <span class="text-danger">{{ error | translate }}</span>
-                        </li>
-                    </ul>
-                </div>
-            
-                <!-- Items/Questions Errors -->
-                <div ng-if="$ctrl.hasItemErrors(phaseKey)">
-                    <h5>{{ 'item_errors_title' | translate }}</h5>
-                    <div ng-repeat="(itemKey, itemErrors) in $ctrl.validationErrors.phases[phaseKey].items track by itemKey">
-                        <h6>
-                            {{ 'item_title_prefix' | translate }} {{ itemKey.split('_')[1] }}
-                        </h6>
-                        <ul class="list-group">
-                            <li class="list-group-item" 
-                                ng-repeat="error in itemErrors track by $index" 
-                                ng-click="$ctrl.scrollTo({ phaseKey: phaseKey })">
-                                <span class="text-danger">{{ error | translate }}</span>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
 
-                <div ng-if="$ctrl.validationErrors.phases[phaseKey].phaseInstructions.length > 0">
-                    <h5>{{ 'phase_instructions_title' | translate }}</h5>
-                    <ul class="list-group">
-                        <li class="list-group-item" 
-                            ng-repeat="error in $ctrl.validationErrors.phases[phaseKey].phaseInstructions"
-                            ng-click="$ctrl.scrollTo({ phaseKey: phaseKey })">
-                            <span class="text-danger">{{ error | translate }}</span>
-                        </li>
-                    </ul>
-                </div>
+                <ul class="list-group" ng-if="phase.errors.length > 0">
+                    <li class="list-group-item"
+                        ng-repeat="error in phase.errors track by $index"
+                        ng-click="$ctrl.scrollTo({ phaseKey: phase.key })">
+                        <span class="text-danger">{{ error.key | translate:error.params }}</span>
+                    </li>
+                </ul>
 
-                <div ng-if="$ctrl.validationErrors.phases[phaseKey].duration.length > 0">
-                    <h5>{{ 'phase_duration_label' | translate }}</h5>
+                <div ng-repeat="item in phase.items track by item.key">
+                    <h6>{{ 'design_error_question' | translate:{ number: item.number } }}</h6>
                     <ul class="list-group">
                         <li class="list-group-item"
-                            ng-repeat="error in $ctrl.validationErrors.phases[phaseKey].duration"
-                            ng-click="$ctrl.scrollTo({ phaseKey: phaseKey })">
-                            <span class="text-danger">{{ error | translate }}</span>
-                        </li>
-                    </ul>
-                </div>
-
-                <!-- Other Errors -->
-                <div ng-if="$ctrl.validationErrors.phases[phaseKey].other.length > 0">
-                    <h5>{{ 'other_phase_errors_title' | translate }}</h5>
-                    <ul class="list-group">
-                        <li class="list-group-item" 
-                            ng-repeat="error in $ctrl.validationErrors.phases[phaseKey].other" 
-                            ng-click="$ctrl.scrollTo({ phaseKey: phaseKey })">
-                            <span class="text-danger">{{ error | translate }}</span>
+                            ng-repeat="error in item.errors track by $index"
+                            ng-click="$ctrl.scrollTo({ phaseKey: phase.key })">
+                            <span class="text-danger">
+                                {{ error.key | translate:error.params }}
+                            </span>
                         </li>
                     </ul>
                 </div>
@@ -109,7 +95,7 @@ const designErrorSummaryComponent = {
                 <li class="list-group-item design-video-warning"
                     ng-repeat="warning in $ctrl.videoWarnings track by $index"
                     data-video-id="{{ warning.videoId }}"
-                    ng-click="$ctrl.scrollTo({ phaseKey: 'phase_' + warning.phaseNumber })">
+                    ng-click="$ctrl.scrollTo({ phaseKey: warning.phaseKey })">
                     <span class="text-warning">
                         <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
                         {{ 'design_video_not_in_case' | translate:{
@@ -122,29 +108,6 @@ const designErrorSummaryComponent = {
     </div>
 </div>
     `,
-    controller: function () {
-        const ctrl = this;
-
-        ctrl.hasErrors = function () {
-            return (
-                (ctrl.validationErrors.global && ctrl.validationErrors.global.length > 0) ||
-                Object.keys(ctrl.validationErrors.phases || {}).length > 0
-            );
-        };
-
-        ctrl.getSortedPhaseErrorKeys = function () {
-            return Object.keys(ctrl.validationErrors.phases || {}).sort((a, b) => {
-                const aIndex = parseInt(a.split('_')[1], 10);
-                const bIndex = parseInt(b.split('_')[1], 10);
-                return aIndex - bIndex;
-            });
-        };
-
-        ctrl.hasItemErrors = function (phaseKey) {
-            const phase = ctrl.validationErrors.phases[phaseKey];
-            return phase && Object.keys(phase.items || {}).length > 0;
-        };        
-    }
 };
 
 export default designErrorSummaryComponent;

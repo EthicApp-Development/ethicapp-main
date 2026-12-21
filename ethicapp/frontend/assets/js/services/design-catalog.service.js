@@ -66,6 +66,21 @@ let DesignCatalogService = ($rootScope, $http) => {
             return service.designs.find(design => design.id === id) || null;
         },
 
+        // One of the teacher's designs as GET /designs/:id returns it: the
+        // document under `design` and the row's fields beside it, among them
+        // the stored completeness and its errors (`complete`,
+        // `completenessErrors`, #1325), which the list does not carry. The
+        // answer has no tags. Rejects with the HTTP error (404 for a design
+        // the teacher may not read).
+        async getDesignDetail(id) {
+            const response = await $http.get(`/designs/${id}`);
+            if (response.data?.status === "ok" && response.data.result
+                && typeof response.data.result === "object") {
+                return response.data.result;
+            }
+            throw new Error("Unexpected design response format.");
+        },
+
         // Creates a design from its document and its column fields
         // (`caseId`, `languageCode`, `tags` as tag objects), and resolves the
         // new id. The new design joins the local list as GET /designs would

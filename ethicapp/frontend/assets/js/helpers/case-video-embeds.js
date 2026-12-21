@@ -108,21 +108,31 @@ export function videosMissingFromCase(text, contentType, caseVideos) {
 /**
  * The design's warnings about embedded videos: one per video in a semantic
  * differential question that the case does not hold, as
- * `{ phaseNumber, questionNumber, videoId, title }`.
+ * `{ phaseKey, phaseNumber, itemKey, questionNumber, videoId, title }`.
+ * The phases are those of an ethicapp-design/v2 document (#1329): their
+ * semantic differential items hold the questions.
  */
 export function designVideoWarnings(phases, caseVideos) {
     if (!Array.isArray(phases) || !Array.isArray(caseVideos)) {
         return [];
     }
     return phases.flatMap((phase, phaseIndex) => {
-        const questions = Array.isArray(phase?.questions) ? phase.questions : [];
-        return questions.flatMap((question, questionIndex) =>
-            videosMissingFromCase(question?.q_text, question?.q_text_content_type, caseVideos)
+        const items = Array.isArray(phase?.items) ? phase.items : [];
+        return items.flatMap((item, itemIndex) => {
+            if (item?.type !== "semantic-differential") {
+                return [];
+            }
+            const definition = item.definition ?? {};
+            const { q_text: text, q_text_content_type: contentType } = definition;
+            return videosMissingFromCase(text, contentType, caseVideos)
                 .map(video => ({
+                    phaseKey:       phase.key,
                     phaseNumber:    phaseIndex + 1,
-                    questionNumber: questionIndex + 1,
+                    itemKey:        item.key,
+                    questionNumber: itemIndex + 1,
                     videoId:        video.videoId,
                     title:          video.title,
-                })));
+                }));
+        });
     });
 }

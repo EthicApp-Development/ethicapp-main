@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 
 import {
     designSaveErrorMessageKey,
+    invalidDesignDocumentErrors,
     isCaseNotAvailableError,
+    isInvalidDesignDocumentError,
     isMissingCaseInputsSaveError,
 } from "../design-save-errors.js";
 
@@ -87,5 +89,28 @@ describe("isCaseNotAvailableError (#924)", () => {
         for (const error of others) {
             assert.equal(isCaseNotAvailableError(error), false, String(error?.status));
         }
+    });
+});
+
+describe("invalidDesignDocumentErrors (#1329)", () => {
+    it("returns the shape errors of a refused save", () => {
+        const errors = [{ code: "unique-key", path: "/phases/1/key", phaseKey: null }];
+        const rejection = { status: 400, data: { code: "INVALID_DESIGN_DOCUMENT", errors } };
+
+        assert.equal(isInvalidDesignDocumentError(rejection), true);
+        assert.equal(invalidDesignDocumentErrors(rejection), errors);
+    });
+
+    it("returns no errors for any other failure", () => {
+        const others = [
+            { status: 400, data: { code: "INVALID_DESIGN_DOCUMENT" } },
+            { status: 400, data: { code: "INVALID_SERVICE_CONFIGURATION", errors: [{}] } },
+            { status: 409, data: { code: "INVALID_DESIGN_DOCUMENT", errors: [{}] } },
+            undefined,
+        ];
+        for (const error of others) {
+            assert.deepEqual(invalidDesignDocumentErrors(error), []);
+        }
+        assert.equal(isInvalidDesignDocumentError(others[2]), false);
     });
 });

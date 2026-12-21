@@ -18,7 +18,7 @@ export function designSaveErrorMessageKey(error) {
     if (error?.status === 400 && code === "INVALID_SERVICE_CONFIGURATION") {
         return "save_design_invalid_service_settings";
     }
-    if (error?.status === 400 && code === "INVALID_DESIGN_DOCUMENT") {
+    if (isInvalidDesignDocumentError(error)) {
         return "save_design_invalid_document";
     }
     if (isMissingCaseInputsSaveError(error)) {
@@ -43,4 +43,18 @@ export function isCaseNotAvailableError(error) {
 // to each service's configuration.
 export function isMissingCaseInputsSaveError(error) {
     return error?.status === 400 && error?.data?.code === "MISSING_CASE_INPUTS";
+}
+
+// Whether the save was refused because the document is not a well-formed
+// ethicapp-design/v2 document (#1325). The editor then lists the errors the
+// server sent (`errors`, each `{ code, path, phaseKey?, itemKey? }`) as the
+// reasons the save failed (#1329).
+export function isInvalidDesignDocumentError(error) {
+    return error?.status === 400 && error?.data?.code === "INVALID_DESIGN_DOCUMENT";
+}
+
+// The shape errors of a refused save, or an empty list.
+export function invalidDesignDocumentErrors(error) {
+    const errors = isInvalidDesignDocumentError(error) ? error.data.errors : null;
+    return Array.isArray(errors) ? errors : [];
 }
