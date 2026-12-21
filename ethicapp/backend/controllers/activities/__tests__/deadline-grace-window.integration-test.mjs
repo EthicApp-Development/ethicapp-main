@@ -1,5 +1,5 @@
 // Integration tests for the grace window after an automatic advance (#1114,
-// epic #1105), against a real PostgreSQL database with migrations V1-V45
+// epic #1105), against a real PostgreSQL database with migrations V1-V56
 // applied. POST /activities/:id/response runs with its real policy SQL and
 // response writes, on hard-mode activities whose phases the real phase
 // starter starts, by the teacher or by the deadline (an `ends_at` moved into
@@ -24,6 +24,12 @@ import { after, afterEach, before, beforeEach, describe, it, mock } from "node:t
 import pg from "pg";
 
 import { requestRouter } from "../../__tests__/fake-pg-pool.mjs";
+import {
+    designKey,
+    designPhase,
+    designV2,
+    semanticDifferentialItem,
+} from "../../../helpers/__tests__/phase-start-design-fixtures.mjs";
 
 const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
 const SKIP_REASON = DATABASE_URL
@@ -87,57 +93,38 @@ async function loadApplication() {
     };
 }
 
-function question(text) {
-    return {
-        q_text:     text,
-        ans_format: {
-            l_pole:          "Left",
-            r_pole:          "Right",
-            values:          7,
-            just_required:   false,
-            min_just_length: 0,
-        },
-    };
-}
+// The designs are ethicapp-design/v2 documents, which the phase starter
+// materializes into item instances (#1371). Until #1372 moves responses to
+// item instances, the response route still reads the v1 `type` of the
+// activity's design and the legacy `differential` and `actors` rows, so each
+// design also carries its v1 type and `advance` inserts the legacy rows of
+// every phase it starts (legacyItems). #1372 removes both.
 
 // Three five-minute phases; the second is a team phase of two that shows the
 // group's answers to the first.
-const DESIGN = {
-    type:   "semantic_differential",
-    phases: [
-        {
-            mode:               "individual",
-            durationMinutes:    5,
-            prevPhasesResponse: [],
-            questions:          [question("One")],
-        },
-        {
-            mode:               "team",
-            durationMinutes:    5,
-            grouping_algorithm: "random",
-            stdntAmount:        2,
-            prevPhasesResponse: [1],
-            questions:          [question("Two")],
-        },
-        {
-            mode:               "individual",
-            durationMinutes:    5,
-            prevPhasesResponse: [],
-            questions:          [question("Three")],
-        },
-    ],
-};
+function timedPhase(number, fields = {}) {
+    return designPhase(designKey(number), {
+        durationMinutes: 5,
+        items:           [semanticDifferentialItem(designKey(100 + number), `Question ${number}`)],
+        ...fields,
+    });
+}
 
-const RANKING_DESIGN = {
-    type:   "ranking",
-    phases: [1, 2].map(number => ({
-        mode:               "individual",
-        durationMinutes:    5,
-        q_text:             `Rank them ${number}`,
-        prevPhasesResponse: [],
-        roles:              [{ name: "First", type: null, wc: 0 }],
-    })),
-};
+const DESIGN = designV2([
+    timedPhase(1),
+    timedPhase(2, {
+        mode:               "team",
+        grouping_algorithm: "random",
+        stdntAmount:        2,
+        prevPhasesResponse: [designKey(1)],
+    }),
+    timedPhase(3),
+], { type: "semantic_differential" });
+
+// Two phases of a ranking activity. Their items are semantic differentials,
+// since rankable lists cannot start yet (#1331); the legacy ranking route
+// reads the `actors` row legacyItems inserts.
+const RANKING_DESIGN = designV2([timedPhase(1), timedPhase(2)], { type: "ranking" });
 
 async function createUser(role) {
     const [user] = await query(`
@@ -163,7 +150,37 @@ async function createActivity(teacher, students, design = DESIGN) {
     for (const student of students) {
         await query("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2);", [sessionId, student.uid]);
     }
-    return { sessionId: Number(sessionId), teacherId: teacher.uid, phases: [] };
+    return { sessionId: Number(sessionId), teacherId: teacher.uid, design, phases: [] };
+}
+
+// The legacy items of a phase the starter started, from its item instances:
+// one `differential` row per instance for a semantic differential activity,
+// one `actors` row for a ranking one. Removed by #1372.
+async function legacyItems(design, phaseId) {
+    if (design.type === "ranking") {
+        await query(`
+            INSERT INTO actors (name, jorder, justified, word_count, stageid)
+            VALUES ('First', false, false, 0, $1);
+        `, [phaseId]);
+        return;
+    }
+    await query(`
+        INSERT INTO differential (
+            title, tleft, tright, orden, num, justify, word_count, stageid, sesid
+        )
+        SELECT definition->>'q_text',
+               definition->>'l_pole',
+               definition->>'r_pole',
+               position + 1,
+               (definition->>'points')::integer,
+               (definition->>'just_required')::boolean,
+               (definition->>'min_just_length')::integer,
+               phase_id,
+               session_id
+        FROM item_instances
+        WHERE phase_id = $1
+        ORDER BY position;
+    `, [phaseId]);
 }
 
 async function phaseItems(phaseId) {
@@ -188,6 +205,7 @@ async function advance(activity, trigger) {
         trigger,
     });
     assert.equal(result.status, "started");
+    await legacyItems(activity.design, result.phase.id);
     const phase = { id: result.phase.id, ...await phaseItems(result.phase.id) };
     activity.phases.push(phase);
     return phase;
