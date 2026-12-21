@@ -1,6 +1,8 @@
-// The cutover script's command line (#1327): options, the refusal of --apply
-// without --cutover before any connection, the read-only dry run, and where
-// the report goes.
+// The cutover script's command line (#1327, #1350): options, the refusal of
+// --apply without --cutover before any connection, the read-only dry run,
+// where the report goes, and the external services registry, loaded only for
+// a claim typology to rewrite, whose console output stays off the report.
+/* global console */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -9,7 +11,18 @@ import {
     APPLY_WITHOUT_CUTOVER_MESSAGE,
     parseCliOptions,
 } from "../cli-options.js";
-import { READ_DESIGNS_SQL, WRITE_DESIGN_SQL } from "../pg-design-store.js";
+import {
+    READ_CLAIM_TYPOLOGIES_SQL,
+    READ_DESIGNS_SQL,
+    WRITE_CLAIM_TYPOLOGY_SQL,
+    WRITE_DESIGN_SQL,
+} from "../pg-design-store.js";
+import {
+    fakeRegistry,
+    legacyTypologyDocument,
+    tutorDesignV1,
+    v1InputHash,
+} from "./claim-typology-fixtures.mjs";
 
 const V1_DESIGN = {
     type:   "semantic_differential",
@@ -30,9 +43,22 @@ function output() {
     return { write: chunk => { text += chunk; }, text: () => text };
 }
 
-// A pg Pool over one stored v1 design.
-function fakePools() {
+const CASE_ROW = { id: 5, title: "A case", language_code: "es", pdf_path: null, source_sha256: "pdf" };
+
+// A pg Pool over one stored v1 design and, optionally, its claim typology.
+function fakePools({ design = V1_DESIGN, typology = null } = {}) {
     const created = [];
+    const readRows = (sql, params) => {
+        if (sql === READ_DESIGNS_SQL) {
+            return params[0] < 7
+                ? [{ id: 7, uuid: "u-7", creator: 3, design_text: JSON.stringify(design), case_id: 5 }]
+                : [];
+        }
+        if (sql === READ_CLAIM_TYPOLOGIES_SQL) {
+            return typology === null ? [] : [{ design_id: 7, ...typology }];
+        }
+        return sql.includes("FROM ethical_cases") ? [CASE_ROW] : [];
+    };
     const createPool = options => {
         const pool = {
             options,
@@ -40,16 +66,13 @@ function fakePools() {
             ended:      false,
             async query(sql, params) {
                 pool.statements.push(sql);
-                const rows = sql === READ_DESIGNS_SQL && params[0] < 7
-                    ? [{ id: 7, uuid: "u-7", creator: 3, design_text: JSON.stringify(V1_DESIGN) }]
-                    : [];
-                return { rows };
+                return { rows: readRows(sql, params) };
             },
             async connect() {
                 return {
                     query: async sql => {
                         pool.statements.push(sql);
-                        return { rowCount: sql === WRITE_DESIGN_SQL ? 1 : 0 };
+                        return { rowCount: [WRITE_DESIGN_SQL, WRITE_CLAIM_TYPOLOGY_SQL].includes(sql) ? 1 : 0 };
                     },
                     release: () => {},
                 };
@@ -127,7 +150,18 @@ describe("main", () => {
         const stdout = output();
         const stderr = output();
 
-        const code = await main([], { createPool, stdout, stderr, connectionString: "postgres://x" });
+        let registryLoads = 0;
+
+        const code = await main([], {
+            createPool,
+            stdout,
+            stderr,
+            connectionString: "postgres://x",
+            loadRegistry:     async () => {
+                registryLoads += 1;
+                return fakeRegistry;
+            },
+        });
 
         assert.equal(code, 0);
         assert.equal(created.length, 1);
@@ -144,6 +178,7 @@ describe("main", () => {
         assert.doesNotMatch(stdout.text(), /Private title|A teacher/u);
         assert.match(stderr.text(), /nothing is written/u);
         assert.match(stderr.text(), /Summary: \{"total":1,"v1":1,/u);
+        assert.equal(registryLoads, 0, "no claim typology, no registry");
     });
 
     it("writes with --apply --cutover and sends the report to --report", async () => {
@@ -161,13 +196,52 @@ describe("main", () => {
         assert.equal(code, 0);
         assert.equal(created[0].options.options, undefined);
         assert.deepEqual(
-            created[0].statements.filter(sql => !sql.includes("SELECT")),
+            created[0].statements.filter(sql => !sql.trim().startsWith("SELECT")),
             ["BEGIN", WRITE_DESIGN_SQL, "COMMIT"],
         );
         assert.equal(stdout.text(), "");
         assert.equal(files.length, 1);
         assert.equal(files[0].path, "/tmp/report.json");
         assert.equal(files[0].report.counts.converted, 1);
+    });
+
+    it("loads the registry for a claim typology to rewrite, keeping its logs off standard output", async () => {
+        const design = tutorDesignV1();
+        const document = legacyTypologyDocument(design);
+        const { created, createPool } = fakePools({
+            design,
+            typology: {
+                status:        "ready",
+                error_code:    null,
+                document_text: JSON.stringify(document),
+                input_hash:    v1InputHash(design),
+            },
+        });
+        const stdout = output();
+        const stderr = output();
+        let registryLoads = 0;
+
+        const code = await main(["--apply", "--cutover"], {
+            createPool,
+            stdout,
+            stderr,
+            loadRegistry: async () => {
+                registryLoads += 1;
+                console.info("[external-services] Registered 1 service adapter(s).");
+                return fakeRegistry;
+            },
+        });
+
+        assert.equal(code, 0);
+        assert.equal(registryLoads, 1);
+        const report = JSON.parse(stdout.text());
+        assert.equal(report.designs[0].claimTypology.outcome, "rewritten");
+        assert.equal(report.designs[0].claimTypology.inputHash, "rewritten");
+        assert.equal(report.counts.claimTypologiesRewritten, 1);
+        assert.match(stderr.text(), /Registered 1 service adapter/u);
+        assert.ok(created[0].statements.includes(WRITE_CLAIM_TYPOLOGY_SQL));
+        assert.equal(typeof console.info, "function");
+        assert.notEqual(console.info.toString().includes("stderr.write"), true, "console restored");
     });
 
     it("exits with 1 and ends the pool when the run fails", async () => {
