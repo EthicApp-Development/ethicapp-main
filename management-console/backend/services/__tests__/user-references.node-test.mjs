@@ -50,6 +50,7 @@ describe('user references', () => {
         'actor_selection.uid',
         'ai_service_policy_versions.created_by',
         'chat.uid',
+        'chat_messages.user_id',
         'designs.creator',
         'differential.creator',
         'differential_chat.uid',
@@ -59,6 +60,7 @@ describe('user references', () => {
         'external_service_results.user_id',
         'institution_text_versions.published_by',
         'jigsaw_users.userid',
+        'responses.user_id',
         'sessions.creator',
         'sesusers.uid',
         'student_anonymization_events.user_id',
@@ -89,8 +91,10 @@ describe('user references', () => {
     assert.deepEqual(byTreatment(FORGETTING_TREATMENTS.textReplaced), [
       'actor_selection.uid',
       'chat.uid',
+      'chat_messages.user_id',
       'differential_chat.uid',
-      'differential_selection.uid'
+      'differential_selection.uid',
+      'responses.user_id'
     ]);
     assert.deepEqual(byTreatment(FORGETTING_TREATMENTS.payloadRedacted), [
       'external_service_jobs.user_id',
