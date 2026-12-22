@@ -1,12 +1,20 @@
 import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
 import * as Yup from "yup";
-import { getDesignTypeByPhaseId } from "./designs-helper.js";
 import { externalAgentAuthorNameSql } from "./external-agent-author.js";
+
+// Chat messages of the rooms (`chat_messages`, V56; epic #1364, #1373). A
+// message belongs to one room (helpers/chat-rooms.js), and may name the item
+// instance it is about. A participant's or the teacher's message has a user;
+// an external agent's has the agent and, when it was published while a
+// callback was handled, the callback result (#947).
 
 // Any uuid Postgres accepts, whatever its version: external_service_results
 // ids come from gen_random_uuid() (v4), but the format check stays loose.
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The content types a chat message may have (#762, V56). */
+export const CHAT_CONTENT_TYPES = Object.freeze(["text/plain", "text/markdown"]);
 
 // The external_service_results id an agent chat message links to (#947),
 // lower-cased, or null when the value is missing or not a uuid.
@@ -18,16 +26,16 @@ export function normalizeExternalServiceResultId(value) {
     return UUID_PATTERN.test(trimmed) ? trimmed.toLowerCase() : null;
 }
 
-const flatChatMessageSchema = Yup.object({
-    userId: Yup.number().integer().positive().nullable(),
-    externalAgentId: Yup.number().integer().positive().nullable(),
+const chatMessageSchema = Yup.object({
+    chatRoomId:              Yup.number().integer().positive().required(),
+    itemInstanceId:          Yup.number().integer().positive().nullable(),
+    userId:                  Yup.number().integer().positive().nullable(),
+    externalAgentId:         Yup.number().integer().positive().nullable(),
     // The callback result an agent message was published from (#947).
     externalServiceResultId: Yup.string().matches(UUID_PATTERN).nullable(),
-    phaseId: Yup.number().integer().positive().required(),
-    questionId: Yup.number().integer().positive().nullable(),
-    groupId: Yup.number().integer().positive().nullable(),
-    parentId: Yup.number().integer().positive().nullable(),
-    content: Yup.string().trim().min(1).max(2000).required(),
+    parentId:                Yup.number().integer().positive().nullable(),
+    content:                 Yup.string().trim().min(1).max(2000).required(),
+    contentType:             Yup.string().oneOf(CHAT_CONTENT_TYPES).required(),
 }).test(
     "human-or-external-author",
     "A chat message requires either userId or externalAgentId.",
@@ -37,332 +45,224 @@ const flatChatMessageSchema = Yup.object({
     "Only a message with externalAgentId can link a callback result.",
     value => !value?.externalServiceResultId || Boolean(value?.externalAgentId)
 );
-const nestedChatMessageSchema = Yup.object({
-    header: Yup.object({
-        userId: Yup.number().integer().positive(),
-        uid: Yup.number().integer().positive(),
-        externalAgentId: Yup.number().integer().positive().nullable(),
-        phaseId: Yup.number().integer().positive(),
-        stageId: Yup.number().integer().positive(),
-        itemId: Yup.number().integer().positive().nullable(),
-        questionId: Yup.number().integer().positive().nullable(),
-        groupId: Yup.number().integer().positive().nullable(),
-    }).required(),
-    payload: Yup.object({
-        parentId: Yup.number().integer().positive().nullable(),
-        parent_id: Yup.number().integer().positive().nullable(),
-        content: Yup.string().trim().min(1).max(2000).required(),
-    }).required(),
-});
 
-function normalizeChatMessageInput(data) {
-    if (data?.header && data?.payload) {
-        const rawUserId = data.header.userId ?? data.header.uid;
-        const userId = rawUserId == null ? null : Number(rawUserId);
-        const phaseId = Number(data.header.phaseId ?? data.header.stageId);
-        const questionId = Number(data.header.questionId ?? data.header.itemId);
-        const parentId = data.payload.parentId ?? data.payload.parent_id ?? null;
-        const content = data.payload.content;
-
-        return {
-            userId,
-            externalAgentId: data.header.externalAgentId == null
-                ? null
-                : Number(data.header.externalAgentId),
-            phaseId,
-            questionId: Number.isFinite(questionId) ? questionId : null,
-            groupId: data.header.groupId == null ? null : Number(data.header.groupId),
-            parentId,
-            content,
-        };
-    }
-
-    return {
-        userId: data?.userId == null ? null : Number(data.userId),
-        externalAgentId: data?.externalAgentId == null ? null : Number(data.externalAgentId),
-        externalServiceResultId: data?.externalServiceResultId ?? null,
-        phaseId: Number(data?.phaseId),
-        questionId: data?.questionId == null ? null : Number(data.questionId),
-        groupId: data?.groupId == null ? null : Number(data.groupId),
-        parentId: data?.parentId ?? null,
-        content: data?.content,
-    };
+function idOrNull(value) {
+    return value === null || value === undefined || value === "" ? null : Number(value);
 }
 
+// The columns of a saved message, as saveChatMessage() returns them.
+const MESSAGE_COLUMNS = `
+    id, chat_room_id, item_instance_id, user_id, external_agent_id,
+    external_service_result_id, parent_id, content, content_type, created_at
+`;
+
+// $1 room, $2 item instance, $3 user, $4 agent, $5 callback result,
+// $6 parent, $7 content, $8 content type. No row when the room is unknown or
+// closed, the item instance is not of the room's phase, or the parent is not
+// a message of the room.
+export const INSERT_CHAT_MESSAGE_SQL = `
+    INSERT INTO chat_messages (
+        chat_room_id, item_instance_id, user_id, external_agent_id,
+        external_service_result_id, parent_id, content, content_type
+    )
+    SELECT r.id, $2::integer, $3::integer, $4::integer, $5::uuid, $6::integer, $7::text, $8::text
+    FROM chat_rooms AS r
+    WHERE r.id = $1
+      AND r.closed_at IS NULL
+      AND (
+          $2::integer IS NULL
+          OR EXISTS (
+              SELECT 1
+              FROM item_instances AS ii
+              WHERE ii.id = $2::integer
+                AND ii.phase_id = r.phase_id
+          )
+      )
+      AND (
+          $6::integer IS NULL
+          OR EXISTS (
+              SELECT 1
+              FROM chat_messages AS parent
+              WHERE parent.id = $6::integer
+                AND parent.chat_room_id = r.id
+          )
+      )
+    RETURNING ${MESSAGE_COLUMNS}
+`;
+
 /**
- * Handlers for message count queries based on design type.
+ * Stores one message in a room.
+ *
+ * @param {Object} data
+ * @param {number} data.chatRoomId - The room; it must be open.
+ * @param {number|null} [data.itemInstanceId] - The item instance the message
+ *     is about, of the room's phase.
+ * @param {number|null} [data.userId] - The participant or teacher who wrote
+ *     it.
+ * @param {number|null} [data.externalAgentId] - The external agent who wrote
+ *     it.
+ * @param {string|null} [data.externalServiceResultId] - The callback result
+ *     an agent message was published from.
+ * @param {number|null} [data.parentId] - The message of the room it answers.
+ * @param {string} data.content - From 1 to 2000 characters once trimmed.
+ * @param {string} [data.contentType="text/plain"] - One of
+ *     CHAT_CONTENT_TYPES.
+ * @param {{ execSQL?: Function }} [dependencies] - Replaced in tests.
+ * @returns {Promise<Object|false>} The saved `chat_messages` row, or false
+ *     when the message is invalid or the room refuses it.
  */
-export const messageCountHandlers = {
-    semantic_differential: countSemanticDifferentialMessages,
-    ranking: countRankingMessages,
-};
-
-// Handlers for fetching chat transcript based on design type
-export const chatTranscriptHandlers = {
-    ranking: rankingChatTranscriptByGroup,
-    semantic_differential: semanticDifferentialChatTranscriptByGroup,
-};
-
-// Each handler stores one message and resolves to its row. An agent message
-// published from a callback carries externalServiceResultId (#947); every
-// other message stores NULL. `execSQL` is replaced in tests.
-export const chatInsertHandlers = {
-    ranking: async ({
-        userId,
-        externalAgentId,
-        externalServiceResultId = null,
-        phaseId,
-        groupId,
-        content,
-        parentId,
-        dbcon,
-        execSQL = rpg2.execSQL
-    }) => {
-        const result = await execSQL({
-            sql: `
-                INSERT INTO chat (
-                    uid, external_agent_id, stageid, tmid, content, parent_id,
-                    external_service_result_id
-                )
-                VALUES ($1, $2, $3, $4, $5, $6, $7)
-                RETURNING id, uid, external_agent_id, stageid, tmid, content, stime, parent_id,
-                          external_service_result_id
-            `,
-            dbcon,
-            sqlParams: [rpg2.param('plain', userId) || null,
-                rpg2.param('plain', externalAgentId) || null, rpg2.param('plain', phaseId),
-                rpg2.param('plain', groupId) || null, rpg2.param('plain', content),
-                rpg2.param('plain', parentId) || null,
-                rpg2.param("plain", externalServiceResultId ?? null)],
-        });
-
-        return result[0] || null;
-    },
-
-    semantic_differential: async ({
-        userId,
-        externalAgentId,
-        externalServiceResultId = null,
-        questionId,
-        groupId,
-        content,
-        parentId,
-        dbcon,
-        execSQL = rpg2.execSQL
-    }) => {
-        const result = await execSQL({
-            sql: `
-                INSERT INTO differential_chat (
-                    uid, external_agent_id, did, tmid, content, parent_id,
-                    external_service_result_id
-                )
-                VALUES ($1, $2, $3, $4, $5, $6, $7)
-                RETURNING id, uid, external_agent_id, did, tmid, content, stime, parent_id,
-                          external_service_result_id
-            `,
-            dbcon,
-            sqlParams: [rpg2.param('plain', userId) || null,
-                rpg2.param('plain', externalAgentId) || null, rpg2.param('plain', questionId),
-                rpg2.param('plain', groupId) || null,
-                rpg2.param('plain', content),
-                rpg2.param('plain', parentId) || null,
-                rpg2.param("plain", externalServiceResultId ?? null)],
-        });
-
-        return result[0] || null;
-    },
-};
-
-// `resolveDesignType` and `insertHandlers` are replaced in tests.
-export const saveChatMessage = async function(data, {
-    resolveDesignType = getDesignTypeByPhaseId,
-    insertHandlers = chatInsertHandlers,
-} = {}) {
+export async function saveChatMessage(data, { execSQL = rpg2.execSQL } = {}) {
     try {
-        if (data?.header && data?.payload) {
-            await nestedChatMessageSchema.validate(data, { abortEarly: false, stripUnknown: true });
-        }
+        const message = await chatMessageSchema.validate({
+            chatRoomId:              idOrNull(data?.chatRoomId),
+            itemInstanceId:          idOrNull(data?.itemInstanceId),
+            userId:                  idOrNull(data?.userId),
+            externalAgentId:         idOrNull(data?.externalAgentId),
+            externalServiceResultId: data?.externalServiceResultId ?? null,
+            parentId:                idOrNull(data?.parentId),
+            content:                 data?.content,
+            contentType:             data?.contentType ?? "text/plain",
+        }, { abortEarly: false, stripUnknown: true });
 
-        const normalizedData = normalizeChatMessageInput(data);
-        const validatedData = await flatChatMessageSchema.validate(normalizedData, {
-            abortEarly: false,
-            stripUnknown: true,
+        const rows = await execSQL({
+            sql:       INSERT_CHAT_MESSAGE_SQL,
+            dbcon:     config.dbconnString,
+            sqlParams: [
+                message.chatRoomId,
+                message.itemInstanceId ?? null,
+                message.userId ?? null,
+                message.externalAgentId ?? null,
+                message.externalServiceResultId ?? null,
+                message.parentId ?? null,
+                message.content,
+                message.contentType,
+            ],
         });
-
-        const {
-            userId,
-            externalAgentId,
-            externalServiceResultId,
-            phaseId,
-            questionId,
-            groupId,
-            parentId,
-            content
-        } = validatedData;
-
-        const designType = await resolveDesignType(phaseId);
-        const handler = insertHandlers[designType];
-        if (!handler) {
-            throw new Error(`Unsupported design type: ${designType}`);
+        if (rows.length === 0) {
+            console.warn("[ChatHelper::saveChatMessage] The room refused the message.", {
+                chatRoomId: message.chatRoomId,
+            });
+            return false;
         }
-
-        const savedMessage = await handler({
-            userId,
-            externalAgentId,
-            externalServiceResultId: externalServiceResultId ?? null,
-            phaseId,
-            questionId,
-            groupId,
-            content,
-            parentId,
-            dbcon: config.dbconnString,
-        });
-
-        return savedMessage || true;
-    } catch(error) {
-        console.error("[ChatHelper::saveChatMessage] Could not save the message. ", error);
+        return rows[0];
+    } catch (error) {
+        console.error("[ChatHelper::saveChatMessage] Could not save the message.",
+            error?.name === "ValidationError" ? error.errors : error);
         return false;
     }
 }
 
-async function countSemanticDifferentialMessages(phaseId) {
-    const results = await rpg2.execSQL({
-        sql: `
-            SELECT c.did,
-                   c.uid,
-                   COALESCE(c.tmid, u.tmid) AS tmid,
-                   COUNT(*) AS message_count
-            FROM differential_chat AS c
-            LEFT JOIN teamusers AS u
-                ON u.uid = c.uid
-               AND (c.tmid IS NULL OR c.tmid = u.tmid)
-            INNER JOIN differential AS d
-                ON d.id = c.did
-            INNER JOIN teams AS tm
-                ON tm.id = COALESCE(c.tmid, u.tmid)
-            WHERE d.stageid = $1
-              AND tm.stageid = $1
-            GROUP BY c.did, c.uid, COALESCE(c.tmid, u.tmid)
-        `,
-        dbcon: config.dbconnString,
-        sqlParams: [rpg2.param('plain', phaseId)],
-    });
+// $1 phase id. Messages per room and author. `legacy_question_id` is the
+// phase's first `differential` question, which the dashboard joins counts
+// with until #1378; #1380 removes it with the table.
+export const PHASE_MESSAGE_COUNT_SQL = `
+    SELECT r.id AS chat_room_id,
+           r.phase_id,
+           r.group_id,
+           m.user_id,
+           COUNT(*) AS message_count,
+           (
+               SELECT d.id
+               FROM differential AS d
+               WHERE d.stageid = r.phase_id
+               ORDER BY d.orden, d.id
+               LIMIT 1
+           ) AS legacy_question_id
+    FROM chat_messages AS m
+    INNER JOIN chat_rooms AS r
+        ON r.id = m.chat_room_id
+    WHERE r.phase_id = $1
+    GROUP BY r.id, r.phase_id, r.group_id, m.user_id
+    ORDER BY r.id, m.user_id NULLS LAST
+`;
 
-    return results.map(row => ({
-        questionId: row.did,
-        userId: row.uid,
-        teamId: row.tmid,
-        messageCount: parseInt(row.message_count, 10),
+/**
+ * The number of messages of each author in each room of a phase. An agent's
+ * messages count under `userId` null.
+ *
+ * @param {number|string} phaseId
+ * @param {{ query?: Function }} [dependencies]
+ * @returns {Promise<Array<{ chatRoomId: number, phaseId: number,
+ *     teamId: number, userId: number|null, messageCount: number,
+ *     questionId: number|null }>>} `questionId` is the phase's first legacy
+ *     question, for the dashboard until #1378.
+ */
+export async function countPhaseMessages(phaseId, { query = rpg2.execSQL } = {}) {
+    const rows = await query({
+        sql:       PHASE_MESSAGE_COUNT_SQL,
+        dbcon:     config.dbconnString,
+        sqlParams: [Number(phaseId)],
+    });
+    return rows.map(row => ({
+        chatRoomId:   Number(row.chat_room_id),
+        phaseId:      Number(row.phase_id),
+        teamId:       Number(row.group_id),
+        userId:       row.user_id == null ? null : Number(row.user_id),
+        messageCount: Number.parseInt(row.message_count, 10),
+        questionId:   row.legacy_question_id == null ? null : Number(row.legacy_question_id),
     }));
 }
 
-async function countRankingMessages(phaseId) {
-    const results = await rpg2.execSQL({
-        sql: `
-            SELECT c.stageid,
-                   c.uid,
-                   COALESCE(c.tmid, u.tmid) AS tmid,
-                   COUNT(*) AS message_count
-            FROM chat AS c
-            LEFT JOIN teamusers AS u
-                ON u.uid = c.uid
-               AND (c.tmid IS NULL OR c.tmid = u.tmid)
-            INNER JOIN teams AS tm
-                ON tm.id = COALESCE(c.tmid, u.tmid)
-            WHERE c.stageid = $1
-              AND tm.stageid = $1
-            GROUP BY c.stageid, c.uid, COALESCE(c.tmid, u.tmid)
-        `,
-        dbcon: config.dbconnString,
-        sqlParams: [rpg2.param('plain', phaseId)],
-    });
+// $1 room id. The room's messages in order, with their authors.
+export const ROOM_TRANSCRIPT_SQL = `
+    SELECT m.id,
+           m.user_id AS uid,
+           CASE
+               WHEN esa.id IS NOT NULL THEN 'external_service'
+               ELSE u.role
+           END AS author_role,
+           -- An agent's per-room name from its callback (#1026).
+           COALESCE(${externalAgentAuthorNameSql("m")}, esa.display_name, u.name) AS author_name,
+           esa.service_id AS external_service_id,
+           m.content,
+           m.content_type,
+           m.created_at AS stime,
+           m.parent_id,
+           m.item_instance_id
+    FROM chat_messages AS m
+    LEFT JOIN users AS u
+        ON u.id = m.user_id
+    LEFT JOIN external_service_agents AS esa
+        ON esa.id = m.external_agent_id
+    WHERE m.chat_room_id = $1
+    ORDER BY m.created_at ASC, m.id ASC
+`;
 
-    return results.map(row => ({
-        phaseId: row.stageid,
-        userId: row.uid,
-        teamId: row.tmid,
-        messageCount: parseInt(row.message_count, 10),
-    }));
-}
-
-async function semanticDifferentialChatTranscriptByGroup(groupId, questionId) {
-    return await rpg2.execSQL({
-        sql: `
-            SELECT c.id,
-                   c.uid,
-                   CASE
-                       WHEN esa.id IS NOT NULL THEN 'external_service'
-                       ELSE u.role
-                   END AS author_role,
-                   -- An agent's per-room name from its callback (#1026).
-                   COALESCE(${externalAgentAuthorNameSql("c")}, esa.display_name, u.name) AS author_name,
-                   esa.service_id AS external_service_id,
-                   c.content,
-                   c.stime,
-                   c.parent_id
-            FROM differential_chat AS c
-            LEFT JOIN users AS u
-                ON u.id = c.uid
-            LEFT JOIN external_service_agents AS esa
-                ON esa.id = c.external_agent_id
-            WHERE c.did = $1
-              AND (
-                  c.tmid = $2
-                  OR (
-                      c.tmid IS NULL
-                      AND c.uid IN (
-                          SELECT tu.uid
-                          FROM teamusers AS tu
-                          WHERE tu.tmid = $2
-                      )
-                  )
-              )
-            ORDER BY c.stime ASC
-        `,
-        dbcon: config.dbconnString,
-        sqlParams: [rpg2.param('plain', questionId), rpg2.param('plain', groupId)],
+/**
+ * A room's transcript: `{ id, uid, author_role, author_name,
+ * external_service_id, content, content_type, stime, parent_id,
+ * item_instance_id }` per message, oldest first. Every author's name is
+ * included; a student's view masks peers (helpers/peer-names.js).
+ *
+ * @param {number|string} chatRoomId
+ * @param {{ query?: Function }} [dependencies]
+ * @returns {Promise<Object[]>}
+ */
+export async function getRoomTranscript(chatRoomId, { query = rpg2.execSQL } = {}) {
+    return query({
+        sql:       ROOM_TRANSCRIPT_SQL,
+        dbcon:     config.dbconnString,
+        sqlParams: [Number(chatRoomId)],
     });
 }
 
-async function rankingChatTranscriptByGroup(groupId, questionId) {
-    return await rpg2.execSQL({
-        sql: `
-            SELECT s.id,
-                   s.uid,
-                   CASE
-                       WHEN esa.id IS NOT NULL THEN 'external_service'
-                       ELSE u.role
-                   END AS author_role,
-                   -- An agent's per-room name from its callback (#1026).
-                   COALESCE(${externalAgentAuthorNameSql("s")}, esa.display_name, u.name) AS author_name,
-                   esa.service_id AS external_service_id,
-                   s.content,
-                   s.stime,
-                   s.parent_id
-            FROM chat AS s
-            LEFT JOIN users AS u
-                ON u.id = s.uid
-            LEFT JOIN external_service_agents AS esa
-                ON esa.id = s.external_agent_id
-            WHERE s.stageid = (
-                SELECT stageid
-                FROM teams
-                WHERE id = $1
-            )
-              AND (
-                  s.tmid = $1
-                  OR (
-                      s.tmid IS NULL
-                      AND s.uid IN (
-                          SELECT tu.uid
-                          FROM teamusers AS tu
-                          WHERE tu.tmid = $1
-                      )
-                  )
-              )
-            ORDER BY s.stime ASC
-        `,
-        dbcon: config.dbconnString,
-        sqlParams: [rpg2.param('plain', groupId)],
-    });
+// The fields of a transcript row the legacy chat route answers with: those
+// it had before rooms, and `content_type`, so that a client never renders a
+// plain text message, such as the placeholder of a redacted one, as
+// Markdown.
+const LEGACY_TRANSCRIPT_FIELDS = Object.freeze([
+    "id", "uid", "author_role", "author_name", "external_service_id", "content", "stime",
+    "parent_id", "content_type",
+]);
+
+/**
+ * A transcript row as `GET /groups/:group_id/question/:question_id/chat_messages`
+ * answers it: the fields that route had before rooms, with `content_type`.
+ * #1380 removes it with the route.
+ *
+ * @param {Object} row
+ * @returns {Object}
+ */
+export function legacyTranscriptRow(row) {
+    return Object.fromEntries(LEGACY_TRANSCRIPT_FIELDS.map(field => [field, row[field] ?? null]));
 }

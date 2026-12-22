@@ -7,17 +7,22 @@ import { describe, it } from "node:test";
 
 import { getStatusCode } from "../../../common/modules/session-status.js";
 import { resolveChatAuthorLabel } from "../../helpers/chat-author-label.js";
-import { GROUP_CHAT_ACCESS_SQL, resolveOpenGroupChatContext } from "../../helpers/group-chat-access.js";
+import { GROUP_CHAT_ACCESS_SQL } from "../../helpers/group-chat-access.js";
+import {
+    CHAT_ROOM_ACCESS_SQL,
+    OPEN_ROOM_SQL,
+    resolveOpenChatRoomContext,
+} from "../../helpers/chat-rooms.js";
 import { createTeacherSocketInit } from "../teacher.socket.js";
 
 const IN_PROGRESS = getStatusCode("in_progress");
 const FINISHED = getStatusCode("finished");
 const silentLogger = { warn: () => {}, error: () => {}, info: () => {}, debug: () => {} };
 
-// Session 57, created by teacher 7, is in progress on phase 20, a semantic
-// differential phase with chat and question 30; its groups 9 and 10 belong
-// to phase 20 and group 11 to phase 21. Session 58, created by teacher 8, is
-// in progress on phase 40, with group 12 and question 50.
+// Session 57, created by teacher 7, is in progress on phase 20, a phase with
+// chat; its groups 9 and 10 belong to phase 20 and group 11 to phase 21.
+// Session 58, created by teacher 8, is in progress on phase 40, with group
+// 12. Each group has one open room, whose id is the group's plus 100.
 function createWorld() {
     const sessions = new Map([
         [57, { creator: 7, currentStage: 20, status: IN_PROGRESS }],
@@ -36,40 +41,61 @@ function createWorld() {
     ]);
     const statements = [];
 
-    async function query({ sql, sqlParams }) {
-        statements.push(sql);
-        if (sql !== GROUP_CHAT_ACCESS_SQL) {
-            throw new Error(`Unexpected statement: ${sql}`);
-        }
-
-        const [groupId, phaseId, questionId, userId] = sqlParams;
+    function groupRow(groupId, userId) {
         const group = groups.get(groupId);
-        if (!group || (phaseId !== null && group.phase !== phaseId)) {
-            return [];
-        }
         const phase = phases.get(group.phase);
         const session = sessions.get(phase.session);
-        return [{
-            group_id:                  groupId,
-            phase_id:                  group.phase,
-            session_id:                phase.session,
-            creator:                   session.creator,
-            current_stage:             session.currentStage,
-            status:                    session.status,
-            chat:                      phase.chat,
-            is_group_member:           group.members.includes(userId),
-            question_belongs_to_phase: phase.questions.includes(questionId),
-        }];
+        return {
+            group_id:        groupId,
+            phase_id:        group.phase,
+            session_id:      phase.session,
+            creator:         session.creator,
+            current_stage:   session.currentStage,
+            status:          session.status,
+            chat:            phase.chat,
+            is_group_member: group.members.includes(userId),
+        };
+    }
+
+    function roomRow(groupId) {
+        const group = groups.get(groupId);
+        return {
+            id:         groupId + 100,
+            session_id: phases.get(group.phase).session,
+            phase_id:   group.phase,
+            group_id:   groupId,
+            opened_at:  new Date(0),
+            closed_at:  null,
+        };
+    }
+
+    async function query({ sql, sqlParams }) {
+        statements.push(sql);
+        if (sql === GROUP_CHAT_ACCESS_SQL) {
+            const [groupId, phaseId, userId] = sqlParams;
+            const group = groups.get(groupId);
+            if (!group || (phaseId !== null && group.phase !== phaseId)) {
+                return [];
+            }
+            return [groupRow(groupId, userId)];
+        }
+        if (sql === OPEN_ROOM_SQL) {
+            const [phaseId, groupId] = sqlParams;
+            return groups.get(groupId)?.phase === phaseId ? [roomRow(groupId)] : [];
+        }
+        if (sql === CHAT_ROOM_ACCESS_SQL) {
+            const [roomId, userId] = sqlParams;
+            const groupId = roomId - 100;
+            return groups.has(groupId) ? [{ ...roomRow(groupId), ...groupRow(groupId, userId) }] : [];
+        }
+        throw new Error(`Unexpected statement: ${sql}`);
     }
 
     return {
         sessions,
         phases,
         statements,
-        checkAccess: request => resolveOpenGroupChatContext(request, {
-            query,
-            loadDesignType: async () => "semantic_differential",
-        }),
+        checkAccess: request => resolveOpenChatRoomContext(request, { query }),
         // The teacher's label needs no read; a participant's read would fail
         // the test.
         resolveLabel: author => resolveChatAuthorLabel(author, {
@@ -144,8 +170,29 @@ describe("chatComposing on the teacher socket", () => {
                 namespace: "/student",
                 room:      "group-9",
                 event:     "onChatComposing",
-                payload:   { groupId: 9, questionId: 30, userId: 7, role: "P", name: null, kind: "composing" },
+                payload:   {
+                    groupId: 9, chatRoomId: 109, questionId: 30, userId: 7, role: "P", name: null,
+                    kind:    "composing",
+                },
             }]);
+        });
+
+        it("the activity's teacher signalling by room id notifies the room's group", async () => {
+            const { socket } = connectTeacher();
+
+            socket.receive("chatComposing", { chatRoomId: 110, kind: "composing" });
+            socket.receive("chatComposing", { chatRoomId: 112, kind: "composing" });
+            await settle();
+
+            assert.deepEqual(socket.emitted, [{
+                namespace: "/student",
+                room:      "group-10",
+                event:     "onChatComposing",
+                payload:   {
+                    groupId: 10, chatRoomId: 110, questionId: null, userId: 7, role: "P", name: null,
+                    kind:    "composing",
+                },
+            }], "a room of another activity produces nothing");
         });
 
         it("a teacher who does not own the activity produces no notice", async () => {
@@ -161,7 +208,6 @@ describe("chatComposing on the teacher socket", () => {
             socket.receive("chatComposing", { ...SIGNAL, groupId: 12 });
             socket.receive("chatComposing", { ...SIGNAL, groupId: 11 });
             socket.receive("chatComposing", { ...SIGNAL, groupId: 13 });
-            socket.receive("chatComposing", { ...SIGNAL, questionId: 31 });
             await settle();
             assert.deepEqual(socket.emitted, []);
         });
@@ -197,8 +243,8 @@ describe("chatComposing on the teacher socket", () => {
             await settle();
 
             assert.deepEqual(notices(socket).map(({ payload }) => payload), [
-                { groupId: 9, questionId: 30, userId: 7, role: "P", name: null, kind: "composing" },
-                { groupId: 9, questionId: 30, userId: 7, role: "P", name: null, kind: "stopped" },
+                { groupId: 9, chatRoomId: 109, questionId: 30, userId: 7, role: "P", name: null, kind: "composing" },
+                { groupId: 9, chatRoomId: 109, questionId: 30, userId: 7, role: "P", name: null, kind: "stopped" },
             ]);
         });
 
@@ -243,8 +289,10 @@ describe("chatComposing on the teacher socket", () => {
             socket.receive("disconnect", "transport close");
             await settle();
 
-            assert.deepEqual(world.statements, [GROUP_CHAT_ACCESS_SQL]);
-            assert.doesNotMatch(GROUP_CHAT_ACCESS_SQL, /\b(INSERT|UPDATE|DELETE)\b/iu);
+            assert.deepEqual(world.statements, [GROUP_CHAT_ACCESS_SQL, OPEN_ROOM_SQL]);
+            for (const sql of world.statements) {
+                assert.doesNotMatch(sql, /\b(INSERT|UPDATE|DELETE)\b/iu);
+            }
         });
 
         it("drop payloads with content, text, length or other extra fields before any read", async () => {
@@ -272,7 +320,8 @@ describe("chatComposing on the teacher socket", () => {
             await settle();
 
             assert.equal(notices(socket).length, 20);
-            assert.equal(world.statements.length, 20, "the 21st is not even checked");
+            assert.equal(world.statements.filter(sql => sql === GROUP_CHAT_ACCESS_SQL).length, 20,
+                "the 21st is not even checked");
 
             clock.now = start + 60000;
             socket.receive("chatComposing", { ...SIGNAL });

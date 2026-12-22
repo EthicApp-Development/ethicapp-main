@@ -226,8 +226,11 @@ function rowsFor(sql, params = []) {
     if (/AS public\s+FROM designs/u.test(sql)) {
         return [{ id: first, design: SD_DESIGN }];
     }
-    if (/FROM differential_chat AS c/u.test(sql)) {
-        return [{ did: 1, uid: STUDENT.uid, tmid: GROUP_ID, message_count: "2" }];
+    if (/FROM chat_messages AS m\s+INNER JOIN chat_rooms AS r/u.test(sql)) {
+        return [{
+            chat_room_id: 88, phase_id: first, group_id: GROUP_ID, user_id: STUDENT.uid, message_count: "2",
+            legacy_question_id: 1,
+        }];
     }
     if (/^\s*SELECT id, design\s+FROM activity\s+WHERE session = \$1\s+ORDER BY id;\s*$/u.test(sql)) {
         return sessionActivities;

@@ -12,8 +12,20 @@
 // Client -> server, on `/student` and on `/teacher`.
 export const CHAT_COMPOSING_EVENT = "chatComposing";
 
-// The only fields a `chatComposing` payload may carry. A payload with any
-// other field is dropped; the user is always `socket.data.uid`.
+// A `chatComposing` payload carries exactly one of these field sets; a
+// payload with any other field is dropped, and the user is always
+// `socket.data.uid`.
+//
+// - CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS names the chat room (#1373).
+// - CHAT_COMPOSING_PAYLOAD_FIELDS is the legacy payload of the clients that
+//   still address a chat by phase, question and group (the student app until
+//   #1377, the dashboard until #1378). The server finds the room from the
+//   phase and group and ignores the question, which the notice echoes.
+//   #1380 removes it.
+export const CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS = Object.freeze([
+    "chatRoomId",
+    "kind",
+]);
 export const CHAT_COMPOSING_PAYLOAD_FIELDS = Object.freeze([
     "phaseId",
     "questionId",
@@ -22,8 +34,10 @@ export const CHAT_COMPOSING_PAYLOAD_FIELDS = Object.freeze([
 ]);
 
 // Server -> room `group-<groupId>` on `/student`, to every member but the
-// writer: `{ groupId, questionId, userId, role, name, kind }`, where
-// `{ userId, role, name }` comes from helpers/chat-author-label.js.
+// writer: `{ groupId, chatRoomId, questionId, userId, role, name, kind }`,
+// where `{ userId, role, name }` comes from helpers/chat-author-label.js and
+// `questionId` is the legacy signal's, or null for a signal that names its
+// room.
 export const CHAT_COMPOSING_NOTICE_EVENT = "onChatComposing";
 
 // `composing` while the writer edits; `stopped` once they submit, blur, stay

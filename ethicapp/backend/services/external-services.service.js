@@ -18,6 +18,7 @@ import {
     normalizeExternalServiceResultId,
     saveChatMessage,
 } from "../helpers/chat-helper.js";
+import { openRoomIfNone } from "../helpers/chat-rooms.js";
 import { describeError, summarizeCallbackResult } from "../helpers/log-safety.js";
 import { studentNotifications, teacherNotifications } from "../config/socket.config.js";
 import aiAdditionsClient from "./ai-additions-client.service.js";
@@ -587,6 +588,7 @@ export class ExternalServicesRegistry {
         validateDocument = validateStudentResultDocument,
         loadSessionLocale = loadSessionActivityLocale,
         saveChatMessage: saveMessage = saveChatMessage,
+        resolveChatRoom = openRoomIfNone,
     } = {}) {
         this.initialized      = false;
         this.services         = new Map();
@@ -655,8 +657,10 @@ export class ExternalServicesRegistry {
         // Reads the locale of a session's activity for student-results-reading
         // (helpers/activity-locale.js); replaced in tests.
         this._loadSessionLocale = loadSessionLocale;
-        // Stores the chat messages adapters publish; replaced in tests.
+        // Stores the chat messages adapters publish, in the room of their
+        // phase and group (helpers/chat-rooms.js, #1373); replaced in tests.
         this._saveChatMessage = saveMessage;
+        this._resolveChatRoom = resolveChatRoom;
 
         this._capabilityDescriptors = capabilityDescriptors ?? new CapabilityDescriptorsClient({
             getDescriptorLink: serviceId => this.getServiceDescriptor(serviceId),
@@ -1564,9 +1568,9 @@ export class ExternalServicesRegistry {
      * without content and affects neither the others nor the caller.
      *
      * @param {string} hookName - One of EPHEMERAL_HOOKS.
-     * @param {Object} context - For `participant-activity`: `{ kind,
-     *     sessionId, phaseId, questionId, groupId, userId, receivedAt,
-     *     ttlSeconds }`; other fields are dropped.
+     * @param {Object} context - For `participant-activity`: the v2 context
+     *     `{ contextVersion, kind, sessionId, phaseId, groupId, chatRoomId,
+     *     userId, receivedAt, ttlSeconds }`; other fields are dropped.
      * @param {{ enabledServiceIds?: string[] }} [options]
      * @returns {Promise<{ serviceId: string, status: "delivered"|"failed" }[]>}
      *     One outcome per service called.
@@ -2324,19 +2328,27 @@ export class ExternalServicesRegistry {
      * room gives the agent (#1026). The live notification carries it, and the
      * chat history reads it from the callback result the message links to, so
      * an adapter that passes it records it in its handler's result as well.
+     *
+     * The message goes to the room of the payload's phase and group (#1373),
+     * opened if the group never had one; a closed room refuses it.
+     * `questionId` is optional and addresses nothing: the teacher's socket
+     * notices echo it for the dashboard until #1378. `sessionId`, when given,
+     * must be the room's.
      */
     async publishGroupChatMessage(serviceId, payload) {
         const content = typeof payload?.content === "string" ? payload.content.trim() : "";
-        const sessionId = Number(payload?.sessionId);
         const phaseId = Number(payload?.phaseId);
-        const questionId = Number(payload?.questionId);
+        const rawQuestionId = Number(payload?.questionId);
+        const questionId = Number.isSafeInteger(rawQuestionId) && rawQuestionId > 0
+            ? rawQuestionId
+            : null;
         const groupId = Number(payload?.groupId);
         const parentId = payload?.parentId == null ? null : Number(payload.parentId);
         // The callback result the message comes from (#947): the adapter
         // passes `context.resultId` of its callback-received handler.
         const resultId = normalizeExternalServiceResultId(payload?.resultId);
 
-        if (!content || !phaseId || !questionId || !groupId) {
+        if (!content || !phaseId || !groupId) {
             console.warn(`[external-services] Cannot publish chat message with incomplete payload from ${serviceId}.`);
             return null;
         }
@@ -2355,13 +2367,24 @@ export class ExternalServicesRegistry {
             return null;
         }
 
+        const room = await this._resolveChatRoom(phaseId, groupId);
+        if (!room || room.closed) {
+            console.warn(`[external-services] No open chat room for a message from ${serviceId}.`,
+                JSON.stringify({ phaseId, groupId }));
+            return null;
+        }
+        if (payload?.sessionId != null && Number(payload.sessionId) !== room.sessionId) {
+            console.warn(`[external-services] A chat message from ${serviceId} names another session.`,
+                JSON.stringify({ phaseId, groupId }));
+            return null;
+        }
+        const sessionId = room.sessionId;
+
         const savedMessage = await this._saveChatMessage({
+            chatRoomId:              room.id,
             userId:                  null,
             externalAgentId:         agent.id,
             externalServiceResultId: resultId,
-            phaseId,
-            questionId,
-            groupId,
             parentId,
             content,
         });
@@ -2376,16 +2399,24 @@ export class ExternalServicesRegistry {
             agent,
             authorName: normalizeExternalAgentAuthorName(payload?.authorName),
             phaseId,
+            groupId,
             questionId,
         });
-        teacherNotifications?.chatMessage(sessionId, phaseId, questionId, groupId, content);
+        teacherNotifications?.chatMessage(sessionId, {
+            phaseId,
+            chatRoomId:  room.id,
+            questionId,
+            groupId,
+            message:     savedMessage.content,
+            contentType: savedMessage.content_type,
+        });
         teacherNotifications?.groupChatMessage(groupId, {
             ...notificationPayload,
             phaseId,
             questionId,
             groupId,
         });
-        studentNotifications?.chatMessage(groupId);
+        studentNotifications?.chatMessage(groupId, { chatRoomId: room.id });
 
         return {
             savedMessage,
@@ -2426,20 +2457,26 @@ export class ExternalServicesRegistry {
         };
     }
 
-    normalizeServiceChatNotificationPayload({ message, agent, authorName = "", phaseId, questionId }) {
+    // An agent's saved `chat_messages` row as the teacher's group socket
+    // carries it. `questionId` is the adapter's, or null (#1373).
+    normalizeServiceChatNotificationPayload({
+        message, agent, authorName = "", phaseId, groupId, questionId = null,
+    }) {
         return {
             id:                  message.id,
-            uid:                 message.uid,
+            uid:                 message.user_id ?? null,
             author_role:         "external_service",
             author_name:         authorName || agent.displayName,
             external_service_id: agent.serviceId,
             external_agent_id:   agent.id,
-            groupId:             message.tmid,
-            phaseId:             message.stageid || phaseId,
-            questionId:          message.did || questionId,
+            chatRoomId:          message.chat_room_id ?? null,
+            groupId:             groupId ?? null,
+            phaseId:             phaseId ?? null,
+            questionId:          questionId ?? null,
             content:             message.content,
-            stime:               message.stime,
-            parent_id:           message.parent_id,
+            content_type:        message.content_type ?? "text/plain",
+            stime:               message.created_at,
+            parent_id:           message.parent_id ?? null,
         };
     }
 }

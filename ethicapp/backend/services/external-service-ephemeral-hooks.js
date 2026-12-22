@@ -1,4 +1,5 @@
 import { PARTICIPANT_ACTIVITY_HOOK } from "../external-services/catalog.js";
+import { HOOK_CONTEXT_VERSION } from "../external-services/hook-contexts.js";
 import {
     COMPOSING_KINDS,
     COMPOSING_SERVICE_TTL_MAX_SECONDS,
@@ -15,7 +16,7 @@ import {
 
 export { PARTICIPANT_ACTIVITY_HOOK };
 
-const ID_FIELDS = Object.freeze(["sessionId", "phaseId", "questionId", "groupId", "userId"]);
+const ID_FIELDS = Object.freeze(["sessionId", "phaseId", "groupId", "chatRoomId", "userId"]);
 
 function isPositiveId(value) {
     return Number.isSafeInteger(value) && value > 0;
@@ -29,13 +30,17 @@ function normalizeReceivedAt(value) {
 }
 
 /**
- * The context of `participant-activity`: `{ kind, sessionId, phaseId,
- * questionId, groupId, userId, receivedAt, ttlSeconds }`, frozen, and nothing
- * else. Any other field of `context` is dropped, so no draft text, key,
- * length or client time can reach a service.
+ * The context of `participant-activity`, v2 (#1367, #1373): `{
+ * contextVersion, kind, sessionId, phaseId, groupId, chatRoomId, userId,
+ * receivedAt, ttlSeconds }`, frozen, and nothing else, the fields of
+ * buildParticipantActivityContext() in external-services/hook-contexts.js.
+ * Any other field of `context` is dropped, `questionId` included, so no
+ * draft text, key, length or client time can reach a service.
  *
+ * - `contextVersion` is HOOK_CONTEXT_VERSION (2).
  * - `kind` is `composing` or `stopped`.
- * - The ids are positive integers. `userId` is the participant who writes.
+ * - The ids are positive integers. `chatRoomId` is the room the participant
+ *   writes in, of the phase and group; `userId` is the participant.
  * - `receivedAt` is the server's receipt time of the signal (a Date, epoch
  *   milliseconds or an ISO 8601 string), returned as ISO 8601.
  * - `ttlSeconds` defaults to COMPOSING_SERVICE_TTL_SECONDS, and otherwise is
@@ -49,6 +54,11 @@ function normalizeReceivedAt(value) {
 export function normalizeParticipantActivityContext(context) {
     if (context === null || typeof context !== "object" || Array.isArray(context)) {
         throw new TypeError("A participant-activity context must be an object.");
+    }
+    if (context.contextVersion !== HOOK_CONTEXT_VERSION) {
+        throw new TypeError(
+            `A participant-activity context needs contextVersion ${HOOK_CONTEXT_VERSION}.`
+        );
     }
     if (!isComposingKind(context.kind)) {
         throw new TypeError(
@@ -82,7 +92,13 @@ export function normalizeParticipantActivityContext(context) {
         );
     }
 
-    return Object.freeze({ kind: context.kind, ...ids, receivedAt, ttlSeconds });
+    return Object.freeze({
+        contextVersion: HOOK_CONTEXT_VERSION,
+        kind:           context.kind,
+        ...ids,
+        receivedAt,
+        ttlSeconds,
+    });
 }
 
 // The context normalizer of each ephemeral hook.

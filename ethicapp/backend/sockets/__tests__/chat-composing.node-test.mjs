@@ -1,7 +1,8 @@
 // The composing signal on the student socket (epic #601, #655), with a fake
 // socket, a fake database query, a fake registry and a fake clock: who may
-// signal, the group notice, the coalesced dispatch to AI services, the rate
-// limit, disconnects and the absence of side effects.
+// signal, by room (#1373) or by the legacy phase and group, the group notice,
+// the coalesced dispatch of v2 contexts to AI services, the rate limit,
+// disconnects and the absence of side effects.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -11,7 +12,13 @@ import {
     createParticipantActivityCoalescer,
     createParticipantActivityForwarder,
 } from "../../helpers/participant-activity-helper.js";
-import { GROUP_CHAT_ACCESS_SQL, resolveOpenGroupChatContext } from "../../helpers/group-chat-access.js";
+import { GROUP_CHAT_ACCESS_SQL } from "../../helpers/group-chat-access.js";
+import {
+    CHAT_ROOM_ACCESS_SQL,
+    OPEN_ROOM_IF_NONE_SQL,
+    OPEN_ROOM_SQL,
+    resolveOpenChatRoomContext,
+} from "../../helpers/chat-rooms.js";
 import {
     createComposingSignalCounters,
     formatComposingSignalReport,
@@ -23,9 +30,9 @@ import { createStudentSocketInit } from "../student.socket.js";
 const IN_PROGRESS = getStatusCode("in_progress");
 const silentLogger = { warn: () => {}, error: () => {}, info: () => {}, debug: () => {} };
 
-// Session 57 (teacher 7) is in progress on phase 20, a semantic differential
-// phase with chat and question 30. Group 9 of phase 20 has students 44 and
-// 45; group 10 of phase 20 has student 46; group 11 belongs to phase 21.
+// Session 57 (teacher 7) is in progress on phase 20, a phase with chat.
+// Group 9 of phase 20 has students 44 and 45, and room 88; group 10 of phase
+// 20 has student 46, and room 89; group 11 belongs to phase 21, with room 90.
 function createWorld({ anonymous = false } = {}) {
     const state = { currentStage: 20, status: IN_PROGRESS, chat: true, anonymous };
     const groups = new Map([
@@ -33,6 +40,28 @@ function createWorld({ anonymous = false } = {}) {
         [10, { phase: 20, members: [46] }],
         [11, { phase: 21, members: [44] }],
     ]);
+    const rooms = new Map([
+        [88, { groupId: 9, closed: false }],
+        [89, { groupId: 10, closed: false }],
+        [90, { groupId: 11, closed: false }],
+    ]);
+    const roomRow = (id) => {
+        const room = rooms.get(id);
+        return {
+            id,
+            session_id: 57,
+            phase_id:   groups.get(room.groupId).phase,
+            group_id:   room.groupId,
+            opened_at:  new Date(0),
+            closed_at:  room.closed ? new Date(1) : null,
+        };
+    };
+    const phaseState = () => ({
+        creator:       7,
+        current_stage: state.currentStage,
+        status:        state.status,
+        chat:          state.chat,
+    });
     const users = new Map([
         [44, { firstname: "Ana", lastname: "Rojas", name: "ana", anon_mask: "Fox" }],
         [45, { firstname: "Beto", lastname: "Soto", name: "beto", anon_mask: "Owl" }],
@@ -47,21 +76,48 @@ function createWorld({ anonymous = false } = {}) {
         const params = sqlParams.map(plain);
 
         if (sql === GROUP_CHAT_ACCESS_SQL) {
-            const [groupId, phaseId, questionId, userId] = params;
+            const [groupId, phaseId, userId] = params;
             const group = groups.get(groupId);
             if (!group || (phaseId !== null && group.phase !== phaseId)) {
                 return [];
             }
             return [{
-                group_id:                  groupId,
-                phase_id:                  group.phase,
-                session_id:                57,
-                creator:                   7,
-                current_stage:             state.currentStage,
-                status:                    state.status,
-                chat:                      state.chat,
-                is_group_member:           group.members.includes(userId),
-                question_belongs_to_phase: questionId === 30 && group.phase === 20,
+                group_id:        groupId,
+                phase_id:        group.phase,
+                session_id:      57,
+                ...phaseState(),
+                is_group_member: group.members.includes(userId),
+            }];
+        }
+
+        if (sql === OPEN_ROOM_SQL) {
+            const [phaseId, groupId] = params;
+            return [...rooms.keys()]
+                .map(roomRow)
+                .filter(row => row.phase_id === phaseId && row.group_id === groupId && !row.closed_at);
+        }
+
+        if (sql === OPEN_ROOM_IF_NONE_SQL) {
+            const [phaseId, groupId] = params;
+            if (groups.get(groupId)?.phase !== phaseId
+                || [...rooms.values()].some(room => room.groupId === groupId)) {
+                return [];
+            }
+            const id = Math.max(...rooms.keys()) + 1;
+            rooms.set(id, { groupId, closed: false });
+            return [roomRow(id)];
+        }
+
+        if (sql === CHAT_ROOM_ACCESS_SQL) {
+            const [roomId, userId] = params;
+            if (!rooms.has(roomId)) {
+                return [];
+            }
+            const row = roomRow(roomId);
+            return [{
+                ...row,
+                ...phaseState(),
+                is_group_member: groups.get(row.group_id).members.includes(userId),
             }];
         }
 
@@ -78,11 +134,9 @@ function createWorld({ anonymous = false } = {}) {
 
     return {
         state,
+        rooms,
         statements,
-        checkAccess: request => resolveOpenGroupChatContext(request, {
-            query,
-            loadDesignType: async () => "semantic_differential",
-        }),
+        checkAccess: request => resolveOpenChatRoomContext(request, { query }),
         resolveLabel: author => resolveChatAuthorLabel(author, {
             loadIdentity: member => loadChatAuthorIdentity(member, query),
         }),
@@ -164,7 +218,9 @@ function connectStudent({
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
+// The legacy signal, and the signal that names its room (#1373).
 const SIGNAL = Object.freeze({ phaseId: 20, questionId: 30, groupId: 9, kind: "composing" });
+const ROOM_SIGNAL = Object.freeze({ chatRoomId: 88, kind: "composing" });
 
 function notices(socket) {
     return socket.emitted.filter(({ event }) => event === "onChatComposing");
@@ -181,10 +237,64 @@ describe("chatComposing on the student socket", () => {
             assert.deepEqual(notices(socket), [{
                 room:    "group-9",
                 event:   "onChatComposing",
-                payload: { groupId: 9, questionId: 30, userId: 44, role: "A", name: "Ana Rojas", kind: "composing" },
-                from:    "socket-44",
+                payload: {
+                    groupId: 9, chatRoomId: 88, questionId: 30, userId: 44, role: "A", name: "Ana Rojas",
+                    kind:    "composing",
+                },
+                from: "socket-44",
             }]);
             assert.equal(dispatch.calls.length, 1);
+        });
+
+        it("a member signalling by room id notifies the group, with no question, and the services", async () => {
+            const { socket, dispatch, world } = connectStudent();
+
+            socket.receive("chatComposing", { ...ROOM_SIGNAL });
+            await settle();
+
+            assert.deepEqual(notices(socket), [{
+                room:    "group-9",
+                event:   "onChatComposing",
+                payload: {
+                    groupId: 9, chatRoomId: 88, questionId: null, userId: 44, role: "A", name: "Ana Rojas",
+                    kind:    "composing",
+                },
+                from: "socket-44",
+            }]);
+            assert.equal(dispatch.calls.length, 1);
+            assert.equal(dispatch.calls[0].context.chatRoomId, 88);
+            assert.deepEqual(world.statements.filter(sql => sql === GROUP_CHAT_ACCESS_SQL), [],
+                "the room is read, not the group");
+        });
+
+        it("a room of another group, an unknown room or a closed room produces nothing", async () => {
+            const { socket, dispatch, world } = connectStudent();
+            socket.receive("chatComposing", { ...ROOM_SIGNAL, chatRoomId: 89 });
+            socket.receive("chatComposing", { ...ROOM_SIGNAL, chatRoomId: 404 });
+            await settle();
+            world.rooms.get(88).closed = true;
+            socket.receive("chatComposing", { ...ROOM_SIGNAL });
+            socket.receive("chatComposing", { ...SIGNAL });
+            await settle();
+            assert.deepEqual(notices(socket), []);
+            assert.equal(dispatch.calls.length, 0);
+        });
+
+        it("a legacy signal ignores its question and echoes it in the notice", async () => {
+            const { socket } = connectStudent();
+            socket.receive("chatComposing", { ...SIGNAL, questionId: 31 });
+            await settle();
+            assert.equal(notices(socket)[0].payload.chatRoomId, 88);
+            assert.equal(notices(socket)[0].payload.questionId, 31);
+        });
+
+        it("a legacy signal opens the room of a group that never had one", async () => {
+            const { socket, world } = connectStudent();
+            world.rooms.delete(88);
+            socket.receive("chatComposing", { ...SIGNAL });
+            await settle();
+            assert.equal(notices(socket)[0].payload.chatRoomId, 91);
+            assert.ok(world.statements.includes(OPEN_ROOM_IF_NONE_SQL));
         });
 
         it("a socket whose user is not a member of the group produces no notice and no dispatch", async () => {
@@ -195,12 +305,12 @@ describe("chatComposing on the student socket", () => {
             assert.equal(dispatch.calls.length, 0);
         });
 
-        it("a group of another phase, an unknown group or a question of another phase produces nothing", async () => {
+        it("a group of another phase, an unknown group or a room of a closed phase produces nothing", async () => {
             const { socket, dispatch } = connectStudent();
             socket.receive("chatComposing", { ...SIGNAL, groupId: 11 });
             socket.receive("chatComposing", { ...SIGNAL, groupId: 12 });
-            socket.receive("chatComposing", { ...SIGNAL, questionId: 31 });
             socket.receive("chatComposing", { ...SIGNAL, phaseId: 21 });
+            socket.receive("chatComposing", { ...ROOM_SIGNAL, chatRoomId: 90 });
             await settle();
             assert.deepEqual(notices(socket), []);
             assert.equal(dispatch.calls.length, 0);
@@ -287,7 +397,7 @@ describe("chatComposing on the student socket", () => {
     });
 
     describe("dispatch to services", () => {
-        it("sends the ephemeral hook the contract's fields with the server's receipt time", async () => {
+        it("sends the ephemeral hook a v2 context with the room and the server's receipt time", async () => {
             const { socket, dispatch, phaseServiceReads } = connectStudent();
             socket.receive("chatComposing", { ...SIGNAL });
             await settle();
@@ -296,13 +406,15 @@ describe("chatComposing on the student socket", () => {
             assert.deepEqual(dispatch.calls, [{
                 hookName: "participant-activity",
                 context:  {
-                    kind:       "composing",
-                    sessionId:  57,
-                    phaseId:    20,
-                    questionId: 30,
-                    groupId:    9,
-                    userId:     44,
-                    receivedAt: 1762959845000,
+                    contextVersion: 2,
+                    kind:           "composing",
+                    sessionId:      57,
+                    phaseId:        20,
+                    groupId:        9,
+                    chatRoomId:     88,
+                    userId:         44,
+                    receivedAt:     new Date(1762959845000).toISOString(),
+                    ttlSeconds:     30,
                 },
                 options: { enabledServiceIds: ["polyadic-agent"] },
             }]);
@@ -322,14 +434,14 @@ describe("chatComposing on the student socket", () => {
             await settle();
 
             assert.equal(notices(socket).length, 12, "the group follows every signal");
-            assert.deepEqual(dispatch.calls.map(({ context }) => [context.kind, context.receivedAt - start]), [
+            assert.deepEqual(dispatch.calls.map(({ context }) => [context.kind, Date.parse(context.receivedAt) - start]), [
                 ["composing", 0],
                 ["composing", 12000],
                 ["stopped", 18000],
             ]);
         });
 
-        it("coalesces per participant and question", async () => {
+        it("coalesces per participant and room, whichever payload names it", async () => {
             const world = createWorld();
             const dispatch = createFakeDispatch();
             const clock = { now: 0 };
@@ -345,7 +457,8 @@ describe("chatComposing on the student socket", () => {
 
             ana.socket.receive("chatComposing", { ...SIGNAL });
             beto.socket.receive("chatComposing", { ...SIGNAL });
-            ana.socket.receive("chatComposing", { ...SIGNAL });
+            ana.socket.receive("chatComposing", { ...ROOM_SIGNAL });
+            ana.socket.receive("chatComposing", { ...SIGNAL, questionId: 31 });
             await settle();
 
             assert.deepEqual(dispatch.calls.map(({ context }) => context.userId), [44, 45]);
@@ -450,8 +563,8 @@ describe("chatComposing on the student socket", () => {
 
             assert.deepEqual(delivered.map(({ serviceId }) => serviceId), ["svc-polyadic"]);
             assert.deepEqual(Object.keys(delivered[0].context).sort(), [
-                "groupId", "kind", "phaseId", "questionId", "receivedAt", "serviceId", "sessionId",
-                "ttlSeconds", "userId",
+                "chatRoomId", "contextVersion", "groupId", "kind", "phaseId", "receivedAt", "serviceId",
+                "sessionId", "ttlSeconds", "userId",
             ]);
             assert.equal(delivered[0].context.ttlSeconds, 30);
             assert.deepEqual(jobsCalls, [], "no job is created or read");
@@ -459,7 +572,7 @@ describe("chatComposing on the student socket", () => {
     });
 
     describe("disconnects", () => {
-        it("tell the group `stopped` for every chat the writer was still composing in", async () => {
+        it("tell the group `stopped` for every room the writer was still composing in", async () => {
             const { socket, world } = connectStudent();
             socket.receive("chatComposing", { ...SIGNAL });
             socket.receive("chatComposing", { ...SIGNAL });
@@ -628,7 +741,8 @@ describe("chatComposing on the student socket", () => {
             await registration.idle();
 
             assert.equal(errors.length, 1);
-            assert.deepEqual(Object.keys(errors[0][1]).sort(), ["error", "groupId", "phaseId", "userId"]);
+            assert.deepEqual(Object.keys(errors[0][1]).sort(),
+                ["chatRoomId", "error", "groupId", "phaseId", "userId"]);
             assert.equal(notices(socket).length, 1);
         });
     });

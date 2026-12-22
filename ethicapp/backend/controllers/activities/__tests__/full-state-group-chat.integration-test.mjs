@@ -1,16 +1,17 @@
 // Integration tests for the chat messages a student's full_state carries
 // (#1122), against a real PostgreSQL database with migrations applied. Each
-// design type with a group chat (semantic differential, whose messages live in
-// differential_chat, and ranking, in chat) gets an activity of two team
-// phases, each with two groups that both wrote messages. A student's
+// design type with a group chat (semantic differential and ranking) gets an
+// activity of two team phases, each with two groups that both wrote messages
+// in their rooms (`chat_rooms`, `chat_messages`, #1373). A student's
 // full_state must carry no message of the other group, nor its authors' ids,
 // on a first call and on a second one served from the cache. Each group also
 // answered the phase's item instance (#1372), and the other group's answers
-// must not reach the student's peer responses. The student's
-// chat reads its own group's messages through
-// GET /groups/:group_id/question/:question_id/chat_messages, checked here too,
-// with the read-only chat of an earlier phase and of a finished activity
-// (#1168): the route reads it and refuses a new message.
+// must not reach the student's peer responses. The student's chat reads its
+// own group's messages through the legacy adapter
+// GET /groups/:group_id/question/:question_id/chat_messages and through
+// GET /chat_rooms/:id/messages, checked here too, with the read-only chat of
+// an earlier phase and of a finished activity (#1168): the routes read it and
+// refuse a new message.
 //
 // The Redis cache client's get, set and del are replaced by an in-memory map,
 // as in the route's guardrail test, so the suite needs PostgreSQL only.
@@ -113,7 +114,8 @@ async function idForStageAndActor() {
 }
 
 // What each design type stores: the phase's one question (an item of the
-// ranking, a question of the semantic differential) and a chat message.
+// ranking, a question of the semantic differential). Messages are in rooms,
+// whatever the type.
 const designTypes = {
     semantic_differential: {
         async createPhase(sessionId, number) {
@@ -128,12 +130,6 @@ const designTypes = {
                 RETURNING id;
             `, [sessionId, phase.id]);
             return { phaseId: phase.id, questionId: question.id };
-        },
-        async writeMessage({ questionId }, groupId, author, content) {
-            await query(`
-                INSERT INTO differential_chat (uid, did, tmid, content)
-                VALUES ($1, $2, $3, $4);
-            `, [author.uid, questionId, groupId, content]);
         },
     },
     ranking: {
@@ -153,14 +149,25 @@ const designTypes = {
             `, [id]);
             return { phaseId: id, questionId: id };
         },
-        async writeMessage({ phaseId }, groupId, author, content) {
-            await query(`
-                INSERT INTO chat (sesid, stageid, uid, tmid, content)
-                SELECT sesid, id, $2, $3, $4 FROM stages WHERE id = $1;
-            `, [phaseId, author.uid, groupId, content]);
-        },
     },
 };
+
+// The group's room in the phase, as phase start opens it (#1371).
+async function openRoom(sessionId, phaseId, groupId) {
+    const [room] = await query(`
+        INSERT INTO chat_rooms (session_id, phase_id, group_id)
+        VALUES ($1, $2, $3)
+        RETURNING id;
+    `, [sessionId, phaseId, groupId]);
+    return room.id;
+}
+
+async function writeMessage(chatRoomId, author, content) {
+    await query(`
+        INSERT INTO chat_messages (chat_room_id, user_id, content)
+        VALUES ($1, $2, $3);
+    `, [chatRoomId, author.uid, content]);
+}
 
 async function createGroup(sessionId, phaseId, members) {
     const [group] = await query(`
@@ -232,11 +239,13 @@ async function createActivity(designType, { teacher, ours, theirs }) {
         const phase = await kind.createPhase(session.id, number);
         phase.ownGroupId = await createGroup(session.id, phase.phaseId, ours);
         phase.otherGroupId = await createGroup(session.id, phase.phaseId, theirs);
+        phase.ownRoomId = await openRoom(session.id, phase.phaseId, phase.ownGroupId);
+        phase.otherRoomId = await openRoom(session.id, phase.phaseId, phase.otherGroupId);
 
         const own = `Own group, phase ${number}, ${randomUUID()}`;
         const other = `Other group, phase ${number}, ${randomUUID()}`;
-        await kind.writeMessage(phase, phase.ownGroupId, ours[1], own);
-        await kind.writeMessage(phase, phase.otherGroupId, theirs[0], other);
+        await writeMessage(phase.ownRoomId, ours[1], own);
+        await writeMessage(phase.otherRoomId, theirs[0], other);
         ownMessages.push(own);
         otherMessages.push(other);
         // Each group's answer to the phase's item instance (#1372): the
@@ -394,6 +403,13 @@ for (const designType of Object.keys(designTypes)) {
             });
         }
 
+        function roomMessages(chatRoomId) {
+            return requestRouter(app.groupMessagesRouter, {
+                path:    `/chat_rooms/${chatRoomId}/messages`,
+                session: student,
+            });
+        }
+
         it("leaves the group chat route returning the student's own group only", async () => {
             for (const [index, phase] of activity.phases.entries()) {
                 const own = await chatMessages(phase, phase.ownGroupId);
@@ -402,9 +418,25 @@ for (const designType of Object.keys(designTypes)) {
                     own.body.chat_transcript.map(({ uid, content }) => ({ uid, content })),
                     [{ uid: groupmate.uid, content: activity.ownMessages[index] }]
                 );
+                assert.equal(own.body.chat_room_id, phase.ownRoomId);
 
                 const other = await chatMessages(phase, phase.otherGroupId);
                 assert.equal(other.status, 403);
+            }
+        });
+
+        it("serves the student's own room only through the room route", async () => {
+            for (const [index, phase] of activity.phases.entries()) {
+                const own = await roomMessages(phase.ownRoomId);
+                assert.equal(own.status, 200);
+                assert.deepEqual(
+                    own.body.chat_messages.map(({ uid, content }) => ({ uid, content })),
+                    [{ uid: groupmate.uid, content: activity.ownMessages[index] }]
+                );
+
+                const other = await roomMessages(phase.otherRoomId);
+                assert.equal(other.status, 403);
+                assertNoOtherGroupData(other.body);
             }
         });
 
@@ -432,6 +464,13 @@ for (const designType of Object.keys(designTypes)) {
             const [earlier] = activity.phases;
             const response = await postMessage(earlier, earlier.ownGroupId);
             assert.equal(response.status, 403);
+            const roomResponse = await requestRouter(app.groupMessagesRouter, {
+                method:  "POST",
+                path:    `/chat_rooms/${earlier.ownRoomId}/messages`,
+                body:    { content: `Late message ${randomUUID()}` },
+                session: student,
+            });
+            assert.equal(roomResponse.status, 403);
             await assertOwnTranscriptUnchanged(earlier, 0);
         });
 
