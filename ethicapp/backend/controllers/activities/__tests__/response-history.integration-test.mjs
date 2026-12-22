@@ -10,9 +10,12 @@
 // revision rose stored again; a submission blocked on the unique constraint
 // by a concurrent one, retried as the next iteration; several concurrent
 // submissions stored with distinct iterations; the v1 body of the student
-// app; the state built from the latest iteration of instances that are not
-// superseded, with the v1 field names; and the history endpoint for the
-// activity's teacher, another teacher and a student.
+// app; a response to a superseded item instance, refused with nothing
+// stored; the state built from the latest iteration of instances that are
+// not superseded, with the v1 field names; the group's previous responses,
+// limited to the phases the phase's `prev_ans` names and never the phase
+// itself; and the history endpoint for the activity's teacher, another
+// teacher and a student.
 //
 // The Redis cache client's get, set and del are replaced by an in-memory map.
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
@@ -278,6 +281,26 @@ describe("responses with their history (#1372)", { skip: SKIP_REASON }, () => {
         });
     });
 
+    it("refuses a response to a superseded item instance, and stores nothing", async () => {
+        const activity = await fixtures.createActivity(teacher, [student], PHASES);
+        const first = await fixtures.startPhase(activity);
+        await query("UPDATE item_instances SET superseded_at = now() WHERE id = $1;",
+            [first.itemInstanceId]);
+        await fixtures.addItemInstance(activity, first.id, 1);
+
+        for (const body of [
+            answer(first, { value: 3 }),
+            { phaseId: first.id, ...answer(first, { value: 3 }) },
+        ]) {
+            const refused = await submit(student, activity.sessionId, body);
+            assert.equal(refused.status, 400);
+            assert.equal(refused.body.code, "QUESTION_NOT_IN_PHASE");
+        }
+        assert.deepEqual(await fixtures.storedResponses(student.uid, first.itemInstanceId), []);
+        assert.equal(notifyTeacher.mock.callCount(), 0);
+        assert.equal(dispatchHook.mock.callCount(), 0);
+    });
+
     describe("the student state, read back from the latest iterations", () => {
         let activity;
         let first;
@@ -380,6 +403,37 @@ describe("responses with their history (#1372)", { skip: SKIP_REASON }, () => {
                 [userId, selection, iteration]).sort((a, b) => a[0] - b[0]),
             [[student.uid, 6, 2], [peer.uid, 3, 1]].sort((a, b) => a[0] - b[0]));
         });
+
+        it("limits the group's previous responses to the phase's prev_ans, never the phase itself",
+            async () => {
+                const previous = phaseNumbers => requestRouter(app.groupsRouter, {
+                    path: `/phases/${second.id}/user_group/${student.uid}/previous_responses`
+                        + `?phase_numbers=${phaseNumbers}&invalidate=true`,
+                    session: student,
+                });
+
+                // The peer answered the current phase; those answers never
+                // come back, whatever the request names.
+                const asked = await previous("2,1,3");
+                assert.equal(asked.status, 200);
+                assert.deepEqual(asked.body.phases.map(({ phaseNumber }) => phaseNumber), [1]);
+
+                for (const phaseNumbers of ["2", "3", "2,3"]) {
+                    const refused = await previous(phaseNumbers);
+                    assert.equal(refused.status, 200);
+                    assert.deepEqual(refused.body, { phaseAnonymous: false, participants: [], phases: [] },
+                        phaseNumbers);
+                }
+
+                // An earlier phase that prev_ans does not name is not read
+                // either.
+                await query("UPDATE stages SET prev_ans = '[]' WHERE id = $1;", [second.id]);
+                try {
+                    assert.deepEqual((await previous("1")).body.phases, []);
+                } finally {
+                    await query("UPDATE stages SET prev_ans = '[1]' WHERE id = $1;", [second.id]);
+                }
+            });
 
         it("leaves out superseded item instances, and keeps them in the history", async () => {
             await query("UPDATE item_instances SET superseded_at = now() WHERE id = $1;",
