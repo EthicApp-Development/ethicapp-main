@@ -407,6 +407,7 @@ export function previousResponsePhaseNumbers(design, phaseDesign) {
             const index = phases.findIndex(phase => phase?.key === entry);
             return index >= 0 ? index + 1 : null;
         }
+        // Legacy: a v1 phase's numbers; #1380 removes this branch.
         const number = Number(entry);
         return Number.isSafeInteger(number) && number > 0 ? number : null;
     });

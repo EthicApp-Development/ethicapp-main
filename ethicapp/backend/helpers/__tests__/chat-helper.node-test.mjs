@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+    CHAT_REQUEST_CODES,
     countPhaseMessages,
     getRoomTranscript,
+    HUMAN_CHAT_CONTENT_TYPE,
+    humanContentTypeRefusal,
     INSERT_CHAT_MESSAGE_SQL,
     legacyTranscriptRow,
     normalizeExternalServiceResultId,
@@ -97,6 +100,9 @@ test("saveChatMessage refuses invalid messages before writing", async () => {
         { chatRoomId: 88, userId: 5, content: "   " },
         { chatRoomId: 88, userId: 5, content: "x".repeat(2001) },
         { chatRoomId: 88, userId: 5, content: "Hello", contentType: "text/html" },
+        // People write plain text (decision of 2026-12-21).
+        { chatRoomId: 88, userId: 5, content: "**Hello**", contentType: "text/markdown" },
+        { chatRoomId: 88, userId: 5, externalAgentId: 9, content: "**Hello**", contentType: "text/markdown" },
         // Only a message with externalAgentId can link a callback result.
         { chatRoomId: 88, userId: 5, externalServiceResultId: RESULT_ID, content: "Hello" },
         { chatRoomId: 88, externalAgentId: 9, externalServiceResultId: "not-a-uuid", content: "Hello" },
@@ -106,6 +112,37 @@ test("saveChatMessage refuses invalid messages before writing", async () => {
             JSON.stringify(message).slice(0, 80));
         assert.equal(calls.length, 0);
     }
+});
+
+test("a person's message is text/plain, and an agent's may be text/markdown", async () => {
+    assert.equal(HUMAN_CHAT_CONTENT_TYPE, "text/plain");
+
+    const person = createExecSQL();
+    await saveChatMessage({ chatRoomId: 88, userId: 5, content: "Plain", contentType: "text/plain" },
+        { execSQL: person.execSQL });
+    assert.equal(person.calls[0].params[7], "text/plain");
+
+    const agent = createExecSQL();
+    await saveChatMessage({ chatRoomId: 88, externalAgentId: 9, content: "**Bold**", contentType: "text/markdown" },
+        { execSQL: agent.execSQL });
+    assert.equal(agent.calls[0].params[7], "text/markdown");
+});
+
+test("humanContentTypeRefusal accepts only an absent or plain-text content type, with a localized refusal", () => {
+    for (const contentType of [undefined, null, "text/plain"]) {
+        assert.equal(humanContentTypeRefusal(contentType, "es_CL"), null, String(contentType));
+    }
+    for (const contentType of ["text/markdown", "text/html", "", "TEXT/PLAIN", 1, {}]) {
+        const refusal = humanContentTypeRefusal(contentType);
+        assert.equal(refusal.status, 400, String(contentType));
+        assert.equal(refusal.code, CHAT_REQUEST_CODES.UNSUPPORTED_CONTENT_TYPE);
+    }
+    assert.equal(humanContentTypeRefusal("text/markdown", "en_US").error,
+        "Chat messages can only be plain text.");
+    assert.equal(humanContentTypeRefusal("text/markdown", "es_CL").error,
+        "Los mensajes del chat solo pueden ser texto plano.");
+    assert.equal(humanContentTypeRefusal("text/markdown", "fr_FR").error,
+        "Chat messages can only be plain text.");
 });
 
 test("normalizeExternalServiceResultId accepts uuids only", () => {

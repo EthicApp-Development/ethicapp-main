@@ -11,7 +11,8 @@
 // GET /groups/:group_id/question/:question_id/chat_messages and through
 // GET /chat_rooms/:id/messages, checked here too, with the read-only chat of
 // an earlier phase and of a finished activity (#1168): the routes read it and
-// refuse a new message.
+// refuse a new message. The other group's chat is answered 404, as an
+// unknown one (wave 3 review of epic #1364).
 //
 // The Redis cache client's get, set and del are replaced by an in-memory map,
 // as in the route's guardrail test, so the suite needs PostgreSQL only.
@@ -421,7 +422,7 @@ for (const designType of Object.keys(designTypes)) {
                 assert.equal(own.body.chat_room_id, phase.ownRoomId);
 
                 const other = await chatMessages(phase, phase.otherGroupId);
-                assert.equal(other.status, 403);
+                assert.equal(other.status, 404);
             }
         });
 
@@ -435,7 +436,7 @@ for (const designType of Object.keys(designTypes)) {
                 );
 
                 const other = await roomMessages(phase.otherRoomId);
-                assert.equal(other.status, 403);
+                assert.equal(other.status, 404);
                 assertNoOtherGroupData(other.body);
             }
         });
@@ -487,7 +488,7 @@ for (const designType of Object.keys(designTypes)) {
                 await assertOwnTranscriptUnchanged(phase, index);
 
                 const other = await chatMessages(phase, phase.otherGroupId);
-                assert.equal(other.status, 403, `phase ${index + 1}`);
+                assert.equal(other.status, 404, `phase ${index + 1}`);
             }
         });
     });
