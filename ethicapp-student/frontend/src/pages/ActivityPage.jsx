@@ -83,7 +83,7 @@ export default function ActivityPage() {
   const { session, sessionRefreshKey } = useOutletContext();
   const { sessionId } = useParams();
   const [localState, dispatch] = useReducer(sessionDetailReducer, initialSessionDetailState);
-  const [chatRefreshTokenByPhaseId, setChatRefreshTokenByPhaseId] = useState({});
+  const [chatRefreshTokenByRoomId, setChatRefreshTokenByRoomId] = useState({});
   const [externalServiceResults, setExternalServiceResults] = useState([]);
   const [externalResultToggles, setExternalResultToggles] = useState({});
   const [groupIdByPhaseId, setGroupIdByPhaseId] = useState({});
@@ -516,7 +516,7 @@ export default function ActivityPage() {
     loadCurrentPhaseState,
     loadFullState,
     dispatch,
-    setChatRefreshTokenByPhaseId,
+    setChatRefreshTokenByRoomId,
     activityCurrentPhaseId: activityState?.descriptor?.currentPhaseId,
     setGroupIdByPhaseId,
     setGroupContextByPhaseId,
@@ -648,14 +648,12 @@ export default function ActivityPage() {
     ));
   }, [defaultExpandedKey]);
 
-  const designType = activityState?.descriptor?.design?.type ?? localState.activityDescriptor?.design?.type ?? '';
-
   // The student's unsent answers, kept on the device and sent for them
-  // when a hard-mode phase runs out of time (#1118). Only the semantic
-  // differential has answers to keep; the ranking view is a placeholder.
-  const keepsDrafts = designType === 'semantic_differential';
-  const canKeepDrafts = session.isAuthenticated && Boolean(selectedSession) && keepsDrafts && shouldLoadActivityData;
-  const { draftsByPhaseId, draftsRef, setTaskDraft } = usePhaseDrafts({
+  // when a hard-mode phase runs out of time (#1118). Each item's type says
+  // whether it keeps drafts (utils/phaseDrafts.js, #1377); the page never
+  // reads the design's type.
+  const canKeepDrafts = session.isAuthenticated && Boolean(selectedSession) && shouldLoadActivityData;
+  const { draftsByPhaseId, draftsRef, setItemDraft } = usePhaseDrafts({
     userId: session.uid,
     sessionId: selectedSession?.id,
     phases: activityState?.phases,
@@ -686,23 +684,18 @@ export default function ActivityPage() {
       });
     }
 
-    const phaseIconClassByDesign = {
-      semantic_differential: { iconClass: 'fa-file', iconStyle: 'regular' },
-      ranking: { iconClass: 'fa-puzzle-piece', iconStyle: 'solid' }
-    };
-    const phaseIconConfig = phaseIconClassByDesign[designType] ?? { iconClass: 'fa-puzzle-piece', iconStyle: 'solid' };
-
+    // One icon for every phase: a phase may mix item types (#1377).
     phaseTabs.forEach((phase) => {
       entries.push({
         id: `phase-${phase.id ?? phase.number}`,
         label: `${t('sessionDetail.phaseN')} ${phase.number}`,
-        iconClass: phaseIconConfig.iconClass,
-        iconStyle: phaseIconConfig.iconStyle
+        iconClass: 'fa-file',
+        iconStyle: 'regular'
       });
     });
 
     return entries;
-  }, [designType, hasCaseTab, phaseTabs, t]);
+  }, [hasCaseTab, phaseTabs, t]);
 
   useEffect(() => {
     if (tabEntries.length === 0) {
@@ -883,13 +876,12 @@ export default function ActivityPage() {
                     t={t}
                     phases={phaseTabs}
                     currentPhaseId={currentPhaseId}
-                    designType={designType}
                     isSessionFinished={isSessionFinished}
                     onSubmitPhaseResponse={submitPhaseResponse}
                     draftsByPhaseId={draftsByPhaseId}
-                    onTaskDraftChange={setTaskDraft}
+                    onItemDraftChange={setItemDraft}
                     autoSendOutcomesByPhaseId={deadlineDrafts.outcomesByPhaseId}
-                    chatRefreshTokenByPhaseId={chatRefreshTokenByPhaseId}
+                    chatRefreshTokenByRoomId={chatRefreshTokenByRoomId}
                     chatSocket={connectedSocket}
                     externalResponseProcessingByPhaseId={externalResponseProcessingByPhaseId}
                     externalResultsByPhaseId={externalResultsByPhaseId}

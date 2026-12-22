@@ -2,25 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { legacyUserApi } from '../../../api/studentApi.js';
 import { useComposingNotices } from '../../../pages/session-detail/hooks/useComposingNotices.js';
 import { useComposingSignal } from '../../../pages/session-detail/hooks/useComposingSignal.js';
+import RichText from '../../common/RichText.jsx';
 import AtsFeedbackBubble from './AtsFeedbackBubble.jsx';
 import ChatComposingNotice from './ChatComposingNotice.jsx';
-import { chatMessageAuthorName } from '../../../utils/chatMessageAuthor.js';
+import { MARKDOWN, chatMessageRequest, chatRoomMessages, chatSendErrorMessage } from '../../../utils/chatRoomMessages.js';
 import { isPhaseAnonymous } from '../../../utils/phaseAnonymity.js';
 
 const DEFAULT_HEIGHT_PX = 320;
 const MIN_HEIGHT_PX = 220;
-const ATS_FEEDBACK_PREFIX = 'ATS_FEEDBACK_V1:';
-
-function resolvePhaseGroupId(phase) {
-  const group = phase?.group;
-  const groupId = Number(
-    phase?.groupId
-    ?? group?.id
-    ?? group?.groupId
-  );
-
-  return Number.isInteger(groupId) && groupId > 0 ? groupId : null;
-}
 
 function resolveDisplayName(message, participantsByUserId, isAnonymous, t) {
   if (message.authorRole === 'external_service') {
@@ -55,57 +44,17 @@ function resolveDisplayName(message, participantsByUserId, isAnonymous, t) {
     }
   }
 
-  if (typeof message.authorName === 'string' && message.authorName.trim().length > 0) {
-    return message.authorName.trim();
-  }
-
   return t('sessionDetail.chatPeerAuthor');
 }
 
-function parseAtsFeedbackPayload(content) {
-  if (typeof content !== 'string') {
-    return null;
+// A message's content: an external agent's Markdown as the app renders a
+// teacher's texts, anything else, a participant's or the teacher's message
+// included, as plain text (decision I of epic #1364).
+function MessageContent({ message }) {
+  if (message.contentType === MARKDOWN) {
+    return <RichText className="mb-0" text={message.content} contentType={MARKDOWN} />;
   }
-
-  if (!content.startsWith(ATS_FEEDBACK_PREFIX)) {
-    return null;
-  }
-
-  const rawPayload = content.slice(ATS_FEEDBACK_PREFIX.length).trim();
-  if (!rawPayload) {
-    return null;
-  }
-
-  try {
-    const parsedPayload = JSON.parse(rawPayload);
-    return parsedPayload && typeof parsedPayload === 'object' ? parsedPayload : null;
-  } catch {
-    return null;
-  }
-}
-
-function normalizeMessage(message) {
-  const id = Number(message?.id ?? message?.msgid ?? message?.mid);
-  const authorId = Number(message?.uid ?? message?.user_id ?? message?.author_id);
-  const authorRole = message?.author_role ?? message?.authorRole ?? '';
-  const authorName = chatMessageAuthorName(message, authorRole);
-  const externalServiceId = message?.external_service_id ?? message?.externalServiceId ?? '';
-  const content = typeof message?.content === 'string' ? message.content.trim() : '';
-  const atsFeedback = parseAtsFeedbackPayload(content);
-  const createdAt = message?.stime ?? message?.date ?? message?.created_at ?? message?.createdAt ?? '';
-  const parentId = Number(message?.parent_id ?? message?.parentId);
-
-  return {
-    id: Number.isInteger(id) ? id : Math.random(),
-    authorId: Number.isInteger(authorId) ? authorId : null,
-    authorName: typeof authorName === 'string' ? authorName : '',
-    authorRole: typeof authorRole === 'string' ? authorRole : '',
-    externalServiceId: typeof externalServiceId === 'string' ? externalServiceId : '',
-    content,
-    atsFeedback,
-    createdAt: typeof createdAt === 'string' ? createdAt : '',
-    parentId: Number.isInteger(parentId) ? parentId : null
-  };
+  return message.content;
 }
 
 function formatMessageTime(value) {
@@ -133,7 +82,12 @@ function summarizeMessageForReply(message) {
   return typeof message?.content === 'string' ? message.content : '';
 }
 
-export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phase, chatRefreshToken, userId, readOnly = false, chatSocket = null, t }) {
+/**
+ * The group's chat in a phase: its room (`chatRoomId`, #1373, #1377), read
+ * and written through GET and POST /chat_rooms/:id/messages. The composing
+ * signals and notices name the room too.
+ */
+export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phase, chatRoomId, chatRefreshToken, userId, readOnly = false, chatSocket = null, t }) {
   const [heightPx, setHeightPx] = useState(DEFAULT_HEIGHT_PX);
   const [messages, setMessages] = useState([]);
   const [draftMessage, setDraftMessage] = useState('');
@@ -151,7 +105,6 @@ export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phas
     onHeightChange(isOpen ? heightPx : 0);
   }, [heightPx, isOpen, onHeightChange]);
 
-  const groupId = resolvePhaseGroupId(phase);
   const participantsByUserId = useMemo(() => {
     const participants = Array.isArray(phase?.groupParticipants) ? phase.groupParticipants : [];
 
@@ -177,35 +130,27 @@ export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phas
     Number.isInteger(replyToMessageId) ? messagesById[replyToMessageId] ?? null : null
   ), [replyToMessageId, messagesById]);
 
-  const fallbackQuestionId = useMemo(() => {
-    const orderedTasks = Array.isArray(phase?.tasks) ? [...phase.tasks] : [];
-    orderedTasks.sort((leftTask, rightTask) => Number(leftTask?.order ?? 0) - Number(rightTask?.order ?? 0));
-    return Number(orderedTasks[0]?.id);
-  }, [phase]);
+  const hasRoom = Number.isInteger(chatRoomId) && chatRoomId > 0;
 
   // Tells the group that the student is writing (#656): only that the
   // draft changed, never what it holds, and only while the composer is
   // shown and the socket is connected.
   const composingSignal = useComposingSignal({
     socket: chatSocket,
-    phaseId: phase?.id,
-    questionId: fallbackQuestionId,
-    groupId,
+    chatRoomId,
     enabled: isOpen && !readOnly
   });
 
-  // Shows who else is writing (#1007), from the group's notices.
+  // Shows who else is writing in the room (#1007), from the group's notices.
   const composingNotices = useComposingNotices({
     socket: chatSocket,
-    phaseId: phase?.id,
-    groupId,
-    questionId: fallbackQuestionId,
+    chatRoomId,
     userId,
     enabled: isOpen && !readOnly
   });
 
   const loadMessages = async () => {
-    if (!Number.isInteger(groupId) || groupId <= 0 || !Number.isInteger(fallbackQuestionId) || fallbackQuestionId <= 0) {
+    if (!hasRoom) {
       return;
     }
 
@@ -213,13 +158,12 @@ export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phas
     const requestedAt = composingNotices.transcriptRequested();
 
     try {
-      const { data } = await legacyUserApi.get(`/groups/${groupId}/question/${fallbackQuestionId}/chat_messages`);
-      const chatTranscript = Array.isArray(data?.chat_transcript) ? data.chat_transcript : [];
-      const loadedMessages = chatTranscript.map(normalizeMessage);
+      const { data } = await legacyUserApi.get(`/chat_rooms/${chatRoomId}/messages`);
+      const loadedMessages = chatRoomMessages(data);
       setMessages(loadedMessages.filter((message) => message.content.length > 0));
-      composingNotices.transcriptLoaded(loadedMessages, { groupId, questionId: fallbackQuestionId, requestedAt });
+      composingNotices.transcriptLoaded(loadedMessages, { chatRoomId, requestedAt });
       setReplyToMessageId((currentReplyToMessageId) => (
-        Number.isInteger(currentReplyToMessageId) && chatTranscript.some((message) => Number(message?.id ?? message?.msgid ?? message?.mid) === currentReplyToMessageId)
+        Number.isInteger(currentReplyToMessageId) && loadedMessages.some((message) => message.id === currentReplyToMessageId)
           ? currentReplyToMessageId
           : null
       ));
@@ -237,7 +181,7 @@ export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phas
     }
 
     loadMessages();
-  }, [isOpen, groupId, fallbackQuestionId]);
+  }, [isOpen, chatRoomId]);
 
   useEffect(() => {
     if (!isOpen || !chatRefreshToken) {
@@ -286,23 +230,20 @@ export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phas
   const sendMessage = async () => {
     const content = draftMessage.trim();
 
-    if (readOnly || !content || sending || !Number.isInteger(groupId) || groupId <= 0 || !Number.isInteger(fallbackQuestionId) || fallbackQuestionId <= 0) {
+    if (readOnly || !content || sending || !hasRoom) {
       return;
     }
 
     composingSignal.stopped();
     setSending(true);
     try {
-      await legacyUserApi.post(`/phases/${phase.id}/question/${fallbackQuestionId}/chat_messages`, {
-        group_id: groupId,
-        content,
-        parent_id: Number.isInteger(replyToMessageId) ? replyToMessageId : null
-      });
+      // People send plain text only (decision I of epic #1364).
+      await legacyUserApi.post(`/chat_rooms/${chatRoomId}/messages`, chatMessageRequest(content, replyToMessageId));
       setDraftMessage('');
       setReplyToMessageId(null);
       await loadMessages();
-    } catch {
-      setErrorMessage(t('sessionDetail.chatSendError'));
+    } catch (error) {
+      setErrorMessage(chatSendErrorMessage(error, t));
     } finally {
       setSending(false);
     }
@@ -367,7 +308,7 @@ export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phas
                   className="rounded px-2 py-1 text-dark border shadow-sm"
                   style={{ maxWidth: '85%', backgroundColor: isOwnMessage ? '#deffcf' : isExternalAgent ? '#fdf6c3' : '#ffffff' }}
                 >
-                  {message.atsFeedback ? <AtsFeedbackBubble feedback={message.atsFeedback} t={t} /> : message.content}
+                  {message.atsFeedback ? <AtsFeedbackBubble feedback={message.atsFeedback} t={t} /> : <MessageContent message={message} />}
                 </div>
                 {!readOnly ? (
                   <button

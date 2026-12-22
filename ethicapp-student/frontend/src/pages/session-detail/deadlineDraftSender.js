@@ -26,10 +26,10 @@ export { DRAFT_OUTCOMES };
  * (any other reason), which the server refuses. A page that starts watching
  * a deadline already passed (a reload after 00:00) sends nothing for it.
  *
- * No answer is sent twice: a task with a send in flight (automatic or the
- * student's own, `trackManual`) is skipped, and so is an answer already
- * sent with the same content while the page has not reloaded the stored
- * answers yet. A failed send is tried again only by a later trigger of
+ * No answer is sent twice: an item with a send in flight (automatic or the
+ * student's own, `trackManual`) is skipped, and so is a response body
+ * already sent with the same content while the page has not reloaded the
+ * stored answers yet. A failed send is tried again only by a later trigger of
  * the same phase (a network failure before the deadline, sent again at
  * 00:00), never in a loop; after the transition nothing is left to try.
  *
@@ -62,27 +62,30 @@ function positiveInteger(value) {
   return value !== null && value !== undefined && Number.isInteger(number) && number > 0 ? number : null;
 }
 
-function fingerprint(answer) {
-  return JSON.stringify([answer?.value ?? null, answer?.justification ?? '']);
+// A response body as sent: the item type's body builder always writes its
+// keys in the same order, so equal bodies give equal fingerprints.
+function fingerprint(body) {
+  return JSON.stringify(body ?? null);
 }
 
 /**
  * @param {object} options
- * @param {(phaseId: number) => Array<{ taskId: number, answer: { value: number|null, justification: string }, problem: string|null }>} options.collectUnsent
- *     The phase's answers that differ from the stored ones (phaseDrafts.js, `unsentDrafts`).
- * @param {(payload: { phaseId: number, questionId: number, value: number, justification: string }) => Promise<unknown>} options.submit
+ * @param {(phaseId: number) => Array<{ itemInstanceId: number, body: object|null, problem: string|null }>} options.collectUnsent
+ *     The phase's answers that differ from the stored ones, with the
+ *     response body to send (phaseDrafts.js, `unsentDrafts`).
+ * @param {(payload: { phaseId: number, itemInstanceId: number, body: object }) => Promise<unknown>} options.submit
  *     POST /activities/:id/response; rejects when the server refuses.
- * @param {(sent: { phaseId: number, taskIds: number[] }) => Promise<unknown>|void} [options.afterSent]
+ * @param {(sent: { phaseId: number, itemInstanceIds: number[] }) => Promise<unknown>|void} [options.afterSent]
  *     After a trigger sent at least one answer: reload the stored answers.
  * @param {(report: { phaseId: number, outcomes: object, final: boolean, trigger: string }) => void} [options.onOutcome]
- *     Every automatic outcome of the phase so far, by task id
+ *     Every automatic outcome of the phase so far, by item instance id
  *     (`{ status, reason }`, DRAFT_OUTCOMES): when a trigger starts sending,
  *     once it is done, and when the student's own submit replaces one.
  *     `final` is true when the deadline and transition triggers are done.
  *     Only those record a draft as kept: before the deadline the student
  *     may still finish it.
  * @param {(phaseId: number) => object} [options.loadOutcomes]
- *     The outcomes the phase already had, by task id (kept on the device
+ *     The outcomes the phase already had, by item instance id (kept on the device
  *     across reloads, phaseDrafts.js `createDraftOutcomeStore`).
  * @param {(error: unknown) => void} [options.onError]
  */
@@ -108,7 +111,7 @@ export function createDeadlineDraftSender({
   // The deadline each trigger last fired for, by phase.
   const fired = new Map();
   const handledTransitions = new Set();
-  // Sends in flight by `${phaseId}:${taskId}`, and the content last sent.
+  // Sends in flight by `${phaseId}:${itemInstanceId}`, and the body last sent.
   const inFlight = new Map();
   const sentContent = new Map();
   const pendingByPhase = new Map();
@@ -134,8 +137,8 @@ export function createDeadlineDraftSender({
     fired.set(phaseId, { ...(fired.get(phaseId) ?? {}), [trigger]: deadlineAt });
   }
 
-  function taskKey(phaseId, taskId) {
-    return `${phaseId}:${taskId}`;
+  function itemKey(phaseId, itemInstanceId) {
+    return `${phaseId}:${itemInstanceId}`;
   }
 
   function outcomesFor(phaseId) {
@@ -147,7 +150,7 @@ export function createDeadlineDraftSender({
         onError(error);
       }
       outcomesByPhase.set(phaseId, new Map(
-        Object.entries(initial).map(([taskId, outcome]) => [Number(taskId), outcome])
+        Object.entries(initial).map(([itemInstanceId, outcome]) => [Number(itemInstanceId), outcome])
       ));
     }
     return outcomesByPhase.get(phaseId);
@@ -178,27 +181,22 @@ export function createDeadlineDraftSender({
 
   // Before the deadline a failed send is not reported as kept: the student
   // is still at work, and the 00:00 trigger tries again.
-  function sendOne(phaseId, taskId, answer, final) {
-    const key = taskKey(phaseId, taskId);
-    const content = fingerprint(answer);
+  function sendOne(phaseId, itemInstanceId, body, final) {
+    const key = itemKey(phaseId, itemInstanceId);
+    const content = fingerprint(body);
     const outcomes = outcomesFor(phaseId);
-    const previous = outcomes.get(taskId);
-    outcomes.set(taskId, { status: DRAFT_OUTCOMES.SENDING, reason: null });
+    const previous = outcomes.get(itemInstanceId);
+    outcomes.set(itemInstanceId, { status: DRAFT_OUTCOMES.SENDING, reason: null });
     const request = Promise.resolve()
-      .then(() => submit({
-        phaseId,
-        questionId: taskId,
-        value: answer.value,
-        justification: answer.justification
-      }))
+      .then(() => submit({ phaseId, itemInstanceId, body }))
       .then(() => {
         sentContent.set(key, content);
-        outcomes.set(taskId, { status: DRAFT_OUTCOMES.SENT, reason: null });
+        outcomes.set(itemInstanceId, { status: DRAFT_OUTCOMES.SENT, reason: null });
         return true;
       }, (error) => {
-        if (final) outcomes.set(taskId, { status: DRAFT_OUTCOMES.KEPT, reason: SEND_FAILED });
-        else if (previous) outcomes.set(taskId, previous);
-        else outcomes.delete(taskId);
+        if (final) outcomes.set(itemInstanceId, { status: DRAFT_OUTCOMES.KEPT, reason: SEND_FAILED });
+        else if (previous) outcomes.set(itemInstanceId, previous);
+        else outcomes.delete(itemInstanceId);
         if (!disposed) onError(error);
         return false;
       });
@@ -215,38 +213,40 @@ export function createDeadlineDraftSender({
 
     const final = trigger !== DRAFT_SEND_TRIGGERS.BEFORE_DEADLINE;
     const outcomes = outcomesFor(phaseId);
-    const unsentTaskIds = new Set(drafts.map(({ taskId }) => taskId));
+    const unsentItemIds = new Set(drafts.map(({ itemInstanceId }) => itemInstanceId));
     // A draft kept earlier that is no longer unsent (the student submitted
     // it, or undid the change) has nothing left to report.
-    [...outcomes.entries()].forEach(([taskId, outcome]) => {
-      if (outcome.status === DRAFT_OUTCOMES.KEPT && !unsentTaskIds.has(taskId)) outcomes.delete(taskId);
+    [...outcomes.entries()].forEach(([itemInstanceId, outcome]) => {
+      if (outcome.status === DRAFT_OUTCOMES.KEPT && !unsentItemIds.has(itemInstanceId)) {
+        outcomes.delete(itemInstanceId);
+      }
     });
 
     const sends = [];
-    drafts.forEach(({ taskId, answer, problem }) => {
-      const key = taskKey(phaseId, taskId);
-      if (inFlight.has(key) || sentContent.get(key) === fingerprint(answer)) return;
+    drafts.forEach(({ itemInstanceId, body, problem }) => {
+      const key = itemKey(phaseId, itemInstanceId);
+      if (inFlight.has(key) || (!problem && sentContent.get(key) === fingerprint(body))) return;
 
-      if (problem) {
+      if (problem || !body) {
         // Only once time ran out: before, the student may still finish it.
-        if (final) outcomes.set(taskId, { status: DRAFT_OUTCOMES.KEPT, reason: problem });
+        if (final) outcomes.set(itemInstanceId, { status: DRAFT_OUTCOMES.KEPT, reason: problem });
         return;
       }
-      sends.push(sendOne(phaseId, taskId, answer, final).then((ok) => (ok ? taskId : null)));
+      sends.push(sendOne(phaseId, itemInstanceId, body, final).then((ok) => (ok ? itemInstanceId : null)));
     });
 
     // The page says which answers are on their way.
     if (sends.length > 0) report(phaseId, false, trigger);
 
-    const sentTaskIds = (await Promise.all(sends)).filter((taskId) => taskId !== null);
+    const sentItemIds = (await Promise.all(sends)).filter((itemInstanceId) => itemInstanceId !== null);
     // Sends started earlier, by another trigger or the student, settle too
     // before the outcome is reported.
     await Promise.allSettled([...(pendingByPhase.get(phaseId) ?? [])]);
     if (disposed) return;
 
-    if (sentTaskIds.length > 0) {
+    if (sentItemIds.length > 0) {
       try {
-        await afterSent({ phaseId, taskIds: sentTaskIds });
+        await afterSent({ phaseId, itemInstanceIds: sentItemIds });
       } catch (error) {
         onError(error);
       }
@@ -339,24 +339,26 @@ export function createDeadlineDraftSender({
     },
 
     /**
-     * The student's own submit of `payload` `{ phaseId, questionId, value,
-     * justification }`, made by `send`, which resolves to `{ ok }`. While it
-     * runs no automatic send of that task starts; once accepted, the same
-     * content is not sent again.
+     * The student's own submit of `payload` `{ phaseId, itemInstanceId,
+     * body }`, made by `send`, which resolves to `{ ok }`. While it runs no
+     * automatic send of that item starts; once accepted, the same body is
+     * not sent again.
      */
     trackManual(payload, send) {
       const phaseId = positiveInteger(payload?.phaseId);
-      const taskId = positiveInteger(payload?.questionId);
+      const itemInstanceId = positiveInteger(payload?.itemInstanceId);
       const request = Promise.resolve().then(send);
-      if (phaseId === null || taskId === null) return request;
+      if (phaseId === null || itemInstanceId === null) return request;
 
-      const key = taskKey(phaseId, taskId);
-      const content = fingerprint({ value: payload.value, justification: payload.justification ?? '' });
+      const key = itemKey(phaseId, itemInstanceId);
+      const content = fingerprint(payload.body);
       return track(phaseId, key, request.then((result) => {
         if (result?.ok) {
           sentContent.set(key, content);
           // Submitted by the student, not for them: nothing left to report.
-          if (outcomesFor(phaseId).delete(taskId) && !disposed) report(phaseId, false, DRAFT_SEND_TRIGGERS.MANUAL);
+          if (outcomesFor(phaseId).delete(itemInstanceId) && !disposed) {
+            report(phaseId, false, DRAFT_SEND_TRIGGERS.MANUAL);
+          }
         }
         return result;
       }));

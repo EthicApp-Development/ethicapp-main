@@ -2,7 +2,7 @@
  * Reads the results external services published to a student in an activity
  * (epic #1123, #1127): `GET /activities/:id/users/:user_id/external_service_results`
  * on the legacy EthicApp API, next to `full_state`. The answer is
- * `{ results: [{ serviceId, resultId, phaseId, questionId, component,
+ * `{ results: [{ serviceId, resultId, phaseId, itemInstanceId, component,
  * payload, message, status, publishedAt }] }`, oldest first, never cached.
  *
  * The client is passed in (the page passes `legacyUserApi`), so the request
