@@ -196,16 +196,41 @@ describe("previousResponsePhaseNumbers", () => {
 
 describe("legacyResponseSignals", () => {
     // The hook context is v2 since #1376 (helpers/hook-dispatch-contexts.js);
-    // only the dashboard's socket payload keeps its v1 shape.
-    it("maps a stored response to the v1 socket payload only", () => {
+    // only the dashboard's socket payload is built here.
+    it("maps a stored response to the teacher's socket payload only", () => {
         const signals = legacyResponseSignals({
+            phaseId:      70,
             userId:       9,
-            itemInstance: { id: 21, itemType: "semantic-differential" },
-            response:     { id: 300, body: { value: 4 } },
+            itemInstance: { id: 21, itemKey: "item-key", itemType: "semantic-differential" },
+            response:     {
+                id:             300,
+                itemInstanceId: 21,
+                userId:         9,
+                groupId:        77,
+                body:           { value: 4 },
+                iteration:      3,
+                submittedAt:    "2026-12-21T12:00:00.000Z",
+            },
         });
 
+        // The response in the shape of the teacher's APIs, with its phase
+        // (#1374), and the v1 fields the dashboard reads until #1378.
         assert.deepEqual(signals, {
-            notification: { type: "semantic_differential", uid: 9, did: 21, sel: 4, comment: null },
+            notification: {
+                itemInstanceId: 21,
+                itemKey:        "item-key",
+                userId:         9,
+                groupId:        77,
+                body:           { value: 4 },
+                iteration:      3,
+                submittedAt:    "2026-12-21T12:00:00.000Z",
+                phaseId:        70,
+                type:           "semantic_differential",
+                uid:            9,
+                did:            21,
+                sel:            4,
+                comment:        null,
+            },
         });
     });
 });

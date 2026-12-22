@@ -223,7 +223,9 @@ router.post("/activities/:id/response", async (req, res) => {
         });
 
         if (created) {
-            const { notification } = legacyResponseSignals({ userId, itemInstance, response });
+            const { notification } = legacyResponseSignals({
+                phaseId, userId, itemInstance, response,
+            });
             responseSubmissionEffects.notifyTeacher(sessionId, phaseId, notification);
             if (!previousPhase) {
                 responseSubmissionEffects.dispatchHook({ phaseId, itemInstance, response });
