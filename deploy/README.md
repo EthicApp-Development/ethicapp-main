@@ -1284,8 +1284,14 @@ Additions holds data of the wiped activities that V57 does not reach:
   `ethicapp-s<session>-p<phase>-g<group>`, their messages, with the
   participants' texts and EthicApp user ids in `participant_id`, and their
   room participants;
-- the tutor's (ATS) data in Redis. PLACEHOLDER(#343-e): the tutor's data
-  lifetimes and cleanup, pending the fix in ai-additions#344;
+- the tutor's (ATS) data in Redis (DB 1). EthicApp closes its tutor sessions
+  when each phase ends, so after a normal flow only the owner index
+  `user_tasks:<EthicApp user id>` is left: the user's task ids with session
+  id and client, and no argument or response text. With the default 24-hour
+  session setting, an open session lives 24 hours, the Celery result of a
+  task 24 hours after the task ends, and the owner index up to about 49
+  hours after each submission. Two days after the freeze, nothing of the
+  wiped activities is left there, even without the cleanup of item 5;
 - Case Analyst's results in Redis, which expire after an hour; they concern
   cases and designs, which the wipe keeps.
 
@@ -1414,9 +1420,37 @@ calls the first two `pa-backend` and `at-backend`.
    rooms with old names are 0, and rooms with `ethicapp-r` names are
    unchanged.
 
-5. The tutor's data in Redis. PLACEHOLDER(#343-e): the tutor's data
-   lifetimes and cleanup, pending the fix in ai-additions#344. Case Analyst
-   needs nothing.
+5. The tutor's data in Redis, optional. Without this item it expires within
+   about 49 hours of the last submission (see the list above). To remove it
+   now, after the `ai-db` dump and the Polyadic cleanup, a dry run and then
+   the deletion (the tutor keeps running):
+
+   ```bash
+   dcai exec ats-flask-app \
+     python -m modules.sessions.client_session_cleanup --client-id "$CLIENT_ID" \
+     --created-before "$FREEZE" | tee "$ARCHIVE/tutor-cleanup-dry-run.txt"
+   dcai exec ats-flask-app \
+     python -m modules.sessions.client_session_cleanup --client-id "$CLIENT_ID" \
+     --created-before "$FREEZE" --execute | tee "$ARCHIVE/tutor-cleanup.txt"
+   ```
+
+   For EthicApp's client it removes the open sessions (their history and
+   per-task keys), the Celery results of those sessions' tasks and of the
+   tasks the owner index names, and the client's owner index entries; a
+   user's index is deleted once it is empty, and other clients' entries
+   stay. `--created-before` keeps open sessions created at or after the
+   freeze with their entries; entries of closed sessions carry no time and
+   are removed anyway, which the output notes. The output counts sessions,
+   history entries, per-task keys, owner index entries (with users and
+   indexes emptied and deleted), kept owner index entries of other clients or
+   without a client, and Celery results, as `Would remove` in the dry run and
+   `Removed` with `--execute`. The service is `ats-flask-app` in the
+   deployment's Compose files (`at-backend` in ethicapp-ai-additions' root
+   development stack). ethicapp-ai-additions documents it in `deploy/README.md`,
+   "Argumentation Tutor data in Redis", and in `argumentation-tutor/README.md`,
+   "Client cleanup".
+
+   Case Analyst needs nothing.
 
 #### Local restore of the `ai-db` dump
 
@@ -1710,7 +1744,8 @@ record holds:
   decision K), never their contents; the `counts` of the dry run and the
   apply reports, compared with step 2's rehearsal; `polyadic-counts-before.txt`,
   `polyadic-counts-after.txt` and the outputs of the Polyadic cleanup, and
-  whether the tutor's Redis cleanup ran; how long the migration job and the
+  the counts of the tutor's Redis cleanup (dry run and execution) or that it
+  was skipped; how long the migration job and the
   conversion took; the Flyway log lines.
 - Validation: each check of step 7 in each language, and what was not
   checked.
