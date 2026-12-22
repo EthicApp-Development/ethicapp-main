@@ -17,7 +17,10 @@
 // backend/helpers/design-key-rules.js and
 // backend/services/item-types/item-type-errors.js. Each maps to a translation
 // key; an unknown code gets a generic message. An error at the design's
-// `/title` is also listed apart, for the title field.
+// `/title` is also listed apart, for the title field. A
+// `too-many-items-of-type` error names its type and limit
+// (helpers/item-type-limit-messages.js).
+import { tooManyItemsMessage } from "./item-type-limit-messages.js";
 
 const EMPTY_TEXT_MESSAGES = Object.freeze({
     // The design's title, which launch sends as the session's name.
@@ -63,7 +66,8 @@ function isIndex(segment) {
 
 /**
  * The translation key and parameters of an error's message.
- * @param {{ code: string, path?: string, minimum?: number }} error
+ * @param {{ code: string, path?: string, minimum?: number, type?: string,
+ *   limit?: number }} error
  * @returns {{ key: string, params: object }}
  */
 export function designErrorMessage(error) {
@@ -71,6 +75,9 @@ export function designErrorMessage(error) {
     if (code === "empty-text") {
         const field = pathSegments(error.path).at(-1);
         return { key: EMPTY_TEXT_MESSAGES[field] ?? EMPTY_TEXT_MESSAGE, params: {} };
+    }
+    if (code === "too-many-items-of-type") {
+        return tooManyItemsMessage(error);
     }
     const key = CODE_MESSAGES[code] ?? OTHER_MESSAGE;
     if (Object.hasOwn(MINIMUMS, code)) {

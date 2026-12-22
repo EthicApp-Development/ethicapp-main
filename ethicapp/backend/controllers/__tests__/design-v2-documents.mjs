@@ -88,3 +88,19 @@ export function rankableListItem(key = ITEM_KEYS[1]) {
 export function rankingDesignV2() {
     return completeDesignV2({ phases: [individualPhase(PHASE_KEYS[0], { items: [rankableListItem()] })] });
 }
+
+/** Keys of the questions of overLimitDesignV2, after ITEM_KEYS. */
+export const OVER_LIMIT_ITEM_KEYS = Object.freeze([
+    "0a9b8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c03",
+    "0a9b8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c04",
+]);
+
+/**
+ * A design whose only phase holds four semantic differentials, one more than
+ * a phase may hold (#1397, epic #1364, decision J). It has the right shape,
+ * and is incomplete only because of that limit.
+ */
+export function overLimitDesignV2() {
+    const items = [...ITEM_KEYS, ...OVER_LIMIT_ITEM_KEYS].map(key => semanticDifferentialItem(key));
+    return completeDesignV2({ phases: [individualPhase(PHASE_KEYS[0], { items })] });
+}

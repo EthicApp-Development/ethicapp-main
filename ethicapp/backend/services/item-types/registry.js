@@ -37,6 +37,13 @@ import { semanticDifferentialEntry } from "./semantic-differential.js";
  * show converted ranking designs, but the editor and launch check
  * `available` and refuse it. An unknown type is not available.
  *
+ * Every entry declares `maxItemsPerPhase`, the most items of its type one
+ * phase may hold (epic #1364, decision J), read from
+ * common/modules/item-type-limits.js, where the editor reads it too. The
+ * registry refuses an entry without one, as it refuses an available entry
+ * without its runtime. The design-level completeness rules report a phase
+ * over a limit (helpers/design-completeness-rules.js).
+ *
  * Errors are `{ code, path, ...details }`; see item-type-errors.js.
  *
  * The runtime (#1366) works on item instances, which phase start
@@ -86,6 +93,15 @@ function checkRuntime(entry) {
     }
 }
 
+function checkLimitPerPhase(entry) {
+    if (!Number.isInteger(entry.maxItemsPerPhase) || entry.maxItemsPerPhase < 1) {
+        throw new Error(
+            `Item type "${entry.type}" does not declare maxItemsPerPhase, `
+                + "a whole number of at least 1.",
+        );
+    }
+}
+
 function loadResponseSchema(entry, schemaRoot) {
     if (typeof entry.responseSchema !== "string") {
         return { responseSchemaDocument: null, responseValidator: null };
@@ -110,6 +126,7 @@ function loadEntry(entry, schemaRoot) {
             `Item type "${entry.type}" declares the definition schema of "${type}".`,
         );
     }
+    checkLimitPerPhase(entry);
     checkRuntime(entry);
     const schema = readItemSchema(schemaRoot, file, entry.type);
     const validator = createSchemaValidator(schema);
@@ -121,6 +138,7 @@ function loadEntry(entry, schemaRoot) {
             definitionSchema:  entry.definitionSchema,
             schema,
             rules:             entry.rules,
+            maxItemsPerPhase:  entry.maxItemsPerPhase,
             available:         entry.available,
             responseSchema:    entry.responseSchema ?? null,
             responseSchemaDocument,
@@ -179,7 +197,7 @@ export function createItemTypeRegistry({
 
     /**
      * The entry of an item type: `{ type, definitionSchema, schema, rules,
-     * available, responseSchema, responseSchemaDocument, ... }` with the
+     * maxItemsPerPhase, available, responseSchema, responseSchemaDocument, ... }` with the
      * runtime functions of an available type, or null when the type is not
      * registered.
      * @param {unknown} type
@@ -194,6 +212,16 @@ export function createItemTypeRegistry({
      */
     function isAvailable(type) {
         return getItemType(type)?.available === true;
+    }
+
+    /**
+     * The most items of this type one phase may hold, or null when the type
+     * is not registered.
+     * @param {unknown} type
+     * @returns {number|null}
+     */
+    function maxItemsPerPhase(type) {
+        return getItemType(type)?.maxItemsPerPhase ?? null;
     }
 
     /**
@@ -458,6 +486,7 @@ export function createItemTypeRegistry({
         types: Object.freeze([...loaded.keys()]),
         getItemType,
         isAvailable,
+        maxItemsPerPhase,
         validateItemDefinition,
         materializeItem,
         validateResponse,
