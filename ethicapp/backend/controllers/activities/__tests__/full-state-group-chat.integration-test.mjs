@@ -4,8 +4,10 @@
 // activity of two team phases, each with two groups that both wrote messages
 // in their rooms (`chat_rooms`, `chat_messages`, #1373). A student's
 // full_state must carry no message of the other group, nor its authors' ids,
-// on a first call and on a second one served from the cache. The student's
-// chat reads its own group's messages through the legacy adapter
+// on a first call and on a second one served from the cache. Each group also
+// answered the phase's item instance (#1372), and the other group's answers
+// must not reach the student's peer responses. The student's chat reads its
+// own group's messages through the legacy adapter
 // GET /groups/:group_id/question/:question_id/chat_messages and through
 // GET /chat_rooms/:id/messages, checked here too, with the read-only chat of
 // an earlier phase and of a finished activity (#1168): the routes read it and
@@ -182,6 +184,27 @@ async function createGroup(sessionId, phaseId, members) {
     return group.id;
 }
 
+// One item instance of the phase, and a response to it by each author.
+async function answerItem(sessionId, phase, answers) {
+    const [instance] = await query(`
+        INSERT INTO item_instances (session_id, phase_id, item_key, position, item_type,
+                                    definition_schema, definition)
+        VALUES ($1, $2, $3, 0, 'semantic-differential', 'semantic-differential/v1', $4)
+        RETURNING id;
+    `, [sessionId, phase.phaseId, randomUUID(), {
+        q_text: "Integration item", l_pole: "Left", r_pole: "Right", points: 5,
+        just_required: false, justification_minimum_length_required: false, min_just_length: 0,
+    }]);
+    phase.itemInstanceId = instance.id;
+    for (const [author, groupId, justification] of answers) {
+        await query(`
+            INSERT INTO responses (item_instance_id, user_id, group_id, response_schema, body,
+                                   item_revision)
+            VALUES ($1, $2, $3, 'semantic-differential-response/v1', $4, 1);
+        `, [instance.id, author.uid, groupId, { value: 3, justification }]);
+    }
+}
+
 // An activity in its second phase, both phases chat phases with groups
 // `ours` and `theirs`, each with a message from each group. Its AI services
 // are off, so the descriptor reads no AI service policy.
@@ -225,6 +248,14 @@ async function createActivity(designType, { teacher, ours, theirs }) {
         await writeMessage(phase.otherRoomId, theirs[0], other);
         ownMessages.push(own);
         otherMessages.push(other);
+        // Each group's answer to the phase's item instance (#1372): the
+        // other group's must not reach the student's peer responses.
+        const otherAnswer = `Other group's answer, phase ${number}, ${randomUUID()}`;
+        await answerItem(session.id, phase, [
+            [ours[1], phase.ownGroupId, `Own group's answer, phase ${number}`],
+            [theirs[0], phase.otherGroupId, otherAnswer],
+        ]);
+        otherMessages.push(otherAnswer);
         phases.push(phase);
     }
     await query(
@@ -342,6 +373,18 @@ for (const designType of Object.keys(designTypes)) {
             // the first call, so this one stores nothing.
             assert.deepEqual(cacheWrites, []);
             assertNoOtherGroupData(response.body);
+        });
+
+        it("lists the own group's answers as peer responses", () => {
+            for (const { body } of responses) {
+                for (const phase of body.state.phases) {
+                    assert.deepEqual(
+                        phase.peerResponses.map(response => response.peer.id),
+                        [groupmate.uid],
+                        `phase ${phase.number}`
+                    );
+                }
+            }
         });
 
         it("has no groupMessages in any phase", () => {
