@@ -30,7 +30,7 @@ import { sessionAiServicesEnabled } from "./session-ai-services.js";
 import { sessionTimeMode } from "./session-time-mode.js";
 import { activityDesignDocumentSql } from "./activity-design.js";
 
-const ACTIVITY_DESIGN = activityDesignDocumentSql("activity", "designs");
+const ACTIVITY_DESIGN = activityDesignDocumentSql("activity");
 
 // The role of students in `users.role`.
 const STUDENT_ROLE = "A";

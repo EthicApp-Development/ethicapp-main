@@ -31,7 +31,6 @@ import {
     SESSION_ITEM_INSTANCES_SQL,
     SESSION_LATEST_RESPONSES_SQL,
     SESSION_PEER_LATEST_RESPONSES_SQL,
-    blankStudentResponse,
     byPhaseNumber,
     peerStudentResponse,
     previousGroupPhases,
@@ -89,7 +88,7 @@ export async function withParticipantChatRooms(phases, userId, dependencies = {}
 
 /**
  * The state of the phase `phaseId` for current_phase_state: its features,
- * its tasks, a blank response per task, and the open chat room of the
+ * its tasks, no responses yet, and the open chat room of the
  * participant's group (`chatRoomId`, #1377).
  * @param {number} phaseId
  * @param {{ userId?: number }} [participant] - The student asking.
@@ -120,9 +119,7 @@ export const buildInitialPhaseState = async function (phaseId, { userId } = {}, 
                 ...phaseInstructions(phaseDesign, phaseDesign?.question),
                 features,
                 tasks,
-                // Legacy blanks; the student app no longer reads them (#1377),
-                // #1380 removes them.
-                responses:     tasks.map(task => blankStudentResponse(task)),
+                responses:     [],
                 peerResponses: [],
                 group:         [],
                 chatRoomId:    await participantChatRoomId({ id: phaseId, features }, userId,

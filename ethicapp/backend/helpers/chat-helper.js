@@ -299,24 +299,3 @@ export async function getRoomTranscript(chatRoomId, { query = rpg2.execSQL } = {
         sqlParams: [Number(chatRoomId)],
     });
 }
-
-// The fields of a transcript row the legacy chat route answers with: those
-// it had before rooms, and `content_type`, so that a client never renders a
-// plain text message, such as the placeholder of a redacted one, as
-// Markdown.
-const LEGACY_TRANSCRIPT_FIELDS = Object.freeze([
-    "id", "uid", "author_role", "author_name", "external_service_id", "content", "stime",
-    "parent_id", "content_type",
-]);
-
-/**
- * A transcript row as `GET /groups/:group_id/question/:question_id/chat_messages`
- * answers it: the fields that route had before rooms, with `content_type`.
- * #1380 removes it with the route.
- *
- * @param {Object} row
- * @returns {Object}
- */
-export function legacyTranscriptRow(row) {
-    return Object.fromEntries(LEGACY_TRANSCRIPT_FIELDS.map(field => [field, row[field] ?? null]));
-}

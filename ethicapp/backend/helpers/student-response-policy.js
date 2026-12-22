@@ -27,9 +27,8 @@
  * answered. The first check reuses the participant rule of the activity
  * endpoints (isSessionParticipant), so a session the student is not enrolled
  * in is answered as an unknown one and its state is never read. That refusal
- * is also logged as a security event, with ids only. UNSUPPORTED_DESIGN_TYPE
- * is no longer returned: no check depends on the design's type (#1372); the
- * code stays listed for the student app until #1377.
+ * is also logged as a security event, with ids only. No check depends on
+ * the design (#1372).
  *
  * Grace window after an automatic advance (#1114, epic #1105). When the
  * deadline runner of a hard-mode activity started the current phase
@@ -74,8 +73,6 @@ export const RESPONSE_REFUSAL_CODES = Object.freeze({
     ACTIVITY_FINISHED:       "ACTIVITY_FINISHED",
     NO_ACTIVE_PHASE:         "NO_ACTIVE_PHASE",
     PHASE_CHANGED:           "PHASE_CHANGED",
-    // No longer returned (#1372); listed until the student app drops it (#1377).
-    UNSUPPORTED_DESIGN_TYPE: "UNSUPPORTED_DESIGN_TYPE",
     QUESTION_NOT_IN_PHASE:   "QUESTION_NOT_IN_PHASE",
 });
 

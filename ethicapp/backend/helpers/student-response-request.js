@@ -10,14 +10,6 @@ import { RESPONSE_ERROR_CODES } from "../services/item-types/item-type-errors.js
 // sent as a string or a justification sent as null is refused, as the
 // schema says. An optional `phaseId` names the phase the participant loaded,
 // as before (student-response-policy.js).
-//
-// Legacy adapter (#1377 removes it). Until the student app renders items by
-// type, it posts the v1 body `{ phaseId, questionId, value, justification }`,
-// where `questionId` is now the item instance id (the task id of its state,
-// student-item-state.js). A body without `itemInstanceId` and `body` is read
-// that way: `value` and `justification` become the response body, and an
-// empty justification (missing, null or "") is dropped, so the strict schema
-// accepts the app's empty field. Anything else is passed as it came.
 
 export const RESPONSE_REQUEST_CODES = Object.freeze({
     // The request names no item instance.
@@ -34,7 +26,6 @@ export const SUPPORTED_LOCALES = Object.freeze(["es_CL", "en_US"]);
 const MESSAGES = Object.freeze({
     en_US: Object.freeze({
         missingItemInstance: "Missing or invalid itemInstanceId.",
-        missingQuestion:     "Missing or invalid questionId.",
         invalidValue:        ({ maximum }) =>
             `The value must be an integer between 1 and ${maximum}.`,
         justificationRequired: "This item requires a justification.",
@@ -45,7 +36,6 @@ const MESSAGES = Object.freeze({
     }),
     es_CL: Object.freeze({
         missingItemInstance: "Falta itemInstanceId o no es válido.",
-        missingQuestion:     "Falta questionId o no es válido.",
         invalidValue:        ({ maximum }) =>
             `El valor debe ser un número entero entre 1 y ${maximum}.`,
         justificationRequired: "Este ítem requiere una justificación.",
@@ -87,26 +77,13 @@ function messagesOf(locale) {
     return MESSAGES[locale] ?? MESSAGES.en_US;
 }
 
-// Legacy: the response body of a v1 request (#1377 removes it).
-function legacyResponseBody(payload) {
-    const body = {};
-    if (payload.value !== undefined) {
-        body.value = payload.value;
-    }
-    const { justification } = payload;
-    if (justification !== undefined && justification !== null && justification !== "") {
-        body.justification = justification;
-    }
-    return body;
-}
-
 /**
  * Reads a request body of POST /activities/:id/response.
  *
  * @param {unknown} payload - `req.body`.
  * @param {"es_CL"|"en_US"} [locale="en_US"]
- * @returns {{ ok: true, itemInstanceId: number, phaseId: unknown, body: unknown,
- *     legacy: boolean } | { ok: false, status: 400, code: string, error: string }}
+ * @returns {{ ok: true, itemInstanceId: number, phaseId: unknown, body: unknown }
+ *     | { ok: false, status: 400, code: string, error: string }}
  *     `phaseId` is passed to the response policy as it came.
  */
 export function parseResponseRequest(payload, locale = "en_US") {
@@ -119,31 +96,15 @@ export function parseResponseRequest(payload, locale = "en_US") {
         error,
     });
 
-    if (Object.hasOwn(request, "itemInstanceId") || Object.hasOwn(request, "body")) {
-        const itemInstanceId = positiveInteger(request.itemInstanceId);
-        if (itemInstanceId === null) {
-            return refused(messages.missingItemInstance);
-        }
-        return {
-            ok:      true,
-            itemInstanceId,
-            phaseId: request.phaseId,
-            body:    request.body,
-            legacy:  false,
-        };
-    }
-
-    // Legacy adapter (#1377 removes it): `questionId` is the item instance id.
-    const itemInstanceId = positiveInteger(request.questionId);
+    const itemInstanceId = positiveInteger(request.itemInstanceId);
     if (itemInstanceId === null) {
-        return refused(messages.missingQuestion);
+        return refused(messages.missingItemInstance);
     }
     return {
         ok:      true,
         itemInstanceId,
         phaseId: request.phaseId,
-        body:    legacyResponseBody(request),
-        legacy:  true,
+        body:    request.body,
     };
 }
 

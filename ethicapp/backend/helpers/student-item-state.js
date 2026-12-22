@@ -1,23 +1,9 @@
-import { resolveTextContentType } from "../../common/modules/text-content-types.js";
-import {
-    justificationMinimumWords,
-} from "../services/item-types/semantic-differential-responses.js";
-
 // What a student's state holds of the generic item model (#1372, epic #1364,
 // roadmap #1294): the item instances of each phase, as tasks, and the latest
 // iteration of the responses to them (decision "Response history"). The
 // queries read only instances that are not superseded (a phase restart
 // replaces them, roadmap decision 2), and a response's latest iteration per
 // item instance and participant.
-//
-// Legacy fields (#1380 removes them). Each entry still carries the names of
-// the v1 semantic differential state next to the generic fields: a task's
-// `id`, `title`, `leftPole`, `rightPole`, `numValues`,
-// `requiresJustification` and `minWordCount`, and a response's `taskId`,
-// `selection`, `justification` and `timestamp`. The student app reads only
-// the generic fields since it renders items by type (#1377); #1380 removes
-// these with the rest of the v1 model. A task's `id` and a response's
-// `taskId` are the item instance id.
 
 // $1 session id. The session's item instances that are not superseded, with
 // their phase's number, in phase and item order.
@@ -172,36 +158,6 @@ export const PHASES_LATEST_RESPONSES_BY_NUMBER_SQL = `
     ORDER BY r.item_instance_id, r.user_id, r.iteration DESC
 `;
 
-// --- Legacy fields (#1380 removes them) --------------------------------------
-
-// The v1 names the student app reads, by item type. Only the semantic
-// differential runs today (epic #1364); another type gets the generic fields
-// only.
-const LEGACY_FIELDS_BY_ITEM_TYPE = Object.freeze({
-    "semantic-differential": Object.freeze({
-        task: definition => ({
-            title:                 definition?.q_text ?? "",
-            titleContentType:      resolveTextContentType(definition?.q_text_content_type),
-            leftPole:              definition?.l_pole ?? "",
-            rightPole:             definition?.r_pole ?? "",
-            requiresJustification: definition?.just_required === true,
-            numValues:             definition?.points ?? null,
-            // The minimum applies only with its flag (#1366).
-            minWordCount:          definition ? justificationMinimumWords(definition) : 0,
-        }),
-        response: body => ({
-            selection:     body?.value ?? null,
-            justification: body?.justification ?? null,
-        }),
-    }),
-});
-
-function legacyFields(itemType) {
-    return Object.hasOwn(LEGACY_FIELDS_BY_ITEM_TYPE, itemType ?? "")
-        ? LEGACY_FIELDS_BY_ITEM_TYPE[itemType]
-        : null;
-}
-
 function parseJson(value) {
     if (typeof value === "string") {
         try {
@@ -217,25 +173,20 @@ function parseJson(value) {
 
 /**
  * A task of a student's state: an item instance row of the queries above.
- * `order` counts from 1, as `differential.orden` did, and is what the
- * previous responses of a phase are matched by in the student app.
+ * `order` is the item's position counted from 1, which the student app
+ * matches the previous responses of a phase by.
  * @param {Object} row
  * @returns {Object}
  */
 export function studentTask(row) {
-    const id = Number(row.id);
-    const definition = parseJson(row.definition);
     return {
-        // Legacy: the task id is the item instance id (#1380).
-        id,
-        itemInstanceId:   id,
+        itemInstanceId:   Number(row.id),
         itemKey:          row.item_key,
         itemType:         row.item_type,
         definitionSchema: row.definition_schema,
-        definition,
+        definition:       parseJson(row.definition),
         revision:         Number(row.revision),
         order:            Number(row.position) + 1,
-        ...legacyFields(row.item_type)?.task(definition),
     };
 }
 
@@ -246,41 +197,14 @@ export function studentTask(row) {
  * @returns {Object}
  */
 export function studentResponse(row) {
-    const itemInstanceId = Number(row.item_instance_id);
-    const body = parseJson(row.body);
     return {
-        // Legacy: the task id is the item instance id (#1380).
-        taskId:         itemInstanceId,
-        itemInstanceId,
+        itemInstanceId: Number(row.item_instance_id),
         responseId:     Number(row.id),
         iteration:      Number(row.iteration),
         itemRevision:   Number(row.item_revision),
         responseSchema: row.response_schema,
-        body,
+        body:           parseJson(row.body),
         submittedAt:    row.submitted_at,
-        // Legacy name of submittedAt (#1380).
-        timestamp:      row.submitted_at,
-        ...legacyFields(row.item_type)?.response(body),
-    };
-}
-
-/**
- * The blank response current_phase_state lists for each task, as the v1
- * response factory built it for a semantic differential. The student app no
- * longer reads it (#1377); #1380 removes it.
- * @param {Object} task - A studentTask().
- * @param {number} [now]
- * @returns {Object}
- */
-export function blankStudentResponse(task, now = Date.now()) {
-    return {
-        taskId:         task.id,
-        itemInstanceId: task.itemInstanceId,
-        iteration:      0,
-        comment:        "",
-        sel:            0,
-        did:            0,
-        stime:          now,
     };
 }
 
@@ -292,16 +216,11 @@ export function blankStudentResponse(task, now = Date.now()) {
  * @returns {Object}
  */
 export function peerStudentResponse(row, peer) {
-    const itemInstanceId = Number(row.item_instance_id);
-    const body = parseJson(row.body);
     return {
-        taskId:      itemInstanceId,
-        itemInstanceId,
-        iteration:   Number(row.iteration),
-        body,
-        submittedAt: row.submitted_at,
-        timestamp:   row.submitted_at,
-        ...legacyFields(row.item_type)?.response(body),
+        itemInstanceId: Number(row.item_instance_id),
+        iteration:      Number(row.iteration),
+        body:           parseJson(row.body),
+        submittedAt:    row.submitted_at,
         peer,
     };
 }
@@ -330,10 +249,9 @@ export function previousGroupPhases(phaseRows, itemRows, responseRows, participa
         if (!phase) {
             continue;
         }
-        const { id, ...task } = studentTask(row);
-        const entry = { taskId: id, ...task, responses: [] };
+        const entry = { ...studentTask(row), responses: [] };
         phase.tasks.push(entry);
-        tasksById.set(id, entry);
+        tasksById.set(entry.itemInstanceId, entry);
     }
 
     for (const row of responseRows) {
@@ -342,19 +260,14 @@ export function previousGroupPhases(phaseRows, itemRows, responseRows, participa
         if (!task || !author) {
             continue;
         }
-        const body = parseJson(row.body);
-        const legacy = legacyFields(task.itemType)?.response(body);
         task.responses.push({
             userId:      Number(row.user_id),
             authorName:  author.name,
             anonMask:    author.anonMask,
             isSelf:      author.isSelf,
             iteration:   Number(row.iteration),
-            body,
+            body:        parseJson(row.body),
             submittedAt: row.submitted_at,
-            timestamp:   row.submitted_at,
-            ...legacy,
-            ...(legacy ? { justification: legacy.justification ?? "" } : {}),
         });
     }
 
@@ -391,8 +304,7 @@ export function byPhaseNumber(rows, shape) {
  * The numbers of the phases whose responses a design phase shows
  * (`prevPhasesResponse`): an `ethicapp-design/v2` phase names them by key,
  * which this maps to the number (from 1) of the design's phase with that
- * key; a v1 phase already names them by number. Unknown keys and numbers
- * that are not positive integers are left out.
+ * key. Unknown keys and entries that are not keys are left out.
  * @param {Object|null} design
  * @param {Object|null} phaseDesign
  * @returns {number[]}
@@ -403,13 +315,10 @@ export function previousResponsePhaseNumbers(design, phaseDesign) {
         : [];
     const phases = Array.isArray(design?.phases) ? design.phases : [];
     const numbers = entries.map((entry) => {
-        if (typeof entry === "string" && !/^\d+$/u.test(entry)) {
-            const index = phases.findIndex(phase => phase?.key === entry);
-            return index >= 0 ? index + 1 : null;
-        }
-        // Legacy: a v1 phase's numbers; #1380 removes this branch.
-        const number = Number(entry);
-        return Number.isSafeInteger(number) && number > 0 ? number : null;
+        const index = typeof entry === "string"
+            ? phases.findIndex(phase => phase?.key === entry)
+            : -1;
+        return index >= 0 ? index + 1 : null;
     });
     return [...new Set(numbers.filter(number => number !== null))];
 }

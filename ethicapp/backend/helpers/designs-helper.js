@@ -71,38 +71,6 @@ export async function getDesignById(id) {
 }
 
 /**
- * Fetches the design type for a given stage (phase) ID, from the design the
- * phase's activity runs (helpers/activity-design.js: its snapshot, #1368).
- *
- * The type is the v1 document's `type`, which a v2 document does not have, so
- * a v2 activity is refused as before; the callers (chat, group chat access,
- * group responses) dispatch on it until #1371, #1372 and #1373 rewrite them.
- *
- * @param {number} phaseId - The ID of the phase (stage).
- * @returns {Promise<string>} - The design type (e.g., "semantic_differential", "ranking").
- * @throws {Error} If there is an issue with the database query or the design is not found.
- */
-export async function getDesignTypeByPhaseId(phaseId) {
-    try {
-        const located = await getActivityDesignByPhaseId(phaseId);
-        if (!located) {
-            throw new Error(`No session ID found for phase (stage) ID: ${phaseId}`);
-        }
-        if (!located.design) {
-            throw new Error(`No activity found for session ID: ${located.sessionId}`);
-        }
-        if (!located.design.type) {
-            throw new Error(`Invalid design structure for the activity of phase ID: ${phaseId}`);
-        }
-
-        return located.design.type;
-    } catch (error) {
-        console.error("Error fetching design type by stage ID:", error);
-        throw new Error("Unable to fetch design type.", { cause: error });
-    }
-}
-
-/**
  * Fetches the specific phase design from a given phase (stage) ID: the phase
  * of the design the phase's activity runs (helpers/activity-design.js: its
  * snapshot, #1368) at the phase's number, with its key.

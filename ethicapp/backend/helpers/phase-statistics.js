@@ -1,4 +1,8 @@
-import { responseStatistics as registryResponseStatistics } from "../services/item-types/index.js";
+import {
+    ItemTypeRuntimeError,
+    RUNTIME_ERROR_CODES,
+    responseStatistics as registryResponseStatistics,
+} from "../services/item-types/index.js";
 import { teacherPhaseItem } from "./teacher-activity-items.js";
 
 // The statistics of a phase's items (#1374, epic #1364), for
@@ -75,19 +79,24 @@ export function latestBodiesByItem(rows) {
     return bodies;
 }
 
-// --- Legacy fields (#1378 stops reading them, #1380 removes them) ----------
+// The registry's codes of an item type that has no statistics to give: one
+// it does not know, or one that is not available (a rankable list, until its
+// epic). Its items get `statistics: null`, so one such item does not fail
+// the whole phase's answer.
+const NO_STATISTICS_CODES = new Set([
+    RUNTIME_ERROR_CODES.UNKNOWN_TYPE,
+    RUNTIME_ERROR_CODES.UNAVAILABLE_TYPE,
+]);
 
-/**
- * The v1 `responseStats`: `{ question, responses }` per item, with `question`
- * the item instance id (the descriptor's legacy question id) and `responses`
- * the complete responses (a semantic differential's `completeCount`: those
- * with a justification when one is required).
- */
-function legacyResponseStats(items) {
-    return items.map(item => ({
-        question:  item.itemInstanceId,
-        responses: item.statistics?.completeCount ?? item.statistics?.count ?? 0,
-    }));
+function itemStatistics(responseStatistics, request) {
+    try {
+        return responseStatistics(request);
+    } catch (error) {
+        if (error instanceof ItemTypeRuntimeError && NO_STATISTICS_CODES.has(error.code)) {
+            return null;
+        }
+        throw error;
+    }
 }
 
 /**
@@ -97,8 +106,10 @@ function legacyResponseStats(items) {
  *       phaseId,
  *       expectedResponsesPerQuestion,  // the session's students
  *       items: [{ itemInstanceId, itemKey, itemType, position, statistics }],
- *       responseStats: [{ question, responses }]  // v1, see above
  *     }
+ *
+ * `statistics` is null for an item whose type has none (NO_STATISTICS_CODES);
+ * an invalid definition still throws.
  *
  * @param {Object} args
  * @param {number} args.phaseId
@@ -123,7 +134,7 @@ export function phaseStatistics({
             itemKey:        item.itemKey,
             itemType:       item.itemType,
             position:       item.position,
-            statistics:     responseStatistics({
+            statistics:     itemStatistics(responseStatistics, {
                 itemType:   item.itemType,
                 definition: item.definition,
                 responses:  bodies.get(item.itemInstanceId) ?? [],
@@ -134,6 +145,5 @@ export function phaseStatistics({
         phaseId:                      Number(phaseId),
         expectedResponsesPerQuestion: Number(expectedResponses),
         items,
-        responseStats:                legacyResponseStats(items),
     };
 }

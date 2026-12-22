@@ -128,49 +128,9 @@ function teacherResponseOfRow(row) {
     });
 }
 
-// --- Legacy fields (#1378 stops reading them, #1380 removes them) ----------
-//
-// The AngularJS dashboard still reads the v1 names. Each family keeps them
-// next to the generic fields, mapped from the stored row, in one function:
-// the v1 question id (`did`, `questionId`) is the item instance id, its order
-// (`orden`, `questionOrder`) the item's position from 1, the value (`sel`,
-// `value`) the body's `value` and the justification (`comment`) the body's
-// `justification`, null when there is none.
-
-/**
- * The v1 fields of GET /activities/:session_id/responses
- * (activity-state.service.js, dashboard-data-joiners.js).
- */
-function legacyResponseFields(row, response) {
-    return {
-        stageid: Number(row.phase_id),
-        orden:   Number(row.position) + 1,
-        uid:     response.userId,
-        tmid:    response.groupId,
-        did:     response.itemInstanceId,
-        sel:     response.body?.value ?? null,
-        comment: response.body?.justification ?? null,
-    };
-}
-
-/**
- * The v1 fields of GET /groups/:group_id/responses
- * (sd-group-response-detail.component.js).
- */
-function legacyGroupResponseFields(row, response) {
-    return {
-        phaseId:       Number(row.phase_id),
-        questionOrder: Number(row.position) + 1,
-        questionId:    response.itemInstanceId,
-        value:         response.body?.value ?? null,
-        comment:       response.body?.justification ?? null,
-    };
-}
-
 /**
  * GET /activities/:session_id/responses: the responses grouped by phase, in
- * phase order. Each phase is `{ phaseId, phaseNumber, phase_number (v1),
- * responses }`.
+ * phase order. Each phase is `{ phaseId, phaseNumber, responses }`.
  * @param {Array<Object>} rows SESSION_TEACHER_RESPONSES_SQL rows.
  */
 export function teacherResponsesByPhase(rows) {
@@ -181,15 +141,10 @@ export function teacherResponsesByPhase(rows) {
             phases.set(phaseNumber, {
                 phaseId:      Number(row.phase_id),
                 phaseNumber,
-                phase_number: phaseNumber,
-                responses:    [],
+                responses: [],
             });
         }
-        const response = teacherResponseOfRow(row);
-        phases.get(phaseNumber).responses.push({
-            ...response,
-            ...legacyResponseFields(row, response),
-        });
+        phases.get(phaseNumber).responses.push(teacherResponseOfRow(row));
     }
     return [...phases.values()].sort((left, right) => left.phaseNumber - right.phaseNumber);
 }
@@ -202,19 +157,17 @@ export function teacherResponsesByPhase(rows) {
  */
 export function teacherGroupResponses(rows) {
     return (rows ?? []).map((row) => {
-        const response = teacherResponseOfRow(row);
         return {
-            ...response,
+            ...teacherResponseOfRow(row),
             userName: row.user_name ?? null,
-            ...legacyGroupResponseFields(row, response),
         };
     });
 }
 
 /**
- * The generic half of the teacher's `onResponseSubmitted` payload: the stored
+ * The teacher's `onResponseSubmitted` payload: the stored
  * response in the shape of GET /activities/:session_id/responses, with the
- * phase it went to. legacy-response-signals.js adds the v1 fields.
+ * phase it went to.
  * @param {Object} args
  * @param {number} args.phaseId
  * @param {{ itemKey: string }} args.itemInstance

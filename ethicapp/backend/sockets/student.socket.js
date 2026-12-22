@@ -99,10 +99,9 @@ const studentSocketInit = createStudentSocketInit();
  * - `onChatMessage` `{ chatRoomId }`: the group's room has a new message
  *   (#1373; before, without a payload). A group has one room per phase, so
  *   the socket room stays the group's.
- * - `onChatComposing` `{ groupId, chatRoomId, questionId, userId, role,
- *   name, kind }` (epic #601, #654; sent by sockets/chat-composing.js since
- *   #655, for the teacher since #1200, with `chatRoomId` since #1373, and
- *   `questionId` the legacy signal's or null until #1377): a member (`role`
+ * - `onChatComposing` `{ groupId, chatRoomId, userId, role, name, kind }`
+ *   (epic #601, #654; sent by sockets/chat-composing.js since #655, for the
+ *   teacher since #1200, with `chatRoomId` since #1373): a member (`role`
  *   "A") or the activity's teacher
  *   (`role` "P") started (`kind` "composing") or stopped ("stopped") writing
  *   in the group's chat. Sent to every member but the writer's socket (the
@@ -119,9 +118,8 @@ const studentSocketInit = createStudentSocketInit();
  *
  * Client -> server events, besides joining and leaving rooms:
  *
- * - `chatComposing` `{ chatRoomId, kind }`, or the legacy
- *   `{ phaseId, questionId, groupId, kind }` until #1377 (epic #601, #654,
- *   #1373; handled by sockets/chat-composing.js since #655): the student
+ * - `chatComposing` `{ chatRoomId, kind }` (epic #601, #654, #1373;
+ *   handled by sockets/chat-composing.js since #655): the student
  *   started ("composing") or stopped ("stopped") writing in their group's
  *   chat. A payload with any other field
  *   is dropped and the writer is always `socket.data.uid`. Names, fields and

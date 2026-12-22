@@ -9,63 +9,41 @@ import * as rpg2 from "../db/rest-pg-2.js";
 // place of the live design, so a design edited after launch (epic decision D)
 // does not change the activities launched from it.
 //
-// Legacy fallback (epic decision A): an activity launched before the snapshot
-// existed, or inserted by an integration fixture, has no snapshot, and its
-// design is the live one (`designs.design` through `activity.design`). #1380
-// removes the fallback when it wipes those activities and makes the snapshot
-// NOT NULL.
-//
-// A session launched more than once has several `activity` rows; the latest
-// one is the activity, as phase start reads it.
+// Every activity has a snapshot (V57 makes it NOT NULL), and a session has
+// at most one activity (V57's unique index on activity.session).
 //
 // The document is returned as stored: an `ethicapp-design/v2` document whose
-// phases carry their keys, or, through the fallback, whatever the live design
-// holds. Only the document is copied: the design's row fields (case,
-// language, visibility) are still read from `designs`.
+// phases carry their keys. Only the document is copied: the design's row
+// fields (case, language, visibility) are still read from `designs`.
 
 /**
  * The SQL expression of the document an activity runs, for the queries that
- * read it among other columns. `activityAlias` names the `activity` row and
- * `designAlias` the `designs` row joined on `activity.design`.
+ * read it among other columns. `activityAlias` names the `activity` row.
  * @param {string} [activityAlias="a"]
- * @param {string} [designAlias="d"]
  * @returns {string}
  */
-export function activityDesignDocumentSql(activityAlias = "a", designAlias = "d") {
-    // The live design is the fallback of activities without a snapshot;
-    // #1380 removes it.
-    return `COALESCE(${activityAlias}.design_snapshot, ${designAlias}.design)`;
+export function activityDesignDocumentSql(activityAlias = "a") {
+    return `${activityAlias}.design_snapshot`;
 }
 
-// $1 session id. The document of the session's latest activity; no row when
-// the session has no activity.
+// $1 session id. The document of the session's activity; no row when the
+// session has no activity.
 export const SESSION_ACTIVITY_DESIGN_DOCUMENT_SQL = `
-    SELECT ${activityDesignDocumentSql("a", "d")} AS design
+    SELECT ${activityDesignDocumentSql("a")} AS design
     FROM activity AS a
-    LEFT JOIN designs AS d
-        ON d.id = a.design
     WHERE a.session = $1
-    ORDER BY a.id DESC
-    LIMIT 1
 `;
 
 // $1 phase id. The phase's session and number, and the document of that
-// session's latest activity; no row for an unknown phase, and a NULL design
-// for a phase whose session has no activity.
+// session's activity; no row for an unknown phase, and a NULL design for a
+// phase whose session has no activity.
 export const PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL = `
     SELECT st.sesid AS session_id,
            st.number AS phase_number,
-           ${activityDesignDocumentSql("a", "d")} AS design
+           ${activityDesignDocumentSql("a")} AS design
     FROM stages AS st
-    LEFT JOIN LATERAL (
-        SELECT latest.design, latest.design_snapshot
-        FROM activity AS latest
-        WHERE latest.session = st.sesid
-        ORDER BY latest.id DESC
-        LIMIT 1
-    ) AS a ON TRUE
-    LEFT JOIN designs AS d
-        ON d.id = a.design
+    LEFT JOIN activity AS a
+        ON a.session = st.sesid
     WHERE st.id = $1
 `;
 
@@ -112,8 +90,7 @@ export function designPhaseByNumber(design, number) {
 }
 
 /**
- * The document of the design the session's activity runs: its snapshot, or
- * the live design for an activity without one (the fallback above).
+ * The document of the design the session's activity runs: its snapshot.
  * @param {number|string} sessionId
  * @param {Object} [dependencies]
  * @param {Function} [dependencies.query=rpg2.execSQL] Called with

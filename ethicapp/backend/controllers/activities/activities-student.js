@@ -11,7 +11,7 @@ import { studentResponseHookContext } from "../../helpers/hook-dispatch-contexts
 import { describeError } from "../../helpers/log-safety.js";
 import { validateResponse } from "../../services/item-types/index.js";
 import { storeResponse } from "../../helpers/response-store.js";
-import { legacyResponseSignals } from "../../helpers/legacy-response-signals.js";
+import { responseSubmittedNotification } from "../../helpers/teacher-activity-responses.js";
 import {
     RESPONSE_REQUEST_CODES,
     parseResponseRequest,
@@ -230,10 +230,8 @@ router.post("/activities/:id/response", async (req, res) => {
         });
 
         if (created) {
-            const { notification } = legacyResponseSignals({
-                phaseId, userId, itemInstance, response,
-            });
-            responseSubmissionEffects.notifyTeacher(sessionId, phaseId, notification);
+            responseSubmissionEffects.notifyTeacher(sessionId, phaseId,
+                responseSubmittedNotification({ phaseId, itemInstance, response }));
             if (!previousPhase) {
                 responseSubmissionEffects.dispatchHook({ phaseId, itemInstance, response });
             }

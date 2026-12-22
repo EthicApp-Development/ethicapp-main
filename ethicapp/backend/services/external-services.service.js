@@ -1750,7 +1750,7 @@ export class ExternalServicesRegistry {
      * external-service-report-contributions.js.
      *
      * @param {"responses"|"chat_transcript"} reportType
-     * @param {{ sessionId: number, designType?: string, rows: Object[] }} context
+     * @param {{ sessionId: number, rows: Object[] }} context
      * @param {{ reservedColumnIds?: Iterable<string> }} [options] - The
      *     report's own column ids, which contributions may not reuse.
      * @returns {Promise<Object[]>} One outcome per asked service.

@@ -75,8 +75,8 @@ function hashContent(content) {
     return crypto.createHash("sha256").update(content, "utf8").digest("hex");
 }
 
-// $1 session id, $2 teacher id: the session's latest activity when the
-// teacher created the session.
+// $1 session id, $2 teacher id: the session's activity when the teacher
+// created the session.
 const TEACHER_ACTIVITY_SQL = `
     SELECT
         activity.id AS activity_id,
@@ -90,8 +90,6 @@ const TEACHER_ACTIVITY_SQL = `
         ON activity.session = sessions.id
     WHERE activity.session = $1
       AND sessions.creator = $2
-    ORDER BY activity.id DESC
-    LIMIT 1
 `;
 
 async function rpgQuery(sql, params) {
