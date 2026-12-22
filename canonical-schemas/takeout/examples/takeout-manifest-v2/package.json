@@ -5,7 +5,7 @@
   "generatedAt": "2026-12-20T10:15:00.000Z",
   "source": { "baseUrl": "https://ethicapp.example.org" },
   "teacher": { "name": "Ana Rojas" },
-  "activityFormat": "ethicapp-activity-export/v1",
+  "activityFormat": "ethicapp-activity-export/v2",
   "entries": [
     {
       "path": "cases/3f2b8c1e-5a4d-4c6b-9e7f-1a2b3c4d5e6f/envelope.json",
