@@ -308,7 +308,8 @@ When two phases of a set both hold data, the migration stops with
 and changes nothing (Flyway rolls it back). The application must not be
 started on the new release until the migration has run. To list the
 duplicates and what each phase holds, run this read-only query against the
-database:
+database (it reads tables V57 drops, so it is valid only before the generic
+model cutover):
 
 ```sql
 SELECT st.sesid,
@@ -378,7 +379,8 @@ check keeps a design's unchanged `case_id` on update, so the rows below remain
 until someone acts on them.
 
 Before deploying, run this read-only query against the production database and
-keep its output:
+keep its output. It reads `designs.locked`, which V57 drops, so it is valid
+only before the generic model cutover:
 
 ```sql
 SELECT d.id AS design_id,
@@ -785,27 +787,42 @@ target running `v2026.12.20.1` (Flyway V53) it applies four migrations:
   `chat_messages`), the activity's design snapshot and the new references of
   AI service jobs, results and mediation decisions; it changes no existing
   row;
-- V57 deletes every activity, finished or not, and drops the legacy activity
-  tables (decision B of epic #1364). Sessions go with every row that belongs
-  to them: participants, phases, groups, `activity` rows, finalizations,
-  pseudonyms, report export audit rows, and the AI service jobs, results and
-  mediation decisions of activities. Accounts, cases, designs, design
-  analyses, case analyses and takeout requests stay. PLACEHOLDER(#1380-a):
-  confirm the file name (`V57__drop_legacy_activity_tables_and_wipe_activities.sql`
-  on the branch of #1380) and this list against the merged migration.
-  V57 deletes with `DELETE` and keeps the sequences (no `RESTART IDENTITY`),
-  so a new session, activity, phase, group or room never reuses the id of a
-  wiped one. Ids that outlive the wipe stay unambiguous: participants'
-  drafts in their browsers' local storage, the descriptor cache in Redis,
-  Polyadic's room names and the research archives. If the merged V57 resets
-  the sequences after all, the application Redis keys that hold activity ids
-  must be flushed in step 6 and participants warned about stale drafts.
+- V57 (`database/migrations/V57__drop_legacy_activity_tables_and_wipe_activities.sql`,
+  #1380) deletes every activity, finished or not (decision B of epic #1364):
+  - it drops the legacy tables `differential_selection`, `differential_chat`,
+    `differential`, `actor_selection`, `actors`, `chat`, `jigsaw_users` and
+    `jigsaw_role`, with V31's indexes on them;
+  - it wipes with plain `DELETE`s: every mediation decision (their message
+    links cascade); the AI service results tied to an activity, or whose job
+    is, or without a job and whose `raw_payload` names a session; the jobs
+    tied to an activity; then chat rooms, item instances, `activity` rows,
+    report export audit rows, finalizations, pseudonyms, teams and their
+    members, session participants, phases (`stages`) and sessions;
+  - it drops the replaced columns: `question_id`, `source_kind` and
+    `source_id` of external service jobs, `question_id` of results, the V46
+    and V47 message id columns of mediation decisions,
+    `activity_report_exports.design_type` and `designs.locked`;
+  - it makes `activity.design_snapshot`, `design_schema_version` and
+    `session` NOT NULL, with a unique index on `activity(session)`.
 
-No file needs deleting with the activities: reports are streamed to the
-teacher and never stored, and the uploads hold cases, profile pictures and
-takeout packages, none of them tied to an activity. PLACEHOLDER(#1380-b):
-confirm against the merged #1380 (its branch queues nothing in
-`upload_deletion_requests`).
+  Users, cases, designs, design analyses, case analyses and takeout requests
+  stay, and so do the AI service jobs of case and design analyses and of
+  forgotten users (`user-forgotten`), with their results. On the local
+  development dump of the #1380 and #1381 rehearsals it took 123 sessions,
+  118 activities, 765 jobs and 270 results to 0 sessions, 0 activities, 145
+  jobs and 39 results, with users, cases, designs and analyses unchanged.
+
+  The `DELETE`s keep the sequences (no `RESTART IDENTITY`), so a new session,
+  activity, phase, group or room never reuses the id of a wiped one. Ids that
+  outlive the wipe stay unambiguous: participants' drafts in their browsers'
+  local storage, the descriptor cache in Redis, Polyadic's room names and the
+  research archives.
+
+No file needs deleting with the activities, and V57 queues nothing in
+`upload_deletion_requests`. Reports are streamed to the teacher as CSV and
+never stored; `activity_report_exports` holds audit rows only; the uploads
+hold only `cases/`, `user-profiles/` and `takeouts/`, none of them tied to a
+session.
 
 After the migrations, the design conversion of "Design Documents v2
 Cutover" turns every stored design into `ethicapp-design/v2` before the web
@@ -840,7 +857,7 @@ still needs the dump of step 4 as its rollback point.
 
 | Project | Release | Images |
 | --- | --- | --- |
-| ethicapp-main | `<release-tag>`, the cutover release | `ethicapp` (and `ethicapp-pdf-worker`, which uses it), `ethicapp-student`, `management-console`, `db-migrations`. PLACEHOLDER(#1380-c): the final list once #1380 is merged; on `integration-1294-item-model` today, `nginx`, `auth-backend` and `external-mock-service` have not changed since `v2026.12.20.1`. |
+| ethicapp-main | `<release-tag>`, the cutover release | `ethicapp` (and `ethicapp-pdf-worker`, which uses it), `ethicapp-student`, `ethicapp-management-console`, `ethicapp-db-migrations`. From `main` to the integration branch with #1380 the changed paths are `ethicapp/`, `canonical-schemas/`, `ethicapp-student/`, `management-console/`, `database/`, `deploy/` and documentation, so `ethicapp-auth-backend`, `ethicapp-nginx` and `ethicapp-external-mock-service` do not change. The release pull request recomputes this list from its own diff. |
 | ethicapp-ai-additions | `<ai-additions-release-tag>`, the AI Additions release that contains ethicapp-ai-additions#344 (#343); its tag is set when that release is cut | `ats-flask-app`, `ats-celery-worker`, `poly-backend`, `case-analyst`. No migration. Only on targets with AI Additions, and deployed before the cutover day (step 5). |
 
 No environment variable is added, renamed or removed: the contract copy of
@@ -1267,8 +1284,8 @@ Additions holds data of the wiped activities that V57 does not reach:
   `ethicapp-s<session>-p<phase>-g<group>`, their messages, with the
   participants' texts and EthicApp user ids in `participant_id`, and their
   room participants;
-- the tutor's (ATS) sessions in Redis, with the participants' arguments and
-  `client_context`, which expire 24 hours after they are written;
+- the tutor's (ATS) data in Redis. PLACEHOLDER(#343-e): the tutor's data
+  lifetimes and cleanup, pending the fix in ai-additions#344;
 - Case Analyst's results in Redis, which expire after an hour; they concern
   cases and designs, which the wipe keeps.
 
@@ -1397,19 +1414,9 @@ calls the first two `pa-backend` and `at-backend`.
    rooms with old names are 0, and rooms with `ethicapp-r` names are
    unchanged.
 
-5. The tutor's sessions in Redis, optional. Without it, the 24 hour TTL
-   removes them by the time in `$ARCHIVE/freeze-start.txt` plus a day. To
-   remove them now (sessions, history entries, per-task keys and Celery
-   results of EthicApp's client; the tutor keeps running):
-
-   ```bash
-   dcai exec ats-flask-app \
-     python -m modules.sessions.client_session_cleanup --client-id "$CLIENT_ID"
-   dcai exec ats-flask-app \
-     python -m modules.sessions.client_session_cleanup --client-id "$CLIENT_ID" --execute
-   ```
-
-   Case Analyst needs nothing.
+5. The tutor's data in Redis. PLACEHOLDER(#343-e): the tutor's data
+   lifetimes and cleanup, pending the fix in ai-additions#344. Case Analyst
+   needs nothing.
 
 #### Local restore of the `ai-db` dump
 
@@ -1497,9 +1504,9 @@ EthicApp user ids. Remove the container with `docker rm -f -v ai-db-archive`.
    `dc run` also starts the services `ethicapp` depends on; Flyway finds
    nothing to apply.
 
-   PLACEHOLDER(#1380-d): confirm that the script of the merged release runs
-   unchanged after V57 (the local rehearsal of #1381 ran it after the V57
-   of the #1380 branch).
+   The script runs after V57: it and its modules read none of the tables or
+   columns V57 drops, #1380's integration suite runs the upgrade at V57, and
+   the local rehearsal of #1381 gave the same counts before and after V57.
 
 6. The designs after the conversion:
 
