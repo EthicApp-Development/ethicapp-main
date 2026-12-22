@@ -4,6 +4,7 @@ import {
     SEMANTIC_DIFFERENTIAL_REPORT_COLUMNS,
     SEMANTIC_DIFFERENTIAL_RESPONSE_SCHEMA,
     normalizeSemanticDifferentialResponse,
+    semanticDifferentialItemText,
     semanticDifferentialReportRow,
     semanticDifferentialResponseRules,
     semanticDifferentialStatistics,
@@ -91,6 +92,7 @@ export const semanticDifferentialEntry = Object.freeze({
     responseRules:     semanticDifferentialResponseRules,
     normalizeResponse: normalizeSemanticDifferentialResponse,
     statistics:        semanticDifferentialStatistics,
+    itemText:          semanticDifferentialItemText,
     reportColumns:     SEMANTIC_DIFFERENTIAL_REPORT_COLUMNS,
     reportRow:         semanticDifferentialReportRow,
 });
