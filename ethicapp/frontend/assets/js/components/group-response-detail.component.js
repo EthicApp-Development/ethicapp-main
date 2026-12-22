@@ -1,11 +1,17 @@
-// A group's answers and chat in a semantic-differential phase, in the
-// response detail panel of the teacher's activity dashboard (#896, epic
-// #892). It replaces the group response modal and keeps its template and its
-// controller's work: it loads the group's answers and chat messages,
-// subscribes to the group's live chat while it lives ($onInit / $onDestroy),
-// sends the teacher's messages and replies, and names the authors, the
-// teacher as "Teacher". The chat itself is `teacher-group-chat`, which also
-// sends the teacher's composing signal to the group (#1200).
+// A group's answers and chat in a phase, in the response detail panel of the
+// teacher's activity dashboard (#896, epic #892). It replaces the group
+// response modal and keeps its template and its controller's work: it loads
+// the group's answers and chat messages, subscribes to the group's live chat
+// while it lives ($onInit / $onDestroy), sends the teacher's messages and
+// replies, and names the authors, the teacher as "Teacher". The chat itself
+// is `teacher-group-chat`, which also sends the teacher's composing signal to
+// the group (#1200).
+//
+// Each item shows through its type's detail template
+// (helpers/dashboard-item-views.js, #1378). The group has one chat in the
+// phase, its chat room (#1373): the room the descriptor lists for the group,
+// or the one GET /groups/:group_id/responses names, which also finds a room
+// opened after the descriptor was read.
 //
 // With `use-tabs`, the answers and the chat are tabs: it opens on the answers
 // (or on the chat when `initial-tab` says so), the Chat tab counts the
@@ -29,10 +35,11 @@ import {
 import {
     SPLIT_KEYBOARD_STEP,
     clampSplitHeight,
-    detailQuestions,
+    detailItems,
     groupAnswerSignature,
     groupMemberRows,
     groupValueDigest,
+    itemMemberAnswers,
     mergeChatMessages,
     scaleOptions,
     unreadMessageCount,
@@ -41,12 +48,25 @@ import {
 // Numbers each instance, for the ids that tie its tabs to their panels.
 let instanceCount = 0;
 
-function SdGroupResponseDetailController($scope, $translate, $window, $element,
+function positiveId(value) {
+    const id = Number(value);
+    return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+// The group's chat room in the phase, as the descriptor lists it.
+export function descriptorChatRoomId(descriptor, groupId) {
+    const rooms = Array.isArray(descriptor?.chatRooms) ? descriptor.chatRooms : [];
+    const room = rooms.find(candidate => positiveId(candidate?.groupId) === positiveId(groupId));
+    return positiveId(room?.chatRoomId);
+}
+
+function GroupResponseDetailController($scope, $translate, $window, $element,
     ActivityStateService, TeacherGroupChatService) {
     const $ctrl = this;
 
     $ctrl.uid = ++instanceCount;
-    $ctrl.questions = [];
+    $ctrl.items = [];
+    $ctrl.chatRoomId = null;
     $ctrl.members = [];
     $ctrl.digest = [];
     $ctrl.responses = [];
@@ -68,6 +88,10 @@ function SdGroupResponseDetailController($scope, $translate, $window, $element,
     let participantNames = {};
     let responsesRequest = 0;
     let unsubscribeFromGroupChat = null;
+    let chatRequest = 0;
+    // Each item's answers, worked out when the answers or the members
+    // change, so the templates' repeats see the same lists between digests.
+    let answersByItem = new Map();
     let stopSplitDrag = null;
     let destroyed = false;
 
@@ -90,10 +114,6 @@ function SdGroupResponseDetailController($scope, $translate, $window, $element,
         return { groupId: $ctrl.group?.groupId, groupNumber: $ctrl.group?.groupNumber };
     }
 
-    function firstQuestionId() {
-        return Number($ctrl.questions[0]?.id);
-    }
-
     function hidesNames() {
         return $ctrl.hideNames === true;
     }
@@ -114,6 +134,20 @@ function SdGroupResponseDetailController($scope, $translate, $window, $element,
                 participantNames[member.userId] = member.userName;
             }
         });
+        rebuildItemAnswers();
+    }
+
+    // Each item's answers; while names are hidden, in the members' order,
+    // by letter, never by name.
+    function rebuildItemAnswers() {
+        const order = new Map($ctrl.members.map((member, index) => [participantId(member), index]));
+        const place = answer => order.get(participantId(answer)) ?? order.size;
+        answersByItem = new Map($ctrl.items.map(item => {
+            const answers = itemMemberAnswers($ctrl.responses, item);
+            return [item.number, hidesNames()
+                ? answers.sort((left, right) => place(left) - place(right))
+                : answers];
+        }));
     }
 
     // What the members are called, and whether names are hidden: it changes
@@ -126,13 +160,13 @@ function SdGroupResponseDetailController($scope, $translate, $window, $element,
     // changed since the last read, not on the first one.
     function refreshMembers() {
         const members = groupMemberRows($ctrl.phaseData, groupSelection());
-        const signature = groupAnswerSignature(members, $ctrl.questions);
+        const signature = groupAnswerSignature(members, $ctrl.items);
         const names = namesSignature(members);
         if (signature === answerSignature) {
             if (names !== memberNamesSignature) {
                 memberNamesSignature = names;
                 $ctrl.members = members;
-                $ctrl.digest = groupValueDigest(members, $ctrl.questions);
+                $ctrl.digest = groupValueDigest(members, $ctrl.items);
                 rebuildParticipantNames();
             }
             return false;
@@ -142,7 +176,7 @@ function SdGroupResponseDetailController($scope, $translate, $window, $element,
         answerSignature = signature;
         memberNamesSignature = names;
         $ctrl.members = members;
-        $ctrl.digest = groupValueDigest(members, $ctrl.questions);
+        $ctrl.digest = groupValueDigest(members, $ctrl.items);
         rebuildParticipantNames();
         return !firstRead;
     }
@@ -153,21 +187,45 @@ function SdGroupResponseDetailController($scope, $translate, $window, $element,
 
     $ctrl.$onChanges = function(changes) {
         if (changes.phaseData) {
-            $ctrl.questions = detailQuestions($ctrl.phaseData);
+            $ctrl.items = detailItems($ctrl.phaseData);
+            rebuildItemAnswers();
         }
     };
 
     $ctrl.$onInit = function() {
         $ctrl.activeTab = $ctrl.initialTab === "chat" ? "chat" : "answers";
         refreshMembers();
+        $ctrl.useChatRoom(descriptorChatRoomId($ctrl.phaseData?.descriptor, $ctrl.group?.groupId));
         $ctrl.loadResponses();
+    };
+
+    function stopFollowingRoom() {
+        if (typeof unsubscribeFromGroupChat === "function") {
+            unsubscribeFromGroupChat();
+        }
+        unsubscribeFromGroupChat = null;
+    }
+
+    // Shows the chat of this room: its transcript and, while the teacher
+    // can write, its live messages. Another room starts over.
+    $ctrl.useChatRoom = function(chatRoomId) {
+        const roomId = positiveId(chatRoomId);
+        if (destroyed || roomId === null || roomId === $ctrl.chatRoomId) {
+            return;
+        }
+        stopFollowingRoom();
+        $ctrl.chatRoomId = roomId;
+        $ctrl.chatMessages = [];
         $ctrl.loadChatMessages();
 
-        if ($ctrl.canUseLiveChat && $ctrl.group?.groupId) {
-            unsubscribeFromGroupChat = TeacherGroupChatService.subscribeToGroup(
-                $ctrl.group.groupId,
+        const groupId = positiveId($ctrl.group?.groupId);
+        if ($ctrl.canUseLiveChat && groupId !== null) {
+            unsubscribeFromGroupChat = TeacherGroupChatService.subscribeToRoom(
+                { groupId, chatRoomId: roomId },
                 message => applyAsync(() => {
-                    $ctrl.chatMessages = mergeChatMessages($ctrl.chatMessages, [message]);
+                    if (message.chatRoomId === $ctrl.chatRoomId) {
+                        $ctrl.chatMessages = mergeChatMessages($ctrl.chatMessages, [message]);
+                    }
                 })
             );
         }
@@ -184,10 +242,7 @@ function SdGroupResponseDetailController($scope, $translate, $window, $element,
 
     $ctrl.$onDestroy = function() {
         destroyed = true;
-        if (typeof unsubscribeFromGroupChat === "function") {
-            unsubscribeFromGroupChat();
-            unsubscribeFromGroupChat = null;
-        }
+        stopFollowingRoom();
         if (stopSplitDrag) {
             stopSplitDrag();
         }
@@ -202,34 +257,41 @@ function SdGroupResponseDetailController($scope, $translate, $window, $element,
 
         const request = ++responsesRequest;
         $ctrl.responsesLoading = $ctrl.responses.length === 0;
-        let responses = [];
+        let read = { responses: [], chatRoomId: null };
         try {
-            responses = await ActivityStateService.getGroupResponses(groupId, phaseId);
+            read = await ActivityStateService.getGroupResponses(groupId, phaseId) || read;
         } catch (error) {
             console.error("Error loading the group's responses:", error);
         }
         applyAsync(() => {
             // Only the latest read counts.
             if (request === responsesRequest) {
-                $ctrl.responses = Array.isArray(responses) ? responses : [];
+                $ctrl.responses = Array.isArray(read.responses) ? read.responses : [];
                 $ctrl.responsesLoading = false;
                 rebuildParticipantNames();
+                // A room the descriptor did not list yet.
+                if ($ctrl.chatRoomId === null) {
+                    $ctrl.useChatRoom(read.chatRoomId);
+                }
             }
         });
     };
 
     $ctrl.loadChatMessages = async function() {
-        const questionId = firstQuestionId();
-        const groupId = $ctrl.group?.groupId;
-        if (!questionId || !groupId) {
+        const chatRoomId = $ctrl.chatRoomId;
+        if (!chatRoomId) {
             return;
         }
 
+        const request = ++chatRequest;
         $ctrl.chatLoading = true;
         $ctrl.chatError = "";
         try {
-            const messages = await TeacherGroupChatService.loadMessages(groupId, questionId);
+            const messages = await TeacherGroupChatService.loadMessages(chatRoomId);
             applyAsync(() => {
+                if (request !== chatRequest) {
+                    return;
+                }
                 // Keep what arrived live while the transcript loaded.
                 $ctrl.chatMessages = mergeChatMessages(messages, $ctrl.chatMessages);
                 $ctrl.chatLoading = false;
@@ -240,6 +302,9 @@ function SdGroupResponseDetailController($scope, $translate, $window, $element,
         } catch (error) {
             console.error("Error loading group chat messages:", error);
             applyAsync(() => {
+                if (request !== chatRequest) {
+                    return;
+                }
                 $ctrl.chatLoading = false;
                 $ctrl.chatError = translated("response_detail_chat_load_error",
                     "Unable to load chat messages.");
@@ -248,10 +313,9 @@ function SdGroupResponseDetailController($scope, $translate, $window, $element,
     };
 
     $ctrl.sendChatMessage = async function(content, parentId = null) {
-        const questionId = firstQuestionId();
-        const groupId = $ctrl.group?.groupId;
+        const chatRoomId = $ctrl.chatRoomId;
 
-        if (!content || !$ctrl.canUseLiveChat || $ctrl.chatSending || !questionId || !groupId) {
+        if (!content || !$ctrl.canUseLiveChat || $ctrl.chatSending || !chatRoomId) {
             return;
         }
 
@@ -259,9 +323,7 @@ function SdGroupResponseDetailController($scope, $translate, $window, $element,
         $ctrl.chatError = "";
         try {
             const sentMessage = await TeacherGroupChatService.sendMessage({
-                phaseId: $ctrl.phaseData.descriptor.id,
-                questionId,
-                groupId,
+                chatRoomId,
                 content,
                 parentId,
             });
@@ -283,28 +345,20 @@ function SdGroupResponseDetailController($scope, $translate, $window, $element,
         }
     };
 
-    $ctrl.buildScaleOptions = function(question) {
-        return scaleOptions(question);
+    $ctrl.buildScaleOptions = function(item) {
+        return scaleOptions(item);
     };
 
-    $ctrl.getQuestionResponses = function(question) {
-        const questionId = Number(question?.id);
-        const questionNumber = Number(question?.number);
+    // The members' answers to an item as its detail template reads them:
+    // `{ userId, userName, value, comment }` per member.
+    $ctrl.itemAnswers = function(item) {
+        return answersByItem.get(item?.number) ?? [];
+    };
 
-        const responses = $ctrl.responses.filter(response => {
-            const sameQuestionId = questionId && Number(response.questionId) === questionId;
-            const sameQuestionOrder = questionNumber
-                && Number(response.questionOrder) === questionNumber;
-            return sameQuestionId || sameQuestionOrder;
-        });
-        if (!hidesNames()) {
-            return responses;
-        }
-
-        // In the members' order, by letter, never by name.
-        const order = new Map($ctrl.members.map((member, index) => [participantId(member), index]));
-        const place = response => order.get(participantId(response)) ?? order.size;
-        return responses.sort((left, right) => place(left) - place(right));
+    // The member an answer is named by: their pseudonym while names are
+    // hidden.
+    $ctrl.answerName = function(answer) {
+        return $ctrl.getUserName(answer?.userId);
     };
 
     function translateInstant(key, params) {
@@ -436,14 +490,14 @@ export default {
     bindings: {
         // The group's summary row of the live table.
         group:          "<",
-        // The phase, its questions merged with the design's.
+        // The phase, with its items (`phaseData.items`).
         phaseData:      "<",
         // Whether the teacher can write: only in the current phase of an
         // activity that is not finished. Otherwise the chat is read-only.
         canUseLiveChat: "<",
         // Whether the dashboard hides the students' names (#897).
         hideNames:      "<",
-        // The activity case's videos (#785), for the videos in questions.
+        // The activity case's videos (#785), for the videos in the items.
         caseVideos:     "<",
         // Tabs instead of a split, when the panel is not tall enough.
         useTabs:        "<",
@@ -451,6 +505,6 @@ export default {
         initialTab:     "<",
     },
     controller: ["$scope", "$translate", "$window", "$element", "ActivityStateService",
-        "TeacherGroupChatService", SdGroupResponseDetailController],
-    templateUrl: "/assets/static/views/teacher/fragments/sd-group-response-detail.template.html",
+        "TeacherGroupChatService", GroupResponseDetailController],
+    templateUrl: "/assets/static/views/teacher/fragments/group-response-detail.template.html",
 };

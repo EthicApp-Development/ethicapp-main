@@ -1,7 +1,7 @@
 // The dashboard controller's one-column layout (#895, epic #892): it starts
 // in the layout the window's width calls for, switches when the window
 // crosses 1200 px, keeps the selected phase and tab, stops watching when the
-// view goes, and gives the response tables the questions' text.
+// view goes, and finds each started phase's design phase.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -82,20 +82,16 @@ describe("DashboardController layout", () => {
         assert.equal(win.listeners.size, 0);
     });
 
-    it("gives each phase's table the same question texts on every digest", () => {
+    it("finds a started phase's design phase by its key, or else by its number (#1378)", () => {
         const { vm } = createDashboard({ innerWidth: 1024 });
-        vm.designObj = {
-            phases: [
-                { number: 1, questions: [{ q_text: "Primera" }, { q_text: "Segunda" }] },
-                { number: 2, roles: [] },
-            ],
-        };
+        const first = { key: "p1", mode: "individual" };
+        const second = { key: "p2", mode: "team" };
+        vm.designObj = { schemaVersion: "ethicapp-design/v2", phases: [first, second] };
 
-        const texts = vm.questionTexts({ number: 1 });
-        assert.deepEqual(texts, ["Primera", "Segunda"]);
-        assert.equal(vm.questionTexts({ number: 1 }), texts);
-        assert.deepEqual(vm.questionTexts({ number: 2 }), []);
-        assert.equal(vm.questionTexts({ number: 3 }), null);
+        assert.equal(vm.getDesignPhaseForDescriptor({ number: 1, phaseKey: "p2" }), second);
+        assert.equal(vm.getDesignPhaseForDescriptor({ number: 1, phaseKey: "gone" }), first);
+        assert.equal(vm.getDesignPhaseForDescriptor({ number: 2 }), second);
+        assert.equal(vm.getDesignPhaseForDescriptor({ number: 3 }), null);
     });
 
     it("counts the selected phase's AI services for the collapsed section", () => {

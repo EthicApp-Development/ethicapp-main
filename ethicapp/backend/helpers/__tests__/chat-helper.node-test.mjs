@@ -155,10 +155,11 @@ test("normalizeExternalServiceResultId accepts uuids only", () => {
     assert.equal(normalizeExternalServiceResultId(`${RESULT_ID}; DROP TABLE chat`), null);
 });
 
-test("countPhaseMessages counts per room and author, with the dashboard's legacy question", async () => {
+test("countPhaseMessages counts per room and author, with the room's group (#1378)", async () => {
     const { calls, execSQL } = createExecSQL([
-        { chat_room_id: 88, phase_id: 20, group_id: 9, user_id: 5, message_count: "3", legacy_question_id: 701 },
-        { chat_room_id: 88, phase_id: 20, group_id: 9, user_id: null, message_count: "1", legacy_question_id: null },
+        { chat_room_id: 88, phase_id: 20, group_id: 9, user_id: 5, message_count: "3" },
+        { chat_room_id: 88, phase_id: 20, group_id: 9, user_id: null, message_count: "1" },
+        { chat_room_id: 89, phase_id: 20, group_id: 10, user_id: 6, message_count: "2" },
     ]);
 
     const counts = await countPhaseMessages("20", { query: execSQL });
@@ -166,11 +167,15 @@ test("countPhaseMessages counts per room and author, with the dashboard's legacy
     assert.equal(calls[0].sql, PHASE_MESSAGE_COUNT_SQL);
     assert.deepEqual(calls[0].params, [20]);
     assert.deepEqual(counts, [
-        { chatRoomId: 88, phaseId: 20, teamId: 9, userId: 5, messageCount: 3, questionId: 701 },
-        { chatRoomId: 88, phaseId: 20, teamId: 9, userId: null, messageCount: 1, questionId: null },
+        { chatRoomId: 88, phaseId: 20, groupId: 9, userId: 5, messageCount: 3 },
+        { chatRoomId: 88, phaseId: 20, groupId: 9, userId: null, messageCount: 1 },
+        { chatRoomId: 89, phaseId: 20, groupId: 10, userId: 6, messageCount: 2 },
     ]);
     assert.match(PHASE_MESSAGE_COUNT_SQL, /FROM chat_messages AS m/u);
     assert.match(PHASE_MESSAGE_COUNT_SQL, /WHERE r\.phase_id = \$1/u);
+    assert.match(PHASE_MESSAGE_COUNT_SQL, /GROUP BY r\.id, r\.phase_id, r\.group_id, m\.user_id/u);
+    // No phase writes `differential` any more: the counts do not read it.
+    assert.doesNotMatch(PHASE_MESSAGE_COUNT_SQL, /differential|legacy_question_id/u);
 });
 
 test("getRoomTranscript reads one room in order, with each message's content type", async () => {

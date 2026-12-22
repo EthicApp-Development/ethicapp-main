@@ -67,7 +67,7 @@ function createFakeChannel({ connected = true } = {}) {
     };
 }
 
-const TARGET = Object.freeze({ phaseId: 20, questionId: 30, groupId: 9 });
+const TARGET = Object.freeze({ chatRoomId: 88 });
 
 function setUp({ channel = createFakeChannel(), enabled = true } = {}) {
     const time = createFakeTime();
@@ -89,14 +89,15 @@ describe("the teacher's composing signal", () => {
         assert.equal(COMPOSING_IDLE_MS, serverContract.COMPOSING_IDLE_MS);
     });
 
-    it("sends composing on the first edit, with the target's ids and the kind only", () => {
+    it("sends composing on the first edit, with the chat room's id and the kind only (#1378)", () => {
         const { signal, channel } = setUp();
         signal.edited();
         assert.deepEqual(channel.emitted, [{
             event:   "chatComposing",
-            payload: { phaseId: 20, questionId: 30, groupId: 9, kind: "composing" },
+            payload: { chatRoomId: 88, kind: "composing" },
         }]);
-        assert.deepEqual(Object.keys(channel.emitted[0].payload), serverContract.CHAT_COMPOSING_PAYLOAD_FIELDS);
+        assert.deepEqual(Object.keys(channel.emitted[0].payload),
+            serverContract.CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS);
     });
 
     it("sends composing again at most every 5 s while edits continue", () => {
@@ -153,18 +154,18 @@ describe("the teacher's composing signal", () => {
         assert.deepEqual(kinds(channel), ["composing", "stopped"]);
     });
 
-    it("sends stopped to the previous group when the group or the question changes", () => {
+    it("sends stopped to the previous chat room when the room changes", () => {
         const { signal, channel } = setUp();
         signal.edited();
-        signal.update({ channel, ...TARGET, groupId: 10, enabled: true });
+        signal.update({ channel, chatRoomId: 89, enabled: true });
         signal.edited();
-        signal.update({ channel, ...TARGET, groupId: 10, questionId: 31, enabled: true });
+        signal.update({ channel, chatRoomId: 90, enabled: true });
 
-        assert.deepEqual(channel.emitted.map(({ payload }) => [payload.groupId, payload.questionId, payload.kind]), [
-            [9, 30, "composing"],
-            [9, 30, "stopped"],
-            [10, 30, "composing"],
-            [10, 30, "stopped"],
+        assert.deepEqual(channel.emitted.map(({ payload }) => [payload.chatRoomId, payload.kind]), [
+            [88, "composing"],
+            [88, "stopped"],
+            [89, "composing"],
+            [89, "stopped"],
         ]);
     });
 
@@ -188,9 +189,9 @@ describe("the teacher's composing signal", () => {
         const time = createFakeTime();
         const signal = createComposingSignal({ timers: time.timers, now: time.now });
 
-        signal.update({ channel, ...TARGET, questionId: undefined, enabled: true });
+        signal.update({ channel, chatRoomId: undefined, enabled: true });
         signal.edited();
-        signal.update({ channel, ...TARGET, groupId: 0, enabled: true });
+        signal.update({ channel, chatRoomId: 0, enabled: true });
         signal.edited();
         signal.update({ channel: null, ...TARGET, enabled: true });
         signal.edited();

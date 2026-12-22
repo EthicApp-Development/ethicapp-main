@@ -296,9 +296,8 @@ import phaseTimerComponent from "../../components/phase-timer.component.js";
 import phaseNavigatorComponent from "../../components/phase-navigator.component.js";
 // The response detail panel of the activity dashboard and its contents (#896).
 import responseDetailPanelComponent from "../../components/response-detail-panel.component.js";
-import sdStudentResponseDetailComponent
-    from "../../components/sd-student-response-detail.component.js";
-import sdGroupResponseDetailComponent from "../../components/sd-group-response-detail.component.js";
+import studentResponseDetailComponent from "../../components/student-response-detail.component.js";
+import groupResponseDetailComponent from "../../components/group-response-detail.component.js";
 import { designDescriptionComponent } from "../../components/design-description.component.js";
 import sdItemEditorComponent from "../../components/sd-item-editor.component.js";
 import groupingModeSelectorComponent from "../../components/grouping-mode-selector.component.js";
@@ -364,8 +363,8 @@ app.component("activityBar", activityBarComponent);
 app.component("phaseTimer", phaseTimerComponent);
 app.component("phaseNavigator", phaseNavigatorComponent);
 app.component("responseDetailPanel", responseDetailPanelComponent);
-app.component("sdStudentResponseDetail", sdStudentResponseDetailComponent);
-app.component("sdGroupResponseDetail", sdGroupResponseDetailComponent);
+app.component("studentResponseDetail", studentResponseDetailComponent);
+app.component("groupResponseDetail", groupResponseDetailComponent);
 app.component('designDescription', designDescriptionComponent);
 app.component('groupingModeSelector', groupingModeSelectorComponent);
 app.component("serviceConfigurationForm", serviceConfigurationFormComponent);

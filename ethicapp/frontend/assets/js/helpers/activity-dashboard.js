@@ -1,13 +1,11 @@
 // The layout of the teacher's activity dashboard (#894 and #895, epic #892):
 // which phase and which main tab are selected, whether the page has one
 // column or two, the phase navigator's rows and pills, how many participants
-// answered every question of a phase, the questions' text for the table's
-// column headers, and the participant search over the response tables. Plain
-// functions over the dashboard's phase data (`{ descriptor, state }` per
-// started phase) and the design's phases.
+// answered every item of a phase, and the participant search over the
+// response tables. Plain functions over the dashboard's phase data
+// (`{ descriptor, items, state }` per started phase) and the design's phases.
 
 import { phaseModeKey } from "./activity-bar.js";
-import { toPlainText } from "./rich-text.js";
 
 export const DASHBOARD_TABS = Object.freeze(["responses", "case", "design", "participants"]);
 export const DEFAULT_DASHBOARD_TAB = "responses";
@@ -255,17 +253,6 @@ export function scrollLeftToReveal(list, item, margin = 8) {
         return Math.max(0, itemLeft + itemWidth + margin - viewWidth);
     }
     return scrollLeft;
-}
-
-// The text of each question of a design phase, in the order of the response
-// table's columns, as plain text on one line: the columns' headers show it on
-// hover and focus. Empty for a question without text; no texts for a phase
-// without questions (a ranking phase has roles).
-export function phaseQuestionTexts(designPhase) {
-    const questions = Array.isArray(designPhase?.questions) ? designPhase.questions : [];
-    return questions.map(question => toPlainText(question?.q_text, question?.q_text_content_type)
-        .replace(/\s+/gu, " ")
-        .trim());
 }
 
 // Text for a case- and accent-insensitive comparison: "Álvarez" matches

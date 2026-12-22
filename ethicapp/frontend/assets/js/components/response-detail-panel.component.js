@@ -164,7 +164,7 @@ export default {
         // The selected row of the live table: the student's row, or the
         // group's summary row.
         row:            "<",
-        // The selected phase, its questions merged with the design's.
+        // The selected phase, with its items (`phaseData.items`, #1378).
         phaseData:      "<",
         canUseLiveChat: "<",
         // Whether the dashboard hides the students' names (#897): `row` and

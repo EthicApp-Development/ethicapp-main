@@ -93,7 +93,7 @@ async function createDashboard({ localNow = LOCAL_NOW } = {}) {
             // A listed design (#1326): the document under `design`.
             getDesignById: async () => ({
                 id:     7,
-                design: { type: "semantic_differential", phases: [{}, {}, {}] },
+                design: { schemaVersion: "ethicapp-design/v2", phases: [{}, {}, {}] },
             }),
         },
         { getCaseByDesignId: async () => null }, null,

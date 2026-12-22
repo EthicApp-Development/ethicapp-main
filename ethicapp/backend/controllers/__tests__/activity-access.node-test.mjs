@@ -274,7 +274,6 @@ function rowsFor(sql, params = []) {
     if (/FROM chat_messages AS m\s+INNER JOIN chat_rooms AS r/u.test(sql)) {
         return [{
             chat_room_id: 88, phase_id: first, group_id: GROUP_ID, user_id: STUDENT.uid, message_count: "2",
-            legacy_question_id: 1,
         }];
     }
     if (/^\s*SELECT id, design\s+FROM activity\s+WHERE session = \$1\s+ORDER BY id;\s*$/u.test(sql)) {
@@ -777,6 +776,9 @@ describe("GET /phases/:id/message_count", () => {
 
         assert.equal(status, 200);
         assert.equal(body.messageCount[0].messageCount, 2);
+        assert.equal(body.messageCount[0].groupId, GROUP_ID);
+        assert.equal("questionId" in body.messageCount[0], false);
+        assert.equal("teamId" in body.messageCount[0], false);
     });
 });
 

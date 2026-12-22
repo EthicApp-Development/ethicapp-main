@@ -433,11 +433,18 @@ describe("chat rooms", { skip: SKIP_REASON }, () => {
             assert.deepEqual(own, {
                 chatRoomId:   fx.ownRoomId,
                 phaseId:      fx.phaseId,
-                teamId:       fx.ownGroupId,
+                groupId:      fx.ownGroupId,
                 userId:       fx.student.uid,
                 messageCount: 1,
-                questionId:   fx.questionId,
             });
+            // Each room's group is the room's own (#1378), not a question's.
+            const rooms = await query(
+                "SELECT id, group_id FROM chat_rooms WHERE phase_id = $1;", [fx.phaseId]);
+            const roomGroups = new Map(rooms.map(room => [Number(room.id), Number(room.group_id)]));
+            for (const row of response.body.messageCount) {
+                assert.equal(row.groupId, roomGroups.get(row.chatRoomId));
+                assert.equal("questionId" in row, false);
+            }
 
             const refused = await requestRouter(app.groupMessagesRouter, {
                 path:    `/phases/${fx.phaseId}/message_count`,

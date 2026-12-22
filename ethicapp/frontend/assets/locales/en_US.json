@@ -1350,6 +1350,8 @@
 	"dashboard_show_more": "show more",
 	"dashboard_show_less": "show less",
 	"dashboard_item_short": "I{{number}}",
+	"dashboard_item_type_unavailable": "This type of question is not available yet, so the participants' answers to it are not shown here.",
+	"dashboard_item_type_unavailable_short": "Not available yet",
 	"dashboard_chip_anonymous": "Anonymous",
 	"dashboard_chip_identified": "Identified",
 	"dashboard_chip_chat": "Chat",

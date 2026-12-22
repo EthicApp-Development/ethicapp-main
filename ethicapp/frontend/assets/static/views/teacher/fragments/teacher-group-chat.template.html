@@ -132,7 +132,11 @@
                 'teacher-group-chat-bubble-agent': message.authorRole === 'external_service',
                 'teacher-group-chat-bubble-peer': !$ctrl.isOwnMessage(message) && message.authorRole !== 'external_service'
              }">
-            {{ message.content }}
+            <!-- An AI agent's Markdown message renders as Markdown; every
+                 other message is plain text (#1378). -->
+            <rich-text ng-if="$ctrl.rendersAsMarkdown(message)" text="message.content"
+                content-type="message.contentType"></rich-text>
+            <span ng-if="!$ctrl.rendersAsMarkdown(message)">{{ message.content }}</span>
         </div>
         <button type="button"
                 class="teacher-group-chat-reply-button"

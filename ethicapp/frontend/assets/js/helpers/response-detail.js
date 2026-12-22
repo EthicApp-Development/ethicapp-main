@@ -1,13 +1,15 @@
 // The response detail of the teacher's activity dashboard (#896, epic #892):
 // the side panel a response row opens, for one student or one group of a
-// semantic-differential phase. Plain functions over the dashboard's phase
-// data (`{ descriptor, state }`), its table rows and the group chat's
-// messages: which rows the panel moves through and in what order, which rows
-// are highlighted, whether a group shows its answers and chat split or as
-// tabs, how many messages the Chat tab has not shown yet, and the one-line
-// digest of a group's values.
+// phase. Plain functions over the dashboard's phase data (`{ descriptor,
+// items, state }`), its table rows and the group chat's messages: which rows
+// the panel moves through and in what order, which rows are highlighted,
+// whether a group shows its answers and chat split or as tabs, how many
+// messages the Chat tab has not shown yet, and the one-line digest of a
+// group's values. Each item shows through its type's view
+// (helpers/dashboard-item-views.js, #1378).
 
 import { filterRowsByParticipant, isParticipantRow } from "./activity-dashboard.js";
+import { itemAnswer, phaseItems } from "./dashboard-item-views.js";
 
 // What the panel shows: one student's answers or one group's answers and chat.
 export const DETAIL_KINDS = Object.freeze(["student", "group"]);
@@ -174,9 +176,13 @@ export function unreadMessageCount(messages, seenIds, isOwnMessage = () => false
         .length;
 }
 
-function questionNumber(question, index) {
-    const number = Number(question?.number);
+function itemNumber(item, index) {
+    const number = Number(item?.number);
     return Number.isFinite(number) && number > 0 ? number : index + 1;
+}
+
+function availableItems(items) {
+    return (Array.isArray(items) ? items : []).filter(item => item?.available !== false);
 }
 
 // The chat messages with the incoming ones added at the end, each once: a
@@ -197,13 +203,13 @@ export function mergeChatMessages(messages, incoming) {
 export const DIGEST_NO_VALUE = "—";
 
 // The one-line digest of a group's values above its chat transcript: for each
-// question, every member's value in the table's order (null when a member has
-// not answered it), and the same values as the text the digest shows,
-// "2 · 3 · —".
-export function groupValueDigest(members, questions) {
+// item the dashboard can show, every member's value in the table's order
+// (null when a member has not answered it), and the same values as the text
+// the digest shows, "2 · 3 · —".
+export function groupValueDigest(members, items) {
     const rows = Array.isArray(members) ? members : [];
-    return (Array.isArray(questions) ? questions : []).map((question, index) => {
-        const number = questionNumber(question, index);
+    return availableItems(items).map((item, index) => {
+        const number = itemNumber(item, index);
         const values = rows.map(member =>
             (hasValue(member?.[`r${number}`]) ? member[`r${number}`] : null));
         return {
@@ -220,9 +226,9 @@ export function groupValueDigest(members, questions) {
 // answer or a justification, so the panel reloads the group's answers then.
 // The members' order does not count: hiding names (#897) reorders them by
 // letter without any answer changing.
-export function groupAnswerSignature(members, questions) {
+export function groupAnswerSignature(members, items) {
     const rows = Array.isArray(members) ? members : [];
-    const numbers = (Array.isArray(questions) ? questions : []).map(questionNumber);
+    const numbers = availableItems(items).map(itemNumber);
     const answer = (member, number) =>
         `${member?.[`r${number}`] ?? ""}/${member?.[`commentR${number}`] ?? ""}`;
     return rows
@@ -263,66 +269,29 @@ export function detailKeyAction(event) {
     return event.key === "ArrowUp" ? "previous" : "next";
 }
 
-function normalizeQuestion(question, index) {
-    const ansFormat = question?.ans_format || {};
-
-    return {
-        ...question,
-        number: Number(
-            question?.number
-            || question?.order
-            || question?.itemNumber
-            || index + 1
-        ),
-        text: question?.text
-            || question?.q_text
-            || question?.qText
-            || question?.question
-            || question?.name
-            || question?.title
-            || question?.label
-            || null,
-        // How to read the text (#765): a missing value means text/plain.
-        contentType: question?.contentType
-            || question?.q_text_content_type
-            || question?.titleContentType
-            || null,
-        leftPole: question?.leftPole
-            || question?.left_pole
-            || question?.l_pole
-            || question?.tleft
-            || ansFormat?.l_pole
-            || null,
-        rightPole: question?.rightPole
-            || question?.right_pole
-            || question?.r_pole
-            || question?.tright
-            || ansFormat?.r_pole
-            || null,
-        range: Number(
-            question?.range
-            || question?.num
-            || question?.values
-            || ansFormat?.values
-            || 0
-        ),
-        justify: typeof question?.justify === "boolean"
-            ? question.justify
-            : (typeof question?.justificationRequired === "boolean"
-                ? question.justificationRequired
-                : Boolean(ansFormat?.just_required)),
-    };
+// A phase's items as the detail shows them (helpers/dashboard-item-views.js
+// `phaseItems()`): those the dashboard worked out for the phase's table, or
+// else its descriptor's.
+export function detailItems(phaseData) {
+    return Array.isArray(phaseData?.items) ? phaseData.items : phaseItems(phaseData?.descriptor);
 }
 
-// A phase's questions as the detail shows them: number, text, poles, range
-// and whether a justification is asked, from either the phase's descriptor or
-// the design.
-export function detailQuestions(phaseData) {
-    return (phaseData?.descriptor?.questions || []).map(normalizeQuestion);
+// The answers of a group's members to one item (GET /groups/:group_id/responses
+// entries, one per member, with a null body for a member who has not
+// answered), as the item's type shows them: `{ userId, userName, value,
+// comment }`, value and comment null until the member answers.
+export function itemMemberAnswers(responses, item) {
+    return (Array.isArray(responses) ? responses : [])
+        .filter(response => Number(response?.itemInstanceId) === Number(item?.itemInstanceId))
+        .map(response => ({
+            userId:   response.userId,
+            userName: response.userName ?? null,
+            ...itemAnswer(item, response),
+        }));
 }
 
-// The values of a question's scale: 1 to its range.
-export function scaleOptions(question) {
-    const range = Number(question?.range) || 0;
+// The values of an item's scale: 1 to its range.
+export function scaleOptions(item) {
+    const range = Number(item?.range) || 0;
     return Array.from({ length: range }, (_, index) => index + 1);
 }

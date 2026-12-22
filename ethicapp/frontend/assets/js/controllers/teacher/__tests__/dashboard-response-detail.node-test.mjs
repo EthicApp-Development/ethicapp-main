@@ -1,13 +1,21 @@
 // The dashboard's response detail panel (#896, epic #892): a row opens it,
 // another row replaces it, ‹ › follow the table's order, and it closes when
 // the teacher starts the next phase, selects another phase or leaves the
-// responses. Ranking designs have no detail.
+// responses. Every phase has a detail, whatever item types it mixes (#1378).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { DashboardController } from "../dashboard.controller.js";
 
-function createDashboard({ designType = "semantic_differential" } = {}) {
+function sdItem(itemInstanceId) {
+    return {
+        itemInstanceId, itemKey: `k${itemInstanceId}`, itemType: "semantic-differential", position: 0,
+        definitionSchema: "semantic-differential/v1",
+        definition: { q_text: "¿Avisar?", points: 4, just_required: false },
+    };
+}
+
+function createDashboard() {
     const handlers = {};
     const $scope = {
         navigateTo() {},
@@ -20,10 +28,9 @@ function createDashboard({ designType = "semantic_differential" } = {}) {
     DashboardController.call(vm, $scope, {}, null, null, () => {}, {},
         { takeLaunchNotice: () => [] }, null, null, null, { innerWidth: 1920 });
 
-    const questions = [{ number: 1, q_text: "¿Avisar?", ans_format: { values: 4 } }];
     vm.designObj = {
-        type:   designType,
-        phases: [{ number: 1, chat: false, questions }, { number: 2, chat: true, questions }],
+        schemaVersion: "ethicapp-design/v2",
+        phases:        [{ key: "p1", chat: false, items: [] }, { key: "p2", chat: true, items: [] }],
     };
     vm.activityState = {
         descriptor: { status: "in_progress", currentPhase: { id: 41, number: 2 } },
@@ -31,12 +38,12 @@ function createDashboard({ designType = "semantic_differential" } = {}) {
     vm.dashboardPhaseData = [
         {
             descriptor: {
-                id: 40, number: 1, mode: "individual", questions: [{ id: 80, number: 1 }],
+                id: 40, number: 1, mode: "individual", phaseKey: "p1", items: [sdItem(80)],
             },
             state: [{ userId: 1, userName: "Ana", r1: 2 }, { userId: 2, userName: "Beto", r1: 3 }],
         },
         {
-            descriptor: { id: 41, number: 2, mode: "team", questions: [{ id: 90, number: 1 }] },
+            descriptor: { id: 41, number: 2, mode: "team", phaseKey: "p2", items: [sdItem(90)] },
             state:      [
                 { userId: 1, userName: "Ana", groupId: 7, groupNumber: 1, r1: 2 },
                 { userId: 2, userName: "Beto", groupId: 7, groupNumber: 1, r1: null },
@@ -52,14 +59,16 @@ function createDashboard({ designType = "semantic_differential" } = {}) {
 }
 
 describe("DashboardController response detail", () => {
-    it("opens a group's detail on its live row, its questions merged with the design's", () => {
+    it("opens a group's detail on its live row, with the phase's items and chat", () => {
         const { vm, group } = createDashboard();
         vm.openResponseDetail(group.state[2], group);
 
         assert.equal(vm.isResponseDetailOpen(), true);
         assert.equal(vm.detail.kind, "group");
         assert.equal(vm.detailRow(), group.state[2]);
-        assert.equal(vm.detailPhaseData().descriptor.questions[0].range, 4);
+        assert.equal(vm.detailPhaseData().items[0].range, 4);
+        assert.equal(vm.detailPhaseData().items[0].itemInstanceId, 90);
+        assert.equal(vm.detailPhaseData().descriptor.chat, true, "from the design phase by key");
         assert.equal(vm.detailPhaseData(), vm.detailPhaseData(), "the same object on every digest");
 
         group.state[2] = { ...group.state[2], totalChatCount: 5 };
@@ -148,10 +157,11 @@ describe("DashboardController response detail", () => {
         assert.equal(vm.isResponseDetailOpen(), false);
     });
 
-    it("opens nothing for a ranking design", () => {
-        const { vm, group } = createDashboard({ designType: "ranking" });
+    it("opens a phase whose items the dashboard cannot all show", () => {
+        const { vm, group } = createDashboard();
+        group.descriptor.items.push({ itemInstanceId: 91, itemType: "rankable-list", position: 1 });
         vm.openResponseDetail(group.state[0], group);
-        assert.equal(vm.detail, null);
-        assert.equal(vm.isResponseDetailOpen(), false);
+        assert.equal(vm.isResponseDetailOpen(), true);
+        assert.deepEqual(vm.detailPhaseData().items.map(item => item.available), [true, false]);
     });
 });

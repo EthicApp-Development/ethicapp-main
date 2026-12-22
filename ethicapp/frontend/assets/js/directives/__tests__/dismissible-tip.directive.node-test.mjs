@@ -132,9 +132,9 @@ describe("dismissibleTip directive", () => {
 describe("dashboard tooltips dismissed with Escape", () => {
     const fragment = name => readAsset(`${FRAGMENTS}/${name}.template.html`);
     const uses = [
-        ["question headers, students", fragment("sd-individual-results-table"),
+        ["item headers, students", fragment("individual-results-table"),
             "dashboard-item-tip-dismissed", 1],
-        ["question headers, groups", fragment("sd-group-results-table"),
+        ["item headers, groups", fragment("group-results-table"),
             "dashboard-item-tip-dismissed", 1],
         ["hold-to-confirm buttons", activityControlsDirective().template,
             "activity-hold-tip-dismissed", 2],
