@@ -793,6 +793,13 @@ target running `v2026.12.20.1` (Flyway V53) it applies four migrations:
   analyses, case analyses and takeout requests stay. PLACEHOLDER(#1380-a):
   confirm the file name (`V57__drop_legacy_activity_tables_and_wipe_activities.sql`
   on the branch of #1380) and this list against the merged migration.
+  V57 deletes with `DELETE` and keeps the sequences (no `RESTART IDENTITY`),
+  so a new session, activity, phase, group or room never reuses the id of a
+  wiped one. Ids that outlive the wipe stay unambiguous: participants'
+  drafts in their browsers' local storage, the descriptor cache in Redis,
+  Polyadic's room names and the research archives. If the merged V57 resets
+  the sequences after all, the application Redis keys that hold activity ids
+  must be flushed in step 6 and participants warned about stale drafts.
 
 No file needs deleting with the activities: reports are streamed to the
 teacher and never stored, and the uploads hold cases, profile pictures and
@@ -942,9 +949,10 @@ The first message, 14 days before the cutover, says:
    messages are deleted. Participants have no download of their own; ask
    your teacher before `<reports-deadline>` if you want a copy of your
    contributions.
-7. A full copy of the database, deleted activities included, is kept for
-   research under PLACEHOLDER(maintainer-a): the retention period, who may
-   access the copy and the contact for data protection requests.
+7. A full copy of the database, deleted activities included, and a copy of
+   the Polyadic agent's conversation data are kept for 24 months, for
+   research only. Only Claudio Álvarez may access them, and requests about
+   them go to him (decision K of epic #1364).
 
 Seven days before, a reminder repeats items 1 to 4, and the teachers of the
 designs found in step 2 receive their list. The day before, a last reminder
@@ -1109,6 +1117,13 @@ without the activities. Ready packages stay downloadable for their 7 days
 after the cutover: V57 keeps `takeout_requests`, and the files under
 `takeouts/` stay in the uploads.
 
+A package requested before the cutover is built by the release running then,
+with `main`'s v1 exporter: an `ethicapp-takeout/v1` package whose activities
+are `ethicapp-activity-export/v1` documents. A package requested after the
+cutover is `ethicapp-takeout/v2` and holds `ethicapp-activity-export/v2`
+documents of the activities launched since; until there are some, it holds
+none.
+
 ### 4. Freeze and research dump
 
 1. The gate, 30 minutes before the window, on the running old release. Rows
@@ -1204,10 +1219,15 @@ artifacts), chat tools, the uploads volume or any path NGINX serves, the
 daily backup directory, or any storage without access control. A copy that
 leaves the host is encrypted first (for example
 `gpg --symmetric --cipher-algo AES256 "$SET.dump"`) and checked with the
-`.sha256` file where it lands. The record says where every copy is. Forgetting
-an account after the cutover does not reach the archive, which
-PLACEHOLDER(maintainer-a)'s retention and access rules must take into
-account.
+`.sha256` file where it lands. The record says where every copy is.
+
+Decision K of epic #1364 (2026-12-22) sets the rules for this archive and for
+the `ai-db` archive of step 5: they are kept for 24 months from the dump
+date, for research only, and only Claudio Álvarez may access them. Requests
+about them go to him. Both are deleted, with every copy, on the dump date
+plus 24 months, which the record states. Forgetting an account after the
+cutover does not reach the archives; a request about one's data in them goes
+to him as well.
 
 #### Local restore of the research dump
 
@@ -1249,24 +1269,100 @@ Additions holds data of the wiped activities that V57 does not reach:
 - Case Analyst's results in Redis, which expire after an hour; they concern
   cases and designs.
 
-Run the cleanup after the reports deadline, since the AI columns of the
+Run this step after the reports deadline, since the AI columns of the
 reports come from the services when a report is built, and after the dump of
-step 4. The ethicapp dump does not hold `ai-db`. PLACEHOLDER(maintainer-b):
-whether research needs Polyadic's rows; if it does, dump `ai-db` before the
-cleanup and keep it under the rules of step 4.
+step 4. Targets without AI services (production UVa) skip it.
 
-PLACEHOLDER(#343-b): the cleanup procedure of ethicapp-ai-additions#343
-(where it is documented, the exact command, and its before and after
-counts). It deletes the room sessions whose names have the old form and
-keeps the names of the form `ethicapp-r<chatRoomId>`, which the cutover
-release gives every room it opens (#1376), the verification activity of
-step 7 included. The cleanup can therefore run before or after step 6.
+```bash
+AI_PROJECT=<ai-additions-compose-project>   # ai-additions-stg-uandes or ai-additions-prod-uandes
+AI_DB=<ai-db-container>                     # normally "$AI_PROJECT-ai-db-1"; check with docker ps
+ai_sql() { docker exec -i "$AI_DB" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 "$@"' sh "$@"; }
+```
 
-Check: the count of old-form room sessions is zero after the cleanup, and
-the count of `ethicapp-r` rooms is unchanged. Nothing is needed in Redis:
-the last tutor context of a wiped activity expires at most 24 hours after
-the time in `$ARCHIVE/freeze-start.txt`. PLACEHOLDER(#343-d): change this
-paragraph if #343's procedure handles Redis differently.
+`ai-db` is the AI Additions stack's PostgreSQL 17 (`postgres:17`). Its
+database is `AI_ADDITIONS_DB_NAME` (`ai_additions` on both uandes targets)
+and its superuser `AI_ADDITIONS_DB_ADMIN_USER` (`ai_additions_admin`);
+Polyadic's tables are in the schema `polyadic_agents`. The commands read the
+user and database from the container's own `POSTGRES_USER` and
+`POSTGRES_DB`, so no name or password is typed.
+
+1. The Polyadic counts before the dump:
+
+   ```bash
+   ai_sql -At -F ' ' <<'SQL' | tee "$ARCHIVE/polyadic-counts-before.txt"
+   SELECT 'rooms, old names', count(*) FROM polyadic_agents.room_sessions
+     WHERE room_name ~ '^ethicapp-s[0-9]+-p[0-9]+-g[0-9]+$'
+   UNION ALL SELECT 'rooms, ethicapp-r names', count(*) FROM polyadic_agents.room_sessions
+     WHERE room_name ~ '^ethicapp-r[0-9]+$'
+   UNION ALL SELECT 'rooms, all', count(*) FROM polyadic_agents.room_sessions
+   UNION ALL SELECT 'messages, all', count(*) FROM polyadic_agents.messages
+   UNION ALL SELECT 'Polyadic schema version', max(version::int)
+     FROM polyadic_agents.flyway_schema_history WHERE version IS NOT NULL;
+   SQL
+   ```
+
+2. The `ai-db` research dump. Polyadic writes messages on its own initiative,
+   outside the calls EthicApp makes, so EthicApp's tables of external service
+   calls cannot be assumed to hold the whole content of its rooms; this dump
+   keeps it. Polyadic may still write to the rooms of the wiped activities
+   until the cleanup, so take the dump right before it:
+
+   ```bash
+   cd "$ARCHIVE"
+   AI_SET=ai-db-cutover-archive-$(date -u +%Y%m%d-%H%M%S)
+   docker exec "$AI_DB" sh -c \
+     'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --schema=polyadic_agents --format=custom' \
+     > "$AI_SET.dump"
+   chmod 0600 "$AI_SET.dump"
+   sha256sum "$AI_SET.dump" | tee "$AI_SET.sha256"
+   docker exec -i "$AI_DB" pg_restore --list < "$AI_SET.dump" | wc -l
+   ```
+
+   Check: the dump is larger than zero and `pg_restore --list` reads it. The
+   dump keeps the schema's owner and grants, so step 8 can restore it in
+   place. It holds EthicApp user ids and the participants' and agent's
+   messages: the storage, retention and access rules of step 4 apply to it
+   unchanged.
+
+3. The cleanup. PLACEHOLDER(#343-b): the cleanup procedure of
+   ethicapp-ai-additions#343 (where it is documented and its exact command).
+   It deletes the room sessions whose names have the old form and what
+   depends on them, and keeps the names of the form `ethicapp-r<chatRoomId>`,
+   which the cutover release gives every room it opens (#1376), the
+   verification activity of step 7 included. The cleanup can therefore run
+   before or after step 6.
+
+   Check: run the counts of item 1 again into
+   `$ARCHIVE/polyadic-counts-after.txt`. Rooms with old names are 0; rooms
+   with `ethicapp-r` names are unchanged, or more if step 7 ran first.
+
+4. Redis needs nothing: the tutor's contexts expire at most 24 hours after the
+   time in `$ARCHIVE/freeze-start.txt`, and Case Analyst's results within an
+   hour. PLACEHOLDER(#343-d): change this item if #343's procedure handles
+   Redis differently.
+
+#### Local restore of the `ai-db` dump
+
+As for the EthicApp archive, on a machine with an encrypted disk, into a
+disposable container that listens on localhost only, here PostgreSQL 17 to
+match `ai-db`:
+
+```bash
+AI_DUMP=/path/to/ai-db-cutover-archive-YYYYMMDD-HHMMSS.dump
+sha256sum -c ai-db-cutover-archive-YYYYMMDD-HHMMSS.sha256   # macOS: shasum -a 256 -c
+docker run -d --name ai-db-archive \
+  -e POSTGRES_PASSWORD=<local-password> -e POSTGRES_DB=ai_additions \
+  -p 127.0.0.1:55433:5432 postgres:17
+until docker exec ai-db-archive pg_isready -h 127.0.0.1 -U postgres -d ai_additions; do sleep 1; done
+docker exec ai-db-archive psql -U postgres -d ai_additions -c "CREATE EXTENSION IF NOT EXISTS pgcrypto"
+docker exec -i ai-db-archive pg_restore -U postgres -d ai_additions \
+  --no-owner --no-privileges --exit-on-error < "$AI_DUMP"
+```
+
+Polyadic's tables are in the schema `polyadic_agents`. A room name of the old
+form, `ethicapp-s<session>-p<phase>-g<group>`, gives the session, phase and
+group ids of the EthicApp archive, and `messages.participant_id` holds
+EthicApp user ids. Remove the container with `docker rm -f -v ai-db-archive`.
 
 ### 6. Deployment
 
@@ -1435,9 +1531,13 @@ agent.
 
    Check: tutor callbacks were received, all with `client_context` once the
    AI Additions release of step 6.8 is deployed; every room job carries a
-   `chat_room_id`. On the AI Additions side, the room's name is
-   `ethicapp-r<chatRoomId>` (PLACEHOLDER(#343-b): the query of #343's
-   procedure).
+   `chat_room_id`. On the AI Additions side, Polyadic names the room
+   `ethicapp-r<chatRoomId>`, with the `chat_room_id` of its room job:
+
+   ```bash
+   ai_sql -At -F ' ' -c "SELECT room_name, status, created_at FROM polyadic_agents.room_sessions
+                         WHERE created_at > '$START' ORDER BY created_at"
+   ```
 10. The model's tables after the activity:
 
     ```bash
@@ -1452,7 +1552,10 @@ agent.
     ```
 
     Check: the counts match what the test produced, and the logs show no
-    unhandled error.
+    unhandled error. On targets with the tutor, a 400 "No previous analysis"
+    from ATS followed by a first analysis (`arguments-fallback`) is expected:
+    since #1403 it is the normal path for a resubmission whose tutor session
+    has no earlier analysis, as after any restart of `ethicapp`.
 
 Archive or delete the test activity afterwards as the target's practice
 requires, and tell the teachers the target is open.
@@ -1466,8 +1569,8 @@ cannot start on the database as it is.
 | Point reached | Way back | Lost |
 | --- | --- | --- |
 | Before step 6.4 | Revert the pin, render again (`action=render`), then `dc up -d --remove-orphans` | Nothing |
-| After step 6.4, before step 6.7 | Restore the step 4 set (below), revert the pin and deploy the earlier release | Nothing written by users, since the target was closed |
-| After step 6.7 | The same restore | Everything written after the freeze |
+| After step 6.4, before step 6.7 | Restore the step 4 set (below), revert the pin and deploy the earlier release; if step 5 ran, restore the `ai-db` set too | Nothing written by users, since the target was closed |
+| After step 6.7 | The same restores | Everything written after the freeze, in EthicApp and in Polyadic |
 
 The restore, with the application services stopped and `$SET` the archive set of step 4:
 
@@ -1488,12 +1591,25 @@ activities with their responses and chat, takeout packages built and
 analyses received. Before restoring a target that has been open, tell its
 teachers to download what they made since the cutover.
 
-Data in AI Additions does not follow the restore. Polyadic rows deleted in
-step 5 stay deleted, unless an `ai-db` dump was taken
-(PLACEHOLDER(maintainer-b)), so the restored activities' AI report columns
-from Polyadic may be incomplete. If the AI Additions release of step 6.8 no
-longer sends the top-level ids (PLACEHOLDER(#343-c)), roll AI Additions back
-to its earlier pin as well.
+The Polyadic rows deleted in step 5 come back from the `ai-db` set, so the
+restored activities keep their Polyadic data and the AI report columns that
+depend on it. With `poly-backend` stopped, the dump replaces the
+`polyadic_agents` schema in place, with its owner and grants:
+
+```bash
+POLY=$(docker ps -q --filter "label=com.docker.compose.project=$AI_PROJECT" \
+  --filter "label=com.docker.compose.service=poly-backend")
+docker stop $POLY
+docker exec -i "$AI_DB" sh -c \
+  'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --exit-on-error' \
+  < "$ARCHIVE/$AI_SET.dump"
+docker start $POLY
+```
+
+Rooms Polyadic opened after the cutover (`ethicapp-r` names) go with the
+schema, as their activities go with the EthicApp restore. If the AI
+Additions release of step 6.8 no longer sends the top-level ids
+(PLACEHOLDER(#343-c)), roll AI Additions back to its earlier pin as well.
 
 A problem found after the target opens is fixed forward with a `.N`
 release whenever possible; the restore is for a release that cannot run.
@@ -1517,16 +1633,19 @@ record holds:
   takeout in `ethicapp-takeout/v2`.
 - Published images, with their digests.
 - Findings: the freeze gate; `counts-before.txt` and `counts-after.txt`; the
-  research archive's file names, sizes, SHA-256 and the location of every
-  copy, never its contents; the `counts` of the dry run and the apply
-  reports, compared with step 2's rehearsal; the AI Additions cleanup counts;
-  how long the migration job and the conversion took; the Flyway log lines.
+  research archives, the EthicApp set of step 4 and, on targets with AI, the
+  `ai-db` set of step 5, with their file names, sizes, SHA-256, the location
+  of every copy and their deletion date (the dump date plus 24 months,
+  decision K), never their contents; the `counts` of the dry run and the
+  apply reports, compared with step 2's rehearsal; `polyadic-counts-before.txt`
+  and `polyadic-counts-after.txt`; how long the migration job and the
+  conversion took; the Flyway log lines.
 - Validation: each check of step 7 in each language, and what was not
   checked.
 - Open items: the removal of the tutor fallback (step 6.8); the number of
-  teachers still to split a phase or fix a design (counts only); the date
-  the research archive is deleted (PLACEHOLDER(maintainer-a)); the next
-  target.
+  teachers still to split a phase or fix a design (counts only); the
+  deletion of both research archives and every copy on the dump date plus
+  24 months; the next target.
 - Rollback: step 8's limits with the name of the target's archive set.
 
 The design upgrade reports (the dry runs of step 2 and step 6.5, and the
