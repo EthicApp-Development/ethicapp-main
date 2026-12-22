@@ -103,7 +103,10 @@ async function createActivity({ design = TIMED_DESIGN, timeMode = "hard" } = {})
         RETURNING id;
     `, [teacherId, timeMode]);
     const sessionId = Number(id);
-    await query("INSERT INTO activity (design, session) VALUES ($1, $2);", [designId, sessionId]);
+    await query(`
+        INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+        VALUES ($1, $2, $3::jsonb, $3::jsonb ->> 'schemaVersion');
+    `, [designId, sessionId, JSON.stringify(design)]);
     await query("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2);", [sessionId, teacherId]);
     ownSessions.add(sessionId);
     return { teacherId, sessionId };

@@ -1,5 +1,5 @@
 // Integration tests for chat rooms (#1373, epic #1364), against a real
-// PostgreSQL database with migrations V1 to V56 applied. A group's chat in a
+// PostgreSQL database with migrations V1 to V57 applied. A group's chat in a
 // phase is its room (`chat_rooms`), whose messages are `chat_messages`:
 //
 // - the room routes, GET and POST /chat_rooms/:id/messages: a participant of
@@ -7,14 +7,12 @@
 //   text only; a participant of another group gets the 404 of an unknown
 //   room; a room of a phase that is not current, and a closed room, stay
 //   readable and refuse new messages with 403;
-// - the legacy adapters, GET /groups/:group_id/question/:question_id/
-//   chat_messages and POST /phases/:id/question/:question_id/chat_messages,
-//   which find the room from the phase and group and keep their response
-//   shapes;
+// - the legacy routes by question, removed with the v1 model (#1380), and a
+//   group without a room, which nothing opens on demand;
 // - the message counts of GET /phases/:id/message_count;
 // - an external agent's message, stored in the room of its phase and group
 //   with the callback result it links to, and as Markdown when it is;
-// - the composing signal, by `chatRoomId` and by the legacy `questionId`.
+// - the composing signal, by `chatRoomId` only.
 //
 // The socket notifications are not configured, so the routes send none. The
 // activity runs with its AI services off, so no hook reaches a service.
@@ -41,6 +39,16 @@ if (SKIP_REASON) {
 }
 
 const IN_PROGRESS = 2;
+// The activity's design snapshot, two keyed phases with chat: the chat
+// routes read the phases' own columns, and the message hook the phase's key.
+const DESIGN_SNAPSHOT = Object.freeze({
+    schemaVersion: "ethicapp-design/v2",
+    title:         "Integration design",
+    phases:        [
+        { key: "11111111-1111-4111-8111-111111111111", chat: true, items: [] },
+        { key: "22222222-2222-4222-8222-222222222222", chat: true, items: [] },
+    ],
+});
 const silentLogger = { warn: () => {}, error: () => {}, info: () => {}, debug: () => {} };
 
 let pool = null;
@@ -131,13 +139,16 @@ async function createActivity() {
         INSERT INTO designs (creator, design)
         VALUES ($1, $2::jsonb)
         RETURNING id;
-    `, [teacher.uid, JSON.stringify({ type: "semantic_differential", phases: [{ chat: true }, { chat: true }] })]);
+    `, [teacher.uid, JSON.stringify(DESIGN_SNAPSHOT)]);
     const [session] = await query(`
         INSERT INTO sessions (name, descr, creator, time, status, type, ai_services_enabled)
         VALUES ('Integration session', '', $1, now(), $2, 'T', false)
         RETURNING id;
     `, [teacher.uid, IN_PROGRESS]);
-    await query("INSERT INTO activity (design, session) VALUES ($1, $2);", [design.id, session.id]);
+    await query(`
+        INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+        VALUES ($1, $2, $3::jsonb, $4);
+    `, [design.id, session.id, JSON.stringify(DESIGN_SNAPSHOT), DESIGN_SNAPSHOT.schemaVersion]);
 
     const phaseIds = [];
     for (const number of [1, 2]) {
@@ -149,11 +160,6 @@ async function createActivity() {
         phaseIds.push(phase.id);
     }
     const [phaseId, laterPhaseId] = phaseIds;
-    const [question] = await query(`
-        INSERT INTO differential (title, tleft, tright, orden, sesid, stageid)
-        VALUES ('Integration question', 'Left', 'Right', 1, $1, $2)
-        RETURNING id;
-    `, [session.id, phaseId]);
     await query("UPDATE sessions SET current_stage = $1 WHERE id = $2;", [phaseId, session.id]);
 
     const ownGroupId = await createGroup(session.id, phaseId, [student, groupmate]);
@@ -178,7 +184,6 @@ async function createActivity() {
         sessionId:           session.id,
         phaseId,
         laterPhaseId,
-        questionId:          question.id,
         ownGroupId,
         otherGroupId,
         roomlessGroupId,
@@ -243,7 +248,7 @@ describe("chat rooms", { skip: SKIP_REASON }, () => {
             assert.equal(sent.body.chat_message.chatRoomId, fx.ownRoomId);
             assert.equal(sent.body.chat_message.groupId, fx.ownGroupId);
             assert.equal(sent.body.chat_message.phaseId, fx.phaseId);
-            assert.equal(sent.body.chat_message.questionId, null);
+            assert.equal("questionId" in sent.body.chat_message, false);
             assert.equal(sent.body.chat_message.content, "Hello room");
             assert.equal(sent.body.chat_message.content_type, "text/plain");
 
@@ -358,57 +363,31 @@ describe("chat rooms", { skip: SKIP_REASON }, () => {
             });
     });
 
-    describe("the legacy adapters", () => {
-        const legacyRead = (session, groupId, questionId = fx.questionId) => requestRouter(app.groupMessagesRouter, {
-            path: `/groups/${groupId}/question/${questionId}/chat_messages`,
-            session,
-        });
-        const legacyPost = (session, groupId, body = {}, questionId = fx.questionId) =>
-            requestRouter(app.groupMessagesRouter, {
-                method: "POST",
-                path:   `/phases/${fx.phaseId}/question/${questionId}/chat_messages`,
-                body:   { group_id: groupId, content: `Legacy ${randomUUID()}`, ...body },
-                session,
+    describe("the legacy routes by question", () => {
+        it("are gone, and a group without a room has no chat to write in", async () => {
+            const read = await requestRouter(app.groupMessagesRouter, {
+                path:    `/groups/${fx.ownGroupId}/question/${fx.itemInstanceId}/chat_messages`,
+                session: fx.student,
             });
+            assert.equal(read.status, 404);
+            const posted = await requestRouter(app.groupMessagesRouter, {
+                method:  "POST",
+                path:    `/phases/${fx.phaseId}/question/${fx.itemInstanceId}/chat_messages`,
+                body:    { group_id: fx.roomlessGroupId, content: "First message" },
+                session: fx.latecomer,
+            });
+            assert.equal(posted.status, 404);
 
-        it("post to the group's open room and read it back in the legacy shape", async () => {
-            const posted = await legacyPost(fx.groupmate, fx.ownGroupId, { content: "Legacy hello" });
-            assert.equal(posted.status, 201);
-            assert.equal(posted.body.chat_message.chatRoomId, fx.ownRoomId);
-            assert.equal(posted.body.chat_message.questionId, fx.questionId);
-
-            // Any question id addresses the same room.
-            const read = await legacyRead(fx.student, fx.ownGroupId, fx.questionId + 1000);
-            assert.equal(read.status, 200);
-            assert.equal(read.body.chat_room_id, fx.ownRoomId);
-            const last = read.body.chat_transcript.at(-1);
-            assert.deepEqual(Object.keys(last).sort(), [
-                "author_name", "author_role", "content", "content_type", "external_service_id", "id",
-                "parent_id", "stime", "uid",
-            ]);
-            assert.equal(last.content, "Legacy hello");
-            assert.equal(last.uid, fx.groupmate.uid);
-            assert.equal(last.author_role, "A");
-        });
-
-        it("open the room of a group that never had one, and refuse another group's members", async () => {
-            const empty = await legacyRead(fx.latecomer, fx.roomlessGroupId);
-            assert.equal(empty.status, 200);
-            assert.deepEqual(empty.body, { chat_transcript: [], chat_room_id: null });
-
-            // Another group's chat is answered as an unknown group.
-            assert.equal((await legacyPost(fx.student, fx.roomlessGroupId)).status, 404);
-            assert.equal((await legacyRead(fx.student, fx.otherGroupId)).status, 404);
-
-            const posted = await legacyPost(fx.latecomer, fx.roomlessGroupId, { content: "First message" });
-            assert.equal(posted.status, 201);
-            const rooms = await query(
-                "SELECT id, session_id, closed_at FROM chat_rooms WHERE phase_id = $1 AND group_id = $2;",
-                [fx.phaseId, fx.roomlessGroupId]
-            );
-            assert.equal(rooms.length, 1);
-            assert.equal(rooms[0].session_id, fx.sessionId);
-            assert.equal(posted.body.chat_message.chatRoomId, rooms[0].id);
+            // The former composing payload is dropped whole.
+            const writer = connect(fx.latecomer);
+            await writer.send({
+                phaseId: fx.phaseId, questionId: fx.itemInstanceId, groupId: fx.roomlessGroupId,
+                kind: "composing",
+            });
+            assert.deepEqual(writer.notices, []);
+            assert.deepEqual(await query(
+                "SELECT id FROM chat_rooms WHERE group_id = $1;", [fx.roomlessGroupId]), [],
+            "nothing opens a room on demand");
         });
     });
 
@@ -475,7 +454,7 @@ describe("chat rooms", { skip: SKIP_REASON }, () => {
 
             assert.ok(published?.savedMessage);
             assert.equal(published.notificationPayload.chatRoomId, fx.ownRoomId);
-            assert.equal(published.notificationPayload.questionId, null);
+            assert.equal("questionId" in published.notificationPayload, false);
             const [stored] = await query(`
                 SELECT m.chat_room_id, m.user_id, m.external_service_result_id, esa.service_id
                 FROM chat_messages AS m
@@ -561,7 +540,6 @@ describe("chat rooms", { skip: SKIP_REASON }, () => {
                 notice:  {
                     groupId:    fx.ownGroupId,
                     chatRoomId: fx.ownRoomId,
-                    questionId: null,
                     userId:     fx.student.uid,
                     role:       "A",
                     name:       "Integration student",
@@ -574,15 +552,7 @@ describe("chat rooms", { skip: SKIP_REASON }, () => {
             assert.deepEqual(outsider.notices, []);
         });
 
-        it("is accepted by the legacy phase, question and group, which name the open room", async () => {
-            const writer = connect(fx.groupmate);
-            await writer.send({
-                phaseId: fx.phaseId, questionId: fx.questionId, groupId: fx.ownGroupId, kind: "composing",
-            });
-            assert.equal(writer.notices.length, 1);
-            assert.equal(writer.notices[0].notice.chatRoomId, fx.ownRoomId);
-            assert.equal(writer.notices[0].notice.questionId, fx.questionId);
-
+        it("is accepted from the activity's teacher by chatRoomId", async () => {
             const teacher = connect(fx.teacher);
             await teacher.send({ chatRoomId: fx.otherRoomId, kind: "stopped" });
             assert.equal(teacher.notices[0].notice.role, "P");
@@ -601,26 +571,11 @@ describe("chat rooms", { skip: SKIP_REASON }, () => {
             assert.ok(before > 0);
 
             assert.equal((await postRoom(fx.student, fx.ownRoomId, { content: "Too late" })).status, 403);
-            const legacy = await requestRouter(app.groupMessagesRouter, {
-                method:  "POST",
-                path:    `/phases/${fx.phaseId}/question/${fx.questionId}/chat_messages`,
-                body:    { group_id: fx.ownGroupId, content: "Too late" },
-                session: fx.student,
-            });
-            assert.equal(legacy.status, 403, "a closed room is not reopened");
 
             // The insert itself refuses a closed room.
             assert.equal(await app.chatHelper.saveChatMessage({
                 chatRoomId: fx.ownRoomId, userId: fx.student.uid, content: "Direct",
             }), false);
-
-            // The legacy read serves the latest closed room.
-            const legacyRead = await requestRouter(app.groupMessagesRouter, {
-                path:    `/groups/${fx.ownGroupId}/question/${fx.questionId}/chat_messages`,
-                session: fx.student,
-            });
-            assert.equal(legacyRead.body.chat_room_id, fx.ownRoomId);
-            assert.equal(legacyRead.body.chat_transcript.length, before);
 
             const writer = connect(fx.student);
             await writer.send({ chatRoomId: fx.ownRoomId, kind: "composing" });

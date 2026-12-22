@@ -67,7 +67,12 @@ async function launchActivity(designId, teacherId) {
         VALUES ('Integration session', '', $1, now(), 1, 'R')
         RETURNING id;
     `, [teacherId]);
-    await query("INSERT INTO activity (design, session) VALUES ($1, $2);", [designId, session.id]);
+    // The snapshot is required (V57); case usage reads the design's row only.
+    await query(`
+        INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+        VALUES ($1, $2, '{"schemaVersion": "ethicapp-design/v2", "title": "Launched"}'::jsonb,
+                'ethicapp-design/v2');
+    `, [designId, session.id]);
 }
 
 // The usage of each case as GET /cases selects it for `teacherId`.

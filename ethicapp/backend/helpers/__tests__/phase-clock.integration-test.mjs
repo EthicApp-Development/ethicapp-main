@@ -81,8 +81,10 @@ async function createActivity({ design = MIXED_DESIGN, timeMode = "hard", launch
             "INSERT INTO designs (creator, design) VALUES ($1, $2) RETURNING id;",
             [teacherId, design]
         );
-        await query("INSERT INTO activity (design, session) VALUES ($1, $2);",
-            [designId, sessionId]);
+        await query(`
+            INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+            VALUES ($1, $2, $3::jsonb, $3::jsonb ->> 'schemaVersion');
+        `, [designId, sessionId, JSON.stringify(design)]);
     }
     return { teacherId, sessionId: Number(sessionId) };
 }
@@ -181,7 +183,9 @@ test("a design's phase count decides the last phase, and none counts as zero", {
     assert.equal((await readClock(withoutDesign)).isLastPhase, null);
 
     // A phase forced onto a session whose design has no phases array.
-    const { sessionId } = await createActivity({ design: { type: "semantic_differential" } });
+    const { sessionId } = await createActivity({
+        design: { schemaVersion: "ethicapp-design/v2", title: "No phases" },
+    });
     const [{ id: phaseId }] = await query(`
         INSERT INTO stages (number, type, sesid, started_at, start_trigger)
         VALUES (1, 'individual', $1, now(), 'teacher')

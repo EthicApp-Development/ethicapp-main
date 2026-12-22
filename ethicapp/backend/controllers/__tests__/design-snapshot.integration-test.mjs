@@ -4,8 +4,8 @@
 // `activity.design_schema_version`): the snapshot a launch stores, a launched
 // design edited through PATCH /designs/:id without changing it (epic decision
 // D), the launch of an incomplete or unavailable design still refused, the
-// reader of helpers/activity-design.js and its fallback to the live design
-// for an activity without a snapshot (decision A), DELETE /designs/:id
+// reader of helpers/activity-design.js for a session without an activity
+// (every activity has a snapshot since V57), DELETE /designs/:id
 // still refusing a design that activities use, a launched design keeping its
 // case and language (review of wave 2), and a session launched once.
 //
@@ -301,28 +301,8 @@ describe("the design snapshot at launch", { skip: SKIP_REASON }, () => {
     });
 });
 
-// Decision A: activities launched before the snapshot, and the activities
-// other suites insert, have none; #1380 removes the fallback.
-describe("an activity without a snapshot", { skip: SKIP_REASON }, () => {
-    it("reads the live design", async () => {
-        const live = completeDesignV2();
-        const designId = await createDesign(live);
-        const sessionId = await createSession();
-        await query("INSERT INTO activity (design, session) VALUES ($1, $2);", [designId, sessionId]);
-        const phaseId = await insertPhase(sessionId, 1);
-
-        const [activity] = await activitiesOf(sessionId);
-        assert.equal(activity.design_snapshot, null);
-        assert.equal(activity.design_schema_version, null);
-        assert.deepEqual(await app.reader.getActivityDesign(sessionId), live);
-        assert.equal((await app.reader.getActivityPhaseByPhaseId(phaseId)).key, PHASE_KEYS[0]);
-
-        const edited = completeDesignV2({ title: "Edited live" });
-        assert.equal((await saveDesign(designId, edited)).status, 200);
-        assert.deepEqual(await app.reader.getActivityDesign(sessionId), edited);
-    });
-
-    it("is not confused with a session without an activity", async () => {
+describe("a session without an activity", { skip: SKIP_REASON }, () => {
+    it("has no design, and its phases none", async () => {
         const sessionId = await createSession();
         const phaseId = await insertPhase(sessionId, 1);
 

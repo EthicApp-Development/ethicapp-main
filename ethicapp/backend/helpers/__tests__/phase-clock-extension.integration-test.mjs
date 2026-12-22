@@ -86,8 +86,10 @@ async function createActivity({ timeMode = "soft" } = {}) {
         "INSERT INTO designs (creator, design) VALUES ($1, $2) RETURNING id;",
         [teacherId, MIXED_DESIGN]
     );
-    await query("INSERT INTO activity (design, session) VALUES ($1, $2);",
-        [designId, sessionId]);
+    await query(`
+        INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+        VALUES ($1, $2, $3::jsonb, $3::jsonb ->> 'schemaVersion');
+    `, [designId, sessionId, JSON.stringify(MIXED_DESIGN)]);
     return { teacherId, sessionId: Number(sessionId) };
 }
 

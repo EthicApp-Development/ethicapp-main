@@ -1,6 +1,6 @@
 // Integration tests of the teacher's activity APIs on the generic model
 // (#1374, epic #1364), against a real PostgreSQL database with migrations
-// V1-V56 applied: GET /activities/:session_id/responses,
+// V1-V57 applied: GET /activities/:session_id/responses,
 // GET /groups/:group_id/responses, GET /activities/:session_id/phases,
 // GET /activities/:session_id/descriptor, GET /phases/:id/stats and the
 // teacher's `onResponseSubmitted` payload.
@@ -10,8 +10,9 @@
 // phase, a superseded item instance with a response, which every endpoint
 // leaves out, and the group has a closed and an open chat room, of which
 // the phases, the descriptor and the group responses name the open one.
-// Each endpoint reads the latest iteration, keeps the v1 fields
-// of the AngularJS dashboard, and answers another teacher as an unknown id.
+// Each endpoint reads the latest iteration, carries none of the v1 fields
+// the AngularJS dashboard read before #1378 (#1380 removed them), and
+// answers another teacher as an unknown id.
 //
 // The Redis cache client's get, set and del are replaced by an in-memory map.
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
@@ -174,8 +175,9 @@ describe("the teacher's activity APIs on the generic model (#1374)", { skip: SKI
                 teacher);
 
             assert.equal(status, 200);
-            assert.deepEqual(body.phases.map(({ phaseId, phaseNumber, phase_number: legacy }) =>
-                [phaseId, phaseNumber, legacy]), [[first.id, 1, 1], [second.id, 2, 2]]);
+            assert.deepEqual(body.phases.map(({ phaseId, phaseNumber }) =>
+                [phaseId, phaseNumber]), [[first.id, 1], [second.id, 2]]);
+            assert.ok(body.phases.every(phase => !Object.hasOwn(phase, "phase_number")));
             // In participant and item order; the superseded instance is left out.
             assert.deepEqual(body.phases[0].responses.map(brief), [
                 [first.itemInstanceId, ana.uid, 2, 5],
@@ -192,16 +194,10 @@ describe("the teacher's activity APIs on the generic model (#1374)", { skip: SKI
             assert.equal(latest.groupId, null);
             assert.deepEqual(latest.body, { value: 5, justification: "Changed" });
             assert.ok(!Number.isNaN(Date.parse(latest.submittedAt)));
-            // The v1 fields of the dashboard (#1378 stops reading them).
-            assert.deepEqual({
-                stageid: latest.stageid, orden: latest.orden, uid: latest.uid,
-                tmid: latest.tmid, did: latest.did, sel: latest.sel, comment: latest.comment,
-            }, {
-                stageid: first.id, orden: 1, uid: ana.uid, tmid: null,
-                did: first.itemInstanceId, sel: 5, comment: "Changed",
-            });
-            assert.equal(body.phases[1].responses[0].tmid, second.groupId);
-            assert.equal(body.phases[0].responses[1].orden, 2);
+            assert.deepEqual(Object.keys(latest).sort(), [
+                "body", "groupId", "itemInstanceId", "itemKey", "iteration", "submittedAt", "userId",
+            ]);
+            assert.equal(body.phases[1].responses[0].groupId, second.groupId);
         });
 
         it("answers another teacher as an unknown session, and refuses a student", async () => {
@@ -229,10 +225,9 @@ describe("the teacher's activity APIs on the generic model (#1374)", { skip: SKI
             assert.equal(response.groupId, second.groupId);
             assert.equal(response.itemKey, activity.snapshot.phases[1].items[0].key);
             assert.equal(response.userName, "Integration user");
-            assert.deepEqual({
-                phaseId: response.phaseId, questionOrder: response.questionOrder,
-                questionId: response.questionId, value: response.value,
-            }, { phaseId: second.id, questionOrder: 1, questionId: second.itemInstanceId, value: 4 });
+            for (const name of ["phaseId", "questionOrder", "questionId", "value", "comment"]) {
+                assert.equal(Object.hasOwn(response, name), false, name);
+            }
         });
 
         it("answers a group of another phase and another teacher with 404", async () => {
@@ -275,7 +270,7 @@ describe("the teacher's activity APIs on the generic model (#1374)", { skip: SKI
             ]);
         });
 
-        it("gives the descriptor's phases their items and the v1 questions", async () => {
+        it("gives the descriptor's phases their items, and no v1 questions", async () => {
             const { status, body } = await get(`/activities/${activity.sessionId}/descriptor`,
                 teacher);
 
@@ -288,11 +283,7 @@ describe("the teacher's activity APIs on the generic model (#1374)", { skip: SKI
             assert.deepEqual(itemIds(phases[0]), [first.itemInstanceId, secondItemId]);
             assert.deepEqual(phases[1].chatRooms,
                 [{ chatRoomId: openRoomId, groupId: second.groupId, closed: false }]);
-            assert.deepEqual(phases[0].questions.map(({ id, number, justify, range }) =>
-                [id, number, justify, range]), [
-                [first.itemInstanceId, 1, false, 7],
-                [secondItemId, 2, false, 7],
-            ]);
+            assert.ok(phases.every(phase => !Object.hasOwn(phase, "questions")));
         });
 
         it("answers another teacher as an unknown session", async () => {
@@ -318,10 +309,7 @@ describe("the teacher's activity APIs on the generic model (#1374)", { skip: SKI
             ]);
             assert.deepEqual(body.items[0].statistics.distribution.map(({ count }) => count),
                 [0, 0, 1, 0, 1, 0, 0]);
-            assert.deepEqual(body.responseStats, [
-                { question: first.itemInstanceId, responses: 2 },
-                { question: secondItemId, responses: 1 },
-            ]);
+            assert.equal(Object.hasOwn(body, "responseStats"), false, "no v1 statistics");
 
             const team = await get(`/phases/${second.id}/stats`, teacher);
             assert.deepEqual(team.body.items.map(({ statistics }) => statistics.mean), [5]);
@@ -361,11 +349,6 @@ describe("the teacher's activity APIs on the generic model (#1374)", { skip: SKI
                 iteration:      2,
                 submittedAt:    undefined,
                 phaseId:        second.id,
-                type:           "semantic_differential",
-                uid:            beto.uid,
-                did:            second.itemInstanceId,
-                sel:            1,
-                comment:        null,
             });
 
             // The responses endpoint now gives that iteration.

@@ -1,5 +1,5 @@
 // Integration tests for the design analyses of an activity (#1369, epic
-// #1364), against a real PostgreSQL database with migrations V1 to V56
+// #1364), against a real PostgreSQL database with migrations V1 to V57
 // applied (`activity.design_snapshot` and `activity_design_analyses` are
 // V56's): the copy at launch inside the launch transaction, the late adoption
 // by input hash, the conditions both put on the stored analysis, and the lock
@@ -291,7 +291,7 @@ test("a late analysis is adopted by the activities whose snapshot has its hash",
     assert.deepEqual(await adoptDesignAnalysis(stored, { ...dependencies, query }), []);
 });
 
-test("a late analysis with another hash is refused, and activities without a snapshot adopt nothing", {
+test("a late analysis with another hash is refused", {
     skip: SKIP_REASON,
 }, async () => {
     // The activity was launched before the first question was corrected.
@@ -299,7 +299,6 @@ test("a late analysis with another hash is refused, and activities without a sna
     const corrected = designWith("Should Ana report it to her boss?");
     const { userId, designId } = await createDesign(corrected);
     const older = await insertActivity({ userId, designId, snapshot: launched });
-    const legacy = await insertActivity({ userId, designId, snapshot: null });
     const current = await insertActivity({ userId, designId, snapshot: corrected });
 
     const stored = await generate({
@@ -310,7 +309,6 @@ test("a late analysis with another hash is refused, and activities without a sna
     assert.deepEqual(await adoptDesignAnalysis(stored, { ...dependencies, query }), [current]);
 
     assert.equal(await copyOf(older), null, "a different hash");
-    assert.equal(await copyOf(legacy), null, "no snapshot: the live analysis is read instead");
     assert.equal((await copyOf(current)).source, "adopted");
 });
 

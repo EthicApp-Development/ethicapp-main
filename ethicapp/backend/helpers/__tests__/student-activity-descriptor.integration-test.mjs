@@ -1,6 +1,7 @@
 // Integration test for the student activity descriptor query, against a real
-// PostgreSQL database with migrations applied. Finishing an activity clears
-// sessions.current_stage, which only real join semantics show.
+// PostgreSQL database with migrations V1 to V57 applied. Finishing an
+// activity clears sessions.current_stage, which only real join semantics
+// show. The design is the activity's snapshot (#1368), not the design's row.
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. The test inserts a user, a design, a session and
@@ -29,6 +30,13 @@ async function query(sql, params = []) {
     return (await pool.query(sql, params)).rows;
 }
 
+// The design as the activity was launched; the design's row was edited since.
+const SNAPSHOT = Object.freeze({
+    schemaVersion: "ethicapp-design/v2",
+    title:         "Launched",
+    phases:        [{}, {}],
+});
+
 async function createActivity() {
     const suffix = randomUUID();
     const [user] = await query(`
@@ -38,7 +46,7 @@ async function createActivity() {
     `, [`${suffix}@integration.test`]);
     const [design] = await query(`
         INSERT INTO designs (creator, design)
-        VALUES ($1, '{"phases": [{}, {}]}'::jsonb)
+        VALUES ($1, '{"schemaVersion": "ethicapp-design/v2", "title": "Edited", "phases": []}'::jsonb)
         RETURNING id;
     `, [user.id]);
     const [session] = await query(`
@@ -46,7 +54,10 @@ async function createActivity() {
         VALUES ('Integration session', 'Integration description', $1, now(), 2, 'R')
         RETURNING id;
     `, [user.id]);
-    await query("INSERT INTO activity (design, session) VALUES ($1, $2);", [design.id, session.id]);
+    await query(`
+        INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+        VALUES ($1, $2, $3::jsonb, 'ethicapp-design/v2');
+    `, [design.id, session.id, JSON.stringify(SNAPSHOT)]);
     const phases = await query(`
         INSERT INTO stages (number, type, sesid)
         VALUES (1, 'individual', $1), (2, 'team', $1)
@@ -70,7 +81,7 @@ test("the descriptor of an activity in progress names its current phase", {
 
     assert.equal(rows.length, 1);
     assert.equal(rows[0].description, "Integration description");
-    assert.deepEqual(rows[0].design, { phases: [{}, {}] });
+    assert.deepEqual(rows[0].design, SNAPSHOT);
     assert.equal(rows[0].currentphaseid, second.id);
     assert.equal(rows[0].currentphasenumber, 2);
 });
@@ -86,7 +97,7 @@ test("the descriptor of a finished activity has its design and no current phase"
     const rows = await query(STUDENT_ACTIVITY_DESCRIPTOR_SQL, [sessionId]);
 
     assert.equal(rows.length, 1);
-    assert.deepEqual(rows[0].design, { phases: [{}, {}] });
+    assert.deepEqual(rows[0].design, SNAPSHOT);
     assert.equal(rows[0].currentphaseid, null);
     assert.equal(rows[0].currentphasenumber, null);
 });
@@ -106,22 +117,23 @@ test("a session without an activity has no descriptor", { skip: SKIP_REASON }, a
     assert.deepEqual(await query(STUDENT_ACTIVITY_DESCRIPTOR_SQL, [session.id]), []);
 });
 
-// `activity.session` is not unique (#1372): the latest activity is the one
-// the session runs, and the descriptor is one row.
-test("the descriptor of a session launched twice reads its latest activity", {
+// A session has one activity (V57): a second launch's row is refused, and
+// the descriptor is one row.
+test("a session has one activity, which the descriptor reads", {
     skip: SKIP_REASON,
 }, async () => {
     const { sessionId } = await createActivity();
-    const [{ creator }] = await query("SELECT creator FROM sessions WHERE id = $1;", [sessionId]);
-    const [later] = await query(`
-        INSERT INTO designs (creator, design)
-        VALUES ($1, '{"phases": [{"later": true}]}'::jsonb)
-        RETURNING id;
-    `, [creator]);
-    await query("INSERT INTO activity (design, session) VALUES ($1, $2);", [later.id, sessionId]);
+    const [{ design }] = await query("SELECT design FROM activity WHERE session = $1;", [sessionId]);
+    await assert.rejects(
+        query(`
+            INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+            VALUES ($1, $2, $3::jsonb, 'ethicapp-design/v2');
+        `, [design, sessionId, JSON.stringify({ ...SNAPSHOT, title: "Later" })]),
+        error => error.code === "23505" && error.constraint === "uidx_activity_session"
+    );
 
     const rows = await query(STUDENT_ACTIVITY_DESCRIPTOR_SQL, [sessionId]);
 
     assert.equal(rows.length, 1);
-    assert.deepEqual(rows[0].design, { phases: [{ later: true }] });
+    assert.deepEqual(rows[0].design, SNAPSHOT);
 });

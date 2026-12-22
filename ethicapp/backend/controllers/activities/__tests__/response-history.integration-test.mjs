@@ -1,6 +1,6 @@
 // Integration tests for responses with their history (#1372, epic #1364,
 // roadmap #1294 decision "Response history"), against a real PostgreSQL
-// database with migrations V1-V56 applied: POST /activities/:id/response on
+// database with migrations V1-V57 applied: POST /activities/:id/response on
 // item instances and the append-only responses table, the student state read
 // back from the latest iterations (full_state, current_phase_state and the
 // group's previous responses), and the teacher's history endpoint.
@@ -9,10 +9,11 @@
 // resubmission answered with the stored row; the same body after the item's
 // revision rose stored again; a submission blocked on the unique constraint
 // by a concurrent one, retried as the next iteration; several concurrent
-// submissions stored with distinct iterations; the v1 body of the student
-// app; a response to a superseded item instance, refused with nothing
-// stored; the state built from the latest iteration of instances that are
-// not superseded, with the v1 field names; the group's previous responses,
+// submissions stored with distinct iterations; the former v1 body of the
+// student app, refused (#1380); a response to a superseded item instance,
+// refused with nothing stored; the state built from the latest iteration of
+// instances that are not superseded, with the generic fields only; the
+// group's previous responses,
 // limited to the phases the phase's `prev_ans` names and never the phase
 // itself; and the history endpoint for the activity's teacher, another
 // teacher and a student.
@@ -274,35 +275,31 @@ describe("responses with their history (#1372)", { skip: SKIP_REASON }, () => {
         assert.equal((await fixtures.storedResponses(student.uid, first.itemInstanceId)).length, 1);
     });
 
-    it("accepts the student app's v1 body, with the item instance as questionId", async () => {
+    it("refuses the former v1 body, and tells the teacher only the generic fields", async () => {
         const activity = await fixtures.createActivity(teacher, [student], PHASES);
         const first = await fixtures.startPhase(activity);
 
-        const response = await submit(student, activity.sessionId, {
+        const refused = await submit(student, activity.sessionId, {
             phaseId: first.id, questionId: first.itemInstanceId, value: 2, justification: "",
         });
+        assert.equal(refused.status, 400);
+        assert.equal(refused.body.code, "INVALID_REQUEST");
+        assert.deepEqual(await fixtures.storedResponses(student.uid, first.itemInstanceId), []);
+        assert.equal(notifyTeacher.mock.callCount(), 0);
 
+        const response = await submit(student, activity.sessionId, answer(first, { value: 2 }));
         assert.equal(response.status, 201);
-        assert.deepEqual(await fixtures.storedResponses(student.uid, first.itemInstanceId), [{
-            body:            { value: 2 },
-            iteration:       1,
-            item_revision:   1,
-            group_id:        null,
-            response_schema: "semantic-differential-response/v1",
-        }]);
-        // The v1 fields of the teacher's notification, next to the response
-        // in the shape of the teacher's APIs (#1374).
-        const { type, uid, did, sel, comment, itemInstanceId, phaseId } =
-            notifyTeacher.mock.calls[0].arguments[2];
-        assert.deepEqual({ type, uid, did, sel, comment, itemInstanceId, phaseId }, {
-            type:           "semantic_differential",
-            uid:            student.uid,
-            did:            first.itemInstanceId,
-            sel:            2,
-            comment:        null,
-            itemInstanceId: first.itemInstanceId,
-            phaseId:        first.id,
-        });
+        // The teacher's notification is the response in the shape of the
+        // teacher's APIs (#1374), with its phase, and no v1 field.
+        const notification = notifyTeacher.mock.calls[0].arguments[2];
+        assert.deepEqual(Object.keys(notification).sort(), [
+            "body", "groupId", "itemInstanceId", "itemKey", "iteration", "phaseId", "submittedAt",
+            "userId",
+        ]);
+        assert.deepEqual(
+            [notification.itemInstanceId, notification.phaseId, notification.userId,
+                notification.body],
+            [first.itemInstanceId, first.id, student.uid, { value: 2 }]);
     });
 
     it("refuses a response to a superseded item instance, and stores nothing", async () => {
@@ -359,41 +356,42 @@ describe("responses with their history (#1372)", { skip: SKIP_REASON }, () => {
             assert.equal(status, 200);
             const [phaseOne, phaseTwo] = body.state.phases.sort((a, b) => a.number - b.number);
             assert.deepEqual(phaseOne.tasks.map(task => ({
-                id:             task.id,
                 itemInstanceId: task.itemInstanceId,
                 itemType:       task.itemType,
                 order:          task.order,
-                numValues:      task.numValues,
-                minWordCount:   task.minWordCount,
-                title:          task.title,
+                points:         task.definition.points,
+                question:       task.definition.q_text,
             })), [{
-                id:             first.itemInstanceId,
                 itemInstanceId: first.itemInstanceId,
                 itemType:       "semantic-differential",
                 order:          1,
-                numValues:      7,
-                minWordCount:   0,
-                title:          "Is it fair?",
+                points:         7,
+                question:       "Is it fair?",
             }]);
+            // No v1 field names (#1380).
+            for (const name of ["id", "title", "numValues", "minWordCount", "leftPole"]) {
+                assert.equal(Object.hasOwn(phaseOne.tasks[0], name), false, name);
+            }
             assert.equal(phaseOne.tasks[0].itemKey, activity.snapshot.phases[0].items[0].key);
             assert.deepEqual(phaseOne.responses.map(response => ({
-                taskId:        response.taskId,
-                selection:     response.selection,
-                justification: response.justification,
-                iteration:     response.iteration,
+                itemInstanceId: response.itemInstanceId,
+                body:           response.body,
+                iteration:      response.iteration,
             })), [{
-                taskId:        first.itemInstanceId,
-                selection:     6,
-                justification: "Value 6",
-                iteration:     2,
+                itemInstanceId: first.itemInstanceId,
+                body:           { value: 6, justification: "Value 6" },
+                iteration:      2,
             }]);
+            for (const name of ["taskId", "selection", "justification", "timestamp"]) {
+                assert.equal(Object.hasOwn(phaseOne.responses[0], name), false, name);
+            }
             // The peer's latest answer in the team phase they share.
             assert.deepEqual(phaseTwo.peerResponses.map(response => ({
-                taskId:    response.taskId,
-                selection: response.selection,
-                iteration: response.iteration,
-                peer:      response.peer.id,
-            })), [{ taskId: second.itemInstanceId, selection: 4, iteration: 2, peer: peer.uid }]);
+                itemInstanceId: response.itemInstanceId,
+                value:          response.body.value,
+                iteration:      response.iteration,
+                peer:           response.peer.id,
+            })), [{ itemInstanceId: second.itemInstanceId, value: 4, iteration: 2, peer: peer.uid }]);
             assert.deepEqual(phaseTwo.features.previousResponses, [1]);
             assert.deepEqual(phaseOne.peerResponses, []);
         });
@@ -406,10 +404,11 @@ describe("responses with their history (#1372)", { skip: SKIP_REASON }, () => {
 
             assert.equal(status, 200);
             assert.equal(body.phase.id, second.id);
-            assert.deepEqual(body.phase.tasks.map(({ id }) => id), [second.itemInstanceId]);
-            assert.deepEqual(body.phase.features.previousResponses, [1]);
-            assert.deepEqual(body.phase.responses.map(({ taskId }) => taskId),
+            assert.deepEqual(body.phase.tasks.map(({ itemInstanceId }) => itemInstanceId),
                 [second.itemInstanceId]);
+            assert.deepEqual(body.phase.features.previousResponses, [1]);
+            // No blank v1 responses (#1380): a new phase has none yet.
+            assert.deepEqual(body.phase.responses, []);
         });
 
         it("gives the group's previous responses the latest iteration of each member", async () => {
@@ -421,10 +420,10 @@ describe("responses with their history (#1372)", { skip: SKIP_REASON }, () => {
 
             assert.equal(status, 200);
             const [task] = body.phases[0].tasks;
-            assert.equal(task.taskId, first.itemInstanceId);
+            assert.equal(task.itemInstanceId, first.itemInstanceId);
             assert.equal(task.order, 1);
-            assert.deepEqual(task.responses.map(({ userId, selection, iteration }) =>
-                [userId, selection, iteration]).sort((a, b) => a[0] - b[0]),
+            assert.deepEqual(task.responses.map(({ userId, body: answer, iteration }) =>
+                [userId, answer.value, iteration]).sort((a, b) => a[0] - b[0]),
             [[student.uid, 6, 2], [peer.uid, 3, 1]].sort((a, b) => a[0] - b[0]));
         });
 
@@ -466,7 +465,7 @@ describe("responses with their history (#1372)", { skip: SKIP_REASON }, () => {
 
             const { body } = await fullState();
             const phaseOne = body.state.phases.find(phase => phase.number === 1);
-            assert.deepEqual(phaseOne.tasks.map(({ id }) => id), [replacement]);
+            assert.deepEqual(phaseOne.tasks.map(({ itemInstanceId }) => itemInstanceId), [replacement]);
             assert.deepEqual(phaseOne.responses, []);
 
             const { status, body: historyBody } = await history(activity, student.uid, teacher);
