@@ -59,6 +59,10 @@ export function launchErrorKey(error) {
     if (error?.status === 409 && error.code === "DESIGN_INCOMPLETE") {
         return "launch_wizard_error_design_incomplete";
     }
+    // The session already has an activity of another design (epic #1364).
+    if (error?.status === 409 && error.code === "SESSION_ALREADY_LAUNCHED") {
+        return "launch_wizard_error_session_launched";
+    }
     if (error?.status === 404) {
         return "launch_wizard_error_design_unavailable";
     }

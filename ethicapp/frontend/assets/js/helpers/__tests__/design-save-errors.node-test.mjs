@@ -5,6 +5,7 @@ import {
     designSaveErrorMessageKey,
     invalidDesignDocumentErrors,
     isCaseNotAvailableError,
+    isDesignCaseLockedError,
     isInvalidDesignDocumentError,
     isMissingCaseInputsSaveError,
 } from "../design-save-errors.js";
@@ -16,6 +17,15 @@ describe("designSaveErrorMessageKey (#730)", () => {
         const rejection = { status: 409, data: { status: "err", code: "DESIGN_LOCKED" } };
 
         assert.equal(designSaveErrorMessageKey(rejection), "save_design_failure");
+    });
+
+    it("explains a save that would change the case or language of a design in use (epic #1364)", () => {
+        const rejection = { status: 409, data: { status: "err", code: "DESIGN_CASE_LOCKED" } };
+
+        assert.equal(designSaveErrorMessageKey(rejection), "save_design_case_locked");
+        assert.equal(isDesignCaseLockedError(rejection), true);
+        assert.equal(isDesignCaseLockedError({ status: 409, data: { code: "DESIGN_IN_USE" } }), false);
+        assert.equal(isDesignCaseLockedError({ status: 400, data: { code: "DESIGN_CASE_LOCKED" } }), false);
     });
 
     it("explains a save refused because of external service settings (#731)", () => {

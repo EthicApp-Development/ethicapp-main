@@ -4,6 +4,8 @@ import test from "node:test";
 import {
     adoptDesignAnalysis,
     copyDesignAnalysesAtLaunch,
+    offerDesignAnalysesAfterLaunch,
+    prepareDesignAnalysesCopy,
     snapshotInputHash,
 } from "../activity-design-analyses.js";
 
@@ -78,43 +80,141 @@ test("snapshotInputHash: the adapter's hash for the document, or null", async ()
         "no designAnalysisInput()");
 });
 
-test("copyDesignAnalysesAtLaunch: copies the ready analyses whose hash matches the snapshot", async () => {
-    const client = fakeClient([
-        { service_id: "match", input_hash: "sha256:m", case_id: 3, ready: true },
-        { service_id: "stale", input_hash: "sha256:old", case_id: 3, ready: true },
-        { service_id: "in-flight", input_hash: "sha256:f", case_id: 3, ready: false },
-        { service_id: "no-builder", input_hash: "sha256:n", case_id: 3, ready: true },
-    ]);
+// What prepareDesignAnalysesCopy() read for the design: its document, case,
+// fingerprint and the services of its analyses.
+const PREPARED_ROW = Object.freeze({
+    design:             SNAPSHOT,
+    case_id:            3,
+    design_fingerprint: "f1",
+    service_ids:        ["match", "stale", "in-flight", "no-builder"],
+});
+
+function preparingQuery(row = PREPARED_ROW) {
+    const log = [];
+    const query = async ({ sql, sqlParams }) => {
+        log.push({ statement: normalize(sql), params: sqlParams });
+        return row === null ? [] : [row];
+    };
+    return { query, log };
+}
+
+test("prepareDesignAnalysesCopy: hashes the design for every service of its analyses, before the launch", async () => {
+    const { query, log } = preparingQuery();
     const registry = fakeRegistry({ "match": "sha256:m", "stale": "sha256:new", "in-flight": "sha256:f" });
     const cases = [];
 
-    const copied = await copyDesignAnalysesAtLaunch(
-        client,
-        { activityId: 9, designId: 4, snapshot: JSON.stringify(SNAPSHOT) },
-        { registry, loadCase: async (caseId) => { cases.push(caseId); return DESIGN_CASE; } }
-    );
+    const prepared = await prepareDesignAnalysesCopy({ designId: 4 }, {
+        registry,
+        query,
+        loadCase: async (caseId) => {
+            cases.push(caseId);
+            return DESIGN_CASE;
+        },
+    });
 
-    assert.deepEqual(copied, ["match"]);
+    assert.deepEqual(prepared, {
+        designFingerprint: "f1",
+        caseId:            3,
+        hashes:            { "match": "sha256:m", "stale": "sha256:new", "in-flight": "sha256:f" },
+    });
     assert.deepEqual(cases, [3]);
-    assert.deepEqual(registry.built.map(call => call.serviceId), ["match", "stale"],
-        "only ready analyses are hashed");
-    assert.deepEqual(registry.built[0].design, SNAPSHOT, "the stored snapshot is parsed");
-
-    const [select, ...inserts] = client.log;
-    assert.match(select.statement, /FOR SHARE OF da;$/);
-    assert.deepEqual(select.params, [4]);
-    assert.equal(inserts.length, 1);
-    assert.deepEqual(inserts[0].params, [9, 4, "match", "launch"]);
-    assert.match(inserts[0].statement, /ON CONFLICT \(activity_id, service_id\) DO NOTHING/);
+    assert.deepEqual(registry.built.map(call => call.serviceId), ["match", "stale", "in-flight"],
+        "in flight or not: it may be ready when the launch locks it");
+    assert.equal(log.length, 1);
+    assert.match(log[0].statement, /md5\(d\.design::text\) AS design_fingerprint/);
+    assert.doesNotMatch(log[0].statement, /FOR (UPDATE|SHARE)/, "read without locks");
+    assert.deepEqual(log[0].params, [4]);
 });
 
-test("copyDesignAnalysesAtLaunch: nothing to copy reads no case and computes no hash", async () => {
+test("prepareDesignAnalysesCopy: a design without analyses reads no case and computes no hash", async () => {
     const registry = fakeRegistry({});
     const loadCase = async () => assert.fail("no case read");
 
-    const none = fakeClient([{ service_id: "a", input_hash: "sha256:a", case_id: 3, ready: false }]);
-    assert.deepEqual(await copyDesignAnalysesAtLaunch(none, { activityId: 9, designId: 4, snapshot: SNAPSHOT },
-        { registry, loadCase }), []);
+    assert.equal(await prepareDesignAnalysesCopy({ designId: 4 },
+        { registry, loadCase, query: preparingQuery(null).query }), null);
+    assert.equal(await prepareDesignAnalysesCopy({ designId: null },
+        { registry, loadCase, query: async () => assert.fail("no query") }), null);
+});
+
+test("prepareDesignAnalysesCopy: a failure gives null and is logged; a hash failure leaves the service out", async () => {
+    const caseFailure = await quietly(() => prepareDesignAnalysesCopy({ designId: 4 }, {
+        registry: fakeRegistry({ match: "sha256:m" }),
+        query:    preparingQuery().query,
+        loadCase: async () => {
+            throw new Error("db down");
+        },
+    }));
+    assert.equal(caseFailure.result, null);
+    assert.equal(caseFailure.warnings.length, 1);
+
+    const hashFailure = await quietly(() => prepareDesignAnalysesCopy({ designId: 4 }, {
+        registry: fakeRegistry({ match: "sha256:m", stale: new Error("policy unavailable") }),
+        query:    preparingQuery().query,
+        loadCase: async () => DESIGN_CASE,
+    }));
+    assert.deepEqual(hashFailure.result.hashes, { match: "sha256:m" });
+    assert.equal(hashFailure.warnings.length, 1);
+});
+
+const PREPARED = Object.freeze({
+    designFingerprint: "f1",
+    caseId:            3,
+    hashes:            { "match": "sha256:m", "stale": "sha256:new", "in-flight": "sha256:f" },
+});
+
+function lockedRow(serviceId, inputHash, { ready = true, caseId = 3, fingerprint = "f1" } = {}) {
+    return { service_id: serviceId, input_hash: inputHash, case_id: caseId, design_fingerprint: fingerprint,
+        ready };
+}
+
+test("copyDesignAnalysesAtLaunch: copies the ready analyses whose stored hash is the prepared one", async () => {
+    const client = fakeClient([
+        lockedRow("match", "sha256:m"),
+        lockedRow("stale", "sha256:old"),
+        lockedRow("in-flight", "sha256:f", { ready: false }),
+        lockedRow("no-builder", "sha256:n"),
+    ]);
+
+    const result = await copyDesignAnalysesAtLaunch(
+        client,
+        { activityId: 9, designId: 4, snapshot: JSON.stringify(SNAPSHOT), prepared: PREPARED }
+    );
+
+    assert.deepEqual(result, { copied: ["match"], deferred: ["no-builder"] });
+    const [select, ...inserts] = client.log;
+    assert.match(select.statement, /FOR SHARE OF da;$/);
+    assert.match(select.statement, /md5\(d\.design::text\) AS design_fingerprint/);
+    assert.deepEqual(select.params, [4]);
+    assert.equal(inserts.length, 1);
+    assert.deepEqual(inserts[0].params, [9, 4, "match", "sha256:m", "launch"]);
+    assert.match(inserts[0].statement, /AND da\.input_hash = \$4/);
+    assert.match(inserts[0].statement, /ON CONFLICT \(activity_id, service_id\) DO NOTHING/);
+});
+
+test("copyDesignAnalysesAtLaunch: a design or case that changed after the hashes defers the ready analyses", async () => {
+    for (const [label, rowOptions] of [
+        ["another document", { fingerprint: "f2" }],
+        ["another case", { caseId: 5 }],
+        ["no case", { caseId: null }],
+    ]) {
+        const client = fakeClient([lockedRow("match", "sha256:m", rowOptions),
+            lockedRow("in-flight", "sha256:f", { ...rowOptions, ready: false })]);
+        const result = await copyDesignAnalysesAtLaunch(client,
+            { activityId: 9, designId: 4, snapshot: SNAPSHOT, prepared: PREPARED });
+        assert.deepEqual(result, { copied: [], deferred: ["match"] }, label);
+        assert.equal(client.log.length, 1, `${label}: nothing inserted`);
+    }
+
+    // Nothing was prepared (no analyses then, or a failure).
+    const unprepared = fakeClient([lockedRow("match", "sha256:m")]);
+    assert.deepEqual(await copyDesignAnalysesAtLaunch(unprepared,
+        { activityId: 9, designId: 4, snapshot: SNAPSHOT, prepared: null }), { copied: [], deferred: ["match"] });
+});
+
+test("copyDesignAnalysesAtLaunch: runs on the client only, and nothing without an activity or a snapshot", async () => {
+    const none = fakeClient([lockedRow("a", "sha256:a", { ready: false })]);
+    assert.deepEqual(await copyDesignAnalysesAtLaunch(none,
+        { activityId: 9, designId: 4, snapshot: SNAPSHOT, prepared: PREPARED }), { copied: [], deferred: [] });
     assert.equal(none.log.length, 1);
 
     for (const args of [
@@ -124,32 +224,46 @@ test("copyDesignAnalysesAtLaunch: nothing to copy reads no case and computes no 
         { activityId: 9, designId: 4, snapshot: "not json" },
     ]) {
         const client = fakeClient([]);
-        assert.deepEqual(await copyDesignAnalysesAtLaunch(client, args, { registry, loadCase }), []);
+        assert.deepEqual(await copyDesignAnalysesAtLaunch(client, { ...args, prepared: PREPARED }),
+            { copied: [], deferred: [] });
         assert.equal(client.log.length, 0, JSON.stringify(args));
     }
 });
 
-test("copyDesignAnalysesAtLaunch: a hash that cannot be computed leaves the analysis out, without failing", async () => {
-    const client = fakeClient([
-        { service_id: "broken", input_hash: "sha256:b", case_id: 3, ready: true },
-        { service_id: "match", input_hash: "sha256:m", case_id: 3, ready: true },
-    ]);
-    const registry = fakeRegistry({ broken: new Error("policy unavailable"), match: "sha256:m" });
+test("offerDesignAnalysesAfterLaunch: offers the deferred analyses, or all of them, for adoption", async () => {
+    const log = [];
+    const query = async ({ sql, sqlParams }) => {
+        const statement = normalize(sql);
+        log.push({ statement, params: sqlParams });
+        if (statement.startsWith("SELECT design_id, service_id, status, input_hash")) {
+            return [{ design_id: 4, service_id: "b", status: "ready", input_hash: "sha256:b" }];
+        }
+        if (statement.startsWith("SELECT a.id AS activity_id")) {
+            return [{ activity_id: 9, design_snapshot: SNAPSHOT, snapshot_fingerprint: "f", case_id: 3 }];
+        }
+        return [{ activity_id: sqlParams[0] }];
+    };
+    const registry = fakeRegistry({ b: "sha256:b" });
 
-    const { result, warnings } = await quietly(() => copyDesignAnalysesAtLaunch(
-        client, { activityId: 9, designId: 4, snapshot: SNAPSHOT },
-        { registry, loadCase: async () => DESIGN_CASE }
-    ));
-    assert.deepEqual(result, ["match"]);
-    assert.equal(warnings.length, 1);
+    assert.deepEqual(await offerDesignAnalysesAfterLaunch({ designId: 4, serviceIds: ["b"] },
+        { registry, loadCase: async () => DESIGN_CASE, query }), [9]);
+    assert.deepEqual(log[0].params, [4, ["b"]]);
+    assert.ok(log.some(entry => entry.statement.startsWith("INSERT INTO activity_design_analyses")));
 
-    const caseFailure = await quietly(() => copyDesignAnalysesAtLaunch(
-        fakeClient([{ service_id: "match", input_hash: "sha256:m", case_id: 3, ready: true }]),
-        { activityId: 9, designId: 4, snapshot: SNAPSHOT },
-        { registry, loadCase: async () => { throw new Error("db down"); } }
-    ));
-    assert.deepEqual(caseFailure.result, []);
-    assert.equal(caseFailure.warnings.length, 1);
+    log.length = 0;
+    await offerDesignAnalysesAfterLaunch({ designId: 4, serviceIds: null },
+        { registry, loadCase: async () => DESIGN_CASE, query });
+    assert.deepEqual(log[0].params, [4, null], "every analysis of the design");
+
+    assert.deepEqual(await offerDesignAnalysesAfterLaunch({ designId: 4, serviceIds: [] },
+        { registry, query: async () => assert.fail("nothing to offer") }), []);
+
+    const failure = await quietly(() => offerDesignAnalysesAfterLaunch({ designId: 4, serviceIds: null },
+        { registry, query: async () => {
+            throw new Error("db down");
+        } }));
+    assert.deepEqual(failure.result, []);
+    assert.equal(failure.warnings.length, 1);
 });
 
 // A query over the candidates of adoption; inserts answer `insertResults`

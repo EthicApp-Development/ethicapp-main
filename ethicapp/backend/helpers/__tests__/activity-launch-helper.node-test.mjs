@@ -1,16 +1,28 @@
 import assert from "node:assert/strict";
+import console from "node:console";
 import test from "node:test";
 
+import {
+    copyDesignAnalysesAtLaunch,
+    prepareDesignAnalysesCopy,
+} from "../activity-design-analyses.js";
 import {
     DesignIncompleteAtLaunchError,
     designIncompleteAtLaunchRefusal,
     designSnapshotOf,
     launchActivity,
+    SessionAlreadyLaunchedError,
+    sessionAlreadyLaunchedRefusal,
 } from "../activity-launch-helper.js";
 
 const normalize = sql => sql.replace(/\s+/g, " ").trim();
 
+const SESSION_LOCK = "SELECT ai_service_policy_version_id FROM sessions WHERE id = $1 FOR UPDATE;";
+const SESSION_ACTIVITIES = "SELECT id, design FROM activity WHERE session = $1 ORDER BY id;";
 const DESIGN_SELECT = "SELECT design, complete FROM designs WHERE id = $1 FOR UPDATE;";
+const SAVEPOINT = "SAVEPOINT launch_design_analyses_copy;";
+const RELEASE_SAVEPOINT = "RELEASE SAVEPOINT launch_design_analyses_copy;";
+const ROLLBACK_TO_SAVEPOINT = "ROLLBACK TO SAVEPOINT launch_design_analyses_copy;";
 const ACTIVITY_INSERT = "INSERT INTO activity (design, session, design_snapshot, design_schema_version) "
     + "VALUES ($1, $2, $3::jsonb, $4) RETURNING id;";
 const ACTIVITY_ID = 88;
@@ -24,8 +36,12 @@ const V2_DOCUMENT = Object.freeze({
 
 // A fake `pg` client that records statements, optionally failing on one of
 // them. `design` and `complete` are the document and the stored completeness
-// the launch reads from `designs`; `missing` answers no row.
-function makeClient({ failOn = null, design = null, complete = true, missing = false } = {}) {
+// the launch reads from `designs`; `missing` answers no row. `activities` are
+// the session's activities once it is locked, and `pinned` its policy
+// version.
+function makeClient({
+    failOn = null, design = null, complete = true, missing = false, activities = [], pinned = 5,
+} = {}) {
     const log = [];
     const params = [];
     const client = {
@@ -36,6 +52,12 @@ function makeClient({ failOn = null, design = null, complete = true, missing = f
             params.push(values);
             if (failOn && failOn.test(statement)) {
                 throw new Error(`Failed: ${statement}`);
+            }
+            if (statement === SESSION_LOCK) {
+                return { rows: [{ ai_service_policy_version_id: pinned }] };
+            }
+            if (statement === SESSION_ACTIVITIES) {
+                return { rows: activities };
             }
             if (statement === DESIGN_SELECT) {
                 return { rows: missing ? [] : [{ design, complete }] };
@@ -64,30 +86,43 @@ function makePin(log, result = 5) {
 
 const LAUNCH = { sessionId: 12, designId: 34, sessionCode: "ABC123" };
 
+// The launch's dependencies with `client` and `pin`: no analyses are prepared
+// or offered unless the test passes its own.
+function deps(client, pin, overrides = {}) {
+    return {
+        connect:               async () => client,
+        pinSessionPolicy:      pin,
+        prepareDesignAnalyses: async () => null,
+        offerDesignAnalyses:   async () => [],
+        ...overrides,
+    };
+}
+
+// The statements of a launch from its start up to the pin.
+const LAUNCH_START = ["BEGIN", SESSION_LOCK, SESSION_ACTIVITIES, "PIN"];
+
 test("launchActivity: pins the session inside the launch transaction", async () => {
     const { client, log } = makeClient();
     const { pin, calls } = makePin(log);
 
-    const result = await launchActivity(LAUNCH, {
-        connect:          async () => client,
-        pinSessionPolicy: pin,
-    });
+    const result = await launchActivity(LAUNCH, deps(client, pin));
 
-    assert.deepEqual(result, { policyVersionId: 5, activityId: ACTIVITY_ID });
+    assert.deepEqual(result, { policyVersionId: 5, activityId: ACTIVITY_ID, retried: false });
     assert.equal(calls.length, 1);
     assert.equal(calls[0].client, client);
     assert.equal(calls[0].sessionId, 12);
 
-    assert.equal(log[0], "BEGIN");
-    assert.equal(log[1], "PIN");
-    assert.match(log[2], /^UPDATE sessions SET code = \$1 WHERE id = \$2 AND code IS NULL;$/);
-    assert.match(log[3], /^UPDATE sessions SET ai_services_enabled = \$1 WHERE id = \$2 AND NOT EXISTS \(/);
-    assert.equal(log[4], DESIGN_SELECT);
-    assert.match(log[5], /^UPDATE sessions SET time_mode = \$1 WHERE id = \$2 AND NOT EXISTS \(/);
-    assert.equal(log[6], ACTIVITY_INSERT);
-    assert.match(log[7], /^UPDATE designs SET locked = TRUE WHERE id = \$1;$/);
-    assert.equal(log[8], "COMMIT");
-    assert.equal(log.length, 9);
+    assert.deepEqual(log.slice(0, 4), LAUNCH_START);
+    assert.match(log[4], /^UPDATE sessions SET code = \$1 WHERE id = \$2 AND code IS NULL;$/);
+    assert.match(log[5], /^UPDATE sessions SET ai_services_enabled = \$1 WHERE id = \$2 AND NOT EXISTS \(/);
+    assert.equal(log[6], DESIGN_SELECT);
+    assert.match(log[7], /^UPDATE sessions SET time_mode = \$1 WHERE id = \$2 AND NOT EXISTS \(/);
+    assert.equal(log[8], ACTIVITY_INSERT);
+    assert.equal(log[9], SAVEPOINT);
+    assert.equal(log[10], RELEASE_SAVEPOINT);
+    assert.match(log[11], /^UPDATE designs SET locked = TRUE WHERE id = \$1;$/);
+    assert.equal(log[12], "COMMIT");
+    assert.equal(log.length, 13);
     assert.ok(client.released);
 });
 
@@ -95,7 +130,7 @@ test("launchActivity: stores the AI services switch, on unless turned off (#970)
     const switchOf = async (launch) => {
         const { client, log, params } = makeClient();
         const { pin } = makePin(log);
-        await launchActivity(launch, { connect: async () => client, pinSessionPolicy: pin });
+        await launchActivity(launch, deps(client, pin));
         const index = log.findIndex(statement => statement.startsWith("UPDATE sessions SET ai_services_enabled"));
         assert.ok(index > 0);
         // Only while the session has no activity, so a relaunch keeps it.
@@ -114,7 +149,7 @@ test("launchActivity: stores the time mode of a design with durations (#1109)", 
     const storedMode = async (launch, design) => {
         const { client, log, params } = makeClient({ design });
         const { pin } = makePin(log);
-        await launchActivity(launch, { connect: async () => client, pinSessionPolicy: pin });
+        await launchActivity(launch, deps(client, pin));
         const index = log.findIndex(statement => statement.startsWith("UPDATE sessions SET time_mode"));
         assert.ok(index > 0);
         // Only while the session has no activity, so a relaunch keeps it.
@@ -142,11 +177,11 @@ test("launchActivity: a failing step rolls back the pin and the launch", async (
     const { pin } = makePin(log);
 
     await assert.rejects(
-        launchActivity(LAUNCH, { connect: async () => client, pinSessionPolicy: pin }),
+        launchActivity(LAUNCH, deps(client, pin)),
         /Failed: INSERT INTO activity/
     );
 
-    assert.deepEqual(log.slice(0, 2), ["BEGIN", "PIN"]);
+    assert.deepEqual(log.slice(0, 4), LAUNCH_START);
     assert.equal(log.at(-1), "ROLLBACK");
     assert.ok(!log.includes("COMMIT"));
     assert.ok(!log.some(statement => statement.startsWith("UPDATE designs")));
@@ -160,11 +195,11 @@ test("launchActivity: a failing pin rolls back before anything else runs", async
     };
 
     await assert.rejects(
-        launchActivity(LAUNCH, { connect: async () => client, pinSessionPolicy: pin }),
+        launchActivity(LAUNCH, deps(client, pin)),
         /pin failed/
     );
 
-    assert.deepEqual(log, ["BEGIN", "ROLLBACK"]);
+    assert.deepEqual(log, ["BEGIN", SESSION_LOCK, SESSION_ACTIVITIES, "ROLLBACK"]);
     assert.ok(client.released);
 });
 
@@ -177,7 +212,7 @@ test("launchActivity: refuses a design that is no longer complete when its row i
         const { pin } = makePin(log);
 
         await assert.rejects(
-            launchActivity(LAUNCH, { connect: async () => client, pinSessionPolicy: pin }),
+            launchActivity(LAUNCH, deps(client, pin)),
             (error) => {
                 assert.ok(error instanceof DesignIncompleteAtLaunchError);
                 assert.equal(error.code, "DESIGN_INCOMPLETE");
@@ -203,8 +238,8 @@ test("launchActivity: a complete design launches as before", async () => {
     const { pin } = makePin(log);
 
     assert.deepEqual(
-        await launchActivity(LAUNCH, { connect: async () => client, pinSessionPolicy: pin }),
-        { policyVersionId: 5, activityId: ACTIVITY_ID }
+        await launchActivity(LAUNCH, deps(client, pin)),
+        { policyVersionId: 5, activityId: ACTIVITY_ID, retried: false }
     );
     assert.ok(log.includes(ACTIVITY_INSERT));
     assert.equal(log.at(-1), "COMMIT");
@@ -216,7 +251,7 @@ test("launchActivity: stores the design's snapshot from the row it locked", asyn
     const { client, log, params } = makeClient({ design: V2_DOCUMENT, complete: true });
     const { pin } = makePin(log);
 
-    await launchActivity(LAUNCH, { connect: async () => client, pinSessionPolicy: pin });
+    await launchActivity(LAUNCH, deps(client, pin));
 
     const insert = log.indexOf(ACTIVITY_INSERT);
     assert.ok(insert > log.indexOf(DESIGN_SELECT), "after the design's row is locked");
@@ -231,7 +266,7 @@ test("launchActivity: a document without a design schema version is launched wit
     const { client, log, params } = makeClient({ design: { phases: [] }, complete: true });
     const { pin } = makePin(log);
 
-    await launchActivity(LAUNCH, { connect: async () => client, pinSessionPolicy: pin });
+    await launchActivity(LAUNCH, deps(client, pin));
 
     assert.deepEqual(params[log.indexOf(ACTIVITY_INSERT) - 1], [34, 12, null, null]);
 });
@@ -255,7 +290,7 @@ test("launchActivity: a design id with no row is left to the activity insert", a
     const { pin } = makePin(log);
 
     await assert.rejects(
-        launchActivity(LAUNCH, { connect: async () => client, pinSessionPolicy: pin }),
+        launchActivity(LAUNCH, deps(client, pin)),
         /Failed: INSERT INTO activity/
     );
     assert.equal(log.at(-1), "ROLLBACK");
@@ -273,46 +308,214 @@ test("designIncompleteAtLaunchRefusal: the launch check's 409 for an incomplete 
 
 test("launchActivity: copies the design analyses for the new activity, in the transaction (#1369)", async () => {
     const DESIGN = { schemaVersion: "ethicapp-design/v2", phases: [] };
+    const PREPARED = { designFingerprint: "f", caseId: null, hashes: { a: "sha256:a" } };
     const { client, log } = makeClient({ design: DESIGN });
-    const insert = client.query.bind(client);
-    client.query = async (sql, values) => {
-        const result = await insert(sql, values);
-        return normalize(sql).startsWith("INSERT INTO activity") ? { rows: [{ id: 77 }] } : result;
-    };
     const { pin } = makePin(log);
     const calls = [];
 
-    await launchActivity(LAUNCH, {
-        connect:            async () => client,
-        pinSessionPolicy:   pin,
+    await launchActivity(LAUNCH, deps(client, pin, {
+        prepareDesignAnalyses: async (args) => {
+            log.push("PREPARE");
+            assert.deepEqual(args, { designId: 34 });
+            return PREPARED;
+        },
         copyDesignAnalyses: async (usedClient, args) => {
             calls.push({ usedClient, args });
             log.push("COPY");
+            return { copied: ["a"], deferred: [] };
         },
-    });
+        offerDesignAnalyses: async () => assert.fail("nothing to offer"),
+    }));
 
     assert.equal(calls.length, 1);
     assert.equal(calls[0].usedClient, client);
-    assert.deepEqual(calls[0].args, { activityId: 77, designId: 34, snapshot: DESIGN });
-    const insertIndex = log.findIndex(statement => statement.startsWith("INSERT INTO activity"));
-    assert.equal(log[insertIndex + 1], "COPY", "right after the activity insert");
+    assert.deepEqual(calls[0].args,
+        { activityId: ACTIVITY_ID, designId: 34, snapshot: DESIGN, prepared: PREPARED });
+    assert.equal(log[0], "PREPARE", "before the transaction");
+    const insertIndex = log.indexOf(ACTIVITY_INSERT);
+    assert.deepEqual(log.slice(insertIndex + 1, insertIndex + 4), [SAVEPOINT, "COPY", RELEASE_SAVEPOINT],
+        "right after the activity insert, in a savepoint");
     assert.equal(log.at(-1), "COMMIT");
 });
 
-test("launchActivity: a failed copy rolls the launch back (#1369)", async () => {
-    const { client, log } = makeClient();
+// Review of wave 2 (epic #1364): a failure of the copy rolls back the copy
+// only, and the analyses are offered once the launch commits.
+test("launchActivity: a failed copy rolls back the copy only, and the launch commits", async () => {
+    const { client, log } = makeClient({ design: V2_DOCUMENT });
     const { pin } = makePin(log);
-
-    await assert.rejects(
-        launchActivity(LAUNCH, {
-            connect:            async () => client,
-            pinSessionPolicy:   pin,
+    const offers = [];
+    const errors = [];
+    const originalError = console.error;
+    console.error = (...args) => errors.push(args);
+    let result;
+    try {
+        result = await launchActivity(LAUNCH, deps(client, pin, {
             copyDesignAnalyses: async () => {
                 throw new Error("copy failed");
             },
-        }),
-        /copy failed/
-    );
+            offerDesignAnalyses: async (args) => {
+                assert.ok(client.released, "after the client is released");
+                offers.push(args);
+                return [];
+            },
+        }));
+    } finally {
+        console.error = originalError;
+    }
+
+    assert.deepEqual(result, { policyVersionId: 5, activityId: ACTIVITY_ID, retried: false });
+    const savepoint = log.indexOf(SAVEPOINT);
+    assert.equal(log[savepoint + 1], ROLLBACK_TO_SAVEPOINT);
+    assert.ok(!log.includes(RELEASE_SAVEPOINT));
+    assert.match(log.at(-2), /^UPDATE designs SET locked = TRUE/);
+    assert.equal(log.at(-1), "COMMIT");
+    assert.ok(!log.includes("ROLLBACK"));
+    assert.equal(errors.length, 1, "the failure is logged");
+    assert.deepEqual(offers, [{ designId: 34, serviceIds: null }], "every analysis is offered");
+});
+
+test("launchActivity: a savepoint that cannot be rolled back to rolls the launch back", async () => {
+    const { client, log } = makeClient({ design: V2_DOCUMENT, failOn: /^ROLLBACK TO SAVEPOINT/ });
+    const { pin } = makePin(log);
+    const originalError = console.error;
+    console.error = () => {};
+    try {
+        await assert.rejects(launchActivity(LAUNCH, deps(client, pin, {
+            copyDesignAnalyses: async () => {
+                throw new Error("copy failed");
+            },
+        })), /Failed: ROLLBACK TO SAVEPOINT/);
+    } finally {
+        console.error = originalError;
+    }
     assert.equal(log.at(-1), "ROLLBACK");
     assert.ok(!log.includes("COMMIT"));
+});
+
+test("launchActivity: offers the analyses the copy deferred once it commits", async () => {
+    const { client, log } = makeClient({ design: V2_DOCUMENT });
+    const { pin } = makePin(log);
+    const offers = [];
+
+    await launchActivity(LAUNCH, deps(client, pin, {
+        copyDesignAnalyses: async () => ({ copied: [], deferred: ["b"] }),
+        offerDesignAnalyses: async (args) => {
+            log.push("OFFER");
+            offers.push(args);
+            return [];
+        },
+    }));
+
+    assert.deepEqual(offers, [{ designId: 34, serviceIds: ["b"] }]);
+    assert.deepEqual(log.slice(-2), ["COMMIT", "OFFER"]);
+});
+
+// Review of wave 2 (epic #1364): the hashes need pool queries (the case, the
+// policy, the evidence inventory). None runs while the launch holds its
+// client and the design's row.
+test("launchActivity: no pool query runs while the launch transaction is open", async () => {
+    const order = [];
+    const { client, log } = makeClient({ design: V2_DOCUMENT });
+    const recordingClient = {
+        async query(sql, values) {
+            const result = await client.query(sql, values);
+            order.push(`client: ${log.at(-1)}`);
+            if (log.at(-1).startsWith("SELECT da.service_id")) {
+                return { rows: [
+                    { service_id: "a", input_hash: "sha256:a", case_id: 3, design_fingerprint: "f1",
+                        ready: true },
+                ] };
+            }
+            if (log.at(-1).startsWith("INSERT INTO activity_design_analyses")) {
+                return { rows: [{ service_id: values[2] }] };
+            }
+            return result;
+        },
+        release() {
+            order.push("release");
+            client.release();
+        },
+    };
+    const { pin } = makePin(log);
+    const poolQuery = async ({ sql }) => {
+        order.push(`pool: ${normalize(sql).slice(0, 40)}`);
+        return [{ design: V2_DOCUMENT, case_id: 3, design_fingerprint: "f1", service_ids: ["a"] }];
+    };
+    const registry = {
+        async initialize() {},
+        getDesignAnalysisInputBuilder: () => async () => {
+            order.push("pool: hash");
+            return { input: {}, hash: "sha256:a" };
+        },
+    };
+    const loadCase = async (caseId) => {
+        order.push("pool: case");
+        return { id: caseId };
+    };
+
+    const result = await launchActivity(LAUNCH, {
+        connect:               async () => recordingClient,
+        pinSessionPolicy:      pin,
+        prepareDesignAnalyses: args => prepareDesignAnalysesCopy(args, { registry, loadCase, query: poolQuery }),
+        copyDesignAnalyses:    copyDesignAnalysesAtLaunch,
+        offerDesignAnalyses:   async () => assert.fail("nothing to offer"),
+    });
+
+    assert.equal(result.activityId, ACTIVITY_ID);
+    const begin = order.indexOf("client: BEGIN");
+    const commit = order.indexOf("client: COMMIT");
+    assert.ok(begin > 0 && commit > begin);
+    const poolDuringTransaction = order.slice(begin, commit + 1).filter(entry => entry.startsWith("pool:"));
+    assert.deepEqual(poolDuringTransaction, []);
+    assert.deepEqual(order.slice(0, begin), [
+        "pool: SELECT d.design, d.case_id, md5(d.design",
+        "pool: case",
+        "pool: hash",
+    ]);
+    assert.ok(order.some(entry => entry.startsWith("client: INSERT INTO activity_design_analyses")),
+        "the prepared hash is copied");
+});
+
+// A session is launched once (epic #1364, review of wave 2).
+test("launchActivity: a launch of a session with an activity of the same design returns it, changing nothing", async () => {
+    const { client, log } = makeClient({
+        activities: [{ id: 70, design: 34 }, { id: 71, design: "34" }],
+        pinned:     "9",
+    });
+    const { pin, calls } = makePin(log);
+    const copies = [];
+
+    const result = await launchActivity(LAUNCH, deps(client, pin, {
+        copyDesignAnalyses: async () => copies.push("COPY"),
+    }));
+
+    assert.deepEqual(result, { policyVersionId: 9, activityId: 71, retried: true });
+    assert.deepEqual(log, ["BEGIN", SESSION_LOCK, SESSION_ACTIVITIES, "COMMIT"]);
+    assert.equal(calls.length, 0, "the pin is not moved");
+    assert.deepEqual(copies, []);
+    assert.ok(client.released);
+});
+
+test("launchActivity: refuses a session with an activity of another design, and rolls back", async () => {
+    const { client, log } = makeClient({ activities: [{ id: 70, design: 35 }] });
+    const { pin, calls } = makePin(log);
+
+    await assert.rejects(launchActivity(LAUNCH, deps(client, pin)), (error) => {
+        assert.ok(error instanceof SessionAlreadyLaunchedError);
+        assert.equal(error.code, "SESSION_ALREADY_LAUNCHED");
+        return true;
+    });
+    assert.deepEqual(log, ["BEGIN", SESSION_LOCK, SESSION_ACTIVITIES, "ROLLBACK"]);
+    assert.equal(calls.length, 0);
+    assert.ok(client.released);
+});
+
+test("sessionAlreadyLaunchedRefusal: a 409 with its own code", () => {
+    assert.deepEqual(sessionAlreadyLaunchedRefusal(), {
+        status: 409,
+        body:   {
+            error: "This session already has an activity with another design.",
+            code:  "SESSION_ALREADY_LAUNCHED",
+        },
+    });
 });

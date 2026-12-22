@@ -34,6 +34,7 @@ import {
     designSaveErrorMessageKey,
     invalidDesignDocumentErrors,
     isCaseNotAvailableError,
+    isDesignCaseLockedError,
     isMissingCaseInputsSaveError,
 } from "../../helpers/design-save-errors.js";
 import {
@@ -64,6 +65,13 @@ export function DesignEditorController($scope, $translate, $timeout,
     // Whether this editor can edit the document (helpers/design-editor-document.js).
     vm.support = { editable: false, reasonKey: null };
     vm.loaded = false;
+    // Whether activities use the design (epic #1364): its case and language
+    // are then shown read-only, since activities read them from the design
+    // and a save may not change them. The rest stays editable.
+    vm.columnsLocked = false;
+    // The language as last loaded or saved, restored when a save is refused
+    // for changing it.
+    let storedLanguageCode;
     // Open phases, by phase key.
     vm.accordionState = {};
     vm.associatedCase = null;
@@ -205,6 +213,12 @@ export function DesignEditorController($scope, $translate, $timeout,
         caseInputsSequence += 1;
     });
 
+    // Whether activities use the design: GET /designs/:id says so, and the
+    // list's lock, set at launch, when the detail could not be read.
+    function designInUse(detail, listed) {
+        return detail ? detail.inUse === true : listed?.locked === true;
+    }
+
     // The design as the list has it (its tags) and as GET /designs/:id has
     // it (its completeness errors). Either may be missing.
     async function loadDesignEntries(designId) {
@@ -241,6 +255,8 @@ export function DesignEditorController($scope, $translate, $timeout,
             LanguageCatalogService.getDefaultLanguageCode(vm.languages, "en_US");
         vm.design = designDocument;
         vm.columns = editorColumnsFromEntry(entry, listed, fallbackLanguage);
+        storedLanguageCode = vm.columns.languageCode;
+        vm.columnsLocked = designInUse(detail, listed);
         vm.support = designEditorSupport(designDocument);
         vm.setCompleteness(detail ?? { complete: listed?.complete });
         vm.loaded = true;
@@ -387,6 +403,9 @@ export function DesignEditorController($scope, $translate, $timeout,
     };
 
     vm.selectCase = function(caseItem) {
+        if (vm.columnsLocked) {
+            return;
+        }
         if (!caseItem) {
             vm.clearAssociatedCase();
             return;
@@ -413,6 +432,9 @@ export function DesignEditorController($scope, $translate, $timeout,
     };
 
     vm.clearAssociatedCase = function() {
+        if (vm.columnsLocked) {
+            return;
+        }
         vm.columns.caseId = null;
         vm.associatedCase = null;
         vm.caseVideos = [];
@@ -594,6 +616,7 @@ export function DesignEditorController($scope, $translate, $timeout,
 
         serverServiceErrors.clear();
         vm.shapeErrors = [];
+        storedLanguageCode = vm.columns.languageCode;
         vm.rememberStoredDesign();
         await vm.loadCompleteness();
 
@@ -622,6 +645,11 @@ export function DesignEditorController($scope, $translate, $timeout,
             if (isCaseNotAvailableError(error)) {
                 vm.clearAssociatedCase();
             }
+            // The design was launched meanwhile (epic #1364): its case and
+            // language go back to the stored ones, read-only.
+            if (isDesignCaseLockedError(error)) {
+                vm.lockColumns();
+            }
             // The document is not a well-formed v2 document (#1325): the
             // summary lists why.
             vm.shapeErrors = invalidDesignDocumentErrors(error);
@@ -629,6 +657,13 @@ export function DesignEditorController($scope, $translate, $timeout,
         });
         vm.showSaveErrorToast(designSaveErrorMessageKey(error));
         console.error(error);
+    };
+
+    // Shows the stored case and language, read-only.
+    vm.lockColumns = function() {
+        vm.columnsLocked = true;
+        vm.columns.languageCode = storedLanguageCode;
+        vm.loadAssociatedCase();
     };
 
     vm.scrollToPhase = function(phaseKey) {

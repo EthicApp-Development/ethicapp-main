@@ -35,9 +35,10 @@ import {
 import { scheduleDesignAnalyses } from "../helpers/design-analyses-lifecycle-helper.js";
 import { DESIGN_HOOK_TRIGGERS } from "../helpers/design-analysis-hooks.js";
 import {
+    designCaseLockedRefusal,
     designNotFoundRefusal,
     designUpdateRefusal,
-    UPDATE_DESIGN_SQL,
+    saveDesignContent,
 } from "../helpers/design-update.js";
 import { ensureCasePdfRenderJob } from "../helpers/pdf-render-jobs-helper.js";
 import externalServicesRegistry from "../services/external-services.service.js";
@@ -75,6 +76,12 @@ export const designCaseCopyServices = {
     requestCopyAnalyses: requestCaseCopyAnalyses,
 };
 const MAX_SEMANTIC_TAGS = 5;
+
+// The request's preferred language, from Accept-Language, for the messages
+// the editor may show as they are.
+function requestLocale(req) {
+    return req.acceptsLanguages().find(language => language !== "*") ?? null;
+}
 const DESIGN_IN_USE_CODE = "DESIGN_IN_USE";
 
 function sameId(left, right) {
@@ -403,7 +410,10 @@ router.get("/designs/:id", async (req, res) => {
             sql: `
                 SELECT id, design_uuid, design, creator, visibility, public, locked,
                        archived, case_id, language_code, license_code,
-                       attribution_text, created_at, complete, completeness_errors
+                       attribution_text, created_at, complete, completeness_errors,
+                       EXISTS (
+                           SELECT 1 FROM activity a WHERE a.design = designs.id
+                       ) AS in_use
                 FROM designs
                 WHERE id = $1
                   AND ${READABLE_DESIGN_CONDITION}
@@ -692,24 +702,27 @@ router.patch("/designs/:id", async (req, res) => {
             }
         }
 
-        // Update the design. No row means it was deleted in the meantime.
-        const updated = await rpg2.singleSQL({
-            dbcon: config.dbconnString,
-            sql: UPDATE_DESIGN_SQL,
-            sqlParams: [
-                rpg2.param("plain", JSON.stringify(design)),
-                rpg2.param("plain", caseId),
-                rpg2.param("plain", designId),
-                rpg2.param("plain", nextVisibility),
-                rpg2.param("plain", isPublicVisibility(nextVisibility)),
-                rpg2.param("plain", normalizeLicenseCode(licenseCode ?? licenseCodeSnake, existingDesign.license_code || DESIGN_DEFAULT_LICENSE)),
-                rpg2.param("plain", attributionText ?? attributionTextSnake ?? existingDesign.attribution_text ?? null),
-                rpg2.param("plain", normalizeLanguageCode(languageCode ?? languageCodeSnake, existingDesign.language_code || DEFAULT_LANGUAGE_CODE)),
-                rpg2.param("plain", validation.completenessErrors.length === 0),
-                rpg2.param("plain", JSON.stringify(validation.completenessErrors)),
-            ],
+        // Update the design. A design with activities keeps its case and
+        // language: activities read them from the design's row (review of
+        // wave 2, epic #1364); the check runs in the save's transaction.
+        // Not found means it was deleted in the meantime.
+        const saved = await saveDesignContent({
+            designId,
+            document:           design,
+            caseId,
+            visibility:         nextVisibility,
+            isPublic:           isPublicVisibility(nextVisibility),
+            licenseCode:        normalizeLicenseCode(licenseCode ?? licenseCodeSnake, existingDesign.license_code || DESIGN_DEFAULT_LICENSE),
+            attributionText:    attributionText ?? attributionTextSnake ?? existingDesign.attribution_text ?? null,
+            languageCode:       normalizeLanguageCode(languageCode ?? languageCodeSnake, existingDesign.language_code || DEFAULT_LANGUAGE_CODE),
+            complete:           validation.completenessErrors.length === 0,
+            completenessErrors: validation.completenessErrors,
         });
-        if (!updated?.id) {
+        if (saved.reason === "case-locked") {
+            const locked = designCaseLockedRefusal(requestLocale(req));
+            return res.status(locked.status).json(locked.body);
+        }
+        if (!saved.saved) {
             const missing = designNotFoundRefusal();
             return res.status(missing.status).json(missing.body);
         }

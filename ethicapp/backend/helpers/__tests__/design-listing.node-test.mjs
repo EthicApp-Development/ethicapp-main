@@ -77,7 +77,13 @@ describe("designFromOwnRow (#1326)", () => {
             complete:           true,
             completenessErrors: [],
             available:          true,
+            inUse:              false,
         });
+    });
+
+    it("says whether activities use the design (epic #1364)", () => {
+        assert.equal(designFromOwnRow({ ...row, in_use: true }, 7).inUse, true);
+        assert.equal(designFromOwnRow({ ...row, in_use: false }, 7).inUse, false);
     });
 
     it("says whether the reader created the design", () => {

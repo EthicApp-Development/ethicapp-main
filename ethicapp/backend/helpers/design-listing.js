@@ -143,7 +143,7 @@ export function normalizeDesignRow(row) {
  * @param {object} row - `id`, `design_uuid`, `design`, `creator`,
  *     `visibility`, `public`, `locked`, `archived`, `case_id`,
  *     `language_code`, `license_code`, `attribution_text`, `created_at`,
- *     `complete` and `completeness_errors`.
+ *     `complete`, `completeness_errors` and `in_use`.
  * @param {number|string} userId - The teacher who reads it.
  * @returns {object}
  */
@@ -174,5 +174,8 @@ export function designFromOwnRow(row, userId) {
         completenessErrors: row.completeness_errors ?? null,
         // Whether it can be edited and launched (#1331), as in the list.
         available:          isDesignAvailable(document),
+        // Whether activities use it (epic #1364): the editor then shows its
+        // case and language read-only, as a save may not change them.
+        inUse:              row.in_use === true,
     };
 }

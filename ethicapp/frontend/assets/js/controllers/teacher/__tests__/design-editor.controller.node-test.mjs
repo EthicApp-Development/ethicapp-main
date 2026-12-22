@@ -53,10 +53,11 @@ function createEditor({
     detail,
     update = async () => true,
     detailAfterSave,
+    listedLocked = false,
 } = {}) {
-    const calls = { updates: [], details: 0, toasts: [], navigations: [] };
+    const calls = { updates: [], details: 0, toasts: [], navigations: [], caseReads: 0 };
     const listed = { design: document, id: 8, caseId: 4, languageCode: "es_CL",
-        tags: [{ id: 2, label: "Privacy" }], locked: false, complete: false };
+        tags: [{ id: 2, label: "Privacy" }], locked: listedLocked, complete: false };
     let detailAnswer = detail ?? { design: document, id: 8, caseId: 4, languageCode: "es_CL",
         locked: false, complete: false, completenessErrors: STORED_ERRORS };
     const $scope = {
@@ -96,7 +97,12 @@ function createEditor({
         { id: "8" },
         { setDesign: async () => {} },
         DesignCatalogService,
-        { getCaseByDesignId: async () => ({ id: 4, title: "Case", videos: [] }) },
+        {
+            async getCaseByDesignId() {
+                calls.caseReads += 1;
+                return { id: 4, title: "Case", videos: [] };
+            },
+        },
         {
             getLanguages:              async () => [],
             getDefaultLanguageCode:    (languages, fallback) => fallback,
@@ -267,6 +273,72 @@ describe("DesignEditorController saving (#1329)", () => {
 
         assert.equal(calls.updates.length, 0);
         assert.equal(calls.toasts.at(-1).message, "save_design_invalid_group_size");
+    });
+});
+
+// Activities read the design's case and language from its row, so a design
+// in use keeps them (epic #1364, review of wave 2).
+describe("DesignEditorController for a design in use (epic #1364)", () => {
+    const inUseDetail = () => ({ design: storedDocument(), id: 8, caseId: 4, languageCode: "es_CL",
+        locked: true, inUse: true, complete: true, completenessErrors: [] });
+
+    it("shows the case and the language read-only, and leaves the rest editable", async () => {
+        const { vm, calls } = createEditor({ detail: inUseDetail() });
+        await vm.ready;
+
+        assert.equal(vm.columnsLocked, true);
+        assert.equal(vm.support.editable, true);
+        vm.selectCase({ id: 9, title: "Another case" });
+        vm.clearAssociatedCase();
+        assert.equal(vm.columns.caseId, 4, "the case picker changes nothing");
+
+        vm.design.title = "Renamed";
+        await vm.saveDesign();
+        assert.equal(calls.updates.length, 1);
+        assert.equal(calls.updates[0].document.title, "Renamed");
+        assert.equal(calls.updates[0].columns.caseId, 4);
+        assert.equal(calls.updates[0].columns.languageCode, "es_CL");
+    });
+
+    it("leaves the case and the language editable for a design without activities", async () => {
+        const { vm } = createEditor({ detail: { ...inUseDetail(), locked: false, inUse: false } });
+        await vm.ready;
+
+        assert.equal(vm.columnsLocked, false);
+        vm.selectCase({ id: 9, title: "Another case" });
+        assert.equal(vm.columns.caseId, 9);
+    });
+
+    it("reads the list's lock when the detail cannot be read", async () => {
+        const { vm } = await quietly(async () => {
+            const editor = createEditor({ detail: new Error("offline"), listedLocked: true });
+            await editor.vm.ready;
+            return editor;
+        });
+
+        assert.equal(vm.columnsLocked, true);
+    });
+
+    it("restores the stored case and language, read-only, when a save is refused as DESIGN_CASE_LOCKED", async () => {
+        const { vm, calls } = createEditor({
+            update: async () => {
+                throw { status: 409, data: { status: "err", code: "DESIGN_CASE_LOCKED" } };
+            },
+        });
+        await vm.ready;
+        assert.equal(vm.columnsLocked, false);
+        vm.columns.languageCode = "en_US";
+        vm.selectCase({ id: 9, title: "Another case", videos: [] });
+        const caseReads = calls.caseReads;
+
+        await quietly(() => vm.saveDesign());
+        await settle();
+
+        assert.equal(vm.columnsLocked, true);
+        assert.equal(vm.columns.languageCode, "es_CL");
+        assert.equal(calls.caseReads, caseReads + 1, "the stored case is read again");
+        assert.equal(vm.columns.caseId, 4);
+        assert.equal(calls.toasts.at(-1).message, "save_design_case_locked");
     });
 });
 

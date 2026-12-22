@@ -9,6 +9,8 @@
 //   there too (#1107);
 // - 400 MISSING_CASE_INPUTS: a service needs a case analysis that is not
 //   ready (#1220);
+// - 409 DESIGN_CASE_LOCKED: the design has activities, so its case and
+//   language cannot change (epic #1364);
 // - anything else is a generic failure.
 export function designSaveErrorMessageKey(error) {
     const code = error?.data?.code;
@@ -24,6 +26,9 @@ export function designSaveErrorMessageKey(error) {
     if (isCaseNotAvailableError(error)) {
         return "save_design_case_not_available";
     }
+    if (isDesignCaseLockedError(error)) {
+        return "save_design_case_locked";
+    }
 
     return "save_design_failure";
 }
@@ -33,6 +38,14 @@ export function designSaveErrorMessageKey(error) {
 // clears the case, so the teacher can pick another one or save without one.
 export function isCaseNotAvailableError(error) {
     return error?.status === 404 && error?.data?.code === "CASE_NOT_AVAILABLE";
+}
+
+// Whether the save was refused because it changed the case or the language
+// of a design that has activities (epic #1364): activities read both from the
+// design, so they stay as they are. The editor then shows them read-only, as
+// they were stored.
+export function isDesignCaseLockedError(error) {
+    return error?.status === 409 && error?.data?.code === "DESIGN_CASE_LOCKED";
 }
 
 // Whether the save was refused because a service of the design needs a case
