@@ -722,8 +722,8 @@ by title with the manifest's v2 document; a design already v2 keeps its
 positional claim typology.
 
 Step 6 of "Generic Model Cutover" below gives the whole sequence of the
-cutover release on a deployed installation, with V57 and the checks after
-each step; this section explains the conversion's part of it.
+cutover release on a deployed installation, with V57, V58 and the checks
+after each step; this section explains the conversion's part of it.
 
 So the script runs in a one-off container of the new `ethicapp` image, after
 the migration job and before the services start:
@@ -788,7 +788,7 @@ On a deployed installation, from the deployment workspace:
 
 The cutover release ships epic #1321 (design documents v2) and epic #1364
 (the generic item, response and chat model of roadmap #1294) together. On a
-target running `v2026.12.20.1` (Flyway V53) it applies four migrations:
+target running `v2026.12.20.1` (Flyway V53) it applies five migrations:
 
 - V54 stores each design's completeness, and V55 the author name of a
   forgotten teacher's design ("Design Documents v2 Cutover" above);
@@ -803,8 +803,9 @@ target running `v2026.12.20.1` (Flyway V53) it applies four migrations:
     `jigsaw_role`, with V31's indexes on them;
   - it wipes with plain `DELETE`s: every mediation decision (their message
     links cascade); the AI service results tied to an activity, or whose job
-    is, or without a job and whose `raw_payload` names a session; the jobs
-    tied to an activity; then chat rooms, item instances, `activity` rows,
+    is, or without a job and whose `raw_payload` has a `sessionId` or
+    `session_id` key; the jobs tied to an activity; then chat rooms, item
+    instances, `activity` rows,
     report export audit rows, finalizations, pseudonyms, teams and their
     members, session participants, phases (`stages`) and sessions;
   - it drops the replaced columns: `question_id`, `source_kind` and
@@ -813,13 +814,41 @@ target running `v2026.12.20.1` (Flyway V53) it applies four migrations:
     `activity_report_exports.design_type` and `designs.locked`;
   - it makes `activity.design_snapshot`, `design_schema_version` and
     `session` NOT NULL, with a unique index on `activity(session)`.
+- V58 (`database/migrations/V58__wipe_jobless_callback_results_of_activities.sql`,
+  review of wave 6 of epic #1364) deletes the AI service callback results
+  without a job that answered an activity and that V57 keeps because their
+  payload has no session key. A callback that matches no job carries no
+  activity reference, since the registry stores every callback before it
+  authorizes it; such a row holds the whole payload, refused (`failed`) or
+  accepted on a verified destination. V58 deletes a job-less result whose
+  `raw_payload` is a JSON object and:
+  - whose `room` has one of EthicApp's Polyadic room name forms,
+    `ethicapp-s<session>-p<phase>-g<group>` or `ethicapp-r<chatRoomId>`
+    (Polyadic's callbacks are `{"room", "evaluations", "decisions"}`, with
+    agent messages and mediation decision records whose reasons summarize
+    what participants said). A chat room name whose chat room still exists
+    is kept, which only happens on a development database where V57 ran in
+    an earlier release;
+  - that has a `client_context` object (the tutor's echoed context);
+  - or that has at its top level a key naming a session, phase, group, item
+    instance, response, chat room, chat message or legacy question, in camel
+    or snake case (the tutor's top-level copies, the mock review's ids).
+
+  Case Analyst's callbacks (a camelCase `clientContext` with a case or design
+  id, and documents whose claim typologies carry the design's `phaseId` and
+  `questionId`) stay: V58 reads ids at the top level and in `client_context`
+  only.
 
   Users, cases, designs, design analyses, case analyses and takeout requests
   stay, and so do the AI service jobs of case and design analyses and of
   forgotten users (`user-forgotten`), with their results. On the local
-  development dump of the #1380 and #1381 rehearsals it took 123 sessions,
+  development dump of the #1380 and #1381 rehearsals V57 took 123 sessions,
   118 activities, 765 jobs and 270 results to 0 sessions, 0 activities, 145
   jobs and 39 results, with users, cases, designs and analyses unchanged.
+  Its 59 job-less results were 56 tutor callbacks with top-level ids, which
+  V57 deletes, and 3 Case Analyst callbacks, which stay; it had no Polyadic
+  callback without a job, so V58 deleted nothing there. The rehearsal of
+  step 2 counts the job-less results of each target by shape.
 
   The `DELETE`s keep the sequences (no `RESTART IDENTITY`), so a new session,
   activity, phase, group or room never reuses the id of a wiped one. Ids that
@@ -837,15 +866,15 @@ After the migrations, the design conversion of "Design Documents v2
 Cutover" turns every stored design into `ethicapp-design/v2` before the web
 service takes traffic. On the targets that use AI, the AI Additions release
 of ethicapp-ai-additions#343 is deployed before the cutover day, and its
-cleanup commands run in step 5.
+cleanup commands run in step 6.7, after V57 and V58 have succeeded.
 
-V57 cannot be undone. Teachers keep their activities through the reports and
-the takeout, and the full database dump of step 4 keeps everything for
-research and as the only way back (step 8).
+V57 and V58 cannot be undone. Teachers keep their activities through the
+reports and the takeout, and the full database dump of step 4 keeps
+everything for research and as the only way back (step 8).
 
 The runbook runs on staging first, then on production. Production uandes
-and production UVa may share a day; UVa has no AI Additions, so step 5 and
-the AI checks of step 7 do not apply to it. A target that holds
+and production UVa may share a day; UVa has no AI Additions, so steps 5
+and 6.7 and the AI checks of step 7 do not apply to it. A target that holds
 only test data, such as staging after the reset of ethicapp-deployment#62,
 needs no announcement, report or takeout deadline and no research dump; it
 still needs the dump of step 4 as its rollback point.
@@ -856,9 +885,9 @@ still needs the dump of step 4 as its rollback point.
 | 2. Rehearsal on a copy | Before the announcement, and again in the last week | None |
 | 3. Reports and takeout packages | Until the deadlines of step 1 | None |
 | 4. Freeze and dump | Cutover day | The target is closed from here |
-| 5. AI Additions cleanup | Cutover day, after step 4 | Closed |
-| 6. Deployment | Cutover day | Closed until 6.7 |
-| 7. Verification | Cutover day, right after 6.7 | None |
+| 5. AI Additions counts and dump | Cutover day, after step 4 | Closed |
+| 6. Deployment, with the AI Additions cleanup in 6.7 | Cutover day | Closed until 6.8 |
+| 7. Verification | Cutover day, right after 6.8 | None |
 | 8. Rollback limits | Read before step 4 | |
 | 9. Deployment record | During and after the cutover | |
 
@@ -914,9 +943,25 @@ dc() {
 # psql in the target's database container.
 sql() { docker exec -i "$DB" psql -U postgres -d ethicapp -v ON_ERROR_STOP=1 "$@"; }
 
-# The rows the cutover keeps and the rows it wipes, as counts.
+# The rows the cutover keeps and the rows it wipes, as counts. A job-less
+# AI callback result belongs to an activity when V57 or V58 deletes it.
 wipe_counts() {
   sql -At -F ' ' <<'SQL'
+WITH jobless AS (
+  SELECT coalesce(
+           jsonb_path_exists(raw_payload, 'lax $.**.sessionId')
+           OR jsonb_path_exists(raw_payload, 'lax $.**.session_id')
+           OR (jsonb_typeof(raw_payload) = 'object' AND (
+                raw_payload ->> 'room' ~ '^ethicapp-(s[^-\s]+-p[^-\s]+-g[^-\s]+|r[0-9]+)$'
+                OR jsonb_typeof(raw_payload -> 'client_context') = 'object'
+                OR raw_payload ?| ARRAY['sessionId', 'session_id', 'phaseId', 'phase_id',
+                     'groupId', 'group_id', 'itemInstanceId', 'item_instance_id',
+                     'responseId', 'response_id', 'chatRoomId', 'chat_room_id',
+                     'chatMessageId', 'chat_message_id', 'questionId', 'question_id'])),
+           false) AS of_activity
+  FROM external_service_results
+  WHERE job_id IS NULL
+)
 SELECT 'kept: users', count(*) FROM users
 UNION ALL SELECT 'kept: cases', count(*) FROM ethical_cases
 UNION ALL SELECT 'kept: designs', count(*) FROM designs
@@ -928,7 +973,40 @@ UNION ALL SELECT 'wiped: activities', count(*) FROM activity
 UNION ALL SELECT 'wiped: phases', count(*) FROM stages
 UNION ALL SELECT 'wiped: participants', count(*) FROM sesusers
 UNION ALL SELECT 'wiped: report export audit rows', count(*) FROM activity_report_exports
-UNION ALL SELECT 'wiped: mediation decisions', count(*) FROM external_service_mediation_decisions;
+UNION ALL SELECT 'wiped: mediation decisions', count(*) FROM external_service_mediation_decisions
+UNION ALL SELECT 'kept: job-less AI callback results of no activity', count(*) FROM jobless WHERE NOT of_activity
+UNION ALL SELECT 'wiped: job-less AI callback results of an activity', count(*) FROM jobless WHERE of_activity;
+SQL
+}
+
+# The AI callback results without a job, by service and payload shape: what
+# V57 and V58 delete (the room forms, client_context, top-level activity ids,
+# a session key deeper) and what stays (Case Analyst's clientContext, other
+# rooms, other payloads). Counts only.
+jobless_shapes() {
+  sql -At -F ' ' <<'SQL'
+SELECT service_id,
+       CASE
+         WHEN jsonb_typeof(raw_payload) IS DISTINCT FROM 'object' THEN 'not an object'
+         WHEN raw_payload ->> 'room' ~ '^ethicapp-s[^-\s]+-p[^-\s]+-g[^-\s]+$' THEN 'room-positional'
+         WHEN raw_payload ->> 'room' ~ '^ethicapp-r[0-9]+$' THEN 'room-chat-room'
+         WHEN raw_payload ? 'room' THEN 'room-other-name'
+         WHEN jsonb_typeof(raw_payload -> 'client_context') = 'object' THEN 'client_context'
+         WHEN raw_payload ?| ARRAY['sessionId', 'session_id', 'phaseId', 'phase_id', 'groupId',
+              'group_id', 'itemInstanceId', 'item_instance_id', 'responseId', 'response_id',
+              'chatRoomId', 'chat_room_id', 'chatMessageId', 'chat_message_id', 'questionId',
+              'question_id'] THEN 'top-level-activity-ids'
+         WHEN jsonb_path_exists(raw_payload, 'lax $.**.sessionId')
+              OR jsonb_path_exists(raw_payload, 'lax $.**.session_id') THEN 'session-key-deeper'
+         WHEN raw_payload ? 'clientContext' THEN 'clientContext-case-or-design'
+         ELSE 'other'
+       END AS shape,
+       status,
+       count(*)
+FROM external_service_results
+WHERE job_id IS NULL
+GROUP BY 1, 2, 3
+ORDER BY 1, 2, 3;
 SQL
 }
 ```
@@ -1040,15 +1118,25 @@ published port, removed afterwards.
    ```bash
    reh_sql() { docker exec -i "$REH-pg" psql -U postgres -d ethicapp -v ON_ERROR_STOP=1 "$@"; }
    DB="$REH-pg" wipe_counts > rehearsal-counts-before.txt
+   DB="$REH-pg" jobless_shapes > rehearsal-jobless-before.txt
    time docker run --rm --network "$REH" \
      -e PGHOST="$REH-pg" -e PGUSER=postgres -e PGPASSWORD=rehearsal -e PGDATABASE=ethicapp \
      "ghcr.io/ethicapp-development/ethicapp-db-migrations:$TAG" migrate
    DB="$REH-pg" wipe_counts > rehearsal-counts-after.txt
+   DB="$REH-pg" jobless_shapes > rehearsal-jobless-after.txt
    ```
 
-   Check: Flyway ends with `now at version v57`; every "kept" count is
+   Check: Flyway ends with `now at version v58`; every "kept" count is
    unchanged and every "wiped" count is 0. The time Flyway takes sizes that
-   part of the window.
+   part of the window. `rehearsal-jobless-before.txt` gives the AI callback
+   results without a job by service, payload shape and status;
+   `rehearsal-jobless-after.txt` has only the shapes that stay
+   (`clientContext-case-or-design`, `room-other-name`, `other`, `not an
+   object`), with the same counts as before. Any other shape left after the
+   migration, or a shape before it that no service in
+   `ethicapp/backend/external-services/manifest.json` sends, is a finding
+   for the record: read such rows on the copy (never in the record) before
+   the cutover.
 
 4. Dry run with the cutover release's `ethicapp` image:
 
@@ -1186,7 +1274,7 @@ none.
    ```
 
    Live room jobs are Polyadic rooms still open in AI Additions; V57 deletes
-   the jobs, and step 5 deletes the rooms.
+   the jobs, and step 6.7 deletes the rooms.
 
 2. Maintenance mode, with the services still running so that the queues
    drain (takeout packages, PDF renders, upload deletions, erasure
@@ -1199,7 +1287,12 @@ none.
    ```
 
    Check: `503` with `Retry-After`. `--no-deps` keeps Compose from
-   restarting the application services.
+   restarting the application services. `dc` loads the rendered
+   `compose.env` after the shell's variables, so that file must not define
+   `NGINX_MAINTENANCE_MODE` (the deployment's Compose file reads
+   `${NGINX_MAINTENANCE_MODE:-false}`; check with
+   `grep -c '^NGINX_MAINTENANCE_MODE=' "$DIR/apps/ethicapp/generated/compose.env"`,
+   which answers 0).
 
 3. After a few minutes, run the gate again and append it to
    `$ARCHIVE/freeze-gate.txt`. When the "must be 0" rows are zero and the
@@ -1285,10 +1378,10 @@ tag `v2026.12.20.1`, with semantic differential data in `differential`,
 `127.0.0.1:55432`. When done, remove the container and its data with
 `docker rm -f -v ethicapp-archive`.
 
-### 5. AI Additions cleanup
+### 5. AI Additions counts and dump
 
 On targets with AI Additions (staging uandes and production uandes), AI
-Additions holds data of the wiped activities that V57 does not reach:
+Additions holds data of the wiped activities that V57 and V58 do not reach:
 
 - Polyadic's rows in `ai-db`, with no expiry: room sessions named
   `ethicapp-s<session>-p<phase>-g<group>`, their messages, with the
@@ -1301,7 +1394,8 @@ Additions holds data of the wiped activities that V57 does not reach:
   session setting, an open session lives 24 hours, the Celery result of a
   task 24 hours after the task ends, and the owner index up to about 49
   hours after each submission. Two days after the freeze, nothing of the
-  wiped activities is left there, even without the cleanup of item 5;
+  wiped activities is left there, even without the optional cleanup of
+  step 6.7;
 - Case Analyst's results in Redis, which expire after an hour; they concern
   cases and designs, which the wipe keeps.
 
@@ -1318,7 +1412,14 @@ tolerates. It rolls back on its own pin, independently of EthicApp.
 
 Run this step after the reports deadline, since the AI columns of the
 reports come from the services when a report is built, and after the dump of
-step 4. Targets without AI services (production UVa) skip it.
+step 4. Targets without AI services (production UVa) skip it, and step 6.7
+too.
+
+This step deletes nothing: it stops Polyadic, counts its rooms and dumps
+`ai-db`. The deletions, Polyadic's rooms and optionally the tutor's data in
+Redis, run in step 6.7, once V57 and V58 have succeeded and while the target
+is still closed. So a cutover called off before step 6.4 brings EthicApp
+back with its activities and their Polyadic rooms intact (step 8).
 
 ```bash
 AI_PROJECT=<ai-additions-compose-project>   # ai-additions-stg-uandes or ai-additions-prod-uandes
@@ -1364,20 +1465,50 @@ calls the first two `pa-backend` and `at-backend`.
 
    Check: both images carry `<ai-additions-release-tag>`.
 
-2. The Polyadic counts before the dump:
+2. The Polyadic counts before the dump, by client, name form and creation
+   before or after the freeze, with the name patterns of the cleanup command
+   (`app/ethicapp_room_cleanup.py`):
 
    ```bash
-   ai_sql -At -F ' ' <<'SQL' | tee "$ARCHIVE/polyadic-counts-before.txt"
-   SELECT 'rooms, old names', count(*) FROM polyadic_agents.room_sessions
-     WHERE room_name ~ '^ethicapp-s[0-9]+-p[0-9]+-g[0-9]+$'
-   UNION ALL SELECT 'rooms, ethicapp-r names', count(*) FROM polyadic_agents.room_sessions
-     WHERE room_name ~ '^ethicapp-r[0-9]+$'
-   UNION ALL SELECT 'rooms, all', count(*) FROM polyadic_agents.room_sessions
-   UNION ALL SELECT 'messages, all', count(*) FROM polyadic_agents.messages
-   UNION ALL SELECT 'Polyadic schema version', max(version::int)
-     FROM polyadic_agents.flyway_schema_history WHERE version IS NOT NULL;
+   FREEZE=$(cat "$ARCHIVE/freeze-start.txt")
+   polyadic_counts() {
+     ai_sql -At -F ' ' -v freeze="$FREEZE" <<'SQL'
+   SELECT 'rooms', coalesce(client_id, '(no-client)') AS client,
+          CASE
+            WHEN room_name ~ '^ethicapp-s[^-\s]+-p[^-\s]+-g[^-\s]+$' THEN 'positional'
+            WHEN room_name ~ '^ethicapp-r[1-9][0-9]*$' THEN 'chat-room'
+            ELSE 'other'
+          END AS form,
+          CASE WHEN created_at < :'freeze'::timestamptz THEN 'before-freeze'
+               ELSE 'not-before-freeze' END AS created,
+          count(*)
+   FROM polyadic_agents.room_sessions
+   GROUP BY 2, 3, 4
+   ORDER BY 2, 3, 4;
+   SELECT 'messages, all', count(*) FROM polyadic_agents.messages;
+   SELECT 'Polyadic schema version', max(version::int)
+   FROM polyadic_agents.flyway_schema_history WHERE version IS NOT NULL;
    SQL
+   }
+   polyadic_counts | tee "$ARCHIVE/polyadic-counts-before.txt"
    ```
+
+   The cleanup of step 6.7 reaches the rows of `$CLIENT_ID` only. Read the
+   others before going on:
+
+   - `(no-client)` rows of the `positional` or `chat-room` form are rooms
+     Polyadic stored before its migration V15 on a stack whose
+     `legacy_client_id` placeholder was empty, or while its API ran without
+     auth. The cleanup cannot reach them; step 6.7 assigns them to EthicApp's
+     client first.
+   - `chat-room` rows of `$CLIENT_ID` created before the freeze did not come
+     from this target: V56 creates `chat_rooms` empty, so the target's first
+     room after the cutover is `ethicapp-r1`. They came from another EthicApp
+     database that used these AI services with the same client id (a
+     rehearsal stack, for example), and a new room with the same name would
+     join their conversation. Step 6.7 deletes them with the positional
+     rooms.
+   - Rows of other clients belong to other EthicApp deployments and stay.
 
 3. The `ai-db` research dump, before the cleanup (decision K). Polyadic writes
    messages on its own initiative, outside the calls EthicApp makes, so
@@ -1401,66 +1532,8 @@ calls the first two `pa-backend` and `at-backend`.
    messages: the storage, retention and access rules of step 4 apply to it
    unchanged.
 
-4. The Polyadic cleanup, a dry run first, then the deletion, then Polyadic
-   started again:
-
-   ```bash
-   FREEZE=$(cat "$ARCHIVE/freeze-start.txt")
-   dcai run --rm --no-deps poly-backend \
-     python -m app.ethicapp_room_cleanup --client-id "$CLIENT_ID" --name-form positional \
-     --created-before "$FREEZE" | tee "$ARCHIVE/polyadic-cleanup-dry-run.txt"
-   dcai run --rm --no-deps poly-backend \
-     python -m app.ethicapp_room_cleanup --client-id "$CLIENT_ID" --name-form positional \
-     --created-before "$FREEZE" --execute | tee "$ARCHIVE/polyadic-cleanup.txt"
-   dcai start poly-backend
-   ```
-
-   The command prints counts only: room sessions removed per name form, how
-   many of them were active, messages, room participants, and the client's
-   room sessions it kept. `--name-form positional` deletes the room sessions
-   of EthicApp's client named `ethicapp-s<session>-p<phase>-g<group>`, with
-   their messages and participants, in one transaction, and keeps the names
-   of the form `ethicapp-r<chatRoomId>`, which the cutover release gives every
-   room it opens (#1376). `--created-before` keeps anything created after the
-   freeze. A second run finds nothing to remove.
-
-   Check: the dry run's counts match `polyadic-counts-before.txt` for the old
-   names, and the `--execute` run reports the same numbers as removed. Run
-   the counts of item 2 again into `$ARCHIVE/polyadic-counts-after.txt`:
-   rooms with old names are 0, and rooms with `ethicapp-r` names are
-   unchanged.
-
-5. The tutor's data in Redis, optional. Without this item it expires within
-   about 49 hours of the last submission (see the list above). To remove it
-   now, after the `ai-db` dump and the Polyadic cleanup, a dry run and then
-   the deletion (the tutor keeps running):
-
-   ```bash
-   dcai exec ats-flask-app \
-     python -m modules.sessions.client_session_cleanup --client-id "$CLIENT_ID" \
-     --created-before "$FREEZE" | tee "$ARCHIVE/tutor-cleanup-dry-run.txt"
-   dcai exec ats-flask-app \
-     python -m modules.sessions.client_session_cleanup --client-id "$CLIENT_ID" \
-     --created-before "$FREEZE" --execute | tee "$ARCHIVE/tutor-cleanup.txt"
-   ```
-
-   For EthicApp's client it removes the open sessions (their history and
-   per-task keys), the Celery results of those sessions' tasks and of the
-   tasks the owner index names, and the client's owner index entries; a
-   user's index is deleted once it is empty, and other clients' entries
-   stay. `--created-before` keeps open sessions created at or after the
-   freeze with their entries; entries of closed sessions carry no time and
-   are removed anyway, which the output notes. The output counts sessions,
-   history entries, per-task keys, owner index entries (with users and
-   indexes emptied and deleted), kept owner index entries of other clients or
-   without a client, and Celery results, as `Would remove` in the dry run and
-   `Removed` with `--execute`. The service is `ats-flask-app` in the
-   deployment's Compose files (`at-backend` in ethicapp-ai-additions' root
-   development stack). ethicapp-ai-additions documents it in `deploy/README.md`,
-   "Argumentation Tutor data in Redis", and in `argumentation-tutor/README.md`,
-   "Client cleanup".
-
-   Case Analyst needs nothing.
+Polyadic stays stopped until step 6.7. If the cutover is called off before
+step 6.4, start it again with `dcai start poly-backend` (step 8).
 
 #### Local restore of the `ai-db` dump
 
@@ -1515,14 +1588,16 @@ EthicApp user ids. Remove the container with `docker rm -f -v ai-db-archive`.
    dc rm -f -s flyway
    time dc up --abort-on-container-exit --exit-code-from flyway flyway
    sql -At -F ' ' -c "SELECT version, description, success FROM flyway_schema_history
-                      WHERE version IS NOT NULL ORDER BY installed_rank DESC LIMIT 4"
+                      WHERE version IS NOT NULL ORDER BY installed_rank DESC LIMIT 5"
    wipe_counts | tee "$ARCHIVE/counts-after.txt"
+   jobless_shapes | tee "$ARCHIVE/jobless-after.txt"
    ```
 
-   Check: the job exits 0 and its log ends with `now at version v57`; the
-   history shows V54 to V57 with `success` true; every "kept" count equals
-   `counts-before.txt` and every "wiped" count is 0. From here on, step 8's
-   limits apply.
+   Check: the job exits 0 and its log ends with `now at version v58`; the
+   history shows V54 to V58 with `success` true; every "kept" count equals
+   `counts-before.txt` and every "wiped" count is 0; `jobless-after.txt`
+   has only the shapes that stay, as in step 2's rehearsal. From here on,
+   step 8's limits apply.
 
 5. The design conversion, dry run then apply, in one-off containers of the
    new image ("Running it at the cutover" above explains the flags):
@@ -1565,7 +1640,105 @@ EthicApp user ids. Remove the container with `docker rm -f -v ai-db-archive`.
    `not v2` with `complete` empty; the false count equals the report's
    `incomplete`.
 
-7. Start the services and open the target:
+7. The AI Additions cleanup, on targets with AI Additions, now that V57 and
+   V58 have succeeded and before the target takes traffic. Polyadic is still
+   stopped (step 5.1).
+
+   1. Rooms without a client. Only when `polyadic-counts-before.txt` has
+      `(no-client)` rows of the `positional` or `chat-room` form created
+      before the freeze: assign them to EthicApp's client in one
+      transaction, as Polyadic's migration V15 does for the rooms stored
+      before it when its `legacy_client_id` placeholder is set. Do it only
+      when this target's EthicApp is the only EthicApp that used this AI
+      Additions stack without a client id (true for each uandes stack, which
+      serves one EthicApp target); otherwise leave them, and record their
+      count as an open item.
+
+      ```bash
+      ai_sql -v client="$CLIENT_ID" -v freeze="$FREEZE" <<'SQL'
+      BEGIN;
+      UPDATE polyadic_agents.room_sessions
+      SET client_id = :'client'
+      WHERE client_id IS NULL
+        AND created_at < :'freeze'::timestamptz
+        AND (room_name ~ '^ethicapp-s[^-\s]+-p[^-\s]+-g[^-\s]+$'
+             OR room_name ~ '^ethicapp-r[1-9][0-9]*$');
+      COMMIT;
+      SQL
+      ```
+
+      Check: `UPDATE <n>`, with `n` the sum of those `(no-client)` rows. The
+      `ai-db` dump of step 5.3 still holds them without a client.
+
+   2. The Polyadic cleanup, a dry run first, then the deletion, the counts
+      again, then Polyadic started:
+
+      ```bash
+      dcai run --rm --no-deps poly-backend \
+        python -m app.ethicapp_room_cleanup --client-id "$CLIENT_ID" --name-form both \
+        --created-before "$FREEZE" | tee "$ARCHIVE/polyadic-cleanup-dry-run.txt"
+      dcai run --rm --no-deps poly-backend \
+        python -m app.ethicapp_room_cleanup --client-id "$CLIENT_ID" --name-form both \
+        --created-before "$FREEZE" --execute | tee "$ARCHIVE/polyadic-cleanup.txt"
+      polyadic_counts | tee "$ARCHIVE/polyadic-counts-after.txt"
+      dcai start poly-backend
+      ```
+
+      The command prints counts only: room sessions removed per name form,
+      how many of them were active, messages, room participants, and the
+      client's room sessions it kept. `--name-form both` deletes the room
+      sessions of EthicApp's client named `ethicapp-s<session>-p<phase>-g<group>`
+      or `ethicapp-r<chatRoomId>`, with their messages and participants, in
+      one transaction. At this point the target has opened no chat room, so
+      every `ethicapp-r` room of its client came from another database (step
+      5.2). `--created-before` keeps anything created after the freeze. A
+      second run finds nothing to remove.
+
+      Check: for each form, the dry run's count equals the `before-freeze`
+      rows of `$CLIENT_ID` in `polyadic-counts-before.txt` (plus those item 1
+      assigned), and the `--execute` run reports the same numbers as
+      removed. In `polyadic-counts-after.txt`, `$CLIENT_ID` has no
+      `positional` and no `chat-room` row, and `(no-client)` has none of
+      either form unless item 1 left them by decision. If `$CLIENT_ID` still
+      has `chat-room` rows (`not-before-freeze`: something wrote to Polyadic
+      with EthicApp's client id while the target was closed, such as another
+      stack pointed at these AI services), find and stop that writer, run
+      the cleanup again with `--name-form chat-room` and without
+      `--created-before`, and do not open the target until the count is 0.
+
+   3. The tutor's data in Redis, optional. Without it, the data expires
+      within about 49 hours of the last submission (step 5's list). To
+      remove it now, a dry run and then the deletion (the tutor keeps
+      running):
+
+      ```bash
+      dcai exec ats-flask-app \
+        python -m modules.sessions.client_session_cleanup --client-id "$CLIENT_ID" \
+        --created-before "$FREEZE" | tee "$ARCHIVE/tutor-cleanup-dry-run.txt"
+      dcai exec ats-flask-app \
+        python -m modules.sessions.client_session_cleanup --client-id "$CLIENT_ID" \
+        --created-before "$FREEZE" --execute | tee "$ARCHIVE/tutor-cleanup.txt"
+      ```
+
+      For EthicApp's client it removes the open sessions (their history and
+      per-task keys), the Celery results of those sessions' tasks and of the
+      tasks the owner index names, and the client's owner index entries; a
+      user's index is deleted once it is empty, and other clients' entries
+      stay. `--created-before` keeps open sessions created at or after the
+      freeze with their entries; entries of closed sessions carry no time and
+      are removed anyway, which the output notes. The output counts sessions,
+      history entries, per-task keys, owner index entries (with users and
+      indexes emptied and deleted), kept owner index entries of other clients or
+      without a client, and Celery results, as `Would remove` in the dry run and
+      `Removed` with `--execute`. The service is `ats-flask-app` in the
+      deployment's Compose files (`at-backend` in ethicapp-ai-additions' root
+      development stack). ethicapp-ai-additions documents it in `deploy/README.md`,
+      "Argumentation Tutor data in Redis", and in `argumentation-tutor/README.md`,
+      "Client cleanup".
+
+      Case Analyst needs nothing.
+
+8. Start the services and open the target:
 
    ```bash
    dc up -d --remove-orphans
@@ -1581,9 +1754,10 @@ EthicApp user ids. Remove the container with `docker rm -f -v ai-db-archive`.
    Redis needs no flush: the student state cache keeps its entries for 5
    minutes, and the services were stopped for longer.
 
-8. AI Additions needs no step here: its release was deployed before the
-   cutover (step 5). The cutover release reads a tutor callback's ids from
-   its echoed `client_context` and falls back to the top-level ids
+9. AI Additions needs no further step: its release was deployed before the
+   cutover (step 5), and its cleanup ran in item 7. The cutover release
+   reads a tutor callback's ids from its echoed `client_context` and falls
+   back to the top-level ids
    (`callbackIdsOf` in
    `ethicapp/backend/external-services/adapters/ats-feedback.utils.js`); the
    tutor of `<ai-additions-release-tag>` sends both.
@@ -1648,13 +1822,23 @@ agent.
    ```
 
    Check: tutor callbacks were received, all with `client_context`; every
-   room job carries a `chat_room_id`. On the AI Additions side, Polyadic names the room
-   `ethicapp-r<chatRoomId>`, with the `chat_room_id` of its room job:
+   room job carries a `chat_room_id`. On the AI Additions side, Polyadic
+   names the room `ethicapp-r<chatRoomId>`, with the `chat_room_id` of its
+   room job, and EthicApp's client has no `ethicapp-r` room from before the
+   freeze (step 6.7.2), so no name of a new room can lead to an older
+   conversation:
 
    ```bash
-   ai_sql -At -F ' ' -c "SELECT room_name, status, created_at FROM polyadic_agents.room_sessions
-                         WHERE created_at > '$START' ORDER BY created_at"
+   ai_sql -At -F ' ' -v client="$CLIENT_ID" -v start="$START" <<'SQL'
+   SELECT room_name, status, created_at > :'start'::timestamptz AS after_freeze
+   FROM polyadic_agents.room_sessions
+   WHERE client_id = :'client' AND room_name ~ '^ethicapp-r[1-9][0-9]*$'
+   ORDER BY created_at;
+   SQL
    ```
+
+   Check: every row has `after_freeze` true, and each name's number is the
+   `chat_room_id` of one of the room jobs above.
 10. The model's tables after the activity:
 
     ```bash
@@ -1681,13 +1865,15 @@ requires, and tell the teachers the target is open.
 
 Flyway does not roll back. V54 to V56 only add, but V57 drops the legacy
 tables that every earlier image reads, so after step 6.4 an earlier release
-cannot start on the database as it is.
+cannot start on the database as it is. Nothing in AI Additions is deleted
+before step 6.7, which runs only after V57 and V58 have succeeded.
 
 | Point reached | Way back | Lost |
 | --- | --- | --- |
-| Before step 6.4 | Revert the pin, render again (`action=render`), then `dc up -d --remove-orphans` | Nothing |
-| After step 6.4, before step 6.7 | Restore the step 4 set (below), revert the pin and deploy the earlier release; if step 5 ran, restore the `ai-db` set too | Nothing written by users, since the target was closed |
-| After step 6.7 | The same restores | Everything written after the freeze, in EthicApp and in Polyadic |
+| Before step 6.4 | Revert the pin, render again (`action=render`), then `dc up -d --remove-orphans`; on targets with AI Additions, `dcai start poly-backend` (stopped in step 5.1) | Nothing |
+| After step 6.4, before step 6.7 | Restore the step 4 set (below), revert the pin and deploy the earlier release; `dcai start poly-backend` | Nothing written by users, since the target was closed |
+| After step 6.7, before step 6.8 | The same, and restore the `ai-db` set of step 5 in place of starting Polyadic | Nothing written by users. If the optional tutor cleanup (6.7.3) ran, the tutor sessions of phases left open: a participant who resubmits there gets a first analysis, not a comparison, as after any restart |
+| After step 6.8 | The same restores | Everything written after the freeze, in EthicApp and in Polyadic |
 
 The restore, with the application services stopped and `$SET` the archive set of step 4:
 
@@ -1708,9 +1894,10 @@ activities with their responses and chat, takeout packages built and
 analyses received. Before restoring a target that has been open, tell its
 teachers to download what they made since the cutover.
 
-The Polyadic rows deleted in step 5 come back from the `ai-db` set, so the
+The Polyadic rows deleted in step 6.7 come back from the `ai-db` set, so the
 restored activities keep their Polyadic data and the AI report columns that
-depend on it. With `poly-backend` stopped, the dump replaces the
+depend on it; rooms that step 6.7.1 assigned to EthicApp's client go back to
+having none. With `poly-backend` stopped, the dump replaces the
 `polyadic_agents` schema in place, with its owner and grants:
 
 ```bash
@@ -1741,8 +1928,8 @@ record holds:
   commit; the AI Additions release), the window in UTC, and that every
   activity was deleted.
 - Changes: the manifest pins; the contract copy (byte-identical, or what
-  changed); values and secrets (none expected); migrations V54 to V57 with
-  what V57 deletes and keeps.
+  changed); values and secrets (none expected); migrations V54 to V58 with
+  what V57 and V58 delete and keep.
 - Effects on users: activities deleted; designs converted, with the
   incomplete ones by completeness code; launched designs editable; the
   takeout in `ethicapp-takeout/v2`.
@@ -1751,15 +1938,19 @@ record holds:
   research archives, the EthicApp set of step 4 and, on targets with AI, the
   `ai-db` set of step 5, with their file names, sizes, SHA-256, the location
   of every copy and their deletion date (the dump date plus 24 months,
-  decision K), never their contents; the `counts` of the dry run and the
-  apply reports, compared with step 2's rehearsal; `polyadic-counts-before.txt`,
-  `polyadic-counts-after.txt` and the outputs of the Polyadic cleanup, and
-  the counts of the tutor's Redis cleanup (dry run and execution) or that it
-  was skipped; how long the migration job and the
-  conversion took; the Flyway log lines.
+  decision K), never their contents; the job-less AI callback results by
+  shape (step 2's `rehearsal-jobless-before.txt` and
+  `rehearsal-jobless-after.txt`, and `jobless-after.txt` of step 6.4); the
+  `counts` of the dry run and the apply reports, compared with step 2's
+  rehearsal; `polyadic-counts-before.txt`, the `UPDATE` count of step 6.7.1
+  or that it was not needed, the outputs of the Polyadic cleanup and
+  `polyadic-counts-after.txt`, and the counts of the tutor's Redis cleanup
+  (dry run and execution) or that it was skipped; how long the migration job
+  and the conversion took; the Flyway log lines.
 - Validation: each check of step 7 in each language, and what was not
   checked.
-- Open items: the removal of the tutor fallback (step 6.8); the number of
+- Open items: the removal of the tutor fallback (step 6.9); rooms without a
+  client left by step 6.7.1, if any (count only); the number of
   teachers still to split a phase or fix a design (counts only); the
   deletion of both research archives and every copy on the dump date plus
   24 months; the next target.
