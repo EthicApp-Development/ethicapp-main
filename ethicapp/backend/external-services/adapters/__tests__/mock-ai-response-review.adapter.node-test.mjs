@@ -21,13 +21,16 @@ const SERVICE_ID = "mock-ai-response-review";
 const manifestPath = fileURLToPath(new URL("../../manifest.json", import.meta.url));
 
 const USER_ID = 31;
+// A v2 student-response-submitted context (#1376).
 const CONTEXT = Object.freeze({
-    sessionId:       12,
-    phaseId:         20,
-    questionId:      30,
-    userId:          USER_ID,
-    requestPayload:  { justification: "private student argument 1134 about the exam" },
-    responsePayload: {},
+    contextVersion: 2,
+    sessionId:      12,
+    phaseId:        20,
+    userId:         USER_ID,
+    responseId:     9001,
+    itemInstanceId: 30,
+    itemType:       "semantic-differential",
+    body:           { value: 3, justification: "private student argument 1134 about the exam" },
 });
 const RESULT_ID = "a0000000-0000-4000-8000-000000000034";
 
@@ -125,7 +128,7 @@ test("a submitted response is reviewed and published as the service's document",
 
     assert.deepEqual(requests, [{
         path: "/response-review/student-result",
-        body: { text: CONTEXT.requestPayload.justification, locale: MOCK_DOCUMENT_LOCALE },
+        body: { text: CONTEXT.body.justification, locale: MOCK_DOCUMENT_LOCALE },
     }]);
     assert.equal(sent.length, 1, output.join("\n"));
     const { userId, event } = sent[0];
@@ -133,11 +136,11 @@ test("a submitted response is reviewed and published as the service's document",
     assert.deepEqual(event.component, { documentSchema: "student-result/v1" });
     assert.deepEqual(
         event.payload,
-        buildMockReview({ text: CONTEXT.requestPayload.justification, locale: MOCK_DOCUMENT_LOCALE }).document
+        buildMockReview({ text: CONTEXT.body.justification, locale: MOCK_DOCUMENT_LOCALE }).document
     );
     assert.deepEqual(
         Object.keys(event).sort(),
-        ["component", "message", "payload", "phaseId", "questionId", "receivedAt", "serviceId",
+        ["component", "itemInstanceId", "message", "payload", "phaseId", "receivedAt", "serviceId",
             "sessionId", "status", "userId"],
         "no resultId: the mock publishes without a stored callback"
     );
@@ -174,7 +177,7 @@ test("an en_US activity gets the mock's review in English (context.locale, #1124
     assert.equal(sent.length, 1, output.join("\n"));
     assert.deepEqual(
         sent[0].event.payload,
-        buildMockReview({ text: CONTEXT.requestPayload.justification, locale: "en-US" }).document
+        buildMockReview({ text: CONTEXT.body.justification, locale: "en-US" }).document
     );
 });
 
@@ -281,7 +284,7 @@ test("a callback publishes the document it carries, with the stored callback's i
             userId:         USER_ID,
             sessionId:      12,
             phaseId:        20,
-            questionId:     30,
+            itemInstanceId: 30,
             status:         "completed",
             message:        "Ready.",
             documentSchema: "student-result/v1",

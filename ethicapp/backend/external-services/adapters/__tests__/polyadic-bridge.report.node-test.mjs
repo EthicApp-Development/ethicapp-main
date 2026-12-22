@@ -16,7 +16,7 @@ import { validateReportContribution } from "../../../services/external-service-r
 
 const SERVICE_ID = "polyadic-devils-advocate";
 const SESSION_ID = 11;
-const ROOM = "ethicapp-s11-p22-g301";
+const ROOM = "ethicapp-r301";
 
 const manifest = JSON.parse(await fs.readFile(new URL("../../manifest.json", import.meta.url), "utf8"));
 const COLUMN_PREFIX = manifest.services.find(service => service.id === SERVICE_ID).report.columnPrefix;
@@ -296,7 +296,9 @@ test("only a message-correlated result is reactive and names the message it answ
     assert.equal(byRow.get(603).polyadic_agent_in_reply_to, null);
 });
 
-test("a result without a job places its rows in its room, only within the session", () => {
+// A result's placement comes from its job (#1376): the room name is opaque
+// and never parsed for a session, phase or group.
+test("a result without a phase or group adds no rows, whatever room its payload names", () => {
     const uncorrelated = callbackResult({
         id:                93,
         hookName:          null,
@@ -307,22 +309,21 @@ test("a result without a job places its rows in its room, only within the sessio
         publishedMessages: [],
     });
     uncorrelated.jobId = null;
-    const otherSession = callbackResult({
+    const placed = callbackResult({
         id:                94,
         hookName:          null,
-        phaseId:           null,
-        groupId:           null,
-        room:              "ethicapp-s12-p22-g301",
-        evaluations:       [{ agente: "Analista", respuesta: "Elsewhere." }],
+        phaseId:           22,
+        groupId:           302,
+        room:              "ethicapp-r999",
+        evaluations:       [{ agente: "Analista", respuesta: "From its job." }],
         publishedMessages: [],
     });
 
-    const contribution = buildChatTranscriptContribution(contextOf([]), [uncorrelated, otherSession]);
+    const contribution = buildChatTranscriptContribution(contextOf([]), [uncorrelated, placed]);
 
-    assert.deepEqual(contribution.rows.map(row => [row.phaseId, row.groupId, row.questionId, row.message]), [
-        [22, 301, null, "Quiet room."],
+    assert.deepEqual(contribution.rows.map(row => [row.phaseId, row.groupId, row.message]), [
+        [22, 302, "From its job."],
     ]);
-    assert.equal(contribution.rows[0].values.polyadic_agent_trigger, AGENT_TRIGGER.UNKNOWN);
     assert.equal(validate(contribution, []).valid, true);
 });
 
@@ -370,9 +371,10 @@ async function handledCallbackResult({ id, requestPayload, publications }) {
         subscribe:                  (hookName, handler) => handlers.set(hookName, handler),
         publishGroupChatMessage:    async () => outcomes.shift() ?? null,
         aiAdditionsClient:          { getEndpoints: async () => ({}), requestJson: async () => ({}) },
-        polyadicBridgeDependencies: { getFirstQuestionIdForPhase: async () => 701 },
     });
-    await handlers.get("callback-received")({ resultId: id, requestPayload }, {
+    // The callback's trusted destination: its room job's (#1376).
+    const destination = { sessionId: 11, phaseId: 22, groupId: 301, chatRoomId: 301 };
+    await handlers.get("callback-received")({ ...destination, resultId: id, requestPayload }, {
         callback: async result => {
             adapterResult = result;
             return result;

@@ -17,7 +17,7 @@ import { collectReportContributions } from "../../../services/external-service-r
 
 const SERVICE_ID = "polyadic-devils-advocate";
 const SESSION_ID = 11;
-const ROOM = "ethicapp-s11-p22-g301";
+const ROOM = "ethicapp-r301";
 const ROOM_JOB_ID = "8a6e0804-2bd0-4672-b79d-d97027f9071a";
 const AGENT_ROW = Object.freeze({ external_agent_id: 9, service_id: SERVICE_ID, display_name: "ConversationGuide" });
 

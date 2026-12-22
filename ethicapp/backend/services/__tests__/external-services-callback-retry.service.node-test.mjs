@@ -4,6 +4,7 @@ import test from "node:test";
 import { ExternalServicesRegistry } from "../external-services.service.js";
 import { ExternalServiceJobsService, RESULT_STATUS } from "../external-service-jobs.service.js";
 import { getCallbackTarget } from "../../external-services/adapters/polyadic-bridge.adapter.js";
+import { testReferenceLoader } from "./fixtures/chat-room-references.mjs";
 
 // Callback idempotency (#815). Every callback is recorded 'pending'
 // (received, not consumed). Authorization writes nothing; the result is
@@ -38,7 +39,7 @@ function makeDatabase({ jobs = [] } = {}) {
         }
         if (text.startsWith("INSERT INTO external_service_results")) {
             const [jobId, correlationId, serviceId, hookName, status] = params;
-            const eventId = params[11];
+            const eventId = params[10];
             if (eventId !== null && results.some(row => row.service_id === serviceId
                 && row.event_id === eventId)) {
                 return [];
@@ -108,6 +109,7 @@ function makeFlakyLookups(failures, database, { outage = false } = {}) {
         },
         isAiAdditionsConfigured:    async () => { failOnce("connection"); return true; },
         callbackDestinationLookups: {
+            loadReferences:            testReferenceLoader(),
             loadPhaseState:            async () => { failOnce("phaseState"); return ACTIVE; },
             loadPhaseExternalServices: async () => {
                 failOnce("design");
@@ -148,7 +150,7 @@ function makeRegistry({ failures = {}, jobs = [], outage = false, handler = null
     return { registry, database, published };
 }
 
-function deliver(registry, eventId, { room = "ethicapp-s10-p2-g3", correlationId } = {}) {
+function deliver(registry, eventId, { room = "ethicapp-r1023", correlationId } = {}) {
     return registry.dispatchServiceHook("callback-received", "svc-polyadic", {
         correlationId:  correlationId ?? randomUUID(),
         eventId,
@@ -182,7 +184,7 @@ for (const lookup of ["policy", "connection", "phaseState", "design"]) {
         const retry = await deliver(registry, eventId);
         assert.equal(retry.resultRecord.is_retry, true);
         assert.deepEqual(retry.outcomes.map(outcome => outcome.status), ["fulfilled"]);
-        assert.deepEqual(published, [{ room: "ethicapp-s10-p2-g3", sessionId: 10 }]);
+        assert.deepEqual(published, [{ room: "ethicapp-r1023", sessionId: 10 }]);
         assert.equal(database.results.length, 1, "one row per event");
         assert.equal(database.results[0].status, RESULT_STATUS.COMPLETED);
 
@@ -254,10 +256,10 @@ test("retry: an event refused for a non-transient reason (409) stays refused", a
     const eventId = randomUUID();
 
     // The room names phase 9, which is not the session's active phase.
-    await assert.rejects(deliver(registry, eventId, { room: "ethicapp-s10-p9-g3" }), { statusCode: 409 });
+    await assert.rejects(deliver(registry, eventId, { room: "ethicapp-r1093" }), { statusCode: 409 });
     assert.equal(database.results[0].status, RESULT_STATUS.FAILED);
 
-    const retry = await deliver(registry, eventId, { room: "ethicapp-s10-p9-g3" });
+    const retry = await deliver(registry, eventId, { room: "ethicapp-r1093" });
     assert.equal(retry.resultRecord.is_duplicate, true);
     assert.deepEqual(retry.outcomes, []);
     assert.deepEqual(published, []);
@@ -269,11 +271,11 @@ test("retry: a 409 whose failed mark is lost is simply refused again", async () 
     const updateResult = registry._jobsService.updateResult.bind(registry._jobsService);
     registry._jobsService.updateResult = async () => { throw new Error("database unavailable"); };
 
-    await assert.rejects(deliver(registry, eventId, { room: "ethicapp-s10-p9-g3" }), { statusCode: 409 });
+    await assert.rejects(deliver(registry, eventId, { room: "ethicapp-r1093" }), { statusCode: 409 });
     assert.equal(database.results[0].status, RESULT_STATUS.PENDING);
 
     registry._jobsService.updateResult = updateResult;
-    await assert.rejects(deliver(registry, eventId, { room: "ethicapp-s10-p9-g3" }), { statusCode: 409 });
+    await assert.rejects(deliver(registry, eventId, { room: "ethicapp-r1093" }), { statusCode: 409 });
     assert.equal(database.results[0].status, RESULT_STATUS.FAILED);
     assert.deepEqual(published, []);
 });
@@ -317,7 +319,7 @@ test("retry: job-matched callbacks are unchanged", async () => {
     const { registry, database, published } = makeRegistry({
         jobs: [{
             id:          jobId, service_id:  "svc-polyadic", status:      "dispatched",
-            session_id:  10, phase_id:    2, question_id: 4, group_id:    3, user_id:     5,
+            session_id:  10, phase_id:    2, chat_room_id: 1023, group_id:    3, user_id:     5,
         }],
         // The destination lookups would fail, but a job needs none of them.
         failures: { policy: 5, connection: 5, phaseState: 5, design: 5 },

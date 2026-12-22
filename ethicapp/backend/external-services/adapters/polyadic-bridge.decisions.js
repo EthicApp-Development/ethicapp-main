@@ -183,7 +183,8 @@ export function interventionChatMessageIdOf(record, savedMessages) {
  * @param {Object} args
  * @param {unknown[]} args.decisions - The callback's `decisions`.
  * @param {string} args.room - The room name, for the logs.
- * @param {{ sessionId, phaseId, questionId, groupId }} args.placement
+ * @param {{ sessionId, phaseId, groupId, chatRoomId }} args.placement - The
+ *     callback's room (#1376).
  * @param {string|null} args.jobId - The job the callback correlated with.
  * @param {string|null} args.resultId - The callback's result.
  * @param {Array<Object>} args.savedMessages - What the handler published.

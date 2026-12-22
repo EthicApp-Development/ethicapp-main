@@ -1,26 +1,13 @@
-// The chat-message-received hook names the saved message as its `source`, so
-// each of its jobs records the message it processed (#946, epic #620).
 // saveChatMessage() returns the inserted `chat_messages` row (#1373), or
 // false when the room refused it. The response and the teacher's group
-// socket carry the message with its room and content type.
+// socket carry the message with its room and content type. The
+// chat-message-received hook's v2 context, whose `source` names the saved
+// message (#946, #1376), is tested with its builder
+// (helpers/__tests__/hook-dispatch-contexts.node-test.mjs).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { chatMessageSource, chatNotificationPayload } from "../group-messages.js";
-
-describe("chatMessageSource", () => {
-    it("names the saved message by its id", () => {
-        assert.deepEqual(chatMessageSource({ id: 77, user_id: 9, content: "Hello" }),
-            { kind: "chat_message", id: 77 });
-        assert.deepEqual(chatMessageSource({ id: "78" }), { kind: "chat_message", id: 78 });
-    });
-
-    it("names no source when the saved message has no usable id", () => {
-        for (const savedMessage of [true, false, null, undefined, {}, { id: 0 }, { id: "x" }]) {
-            assert.equal(chatMessageSource(savedMessage), null);
-        }
-    });
-});
+import { chatNotificationPayload } from "../group-messages.js";
 
 describe("chatNotificationPayload", () => {
     const message = Object.freeze({

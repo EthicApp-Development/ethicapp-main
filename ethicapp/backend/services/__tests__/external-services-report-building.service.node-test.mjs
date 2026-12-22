@@ -433,8 +433,8 @@ test("the reader handed to a handler is bound to its service and the report's se
                 service_id:     "tutor",
                 session_id:     SESSION_ID,
                 status:         "completed",
-                phase_id:       1,
-                question_id:    7,
+                phase_id:         1,
+                item_instance_id: 7,
                 group_id:       null,
                 user_id:        31,
                 raw_payload:    { summary: "ok" },
@@ -450,7 +450,7 @@ test("the reader handed to a handler is bound to its service and the report's se
     const registry = makeRegistry({ services: [serviceEntry("tutor")], resultsStore });
     let listed;
     registry.subscribe("tutor", REPORT_BUILDING_HOOK, async (context, { results }) => {
-        listed = await results.list({ hookName: "student-response-submitted", questionId: 7 });
+        listed = await results.list({ hookName: "student-response-submitted", itemInstanceId: 7 });
         return null;
     });
 
@@ -460,15 +460,16 @@ test("the reader handed to a handler is bound to its service and the report's se
         name:      "listResults",
         serviceId: "tutor",
         sessionId: SESSION_ID,
-        filters:   { hookName: "student-response-submitted", questionId: 7 },
+        filters:   { hookName: "student-response-submitted", itemInstanceId: 7 },
     });
     assert.deepEqual(listed, [{
         id:            "r1",
         jobId:         "j1",
         hookName:      "student-response-submitted",
         status:        "completed",
-        phaseId:       1,
-        questionId:    7,
+        phaseId:        1,
+        itemInstanceId: 7,
+        chatRoomId:     null,
         groupId:       null,
         userId:        31,
         source:        null,

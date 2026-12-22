@@ -66,7 +66,7 @@ export function createStudentExternalResultsRouter({
      *   role other than A with 403 before any lookup, and with the 404 of an
      *   unknown session another student's id, a session the student is not
      *   enrolled in, an anonymized account and an unknown session (#926).
-     * @returns 200 `{ results: [{ serviceId, resultId, phaseId, questionId,
+     * @returns 200 `{ results: [{ serviceId, resultId, phaseId, itemInstanceId,
      *   component, payload, message, status, publishedAt }] }`, oldest
      *   `publishedAt` first; 400 for ids that are not numbers; 401 without a
      *   session; 403 for another role; 404 as above; 500 when the session's

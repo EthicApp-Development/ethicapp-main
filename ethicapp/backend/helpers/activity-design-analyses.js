@@ -1,5 +1,12 @@
 import * as rpg2 from "../db/rest-pg-2.js";
+import { getStatusCode } from "../../common/modules/session-status.js";
+import { hashAnalysisInput } from "./analysis-input-hash.js";
 import { queryOne, queryRows } from "./analyses-store-helper.js";
+import {
+    EVIDENCE_INVENTORY_SCHEMA,
+    EVIDENCE_INVENTORY_SERVICE_ID,
+    isEvidenceInventory,
+} from "./tutor-claim-typology.js";
 import {
     buildDesignAnalysisInput,
     loadDesignCase,
@@ -43,7 +50,21 @@ import {
  * changes `design_analyses` only, and an activity with a copy adopts nothing.
  * A text correction of the activity (roadmap step 10) will make its copy
  * stale; that operation does not exist yet.
+ *
+ * The case's evidence inventory goes with an analysis whose input carried it
+ * (the claim typology's, #1376): when such an analysis is copied, the
+ * inventory its hash was computed with is copied too, as the activity's row
+ * of `case-analyst-evidence-inventory` with the same `source` and the
+ * inventory's content hash as `input_hash`. The typology names inventory
+ * facts by id, and a regenerated inventory numbers its facts again (E1, E2,
+ * ...), which an edit does not (helpers/evidence-inventory-document.js), so
+ * the activity reads the facts its typology was generated against
+ * (helpers/tutor-mode.js). The copied document is the one the hash was
+ * computed from, so it is the inventory the stored analysis answers.
  */
+
+// A finished session's status (common/modules/session-status.js).
+const FINISHED = getStatusCode("finished");
 
 export const ACTIVITY_ANALYSIS_SOURCES = Object.freeze({
     LAUNCH:  "launch",
@@ -83,6 +104,18 @@ function positiveId(value) {
  * @returns {Promise<string|null>}
  */
 export async function snapshotInputHash({ serviceId, design, designCase }, { registry }) {
+    return (await snapshotInput({ serviceId, design, designCase }, { registry }))?.hash ?? null;
+}
+
+/**
+ * The input hash a service's adapter computes for a design document, as
+ * snapshotInputHash(), with the evidence inventory document its input
+ * carried, if any (the claim typology's input does, #1376).
+ *
+ * @returns {Promise<{ hash: string, evidenceInventory: Object|null }|null>}
+ *     Null when the adapter computes no hash.
+ */
+export async function snapshotInput({ serviceId, design, designCase }, { registry }) {
     await registry.initialize();
     const buildInput = registry.getDesignAnalysisInputBuilder(serviceId);
     if (!buildInput) {
@@ -90,15 +123,22 @@ export async function snapshotInputHash({ serviceId, design, designCase }, { reg
     }
 
     const built = await buildDesignAnalysisInput(buildInput, { design, designCase });
-    return built?.hash ?? null;
+    if (!built?.hash) {
+        return null;
+    }
+    const inventory = built.input?.evidenceInventory;
+    return {
+        hash:              built.hash,
+        evidenceInventory: isEvidenceInventory(inventory) ? inventory : null,
+    };
 }
 
-// The hash for one service and snapshot, or null when it cannot be computed:
-// a failure (the policy or the case could not be read) never fails the
-// launch or the callback, and the analysis is then not copied.
-async function safeSnapshotInputHash(args, dependencies, details) {
+// The input for one service and snapshot, or null when it cannot be
+// computed: a failure (the policy or the case could not be read) never fails
+// the launch or the callback, and the analysis is then not copied.
+async function safeSnapshotInput(args, dependencies, details) {
     try {
-        return await snapshotInputHash(args, dependencies);
+        return await snapshotInput(args, dependencies);
     } catch (error) {
         console.warn("[activity-design-analyses] Could not compute the input hash of an "
             + "activity's design; its analysis is not copied.", {
@@ -155,9 +195,12 @@ function sameCaseId(left, right) {
  * @param {Object} [dependencies] - Overrides for tests: `registry`,
  *     `loadCase` (loadDesignCase()) and `query` (rpg2.execSQL's signature).
  * @returns {Promise<{ designFingerprint: string, caseId: number|null,
- *     hashes: Object<string, string> }|null>} `hashes` maps a service id to
- *     the hash its adapter computes; services without one are left out. Null
- *     when the design has no analyses or the hashes could not be computed.
+ *     hashes: Object<string, string>, inventories: Object<string, Object> }|null>}
+ *     `hashes` maps a service id to the hash its adapter computes; services
+ *     without one are left out. `inventories` maps a service id to the
+ *     evidence inventory its input carried, for those whose input carried
+ *     one. Null when the design has no analyses or the hashes could not be
+ *     computed.
  */
 export async function prepareDesignAnalysesCopy(
     { designId },
@@ -180,20 +223,25 @@ export async function prepareDesignAnalysesCopy(
         const caseId = row.case_id ?? null;
         const designCase = await loadCase(caseId);
         const hashes = {};
+        const inventories = {};
         for (const serviceId of serviceIds) {
-            const hash = await safeSnapshotInputHash(
+            const input = await safeSnapshotInput(
                 { serviceId, design, designCase },
                 { registry: services },
                 { designId: validDesignId }
             );
-            if (hash !== null) {
-                hashes[serviceId] = hash;
+            if (input !== null) {
+                hashes[serviceId] = input.hash;
+                if (input.evidenceInventory) {
+                    inventories[serviceId] = input.evidenceInventory;
+                }
             }
         }
         return {
             designFingerprint: row.design_fingerprint,
             caseId:            caseId === null ? null : Number(caseId),
             hashes,
+            inventories,
         };
     } catch (error) {
         console.warn("[activity-design-analyses] Could not prepare the copy of the design "
@@ -297,10 +345,50 @@ export async function copyDesignAnalysesAtLaunch(
         `, [validActivityId, designId, row.service_id, hash, ACTIVITY_ANALYSIS_SOURCES.LAUNCH]);
         if (inserted.length > 0) {
             copied.push(row.service_id);
+            await copyEvidenceInventory(sql => client.query(sql.text, sql.values), {
+                activityId: validActivityId,
+                inventory:  prepared.inventories?.[row.service_id] ?? null,
+                source:     ACTIVITY_ANALYSIS_SOURCES.LAUNCH,
+            });
         }
     }
 
     return { copied, deferred };
+}
+
+// $1 activity id, $2 service id, $3 schema, $4 document, $5 input hash,
+// $6 source. Each activity keeps the first inventory copied.
+const COPY_EVIDENCE_INVENTORY_SQL = `
+    INSERT INTO activity_design_analyses
+        (activity_id, service_id, document_schema, document, input_hash, source)
+    VALUES ($1, $2, $3, $4::jsonb, $5, $6)
+    ON CONFLICT (activity_id, service_id) DO NOTHING;
+`;
+
+/**
+ * Copies the evidence inventory an analysis' input carried (snapshotInput())
+ * to the activity that copied the analysis, with the same source. Nothing
+ * when the input carried none.
+ *
+ * @param {(sql: { text: string, values: Array }) => Promise<unknown>} run
+ *     Runs one statement: on the launch's client, or through the pool.
+ * @param {{ activityId: number, inventory: Object|null, source: string }} args
+ */
+export async function copyEvidenceInventory(run, { activityId, inventory, source }) {
+    if (!isEvidenceInventory(inventory)) {
+        return;
+    }
+    await run({
+        text:   COPY_EVIDENCE_INVENTORY_SQL,
+        values: [
+            activityId,
+            EVIDENCE_INVENTORY_SERVICE_ID,
+            EVIDENCE_INVENTORY_SCHEMA,
+            JSON.stringify(inventory),
+            hashAnalysisInput(inventory),
+            source,
+        ],
+    });
 }
 
 // The design's analyses rows as adoptDesignAnalysis() takes them; `serviceIds`
@@ -355,11 +443,14 @@ export async function offerDesignAnalysesAfterLaunch(
 }
 
 // One activity's adoption, conditional on the stored analysis still holding
-// `inputHash`. A failure (the activity was deleted meanwhile) is logged and
-// does not stop the other activities.
-async function adoptForActivity({ activityId, designId, serviceId, inputHash }, query) {
+// `inputHash`, with the evidence inventory its input carried. A failure (the
+// activity was deleted meanwhile) is logged and does not stop the other
+// activities.
+async function adoptForActivity({
+    activityId, designId, serviceId, inputHash, evidenceInventory = null,
+}, query) {
     try {
-        return await queryOne(`
+        const adopted = await queryOne(`
             INSERT INTO activity_design_analyses
                 (activity_id, service_id, document_schema, document, input_hash, source)
             SELECT $1, da.service_id, da.document_schema, da.document, da.input_hash, $5
@@ -372,6 +463,14 @@ async function adoptForActivity({ activityId, designId, serviceId, inputHash }, 
             RETURNING activity_id;
         `, [activityId, designId, serviceId, inputHash, ACTIVITY_ANALYSIS_SOURCES.ADOPTED], query)
             !== null;
+        if (adopted) {
+            await copyEvidenceInventory(sql => queryOne(sql.text, sql.values, query), {
+                activityId,
+                inventory: evidenceInventory,
+                source:    ACTIVITY_ANALYSIS_SOURCES.ADOPTED,
+            });
+        }
+        return adopted;
     } catch (error) {
         console.warn("[activity-design-analyses] An activity could not adopt a design analysis.", {
             activityId,
@@ -389,7 +488,10 @@ async function adoptForActivity({ activityId, designId, serviceId, inputHash }, 
  * ready at launch, roadmap #1294): each adopts it, with
  * `source = 'adopted'`, when its input hash equals the hash of the
  * activity's snapshot. Activities without a snapshot (launched before #1368)
- * read the live analysis and adopt nothing.
+ * read the live analysis and adopt nothing, and neither do finished ones
+ * (review of wave 2, #1376): nothing reads their analyses any more, and
+ * offering to them would recompute a hash for every old snapshot on every
+ * callback.
  *
  * The activity snapshots its design only: the case (language, PDF hash) and
  * the case's evidence inventory, which the hash also covers, are read as
@@ -434,8 +536,11 @@ export async function adoptDesignAnalysis(
             FROM activity AS a
             INNER JOIN designs AS d
                 ON d.id = a.design
+            INNER JOIN sessions AS s
+                ON s.id = a.session
             WHERE a.design = $1
               AND a.design_snapshot IS NOT NULL
+              AND s.status IS DISTINCT FROM $3
               AND NOT EXISTS (
                   SELECT 1
                   FROM activity_design_analyses AS ada
@@ -443,7 +548,7 @@ export async function adoptDesignAnalysis(
                     AND ada.service_id = $2
               )
             ORDER BY a.id;
-        `, [designId, serviceId], query);
+        `, [designId, serviceId, FINISHED], query);
         if (candidates.length === 0) {
             return [];
         }
@@ -457,7 +562,7 @@ export async function adoptDesignAnalysis(
         for (const candidate of candidates) {
             const activityId = positiveId(candidate.activity_id);
             if (!hashes.has(candidate.snapshot_fingerprint)) {
-                hashes.set(candidate.snapshot_fingerprint, await safeSnapshotInputHash(
+                hashes.set(candidate.snapshot_fingerprint, await safeSnapshotInput(
                     {
                         serviceId,
                         design: parseDesignDocument(candidate.design_snapshot),
@@ -467,11 +572,15 @@ export async function adoptDesignAnalysis(
                     { ...details, activityId }
                 ));
             }
-            if (hashes.get(candidate.snapshot_fingerprint) !== inputHash) {
+            const input = hashes.get(candidate.snapshot_fingerprint);
+            if (input?.hash !== inputHash) {
                 continue;
             }
 
-            if (await adoptForActivity({ activityId, designId, serviceId, inputHash }, query)) {
+            if (await adoptForActivity({
+                activityId, designId, serviceId, inputHash,
+                evidenceInventory: input.evidenceInventory,
+            }, query)) {
                 adopted.push(activityId);
             }
         }

@@ -48,7 +48,7 @@ const forbiddenJobsService = new Proxy({}, {
     get: (target, name) => async () => assert.fail(`the collecting dispatch must not call jobsService.${String(name)}`),
 });
 
-function resultRow(id, serviceId, { phaseId = 1, questionId = 7, userId = USER_ID, sessionId = SESSION_ID,
+function resultRow(id, serviceId, { phaseId = 1, itemInstanceId = 7, userId = USER_ID, sessionId = SESSION_ID,
     receivedAt = "2026-11-05T10:00:00.000Z" } = {}) {
     return {
         id,
@@ -57,7 +57,7 @@ function resultRow(id, serviceId, { phaseId = 1, questionId = 7, userId = USER_I
         session_id:     sessionId,
         status:         "completed",
         phase_id:       phaseId,
-        question_id:    questionId,
+        item_instance_id: itemInstanceId,
         group_id:       null,
         user_id:        userId,
         raw_payload:    { summary: PRIVATE_MARKER },
@@ -154,7 +154,7 @@ function echoHandler({ status = "completed" } = {}) {
     return async (context, { results }) => (await results.list()).map(result => ({
         resultId:    result.id,
         phaseId:     result.phaseId,
-        questionId:  result.questionId,
+        itemInstanceId:  result.itemInstanceId,
         component:   { componentId: "argument-tutor-chat-feedback", title: "Argument Tutor Feedback" },
         payload:     { feedback: { summary: "Rebuilt" } },
         message:     "Your argument tutor feedback is now available.",
@@ -344,7 +344,8 @@ test("the reader is bound to its service, the session and the student", async ()
         hookName:      "student-response-submitted",
         status:        "completed",
         phaseId:       1,
-        questionId:    7,
+        itemInstanceId: 7,
+        chatRoomId:     null,
         groupId:       null,
         userId:        USER_ID,
         source:        null,
@@ -363,7 +364,7 @@ test("the reader rejects filters that would change its scope, and malformed ones
     for (const key of ["userId", "groupId", "serviceId", "sessionId"]) {
         await assert.rejects(() => reader.list({ [key]: 1 }), new RegExp(`Unknown result filters: ${key}`, "u"));
     }
-    await assert.rejects(() => reader.list({ questionId: "7" }), /questionId must be a positive integer/u);
+    await assert.rejects(() => reader.list({ itemInstanceId: "7" }), /itemInstanceId must be a positive integer/u);
     await assert.rejects(() => reader.list([]), TypeError);
     assert.deepEqual(await reader.list(), []);
 });
@@ -403,7 +404,7 @@ test("entries of every asked service are merged by publishedAt, with their servi
         serviceId:   "tutor",
         resultId:    RESULT_IDS.tutorFirst,
         phaseId:     1,
-        questionId:  7,
+        itemInstanceId:  7,
         component:   { componentId: "argument-tutor-chat-feedback", title: "Argument Tutor Feedback" },
         payload:     { feedback: { summary: "Rebuilt" } },
         message:     "Your argument tutor feedback is now available.",
@@ -462,11 +463,11 @@ test("an entry that repeats a result id is dropped, and a Date publishedAt is no
     const { registry } = makeRegistry({ services: [serviceEntry("tutor")], resultsStore });
     registry.subscribe("tutor", STUDENT_RESULTS_READING_HOOK, async (context, { results }) => {
         await results.list({ phaseId: 1 });
-        const [result] = await results.list({ questionId: 7 });
+        const [result] = await results.list({ itemInstanceId: 7 });
         return [result.id, result.id].map(resultId => ({
             resultId,
             phaseId:     1,
-            questionId:  7,
+            itemInstanceId:  7,
             component:   { componentId: "c" },
             payload:     {},
             message:     null,
@@ -485,13 +486,13 @@ test("an entry that repeats a result id is dropped, and a Date publishedAt is no
 });
 
 test("malformed entries are dropped one by one, and their problems name paths only", () => {
-    const result = Object.freeze({ id: RESULT_IDS.tutorFirst, phaseId: 1, questionId: 7 });
-    const jobless = Object.freeze({ id: RESULT_IDS.tutorSecond, phaseId: null, questionId: null });
+    const result = Object.freeze({ id: RESULT_IDS.tutorFirst, phaseId: 1, itemInstanceId: 7 });
+    const jobless = Object.freeze({ id: RESULT_IDS.tutorSecond, phaseId: null, itemInstanceId: null });
     const readResults = new Map([[result.id, result], [jobless.id, jobless]]);
     const valid = {
         resultId:    result.id,
         phaseId:     1,
-        questionId:  7,
+        itemInstanceId:  7,
         component:   { componentId: "argument-tutor-chat-feedback" },
         payload:     { feedback: {} },
         message:     null,
@@ -504,8 +505,8 @@ test("malformed entries are dropped one by one, and their problems name paths on
         [{ ...valid, resultId: 5 }, "entries[0].resultId is not one of the results"],
         [{ ...valid, phaseId: "1" }, "entries[0].phaseId must be a positive integer"],
         [{ ...valid, phaseId: 2 }, "entries[0].phaseId is not the phase of its result"],
-        [{ ...valid, questionId: 0 }, "entries[0].questionId must be a positive integer or null"],
-        [{ ...valid, questionId: null }, "entries[0].questionId is not the question of its result"],
+        [{ ...valid, itemInstanceId: 0 }, "entries[0].itemInstanceId must be a positive integer or null"],
+        [{ ...valid, itemInstanceId: null }, "entries[0].itemInstanceId is not the item instance of its result"],
         [{ ...valid, component: { title: PRIVATE_MARKER } }, "entries[0].component must be plain data with a componentId"],
         [{ ...valid, component: { componentId: "c", render: () => null } }, "entries[0].component must be plain data"],
         [{ ...valid, payload: [PRIVATE_MARKER] }, "entries[0].payload must be a plain data object"],
@@ -527,10 +528,10 @@ test("malformed entries are dropped one by one, and their problems name paths on
 
     // A result without a phase or question (no job) takes the entry's.
     const kept = validateStudentResults([
-        { ...valid, resultId: jobless.id, phaseId: 3, questionId: undefined, message: "Done" },
+        { ...valid, resultId: jobless.id, phaseId: 3, itemInstanceId: undefined, message: "Done" },
     ], { readResults });
     assert.deepEqual(kept.problems, []);
-    assert.deepEqual(kept.entries.map(({ phaseId, questionId, message }) => [phaseId, questionId, message]), [
+    assert.deepEqual(kept.entries.map(({ phaseId, itemInstanceId, message }) => [phaseId, itemInstanceId, message]), [
         [3, null, "Done"],
     ]);
 
@@ -539,13 +540,13 @@ test("malformed entries are dropped one by one, and their problems name paths on
 });
 
 test("a document entry is kept only when checkDocument accepts it (#1131)", () => {
-    const result = Object.freeze({ id: RESULT_IDS.tutorFirst, phaseId: 1, questionId: 7 });
+    const result = Object.freeze({ id: RESULT_IDS.tutorFirst, phaseId: 1, itemInstanceId: 7 });
     const readResults = new Map([[result.id, result]]);
     const document = { schemaVersion: "student-result/v1", title: PRIVATE_MARKER };
     const entry = {
         resultId:    result.id,
         phaseId:     1,
-        questionId:  7,
+        itemInstanceId:  7,
         component:   { documentSchema: "student-result/v1" },
         payload:     document,
         message:     null,

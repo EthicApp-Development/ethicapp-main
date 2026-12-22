@@ -61,15 +61,16 @@ export function summarizeCallbackResult({ serviceId, hookName, result, context =
     return {
         serviceId,
         hookName,
-        jobId:       idOrNull(context.jobId),
-        resultId:    idOrNull(context.resultId),
-        sessionId:   idOrNull(context.sessionId),
-        phaseId:     idOrNull(context.phaseId),
-        questionId:  idOrNull(context.questionId),
-        groupId:     idOrNull(context.groupId),
-        userId:      idOrNull(context.userId),
-        status:      typeof result?.status === "string" ? result.status : null,
-        payloadKeys: payload && typeof payload === "object" && !Array.isArray(payload)
+        jobId:          idOrNull(context.jobId),
+        resultId:       idOrNull(context.resultId),
+        sessionId:      idOrNull(context.sessionId),
+        phaseId:        idOrNull(context.phaseId),
+        groupId:        idOrNull(context.groupId),
+        userId:         idOrNull(context.userId),
+        chatRoomId:     idOrNull(context.chatRoomId),
+        itemInstanceId: idOrNull(context.itemInstanceId),
+        status:         typeof result?.status === "string" ? result.status : null,
+        payloadKeys:    payload && typeof payload === "object" && !Array.isArray(payload)
             ? Object.keys(payload).slice(0, 20)
             : [],
         resultBytes: byteSize(result),

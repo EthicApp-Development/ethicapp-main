@@ -7,6 +7,7 @@ import test from "node:test";
 
 import {
     createMediationDecisionsAccess,
+    decisionMessageLinks,
     ExternalServiceMediationDecisionsService,
 } from "../external-service-mediation-decisions.service.js";
 import { createReportResultsReader } from "../external-service-report-results.service.js";
@@ -29,7 +30,8 @@ function fakeDb({ jobs = [], existing = new Set() } = {}) {
         if (text.startsWith("SELECT id::text AS correlation_id")) {
             return jobs;
         }
-        if (text.startsWith("INSERT INTO external_service_mediation_decisions")) {
+        // The decision and its message links, in one statement (#1376).
+        if (text.startsWith("WITH decision AS ( INSERT INTO external_service_mediation_decisions")) {
             const key = `${params[0]}|${params[1]}`;
             if (existing.has(key)) {
                 return [];
@@ -49,8 +51,8 @@ test("stores each record once with its room, job, result and resolved messages",
     record.window.messages[2].correlationId = "not-a-uuid";
     const { db, calls } = fakeDb({
         jobs: [
-            { correlation_id: "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0101", source_id: "5001" },
-            { correlation_id: "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0102", source_id: 5002 },
+            { correlation_id: "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0101", chat_message_id: "5001" },
+            { correlation_id: "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0102", chat_message_id: 5002 },
         ],
     });
     const store = new ExternalServiceMediationDecisionsService({ dbQuery: db });
@@ -59,8 +61,9 @@ test("stores each record once with its room, job, result and resolved messages",
     const outcome = await access.record({
         sessionId:  11,
         phaseId:    22,
-        questionId: 701,
         groupId:    301,
+        chatRoomId: 88,
+        questionId: 701,
         jobId:      "8a6e0804-2bd0-4672-b79d-d97027f9071a",
         resultId:   "0f8fad5b-d9cb-469f-a165-70867728950e",
         decisions:  [{ record, interventionChatMessageId: 6001 }],
@@ -69,8 +72,9 @@ test("stores each record once with its room, job, result and resolved messages",
     assert.deepEqual(outcome, { stored: [record.decisionId], duplicates: [] });
 
     const lookup = calls[0];
-    assert.match(lookup.sql, /FROM external_service_jobs WHERE service_id = \$1 AND session_id = \$2 AND source_kind = \$3 AND id = ANY\(\$4::uuid\[\]\)/);
-    assert.deepEqual(lookup.params, [SERVICE_ID, 11, "chat_message", [
+    // The forwarded message is the job's chat_message_id (V56, #1376).
+    assert.match(lookup.sql, /SELECT id::text AS correlation_id, chat_message_id FROM external_service_jobs WHERE service_id = \$1 AND session_id = \$2 AND chat_message_id IS NOT NULL AND id = ANY\(\$3::uuid\[\]\)/);
+    assert.deepEqual(lookup.params, [SERVICE_ID, 11, [
         "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0101",
         "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0102",
         "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0105",
@@ -78,16 +82,28 @@ test("stores each record once with its room, job, result and resolved messages",
 
     const insert = calls[1];
     assert.match(insert.sql, /ON CONFLICT \(service_id, decision_id\) DO NOTHING/);
+    // The room replaces the question (#1376): no question_id is written.
+    assert.doesNotMatch(insert.sql, /question_id/);
+    assert.match(insert.sql, /session_id, phase_id, group_id, chat_room_id,/);
     assert.deepEqual(insert.params, [
-        SERVICE_ID, record.decisionId, 11, 22, 701, 301,
+        SERVICE_ID, record.decisionId, 11, 22, 301, 88,
         "8a6e0804-2bd0-4672-b79d-d97027f9071a", "0f8fad5b-d9cb-469f-a165-70867728950e",
         record.decidedAt, JSON.stringify(record),
         [5001, 5002, null, null],
         6001,
         // A record without coverage stores no coverage evidence.
         null,
+        // The link table's rows (epic decision C): the resolved window
+        // messages and the intervention.
+        JSON.stringify([
+            { chat_message_id: 5001, role: "window", topic_id: null },
+            { chat_message_id: 5002, role: "window", topic_id: null },
+            { chat_message_id: 6001, role: "intervention", topic_id: null },
+        ]),
     ]);
     assert.match(insert.sql, /coverage_evidence_chat_message_ids\) VALUES/);
+    assert.match(insert.sql,
+        /INSERT INTO external_service_mediation_decision_messages \(decision_id, chat_message_id, role, topic_id\)/);
 });
 
 test("a coverage's evidence resolves with the window's, also from earlier windows", async () => {
@@ -97,10 +113,10 @@ test("a coverage's evidence resolves with the window's, also from earlier window
     record.topicCoverage.topics[1].evidence[1].correlationId = null;
     const { db, calls } = fakeDb({
         jobs: [
-            { correlation_id: "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0101", source_id: "5101" },
-            { correlation_id: "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0104", source_id: "5104" },
-            { correlation_id: "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0121", source_id: "5121" },
-            { correlation_id: "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0122", source_id: "5122" },
+            { correlation_id: "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0101", chat_message_id: "5101" },
+            { correlation_id: "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0104", chat_message_id: "5104" },
+            { correlation_id: "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0121", chat_message_id: "5121" },
+            { correlation_id: "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0122", chat_message_id: "5122" },
         ],
     });
     const store = new ExternalServiceMediationDecisionsService({ dbQuery: db });
@@ -112,7 +128,7 @@ test("a coverage's evidence resolves with the window's, also from earlier window
 
     // One lookup for the window and the evidence, each id once.
     assert.equal(calls.length, 2);
-    assert.deepEqual(calls[0].params[3], [
+    assert.deepEqual(calls[0].params[2], [
         "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0121",
         "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0122",
         "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0124",
@@ -126,6 +142,31 @@ test("a coverage's evidence resolves with the window's, also from earlier window
     assert.equal(params[9], JSON.stringify(record));
     assert.deepEqual(params[10], [5121, 5122, null, null]);
     assert.equal(params[12], JSON.stringify([[5101, 5104, null], [5122, null], [], []]));
+    // Evidence rows name their topic; a message that is both in the window
+    // and evidence has a row for each role.
+    const topicIds = record.topicCoverage.topics.map(topic => topic.id);
+    assert.deepEqual(JSON.parse(params[13]), [
+        { chat_message_id: 5121, role: "window", topic_id: null },
+        { chat_message_id: 5122, role: "window", topic_id: null },
+        { chat_message_id: 5101, role: "evidence", topic_id: topicIds[0] },
+        { chat_message_id: 5104, role: "evidence", topic_id: topicIds[0] },
+        { chat_message_id: 5122, role: "evidence", topic_id: topicIds[1] },
+    ]);
+});
+
+test("decisionMessageLinks: one row per resolved message and role, each once (#1376)", () => {
+    assert.deepEqual(decisionMessageLinks({
+        windowChatMessageIds:           [7, null, 7, 8],
+        interventionChatMessageId:      9,
+        topics:                         [{ id: "T1" }, { id: "T2" }, {}],
+        coverageEvidenceChatMessageIds: [[7, 7, null], [], [8]],
+    }), [
+        { chat_message_id: 7, role: "window", topic_id: null },
+        { chat_message_id: 8, role: "window", topic_id: null },
+        { chat_message_id: 9, role: "intervention", topic_id: null },
+        { chat_message_id: 7, role: "evidence", topic_id: "T1" },
+    ]);
+    assert.deepEqual(decisionMessageLinks({}), []);
 });
 
 test("a callback delivered twice stores its decisions once", async () => {

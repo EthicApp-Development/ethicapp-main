@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ExternalServicesRegistry } from "../external-services.service.js";
 
-// publishGroupChatMessage() stores an agent message in the room of its phase
-// and group (#1373), with the callback result it came from (#947), with fakes
-// for the room lookup, the chat store and the agent upsert.
+// publishGroupChatMessage() stores an agent message in the room it names
+// (#1376) or the room of its phase and group (#1373), with the callback
+// result it came from (#947), with fakes for the room lookups, the chat store
+// and the agent upsert.
 
 const SERVICE_ID = "svc-chat-agent";
 const RESULT_ID = "6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f";
@@ -20,6 +21,10 @@ function createRegistry({ room = OPEN_ROOM } = {}) {
         resolveChatRoom: async (phaseId, groupId) => {
             roomLookups.push([phaseId, groupId]);
             return room;
+        },
+        loadChatRoom: async chatRoomId => {
+            roomLookups.push([chatRoomId]);
+            return room && room.id === chatRoomId ? room : null;
         },
         saveChatMessage: async data => {
             savedMessages.push(data);
@@ -48,7 +53,6 @@ function createRegistry({ room = OPEN_ROOM } = {}) {
 const basePayload = {
     sessionId:        11,
     phaseId:          22,
-    questionId:       701,
     groupId:          301,
     agentDisplayName: "ConversationGuide",
     content:          "Which tradeoff matters most here?",
@@ -187,19 +191,52 @@ test("publishGroupChatMessage resolves the room of the payload's phase and group
     assert.equal(published.notificationPayload.chatRoomId, 88);
     assert.equal(published.notificationPayload.groupId, 301);
     assert.equal(published.notificationPayload.phaseId, 22);
-    assert.equal(published.notificationPayload.questionId, 701, "echoed for the dashboard");
+    assert.equal(published.notificationPayload.questionId, null, "null for the dashboard until #1378");
     assert.equal(published.notificationPayload.content_type, "text/plain");
 });
 
-test("publishGroupChatMessage publishes without a questionId", async () => {
-    const { registry, savedMessages } = createRegistry();
-    const { questionId, ...withoutQuestion } = basePayload;
-    assert.equal(questionId, 701);
+test("publishGroupChatMessage saves the message in the chat room it names (#1376)", async () => {
+    const { registry, savedMessages, roomLookups } = createRegistry();
 
-    const published = await registry.publishGroupChatMessage(SERVICE_ID, withoutQuestion);
+    const published = await registry.publishGroupChatMessage(SERVICE_ID, {
+        chatRoomId:       88,
+        agentDisplayName: "ConversationGuide",
+        content:          "Hello room.",
+        resultId:         RESULT_ID,
+        questionId:       701,
+    });
 
-    assert.equal(savedMessages.length, 1);
-    assert.equal(published.notificationPayload.questionId, null);
+    assert.deepEqual(roomLookups, [[88]], "read by id, not by phase and group");
+    assert.equal(savedMessages[0].chatRoomId, 88);
+    assert.equal(savedMessages[0].externalAgentId, 9);
+    assert.equal(savedMessages[0].userId, null);
+    assert.equal(savedMessages[0].externalServiceResultId, RESULT_ID);
+    assert.deepEqual(
+        [published.notificationPayload.phaseId, published.notificationPayload.groupId,
+            published.notificationPayload.questionId],
+        [22, 301, null]
+    );
+});
+
+test("publishGroupChatMessage refuses a room that is not the payload's phase, group or session", async () => {
+    const originalWarn = console.warn;
+    console.warn = () => {};
+    try {
+        for (const payload of [
+            { chatRoomId: 88, phaseId: 23 },
+            { chatRoomId: 88, groupId: 302 },
+            { chatRoomId: 88, sessionId: 12 },
+            { chatRoomId: 89 },
+        ]) {
+            const { registry, savedMessages } = createRegistry();
+            assert.equal(await registry.publishGroupChatMessage(SERVICE_ID, {
+                content: "Hello", ...payload,
+            }), null, JSON.stringify(payload));
+            assert.equal(savedMessages.length, 0);
+        }
+    } finally {
+        console.warn = originalWarn;
+    }
 });
 
 test("publishGroupChatMessage saves nothing without an open room or for another session", async () => {

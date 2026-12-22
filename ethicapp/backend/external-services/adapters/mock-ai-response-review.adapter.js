@@ -1,16 +1,8 @@
-function extractResponseText(responsePayload) {
-    const candidates = [
-        responsePayload?.payload?.justification,
-        responsePayload?.requestPayload?.justification,
-        responsePayload?.payload?.comment,
-        responsePayload?.requestPayload?.comment,
-        responsePayload?.payload?.description,
-        responsePayload?.requestPayload?.description,
-        responsePayload?.response?.comment,
-        responsePayload?.response?.description,
-    ];
-
-    return candidates.find(value => typeof value === "string" && value.trim().length > 0)?.trim() || "";
+// The free text of a v2 response (#1376): the justification of its body, as
+// a semantic differential response carries it.
+function extractResponseText(context) {
+    const text = context?.body?.justification;
+    return typeof text === "string" ? text.trim() : "";
 }
 
 async function postExternalMock(path, payload) {
@@ -121,11 +113,12 @@ async function callbackPhaseTransition({ service, context, callback, hook }) {
     });
 }
 
-// The destination a callback names: the student its result is published to.
-// The registry refuses the callback when it differs from its job (#815).
+// The destination a callback names: the student its result is published to,
+// and the item instance it is about. The registry refuses the callback when
+// it differs from its job (#815, #1376).
 export function getCallbackTarget(requestPayload) {
-    const { sessionId, phaseId, questionId, userId } = sanitizeExternalResultPayload(requestPayload);
-    return { sessionId, phaseId, questionId, userId };
+    const { sessionId, phaseId, itemInstanceId, userId } = sanitizeExternalResultPayload(requestPayload);
+    return { sessionId, phaseId, itemInstanceId, userId };
 }
 
 // A callback posted for this adapter, reduced to what it may publish: the
@@ -142,7 +135,7 @@ function sanitizeExternalResultPayload(payload) {
         serviceId:      input.serviceId,
         sessionId:      Number(input.sessionId) || null,
         phaseId:        Number(input.phaseId) || null,
-        questionId:     Number(input.questionId) || null,
+        itemInstanceId: Number(input.itemInstanceId) || null,
         userId:         Number(input.userId) || null,
         status:         status,
         documentSchema: typeof input.documentSchema === "string" ? input.documentSchema : null,
@@ -159,10 +152,10 @@ function summarizeChatMessage(context) {
     return {
         sessionId:  context.sessionId,
         phaseId:    context.phaseId,
-        questionId: context.questionId,
+        chatRoomId: context.chatRoomId,
         groupId:    context.groupId,
         userId:     context.userId,
-        messageId:  context.savedMessage?.id,
+        messageId:  context.chatMessageId,
         parentId:   context.parentId,
         summary:    content
             ? `Mock chat observer received ${wordCount} word(s).`
@@ -221,7 +214,7 @@ export async function register({ service, subscribe, publishStudentResult }) {
                 userId:         context.userId,
                 sessionId:      context.sessionId,
                 phaseId:        context.phaseId,
-                questionId:     context.questionId,
+                itemInstanceId: context.itemInstanceId,
                 message:        "A mock review is available for your response.",
                 status:         review.status,
                 documentSchema: review.documentSchema,
@@ -235,12 +228,13 @@ export async function register({ service, subscribe, publishStudentResult }) {
             hook:      "student-response-submitted",
             status:    "completed",
             payload:   {
-                sessionId:  context.sessionId,
-                phaseId:    context.phaseId,
-                userId:     context.userId,
-                questionId: context.questionId,
-                summary:    `Mock review of ${wordCount} word(s).`,
-                analysis:   {
+                sessionId:      context.sessionId,
+                phaseId:        context.phaseId,
+                userId:         context.userId,
+                itemInstanceId: context.itemInstanceId,
+                responseId:     context.responseId,
+                summary:        `Mock review of ${wordCount} word(s).`,
+                analysis:       {
                     wordCount,
                     hasFreeText:     responseText.length > 0,
                     reviewAvailable: review.available,
@@ -267,7 +261,7 @@ export async function register({ service, subscribe, publishStudentResult }) {
                 userId:         payload.userId,
                 sessionId:      payload.sessionId,
                 phaseId:        payload.phaseId,
-                questionId:     payload.questionId,
+                itemInstanceId: payload.itemInstanceId,
                 resultId:       context.resultId,
                 message:        payload.message,
                 status:         payload.status,

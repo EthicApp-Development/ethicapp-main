@@ -19,6 +19,8 @@ import {
 import { ExternalServiceRoomJobsService } from "../external-service-room-jobs.service.js";
 import { ExternalServicesRegistry } from "../external-services.service.js";
 import { getCallbackTarget } from "../../external-services/adapters/polyadic-bridge.adapter.js";
+import { createCallbackReferenceLoader } from "../../helpers/callback-destination.js";
+import { createFixtures } from "../../controllers/activities/__tests__/item-response-fixtures.mjs";
 
 const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
 const SKIP_REASON = DATABASE_URL
@@ -37,6 +39,23 @@ const dbQuery = async (sql, params = []) => (await getPool().query(sql, params))
 test.after(async () => {
     await pool?.end();
 });
+
+const fixtures = createFixtures(dbQuery);
+
+// A team phase of a new activity with one group and its open chat room (V56).
+async function createChatRoom() {
+    const teacher = await fixtures.createUser("P");
+    const students = [await fixtures.createUser("A"), await fixtures.createUser("A")];
+    const activity = await fixtures.createActivity(teacher, students, [{ mode: "team" }]);
+    const phase = await fixtures.startPhase(activity, "teacher", { groupMembers: students });
+    const [room] = await dbQuery(`
+        INSERT INTO chat_rooms (session_id, phase_id, group_id)
+        VALUES ($1, $2, $3) RETURNING id;
+    `, [activity.sessionId, phase.id, phase.groupId]);
+    return {
+        sessionId: activity.sessionId, phaseId: phase.id, groupId: phase.groupId, chatRoomId: Number(room.id),
+    };
+}
 
 // A service id per test, so rows of earlier runs never match.
 function makeServices() {
@@ -61,7 +80,7 @@ function createRoomJob({ roomJobs, serviceId }, groupId = 301) {
         sessionId: 10,
         phaseId:   2,
         groupId,
-        room:      `ethicapp-s10-p2-g${groupId}`,
+        room:      `ethicapp-r102${groupId}`,
     });
 }
 
@@ -69,7 +88,7 @@ test("room jobs: pending, open and bound, then closed with the phase", { skip: S
     const services = makeServices();
     const job = await createRoomJob(services);
     assert.deepEqual(await jobRow(job.id), {
-        kind: "room", status: "pending", room_bound: false, provider_reference: "ethicapp-s10-p2-g301",
+        kind: "room", status: "pending", room_bound: false, provider_reference: "ethicapp-r102301",
     });
 
     assert.equal(await services.roomJobs.openRoomJob(job.id, { bound: true }), true);
@@ -201,13 +220,17 @@ test("room jobs: a claim after the room job closed is refused and stays pending"
 
 test("room jobs: the registry refuses a callback to a closed room job (409)", { skip: SKIP_REASON }, async () => {
     const services = makeServices();
+    const room = await createChatRoom();
+    const otherRoom = await createChatRoom();
     const registry = new ExternalServicesRegistry({
         jobsService:                services.jobs,
         roomJobsService:            services.roomJobs,
         developmentAdapters:        false,
-        // Session 10 is not a real session: its phase 2 is reported active.
         callbackDestinationLookups: {
-            loadPhaseState: async () => ({ launched: true, status: 2, current_stage: 2 }),
+            // The room's phase is reported active.
+            loadPhaseState: async () => ({ launched: true, status: 2, current_stage: room.phaseId }),
+            // The rooms a payload names are read from chat_rooms (#1376).
+            loadReferences: createCallbackReferenceLoader({ getDb: async () => getPool() }),
         },
     });
     registry.initialized = true;
@@ -223,33 +246,45 @@ test("room jobs: the registry refuses a callback to a closed room job (409)", { 
     registry.callbackTargetResolvers.set(services.serviceId, getCallbackTarget);
     const delivered = [];
     registry.subscribe(services.serviceId, "callback-received", async (context, { callback }) => {
-        delivered.push(context.groupId);
+        delivered.push([context.groupId, context.chatRoomId]);
         return callback({ status: "completed" });
     });
 
-    const job = await createRoomJob(services);
-    await services.roomJobs.openRoomJob(job.id, { bound: true });
-    const send = () => registry.dispatchServiceHook("callback-received", services.serviceId, {
-        correlationId:  job.id,
-        eventId:        randomUUID(),
-        requestPayload: { room: "ethicapp-s10-p2-g301", evaluations: [] },
+    const job = await services.roomJobs.createRoomJob({
+        serviceId: services.serviceId, hookName: "phase-started", ...room,
+        room:      `ethicapp-r${room.chatRoomId}`,
     });
+    await services.roomJobs.openRoomJob(job.id, { bound: true });
+    const send = (chatRoomId = room.chatRoomId) => registry.dispatchServiceHook(
+        "callback-received", services.serviceId, {
+            correlationId:  job.id,
+            eventId:        randomUUID(),
+            requestPayload: { room: `ethicapp-r${chatRoomId}`, evaluations: [] },
+        }
+    );
 
     await send();
     await send();
-    assert.deepEqual(delivered, [301, 301]);
+    assert.deepEqual(delivered, [[room.groupId, room.chatRoomId], [room.groupId, room.chatRoomId]]);
     assert.equal((await jobRow(job.id)).status, JOB_STATUS.OPEN);
 
-    await services.roomJobs.closeRoomJobs({ serviceId: services.serviceId, sessionId: 10 });
+    // A room of another session, read from chat_rooms, is refused (#1376).
+    await assert.rejects(send(otherRoom.chatRoomId), { statusCode: 409 });
+    assert.equal(delivered.length, 2);
+
+    await services.roomJobs.closeRoomJobs({ serviceId: services.serviceId, sessionId: room.sessionId });
     await assert.rejects(send(), { statusCode: 409, code: "callback_room_job_closed" });
-    assert.deepEqual(delivered, [301, 301], "no handler ran");
+    assert.equal(delivered.length, 2, "no handler ran");
 
     const rows = await dbQuery(
-        "SELECT status FROM external_service_results WHERE job_id = $1 ORDER BY received_at",
+        `SELECT status, chat_room_id, question_id FROM external_service_results
+         WHERE job_id = $1 ORDER BY received_at`,
         [job.id]
     );
     assert.deepEqual(rows.map(row => row.status),
-        [RESULT_STATUS.COMPLETED, RESULT_STATUS.COMPLETED, RESULT_STATUS.FAILED]);
+        [RESULT_STATUS.COMPLETED, RESULT_STATUS.COMPLETED, RESULT_STATUS.FAILED, RESULT_STATUS.FAILED]);
+    // Each result reads its chat room from its job, and no question.
+    assert.ok(rows.every(row => row.chat_room_id === room.chatRoomId && row.question_id === null));
 });
 
 const randomSessionId = () => 100000 + Math.floor(Math.random() * 1000000);

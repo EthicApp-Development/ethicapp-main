@@ -327,18 +327,20 @@ test("loadTutorModeInputs: no case or no design reads nothing", async () => {
 // ─── the activity's copy (#1369) ─────────────────────────────────────────────
 
 // Reads of a session whose activity has a design snapshot: `copy` is the
-// activity's activity_design_analyses row, `liveRow` the design's own row.
-function activityReads({ copy = null, liveRow = null } = {}) {
+// activity's activity_design_analyses row of the typology, `inventoryCopy`
+// its row of the evidence inventory (#1376), `liveRow` the design's own row.
+function activityReads({ copy = null, inventoryCopy = null, liveRow = null,
+    caseInventory = row("ready", INVENTORY_DOCUMENT) } = {}) {
     const reads = [];
     return {
         reads,
         getCaseAnalysisRow: async (args) => {
             reads.push(args);
-            return row("ready", INVENTORY_DOCUMENT);
+            return caseInventory;
         },
         getActivityAnalysisRow: async (args) => {
             reads.push(args);
-            return copy;
+            return args.serviceId === INVENTORY_ID ? inventoryCopy : copy;
         },
         getDesignAnalysisRow: async (args) => {
             reads.push(args);
@@ -364,37 +366,70 @@ test("loadTutorModeInputs: a session of an activity with a snapshot reads the ac
         { registry: fakeRegistry(), ...reads }
     );
 
+    // Without a copy of the inventory (a typology copied before #1376), the
+    // case's live inventory.
     assert.deepEqual(reads.reads, [
-        { caseId: 34, serviceId: INVENTORY_ID },
+        { activityId: 7, serviceId: INVENTORY_ID },
         { activityId: 7, serviceId: TYPOLOGY_ID },
+        { caseId: 34, serviceId: INVENTORY_ID },
     ], "the design's analysis is not read");
     assert.equal(loaded.typology.analysis.document, COPY.document);
     assert.equal(loaded.typology.analysis.source, "launch");
     assert.equal(decideTutorMode(loaded, QUESTION).mode, "enhanced");
 });
 
-test("loadTutorModeInputs: without a copy, the design's analysis gives its status and never its document", async () => {
+test("loadTutorModeInputs: the activity's typology goes with the inventory copied with it (#1376)", async () => {
+    // The case's inventory was regenerated after launch and numbers its facts
+    // again: EV1 is now another fact.
+    const regenerated = {
+        ...INVENTORY_DOCUMENT,
+        facts: [{ id: "EV1", statement: "The school was told." }],
+    };
+    const reads = activityReads({
+        copy:          COPY,
+        inventoryCopy: { ...COPY, service_id: INVENTORY_ID, document: INVENTORY_DOCUMENT },
+        caseInventory: row("ready", regenerated),
+    });
+
+    const loaded = await loadTutorModeInputs(
+        { caseId: 34, designId: 12, sessionId: 5, activityId: 7 },
+        { registry: fakeRegistry(), ...reads }
+    );
+
+    assert.deepEqual(reads.reads, [
+        { activityId: 7, serviceId: INVENTORY_ID },
+        { activityId: 7, serviceId: TYPOLOGY_ID },
+    ], "the case's live inventory is not read");
+    const decision = decideTutorMode(loaded, QUESTION);
+    assert.equal(decision.mode, "enhanced");
+    assert.equal(decision.caseContext.evidenceInventory, INVENTORY_DOCUMENT);
+    assert.deepEqual(decision.caseContext.claimTypology.types[0].relatedEvidenceIds, ["EV1"]);
+});
+
+test("loadTutorModeInputs: without a copy, the activity has no typology, whatever the design's status", async () => {
     const reasonWith = async (liveRow) => {
         const reads = activityReads({ liveRow });
         const loaded = await loadTutorModeInputs(
             { caseId: 34, designId: 12, sessionId: 5, activityId: 7 },
             { registry: fakeRegistry(), ...reads }
         );
-        assert.deepEqual(reads.reads.slice(1), [
-            { activityId: 7, serviceId: TYPOLOGY_ID },
-            { designId: 12, serviceId: TYPOLOGY_ID },
-        ]);
-        assert.equal(loaded.typology.analysis?.document ?? null, null);
+        assert.equal(reads.reads.some(read => Object.hasOwn(read, "designId")), false,
+            "the design's analysis is not read");
+        assert.equal(loaded.typology.analysis, null);
         return decideTutorMode(loaded, QUESTION).reason;
     };
 
-    // The live document answers the question, but the activity has not
-    // adopted it: its input hash differs from the snapshot's.
-    assert.equal(await reasonWith(row("ready", typologyDocument())), TUTOR_MODE_REASONS.NO_TYPOLOGY);
-    assert.equal(await reasonWith(row("processing", typologyDocument())), TUTOR_MODE_REASONS.TYPOLOGY_PENDING);
-    assert.equal(await reasonWith(row("requested", null, { is_stale: true })), TUTOR_MODE_REASONS.TYPOLOGY_FAILED);
-    assert.equal(await reasonWith(row("failed", null)), TUTOR_MODE_REASONS.TYPOLOGY_FAILED);
-    assert.equal(await reasonWith(null), TUTOR_MODE_REASONS.NO_TYPOLOGY);
+    // After the launched design is edited, its generation answers another
+    // document: the activity never adopts it (review of wave 2, #1376).
+    for (const liveRow of [
+        row("ready", typologyDocument()),
+        row("processing", typologyDocument()),
+        row("requested", null, { is_stale: true }),
+        row("failed", null),
+        null,
+    ]) {
+        assert.equal(await reasonWith(liveRow), TUTOR_MODE_REASONS.NO_TYPOLOGY);
+    }
 });
 
 test("loadTutorModeInputs: an activity without a snapshot reads the design's live analysis (until #1380)", async () => {

@@ -18,11 +18,12 @@ import {
     buildArgumentClientContext,
     buildFeedbackPayloadFromExternalResult,
     buildStudentFeedback,
+    callbackIdsOf,
     CASE_CONTEXT_OUTCOMES,
     claimTypeFromExternalResult,
     createAtsSession,
-    differentialQuestionText,
     getUiTranslations,
+    itemQuestionText,
     phaseInstructionsText,
     questionTextFromPhaseDesign,
     tutorEvaluationFromExternalResult,
@@ -105,17 +106,16 @@ function positiveIdOrNull(value) {
     return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-// The destination an ATS callback names: the student (and the session, phase
-// and question) its feedback is published to. The registry refuses the
-// callback when they differ from the student-response job it correlates with
-// (#815). `groupId` is not a destination here: it is only reported back.
+// The destination an ATS callback names: the student, and the session,
+// phase, response and item instance its feedback is about, read from the
+// `client_context` the tutor echoes (callbackIdsOf(), epic decision E,
+// #1376). The registry reads the session and phase of the response and item
+// from the database and refuses the callback when any of them differs from
+// the student-response job it correlates with (#815). `groupId` is not a
+// destination here: it is only reported back.
 export function getCallbackTarget(requestPayload) {
-    return {
-        sessionId:  positiveIdOrNull(requestPayload?.sessionId),
-        phaseId:    positiveIdOrNull(requestPayload?.phaseId),
-        questionId: positiveIdOrNull(requestPayload?.questionId),
-        userId:     positiveIdOrNull(requestPayload?.userId),
-    };
+    const { sessionId, phaseId, userId, itemInstanceId, responseId } = callbackIdsOf(requestPayload);
+    return { sessionId, phaseId, userId, itemInstanceId, responseId };
 }
 
 let aiAdditionsClient = defaultAiAdditionsClient;
@@ -129,16 +129,11 @@ function normalizeText(value) {
     return text.length > 0 ? text : "";
 }
 
+// The argument the tutor reviews: the justification of the response's body
+// (semantic-differential-response/v1, the one type the tutor declares in
+// `supportedItemTypes`).
 function extractResponseText(context) {
-    const candidates = [
-        context?.responsePayload?.comment,
-        context?.responsePayload?.description,
-        context?.requestPayload?.justification,
-        context?.requestPayload?.description,
-        context?.requestPayload?.comment,
-    ];
-
-    return candidates.find(candidate => normalizeText(candidate).length > 0)?.trim() || "";
+    return normalizeText(context?.body?.justification);
 }
 
 /**
@@ -155,76 +150,52 @@ export async function requestAtsJson(pathname, { method = "GET", body = null } =
 
 /**
  * The key of the question a response answers, within its phase (#850): the
- * runtime position `p<stages.number>-q<differential.orden>` when the runtime
- * question has one, otherwise its runtime id (`question-<id>`, for example a
- * ranking item), or `phase` for a response without a question. It names the
- * tutor session of a started phase's question, where the position is fixed
- * when the phase starts, and the activity view reads the question number back
- * from it (helpers/tutor-mode-records.js). Design analyses identify the
- * question by its item key instead (helpers/design-analysis-units.js, #1330).
+ * item key of its item (#1376), which names the tutor session of a started
+ * phase's item and stays when the item moves; `phase` for a context without
+ * one. The activity view reads the question's position from the job's item
+ * instance (helpers/tutor-mode-records.js).
  */
-export function tutorQuestionKey(context, position = {}) {
-    const phaseNumber = positiveIdOrNull(position?.phaseNumber);
-    const questionNumber = positiveIdOrNull(position?.questionNumber);
-    if (phaseNumber && questionNumber) {
-        return `p${phaseNumber}-q${questionNumber}`;
-    }
-
-    const questionId = positiveIdOrNull(context?.questionId);
-    return questionId ? `question-${questionId}` : "phase";
-}
-
-// The key of the item at a runtime position: the phase's `stages.number` and
-// the question's `differential.orden`, which count every item of the phase.
-// TODO(#1376): the hook context v2 carries the item key (`itemKey`); pass it
-// to findTutorQuestionUnit() and drop this position lookup.
-function itemKeyAtPosition(design, { phaseNumber, questionNumber } = {}) {
-    if (!Number.isInteger(phaseNumber) || !Number.isInteger(questionNumber)) {
-        return null;
-    }
-    const phases = Array.isArray(design?.phases) ? design.phases : [];
-    const items = phases[phaseNumber - 1]?.items;
-    return Array.isArray(items) ? items[questionNumber - 1]?.key ?? null : null;
+export function tutorQuestionKey(context) {
+    return typeof context?.itemKey === "string" && context.itemKey ? context.itemKey : "phase";
 }
 
 /**
- * The design's question at a runtime position (#850), when its phase enables
- * the tutor: a question unit (helpers/design-analysis-units.js), identified by
- * its item key, whose text is the one the question's claim typology answers.
- * The unit is found by item key (findTutorQuestionUnit(), #1369); the runtime
- * still names questions by position until #1376.
+ * The design's question of an item (#850), when its phase enables the tutor:
+ * a question unit (helpers/design-analysis-units.js), identified by its item
+ * key, whose text is the one the question's claim typology answers
+ * (findTutorQuestionUnit(), #1369). The v2 hook context names the item by
+ * its key (#1376).
  *
  * @param {Object|null} design - The activity's design snapshot, or the live
  *     design of an activity launched before snapshots (#1380 removes it).
- * @param {{phaseNumber: number, questionNumber: number}} position
+ * @param {string} itemKey
  * @returns {Object|null} As findTutorQuestionUnit() returns it.
  */
-export function findTutorQuestion(design, position) {
-    return findTutorQuestionUnit(design, itemKeyAtPosition(design, position));
+export function findTutorQuestion(design, itemKey) {
+    return findTutorQuestionUnit(design, itemKey);
 }
 
 /**
  * The texts of the tutor session of one question (#850): the case, and that
- * question's own text. The question is the design's question at the response's
- * position (the text its claim typology answers), else the runtime question's
- * text, else the phase's first question, as before #850.
+ * question's own text. The question is the design's question of the
+ * response's item (the text its claim typology answers), else the item
+ * instance's text, else the phase's first question, as before #850. The
+ * phase is the context's `phaseNumber` in the activity's design (#1376).
  *
  * @param {Object} args
  * @param {Object} args.context - The hook context.
- * @param {Object} args.position - `{ phaseNumber, questionNumber }`.
  * @param {Object} args.sessionContext - From loadSessionContext().
  * @param {Object|null} args.tutorQuestion - From findTutorQuestion().
- * @param {string} [args.runtimeQuestionText] - The runtime question's text.
+ * @param {string} [args.runtimeQuestionText] - The item instance's text.
  */
 export function composeSessionMetadata({
     context,
-    position,
     sessionContext,
     tutorQuestion,
     runtimeQuestionText = "",
 }) {
     const phases = sessionContext?.design?.phases;
-    const phaseNumber = positiveIdOrNull(position?.phaseNumber);
+    const phaseNumber = positiveIdOrNull(context?.phaseNumber);
     const phaseDesign = phaseNumber && Array.isArray(phases)
         ? phases[phaseNumber - 1] ?? null
         : null;
@@ -249,70 +220,6 @@ export function composeSessionMetadata({
         question: questionText
             || phaseInstructions
             || "Provide your ethical justification for the submitted response.",
-    };
-}
-
-async function resolveGroupId(context) {
-    if (!context?.phaseId || !context?.userId) {
-        return null;
-    }
-
-    const row = await rpg2.singleSQL({
-        dbcon: config.dbconnString,
-        sql:   `
-            SELECT t.id AS group_id
-            FROM teams AS t
-            INNER JOIN teamusers AS tu
-                ON tu.tmid = t.id
-            WHERE t.stageid = $1
-              AND tu.uid = $2
-            LIMIT 1
-        `,
-        sqlParams: [
-            rpg2.param("plain", Number(context.phaseId)),
-            rpg2.param("plain", Number(context.userId)),
-        ],
-    });
-
-    const groupId = Number(row?.group_id);
-    return Number.isInteger(groupId) && groupId > 0 ? groupId : null;
-}
-
-/**
- * Where the runtime question sits in the design (#850): its phase's
- * `stages.number` and, for semantic differential questions, its
- * `differential.orden`. Either is null when it cannot be read.
- */
-async function resolveQuestionPosition(context) {
-    const phaseId = positiveIdOrNull(context?.phaseId);
-    if (!phaseId) {
-        return { phaseNumber: null, questionNumber: null };
-    }
-
-    const questionId = context?.designType === "ranking"
-        ? null
-        : positiveIdOrNull(context?.questionId);
-    const row = await rpg2.singleSQL({
-        dbcon: config.dbconnString,
-        sql:   `
-            SELECT st.number AS phase_number,
-                   d.orden AS question_number
-            FROM stages AS st
-            LEFT JOIN differential AS d
-                ON d.id = $2::integer
-               AND d.stageid = st.id
-            WHERE st.id = $1
-            LIMIT 1
-        `,
-        sqlParams: [
-            rpg2.param("plain", phaseId),
-            rpg2.param("plain", questionId),
-        ],
-    });
-
-    return {
-        phaseNumber:    positiveIdOrNull(row?.phase_number),
-        questionNumber: positiveIdOrNull(row?.question_number),
     };
 }
 
@@ -346,7 +253,8 @@ async function loadCaseText(caseId) {
  * activity and its design snapshot (#1369), and the case text. The document
  * is the one the activity runs (its snapshot, #1368, or the live design for an
  * activity without one); the id, case and language are columns of the design's
- * row.
+ * row. The activity is the session's latest, as every activity reader takes it
+ * (helpers/activity-design.js).
  */
 async function loadSessionContext(context) {
     const row = await rpg2.singleSQL({
@@ -361,6 +269,7 @@ async function loadSessionContext(context) {
             LEFT JOIN designs AS ds
                 ON ds.id = a.design
             WHERE s.id = $1
+            ORDER BY a.id DESC NULLS LAST
             LIMIT 1
         `,
         sqlParams: [rpg2.param("plain", Number(context.sessionId))],
@@ -380,58 +289,36 @@ async function loadSessionContext(context) {
     };
 }
 
-async function resolveQuestionText(context) {
-    const questionId = Number(context?.questionId);
-    const phaseId = Number(context?.phaseId);
-
-    if (!Number.isInteger(questionId) || !Number.isInteger(phaseId)) {
+// The question of the item instance the response answers (`q_text` of its
+// definition, as plain text), or "".
+async function resolveItemText(context) {
+    const itemInstanceId = positiveIdOrNull(context?.itemInstanceId);
+    if (!itemInstanceId) {
         return "";
-    }
-
-    if (context.designType === "ranking") {
-        const row = await rpg2.singleSQL({
-            dbcon: config.dbconnString,
-            sql:   `
-                SELECT name
-                FROM actors
-                WHERE id = $1
-                  AND stageid = $2
-                LIMIT 1
-            `,
-            sqlParams: [
-                rpg2.param("plain", questionId),
-                rpg2.param("plain", phaseId),
-            ],
-        });
-
-        return normalizeText(row?.name);
     }
 
     const row = await rpg2.singleSQL({
         dbcon: config.dbconnString,
         sql:   `
-            SELECT title, title_content_type
-            FROM differential
+            SELECT definition
+            FROM item_instances
             WHERE id = $1
-              AND stageid = $2
             LIMIT 1
         `,
-        sqlParams: [
-            rpg2.param("plain", questionId),
-            rpg2.param("plain", phaseId),
-        ],
+        sqlParams: [rpg2.param("plain", itemInstanceId)],
     });
 
-    return differentialQuestionText(row);
+    const definition = typeof row?.definition === "string"
+        ? JSON.parse(row.definition)
+        : row?.definition;
+    return itemQuestionText(definition);
 }
 
 function createDependencies(overrides = {}) {
     return {
-        resolveGroupId,
-        resolveQuestionPosition,
         loadSessionContext,
         loadActivityLocale: loadSessionActivityLocale,
-        resolveQuestionText,
+        resolveItemText,
         loadTutorModeInputs,
         now:                () => Date.now(),
         ...overrides,
@@ -460,6 +347,7 @@ async function publishFeedbackToStudent({
         throw new Error("Cannot publish ATS feedback without a valid userId.");
     }
 
+    // `studentResult` names the item instance the feedback is about (#1376).
     await publishStudentResult({
         userId,
         sessionId: Number(fallbackContext.sessionId) || null,
@@ -471,10 +359,10 @@ async function publishFeedbackToStudent({
 /**
  * The adapter's handlers and the tutor sessions they keep in memory.
  *
- * Each EthicApp session, phase and question has its own tutor session (#850),
- * created lazily by the first response to the question, with that question's
+ * Each EthicApp session, phase and item has its own tutor session (#850),
+ * created lazily by the first response to the item, with that item's
  * text and, in the enhanced mode (#865), the case context. Keys are
- * `<sessionId>:<phaseId>:<question key>` (tutorQuestionKey()), and the
+ * `<sessionId>:<phaseId>:<item key>` (tutorQuestionKey()), and the
  * submission counters that choose between a first analysis and a comparison
  * add `:<userId>`. `phase-ended` deletes the phase's tutor sessions.
  */
@@ -514,9 +402,9 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
         } catch (error) {
             console.warn("[external-services][ats] Unable to read the inputs of the enhanced mode; "
                 + "the tutor session runs in the basic mode.", {
-                designId:   sessionContext?.designId ?? null,
-                questionId: tutorQuestion?.id ?? null,
-                error:      normalizeText(error?.message) || "Unknown error",
+                designId: sessionContext?.designId ?? null,
+                itemKey:  tutorQuestion?.id ?? null,
+                error:    normalizeText(error?.message) || "Unknown error",
             });
             const unreadable = { inventory: { enabled: true, loadFailed: true } };
             return decideTutorMode(unreadable, tutorQuestion, options);
@@ -543,21 +431,20 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
         }
     }
 
-    async function createQuestionSession(context, position, questionKey) {
+    async function createQuestionSession(context, questionKey) {
         const sessionContext = await dependencies.loadSessionContext(context);
-        // Units come from the activity's design snapshot (#1369); an activity
-        // launched before snapshots falls back to the live design, until
-        // #1380 removes such activities.
+        // Units come from the activity's design snapshot (#1369), found by the
+        // context's item key (#1376); an activity launched before snapshots
+        // falls back to the live design, until #1380 removes such activities.
         const tutorQuestion = findTutorQuestion(
             sessionContext?.designSnapshot ?? sessionContext?.design,
-            position
+            context.itemKey
         );
         const runtimeQuestionText = tutorQuestion
             ? ""
-            : await dependencies.resolveQuestionText(context);
+            : await dependencies.resolveItemText(context);
         const metadata = composeSessionMetadata({
             context,
-            position,
             sessionContext,
             tutorQuestion,
             runtimeQuestionText,
@@ -592,7 +479,7 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
 
     // Returns `{ sessionId, creation }`; `creation` is set only for the call
     // that created the question's session, and null when it already existed.
-    async function getOrCreateAtsSession(context, { position, questionKey }) {
+    async function getOrCreateAtsSession(context, { questionKey }) {
         const cacheKey = `${context.sessionId}:${context.phaseId}:${questionKey}`;
 
         const cachedSessionId = atsSessionByQuestion.get(cacheKey);
@@ -606,7 +493,7 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
         }
 
         const creationPromise = (async () => {
-            const created = await createQuestionSession(context, position, questionKey);
+            const created = await createQuestionSession(context, questionKey);
             atsSessionByQuestion.set(cacheKey, created.sessionId);
             return created;
         })();
@@ -700,8 +587,7 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
     // The first response of a student to a question is analysed; later ones
     // are compared with the previous one, in the same question's session.
     async function submitArgumentWithFlow(context, responseText, groupId) {
-        const position = await dependencies.resolveQuestionPosition(context);
-        const question = { position, questionKey: tutorQuestionKey(context, position) };
+        const question = { questionKey: tutorQuestionKey(context) };
         const countKey = submissionCountKey(context, question.questionKey);
         const submissionCount = atsSubmissionCountByQuestionUser.get(countKey) || 0;
 
@@ -726,7 +612,9 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
 
         // Fails fast with `not_configured` when no AI Additions connection is stored.
         await aiAdditionsClient.getEndpoints();
-        const groupId = await dependencies.resolveGroupId(context);
+        // The response's group (V56 `responses.group_id`), null in an
+        // individual phase.
+        const groupId = positiveIdOrNull(context.groupId);
         const submission = await submitArgumentWithFlow(context, responseText, groupId);
         // The response that created the question's tutor session records the
         // tutor's report on its job (#737); the job completes later, with the
@@ -828,13 +716,8 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
         const requestPayload = context?.requestPayload && typeof context.requestPayload === "object"
             ? context.requestPayload
             : {};
-        const payloadGroupId = Number(requestPayload?.groupId);
-        const groupId = Number.isInteger(payloadGroupId) && payloadGroupId > 0
-            ? payloadGroupId
-            : await dependencies.resolveGroupId({
-                phaseId: Number(requestPayload?.phaseId) || context.phaseId,
-                userId:  Number(requestPayload?.userId) || context.userId,
-            });
+        // Reported back only: the group the tutor echoed, else the job's.
+        const groupId = callbackIdsOf(requestPayload).groupId ?? positiveIdOrNull(context.groupId);
 
         // `context` holds the callback's trusted destination, the job's. A
         // callback without the tutor's document is mapped in the activity's

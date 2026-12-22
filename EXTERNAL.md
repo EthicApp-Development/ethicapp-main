@@ -335,10 +335,14 @@ secrets or response bodies: a failure is logged as its code, plus the HTTP
 status or the error class.
 
 The Polyadic Agents bridge calls `base_url/polyadic-agent/api` and creates one
-Polyadic REST room per EthicApp session/phase/group. From the cutover a room
-is named by its chat room, `ethicapp-r<chatRoomId>`, and its context items
-come from the phase's `contextItemKeys` (see "Hook contexts v2"). When it creates a room's
-session (#735) it sends:
+Polyadic REST room per EthicApp chat room (`chat_rooms`, one per phase and
+group), named `ethicapp-r<chatRoomId>` (#1376). On `phase-started` it opens a
+room for each open chat room of the phase; a chat message whose room it has
+not created yet creates it. The room's topic is the case text followed by the
+texts of the phase's context items (`contextItemKeys`, read from the phase's
+`item_instances` by key; "Central question:" for one item, a list for
+several; see "Hook contexts v2"). When it creates a room's session (#735) it
+sends:
 
 - the phase's configured settings (`context.serviceConfiguration`, #734), such
   as `pipeline_type`, `llm_tier` or `agent_nickname`, and the deprecated
@@ -411,10 +415,15 @@ POST /external-services/callbacks
 ```
 
 with `"serviceId": "polyadic-devils-advocate"` in the body. The callback payload
-is expected to contain `{ "room": "...", "evaluations": [] }` in the `payload`
-field, plus `decisions` after a Validator evaluation of a `contentCoverage`
-room (see "Polyadic mediation decisions"). A callback without a room, or
-with neither evaluations nor decisions, is refused as `invalid_payload`.
+is expected to contain `{ "room": "ethicapp-r<chatRoomId>", "evaluations": [] }`
+in the `payload` field, plus `decisions` after a Validator evaluation of a
+`contentCoverage` room (see "Polyadic mediation decisions"). A callback without
+a room, or with neither evaluations nor decisions, is refused as
+`invalid_payload`. The room name only gives the chat room id
+(`getCallbackTarget()`); the registry reads the room's session, phase and
+group from `chat_rooms` (#1376, see "External Result Callback"). The handler
+publishes into the chat room of its trusted destination, and reports
+`unknown_room` when the payload's room is not that chat room.
 The bridge publishes only `Orientador` responses into the EthicApp group chat;
 other agent outputs remain internal to Polyadic.
 
@@ -471,7 +480,8 @@ notices to the agents.
   /activities/:id/phases/:phase_id/clock/extend` dispatches
   `phase-clock-changed` without waiting for it. The bridge sends
   `PUT /rooms/:room/sessions/active/clock` with `{ "phase_clock": {...} }`,
-  read again for each request, to the room of every group of the phase,
+  read again for each request, to the room of every open chat room of the
+  phase,
   waiting first for a room still being created. A `404` (no running session)
   counts as not running; any other failure is logged and reported in the job
   result, and never undoes the extension.
@@ -707,16 +717,27 @@ evaluations as before, then handles `decisions`:
 - Valid records are stored once per service and `decisionId`
   (`external_service_mediation_decisions`, V46): a callback delivered twice
   stores nothing new. Each row keeps the record verbatim and the room's
-  session, phase, question and group, the room job and the callback's
-  result. From the cutover the row names the room by `chatRoomId`, and the
-  messages it cites are rows of a link table to `chat_messages` (epic
-  #1364, decision C) in place of the id columns below. When it is stored, each window reference's `correlationId` (the
+  session, phase, group and chat room (`chat_room_id`, V56; `question_id` is
+  no longer written, #1376), the room job and the callback's result. When it
+  is stored, each window reference's `correlationId` (the
   `ethicapp_correlation_id` EthicApp sent with the message: the id of its
   `chat-message-received` job) is resolved to the chat message that job
-  forwarded (`window_chat_message_ids`, null when a reference has no
+  forwarded, the job's `chat_message_id` (null when a reference has no
   correlation id or matches no job of the service in the session). For an
   `intervened` record, the chat message the same callback published for
-  `intervention.agent` is `intervention_chat_message_id`.
+  `intervention.agent` is its intervention message.
+- The messages a decision refers to are rows of
+  `external_service_mediation_decision_messages` (epic #1364, decision C),
+  written by the statement that stores the decision: one per resolved
+  window message (`role` `window`), the intervention message
+  (`intervention`), and each resolved evidence message of a topic
+  (`evidence`, with the topic's `topic_id`). A message in the window that is
+  also evidence has a row for each role. Unresolved references and the
+  order stay in the record. The positional columns
+  `window_chat_message_ids`, `intervention_chat_message_id` and
+  `coverage_evidence_chat_message_ids` are still written, aligned with the
+  record, because the report's decision rows and the takeout still read them
+  by position, until the columns are dropped (#1380).
 - A record may carry the room's topic coverage as the Validator saw it,
   the optional `topicCoverage` key (#1233, ethicapp-ai-additions#313): each
   topic of the room with its level (`pending`, `partial`, `developed`) and
@@ -994,10 +1015,26 @@ which a phase restart replaces.
 
 From the cutover release of the generic item, response and chat model (epic
 #1364, the release that merges `integration-1294-item-model` into `main`),
-every activity hook carries a context of version 2. Until #1376 wires the
-builders below into the routes and sockets, the running code still sends the
-v1 contexts summarized in "Contexts before the cutover" at the end of this
-section.
+every activity hook carries a context of version 2. The routes and sockets
+build them with the builders below since #1376:
+
+- `POST /activities/:id/response` builds `student-response-submitted` from
+  the stored `responses` row and its `item_instances` row;
+- `POST /chat_rooms/:id/messages` (and the legacy chat route until #1380)
+  builds `chat-message-received` from the saved `chat_messages` row and its
+  room. An agent's message (`publishGroupChatMessage()`) dispatches no hook;
+- the composing signal builds `participant-activity` (since #1373);
+- `dispatchPhaseHook()` builds `phase-started`, `phase-ended`,
+  `activity-started` and `phase-clock-changed` from the ids its callers pass,
+  and the activity finisher builds `activity-finished`
+  (`helpers/hook-dispatch-contexts.js`).
+
+The phase's key and context items are read from the activity's design
+snapshot: `stages.number` names `snapshot.phases[number - 1]`
+(`helpers/activity-design.js`). A context that cannot be built (an activity
+launched with a v1 live design and no snapshot, which #1380 wipes) is not
+dispatched; `phase-ended` and `activity-finished` then still reach the
+registry with no service, so they close the room jobs.
 
 Hook contexts are internal to this repository (epic #1364, decision F): the
 adapters and `manifest.json` live in `ethicapp/backend/external-services/`,
@@ -1058,11 +1095,22 @@ the `contextItemKeys` of a snapshot phase.
 "response", id: responseId }` and `chat-message-received` carries `source:
 { kind: "chat_message", id: chatMessageId }`. The kinds are those of
 `JOB_SOURCE_KIND` (#946); in v2 the id is always a `responses` or
-`chat_messages` row, so one kind names one table. From #1376 the registry
-records it in the job's `response_id` or `chat_message_id` column (V56),
-with a foreign key, and a callback handler reads it back as
-`context.job.source`. The builders require the stored row, so a v2 context
-never has a `null` source.
+`chat_messages` row, so one kind names one table. The registry records it in
+the job's `response_id` or `chat_message_id` column (V56, #1376), with a
+foreign key, and a callback handler reads it back as `context.job.source`.
+The builders require the stored row, so a v2 context never has a `null`
+source.
+
+**Job and result columns.** Each job a hook dispatch creates records, besides
+`session_id`, `phase_id`, `group_id` and `user_id`, the ids of the generic
+model its context names: `item_instance_id`, `response_id`,
+`chat_message_id` and `chat_room_id` (V56, #1376), each a foreign key that
+is set to `NULL` when its row goes. A room job records its `chat_room_id`.
+`question_id` (V15) is no longer written; #1380 drops it. The v2 source is
+also kept in `source_kind` and `source_id` (V38) until #1380 drops them. A
+callback's result copies the four ids from the job it correlates with, so a
+result names the response, message, item and room its job was about; a
+result without a job names none.
 
 **`student-response-submitted`.**
 
@@ -1220,8 +1268,9 @@ hook goes only to the services that name the response's `itemType`:
   shipped catalog's test requires the field on every such entry.
 - `servicesForItemType(services, itemType)` in `catalog.js` selects, in
   order, the services whose declaration names `itemType`. The registry keeps
-  each registered service's `supportedItemTypes` (`[]` when undeclared).
-  #1376 applies the filter to `student-response-submitted`.
+  each registered service's `supportedItemTypes` (`[]` when undeclared), and
+  `dispatchHook()` applies the filter to `student-response-submitted` before
+  the policy gate (#1376): a filtered service gets no job.
 - The tutor (`argumentation-tutor-system`) and the development review
   (`mock-ai-response-review`) declare `semantic-differential`, the one type
   launched.
@@ -1234,44 +1283,26 @@ hook goes only to the services that name the response's `itemType`:
   because `supportedItemTypes` means "the responses this service processes".
 
 **Polyadic rooms.** The Polyadic bridge names each room by its chat room id,
-`ethicapp-r<chatRoomId>`, in place of `ethicapp-s<session>-p<phase>-g<group>`.
-A room opened by a phase restart is a new chat room, so its Polyadic room
-cannot collide with the closed one. AI Additions treats room names as opaque.
-The verified-destination check of a callback without a job (#815, see
-"External Result Callback") reads the session, phase and group of the room the
-callback names from `chat_rooms`, replacing `parseRoomName`: a room name that
-does not match the pattern, or a chat room id with no row, names no
-destination.
+`ethicapp-r<chatRoomId>`, in place of `ethicapp-s<session>-p<phase>-g<group>`
+(#1376). A room opened by a phase restart is a new chat room, so its Polyadic
+room cannot collide with the closed one. AI Additions treats room names as
+opaque. A callback's room gives only the chat room id: the registry reads the
+room's session, phase and group from `chat_rooms` (see "External Result
+Callback"). A room name that does not match the pattern names nothing, and a
+chat room id with no row is refused. Room jobs follow `phase-ended` and
+`activity-finished`, not the room's `closed_at`, which only a restart sets.
 
 **The tutor's client context.** The tutor echoes the `client_context`
 EthicApp sends it, unchanged, in its callbacks (epic #1364, decision E;
-ethicapp-ai-additions#343). EthicApp can therefore put the v2 ids
-(`responseId`, `itemInstanceId`, `itemKey`) in it without a list of field
-names in AI Additions.
-
-**Contexts before the cutover.** Until #1376, the routes build v1 contexts
-inline, without `contextVersion`:
-
-- `student-response-submitted`: `sessionId`, `phaseId`, `userId`,
-  `questionId`, `designType`, `requestPayload` (the request body),
-  `responsePayload` (the teacher notification) and `source`, a
-  `differential_selection` row (or `actor_selection` for ranking);
-- `chat-message-received`: `sessionId`, `phaseId`, `questionId`, `groupId`,
-  `userId`, `parentId`, `content`, `savedMessage`, `notificationPayload`,
-  `designType` and `source`. Since #1373 the message is a `chat_messages`
-  row of the group's room, which `source` names, `questionId` is `null` and
-  `designType` is `null` for a v2 design;
-- `participant-activity`: already v2 since #1373 (`contextVersion: 2`,
-  `chatRoomId`, no `questionId`);
-- `report-building`: already v2 since #1375 (`contextVersion: 2`, one
-  responses report per `itemType`, the chat transcript with `itemType: null`,
-  rows keyed by `responses` and `chat_messages` ids);
-- phase hooks: `sessionId`, `phaseId`, `startedPhaseId` and `endedPhaseId`
-  (only `sessionId` and `phaseId` for `phase-clock-changed`).
-
-The registry writes a v1 `source` to the `source_kind` and `source_id`
-columns of each job it creates (#946); jobs of other hooks keep both columns
-`NULL`.
+ethicapp-ai-additions#343). EthicApp puts the v2 ids in it (#1376):
+`{ service, contextVersion, correlationId, sessionId, phaseId, groupId,
+userId, responseId, itemInstanceId, itemKey }`, and reads them back from the
+callback's `client_context` (`callbackIdsOf()` in
+`adapters/ats-feedback.utils.js`). Until #343 is deployed, a tutor copies
+`sessionId`, `phaseId`, `questionId` and `groupId` to the payload's top level
+with `userId`: those are read instead, `questionId` is ignored, and the
+callback names no response or item instance. Its job, which records both,
+is its destination either way.
 
 ### Report contributions
 
@@ -1549,9 +1580,8 @@ payload:
 | `eventId` | No | A UUID minted by the caller for this specific emission attempt. When provided, EthicApp uses `(serviceId, eventId)` as a deduplication key so that network retries of the same event are idempotent. Distinct `eventId` values on the same job are each processed independently. Omitting `eventId` falls back to terminal-state deduplication: any callback on a job that has already reached a terminal status is treated as a duplicate. |
 | `payload` | No | Arbitrary service-specific data. |
 
-The example uses the room naming of the cutover, `ethicapp-r<chatRoomId>`;
-the running code names rooms `ethicapp-s<session>-p<phase>-g<group>` until
-#1376 (see "Hook contexts v2").
+Polyadic names its rooms `ethicapp-r<chatRoomId>` (#1376, see "Hook contexts
+v2").
 
 The Bearer token must be a Keycloak `client_credentials` token issued to the
 calling service's dedicated Keycloak client (for example `polyadic-agent-api` or
@@ -1563,9 +1593,23 @@ The controller dispatches the `callback-received` hook with
 `dispatchServiceHook(...)`, which selects only subscribers belonging to the target
 service id, and decides where the callback may publish (#815):
 
+- First, the destination the payload names (the adapter's
+  `getCallbackTarget(payload)`) is completed from the database (#1376,
+  `resolveCallbackTargetReferences()` in `helpers/callback-destination.js`):
+  a `chatRoomId` gives its room's session, phase and group (`chat_rooms`), an
+  `itemInstanceId` its session and phase (`item_instances`), a `responseId`
+  its item instance, author, session and phase (`responses`). A field the
+  payload names itself must agree with those rows, and the rows with each
+  other: a room, item or response of another session, phase or group is
+  refused (`409`, `callback_reference_mismatch`), and so is a reference with
+  no row (`409`, `callback_reference_unknown`); a failed read answers `503`.
 - A callback whose `correlationId` matches a job of its service goes to the
-  job's session, phase, question, group and user, even after the current policy
-  removed the service. Its payload may not name another destination (`409`).
+  job's session, phase, group and user, and the item instance, response, chat
+  message and chat room it recorded, even after the current policy removed
+  the service. Its payload may not name another destination (`409`): each
+  field it names, once completed from the database, must equal the job's, so
+  a Polyadic callback on a room job that names another chat room, or a room
+  of another session, is refused.
   A room job (#833) accepts repeated callbacks until its phase ends or its
   activity finishes, and is never completed by one; once closed, or once its
   phase is no longer the session's active phase, its callbacks answer `409`.
@@ -1575,9 +1619,11 @@ service id, and decides where the callback may publish (#815):
 - A callback that matches no job (an older Polyadic's proactive interventions
   carry a fresh correlation id each time) is refused (`409`) when the room it
   names is bound to an open room job. Otherwise it is accepted only for the
-  destination its payload names when the session's pinned policy version
-  allows the adapter, the phase is the session's active phase and its design
-  enables the adapter, and the group (or user) belongs to it. Otherwise `409`.
+  destination its payload names, completed from the database, when the
+  session's pinned policy version allows the adapter, the phase is the
+  session's active phase and its design enables the adapter, the group (or
+  user) belongs to it, and the chat room it names is not closed. Otherwise
+  `409`.
 - A correlation id of another service's job answers `409`; a failed lookup
   answers `503`.
 - Every callback is recorded `pending` and consumed by one conditional
@@ -1608,10 +1654,11 @@ export async function register({ service, subscribe, publishStudentResult }) {
     // context.requestPayload contains the caller's payload
     // context.auth contains the normalized Keycloak auth context
     await publishStudentResult({
-      userId: 123,
-      sessionId: 10,
-      phaseId: 20,
-      questionId: 30,
+      // The callback's trusted destination (#815, #1376).
+      userId: context.userId,
+      sessionId: context.sessionId,
+      phaseId: context.phaseId,
+      itemInstanceId: context.itemInstanceId,
       // The stored callback this result comes from (#1126).
       resultId: context.resultId,
       documentSchema: "student-result/v1",
@@ -1637,9 +1684,9 @@ the `student-results-reading` hook (see "Student results reading").
 
 `publishStudentResult` checks the document against its schema and the
 service's declaration before it sends it; see "Student result documents".
-The example names its destination with the v1 ids; from the cutover a
-result names the item instance it is about in place of `questionId`, and
-#1376 sets the publisher's fields.
+A result about one item names its item instance (`itemInstanceId`, #1376) in
+place of `questionId`; the event carries `sessionId`, `phaseId`,
+`itemInstanceId`, `resultId`, `message` and `status` next to the document.
 
 An adapter that publishes from a `callback-received` handler adds
 `resultId: context.resultId`, the id of the stored callback in
@@ -1651,30 +1698,31 @@ adapter sends it (#1126). The development mocks publish without a stored
 callback and send none.
 
 Adapters can publish a chat message back into EthicApp through
-`publishGroupChatMessage(...)`. This helper saves the message in the room of
-its phase and group (`chat_messages`, #1373), as `POST /chat_rooms/:id/messages`
-does, and emits the same teacher/student websocket refresh notifications.
-`questionId` is optional.
+`publishGroupChatMessage(...)`. This helper saves the message as a
+`chat_messages` row of a room, authored by the service's agent
+(`external_agent_id`, #1373), as `POST /chat_rooms/:id/messages` does, and
+emits the same teacher/student websocket refresh notifications. The room is
+the payload's `chatRoomId` (#1376), read by id; `phaseId`, `groupId` and
+`sessionId`, when given, must be that room's. Without `chatRoomId`, the room
+of `phaseId` and `groupId`, opened if the group never had one. A closed room
+refuses the message. An agent's message dispatches no
+`chat-message-received` hook. The teacher's notices keep `questionId: null`
+for the dashboard until #1378.
 
 ```js
 export async function register({ subscribe, publishGroupChatMessage }) {
   subscribe("chat-message-received", async (context) => {
     await publishGroupChatMessage({
-      sessionId: context.sessionId,
-      phaseId: context.phaseId,
-      questionId: context.questionId,
-      groupId: context.groupId,
-      parentId: context.savedMessage?.id,
+      chatRoomId: context.chatRoomId,
+      parentId: context.chatMessageId,
       content: "Mock chat agent reply."
     });
   });
 }
 ```
 
-This example reads the v1 context. From the cutover the message goes to
-`context.chatRoomId`, its parent is `context.chatMessageId`, and the
-context has no `questionId` or `savedMessage` (see "Hook contexts v2");
-#1376 sets the publisher's fields.
+A room stays open when its phase ends (only a restart sets `closed_at`), so
+an agent may still publish into an ended phase's room, as before #1376.
 
 Adapters can subscribe to the activity-lifecycle hooks to prepare or clean up
 provider-side state. These are broadcast (fire-and-forget) to the services

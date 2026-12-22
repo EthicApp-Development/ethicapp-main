@@ -326,37 +326,57 @@ function positiveId(value) {
     return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
+// An activity's copy of an analysis as an analysis row decideTutorMode()
+// reads: ready by construction.
+function copyAsAnalysis(copy) {
+    return {
+        status:   "ready",
+        is_stale: false,
+        document: copy.document ?? null,
+        source:   copy.source ?? null,
+    };
+}
+
 /**
- * The claim typology of an activity launched with a design snapshot (#1369),
- * as an analysis row decideTutorMode() reads: its copy, which is ready by
- * construction. Without a copy, the design's own analysis says only where its
- * latest generation stands, never what its document holds: a generation in
- * flight may still be adopted (`typology-pending`), a failed one
- * (`typology-failed`), anything else is `no-typology`.
+ * The claim typology of an activity launched with a design snapshot (#1369):
+ * its copy, or null (`no-typology`). The design's live analysis is never
+ * read for the activity, not even its status: after the launched design is
+ * edited, its generation answers another document and would report
+ * `typology-pending` for a typology the activity can never adopt (review of
+ * wave 2, #1376). A typology adopted later is read as soon as it is copied.
  */
-async function readActivityTypology(
-    { activityId, designId },
-    { getActivityAnalysisRow, getDesignAnalysisRow }
-) {
+async function readActivityTypology({ activityId }, { getActivityAnalysisRow }) {
     const copy = await getActivityAnalysisRow({
         activityId,
         serviceId: CLAIM_TYPOLOGY_SERVICE_ID,
     });
-    if (copy) {
-        return {
-            status:   "ready",
-            is_stale: false,
-            document: copy.document ?? null,
-            source:   copy.source ?? null,
-        };
-    }
+    return copy ? copyAsAnalysis(copy) : null;
+}
 
-    const live = designId === null
+/**
+ * The evidence inventory of an activity launched with a design snapshot: the
+ * copy made with its claim typology (#1376,
+ * helpers/activity-design-analyses.js), the inventory the typology was
+ * generated against. The typology's `relatedEvidenceIds` name facts of that
+ * inventory, and a regenerated inventory numbers its facts again (E1, E2,
+ * ...), so the live one could give the same ids to other facts. Without a
+ * copy (no typology was copied, or it was copied before #1376), the case's
+ * live inventory, as before.
+ */
+async function readActivityInventory(
+    { activityId, caseId },
+    { getActivityAnalysisRow, getCaseAnalysisRow }
+) {
+    const copy = await getActivityAnalysisRow({
+        activityId,
+        serviceId: EVIDENCE_INVENTORY_SERVICE_ID,
+    });
+    if (copy) {
+        return copyAsAnalysis(copy);
+    }
+    return caseId === null
         ? null
-        : await getDesignAnalysisRow({ designId, serviceId: CLAIM_TYPOLOGY_SERVICE_ID });
-    return live
-        ? { status: live.status, is_stale: live.is_stale === true, document: null }
-        : null;
+        : getCaseAnalysisRow({ caseId, serviceId: EVIDENCE_INVENTORY_SERVICE_ID });
 }
 
 // Descriptors are read for their field keys only, so one locale is enough;
@@ -395,10 +415,12 @@ async function readDeclaresEvaluationMode(services, options) {
  * one. A failed read is recorded, never thrown.
  *
  * The typology of a session whose activity has a design snapshot is the
- * activity's copy (`activityId`, #1369). Without `activityId`, it is the
- * design's live analysis: the design view, and the sessions of activities
- * launched before the snapshot existed (`activity.design_snapshot` NULL).
- * #1380 wipes those activities and removes that fallback for sessions.
+ * activity's copy (`activityId`, #1369), and its inventory the copy made
+ * with it (#1376; see readActivityInventory()). Without `activityId`, both
+ * are live: the design's analysis and the case's inventory, for the design
+ * view and the sessions of activities launched before the snapshot existed
+ * (`activity.design_snapshot` NULL). #1380 wipes those activities and
+ * removes that fallback for sessions.
  *
  * @param {Object} args
  * @param {number|null} args.caseId
@@ -443,18 +465,21 @@ export async function loadTutorModeInputs(
             designId:  validDesignId,
             serviceId: CLAIM_TYPOLOGY_SERVICE_ID,
         })
-        : () => readActivityTypology(
-            { activityId: validActivityId, designId: validDesignId },
-            { getActivityAnalysisRow, getDesignAnalysisRow }
+        : () => readActivityTypology({ activityId: validActivityId }, { getActivityAnalysisRow });
+    const readInventory = validActivityId === null
+        ? () => getCaseAnalysisRow({
+            caseId:    validCaseId,
+            serviceId: EVIDENCE_INVENTORY_SERVICE_ID,
+        })
+        : () => readActivityInventory(
+            { activityId: validActivityId, caseId: validCaseId },
+            { getActivityAnalysisRow, getCaseAnalysisRow }
         );
     const [inventory, typology, declaresEvaluationMode] = await Promise.all([
         readAnalysis(
             inventoryEnabled && validCaseId !== null,
-            () => getCaseAnalysisRow({
-                caseId:    validCaseId,
-                serviceId: EVIDENCE_INVENTORY_SERVICE_ID,
-            }),
-            "case's evidence inventory"
+            readInventory,
+            validActivityId === null ? "case's evidence inventory" : "activity's evidence inventory"
         ),
         readAnalysis(
             typologyEnabled && (validActivityId !== null || validDesignId !== null),

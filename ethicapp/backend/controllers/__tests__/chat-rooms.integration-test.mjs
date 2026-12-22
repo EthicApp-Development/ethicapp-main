@@ -489,6 +489,41 @@ describe("chat rooms", { skip: SKIP_REASON }, () => {
             assert.equal(agentRow.external_service_id, serviceId);
         });
 
+        it("go to the chat room the callback names, and nowhere else (#1376)", async () => {
+            const serviceId = `integration-agent-${randomUUID()}`;
+            const registry = new app.ExternalServicesRegistry({ jobsService: {}, roomJobsService: {} });
+
+            const published = await registry.publishGroupChatMessage(serviceId, {
+                chatRoomId:       fx.otherRoomId,
+                agentDisplayName: "ConversationGuide",
+                content:          "A question for this room.",
+            });
+            const originalWarn = console.warn;
+            console.warn = () => {};
+            let mismatched;
+            try {
+                // The room's group is not the one the payload names.
+                mismatched = await registry.publishGroupChatMessage(serviceId, {
+                    chatRoomId: fx.otherRoomId,
+                    groupId:    fx.ownGroupId,
+                    content:    "Wrong group.",
+                });
+            } finally {
+                console.warn = originalWarn;
+            }
+
+            assert.equal(mismatched, null);
+            assert.equal(published.notificationPayload.groupId, fx.otherGroupId);
+            assert.equal(published.notificationPayload.phaseId, fx.phaseId);
+            const rows = await query(`
+                SELECT m.chat_room_id, m.user_id, esa.service_id
+                FROM chat_messages AS m
+                INNER JOIN external_service_agents AS esa ON esa.id = m.external_agent_id
+                WHERE esa.service_id = $1;
+            `, [serviceId]);
+            assert.deepEqual(rows, [{ chat_room_id: fx.otherRoomId, user_id: null, service_id: serviceId }]);
+        });
+
         it("keep Markdown, which only an agent may write", async () => {
             const [agent] = await query(`
                 INSERT INTO external_service_agents (service_id, display_name)

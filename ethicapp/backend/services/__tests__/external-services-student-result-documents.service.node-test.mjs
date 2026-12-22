@@ -18,7 +18,7 @@ const DESCRIPTOR_LINK = Object.freeze({
 const SESSION_ID = 12;
 const USER_ID = 31;
 const PHASE_ID = 20;
-const QUESTION_ID = 30;
+const ITEM_INSTANCE_ID = 30;
 const RESULT_ID = "a0000000-0000-4000-8000-000000000001";
 const OTHER_RESULT_ID = "a0000000-0000-4000-8000-000000000002";
 const LEGACY_RESULT_ID = "a0000000-0000-4000-8000-000000000003";
@@ -113,7 +113,7 @@ function resultRow(id, { receivedAt = "2026-11-05T10:00:00.000Z" } = {}) {
         session_id:     SESSION_ID,
         status:         "completed",
         phase_id:       PHASE_ID,
-        question_id:    QUESTION_ID,
+        item_instance_id: ITEM_INSTANCE_ID,
         group_id:       null,
         user_id:        USER_ID,
         raw_payload:    { summary: PRIVATE_MARKER },
@@ -224,7 +224,7 @@ function publishDocument(registry, overrides = {}, serviceId = SERVICE_ID) {
         userId:         USER_ID,
         sessionId:      SESSION_ID,
         phaseId:        PHASE_ID,
-        questionId:     QUESTION_ID,
+        itemInstanceId:     ITEM_INSTANCE_ID,
         resultId:       RESULT_ID,
         message:        "Your feedback is ready.",
         status:         "completed",
@@ -252,7 +252,7 @@ test("a valid document of a declared schema is emitted as component.documentSche
     const { userId, event } = sent[0];
     assert.equal(userId, USER_ID);
     assert.deepEqual(Object.keys(event).sort(), [
-        "component", "message", "payload", "phaseId", "questionId", "receivedAt", "resultId",
+        "component", "itemInstanceId", "message", "payload", "phaseId", "receivedAt", "resultId",
         "serviceId", "sessionId", "status", "userId",
     ]);
     assert.deepEqual(event.component, { documentSchema: "student-result/v1" });
@@ -513,7 +513,7 @@ test("the legacy component path is emitted as passed, without a descriptor", asy
         userId:     USER_ID,
         sessionId:  SESSION_ID,
         phaseId:    PHASE_ID,
-        questionId: QUESTION_ID,
+        itemInstanceId: ITEM_INSTANCE_ID,
         resultId:   RESULT_ID,
         component:  { componentId: "argument-tutor-chat-feedback", title: "Argument Tutor Feedback" },
         payload:    { feedback: { summary: PRIVATE_MARKER } },
@@ -561,7 +561,7 @@ function rebuiltEntry(resultId, overrides = {}) {
     return {
         resultId,
         phaseId:     PHASE_ID,
-        questionId:  QUESTION_ID,
+        itemInstanceId:  ITEM_INSTANCE_ID,
         component:   { documentSchema: "student-result/v1" },
         payload:     studentDocument(),
         message:     "Your feedback is ready.",

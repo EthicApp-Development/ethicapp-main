@@ -1,10 +1,10 @@
 // One tutor session per question (#850), in the enhanced mode when the case
 // has an evidence inventory and the question an up-to-date claim typology,
 // otherwise in the basic mode (#865). The adapter runs with a fake AI
-// Additions client, a fake registry and fake database reads: differential 101
-// and 102 are the first and second questions of phase 2. The typologies name
-// questions by item key (#1330); the tutor sessions keep their runtime key,
-// `p<phase>-q<question>`.
+// Additions client, a fake registry and fake database reads: item instances
+// 101 and 102 are the first and second items of phase 2. The v2 response
+// context names the item by key (#1376), as the typologies do (#1330), and
+// the tutor sessions are keyed by it.
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -25,9 +25,10 @@ const DESIGN = Object.freeze(designV2([
     },
 ]));
 
-const POSITIONS = Object.freeze({
-    101: { phaseNumber: 2, questionNumber: 1 },
-    102: { phaseNumber: 2, questionNumber: 2 },
+// The item key of each item instance of phase 2.
+const ITEM_KEYS = Object.freeze({
+    101: itemKey(2, 1),
+    102: itemKey(2, 2),
 });
 
 function typologyFor(questionId, text, focalAction) {
@@ -192,9 +193,6 @@ async function registerAdapter({
         publishStudentResult:    async payload => { published.push(payload); return true; },
         aiAdditionsClient:       tutor.client,
         atsFeedbackDependencies: {
-            resolveGroupId:          async () => 7,
-            resolveQuestionPosition: async context => POSITIONS[context.questionId]
-                ?? { phaseNumber: 2, questionNumber: null },
             loadSessionContext: async () => ({
                 sessionTitle:       "Activity",
                 sessionDescription: "",
@@ -204,7 +202,7 @@ async function registerAdapter({
                 caseId:             34,
                 caseText:           "Case text.",
             }),
-            resolveQuestionText: async context => `Runtime question ${context.questionId}`,
+            resolveItemText:     async context => `Runtime question ${context.itemInstanceId}`,
             loadActivityLocale:  async () => "es_CL",
             loadTutorModeInputs: args => loadTutorModeInputs(args, {
                 registry,
@@ -232,15 +230,21 @@ async function registerAdapter({
 
 // `serviceConfiguration` is the phase's configuration of the tutor, as the
 // registry passes it to the handler (#734).
-function response(questionId, userId, comment, serviceConfiguration = {}) {
+// `itemInstanceId` is 101 or 102, items of phase 2 (#1376).
+function response(itemInstanceId, userId, comment, serviceConfiguration = {}) {
     return {
-        sessionId:       5,
-        phaseId:         20,
-        questionId,
+        contextVersion: 2,
+        sessionId:      5,
+        phaseId:        20,
+        phaseNumber:    2,
+        groupId:        7,
         userId,
-        designType:      "semantic_differential",
-        correlationId:   `job-${questionId}-${userId}`,
-        responsePayload: { comment },
+        responseId:     itemInstanceId * 100 + userId,
+        itemInstanceId,
+        itemKey:        ITEM_KEYS[itemInstanceId] ?? itemKey(2, 9),
+        itemType:       "semantic-differential",
+        body:           { value: 4, justification: comment },
+        correlationId:  `job-${itemInstanceId}-${userId}`,
         serviceConfiguration,
     };
 }
@@ -278,7 +282,10 @@ test("each question of a phase has its own tutor session, with its own text", as
         "/sessions/ats-2/arguments",
         "/sessions/ats-1/arguments",
     ]);
-    assert.equal(submissions[1].body.client_context.questionId, 102);
+    assert.equal(submissions[1].body.client_context.itemInstanceId, 102);
+    assert.equal(submissions[1].body.client_context.itemKey, itemKey(2, 2));
+    assert.equal(submissions[1].body.client_context.responseId, 10201);
+    assert.equal(submissions[1].body.client_context.groupId, 7);
 });
 
 test("a later answer to the same question is compared in that question's session", async () => {
@@ -328,11 +335,11 @@ test("an up-to-date typology and an inventory open an enhanced session with case
         "a basic session receives no context");
     assert.equal(Object.hasOwn(basic.body, "claim_typology"), false);
 
-    assert.equal(first.reports[0].questionKey, "p2-q1");
+    assert.equal(first.reports[0].questionKey, itemKey(2, 1));
     assert.equal(first.reports[0].tutorMode, "enhanced");
     assert.equal(first.reports[0].tutorModeReason, null);
     assert.equal(first.reports[0].caseContext, "used");
-    assert.equal(second.reports[0].questionKey, "p2-q2");
+    assert.equal(second.reports[0].questionKey, itemKey(2, 2));
     assert.equal(second.reports[0].tutorMode, "basic",
         "questions of one phase can differ");
     assert.equal(second.reports[0].tutorModeReason, "typology-out-of-date");
@@ -407,7 +414,7 @@ test("a question outside the design's tutor questions uses its runtime text", as
     const [creation] = sessionCreations(tutor.requests);
     assert.equal(creation.body.question, "Runtime question 999");
     assert.equal(Object.hasOwn(creation.body, "case_context"), false);
-    assert.equal(reports[0].questionKey, "question-999");
+    assert.equal(reports[0].questionKey, itemKey(2, 9));
     assert.equal(reports[0].tutorMode, "basic");
     assert.equal(reports[0].tutorModeReason, "no-typology");
 });
@@ -420,10 +427,8 @@ test("a failure to read the inputs opens a basic session", async () => {
         publishStudentResult:    async () => true,
         aiAdditionsClient:       tutor.client,
         atsFeedbackDependencies: {
-            resolveGroupId:          async () => 7,
-            resolveQuestionPosition: async () => POSITIONS[101],
             loadSessionContext:      async () => ({ designId: 12, design: DESIGN, caseId: 34 }),
-            resolveQuestionText:     async () => "",
+            resolveItemText:     async () => "",
             loadTutorModeInputs:     async () => { throw new Error("policy unavailable"); },
         },
     });
@@ -535,8 +540,8 @@ test("phase-ended deletes the tutor session of every question of the phase", asy
     assert.equal(sessionCreations(tutor.requests).length, 3, "a new session after the phase ended");
 });
 
-test("findTutorQuestion: the question unit at a position of a tutor phase (#863)", () => {
-    assert.deepEqual(atsFeedback.findTutorQuestion(DESIGN, POSITIONS[102]), {
+test("findTutorQuestion: the question unit of an item of a tutor phase, by item key (#1376)", () => {
+    assert.deepEqual(atsFeedback.findTutorQuestion(DESIGN, itemKey(2, 2)), {
         id:             itemKey(2, 2),
         phaseKey:       phaseKey(2),
         phaseNumber:    2,
@@ -544,9 +549,10 @@ test("findTutorQuestion: the question unit at a position of a tutor phase (#863)
         text:           Q2,
         textHash:       sha256Text(Q2),
     });
-    assert.equal(atsFeedback.findTutorQuestion(DESIGN, { phaseNumber: 1, questionNumber: 1 }), null,
+    assert.equal(atsFeedback.findTutorQuestion(DESIGN, itemKey(1, 1)), null,
         "a phase without the tutor has no tutor question");
-    assert.equal(atsFeedback.findTutorQuestion(null, POSITIONS[101]), null);
+    assert.equal(atsFeedback.findTutorQuestion(null, itemKey(2, 1)), null);
+    assert.equal(atsFeedback.findTutorQuestion(DESIGN, undefined), null);
 });
 
 test("the evaluation's claim type, mode and evidence are recorded with the result, not sent to the student", async () => {
@@ -700,10 +706,8 @@ test("a failure to read the inputs keeps the phase's requested mode", async () =
         publishStudentResult:    async () => true,
         aiAdditionsClient:       tutor.client,
         atsFeedbackDependencies: {
-            resolveGroupId:          async () => 7,
-            resolveQuestionPosition: async () => POSITIONS[101],
             loadSessionContext:      async () => ({ designId: 12, design: DESIGN, caseId: 34 }),
-            resolveQuestionText:     async () => "",
+            resolveItemText:     async () => "",
             loadTutorModeInputs:     async () => { throw new Error("policy unavailable"); },
         },
     });

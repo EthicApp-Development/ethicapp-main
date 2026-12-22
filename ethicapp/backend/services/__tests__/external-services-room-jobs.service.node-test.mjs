@@ -16,6 +16,7 @@ import {
     getCallbackTarget,
     register as registerPolyadic,
 } from "../../external-services/adapters/polyadic-bridge.adapter.js";
+import { testReferenceLoader } from "./fixtures/chat-room-references.mjs";
 
 // Room-scoped jobs for proactive Polyadic callbacks (#833), end to end with
 // fakes: the Polyadic adapter creates rooms through a fake AI Additions
@@ -57,7 +58,7 @@ function makeDatabase() {
         }
         if (text.startsWith("INSERT INTO external_service_results")) {
             const [jobId, correlationId, serviceId, hookName, status] = params;
-            const eventId = params[11];
+            const eventId = params[10];
             if (eventId !== null && results.some(row => row.service_id === serviceId
                 && row.event_id === eventId)) {
                 return [];
@@ -129,7 +130,7 @@ function makeDatabase() {
 
         // ExternalServiceRoomJobsService
         if (text.startsWith("INSERT INTO external_service_jobs")) {
-            const [serviceId, hookName, kind, status, sessionId, phaseId, questionId, groupId, room] = params;
+            const [serviceId, hookName, kind, status, sessionId, phaseId, groupId, chatRoomId, room] = params;
             const job = {
                 id:                 randomUUID(),
                 service_id:         serviceId,
@@ -138,8 +139,8 @@ function makeDatabase() {
                 status,
                 session_id:         sessionId,
                 phase_id:           phaseId,
-                question_id:        questionId,
                 group_id:           groupId,
+                chat_room_id:       chatRoomId,
                 user_id:            null,
                 provider_reference: room,
                 room_bound:         false,
@@ -211,6 +212,7 @@ function makeLookups(world) {
         },
         isAiAdditionsConfigured:    async () => world.connected,
         callbackDestinationLookups: {
+            loadReferences: testReferenceLoader(),
             loadPhaseState: async ({ sessionId, groupId }) => {
                 if (world.failPhaseState) {
                     throw new Error("database unavailable");
@@ -295,9 +297,12 @@ async function makeHarness({ echo = () => true, failRooms = [], database = makeD
         aiAdditionsClient:          client,
         roomJobs:                   createRoomJobsAccess(roomJobsService, SERVICE_ID),
         polyadicBridgeDependencies: {
-            getTeamIdsForPhase:         async () => [301, 302],
-            getFirstQuestionIdForPhase: async () => 701,
-            getFirstQuestionForPhase:   async () => ({ id: 701, title: "Q", tleft: "", tright: "" }),
+            // The open chat rooms of session 10's phases (fixtures/chat-room-references.mjs).
+            getPhaseRooms:              async phaseId => [301, 302].map(groupId => ({
+                chatRoomId: Number(`10${phaseId}${groupId}`),
+                groupId,
+            })),
+            getPhaseContextItems:       async () => [],
             getCaseIdBySessionId:       async () => 51,
             getCaseDocumentRawText:     async () => "Case",
             getParticipantIdentity:     async () => null,
@@ -314,7 +319,7 @@ async function makeHarness({ echo = () => true, failRooms = [], database = makeD
         });
     }
 
-    function callback({ room = "ethicapp-s10-p2-g301", correlationId = null, eventId = randomUUID() } = {}) {
+    function callback({ room = "ethicapp-r102301", correlationId = null, eventId = randomUUID() } = {}) {
         return registry.dispatchServiceHook("callback-received", SERVICE_ID, {
             correlationId,
             eventId,
@@ -377,30 +382,32 @@ test("room jobs: phase-started opens one room job per room and sends its id to P
     await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
 
     assert.equal(harness.database.jobs.length, 2);
-    for (const [index, room] of ["ethicapp-s10-p2-g301", "ethicapp-s10-p2-g302"].entries()) {
+    for (const [index, room] of ["ethicapp-r102301", "ethicapp-r102302"].entries()) {
         const job = harness.roomJobOf(room);
         assert.equal(job.kind, JOB_KIND.ROOM);
         assert.equal(job.status, JOB_STATUS.OPEN);
         assert.equal(job.hook_name, "phase-started");
         assert.deepEqual([job.session_id, job.phase_id, job.group_id], [10, 2, 301 + index]);
+        // The chat room it serves (#1376).
+        assert.equal(job.chat_room_id, 102301 + index);
         assert.equal(harness.sessionRequests[index].room, room);
         assert.equal(harness.sessionRequests[index].body.ethicapp_room_correlation_id, job.id);
     }
 });
 
 test("room jobs: a room is bound only when Polyadic echoes its id", async () => {
-    const harness = await makeHarness({ echo: room => room.endsWith("g301") });
+    const harness = await makeHarness({ echo: room => room.endsWith("r102301") });
     await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
 
-    assert.equal(harness.roomJobOf("ethicapp-s10-p2-g301").room_bound, true);
-    assert.equal(harness.roomJobOf("ethicapp-s10-p2-g302").room_bound, false);
-    assert.equal(harness.roomJobOf("ethicapp-s10-p2-g302").status, JOB_STATUS.OPEN);
+    assert.equal(harness.roomJobOf("ethicapp-r102301").room_bound, true);
+    assert.equal(harness.roomJobOf("ethicapp-r102302").room_bound, false);
+    assert.equal(harness.roomJobOf("ethicapp-r102302").status, JOB_STATUS.OPEN);
 });
 
 test("room jobs: repeated proactive callbacks are all delivered and the job stays open", async () => {
     const harness = await makeHarness();
     await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
-    const job = harness.roomJobOf("ethicapp-s10-p2-g301");
+    const job = harness.roomJobOf("ethicapp-r102301");
 
     for (let index = 0; index < 3; index++) {
         const { resultRecord, outcomes } = await harness.callback({ correlationId: job.id });
@@ -417,7 +424,7 @@ test("room jobs: repeated proactive callbacks are all delivered and the job stay
 test("room jobs: a duplicate eventId is suppressed", async () => {
     const harness = await makeHarness();
     await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
-    const job = harness.roomJobOf("ethicapp-s10-p2-g301");
+    const job = harness.roomJobOf("ethicapp-r102301");
     const eventId = randomUUID();
 
     await harness.callback({ correlationId: job.id, eventId });
@@ -432,7 +439,7 @@ test("room jobs: a duplicate eventId is suppressed", async () => {
 test("room jobs: concurrent callbacks deliver once per eventId", async () => {
     const harness = await makeHarness();
     await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
-    const job = harness.roomJobOf("ethicapp-s10-p2-g301");
+    const job = harness.roomJobOf("ethicapp-r102301");
     const [first, second] = [randomUUID(), randomUUID()];
 
     await Promise.all([first, first, first, second, second].map(eventId =>
@@ -446,10 +453,10 @@ test("room jobs: concurrent callbacks deliver once per eventId", async () => {
 test("room jobs: a callback naming another room than its room job is refused", async () => {
     const harness = await makeHarness();
     await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
-    const job = harness.roomJobOf("ethicapp-s10-p2-g301");
+    const job = harness.roomJobOf("ethicapp-r102301");
 
     await assert.rejects(
-        harness.callback({ correlationId: job.id, room: "ethicapp-s10-p2-g302" }),
+        harness.callback({ correlationId: job.id, room: "ethicapp-r102302" }),
         { statusCode: 409 }
     );
     assert.deepEqual(harness.published, []);
@@ -461,7 +468,7 @@ test("room jobs: phase-ended closes them, and a later callback is refused with 4
     const harness = await makeHarness();
     await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
     await harness.runHook("phase-started", { sessionId: 10, phaseId: 3 });
-    const job = harness.roomJobOf("ethicapp-s10-p2-g301");
+    const job = harness.roomJobOf("ethicapp-r102301");
     await harness.callback({ correlationId: job.id });
 
     assert.equal(await harness.dispatch("phase-ended", { sessionId: 10, phaseId: 2 }), 1);
@@ -490,7 +497,7 @@ test("room jobs: activity-finished closes them in every phase of the session", a
 test("room jobs: phase-ended and activity-finished close them without a connection", quietly(async () => {
     const harness = await makeHarness();
     await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
-    const job = harness.roomJobOf("ethicapp-s10-p2-g301");
+    const job = harness.roomJobOf("ethicapp-r102301");
 
     // The connection is removed before the phase ends: the gate lets no
     // production adapter receive the lifecycle hooks.
@@ -513,7 +520,7 @@ test("room jobs: phase-ended and activity-finished close them without a connecti
 test("room jobs: a restarted process closes them from the database", async () => {
     const harness = await makeHarness();
     await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
-    const job = harness.roomJobOf("ethicapp-s10-p2-g301");
+    const job = harness.roomJobOf("ethicapp-r102301");
 
     // A fresh registry and adapter, which track no rooms, over the same tables.
     const restarted = await makeHarness({ database: harness.database });
@@ -529,7 +536,7 @@ test("room jobs: a restarted process closes them from the database", async () =>
 test("room jobs: a callback whose phase is no longer active is refused and its job closed", async () => {
     const harness = await makeHarness();
     await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
-    const job = harness.roomJobOf("ethicapp-s10-p2-g301");
+    const job = harness.roomJobOf("ethicapp-r102301");
 
     // The session moved on, and phase-ended never reached the registry.
     harness.world.currentPhase[10] = 3;
@@ -541,9 +548,9 @@ test("room jobs: a callback whose phase is no longer active is refused and its j
     assert.equal(harness.database.results[0].status, RESULT_STATUS.FAILED);
 
     // A finished activity has no active phase either.
-    const other = harness.roomJobOf("ethicapp-s10-p2-g302");
+    const other = harness.roomJobOf("ethicapp-r102302");
     delete harness.world.currentPhase[10];
-    await assert.rejects(harness.callback({ correlationId: other.id, room: "ethicapp-s10-p2-g302" }),
+    await assert.rejects(harness.callback({ correlationId: other.id, room: "ethicapp-r102302" }),
         { statusCode: 409, code: "callback_room_job_closed" });
     assert.equal(other.status, JOB_STATUS.CLOSED);
 });
@@ -551,7 +558,7 @@ test("room jobs: a callback whose phase is no longer active is refused and its j
 test("room jobs: a failed phase state read answers 503 and leaves the result pending", quietly(async () => {
     const harness = await makeHarness();
     await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
-    const job = harness.roomJobOf("ethicapp-s10-p2-g301");
+    const job = harness.roomJobOf("ethicapp-r102301");
     const eventId = randomUUID();
 
     harness.world.failPhaseState = true;
@@ -569,7 +576,7 @@ test("room jobs: a failed phase state read answers 503 and leaves the result pen
 test("room jobs: a room job closed after authorization runs no handler (409)", async () => {
     const harness = await makeHarness();
     await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
-    const job = harness.roomJobOf("ethicapp-s10-p2-g301");
+    const job = harness.roomJobOf("ethicapp-r102301");
     harness.database.beforeClaim = async () => {
         harness.database.beforeClaim = null;
         await harness.dispatch("phase-ended", { sessionId: 10, phaseId: 2 });
@@ -585,20 +592,20 @@ test("room jobs: a room job closed after authorization runs no handler (409)", a
 test("room jobs: a room created again lazily supersedes its previous room job", quietly(async () => {
     const harness = await makeHarness();
     await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
-    const previous = harness.roomJobOf("ethicapp-s10-p2-g301");
+    const previous = harness.roomJobOf("ethicapp-r102301");
 
     // This process after a restart tracks no rooms; the jobs table persists.
     const restarted = await makeHarness({ database: harness.database });
     await restarted.runHook("chat-message-received", {
-        sessionId: 10, phaseId: 2, groupId: 301, userId: 9, content: "Hello",
+        sessionId: 10, phaseId: 2, groupId: 301, chatRoomId: 102301, userId: 9, content: "Hello",
     });
 
-    const current = restarted.roomJobOf("ethicapp-s10-p2-g301");
+    const current = restarted.roomJobOf("ethicapp-r102301");
     assert.notEqual(current.id, previous.id);
     assert.equal(current.hook_name, "chat-message-received");
     assert.equal(current.status, JOB_STATUS.OPEN);
     assert.equal(previous.status, JOB_STATUS.CLOSED, "superseded");
-    assert.equal(restarted.roomJobOf("ethicapp-s10-p2-g302").status, JOB_STATUS.OPEN, "other rooms untouched");
+    assert.equal(restarted.roomJobOf("ethicapp-r102302").status, JOB_STATUS.OPEN, "other rooms untouched");
     assert.equal(restarted.sessionRequests[0].body.ethicapp_room_correlation_id, current.id);
 
     await assert.rejects(restarted.callback({ correlationId: previous.id }), { statusCode: 409 });
@@ -608,7 +615,7 @@ test("room jobs: a room created again lazily supersedes its previous room job", 
 
 test("room jobs: concurrent lazy creations of one room share one room job", async () => {
     const harness = await makeHarness();
-    const message = { sessionId: 10, phaseId: 2, groupId: 301, userId: 9, content: "Hello" };
+    const message = { sessionId: 10, phaseId: 2, groupId: 301, chatRoomId: 102301, userId: 9, content: "Hello" };
 
     await Promise.all([harness.runHook("chat-message-received", message),
         harness.runHook("chat-message-received", message)]);
@@ -619,15 +626,15 @@ test("room jobs: concurrent lazy creations of one room share one room job", asyn
 });
 
 test("room jobs: a room that fails to be created leaves no open room job", quietly(async () => {
-    const harness = await makeHarness({ failRooms: ["ethicapp-s10-p2-g302"] });
+    const harness = await makeHarness({ failRooms: ["ethicapp-r102302"] });
     await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
 
-    assert.equal(harness.roomJobOf("ethicapp-s10-p2-g301").status, JOB_STATUS.OPEN);
-    const failed = harness.roomJobOf("ethicapp-s10-p2-g302");
+    assert.equal(harness.roomJobOf("ethicapp-r102301").status, JOB_STATUS.OPEN);
+    const failed = harness.roomJobOf("ethicapp-r102302");
     assert.equal(failed.status, JOB_STATUS.FAILED);
     assert.equal(harness.hookResults.at(-1).payload.roomsCreated, 1);
 
-    await assert.rejects(harness.callback({ correlationId: failed.id, room: "ethicapp-s10-p2-g302" }),
+    await assert.rejects(harness.callback({ correlationId: failed.id, room: "ethicapp-r102302" }),
         { statusCode: 409 });
 }));
 
@@ -654,7 +661,7 @@ test("room jobs: a callback without a job naming an unbound room keeps option A"
     assert.equal(harness.database.results[0].status, RESULT_STATUS.COMPLETED);
 
     // Option A still refuses a destination that fails its checks.
-    await assert.rejects(harness.callback({ room: "ethicapp-s10-p9-g301" }), { statusCode: 409 });
+    await assert.rejects(harness.callback({ room: "ethicapp-r109301" }), { statusCode: 409 });
 });
 
 test("room jobs: once its phase ended, a bound room no longer refuses callbacks as bound", async () => {
@@ -707,3 +714,25 @@ test("room jobs: open and fail store the adapter's report, and keep it when none
         { failure: { reason: "missing_case_inputs" } });
     assert.equal(statements[3].params[4], null);
 });
+
+test("room jobs: a callback on a room job that names a room of another session is refused (#1376)",
+    quietly(async () => {
+        const harness = await makeHarness();
+        await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
+        const job = harness.roomJobOf("ethicapp-r102301");
+
+        // Room 1123 belongs to session 11, read from chat_rooms.
+        await assert.rejects(harness.callback({ correlationId: job.id, room: "ethicapp-r1123" }),
+            { statusCode: 409 });
+        // Another room of the same phase is another chat room than the job's.
+        await assert.rejects(harness.callback({ correlationId: job.id, room: "ethicapp-r102302" }),
+            { statusCode: 409 });
+        // A chat room with no row names nothing that exists.
+        await assert.rejects(harness.callback({ correlationId: job.id, room: "ethicapp-r999999" }),
+            { statusCode: 409, code: "callback_reference_unknown" });
+        assert.equal(harness.published.length, 0);
+
+        const delivered = await harness.callback({ correlationId: job.id });
+        assert.deepEqual(delivered.outcomes.map(outcome => outcome.status), ["fulfilled"]);
+        assert.equal(harness.published[0].chatRoomId, 102301);
+    }));

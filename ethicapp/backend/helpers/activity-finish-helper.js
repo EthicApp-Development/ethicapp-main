@@ -4,6 +4,7 @@ import { getStatusCode } from "../../common/modules/session-status.js";
 import { studentNotifications } from "../config/socket.config.js";
 import { getEnabledExternalServiceIdsBySessionId } from "./designs-helper.js";
 import { dispatchPhaseHook as defaultDispatchPhaseHook } from "./external-service-dispatch.js";
+import { activityFinishedContext } from "./hook-dispatch-contexts.js";
 import externalServicesRegistry from "../services/external-services.service.js";
 
 /**
@@ -135,6 +136,9 @@ function errorSummary(error) {
  *        Services enabled anywhere in the session's design.
  * @param {(hookName: string, context: Object, options: Object) => Promise<unknown>}
  *        [dependencies.dispatchRegistryHook]
+ * @param {(ids: { sessionId: number, endedPhaseId: number|null }) => Promise<Object>}
+ *        [dependencies.buildActivityFinishedContext] The v2 context
+ *        (helpers/hook-dispatch-contexts.js, #1376).
  * @param {{ error: Function }} [dependencies.logger]
  */
 export function createActivityFinisher({
@@ -144,12 +148,14 @@ export function createActivityFinisher({
     notifyStudentsEnded = defaultNotifyStudentsEnded,
     readEnabledServiceIds = getEnabledExternalServiceIdsBySessionId,
     dispatchRegistryHook = defaultDispatchRegistryHook,
+    buildActivityFinishedContext = activityFinishedContext,
     logger = console,
 } = {}) {
     // The registry receives activity-finished even when no service is enabled
     // or the design cannot be read, since it also closes the session's room
-    // jobs (#833).
-    async function dispatchActivityFinished(sessionId, context) {
+    // jobs (#833). Its context is v2 (#1376); when it cannot be built, the
+    // hook reaches no service and only closes the room jobs.
+    async function dispatchActivityFinished(sessionId, endedPhaseId) {
         try {
             let enabledServiceIds = [];
             try {
@@ -157,6 +163,16 @@ export function createActivityFinisher({
             } catch (error) {
                 logger.error("[external-services] Could not read the services of the finished "
                     + "activity; activity-finished only closes its room jobs.", error);
+            }
+            let context = { sessionId, phaseId: endedPhaseId };
+            if (enabledServiceIds.length > 0) {
+                try {
+                    context = await buildActivityFinishedContext({ sessionId, endedPhaseId });
+                } catch (error) {
+                    logger.error("[external-services] Could not build the activity-finished "
+                        + "context; it only closes the activity's room jobs.", error);
+                    enabledServiceIds = [];
+                }
             }
             await dispatchRegistryHook("activity-finished", context, { enabledServiceIds });
         } catch (error) {
@@ -204,12 +220,7 @@ export function createActivityFinisher({
 
         notifyStudentsEnded(sessionId);
 
-        await dispatchActivityFinished(numericSessionId, {
-            sessionId:      numericSessionId,
-            phaseId:        previousPhaseId,
-            startedPhaseId: null,
-            endedPhaseId:   previousPhaseId,
-        });
+        await dispatchActivityFinished(numericSessionId, previousPhaseId);
 
         await query(COMPLETE_FINALIZATION_SQL, [sessionId]);
 
