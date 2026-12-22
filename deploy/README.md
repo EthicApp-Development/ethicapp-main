@@ -1580,7 +1580,7 @@ EthicApp user ids. Remove the container with `docker rm -f -v ai-db-archive`.
 
    The two copies go in two later releases, in this order:
    - an ethicapp release removes the top-level fallback,
-     PLACEHOLDER(followup-issue), once `<ai-additions-release-tag>` or later
+     #1406, once `<ai-additions-release-tag>` or later
      runs on every AI Additions target that serves an ethicapp target
      (staging uandes and production uandes) and step 7's check finds
      `client_context` in every tutor callback since then;
