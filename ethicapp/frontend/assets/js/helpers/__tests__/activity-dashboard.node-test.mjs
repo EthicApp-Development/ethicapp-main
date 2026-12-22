@@ -18,7 +18,6 @@ import {
     participantMatchCount,
     phaseNavigatorRows,
     phasePillMarker,
-    phaseQuestionTexts,
     phaseResponseCounts,
     resolveSelectedPhaseId,
     sameNavigatorRows,
@@ -169,31 +168,6 @@ describe("phase pills", () => {
             { offsetLeft: 400, offsetWidth: 80 }), 30);
         assert.equal(scrollLeftToReveal({ scrollLeft: 30, clientWidth: 300 }, {}), 30);
         assert.equal(scrollLeftToReveal(null, null), 0);
-    });
-});
-
-describe("phaseQuestionTexts", () => {
-    it("gives each question's text as plain text on one line, in column order", () => {
-        const designPhase = {
-            questions: [
-                { q_text: "¿Es justo  publicar\nlos datos?" },
-                { q_text: "**Riesgo** para _la_ comunidad", q_text_content_type: "text/markdown" },
-                { q_text: "" },
-                {},
-            ],
-        };
-
-        assert.deepEqual(phaseQuestionTexts(designPhase), [
-            "¿Es justo publicar los datos?",
-            "Riesgo para la comunidad",
-            "",
-            "",
-        ]);
-    });
-
-    it("has no texts for a phase without questions", () => {
-        assert.deepEqual(phaseQuestionTexts({ roles: [{ name: "Actor" }] }), []);
-        assert.deepEqual(phaseQuestionTexts(null), []);
     });
 });
 

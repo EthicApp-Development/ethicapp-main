@@ -195,22 +195,15 @@ export async function saveChatMessage(data, { execSQL = rpg2.execSQL } = {}) {
     }
 }
 
-// $1 phase id. Messages per room and author. `legacy_question_id` is the
-// phase's first `differential` question, which the dashboard joins counts
-// with until #1378; #1380 removes it with the table.
+// $1 phase id. Messages per room and author, with the room's group (#1378):
+// the dashboard joins them to its groups by room, through the phase's
+// `chatRooms`, or by group.
 export const PHASE_MESSAGE_COUNT_SQL = `
     SELECT r.id AS chat_room_id,
            r.phase_id,
            r.group_id,
            m.user_id,
-           COUNT(*) AS message_count,
-           (
-               SELECT d.id
-               FROM differential AS d
-               WHERE d.stageid = r.phase_id
-               ORDER BY d.orden, d.id
-               LIMIT 1
-           ) AS legacy_question_id
+           COUNT(*) AS message_count
     FROM chat_messages AS m
     INNER JOIN chat_rooms AS r
         ON r.id = m.chat_room_id
@@ -226,9 +219,7 @@ export const PHASE_MESSAGE_COUNT_SQL = `
  * @param {number|string} phaseId
  * @param {{ query?: Function }} [dependencies]
  * @returns {Promise<Array<{ chatRoomId: number, phaseId: number,
- *     teamId: number, userId: number|null, messageCount: number,
- *     questionId: number|null }>>} `questionId` is the phase's first legacy
- *     question, for the dashboard until #1378.
+ *     groupId: number, userId: number|null, messageCount: number }>>}
  */
 export async function countPhaseMessages(phaseId, { query = rpg2.execSQL } = {}) {
     const rows = await query({
@@ -239,10 +230,9 @@ export async function countPhaseMessages(phaseId, { query = rpg2.execSQL } = {})
     return rows.map(row => ({
         chatRoomId:   Number(row.chat_room_id),
         phaseId:      Number(row.phase_id),
-        teamId:       Number(row.group_id),
+        groupId:      Number(row.group_id),
         userId:       row.user_id == null ? null : Number(row.user_id),
         messageCount: Number.parseInt(row.message_count, 10),
-        questionId:   row.legacy_question_id == null ? null : Number(row.legacy_question_id),
     }));
 }
 

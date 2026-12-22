@@ -1,5 +1,6 @@
-import * as DesignHelpers from "../../helpers/design-helpers.js";
-import { DashboardDataJoiners } from "../../helpers/dashboard-data-joiners.js";
+import { buildPhaseState } from "../../helpers/dashboard-data-joiners.js";
+import { phaseItems } from "../../helpers/dashboard-item-views.js";
+import { phaseResponses } from "../../helpers/submitted-responses.js";
 import {
     phaseEnabledServiceIds,
     serviceDisplayName,
@@ -14,7 +15,6 @@ import {
     defaultSelectedPhaseId,
     isOneColumnLayout,
     participantMatchCount,
-    phaseQuestionTexts,
     phaseResponseCounts,
     resolveSelectedPhaseId,
     selectedPhaseData,
@@ -45,8 +45,10 @@ export function DashboardController($scope, $routeParams, $http,
     const vm = this;
 
     // The activity's design as the designs list gives it (#1326): its document
-    // under `design` and its row's fields. The design card reads it; the
-    // dashboard reads the document, `vm.designObj`.
+    // under `design` and its row's fields. The design card reads it. The
+    // dashboard reads `vm.designObj`, the design the activity runs: the
+    // descriptor's snapshot of it (#1368), since a launched design can still
+    // be edited, or else the listed document.
     vm.designEntry = null;
     vm.designObj = null;
     vm.associatedCase = null;
@@ -87,12 +89,9 @@ export function DashboardController($scope, $routeParams, $http,
     // when the teacher starts the next phase, selects another phase or
     // leaves the responses; nothing of it is kept.
     vm.detail = null;
-    // Each phase's data with its questions merged with the design's, worked
-    // out once per phase data so the panel's bindings settle.
+    // Each phase's data as the panel shows it, worked out once per phase
+    // data so the panel's bindings settle.
     const detailPhaseDataByPhase = new WeakMap();
-    // Each design phase's question texts, worked out once per phase so the
-    // tables' bindings keep the same array between digests.
-    const questionTextsByDesignPhase = new WeakMap();
 
     // "Hide names" (#897): while it is on, every student is shown by a
     // pseudonym (helpers/hidden-names.js). It always starts off and is not
@@ -270,19 +269,6 @@ export function DashboardController($scope, $routeParams, $http,
         return aiServicesTurnedOff(vm.activityState?.descriptor);
     };
 
-    // The text of each question of a started phase, for the response table's
-    // column headers (#895). The same array on every call for a phase.
-    vm.questionTexts = function(phaseDescriptor) {
-        const designPhase = vm.getDesignPhaseForDescriptor(phaseDescriptor);
-        if (!designPhase || typeof designPhase !== "object") {
-            return null;
-        }
-        if (!questionTextsByDesignPhase.has(designPhase)) {
-            questionTextsByDesignPhase.set(designPhase, phaseQuestionTexts(designPhase));
-        }
-        return questionTextsByDesignPhase.get(designPhase);
-    };
-
     vm.selectedPhaseCounts = function() {
         return phaseResponseCounts(vm.selectedPhase());
     };
@@ -348,13 +334,10 @@ export function DashboardController($scope, $routeParams, $http,
     };
 
     // Opens the response detail panel on a row of a phase's table: a
-    // student's answers, or a group's answers and chat. Only
-    // semantic-differential designs have a detail. Another row replaces the
-    // panel's content.
+    // student's answers, or a group's answers and chat. Each item shows
+    // through its type's view (#1378), whatever the phase mixes. Another row
+    // replaces the panel's content.
     vm.openResponseDetail = function(row, phaseData, options = {}) {
-        if (vm.designObj?.type !== "semantic_differential") {
-            return;
-        }
         const selection = detailSelection(row, phaseData, options);
         if (selection) {
             vm.detail = selection;
@@ -432,9 +415,18 @@ export function DashboardController($scope, $routeParams, $http,
             && !isFinishedStatus;
     };
 
+    // The design's phase of a started phase: by its key in the design
+    // (#1374), or else by its number.
     vm.getDesignPhaseForDescriptor = function(phaseDescriptor) {
         const designPhases = vm.designObj?.phases || [];
         const phaseNumber = Number(phaseDescriptor?.number);
+        const phaseKey = phaseDescriptor?.phaseKey;
+        const byKey = typeof phaseKey === "string"
+            ? designPhases.find(phase => phase?.key === phaseKey)
+            : null;
+        if (byKey) {
+            return byKey;
+        }
 
         return designPhases.find((phase, index) => {
             const designPhaseNumber = Number(phase?.number || index + 1);
@@ -450,62 +442,19 @@ export function DashboardController($scope, $routeParams, $http,
         return vm.getDesignPhaseForDescriptor(phaseDescriptor)?.chat === true;
     };
 
+    // A started phase's data as the response detail shows it: whether its
+    // design phase has a chat. Its items come with it (`phaseData.items`).
     vm.hydratePhaseDataForDetail = function(phaseData) {
         const descriptor = phaseData?.descriptor;
-        const descriptorQuestions = descriptor?.questions || [];
-
-        if (!descriptor || descriptorQuestions.length === 0) {
+        if (!descriptor) {
             return phaseData;
         }
-
-        const phaseIndex = Number(descriptor.number) - 1;
-        const designPhase = vm.getDesignPhaseForDescriptor(descriptor) || vm.designObj?.phases?.[phaseIndex];
-        const designQuestions = designPhase?.questions || [];
-
-        if (designQuestions.length === 0) {
-            return {
-                ...phaseData,
-                descriptor: {
-                    ...descriptor,
-                    chat: vm.isChatEnabledForPhase(descriptor),
-                },
-            };
-        }
-
-        const mergedQuestions = descriptorQuestions.map((question, index) => {
-            const descriptorNumber = Number(question?.number || question?.order || index + 1);
-            const matchedDesignQuestion =
-                designQuestions.find((dq) => Number(dq?.number || dq?.order || 0) === descriptorNumber)
-                || designQuestions.find((dq) => Number(dq?.id || 0) === Number(question?.id || 0))
-                || designQuestions[index]
-                || {};
-
-            const mergedAnsFormat = {
-                ...(matchedDesignQuestion?.ans_format || {}),
-                ...(question?.ans_format || {}),
-            };
-
-            return {
-                ...matchedDesignQuestion,
-                ...question,
-                ans_format: mergedAnsFormat,
-                q_text: question?.q_text || matchedDesignQuestion?.q_text || null,
-                text: question?.text || matchedDesignQuestion?.q_text || matchedDesignQuestion?.text || null,
-                leftPole: question?.leftPole || mergedAnsFormat?.l_pole || matchedDesignQuestion?.leftPole || null,
-                rightPole: question?.rightPole || mergedAnsFormat?.r_pole || matchedDesignQuestion?.rightPole || null,
-                range: Number(question?.range || mergedAnsFormat?.values || matchedDesignQuestion?.range || 0),
-                justify: typeof question?.justify === "boolean"
-                    ? question.justify
-                    : Boolean(mergedAnsFormat?.just_required),
-            };
-        });
-
         return {
             ...phaseData,
+            items: Array.isArray(phaseData.items) ? phaseData.items : phaseItems(descriptor),
             descriptor: {
                 ...descriptor,
                 chat: vm.isChatEnabledForPhase(descriptor),
-                questions: mergedQuestions,
             },
         };
     };
@@ -638,7 +587,7 @@ export function DashboardController($scope, $routeParams, $http,
                     id:        vm.activityState.descriptor.designId,
                     userOwned: true,
                 };
-            vm.designObj = vm.designEntry.design ?? null;
+            vm.designObj = vm.activityState.descriptor.design ?? vm.designEntry.design ?? null;
             vm.associatedCase = await vm.loadAssociatedCase(vm.activityState.descriptor.designId);
             vm.designEntry.associatedCase = vm.associatedCase;
     
@@ -748,20 +697,16 @@ export function DashboardController($scope, $routeParams, $http,
                 return;
             }
 
-            const designType = vm.designObj.type;
-            const builder = dashboardStateBuilders[designType];
-    
-            if (!builder) throw new Error(`No builder found for design type: ${designType}`);
-    
             const phaseDescriptor = vm.activityState.descriptor.phases.find(p => p.id == phaseId);
             if (!phaseDescriptor) throw new Error(`Phase descriptor not found for phaseId: ${phaseId}`);
-    
-            const phaseResponses = vm.activityState.responses.find(
-                pr => pr.phase_number == phaseDescriptor.number
-            )?.responses ?? [];
-    
+
+            // The phase's items of any type, through the dashboard's item
+            // views (#1378), and its responses by phase id.
+            const items = phaseItems(phaseDescriptor);
+            const responses = phaseResponses(vm.activityState.responses, phaseId);
+
             let [groups, chatMessageCount] = [null, null];
-            if (DesignHelpers.isGroupPhaseByPhaseDescriptor(phaseDescriptor)) {
+            if (phaseDescriptor.mode === "team") {
                 [groups, chatMessageCount] = await Promise.all([
                     ActivityStateService.getGroups(phaseId),
                     ActivityStateService.getChatMessageCount(phaseId),
@@ -769,79 +714,25 @@ export function DashboardController($scope, $routeParams, $http,
             }
 
             const phaseStats = await ActivityStateService.getPhaseStats(phaseId);
-    
-            phaseState = builder(
-                phaseDescriptor, 
-                phaseResponses, 
-                vm.userList, 
-                groups, 
-                chatMessageCount,
-                phaseState
-            );
 
-            return { descriptor: phaseDescriptor, state: phaseState, stats: phaseStats };
+            const state = buildPhaseState({
+                descriptor:    phaseDescriptor,
+                items,
+                responses,
+                users:         vm.userList,
+                groups,
+                chatMessageCount,
+                translate:     translateInstant,
+                previousState: phaseState,
+            });
+
+            return { descriptor: phaseDescriptor, items, state, stats: phaseStats };
         } catch (error) {
             console.error(`Failed to load dashboard state for phaseId: ${phaseId}`, error);
             return null;
         }
     };
-    
-    const genericBuilder = (phaseDescriptor, responses, users, groups, chatMessageCount, 
-        builderSteps, phaseState = null) => {
-        try {
-            phaseState = builderSteps.joinPhaseData(
-                phaseDescriptor, 
-                responses, 
-                users, 
-                chatMessageCount, 
-                phaseState);
-    
-            if (DesignHelpers.isGroupPhaseByPhaseDescriptor(phaseDescriptor)) {
-                phaseState = builderSteps.addGroupInfo(phaseState, groups);
-                if (typeof builderSteps.addExternalGroupChatInfo === "function") {
-                    phaseState = builderSteps.addExternalGroupChatInfo(
-                        phaseState,
-                        chatMessageCount,
-                        phaseDescriptor.questions
-                    );
-                }
-                phaseState = builderSteps.updateGroupStatistics(phaseState, $translate.instant);
-            }
-    
-            return phaseState;
-        } catch (error) {
-            console.error("Error building dashboard state", error);
-            throw error;
-        }
-    };
-    
-    const dashboardStateBuilders = {
-        semantic_differential: (phaseDescriptor, responses, users, groups, 
-                                chatMessageCount, phaseState) =>
-            genericBuilder(
-                phaseDescriptor, 
-                responses,
-                users,
-                groups,
-                chatMessageCount,
-                DashboardDataJoiners.semantic_differential,
-                phaseState
-            ),
-        ranking: (phaseDescriptor, responses, users, groups, 
-                  chatMessageCount, phaseState) =>
-            DashboardDataJoiners.ranking.assignRankingClusters(
-                genericBuilder(
-                    phaseDescriptor, 
-                    responses,
-                    users,
-                    groups,
-                    chatMessageCount,
-                    DashboardDataJoiners.ranking,
-                    phaseState
-                )
-            ),
-    };
-    
+
     vm.endActivity = function() {    
         vm.lastPhaseDeadlineNotice = null;
         $http.post('/activities/' + vm.sessionId + '/finish')

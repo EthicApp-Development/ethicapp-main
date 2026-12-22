@@ -1,4 +1,5 @@
 import { isSessionEvent, nextPhaseClock } from "../helpers/phase-clock-state.js";
+import { mergeSubmittedResponse, submittedResponse } from "../helpers/submitted-responses.js";
 import {
     TRANSITION_ACTIONS,
     phaseTransitionAction,
@@ -42,88 +43,29 @@ let ActivityStateService = function($http, TeacherSocketService, now = () => Dat
         chatRefreshIntervals: new Map(),
         activityStates: {}, // Activity states
         listeners: {}, // Subscribed listeners
-        rankingResponseMerger: async function(sessionId, response, responses) {
-            const phases = await service.getInstancedPhases(sessionId, false);
-            const phaseNumber = phases.find((phase) =>
-                Number(phase.id) === Number(response.phaseId)
-            )?.number;
-
-            if (phaseNumber === undefined || phaseNumber === null) {
-                console.warn(`[ActivityStateService] Could not resolve phaseNumber for ranking response in session ${sessionId}.`, {
-                    phaseId: response.phaseId,
-                    phases,
-                });
-                return;
+        /**
+         * Keeps a response the teacher's `onResponseSubmitted` notice brought
+         * (#1378): `{ itemInstanceId, itemKey, userId, groupId, body,
+         * iteration, submittedAt, phaseId }`, the same for every item type.
+         * Only a phase of this activity counts, since the teacher's socket
+         * may be in the rooms of several activities; the first response
+         * reads the activity's responses, which already hold it.
+         *
+         * @returns {Promise<boolean>} Whether the response was kept.
+         */
+        mergeSubmittedResponse: async function(sessionId, data) {
+            const state = service.activityStates[sessionId];
+            const phase = (state?.phases || []).find(candidate =>
+                Number(candidate?.id) === Number(data?.phaseId));
+            if (!phase || !submittedResponse(data)) {
+                console.debug(`[ActivityStateService] Ignoring a response that is not of session ${sessionId}.`,
+                    data);
+                return false;
             }
-
-            let phaseResponses = responses.find(
-                (prs) => Number(prs.phase_number) === Number(phaseNumber)
-            );
-
-            if (!phaseResponses) {
-                phaseResponses = {
-                    phase_number: phaseNumber,
-                    responses: [],
-                };
-                responses.push(phaseResponses);
+            if (!Array.isArray(state.responses)) {
+                await service.getResponses(sessionId, true);
             }
-
-            const responseItems = Array.isArray(response.items) ? response.items : [];
-            responseItems.forEach((item) => {
-                const existingResponse = phaseResponses.responses.find(resp =>
-                    Number(resp.uid) === Number(response.uid) &&
-                    Number(resp.actorid) === Number(item.actorid)
-                );
-
-                if (existingResponse) {
-                    existingResponse.orden = item.orden;
-                    existingResponse.description = item.description;
-                } else {
-                    phaseResponses.responses.push({
-                        uid: response.uid,
-                        actorid: item.actorid,
-                        orden: item.orden,
-                        description: item.description,
-                    });
-                }
-            });
-        },
-        semanticDifferentialResponseMerger: async function(sessionId, response, responses) {
-            const phases = await service.getInstancedPhases(sessionId, false);
-            const phaseNumber = phases.find((phase) =>
-                Number(phase.id) === Number(response.phaseId)
-            )?.number;
-
-            if (phaseNumber === undefined || phaseNumber === null) {
-                console.warn(`[ActivityStateService] Could not resolve phaseNumber for semantic_differential response in session ${sessionId}.`, {
-                    phaseId: response.phaseId,
-                    phases,
-                });
-                return;
-            }
-
-            const phaseResponses = responses.find(
-                (prs) => Number(prs.phase_number) === Number(phaseNumber)
-            );
-
-            const existingResponse = phaseResponses?.responses.find(resp => resp.uid === response.uid
-                && resp.did == response.did);
-
-            if (existingResponse) {
-                existingResponse.comment = response.comment;
-                existingResponse.sel = response.sel;
-            } else {
-                const { type, ...responseWithoutType } = response;
-                if (!phaseResponses) {
-                    responses.push({
-                        phase_number: phaseNumber,
-                        responses: [responseWithoutType]
-                    });
-                }
-                else {
-                    phaseResponses.responses.push(responseWithoutType);
-                }
-            }
+            return mergeSubmittedResponse(state.responses, data, { phaseNumber: phase.number });
         },
         loadActivityState: async function(sessionId) {
             try {
@@ -214,23 +156,9 @@ let ActivityStateService = function($http, TeacherSocketService, now = () => Dat
                     next: async (data) => {
                         try {
                             console.debug(`[ActivityStateService] onResponseSubmitted received for session ${sessionId}:`, data);
-                            const handler = service.responseMergeHandlers[data.type];
-                            
-                            if (!handler) {
-                                const msg = `[ActivityStateService] No handler available for incoming response type '${data.type}'`;
-                                console.error(msg, data);
+                            if (!(await service.mergeSubmittedResponse(sessionId, data))) {
                                 return;
                             }
-
-                            // If this is the first response, fetch the responses, including the
-                            // one that just arrived. That is, have the API conform the appropriate data
-                            // structure to accommodate the next responses that arrive.
-                            if (!service.activityStates[sessionId].responses) {
-                                // load activity responses
-                                await service.getResponses(sessionId, true);
-                            }
-
-                            await handler(sessionId, data, service.activityStates[sessionId].responses);
 
                             console.debug(`Response submitted for session ${sessionId}:`, 
                                 JSON.stringify(data));
@@ -394,7 +322,9 @@ let ActivityStateService = function($http, TeacherSocketService, now = () => Dat
                 const activityState = service.activityStates[sessionId];
                 const descriptor = activityState?.descriptor;
                 const currentPhase = descriptor?.currentPhase;
-                const currentPhaseDescriptor = descriptor?.phases?.find((phase) =>
+                // The started phases (GET /activities/:id/phases) carry
+                // `chat`; the descriptor's phases do not.
+                const currentPhaseDescriptor = activityState?.phases?.find((phase) =>
                     Number(phase.id) === Number(currentPhase?.id)
                 ) || currentPhase;
 
@@ -606,6 +536,9 @@ let ActivityStateService = function($http, TeacherSocketService, now = () => Dat
             return response.data.pseudonyms;
         },
 
+        // The messages of each author in each chat room of a phase (#1378):
+        // `[{ chatRoomId, phaseId, groupId, userId, messageCount }]`, an AI
+        // agent's under `userId` null. Empty on a failure.
         getChatMessageCount: async function(phaseId) {
             try {
                 // Make the HTTP GET request to the endpoint
@@ -643,25 +576,16 @@ let ActivityStateService = function($http, TeacherSocketService, now = () => Dat
             }
         },
 
-        getChatMessages: async function(groupId, questionId) {
-            try {
-                // Make the HTTP GET request to the endpoint
-                const response = await $http.get(`/groups/${groupId}/question/${questionId}/chat_messages`);
-                
-                // Check if the response data is valid and contains the expected "chat_transcript" field
-                if (response && response.data && Array.isArray(response.data.chat_transcript)) {
-                    return response.data.chat_transcript; // Return the list of chat messages
-                } else {
-                    console.warn("Unexpected response format:", response);
-                    return []; // Return an empty array if the format is not as expected
-                }
-            } catch (error) {
-                // Log the error for debugging purposes
-                console.error("Error fetching chat messages:", error);
-                return []; // Return an empty array in case of an error
-            }
-        },
-
+        /**
+         * A group's members and their latest responses to the phase's items
+         * (GET /groups/:group_id/responses, #1374): `responses`, one entry
+         * per member and item instance, with `body` null for a member who
+         * has not answered, and `chatRoomId`, the group's chat room in the
+         * phase (open, or else the latest closed one), or null. Never
+         * throws: a failure gives no responses and no room.
+         *
+         * @returns {Promise<{ responses: Array<Object>, chatRoomId: number|null }>}
+         */
         getGroupResponses: async function(groupId, phaseId) {
             try {
                 const response = await $http.get(`/groups/${groupId}/responses`, {
@@ -669,15 +593,18 @@ let ActivityStateService = function($http, TeacherSocketService, now = () => Dat
                 });
 
                 if (response?.data && Array.isArray(response.data.responses)) {
-                    return response.data.responses;
+                    const chatRoomId = Number(response.data.chatRoomId);
+                    return {
+                        responses:  response.data.responses,
+                        chatRoomId: Number.isInteger(chatRoomId) && chatRoomId > 0 ? chatRoomId : null,
+                    };
                 }
 
                 console.warn("Unexpected response format:", response);
-                return [];
             } catch (error) {
                 console.error(`Error fetching responses for group ${groupId} in phase ${phaseId}:`, error);
-                return [];
             }
+            return { responses: [], chatRoomId: null };
         },
 
         getActivityState: async function(sessionId, refresh = false) {
@@ -896,11 +823,6 @@ let ActivityStateService = function($http, TeacherSocketService, now = () => Dat
             await service.getActivityDescriptor(sessionId, true);
             await service.getResponses(sessionId, true);
         },
-    };
-
-    service.responseMergeHandlers = {
-        ranking: service.rankingResponseMerger,
-        semantic_differential : service.semanticDifferentialResponseMerger
     };
 
     return service; 
