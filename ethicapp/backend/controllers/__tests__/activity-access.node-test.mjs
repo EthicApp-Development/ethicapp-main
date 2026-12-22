@@ -22,6 +22,17 @@ import {
     SESSION_OWNERSHIP_SQL,
 } from "../../helpers/activity-owner-helper.js";
 import { PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL } from "../../helpers/activity-design.js";
+import { LATEST_ROOM_SQL } from "../../helpers/chat-rooms.js";
+import { SESSION_CHAT_ROOMS_SQL } from "../../helpers/teacher-activity-items.js";
+import {
+    PHASE_ITEM_INSTANCES_SQL,
+    SESSION_ITEM_INSTANCES_SQL,
+} from "../../helpers/student-item-state.js";
+import {
+    GROUP_TEACHER_RESPONSES_SQL,
+    SESSION_TEACHER_RESPONSES_SQL,
+} from "../../helpers/teacher-activity-responses.js";
+import { PHASE_LATEST_RESPONSE_BODIES_SQL } from "../../helpers/phase-statistics.js";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 import { rankingDesignV2 } from "./design-v2-documents.mjs";
 
@@ -127,6 +138,24 @@ function groupOf(phaseId, userId) {
 }
 
 const SD_DESIGN = { type: "semantic_differential", phases: [] };
+// The phase's item instance (#1374).
+const ITEM_INSTANCE_ID = 31;
+const ITEM_KEY = "5d0f3c1e-0b1d-4f7a-9a55-6f1c2a3b4c5d";
+const ITEM_DEFINITION = Object.freeze({
+    q_text: "Is it fair?", l_pole: "No", r_pole: "Yes", points: 5, just_required: false,
+    justification_minimum_length_required: false, min_just_length: 0,
+});
+const itemInstanceRow = phaseId => ({
+    id:                ITEM_INSTANCE_ID,
+    phase_id:          phaseId,
+    phase_number:      1,
+    item_key:          ITEM_KEY,
+    position:          0,
+    item_type:         "semantic-differential",
+    definition_schema: "semantic-differential/v1",
+    definition:        ITEM_DEFINITION,
+    revision:          1,
+});
 const JOIN_CODE = "JOIN42";
 // The document a launch reads to store its time mode (#1109).
 let launchedDesign = SD_DESIGN;
@@ -175,12 +204,12 @@ function rowsFor(sql, params = []) {
         return (sessions.get(first)?.participants ?? [])
             .map(uid => ({ id: uid, name: names.get(uid) ?? null, role: "A", device: null }));
     }
-    if (/->>'type' AS design_type/u.test(sql)) {
-        return [{ design_type: "semantic_differential" }];
-    }
-    if (/FROM differential_selection AS s/u.test(sql)) {
-        const response = { stageid: PHASE_ID, orden: 1, uid: STUDENT.uid, tmid: GROUP_ID };
-        return [{ ...response, did: 1, sel: 3, phase_number: 1 }];
+    if (sql === SESSION_TEACHER_RESPONSES_SQL) {
+        return [{
+            item_instance_id: ITEM_INSTANCE_ID, item_key: ITEM_KEY, user_id: STUDENT.uid,
+            group_id: GROUP_ID, body: { value: 3 }, iteration: 2, submitted_at: null,
+            position: 0, phase_id: PHASE_ID, phase_number: 1,
+        }];
     }
     if (/FROM teams\s+WHERE id = \$1\s+AND stageid = \$2/u.test(sql)) {
         return groups.get(first)?.stageid === second ? [{ id: first }] : [];
@@ -189,9 +218,31 @@ function rowsFor(sql, params = []) {
         const phase = phases.get(first);
         return phase ? [{ sesid: phase.sesid }] : [];
     }
-    if (/FROM differential AS d\s+INNER JOIN teamusers AS tu/u.test(sql)) {
-        const response = { stageid: second, orden: 1, did: 1, uid: STUDENT.uid };
-        return [{ ...response, user_name: "Ana", tmid: first, sel: 3 }];
+    if (sql === GROUP_TEACHER_RESPONSES_SQL) {
+        return [{
+            item_instance_id: ITEM_INSTANCE_ID, item_key: ITEM_KEY, position: 0, phase_id: second,
+            group_id: first, user_id: STUDENT.uid, user_name: "Ana", body: { value: 3 },
+            iteration: 1, submitted_at: null,
+        }];
+    }
+    if (sql === SESSION_ITEM_INSTANCES_SQL) {
+        return [...phases].filter(([, phase]) => phase.sesid === first)
+            .map(([id]) => itemInstanceRow(id));
+    }
+    if (sql === SESSION_CHAT_ROOMS_SQL) {
+        return [...groups].filter(([, group]) => phases.get(group.stageid)?.sesid === first)
+            .map(([id, group]) => ({ id: 88, phase_id: group.stageid, group_id: id, closed_at: null }));
+    }
+    if (sql === LATEST_ROOM_SQL) {
+        return groups.get(second)?.stageid === first
+            ? [{ id: 88, session_id: SESSION_ID, phase_id: first, group_id: second }]
+            : [];
+    }
+    if (sql === PHASE_ITEM_INSTANCES_SQL) {
+        return phases.has(first) ? [itemInstanceRow(first)] : [];
+    }
+    if (sql === PHASE_LATEST_RESPONSE_BODIES_SQL) {
+        return [{ item_instance_id: ITEM_INSTANCE_ID, user_id: STUDENT.uid, iteration: 1, body: { value: 2 } }];
     }
     if (/grouping\s+FROM stages\s+WHERE sesid = \$1/u.test(sql)) {
         return [...phases].filter(([, phase]) => phase.sesid === first)
@@ -204,12 +255,6 @@ function rowsFor(sql, params = []) {
     }
     if (/COUNT\(\*\) AS student_count/u.test(sql)) {
         return [{ student_count: "2" }];
-    }
-    if (/SELECT d\.id AS question_id, d\.justify/u.test(sql)) {
-        return [{ question_id: 1, justify: false }];
-    }
-    if (/FROM differential_selection ds/u.test(sql)) {
-        return [{ count: "1" }];
     }
     if (/FROM teams AS t\s+LEFT JOIN teamusers AS tu/u.test(sql)) {
         return [...groups].filter(([, group]) => group.stageid === first)
@@ -632,6 +677,8 @@ describe("GET /activities/:session_id/responses", () => {
 
         assert.equal(status, 200);
         assert.equal(body.phases[0].phase_number, 1);
+        assert.equal(body.phases[0].responses[0].itemInstanceId, ITEM_INSTANCE_ID);
+        assert.equal(body.phases[0].responses[0].did, ITEM_INSTANCE_ID);
     });
 });
 
@@ -650,6 +697,8 @@ describe("GET /activities/:session_id/phases", () => {
 
         assert.equal(status, 200);
         assert.deepEqual(body.phases.map(({ id }) => id), [PHASE_ID]);
+        assert.deepEqual(body.phases[0].items.map(item => item.itemInstanceId), [ITEM_INSTANCE_ID]);
+        assert.deepEqual(body.phases[0].chatRooms, [{ chatRoomId: 88, groupId: GROUP_ID, closed: false }]);
     });
 });
 
@@ -668,6 +717,8 @@ describe("GET /groups/:group_id/responses", () => {
 
         assert.equal(status, 200);
         assert.equal(body.responses[0].groupId, GROUP_ID);
+        assert.equal(body.responses[0].questionId, ITEM_INSTANCE_ID);
+        assert.equal(body.chatRoomId, 88);
     });
 
     it("answers 404 for a group of another phase", async () => {
@@ -691,6 +742,8 @@ describe("GET /phases/:id/stats", () => {
 
         assert.equal(status, 200);
         assert.equal(body.expectedResponsesPerQuestion, 2);
+        assert.equal(body.items[0].statistics.count, 1);
+        assert.deepEqual(body.responseStats, [{ question: ITEM_INSTANCE_ID, responses: 1 }]);
     });
 });
 
@@ -884,6 +937,7 @@ describe("GET /activities/:session_id/descriptor", () => {
         assert.equal(body.descriptor.designTitle, "Privacy", "the design's title, trimmed");
         assert.equal(body.descriptor.status, "in_progress");
         assert.deepEqual(body.descriptor.phases.map(({ id }) => id), [PHASE_ID]);
+        assert.deepEqual(body.descriptor.phases[0].questions.map(({ id }) => id), [ITEM_INSTANCE_ID]);
         assert.equal(body.descriptor.timeMode, "soft", "the time mode chosen at launch (#1109)");
     });
 

@@ -195,17 +195,36 @@ describe("previousResponsePhaseNumbers", () => {
 });
 
 describe("legacyResponseSignals", () => {
-    it("maps a stored response to the v1 socket payload and hook context", () => {
+    it("maps a stored response to the teacher's socket payload and the v1 hook context", () => {
         const { notification, hookContext } = legacyResponseSignals({
             sessionId:    10,
             phaseId:      70,
             userId:       9,
-            itemInstance: { id: 21, itemType: "semantic-differential" },
-            response:     { id: 300, body: { value: 4 } },
+            itemInstance: { id: 21, itemKey: "item-key", itemType: "semantic-differential" },
+            response:     {
+                id:             300,
+                itemInstanceId: 21,
+                userId:         9,
+                groupId:        77,
+                body:           { value: 4 },
+                iteration:      3,
+                submittedAt:    "2026-12-21T12:00:00.000Z",
+            },
         });
 
+        // The response in the shape of the teacher's APIs, with its phase
+        // (#1374), and the v1 fields the dashboard reads until #1378.
+        const v1Payload = { type: "semantic_differential", uid: 9, did: 21, sel: 4, comment: null };
         assert.deepEqual(notification, {
-            type: "semantic_differential", uid: 9, did: 21, sel: 4, comment: null,
+            itemInstanceId: 21,
+            itemKey:        "item-key",
+            userId:         9,
+            groupId:        77,
+            body:           { value: 4 },
+            iteration:      3,
+            submittedAt:    "2026-12-21T12:00:00.000Z",
+            phaseId:        70,
+            ...v1Payload,
         });
         assert.deepEqual(hookContext, {
             sessionId:       10,
@@ -214,7 +233,7 @@ describe("legacyResponseSignals", () => {
             questionId:      21,
             designType:      "semantic_differential",
             requestPayload:  { phaseId: 70, questionId: 21, value: 4, justification: "" },
-            responsePayload: notification,
+            responsePayload: v1Payload,
             source:          { kind: "response", id: 300 },
         });
     });

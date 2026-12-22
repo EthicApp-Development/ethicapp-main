@@ -276,8 +276,18 @@ describe("responses with their history (#1372)", { skip: SKIP_REASON }, () => {
             group_id:        null,
             response_schema: "semantic-differential-response/v1",
         }]);
-        assert.deepEqual(notifyTeacher.mock.calls[0].arguments[2], {
-            type: "semantic_differential", uid: student.uid, did: first.itemInstanceId, sel: 2, comment: null,
+        // The v1 fields of the teacher's notification, next to the response
+        // in the shape of the teacher's APIs (#1374).
+        const { type, uid, did, sel, comment, itemInstanceId, phaseId } =
+            notifyTeacher.mock.calls[0].arguments[2];
+        assert.deepEqual({ type, uid, did, sel, comment, itemInstanceId, phaseId }, {
+            type:           "semantic_differential",
+            uid:            student.uid,
+            did:            first.itemInstanceId,
+            sel:            2,
+            comment:        null,
+            itemInstanceId: first.itemInstanceId,
+            phaseId:        first.id,
         });
     });
 
