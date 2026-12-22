@@ -3,10 +3,10 @@
 //
 // V57 cannot be replayed inside a transaction of the shared database, which
 // is already at V57 or later: its legacy tables are gone. So the test builds
-// a database of its own on the same server, applies V1 to V56 there as
-// Flyway would (each file in a transaction, in version order), seeds it with
-// legacy and generic activities, applies V57 and checks the result. The
-// database is dropped at the end, also when a check fails.
+// a database of its own on the same server (migration-database.mjs), applies
+// V1 to V56 there as Flyway would, seeds it with legacy and generic
+// activities, applies V57 and checks the result. The database is dropped at
+// the end, also when a check fails.
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database whose role may create databases (the postgres
@@ -14,13 +14,11 @@
 // message, when the role may not.
 
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import pg from "pg";
+import { openMigrationDatabase } from "./migration-database.mjs";
 
 const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
-const MIGRATIONS_URL = new URL("../../../../database/migrations/", import.meta.url);
 
 const LEGACY_TABLES = Object.freeze([
     "differential", "differential_selection", "differential_chat",
@@ -55,33 +53,9 @@ const SNAPSHOT = Object.freeze({
     phases:        [],
 });
 
-let admin = null;
+let database = null;
 let client = null;
-let databaseName = null;
-let skipReason = DATABASE_URL
-    ? false
-    : "ETHICAPP_INTEGRATION_DATABASE_URL is not set; integration tests skipped.";
-
-// The versioned migrations, in version order (V1, V2, ..., V10, ...).
-async function migrationFiles() {
-    const names = (await readdir(MIGRATIONS_URL))
-        .map(name => ({ name, match: /^V(\d+)__.+\.sql$/u.exec(name) }))
-        .filter(({ match }) => match)
-        .map(({ name, match }) => ({ name, version: Number(match[1]) }));
-    return names.sort((left, right) => left.version - right.version);
-}
-
-async function applyMigration(name) {
-    const sql = await readFile(new URL(name, MIGRATIONS_URL), "utf8");
-    await client.query("BEGIN");
-    try {
-        await client.query(sql);
-        await client.query("COMMIT");
-    } catch (error) {
-        await client.query("ROLLBACK");
-        throw new Error(`${name} failed: ${error.message}`, { cause: error });
-    }
-}
+let skipReason = false;
 
 async function one(sql, params = []) {
     const { rows } = await client.query(sql, params);
@@ -155,10 +129,18 @@ async function seedAtV56() {
         VALUES ('ats', 'user-forgotten', 'completed', $1) RETURNING id;`, [beto]);
     await client.query(
         "INSERT INTO takeout_requests (id, user_id) VALUES ($1, $2);", [randomUUID(), teacher]);
-    // A callback that matched no job and names no session.
+    // A Case Analyst callback that matched no job: it names a case, not an
+    // activity (the shape of case-analyst-evaluation's callbacks).
     await client.query(`
         INSERT INTO external_service_results (service_id, hook_name, status, raw_payload)
-        VALUES ('polyadic', 'unknown', 'unknown-correlation', '{"caseId": 4}');`);
+        VALUES ('case-analyst-evaluation', 'callback-received', 'unknown-correlation', $1);`,
+    [{
+        schemaVersion: "case-evaluation-result/v1",
+        taskId:        "task-1",
+        status:        "completed",
+        clientContext: { service: "case-analyst-evaluation", correlationId: "999", caseId: "4" },
+        evaluation:    {},
+    }]);
     // A tutor's callback that matched no job, whose payload names its
     // activity in the client context: it goes with the activities.
     await client.query(`
@@ -350,43 +332,21 @@ describe("V57: the legacy activity tables are dropped and every activity is wipe
     let preserved = null;
 
     before(async () => {
+        database = await openMigrationDatabase(DATABASE_URL, "it1380_v57");
+        ({ skipReason, client } = database);
         if (skipReason) {
             return;
         }
-        admin = new pg.Client({ connectionString: DATABASE_URL });
-        await admin.connect();
-        const { rows: [role] } = await admin.query(
-            "SELECT rolcreatedb OR rolsuper AS allowed FROM pg_roles WHERE rolname = current_user;");
-        if (!role?.allowed) {
-            skipReason = "The integration role may not create databases; the V57 test is skipped.";
-            return;
-        }
-        databaseName = `it1380_v57_${randomBytes(6).toString("hex")}`;
-        await admin.query(`CREATE DATABASE ${databaseName};`);
-        const url = new URL(DATABASE_URL);
-        url.pathname = `/${databaseName}`;
-        client = new pg.Client({ connectionString: url.toString() });
-        await client.connect();
-
-        const files = await migrationFiles();
-        for (const { name } of files.filter(file => file.version <= 56)) {
-            await applyMigration(name);
-        }
+        await database.migrateTo(56);
         preserved = await seedAtV56();
         kept = await keptRows();
         assert.ok(await count("sessions") === 3 && await count("differential") === 1,
             "the database at V56 holds the seeded activities");
-        const v57 = files.find(file => file.version === 57);
-        assert.ok(v57, "V57 exists");
-        await applyMigration(v57.name);
+        await database.migrateTo(57);
     });
 
     after(async () => {
-        await client?.end();
-        if (databaseName) {
-            await admin.query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE);`);
-        }
-        await admin?.end();
+        await database?.close();
     });
 
     it("drops the legacy tables", async (t) => {

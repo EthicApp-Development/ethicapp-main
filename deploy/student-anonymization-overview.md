@@ -79,9 +79,11 @@ The current job anonymizes or clears:
   `users.anonymized_at`, `users.anonymization_run_id`.
 - Account metadata: `users.sex`, `users.last_login_at`,
   `users.profile_image_path`, `users.profile_image_topbar_path`.
-- Student free-text fields: `differential_selection.comment`,
-  `differential_chat.content`, `chat.content`,
-  `actor_selection.description`.
+- Student free-text fields of the generic model (V56): the free-text
+  fields of `responses.body` (the `justification` of a semantic
+  differential response, `management-console/backend/helpers/activity-text-redaction.js`)
+  and `chat_messages.content`. The legacy tables (`differential_selection`,
+  `differential_chat`, `chat`, `actor_selection`) are gone since V57.
 - AI service payloads of the student's work: every string in
   `external_service_results.raw_payload`, `sanitized_payload` and
   `adapter_result`, and in `external_service_jobs.outbound_payload`, for the
@@ -476,9 +478,10 @@ run status, failed account count, and restoration checks.
   as a material.
 - Issue #553 tracks a separate retention/minimization policy for
   `activity_report_exports` audit metadata.
-- Agent replies that EthicApp stores in the group chat (`chat` and
-  `differential_chat` rows of an external agent, and room-level Polyadic
-  callback results without a `user_id`) can quote a forgotten student. They
+- Agent replies that EthicApp stores in the group chat (`chat_messages`
+  rows of an external agent, since V57 dropped the legacy `chat` and
+  `differential_chat` tables, and room-level Polyadic callback results
+  without a `user_id`) can quote a forgotten student. They
   are kept: Polyadic redacts its own copy, but EthicApp does not search other
   rows for the student's words. The exception is the reasons of Polyadic's
   mediation decisions (#1222), searched as described above; a decision that
