@@ -6,6 +6,7 @@ import {
     CHAT_COMPOSING_EVENT,
     CHAT_COMPOSING_NOTICE_EVENT,
     CHAT_COMPOSING_PAYLOAD_FIELDS,
+    CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS,
     COMPOSING_CLIENT_INTERVAL_MS,
     COMPOSING_IDLE_MS,
     COMPOSING_KINDS,
@@ -21,7 +22,9 @@ import {
 test("the contract names its events, payload fields and kinds", () => {
     assert.equal(CHAT_COMPOSING_EVENT, "chatComposing");
     assert.equal(CHAT_COMPOSING_NOTICE_EVENT, "onChatComposing");
+    assert.deepEqual(CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS, ["chatRoomId", "kind"]);
     assert.deepEqual(CHAT_COMPOSING_PAYLOAD_FIELDS, ["phaseId", "questionId", "groupId", "kind"]);
+    assert.ok(Object.isFrozen(CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS));
     assert.deepEqual(COMPOSING_KINDS, ["composing", "stopped"]);
     assert.ok(Object.isFrozen(CHAT_COMPOSING_PAYLOAD_FIELDS));
     assert.ok(Object.isFrozen(COMPOSING_KINDS));

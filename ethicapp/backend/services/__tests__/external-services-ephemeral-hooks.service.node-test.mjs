@@ -23,12 +23,14 @@ const RECEIVED_AT = "2026-11-12T15:04:05.000Z";
 // Session 10 is pinned to a version that allows Polyadic Agents only.
 const ALLOWED_VERSION = Object.freeze({ id: 2, allowedServiceIds: Object.freeze(["polyadic-agent"]) });
 
+// A v2 context (#1373): the room replaces the question.
 const CONTEXT = Object.freeze({
+    contextVersion: 2,
     kind:       "composing",
     sessionId:  10,
     phaseId:    20,
-    questionId: 30,
     groupId:    40,
+    chatRoomId: 30,
     userId:     50,
     receivedAt: RECEIVED_AT,
     ttlSeconds: 30,
@@ -153,10 +155,12 @@ test("dispatchEphemeralHook forwards only the contract's fields", async () => {
         key:        "a",
         clientTime: "2026-11-12T15:04:00.000Z",
         role:       "A",
+        questionId: 701,
     }, { enabledServiceIds: ["svc-mock"] });
 
     assert.deepEqual(Object.keys(calls[0].args[0]).sort(), [
-        "groupId", "kind", "phaseId", "questionId", "receivedAt", "serviceId", "sessionId", "ttlSeconds", "userId",
+        "chatRoomId", "contextVersion", "groupId", "kind", "phaseId", "receivedAt", "serviceId",
+        "sessionId", "ttlSeconds", "userId",
     ]);
 });
 
@@ -273,7 +277,12 @@ test("dispatchEphemeralHook rejects an invalid context before calling anything",
         { ...CONTEXT, kind: undefined },
         { ...CONTEXT, groupId: "40" },
         { ...CONTEXT, userId: 0 },
-        { ...CONTEXT, questionId: undefined },
+        { ...CONTEXT, chatRoomId: undefined },
+        { ...CONTEXT, chatRoomId: "30" },
+        { ...CONTEXT, contextVersion: undefined },
+        { ...CONTEXT, contextVersion: 1 },
+        // A v1 context, with the question in place of the room.
+        { ...CONTEXT, contextVersion: undefined, chatRoomId: undefined, questionId: 30 },
         { ...CONTEXT, receivedAt: undefined },
         { ...CONTEXT, receivedAt: "not a date" },
         { ...CONTEXT, ttlSeconds: 0 },

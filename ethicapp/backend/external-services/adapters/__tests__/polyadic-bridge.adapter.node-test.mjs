@@ -927,14 +927,16 @@ const ACTIVITY_ROOM = "ethicapp-s11-p22-g301";
 const ACTIVITY_PATH = `/rooms/${ACTIVITY_ROOM}/sessions/active/activity`;
 
 // The context the registry hands the handler: normalized, frozen, with the
-// service id, and nothing else.
+// service id, and nothing else. A v2 context (#1373): the room replaces the
+// question.
 function activityContext(overrides = {}) {
     return Object.freeze({
         ...normalizeParticipantActivityContext({
+            contextVersion: 2,
             kind:       "composing",
             sessionId:  11,
             phaseId:    22,
-            questionId: 701,
+            chatRoomId: 88,
             groupId:    301,
             userId:     9001,
             receivedAt: Date.UTC(2026, 10, 12, 15, 4, 5, 123),

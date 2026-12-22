@@ -976,7 +976,8 @@ The chat message hook is dispatched from:
 
 ```text
 ethicapp/backend/controllers/group-messages.js
-POST /phases/:id/question/:question_id/chat_messages
+POST /chat_rooms/:id/messages
+POST /phases/:id/question/:question_id/chat_messages (legacy adapter until #1380)
 ```
 
 The fields each hook's context carries are described in "Hook contexts v2"
@@ -1255,9 +1256,11 @@ inline, without `contextVersion`:
   `differential_selection` row (or `actor_selection` for ranking);
 - `chat-message-received`: `sessionId`, `phaseId`, `questionId`, `groupId`,
   `userId`, `parentId`, `content`, `savedMessage`, `notificationPayload`,
-  `designType` and `source`, a `differential_chat` row (or `chat` for
-  ranking), or `null` when the insert returned no row;
-- `participant-activity`: `questionId` in place of `chatRoomId`;
+  `designType` and `source`. Since #1373 the message is a `chat_messages`
+  row of the group's room, which `source` names, `questionId` is `null` and
+  `designType` is `null` for a v2 design;
+- `participant-activity`: already v2 since #1373 (`contextVersion: 2`,
+  `chatRoomId`, no `questionId`);
 - `report-building`: `designType` in place of `itemType`;
 - phase hooks: `sessionId`, `phaseId`, `startedPhaseId` and `endedPhaseId`
   (only `sessionId` and `phaseId` for `phase-clock-changed`).
@@ -1395,14 +1398,20 @@ group's members (#655), and on `/teacher` from the activity's teacher
 
 | Event | Payload |
 | --- | --- |
-| `chatComposing` | `{ phaseId, questionId, groupId, kind }`, with `kind` `"composing"` or `"stopped"` |
+| `chatComposing` | `{ chatRoomId, kind }`, or the legacy `{ phaseId, questionId, groupId, kind }`, with `kind` `"composing"` or `"stopped"` |
 
-The server drops a payload with any other field and takes the writer from
+A group's chat in a phase is its room (`chat_rooms`, #1373). A client names
+it by `chatRoomId`; the student app (until #1377) and the dashboard (until
+#1378) still send the legacy payload, from which the server takes the open
+room of the phase and group and ignores the question, which the notice
+echoes. #1380 removes the legacy payload. The server drops a payload with
+any other field, or one that mixes both, and takes the writer from
 `socket.data.uid`. On every signal, without caching, it checks that the
-writer is a member of the group (or owns its session, for the teacher), that
-the group belongs to the phase, and that the chat accepts messages: the
-phase has chat, is the session's current phase and the session is in
-progress, the rule of `POST /phases/:id/question/:question_id/chat_messages`.
+writer is a member of the room's group (or owns its session, for the
+teacher), that the room is open (for the legacy payload, that the group
+belongs to the phase), and that the chat accepts messages: the phase has
+chat, is the session's current phase and the session is in progress, the
+rule of `POST /chat_rooms/:id/messages`.
 A phase started by the deadline runner (#1105) closes the previous phase's
 chat for the next signal. Each socket may send 20 signals per minute
 (`helpers/sliding-window-throttle.js`); signals over the limit are dropped
@@ -1413,7 +1422,11 @@ silently.
 
 | Event | Payload |
 | --- | --- |
-| `onChatComposing` | `{ groupId, questionId, userId, role, name, kind }` |
+| `onChatComposing` | `{ groupId, chatRoomId, questionId, userId, role, name, kind }` |
+
+- `chatRoomId` is the room; `questionId` is the legacy signal's question,
+  or `null` for a signal that named its room. Socket rooms stay per group:
+  a group has one chat room per phase, and its phase is the group's own.
 
 - `role` is `"A"` for a participant and `"P"` for the activity's teacher.
 - `name` is resolved on the server by `chatAuthorLabel()`
@@ -1450,18 +1463,18 @@ chat keeps this timing in
 the teacher frontend of #904 can reuse, and sends nothing while the teacher
 socket is disconnected.
 
-**AI services.** Participants' signals, coalesced per participant, group and
-question to the first `composing`, then at most one every 12 s, and a
+**AI services.** Participants' signals, coalesced per participant and chat
+room to the first `composing`, then at most one every 12 s, and a
 `stopped` only once after a forwarded `composing`, reach the
 `participant-activity` hook through `registry.dispatchEphemeralHook()`.
 Its audience is the services subscribed to the hook among those the phase
 enables (none when the activity was launched with its AI services off) that
 the session's pinned policy version allows, with a usable AI Additions
-connection. Each handler receives `{ kind, sessionId, phaseId, questionId,
-groupId, userId, receivedAt, ttlSeconds, serviceId }`, where `receivedAt` is
-the server's receipt time and `ttlSeconds` defaults to 30. From the cutover
-the context carries `contextVersion: 2` and the room's `chatRoomId` in place
-of `questionId` (see "Hook contexts v2"). A receiver counts
+connection. Each handler receives the v2 context `{ contextVersion,
+kind, sessionId, phaseId, groupId, chatRoomId, userId, receivedAt,
+ttlSeconds, serviceId }` (#1373, see "Hook contexts v2"), where
+`receivedAt` is the server's receipt time and `ttlSeconds` defaults to 30;
+no `questionId`. A receiver counts
 the participant as active until `ttlSeconds` after the last `composing`,
 never past `max(receivedAt) + ttlSeconds`, treats `stopped` as advisory,
 and uses the signal only for its room-level inactivity. The teacher's
@@ -1628,9 +1641,10 @@ adapter sends it (#1126). The development mocks publish without a stored
 callback and send none.
 
 Adapters can publish a chat message back into EthicApp through
-`publishGroupChatMessage(...)`. This helper saves the message using the same chat
-tables used by `POST /phases/:id/question/:question_id/chat_messages` and emits
-the same teacher/student websocket refresh notifications.
+`publishGroupChatMessage(...)`. This helper saves the message in the room of
+its phase and group (`chat_messages`, #1373), as `POST /chat_rooms/:id/messages`
+does, and emits the same teacher/student websocket refresh notifications.
+`questionId` is optional.
 
 ```js
 export async function register({ subscribe, publishGroupChatMessage }) {

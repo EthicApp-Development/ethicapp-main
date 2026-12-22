@@ -10,7 +10,9 @@ import {
     parseChatComposingPayload,
 } from "../composing-signal-intake.js";
 
+// The legacy payload, and the payload that names its room (#1373).
 const VALID = Object.freeze({ phaseId: 20, questionId: 30, groupId: 9, kind: "composing" });
+const ROOM = Object.freeze({ chatRoomId: 88, kind: "composing" });
 
 describe("createComposingRateLimit", () => {
     it("allows 20 signals per minute and drops the 21st", () => {
@@ -41,11 +43,37 @@ describe("createComposingRateLimit", () => {
 });
 
 describe("parseChatComposingPayload", () => {
-    it("accepts the contract's four fields", () => {
+    it("accepts the legacy payload's four fields, with no room", () => {
         const signal = parseChatComposingPayload({ ...VALID });
-        assert.deepEqual(signal, VALID);
+        assert.deepEqual(signal, { ...VALID, chatRoomId: null });
         assert.ok(Object.isFrozen(signal));
         assert.deepEqual(parseChatComposingPayload({ ...VALID, kind: "stopped" }).kind, "stopped");
+    });
+
+    it("accepts a payload that names its room, with no phase, question or group", () => {
+        const signal = parseChatComposingPayload({ ...ROOM });
+        assert.deepEqual(signal, {
+            chatRoomId: 88, phaseId: null, questionId: null, groupId: null, kind: "composing",
+        });
+        assert.ok(Object.isFrozen(signal));
+        assert.equal(parseChatComposingPayload({ ...ROOM, kind: "stopped" }).kind, "stopped");
+    });
+
+    it("drops a payload that mixes both shapes or misses a room field", () => {
+        for (const payload of [
+            { ...ROOM, groupId: 9 },
+            { ...ROOM, phaseId: 20 },
+            { ...ROOM, questionId: 30 },
+            { ...VALID, chatRoomId: 88 },
+            { chatRoomId: 88 },
+            { kind: "composing" },
+        ]) {
+            assert.equal(parseChatComposingPayload(payload), null, JSON.stringify(payload));
+        }
+        for (const value of [0, -1, 1.5, "88", null, Number.NaN, 2 ** 53]) {
+            assert.equal(parseChatComposingPayload({ ...ROOM, chatRoomId: value }), null,
+                `chatRoomId = ${String(value)}`);
+        }
     });
 
     it("drops a payload with draft content, its length or any other field", () => {
@@ -58,6 +86,7 @@ describe("parseChatComposingPayload", () => {
             { content: undefined },
         ]) {
             assert.equal(parseChatComposingPayload({ ...VALID, ...extra }), null, Object.keys(extra)[0]);
+            assert.equal(parseChatComposingPayload({ ...ROOM, ...extra }), null, Object.keys(extra)[0]);
         }
     });
 
@@ -89,18 +118,28 @@ describe("parseChatComposingPayload", () => {
 });
 
 describe("chatComposingNotice", () => {
-    it("carries the signal's group, question and kind with the writer's label, and nothing else", () => {
+    it("carries the room, group, legacy question and kind with the writer's label, and nothing else", () => {
         const notice = chatComposingNotice(
             { userId: 44, role: "A", name: "Fox" },
-            { ...VALID, kind: "stopped" }
+            { groupId: 9, chatRoomId: 88, questionId: 30, phaseId: 20, kind: "stopped" }
         );
         assert.deepEqual(notice, {
             groupId:    9,
+            chatRoomId: 88,
             questionId: 30,
             userId:     44,
             role:       "A",
             name:       "Fox",
             kind:       "stopped",
         });
+    });
+
+    it("carries a null question for a signal that named its room", () => {
+        const notice = chatComposingNotice(
+            { userId: 7, role: "P", name: null },
+            { groupId: 9, chatRoomId: 88, kind: "composing" }
+        );
+        assert.equal(notice.questionId, null);
+        assert.equal(notice.chatRoomId, 88);
     });
 });

@@ -702,14 +702,14 @@ them.
 | `phase-clock-changed` | `POST /activities/:id/phases/:phase_id/clock/extend` after "+1 min" moved the deadline (#1112, #1178), not awaited by the request | Services enabled for the phase | `sessionId`, `phaseId` (the extended phase) |
 | `activity-finished` | `POST /activities/:id/finish` | Union of services enabled in any phase of the design | `sessionId`, `phaseId` (= last active), `startedPhaseId: null`, `endedPhaseId` |
 | `student-response-submitted` | Student response endpoints in `controllers/activities/activities-student.js` | Services enabled for the phase | `sessionId`, `phaseId`, `userId`, `questionId`, `designType`, `requestPayload`, `responsePayload`, `source` (`{ kind: "response", id }`: the stored `differential_selection` row, or `actor_selection` for ranking) |
-| `chat-message-received` | `controllers/group-messages.js` after a group chat message is saved | Services enabled for the phase | `sessionId`, `phaseId`, `questionId`, `groupId`, `userId`, `parentId`, `content`, `savedMessage`, `notificationPayload`, `designType`, `source` (`{ kind: "chat_message", id }`: the saved `differential_chat` row, or `chat` for ranking) |
+| `chat-message-received` | `controllers/group-messages.js` after a group chat message is saved in its room | Services enabled for the phase | `sessionId`, `phaseId`, `questionId` (always `null` since #1373: a room's message has no question), `groupId`, `userId`, `parentId`, `content`, `savedMessage` (the `chat_messages` row), `notificationPayload`, `designType` (`null` for a v2 design), `source` (`{ kind: "chat_message", id }`: the saved `chat_messages` row) |
 | `case-created` | `POST /cases` after the case, authors, tags, analyses, and render job are persisted, `POST /cases/:id/analyses` after the added services are reserved, and `POST /cases/:id/analyses/:serviceId/generate` (`helpers/case-lifecycle-helper.js`) | The reserved services chosen for the case: at creation, the ones added later, or the one generate reaches | `caseId`, `caseUuid`, `userId` (creator), `title`, `pdfPath`, `languageCode`, `visibility`, `pdfRenderJobId` |
 | `design-created` | After `POST /designs` answers, and after `POST /designs/:id/duplicate` (duplicate or import) commits the copy (`helpers/design-analyses-lifecycle-helper.js`) | Each design-scoped service whose generation was reserved, one dispatch per service (see "Design Analyses") | `trigger` (`"created"`), `designId`, `userId` (requester), `caseId`, `languageCode` (the case's), `design` (the design document), `analysisInput` and `inputHash` (from the service's `designAnalysisInput()`) |
 | `design-updated` | After `PATCH /designs/:id` answers (`trigger: "updated"`), and from `POST /designs/:id/analyses/:serviceId/generate` with the current design (`trigger: "generate"`) (`helpers/design-analyses-lifecycle-helper.js`) | As for `design-created` | As for `design-created`, with `trigger` `"updated"` or `"generate"` |
 | `callback-received` | `POST /external-services/callbacks` | Only the service named in the callback body | `serviceId`, `eventType`, `correlationId`, `eventId`, `requestPayload`, `rawBody`, `auth` |
 | `report-building` | `registry.collectReportContributions(reportType, context)`, while an activity report is built (#944; the reports call it from #945) | The registered services subscribed to it with at least one job in the session, whatever the policy. Not dispatched through `dispatchHook()` (see "Report building") | `reportType`, `serviceId`, `sessionId`, `designType`, `rows` |
 | `student-results-reading` | `registry.collectStudentResults({ sessionId, userId })`, when a student loads an activity (#1125; the student route calls it from #1127) | The registered services subscribed to it that the session's design enables in any phase and its pinned policy version allows; the AI Additions connection is not required. Not dispatched through `dispatchHook()` (see "Student results reading") | `serviceId`, `sessionId`, `userId` |
-| `participant-activity` | `registry.dispatchEphemeralHook("participant-activity", context, { enabledServiceIds })`, from the student socket's `chatComposing` handler (#655, coalesced to one `composing` per participant every 12 s) | The subscribed services among the phase's enabled ones (none when the activity was launched with its AI services off) that the session's pinned policy version allows, with a usable AI Additions connection. Participants' signals only; the teacher's never reach it. Not dispatched through `dispatchHook()` (see "Ephemeral hooks") | `kind`, `sessionId`, `phaseId`, `questionId`, `groupId`, `userId`, `receivedAt`, `ttlSeconds` |
+| `participant-activity` | `registry.dispatchEphemeralHook("participant-activity", context, { enabledServiceIds })`, from the student socket's `chatComposing` handler (#655, coalesced to one `composing` per participant and room every 12 s) | The subscribed services among the phase's enabled ones (none when the activity was launched with its AI services off) that the session's pinned policy version allows, with a usable AI Additions connection. Participants' signals only; the teacher's never reach it. Not dispatched through `dispatchHook()` (see "Ephemeral hooks") | `contextVersion` (2), `kind`, `sessionId`, `phaseId`, `groupId`, `chatRoomId`, `userId`, `receivedAt`, `ttlSeconds` (#1373) |
 | `user-forgotten` | The user erasure processor (`services/user-erasure/`), for each pending request in `user_erasure_requests`, of a forgotten student (#876) or teacher (#877) | Global (`globalHooks`), one AI Additions service at a time: the adapters that declare it and require the request's service. An erasure hook: it skips the policy (see "Erasure hooks") | `userId` (the forgotten account), `erasureRequestId` |
 
 ### Hook enablement
@@ -1172,14 +1172,18 @@ which:
 - resolves to `[{ serviceId, status }]`, `delivered` or `failed`, one entry
   per service called.
 
-**Context.** The handler's `context` is frozen and holds exactly
-`{ kind, sessionId, phaseId, questionId, groupId, userId, receivedAt,
-ttlSeconds, serviceId }`. Any other field the caller passes is dropped.
+**Context.** The handler's `context` is a v2 context (#1373, built by
+`buildParticipantActivityContext()` of `external-services/hook-contexts.js`),
+frozen, and holds exactly `{ contextVersion, kind, sessionId, phaseId,
+groupId, chatRoomId, userId, receivedAt, ttlSeconds, serviceId }`. Any other
+field the caller passes is dropped, `questionId` included, and a context
+without `contextVersion: 2` is refused.
 
 | Field | Meaning |
 | --- | --- |
+| `contextVersion` | `2` |
 | `kind` | `composing` while the participant writes, `stopped` once they stop |
-| `sessionId`, `phaseId`, `questionId`, `groupId` | The chat, as positive integers. The phase is the session's current one and its chat accepts messages: the socket handler checks it on every signal |
+| `sessionId`, `phaseId`, `groupId`, `chatRoomId` | The chat, as positive integers: the room (`chat_rooms`) of the phase and group. The room is open, the phase is the session's current one and its chat accepts messages: the socket handler checks it on every signal |
 | `userId` | The participant who writes, taken from the socket's session (`socket.data.uid`) |
 | `receivedAt` | When the server received the signal, as ISO 8601 |
 | `ttlSeconds` | How long the participant counts as active after `receivedAt`: 30 by default, an integer from 1 to 120 |
@@ -1466,10 +1470,14 @@ The registry provides two helper publishers to adapters:
   `student-results-reading` (see "Student results reading") to rebuild what it
   published from the stored callback when the student loads the activity.
 - `publishGroupChatMessage(payload)`: saves a message authored by the external
-  service and publishes chat notifications to the group and the teacher. The
-  payload must include `content`, `phaseId`, `questionId`, and `groupId`;
-  `sessionId`, `parentId`, and `agentDisplayName` are optional but should be
-  provided when available. The agent identity is upserted in
+  service in the room of its phase and group (`chat_messages`, #1373; the
+  room is opened if the group never had one, and a closed room refuses the
+  message) and publishes chat notifications to the group and the teacher.
+  The payload must include `content`, `phaseId` and `groupId`; `questionId`
+  is optional and addresses nothing (the teacher's notices echo it until
+  #1378); `sessionId`, when given, must be the room's; `parentId` must be a
+  message of the room; `agentDisplayName` should be provided when
+  available. The agent identity is upserted in
   `external_service_agents` by `serviceId`, with `agentDisplayName` as its
   name: pass the agent's canonical name there. The optional `authorName` is
   the name this message shows (#1026), such as the name a room gives the

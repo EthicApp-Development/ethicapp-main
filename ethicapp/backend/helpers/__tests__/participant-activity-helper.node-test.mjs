@@ -1,6 +1,7 @@
 // Participants' composing signals on their way to AI services (epic #601,
-// #655): coalesced per participant, group and question, with a fake clock,
-// and dispatched through the ephemeral hook only to the phase's services.
+// #655): coalesced per participant and chat room (#1373), with a fake clock,
+// and dispatched through the ephemeral hook, as v2 contexts, only to the
+// phase's services.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -10,7 +11,7 @@ import {
 } from "../participant-activity-helper.js";
 import { createComposingSignalCounters } from "../composing-signal-counters.js";
 
-const WRITER = Object.freeze({ userId: 44, groupId: 9, questionId: 30 });
+const WRITER = Object.freeze({ userId: 44, chatRoomId: 88 });
 
 function composing(participant = WRITER) {
     return { ...participant, kind: "composing" };
@@ -52,13 +53,18 @@ describe("createParticipantActivityCoalescer", () => {
         assert.equal(coalescer.shouldForward(composing()), true, "a composing after a stop is a first one");
     });
 
-    it("keeps participants, groups and questions apart", () => {
+    it("keeps participants and rooms apart", () => {
         const coalescer = createParticipantActivityCoalescer({ now: () => 0 });
         assert.equal(coalescer.shouldForward(composing()), true);
         assert.equal(coalescer.shouldForward(composing({ ...WRITER, userId: 45 })), true);
-        assert.equal(coalescer.shouldForward(composing({ ...WRITER, groupId: 10 })), true);
-        assert.equal(coalescer.shouldForward(composing({ ...WRITER, questionId: 31 })), true);
+        assert.equal(coalescer.shouldForward(composing({ ...WRITER, chatRoomId: 89 })), true);
         assert.equal(coalescer.shouldForward(composing()), false);
+    });
+
+    it("keeps one entry per room, whatever item or question a client names", () => {
+        const coalescer = createParticipantActivityCoalescer({ now: () => 0 });
+        assert.equal(coalescer.shouldForward(composing({ ...WRITER, questionId: 30 })), true);
+        assert.equal(coalescer.shouldForward(composing({ ...WRITER, questionId: 31 })), false);
     });
 
     it("lets an entry expire 30 s after its last forwarded composing", () => {
@@ -89,8 +95,8 @@ const SIGNAL = Object.freeze({
     kind:       "composing",
     sessionId:  57,
     phaseId:    20,
-    questionId: 30,
     groupId:    9,
+    chatRoomId: 88,
     userId:     44,
     receivedAt: 1762959845000,
 });
@@ -138,7 +144,7 @@ function makeForwarder({
 }
 
 describe("createParticipantActivityForwarder", () => {
-    it("dispatches participant-activity with the contract's fields to the phase's services", async () => {
+    it("dispatches a v2 participant-activity context to the phase's services", async () => {
         const { forwarder, dispatches, phaseReads } = makeForwarder({ enabledServiceIds: ["a", "b"] });
 
         await forwarder.forward(SIGNAL);
@@ -147,16 +153,39 @@ describe("createParticipantActivityForwarder", () => {
         assert.deepEqual(dispatches, [[
             "participant-activity",
             {
-                kind:       "composing",
-                sessionId:  57,
-                phaseId:    20,
-                questionId: 30,
-                groupId:    9,
-                userId:     44,
-                receivedAt: 1762959845000,
+                contextVersion: 2,
+                kind:           "composing",
+                sessionId:      57,
+                phaseId:        20,
+                groupId:        9,
+                chatRoomId:     88,
+                userId:         44,
+                receivedAt:     "2025-11-12T15:04:05.000Z",
+                ttlSeconds:     30,
             },
             { enabledServiceIds: ["a", "b"] },
         ]]);
+        assert.ok(Object.isFrozen(dispatches[0][1]));
+    });
+
+    it("dispatches a context the ephemeral normalizer keeps whole", async () => {
+        const { normalizeParticipantActivityContext } = await import(
+            "../../services/external-service-ephemeral-hooks.js");
+        const { forwarder, dispatches } = makeForwarder();
+
+        await forwarder.forward(SIGNAL);
+
+        const [[, context]] = dispatches;
+        assert.deepEqual(normalizeParticipantActivityContext(context), context);
+        assert.equal(Object.hasOwn(context, "questionId"), false);
+    });
+
+    it("logs a signal whose room cannot make a context, and dispatches nothing", async () => {
+        const { forwarder, dispatches, errors, counters } = makeForwarder();
+        await forwarder.forward({ ...SIGNAL, chatRoomId: null });
+        assert.equal(dispatches.length, 0);
+        assert.equal(errors.length, 1);
+        assert.equal(counters.snapshot().forward_failed, 1);
     });
 
     it("dispatches nothing to a phase without services or with the session's services off", async () => {
