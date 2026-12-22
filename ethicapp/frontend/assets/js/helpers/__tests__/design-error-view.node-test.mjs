@@ -60,6 +60,30 @@ describe("designErrorMessage (#1329)", () => {
         }
     });
 
+    it("names the type and the limit of a phase over an item limit (#1397)", () => {
+        assert.deepEqual(designErrorMessage({ code: "too-many-items-of-type", path: "/phases/0/items",
+            type: "semantic-differential", limit: 3 }),
+        { key: "design_error_too_many_semantic_differentials", params: { limit: 3 } });
+        assert.deepEqual(designErrorMessage({ code: "too-many-items-of-type", type: "rankable-list", limit: 1 }),
+            { key: "design_error_too_many_rankable_lists", params: { limit: 1 } });
+        assert.deepEqual(designErrorMessage({ code: "too-many-items-of-type", type: "open-question", limit: 1 }),
+            { key: "design_error_too_many_items_of_type", params: { limit: 1 } });
+        assert.deepEqual(designErrorMessage({ code: "too-many-items-of-type", type: "semantic-differential" }).params,
+            { limit: 3 }, "the shared limit when the error has none");
+    });
+
+    it("places a phase over an item limit on its phase (#1397)", () => {
+        const view = designErrorView([{ code: "too-many-items-of-type", path: "/phases/1/items",
+            type: "semantic-differential", limit: 3, phaseKey: P2 }], document());
+
+        assert.deepEqual(phaseErrorsOf(view, { key: P2 }), [{
+            code:   "too-many-items-of-type",
+            key:    "design_error_too_many_semantic_differentials",
+            params: { limit: 3 },
+        }]);
+        assert.deepEqual(view.list.map(error => [error.phaseNumber, error.itemNumber]), [[2, null]]);
+    });
+
     it("passes the minimum of scales and lists, with the registry's defaults", () => {
         assert.deepEqual(designErrorMessage({ code: "too-few-points", minimum: 3 }),
             { key: "design_error_too_few_points", params: { minimum: 3 } });

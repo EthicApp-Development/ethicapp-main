@@ -433,7 +433,8 @@ describe("validateDesign: completeness", () => {
                 calls.push(item.key);
                 return { shapeErrors: [], completenessErrors: [], available: true };
             },
-            isAvailable: () => true,
+            isAvailable:      () => true,
+            maxItemsPerPhase: () => null,
         };
         const document = design([phase(KEY_1, { items: [sdItem(KEY_2), sdItem(KEY_3)] })]);
         assert.deepEqual(validateDesign(document, { registry }).completenessErrors, []);

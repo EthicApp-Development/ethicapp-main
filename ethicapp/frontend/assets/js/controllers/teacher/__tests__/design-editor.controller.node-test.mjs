@@ -7,7 +7,11 @@ import { describe, it } from "node:test";
 import console from "node:console";
 import { setImmediate } from "node:timers";
 
+import { readFileSync } from "node:fs";
+import { URL } from "node:url";
+
 import { DesignEditorController } from "../design-editor.controller.js";
+import itemDuplicatorComponent from "../../../components/item-duplicator.component.js";
 import itemMoverComponent from "../../../components/item-mover.component.js";
 
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -411,5 +415,70 @@ describe("DesignEditorController editing by key (#1329)", () => {
         assert.notEqual(copy.key, P1);
         assert.notEqual(copy.items[0].key, I1);
         assert.equal(vm.accordionState[copy.key], true);
+    });
+});
+
+// Epic #1364, decision J (#1397): once a phase holds three semantic
+// differentials, the editor stops offering another, with a note that names
+// the limit.
+describe("DesignEditorController at the limit of items per phase (#1397)", () => {
+    const I3 = "55555555-5555-4555-8555-555555555555";
+    const I4 = "66666666-6666-4666-8666-666666666666";
+
+    function atLimit() {
+        const document = storedDocument();
+        document.phases[0].items = [sdItem(I1), sdItem(I3), sdItem(I4)];
+        return document;
+    }
+
+    it("offers adding and copying while the phase has room", async () => {
+        const { vm } = createEditor();
+        await vm.ready;
+        const target = vm.design.phases[0];
+
+        assert.equal(vm.canAddItem(target), true);
+        assert.equal(vm.canDuplicateItem(target, 0), true);
+        vm.addItemToPhase(target);
+        vm.duplicateItem(target, 0);
+        assert.equal(target.items.length, 3);
+        assert.equal(vm.canAddItem(target), false, "the phase now holds the limit");
+        assert.equal(vm.canAddItem(vm.design.phases[1]), true, "each phase counts its own items");
+    });
+
+    it("disables adding and copying at the limit, and adds nothing if asked", async () => {
+        const { vm } = createEditor({ document: atLimit() });
+        await vm.ready;
+        const target = vm.design.phases[0];
+
+        assert.equal(vm.canAddItem(target), false);
+        assert.deepEqual([0, 1, 2].map(index => vm.canDuplicateItem(target, index)), [false, false, false]);
+        vm.addItemToPhase(target);
+        vm.duplicateItem(target, 1);
+        assert.deepEqual(target.items.map(item => item.key), [I1, I3, I4]);
+
+        vm.removeItem(target, 2);
+        assert.equal(vm.canAddItem(target), true, "deleting an item makes room again");
+    });
+
+    it("names the limit in the note it shows", async () => {
+        const { vm } = createEditor({ document: atLimit() });
+        await vm.ready;
+
+        assert.deepEqual(vm.itemLimitNote,
+            { key: "design_item_limit_semantic_differential", params: { limit: 3 } });
+    });
+
+    it("wires the button, the note and the duplicator in the editor's template", () => {
+        const template = readFileSync(
+            new URL("../../../../static/views/teacher/design.edit.html", import.meta.url), "utf8");
+
+        assert.match(template,
+            /ng-click="dec\.addItemToPhase\(phase\)"\s+ng-disabled="!dec\.canAddItem\(phase\)"/u);
+        assert.match(template,
+            /ng-if="!dec\.canAddItem\(phase\)">\s*\{\{ dec\.itemLimitNote\.key \| translate:dec\.itemLimitNote\.params \}\}/u);
+        assert.match(template, /can-duplicate="dec\.canDuplicateItem\(phase, \$index\)"/u);
+        assert.equal(itemDuplicatorComponent.bindings.canDuplicate, "<?");
+        assert.match(itemDuplicatorComponent.template,
+            /class="btn btn-default btn-sm"[^>]*ng-disabled="\$ctrl\.canDuplicate === false"/u);
     });
 });

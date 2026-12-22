@@ -1,4 +1,5 @@
 import { isKey } from "../../../common/modules/item-keys.js";
+import { itemLimitPerPhase } from "../../../common/modules/item-type-limits.js";
 import { plainTextOf } from "../../helpers/rich-text-helper.js";
 import { COMPLETENESS_ERROR_CODES } from "./item-type-errors.js";
 
@@ -78,6 +79,7 @@ export const rankableListEntry = Object.freeze({
     type:             RANKABLE_LIST,
     definitionSchema: "rankable-list/v1",
     rules:            rankableListRules,
+    maxItemsPerPhase: itemLimitPerPhase(RANKABLE_LIST),
     available:        false,
     responseSchema:   null,
     itemText:         rankableListItemText,

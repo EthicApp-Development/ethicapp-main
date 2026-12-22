@@ -537,6 +537,50 @@ describe("runDesignUpgrade: options", () => {
     });
 });
 
+// Epic #1364, decision J (#1397): v1 designs had no limit of questions per
+// phase. The conversion is unchanged, so such a design stays convertible and
+// comes out incomplete until the teacher splits the phase.
+describe("runDesignUpgrade: items per phase", () => {
+    function fourQuestionsDesign() {
+        const design = structuredClone(SEMANTIC_DIFFERENTIAL);
+        const [question] = design.phases[0].questions;
+        design.phases[0].questions = Array.from({ length: 4 }, () => structuredClone(question));
+        return design;
+    }
+
+    it("reports a v1 phase with four questions under byCompletenessCode, and apply stores it", async () => {
+        const store = createFakeDesignStore([
+            { id: 1, document: SEMANTIC_DIFFERENTIAL },
+            { id: 2, document: fourQuestionsDesign() },
+        ]);
+
+        const report = await run(store);
+
+        assert.equal(store.calls.writes.length, 0);
+        assert.deepEqual(outcomes(report), { 1: OUTCOMES.CONVERTIBLE, 2: OUTCOMES.CONVERTIBLE });
+        assert.equal(report.counts.incomplete, 1);
+        assert.deepEqual(report.counts.byCompletenessCode, {
+            [COMPLETENESS.TOO_MANY_ITEMS_OF_TYPE]: { occurrences: 1, designs: 1 },
+        });
+        assert.deepEqual(report.designs[1].completenessErrors, [
+            { code: COMPLETENESS.TOO_MANY_ITEMS_OF_TYPE, path: "/phases/0/items" },
+        ]);
+
+        await run(store, { mode: RUN_MODES.APPLY });
+
+        const row = store.row(2);
+        assert.equal(row.document.phases[0].items.length, 4, "the conversion keeps every question");
+        assert.equal(row.complete, false);
+        assert.deepEqual(row.completenessErrors, [{
+            code:     COMPLETENESS.TOO_MANY_ITEMS_OF_TYPE,
+            path:     "/phases/0/items",
+            type:     "semantic-differential",
+            limit:    3,
+            phaseKey: row.document.phases[0].key,
+        }]);
+    });
+});
+
 describe("runDesignUpgrade: stored completeness", () => {
     const codesAndPaths = errors => errors.map(({ code, path }) => ({ code, path }));
 

@@ -37,6 +37,8 @@ Completeness rules for the registry, from the conditional rules of v1 (`ans_form
 - when `just_required` is false, `justification_minimum_length_required` is false and `min_just_length` is 0;
 - when `justification_minimum_length_required` is true, `just_required` is true and `min_just_length` is at least 5.
 
+A phase may hold at most three semantic-differential items. The limit is a rule of the design around the items, reported at the phase (see "Items per phase" below).
+
 ### Response
 
 `semantic-differential-response/v1` holds `value`, the point picked (an integer from 1), and an optional plain-text `justification`. Both depend on the definition, and the registry checks them against it: `value` is at most `points`, and the justification is present and long enough when the definition says so.
@@ -74,6 +76,19 @@ An optional prompt and the elements participants put in order. Converted v1 rank
 Every element field is required. The v1 mapping follows what the v1 runtime read (`rankingItems` in `ethicapp/backend/helpers/phase-items-helper.js`, removed by #1371); v1's `justification_required` and `justification_minimum_length_required` are ignored there, so they have no v2 field.
 
 Rules for the registry: element keys are unique within the item, and completeness asks for at least two elements, non-empty names, and `justify_order` only where `just_required` is true.
+
+A phase may hold at most one rankable-list item.
+
+## Items per phase
+
+Each registry entry declares `maxItemsPerPhase`, the most items of its type one phase may hold (epic #1364, decision J, #1397), and the registry refuses an entry without one. The entries read the limits from `ethicapp/common/modules/item-type-limits.js`, which the AngularJS editor also reads to stop offering a type once a phase holds its limit:
+
+| Type | Items per phase |
+| --- | --- |
+| `semantic-differential` | 3 |
+| `rankable-list` | 1 |
+
+A phase may mix types. A phase over a limit leaves the design incomplete (`too-many-items-of-type`, `../design/README.md`, "Shape and completeness"); the item schemas do not check it.
 
 ## Examples
 
