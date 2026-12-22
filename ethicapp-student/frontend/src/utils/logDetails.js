@@ -5,7 +5,7 @@
  * feedback), so they are never logged whole.
  */
 
-const PAYLOAD_ID_KEYS = ['resultId', 'serviceId', 'phaseId', 'questionId'];
+const PAYLOAD_ID_KEYS = ['resultId', 'serviceId', 'phaseId', 'itemInstanceId', 'chatRoomId'];
 const MAX_ID_LENGTH = 100;
 const ID_PATTERN = /^[\w.:-]+$/;
 
@@ -28,7 +28,7 @@ function idOrNull(value) {
 
 /**
  * The details of a socket event worth logging: the session, and the ids the
- * payload names (`resultId`, `serviceId`, `phaseId`, `questionId`).
+ * payload names (`resultId`, `serviceId`, `phaseId`, `itemInstanceId`, `chatRoomId`).
  * @param {number|string} sessionId
  * @param {unknown} [payload]
  * @returns {Record<string, number|string|null>}

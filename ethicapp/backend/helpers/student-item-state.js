@@ -10,14 +10,14 @@ import {
 // replaces them, roadmap decision 2), and a response's latest iteration per
 // item instance and participant.
 //
-// Legacy fields (#1377 removes them). The student app still reads the names
-// of the v1 semantic differential state: a task's `id`, `title`, `leftPole`,
-// `rightPole`, `numValues`, `requiresJustification` and `minWordCount`, and a
-// response's `taskId`, `selection`, `justification` and `timestamp`. Each
-// entry carries them next to the generic fields, so the app keeps working
-// until it renders items by type (#1377), and #1380 removes the rest of the
-// v1 model. A task's `id` and a response's `taskId` are now the item instance
-// id, which is also the `questionId` the app posts (activities-student.js).
+// Legacy fields (#1380 removes them). Each entry still carries the names of
+// the v1 semantic differential state next to the generic fields: a task's
+// `id`, `title`, `leftPole`, `rightPole`, `numValues`,
+// `requiresJustification` and `minWordCount`, and a response's `taskId`,
+// `selection`, `justification` and `timestamp`. The student app reads only
+// the generic fields since it renders items by type (#1377); #1380 removes
+// these with the rest of the v1 model. A task's `id` and a response's
+// `taskId` are the item instance id.
 
 // $1 session id. The session's item instances that are not superseded, with
 // their phase's number, in phase and item order.
@@ -172,7 +172,7 @@ export const PHASES_LATEST_RESPONSES_BY_NUMBER_SQL = `
     ORDER BY r.item_instance_id, r.user_id, r.iteration DESC
 `;
 
-// --- Legacy fields (#1377 removes them) --------------------------------------
+// --- Legacy fields (#1380 removes them) --------------------------------------
 
 // The v1 names the student app reads, by item type. Only the semantic
 // differential runs today (epic #1364); another type gets the generic fields
@@ -226,7 +226,7 @@ export function studentTask(row) {
     const id = Number(row.id);
     const definition = parseJson(row.definition);
     return {
-        // Legacy: the task id is the item instance id (#1377).
+        // Legacy: the task id is the item instance id (#1380).
         id,
         itemInstanceId:   id,
         itemKey:          row.item_key,
@@ -249,7 +249,7 @@ export function studentResponse(row) {
     const itemInstanceId = Number(row.item_instance_id);
     const body = parseJson(row.body);
     return {
-        // Legacy: the task id is the item instance id (#1377).
+        // Legacy: the task id is the item instance id (#1380).
         taskId:         itemInstanceId,
         itemInstanceId,
         responseId:     Number(row.id),
@@ -258,7 +258,7 @@ export function studentResponse(row) {
         responseSchema: row.response_schema,
         body,
         submittedAt:    row.submitted_at,
-        // Legacy name of submittedAt (#1377).
+        // Legacy name of submittedAt (#1380).
         timestamp:      row.submitted_at,
         ...legacyFields(row.item_type)?.response(body),
     };
@@ -266,8 +266,8 @@ export function studentResponse(row) {
 
 /**
  * The blank response current_phase_state lists for each task, as the v1
- * response factory built it for a semantic differential (#1377 removes it:
- * the state of a phase without a participant has no responses).
+ * response factory built it for a semantic differential. The student app no
+ * longer reads it (#1377); #1380 removes it.
  * @param {Object} task - A studentTask().
  * @param {number} [now]
  * @returns {Object}

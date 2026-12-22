@@ -1,0 +1,1060 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.ethicapp.local/takeout/ethicapp-activity-export-v2.schema.json",
+  "title": "EthicApp Activity Export v2",
+  "description": "One activity of the generic item, response and chat model (epic #1364, decision G), for the teacher's records and for research: the design snapshot the activity ran, its phases with their groups, item instances and chat rooms, every response iteration, every chat message, and what AI services stored, by reference. It is exported and never imported. Fields named id or ending in Id hold local database ids of the source installation: they relate the parts of this document to each other and mean nothing elsewhere. UUIDs (designUuid, item and phase keys, AI service job, result and decision ids) are stable. No email anywhere. See canonical-schemas/takeout/README.md.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "kind",
+    "exportedAt",
+    "session",
+    "design",
+    "participants",
+    "phases",
+    "responses",
+    "chatMessages",
+    "aiServices",
+    "finalization"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "ethicapp-activity-export/v2"
+    },
+    "kind": {
+      "type": "string",
+      "const": "ethicapp_activity_export"
+    },
+    "exportedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "session": {
+      "$ref": "#/$defs/session"
+    },
+    "design": {
+      "$ref": "#/$defs/designUsed"
+    },
+    "participants": {
+      "type": "array",
+      "description": "The accounts that joined the activity (sesusers), were placed in one of its groups, wrote a response or a chat message in it, or that AI service work of it belongs to, except the teacher. No email and no device.",
+      "items": {
+        "$ref": "#/$defs/participant"
+      }
+    },
+    "phases": {
+      "type": "array",
+      "description": "The phases started so far (stages), in number order. A phase never started has no row and is absent.",
+      "items": {
+        "$ref": "#/$defs/phase"
+      }
+    },
+    "responses": {
+      "type": "array",
+      "description": "Every responses row of the activity's item instances, every iteration included, in the order they were stored.",
+      "items": {
+        "$ref": "#/$defs/response"
+      }
+    },
+    "chatMessages": {
+      "type": "array",
+      "description": "Every chat_messages row of the activity's rooms, in the order they were written.",
+      "items": {
+        "$ref": "#/$defs/chatMessage"
+      }
+    },
+    "aiServices": {
+      "$ref": "#/$defs/aiServices"
+    },
+    "finalization": {
+      "$ref": "#/$defs/finalization"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "localId": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "A database id of the source installation, local to it."
+    },
+    "nullableLocalId": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/localId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "uuid": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "nullableUuid": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dateTime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "nullableDateTime": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/dateTime"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "nullableText": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "anyJson": {
+      "description": "A stored JSON value, as stored."
+    },
+    "session": {
+      "type": "object",
+      "description": "The sessions row.",
+      "required": [
+        "id",
+        "name",
+        "description",
+        "status",
+        "createdAt",
+        "timeMode",
+        "aiServicesEnabled",
+        "archived",
+        "currentPhaseId"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/localId"
+        },
+        "name": {
+          "type": "string",
+          "description": "sessions.name."
+        },
+        "description": {
+          "$ref": "#/$defs/nullableText",
+          "description": "sessions.descr."
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "initiated",
+            "in_progress",
+            "finished",
+            null
+          ],
+          "description": "sessions.status by name (1, 2, 3 in ethicapp/common/modules/session-status.js). Null for a status without a name."
+        },
+        "createdAt": {
+          "$ref": "#/$defs/nullableDateTime",
+          "description": "sessions.time, set when the teacher creates the activity."
+        },
+        "timeMode": {
+          "type": "string",
+          "enum": [
+            "none",
+            "soft",
+            "hard"
+          ],
+          "description": "sessions.time_mode (V45)."
+        },
+        "aiServicesEnabled": {
+          "type": "boolean",
+          "description": "sessions.ai_services_enabled (V36)."
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "currentPhaseId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "sessions.current_stage: the phase in progress, null before the first phase and once the activity is finished."
+        }
+      },
+      "additionalProperties": false
+    },
+    "schemaId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*/v[1-9][0-9]*$",
+      "description": "A canonical schema id, <name>/v<n>, such as semantic-differential/v1."
+    },
+    "designUsed": {
+      "type": "object",
+      "description": "The design the activity ran: the copy of the design document taken at launch (activity.design_snapshot, #1368), which the runtime reads in place of the live design. The design may have been edited since; this is what the participants saw.",
+      "required": [
+        "designUuid",
+        "title",
+        "schemaVersion",
+        "snapshot"
+      ],
+      "properties": {
+        "designUuid": {
+          "$ref": "#/$defs/nullableUuid",
+          "description": "designs.design_uuid of the design the activity was launched from (activity.design); null when the activity has no design row. The design, as it is now, is in the same package when the teacher owns it."
+        },
+        "title": {
+          "$ref": "#/$defs/nullableText",
+          "description": "The snapshot's root title; null without a snapshot."
+        },
+        "schemaVersion": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^ethicapp-design/v[1-9][0-9]*$",
+          "description": "activity.design_schema_version: the schema the snapshot follows, ethicapp-design/v2 today (../design/ethicapp-design-v2.schema.json). Null without a snapshot."
+        },
+        "snapshot": {
+          "description": "activity.design_snapshot as stored: an ethicapp-design/v2 document, whose phase and item keys the phases (designPhaseKey) and item instances (itemKey) name. Null only for an activity launched before snapshots existed (#1368) that already has rows of the generic model; the migration of #1380 deletes those activities.",
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "schemaVersion",
+                "title",
+                "phases"
+              ],
+              "properties": {
+                "schemaVersion": {
+                  "type": "string",
+                  "pattern": "^ethicapp-design/v[1-9][0-9]*$"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "phases": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "snapshot": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "title": {
+                "type": "null"
+              },
+              "schemaVersion": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "schemaVersion": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "participant": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "gender",
+        "pseudonymNumber",
+        "anonymized"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/localId",
+          "description": "users.id."
+        },
+        "name": {
+          "type": "string",
+          "description": "users.name, or the placeholder the account's anonymization left."
+        },
+        "gender": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1,
+          "description": "users.sex, as stored."
+        },
+        "pseudonymNumber": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "activity_participant_pseudonyms.number (V34), null when none was assigned."
+        },
+        "anonymized": {
+          "type": "boolean",
+          "description": "True when the account was anonymized (users.anonymized_at is set)."
+        }
+      },
+      "additionalProperties": false
+    },
+    "phase": {
+      "type": "object",
+      "description": "A stages row, with its groups, item instances and chat rooms.",
+      "required": [
+        "id",
+        "number",
+        "designPhaseKey",
+        "mode",
+        "anonymous",
+        "chat",
+        "previousAnswers",
+        "instructions",
+        "grouping",
+        "clock",
+        "groups",
+        "itemInstances",
+        "chatRooms"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/localId"
+        },
+        "number": {
+          "type": "integer",
+          "description": "stages.number."
+        },
+        "designPhaseKey": {
+          "$ref": "#/$defs/nullableUuid",
+          "description": "The key of the snapshot's phase this phase ran: design.snapshot.phases[number - 1].key. Null when the snapshot has no such phase."
+        },
+        "mode": {
+          "type": "string",
+          "description": "stages.type: the design phase's mode, individual or team."
+        },
+        "anonymous": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "stages.anon."
+        },
+        "chat": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "stages.chat."
+        },
+        "previousAnswers": {
+          "$ref": "#/$defs/nullableText",
+          "description": "stages.prev_ans as stored: a JSON array of the earlier phases whose answers this phase shows."
+        },
+        "instructions": {
+          "$ref": "#/$defs/nullableText",
+          "description": "stages.question: the phase's instructions, copied from the design snapshot when the phase started."
+        },
+        "grouping": {
+          "$ref": "#/$defs/nullableText",
+          "description": "stages.grouping as stored: <group size>:<algorithm> for a team phase, null otherwise."
+        },
+        "clock": {
+          "$ref": "#/$defs/phaseClock"
+        },
+        "groups": {
+          "type": "array",
+          "description": "teams rows of the phase, with their members (teamusers).",
+          "items": {
+            "$ref": "#/$defs/group"
+          }
+        },
+        "itemInstances": {
+          "type": "array",
+          "description": "item_instances rows of the phase (V56): its items, materialized from the design snapshot when the phase started, in position order. Superseded instances, which a phase restart replaced, are included and marked.",
+          "items": {
+            "$ref": "#/$defs/itemInstance"
+          }
+        },
+        "chatRooms": {
+          "type": "array",
+          "description": "chat_rooms rows of the phase (V56): one per group, closed ones included.",
+          "items": {
+            "$ref": "#/$defs/chatRoom"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "phaseClock": {
+      "type": "object",
+      "description": "The phase clock columns of stages (V45). All null for phases started before V45.",
+      "required": [
+        "startedAt",
+        "startTrigger",
+        "durationSeconds",
+        "endsAt"
+      ],
+      "properties": {
+        "startedAt": {
+          "$ref": "#/$defs/nullableDateTime"
+        },
+        "startTrigger": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "teacher",
+            "deadline",
+            null
+          ]
+        },
+        "durationSeconds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "endsAt": {
+          "$ref": "#/$defs/nullableDateTime",
+          "description": "The deadline, after every +1 min extension."
+        }
+      },
+      "additionalProperties": false
+    },
+    "group": {
+      "type": "object",
+      "required": [
+        "id",
+        "leaderId",
+        "members"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/localId"
+        },
+        "leaderId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "teams.leader, a participant id."
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "participantId",
+              "anonymousLetter"
+            ],
+            "properties": {
+              "participantId": {
+                "$ref": "#/$defs/localId"
+              },
+              "anonymousLetter": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 1,
+                "description": "teamusers.anon_mask: the member's letter within the group (A, B, C...)."
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "itemInstance": {
+      "type": "object",
+      "description": "An item_instances row: an item of the design snapshot materialized in a phase.",
+      "required": [
+        "id",
+        "itemKey",
+        "position",
+        "itemType",
+        "definitionSchema",
+        "definition",
+        "revision",
+        "createdAt",
+        "superseded",
+        "supersededAt"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/localId"
+        },
+        "itemKey": {
+          "$ref": "#/$defs/uuid",
+          "description": "item_instances.item_key: the item's key in the design snapshot."
+        },
+        "position": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The item's index in the phase, from 0."
+        },
+        "itemType": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+          "description": "An item type id, such as semantic-differential."
+        },
+        "definitionSchema": {
+          "$ref": "#/$defs/schemaId",
+          "description": "The schema the definition follows, <itemType>/v<n> (../items/)."
+        },
+        "definition": {
+          "type": "object",
+          "description": "The item's definition as the phase holds it, copied from the snapshot when the phase started, with any text correction (revision) applied."
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "item_instances.revision: the number of the instance's text revision, from 1. A response records the revision it answered (itemRevision)."
+        },
+        "createdAt": {
+          "$ref": "#/$defs/nullableDateTime"
+        },
+        "superseded": {
+          "type": "boolean",
+          "description": "True when a phase restart replaced the instance (supersededAt is set). A superseded instance keeps its responses and messages."
+        },
+        "supersededAt": {
+          "$ref": "#/$defs/nullableDateTime"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "superseded": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "supersededAt": {
+                "$ref": "#/$defs/dateTime"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "supersededAt": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "chatRoom": {
+      "type": "object",
+      "description": "A chat_rooms row: the chat of one group in one phase.",
+      "required": [
+        "id",
+        "groupId",
+        "openedAt",
+        "closedAt"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/localId"
+        },
+        "groupId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "chat_rooms.group_id: a group of the phase."
+        },
+        "openedAt": {
+          "$ref": "#/$defs/nullableDateTime"
+        },
+        "closedAt": {
+          "$ref": "#/$defs/nullableDateTime",
+          "description": "Set when the room was closed (a phase restart). Null while it is open."
+        }
+      },
+      "additionalProperties": false
+    },
+    "response": {
+      "type": "object",
+      "description": "A responses row: one submission of a participant to an item instance. Responses are append-only: every iteration is a row of its own.",
+      "required": [
+        "id",
+        "itemInstanceId",
+        "participantId",
+        "groupId",
+        "responseSchema",
+        "body",
+        "itemRevision",
+        "iteration",
+        "submittedAt"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/localId"
+        },
+        "itemInstanceId": {
+          "$ref": "#/$defs/localId",
+          "description": "The item instance answered."
+        },
+        "participantId": {
+          "$ref": "#/$defs/localId",
+          "description": "responses.user_id."
+        },
+        "groupId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "The participant's group in the item's phase when they answered; null in an individual phase."
+        },
+        "responseSchema": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*-response/v[1-9][0-9]*$",
+          "description": "The schema body follows, <itemType>-response/v<n>, such as semantic-differential-response/v1 (../items/)."
+        },
+        "body": {
+          "type": "object",
+          "description": "The response as stored, after the item type registry normalized it, and after any redaction an erasure made."
+        },
+        "itemRevision": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The item instance's revision the participant answered."
+        },
+        "iteration": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The order of the participant's submissions to the item instance, from 1. The latest iteration is the participant's current answer."
+        },
+        "submittedAt": {
+          "$ref": "#/$defs/dateTime"
+        }
+      },
+      "additionalProperties": false
+    },
+    "chatAuthor": {
+      "description": "Who wrote a chat message.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "participantId"
+          ],
+          "properties": {
+            "kind": {
+              "const": "participant"
+            },
+            "participantId": {
+              "$ref": "#/$defs/localId"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "The activity's teacher (sessions.creator).",
+          "required": [
+            "kind",
+            "name"
+          ],
+          "properties": {
+            "kind": {
+              "const": "teacher"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "An AI service's agent (external_agent_id set, uid null). The name is the one the reports show (#1026): the per-room name of the callback that published the message, else the agent row's name.",
+          "required": [
+            "kind",
+            "serviceId",
+            "name"
+          ],
+          "properties": {
+            "kind": {
+              "const": "external_agent"
+            },
+            "serviceId": {
+              "type": "string",
+              "description": "external_service_agents.service_id, the service manifest id."
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "A message whose author cannot be told.",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "unknown"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "chatMessage": {
+      "type": "object",
+      "description": "A chat_messages row.",
+      "required": [
+        "id",
+        "chatRoomId",
+        "itemInstanceId",
+        "author",
+        "content",
+        "contentType",
+        "sentAt",
+        "replyToId",
+        "externalServiceResultId"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/localId"
+        },
+        "chatRoomId": {
+          "$ref": "#/$defs/localId",
+          "description": "The room (a chatRooms entry of a phase)."
+        },
+        "itemInstanceId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "The item instance the message is about, if any."
+        },
+        "author": {
+          "$ref": "#/$defs/chatAuthor"
+        },
+        "content": {
+          "type": "string",
+          "description": "chat_messages.content, after any redaction an erasure made."
+        },
+        "contentType": {
+          "type": "string",
+          "enum": [
+            "text/plain",
+            "text/markdown"
+          ],
+          "description": "Participants and teachers write text/plain; AI service agents may write text/markdown (epic #1364, decision I)."
+        },
+        "sentAt": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "replyToId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "parent_id: the message of the same room this one replies to."
+        },
+        "externalServiceResultId": {
+          "$ref": "#/$defs/nullableUuid",
+          "description": "external_service_result_id (V39): the AI service callback that published the message."
+        }
+      },
+      "additionalProperties": false
+    },
+    "aiServices": {
+      "type": "object",
+      "description": "What AI services stored for the activity. Only stored data: no raw_payload, which may hold unsanitized text, and no live call to a service (#1296, review decision 6).",
+      "required": [
+        "results",
+        "mediationDecisions"
+      ],
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/aiServiceResult"
+          }
+        },
+        "mediationDecisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/mediationDecision"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "aiServiceResult": {
+      "type": "object",
+      "description": "An external_service_results row of the session, with the job it correlated with. Pending results, which no handler processed, are left out. It refers to the item instance, response, chat message and room it concerns by id (V56, #1376).",
+      "required": [
+        "id",
+        "serviceId",
+        "hookName",
+        "status",
+        "jobId",
+        "jobHookName",
+        "phaseId",
+        "groupId",
+        "participantId",
+        "itemInstanceId",
+        "responseId",
+        "chatMessageId",
+        "chatRoomId",
+        "receivedAt",
+        "processedAt",
+        "adapterResult"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "serviceId": {
+          "type": "string",
+          "description": "The service manifest id."
+        },
+        "hookName": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "callback-received",
+            "completed",
+            "failed",
+            "unknown-correlation"
+          ]
+        },
+        "jobId": {
+          "$ref": "#/$defs/nullableUuid"
+        },
+        "jobHookName": {
+          "$ref": "#/$defs/nullableText",
+          "description": "external_service_jobs.hook_name of the job."
+        },
+        "phaseId": {
+          "$ref": "#/$defs/nullableLocalId"
+        },
+        "groupId": {
+          "$ref": "#/$defs/nullableLocalId"
+        },
+        "participantId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "external_service_results.user_id."
+        },
+        "itemInstanceId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "external_service_results.item_instance_id: the item instance the work concerned."
+        },
+        "responseId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "external_service_results.response_id: the response the job processed."
+        },
+        "chatMessageId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "external_service_results.chat_message_id: the chat message the job processed."
+        },
+        "chatRoomId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "external_service_results.chat_room_id: the room of a room job."
+        },
+        "receivedAt": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "processedAt": {
+          "$ref": "#/$defs/nullableDateTime"
+        },
+        "adapterResult": {
+          "$ref": "#/$defs/anyJson",
+          "description": "external_service_results.adapter_result as stored: the outcome the service's adapter recorded after handling the callback, after any redaction an erasure made. Null when none was stored."
+        }
+      },
+      "additionalProperties": false
+    },
+    "mediationDecision": {
+      "type": "object",
+      "description": "An external_service_mediation_decisions row (V46), with the chat messages it refers to (external_service_mediation_decision_messages, V56, epic #1364 decision C).",
+      "required": [
+        "serviceId",
+        "decisionId",
+        "phaseId",
+        "groupId",
+        "chatRoomId",
+        "itemInstanceId",
+        "jobId",
+        "resultId",
+        "decidedAt",
+        "receivedAt",
+        "record",
+        "messages"
+      ],
+      "properties": {
+        "serviceId": {
+          "type": "string"
+        },
+        "decisionId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "phaseId": {
+          "$ref": "#/$defs/localId"
+        },
+        "groupId": {
+          "$ref": "#/$defs/nullableLocalId"
+        },
+        "chatRoomId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "The room the decision was taken in."
+        },
+        "itemInstanceId": {
+          "$ref": "#/$defs/nullableLocalId",
+          "description": "The item instance the room's discussion was about, if any."
+        },
+        "jobId": {
+          "$ref": "#/$defs/nullableUuid"
+        },
+        "resultId": {
+          "$ref": "#/$defs/nullableUuid"
+        },
+        "decidedAt": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "receivedAt": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "record": {
+          "type": "object",
+          "description": "The mediation-decision/v1 record as stored (canonical-schemas/ai-additions/mediation-decision.v1.schema.json), after any redaction an erasure made."
+        },
+        "messages": {
+          "type": "array",
+          "description": "The chat messages of the activity the decision refers to, by role: the messages of its window, the intervention it published, and the evidence of each topic of its coverage. A message may have several roles. The order of the window and of each topic's evidence, and any reference that names no message of EthicApp, are in the record.",
+          "items": {
+            "$ref": "#/$defs/decisionMessage"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "decisionMessage": {
+      "type": "object",
+      "required": [
+        "chatMessageId",
+        "role",
+        "topicId"
+      ],
+      "properties": {
+        "chatMessageId": {
+          "$ref": "#/$defs/localId",
+          "description": "A chatMessages entry."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "window",
+            "intervention",
+            "evidence"
+          ]
+        },
+        "topicId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^T[1-9][0-9]*$",
+          "maxLength": 6,
+          "description": "The topic of record.topicCoverage the message is evidence of (T1, T2, ...); null for the other roles."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "evidence"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "topicId": {
+                "type": "string"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "topicId": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "finalization": {
+      "type": "object",
+      "required": [
+        "finishedAt",
+        "pending"
+      ],
+      "properties": {
+        "finishedAt": {
+          "$ref": "#/$defs/nullableDateTime",
+          "description": "sessions.finished_at (V41). Null when the activity is not finished, or was finished before V41."
+        },
+        "pending": {
+          "description": "An activity_finalizations row (V30): a finish whose steps did not all complete. Null when there is none.",
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "endedPhaseId",
+                "requestedAt"
+              ],
+              "properties": {
+                "endedPhaseId": {
+                  "$ref": "#/$defs/nullableLocalId"
+                },
+                "requestedAt": {
+                  "$ref": "#/$defs/dateTime"
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

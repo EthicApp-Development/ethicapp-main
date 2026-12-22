@@ -1,20 +1,24 @@
 // The response detail panel and its contents (#896, epic #892): the panel's
 // keys, focus and layout, a student's answers, and a group's answers and live
-// chat, which load, subscribe and send as the group modal did.
+// chat, which load, subscribe and send as the group modal did. Since #1378
+// the items come from the descriptor's item instances, the answers from the
+// responses' bodies, and the chat is the group's chat room.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import responseDetailPanelComponent from "../response-detail-panel.component.js";
-import sdGroupResponseDetailComponent from "../sd-group-response-detail.component.js";
-import sdStudentResponseDetailComponent from "../sd-student-response-detail.component.js";
+import groupResponseDetailComponent, {
+    descriptorChatRoomId,
+} from "../group-response-detail.component.js";
+import studentResponseDetailComponent from "../student-response-detail.component.js";
 import { phaseNavigatorTemplateUrl } from "../phase-navigator.component.js";
 import { fakeResizeWindow } from "../../helpers/__tests__/fake-windows.mjs";
 
 // The controller is the last entry of each component's annotated array.
 const PanelController = responseDetailPanelComponent.controller.at(-1);
-const GroupController = sdGroupResponseDetailComponent.controller.at(-1);
-const StudentController = sdStudentResponseDetailComponent.controller.at(-1);
+const GroupController = groupResponseDetailComponent.controller.at(-1);
+const StudentController = studentResponseDetailComponent.controller.at(-1);
 
 const readAsset = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const locale = name => JSON.parse(readAsset(`../../../locales/${name}.json`));
@@ -23,17 +27,25 @@ const FRAGMENTS = "../../../static/views/teacher/fragments";
 // Lets pending promises and the digests they queue run.
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-function groupPhaseData(state) {
+function sdItem(itemInstanceId, position, definition) {
+    return {
+        itemInstanceId, itemKey: `k${itemInstanceId}`, itemType: "semantic-differential", position,
+        definitionSchema: "semantic-differential/v1", definition, revision: 1,
+    };
+}
+
+function groupPhaseData(state, { chatRooms = [{ chatRoomId: 88, groupId: 7, closed: false }] } = {}) {
     return {
         descriptor: {
-            id:        41,
-            number:    2,
-            mode:      "team",
-            chat:      true,
-            questions: [
-                { id: 90, number: 1, text: "¿Avisar?", range: 4, justify: true },
-                { id: 91, number: 2, text: "¿Cuánto pesa?", range: 6, justify: false },
+            id:     41,
+            number: 2,
+            mode:   "team",
+            chat:   true,
+            items:  [
+                sdItem(90, 0, { q_text: "¿Avisar?", points: 4, just_required: true }),
+                sdItem(91, 1, { q_text: "¿Cuánto pesa?", points: 6, just_required: false }),
             ],
+            chatRooms,
         },
         state,
     };
@@ -206,38 +218,46 @@ describe("student response detail", () => {
         vm.response = { userId: 1, r1: 3, commentR1: "Porque sí" };
         vm.$onChanges({ phaseData: change(vm.phaseData, true) });
 
-        assert.deepEqual(vm.questions.map(question => question.number), [1, 2]);
-        assert.equal(vm.getResponseValue(vm.questions[0]), 3);
-        assert.equal(vm.getResponseComment(vm.questions[0]), "Porque sí");
-        assert.equal(vm.getResponseValue(vm.questions[1]), null);
-        assert.equal(vm.getResponseComment(vm.questions[1]), "");
-        assert.deepEqual(vm.buildScaleOptions(vm.questions[0]), [1, 2, 3, 4]);
+        assert.deepEqual(vm.items.map(item => item.number), [1, 2]);
+        assert.equal(vm.getResponseValue(vm.items[0]), 3);
+        assert.equal(vm.getResponseComment(vm.items[0]), "Porque sí");
+        assert.equal(vm.getResponseValue(vm.items[1]), null);
+        assert.equal(vm.getResponseComment(vm.items[1]), "");
+        assert.deepEqual(vm.buildScaleOptions(vm.items[0]), [1, 2, 3, 4]);
+
+        const answers = vm.itemAnswers(vm.items[0]);
+        assert.deepEqual(answers, [{ userId: 1, value: 3, comment: "Porque sí" }]);
+        assert.equal(vm.answerName(answers[0]), null);
 
         vm.response = { userId: 1, r1: 4 };
-        assert.equal(vm.getResponseValue(vm.questions[0]), 4, "a new answer shows at once");
+        assert.equal(vm.getResponseValue(vm.items[0]), 4, "a new answer shows at once");
+        assert.equal(vm.itemAnswers(vm.items[0]), answers, "the same list on every digest");
+        assert.equal(answers[0].value, 4);
     });
 });
 
 describe("group response detail", () => {
-    function createGroup(bindings = {}, { responses = [], messages = [], loadError = null } = {}) {
+    function createGroup(bindings = {}, {
+        responses = [], messages = [], loadError = null, responsesRoomId = 88,
+    } = {}) {
         const calls = { responses: [], loads: [], subscribed: [], unsubscribed: 0, sent: [] };
         let onLiveMessage = null;
         const ActivityStateService = {
             getGroupResponses: async (groupId, phaseId) => {
                 calls.responses.push([groupId, phaseId]);
-                return responses;
+                return { responses, chatRoomId: responsesRoomId };
             },
         };
         const TeacherGroupChatService = {
-            loadMessages: async (groupId, questionId) => {
-                calls.loads.push([groupId, questionId]);
+            loadMessages: async (chatRoomId) => {
+                calls.loads.push(chatRoomId);
                 if (loadError) {
                     throw loadError;
                 }
                 return messages;
             },
-            subscribeToGroup: (groupId, onMessage) => {
-                calls.subscribed.push(groupId);
+            subscribeToRoom: (target, onMessage) => {
+                calls.subscribed.push(target);
                 onLiveMessage = onMessage;
                 return () => {
                     calls.unsubscribed += 1;
@@ -245,7 +265,7 @@ describe("group response detail", () => {
             },
             sendMessage: async payload => {
                 calls.sent.push(payload);
-                return { id: 100, uid: 50, authorRole: "P", content: payload.content };
+                return { id: 100, uid: 50, authorRole: "P", chatRoomId: 88, content: payload.content };
             },
         };
         const labels = {
@@ -271,27 +291,37 @@ describe("group response detail", () => {
         return { vm, calls, live: message => onLiveMessage(message) };
     }
 
+    // GET /groups/:group_id/responses entries: one per member and item.
     const RESPONSES = [
-        { userId: 1, userName: "Ana", questionId: 90, questionOrder: 1, value: 2, comment: "Sí" },
-        { userId: 1, userName: "Ana", questionId: 91, questionOrder: 2, value: 3 },
+        { itemInstanceId: 90, userId: 1, userName: "Ana", body: { value: 2, justification: "Sí" } },
+        { itemInstanceId: 90, userId: 2, userName: "Beto", body: null },
+        { itemInstanceId: 91, userId: 1, userName: "Ana", body: { value: 3 } },
+        { itemInstanceId: 91, userId: 2, userName: "Beto", body: null },
     ];
     const MESSAGES = [
-        { id: 1, uid: 1, authorRole: "A", content: "Hola" },
-        { id: 2, uid: 50, authorRole: "P", content: "¿Por qué?" },
+        { id: 1, uid: 1, authorRole: "A", chatRoomId: 88, content: "Hola" },
+        { id: 2, uid: 50, authorRole: "P", chatRoomId: 88, content: "¿Por qué?" },
     ];
 
-    it("loads the group's answers and chat, and follows its live chat until it goes", async () => {
+    it("loads the group's answers and its room's chat, and follows the room until it goes", async () => {
         const { vm, calls, live } = createGroup({}, { responses: RESPONSES, messages: MESSAGES });
         await settle();
 
         assert.deepEqual(calls.responses, [[7, 41]]);
-        assert.deepEqual(calls.loads, [[7, 90]]);
-        assert.deepEqual(calls.subscribed, [7]);
-        assert.equal(vm.getQuestionResponses(vm.questions[0]).length, 1);
+        assert.deepEqual(calls.loads, [88]);
+        assert.deepEqual(calls.subscribed, [{ groupId: 7, chatRoomId: 88 }]);
+        assert.equal(vm.chatRoomId, 88);
+        assert.deepEqual(vm.itemAnswers(vm.items[0]),
+            [{ userId: 1, userName: "Ana", value: 2, comment: "Sí" },
+                { userId: 2, userName: "Beto", value: null, comment: null }]);
+        assert.equal(vm.itemAnswers(vm.items[0]), vm.itemAnswers(vm.items[0]),
+            "the same list on every digest");
+        assert.equal(vm.answerName(vm.itemAnswers(vm.items[0])[0]), "Ana");
         assert.deepEqual(vm.chatMessages.map(message => message.id), [1, 2]);
 
-        live({ id: 3, uid: 2, authorRole: "A", content: "Nuevo" });
-        live({ id: 3, uid: 2, authorRole: "A", content: "Nuevo" });
+        live({ id: 3, uid: 2, authorRole: "A", chatRoomId: 88, content: "Nuevo" });
+        live({ id: 3, uid: 2, authorRole: "A", chatRoomId: 88, content: "Nuevo" });
+        live({ id: 4, uid: 2, authorRole: "A", chatRoomId: 77, content: "Otra sala" });
         assert.deepEqual(vm.chatMessages.map(message => message.id), [1, 2, 3]);
 
         vm.$onDestroy();
@@ -313,9 +343,7 @@ describe("group response detail", () => {
 
         await vm.sendChatMessage("Buen punto", 1);
         await settle();
-        assert.deepEqual(calls.sent, [
-            { phaseId: 41, questionId: 90, groupId: 7, content: "Buen punto", parentId: 1 },
-        ]);
+        assert.deepEqual(calls.sent, [{ chatRoomId: 88, content: "Buen punto", parentId: 1 }]);
         assert.deepEqual(vm.chatMessages.map(message => message.id), [1, 2, 100]);
         assert.equal(vm.chatSending, false);
     });
@@ -337,8 +365,8 @@ describe("group response detail", () => {
         assert.equal(vm.isTabSelected("answers"), true);
         assert.equal(vm.unreadCount(), 0, "the transcript it opened with counts as seen");
 
-        live({ id: 3, uid: 1, authorRole: "A", content: "¿Y ahora?" });
-        live({ id: 4, uid: 50, authorRole: "P", content: "Mío" });
+        live({ id: 3, uid: 1, authorRole: "A", chatRoomId: 88, content: "¿Y ahora?" });
+        live({ id: 4, uid: 50, authorRole: "P", chatRoomId: 88, content: "Mío" });
         vm.$doCheck();
         assert.equal(vm.unreadCount(), 1, "the teacher's own message is not counted");
 
@@ -347,6 +375,39 @@ describe("group response detail", () => {
         assert.equal(vm.unreadCount(), 0);
         vm.selectTab("answers");
         assert.equal(vm.unreadCount(), 0, "seen once shown");
+    });
+
+    it("finds a room the descriptor did not list in the group's responses", async () => {
+        const state = groupState();
+        const { vm, calls } = createGroup({
+            group: state[2], phaseData: groupPhaseData(state, { chatRooms: [] }),
+        }, { responses: RESPONSES, messages: MESSAGES, responsesRoomId: 95 });
+        assert.equal(calls.loads.length, 0, "no room yet");
+        await settle();
+        await settle();
+
+        assert.equal(vm.chatRoomId, 95);
+        assert.deepEqual(calls.loads, [95]);
+        assert.deepEqual(calls.subscribed, [{ groupId: 7, chatRoomId: 95 }]);
+    });
+
+    it("has no chat for a group without a room, and sends nothing", async () => {
+        const state = groupState();
+        const { vm, calls } = createGroup({
+            group: state[2], phaseData: groupPhaseData(state, { chatRooms: [] }),
+        }, { responsesRoomId: null });
+        await settle();
+        await vm.sendChatMessage("Hola");
+        assert.equal(vm.chatRoomId, null);
+        assert.deepEqual([calls.loads, calls.subscribed, calls.sent], [[], [], []]);
+    });
+
+    it("reads the group's room from the descriptor's chat rooms", () => {
+        const descriptor = { chatRooms: [{ chatRoomId: 88, groupId: 7 }, { chatRoomId: 89, groupId: 8 }] };
+        assert.equal(descriptorChatRoomId(descriptor, 8), 89);
+        assert.equal(descriptorChatRoomId(descriptor, "7"), 88);
+        assert.equal(descriptorChatRoomId(descriptor, 9), null);
+        assert.equal(descriptorChatRoomId({}, 7), null);
     });
 
     it("opens on the chat when the teacher came from a student's link", () => {
@@ -403,9 +464,9 @@ describe("group response detail", () => {
 
     const AGENT = "Agente de discusión";
     const BOTH_ANSWERS = [
-        { userId: 1, userName: "Ana", questionId: 90, questionOrder: 1, value: 2 },
-        { userId: 2, userName: "Beto", questionId: 90, questionOrder: 1, value: 4 },
-        { userId: 9, userName: "Zoe", questionId: 90, questionOrder: 1, value: 1 },
+        { itemInstanceId: 90, userId: 1, userName: "Ana", body: { value: 2 } },
+        { itemInstanceId: 90, userId: 2, userName: "Beto", body: { value: 4 } },
+        { itemInstanceId: 90, userId: 9, userName: "Zoe", body: { value: 1 } },
     ];
 
     it("names the students by pseudonym while names are hidden (#897)", async () => {
@@ -422,8 +483,10 @@ describe("group response detail", () => {
             ["Integrante B", "Docente", AGENT, "Participante …"]);
         assert.equal(vm.getUserName(1), "Integrante B", "not the name the answers carry");
         assert.equal(vm.getUserName(9), "Participante …");
-        assert.deepEqual(vm.getQuestionResponses(vm.questions[0]).map(response => response.userId),
+        assert.deepEqual(vm.itemAnswers(vm.items[0]).map(answer => answer.userId),
             [2, 1, 9], "the answers by letter, never by name");
+        assert.deepEqual(vm.itemAnswers(vm.items[0]).map(answer => vm.answerName(answer)),
+            ["Integrante A", "Integrante B", "Participante …"]);
     });
 
     it("renames the members when the switch turns, without reading the answers again", async () => {
@@ -446,7 +509,7 @@ describe("group response detail", () => {
         const { vm, live } = createGroup({}, { responses: RESPONSES, messages: MESSAGES });
         vm.$onDestroy();
         await settle();
-        live({ id: 3, uid: 1, authorRole: "A", content: "Tarde" });
+        live?.({ id: 3, uid: 1, authorRole: "A", chatRoomId: 88, content: "Tarde" });
         assert.deepEqual(vm.responses, []);
         assert.deepEqual(vm.chatMessages, []);
     });
@@ -485,14 +548,17 @@ describe("response detail templates", () => {
 
     it("reuses the chat unchanged and has every key in both locales", () => {
         const panel = readAsset(`${FRAGMENTS}/response-detail-panel.template.html`);
-        const group = readAsset(`${FRAGMENTS}/sd-group-response-detail.template.html`);
+        const group = readAsset(`${FRAGMENTS}/group-response-detail.template.html`);
+        const student = readAsset(`${FRAGMENTS}/student-response-detail.template.html`);
         const sources = [
             panel,
             group,
-            readAsset(`${FRAGMENTS}/sd-student-response-detail.template.html`),
+            student,
+            readAsset(`${FRAGMENTS}/item-detail-semantic-differential.template.html`),
+            readAsset(`${FRAGMENTS}/item-detail-unavailable.template.html`),
             readAsset(`${FRAGMENTS}/phase-dots.template.html`),
             readAsset("../response-detail-panel.component.js"),
-            readAsset("../sd-group-response-detail.component.js"),
+            readAsset("../group-response-detail.component.js"),
         ].join("\n");
         // Every quoted identifier with an underscore is a translation key.
         const keys = new Set([...sources.matchAll(/["']([a-z][a-z0-9]*_[a-z0-9_]+)["']/g)]
@@ -500,6 +566,12 @@ describe("response detail templates", () => {
         keys.add("answerOf");
 
         assert.match(group, /<teacher-group-chat/);
+        // Each item through its type's detail template (#1378).
+        assert.match(group, /ng-include="item\.detailTemplate"/u);
+        assert.match(student, /ng-include="item\.detailTemplate"/u);
+        assert.match(panel, /<student-response-detail /u);
+        assert.match(panel, /<group-response-detail /u);
+        assert.ok(keys.has("dashboard_item_type_unavailable"));
         assert.ok(keys.has("response_detail_close"));
         assert.ok(keys.has("response_detail_unread_messages"));
         assert.ok(keys.has("response_detail_chat_load_error"));

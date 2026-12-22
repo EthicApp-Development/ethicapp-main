@@ -3,21 +3,22 @@
     <thead>
         <tr>
             <th>{{ 'participant_column_header' | translate }}</th>
-            <th ng-repeat="question in iptCtrl.phaseData.descriptor.questions">
-                <!-- The question's text on hover and keyboard focus (#895); Escape hides it
+            <!-- One column per item of the phase, of any type (#1378) -->
+            <th ng-repeat="item in iptCtrl.phaseData.items track by item.number">
+                <!-- The item's text on hover and keyboard focus (#895); Escape hides it
                      while it is hovered or focused (#956) -->
-                <span class="dashboard-item" ng-if="iptCtrl.questionTexts[$index]"
+                <span class="dashboard-item" ng-if="item.plainText"
                     ng-class="{ 'dashboard-item-end': $last && !$first }"
                     dismissible-tip="dashboard-item-tip-dismissed">
                     <button type="button" class="dashboard-item-header"
                         aria-describedby="dashboard-item-tip-{{ $id }}">
-                        <span aria-hidden="true">{{ 'dashboard_item_short' | translate:{ number: $index + 1 } }}</span>
-                        <span class="sr-only">{{ 'item_label' | translate }} {{ $index + 1 }}</span>
+                        <span aria-hidden="true">{{ 'dashboard_item_short' | translate:{ number: item.number } }}</span>
+                        <span class="sr-only">{{ 'item_label' | translate }} {{ item.number }}</span>
                     </button>
-                    <span class="dashboard-item-tip" role="tooltip" id="dashboard-item-tip-{{ $id }}"><span class="dashboard-item-tip-body">{{ iptCtrl.questionTexts[$index] }}</span></span>
+                    <span class="dashboard-item-tip" role="tooltip" id="dashboard-item-tip-{{ $id }}"><span class="dashboard-item-tip-body">{{ item.plainText }}</span></span>
                 </span>
-                <abbr ng-if="!iptCtrl.questionTexts[$index]" title="{{ 'item_label' | translate }} {{ $index + 1 }}">{{ 'dashboard_item_short' | translate:{ number: $index + 1 } }}</abbr> (1-{{ question.range }})
-                <span ng-if="question.justify" class="text-danger">*</span>
+                <abbr ng-if="!item.plainText" title="{{ 'item_label' | translate }} {{ item.number }}">{{ 'dashboard_item_short' | translate:{ number: item.number } }}</abbr><span ng-if="item.range > 0"> (1-{{ item.range }})</span>
+                <span ng-if="item.justify" class="text-danger">*</span>
             </th>
         </tr>
     </thead>
@@ -33,18 +34,21 @@
             ng-keydown="iptCtrl.onResponseRowKeydown($event, response)"
             ng-click="iptCtrl.onResponseRowClick(response)">
             <td>{{ response.userName }}</td>
-            <td ng-repeat="question in iptCtrl.phaseData.descriptor.questions">
-                {{ response['r' + question.number] || ('no_response' | translate) }}
-                <!-- Checkmark with FontAwesome -->
-                <i ng-if="response['commentR' + question.number] && response['commentR' + question.number].length > 0"
-                class="fa-regular fa-note-sticky text-warning"
-                aria-hidden="true"></i>
+            <td ng-repeat="item in iptCtrl.phaseData.items track by item.number">
+                <span ng-if="item.available">
+                    {{ response['r' + item.number] || ('no_response' | translate) }}
+                    <i ng-if="response['commentR' + item.number] && response['commentR' + item.number].length > 0"
+                    class="fa-regular fa-note-sticky text-warning"
+                    aria-hidden="true"></i>
+                </span>
+                <!-- A type the dashboard cannot show yet (#1378) -->
+                <span ng-if="!item.available" class="text-muted dashboard-item-unavailable">{{ 'dashboard_item_type_unavailable_short' | translate }}</span>
             </td>
         </tr>
     </tbody>
     <tfoot>
         <tr>
-            <td colspan="{{ iptCtrl.phaseData.descriptor.questions.length + 1 }}">
+            <td colspan="{{ iptCtrl.phaseData.items.length + 1 }}">
                 <div class="summary-text small">
                     <strong>{{ 'participants_label' | translate }}:</strong> {{ iptCtrl.sortedResponses.length > 0 ? iptCtrl.sortedResponses.length : 0 }} <br>
                     <strong>A:</strong> {{ 'average_label' | translate }}. 

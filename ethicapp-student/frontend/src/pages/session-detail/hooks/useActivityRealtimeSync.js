@@ -3,6 +3,7 @@ import { legacyUserApi, studentApi } from '../../../api/studentApi.js';
 import { createRealtimeConnectionMonitor } from '../../../services/realtimeConnectionMonitor.js';
 import { getStudentSocket } from '../../../services/studentSocket.js';
 import { joinActivityRooms } from '../activitySocketRooms.js';
+import { withChatRoomRefresh } from '../chatRoomEvents.js';
 import {
   phaseGroupFromUserGroup,
   withPhaseGroupContext,
@@ -20,7 +21,7 @@ export function useActivityRealtimeSync({
   loadCurrentPhaseState,
   loadFullState,
   dispatch,
-  setChatRefreshTokenByPhaseId,
+  setChatRefreshTokenByRoomId,
   activityCurrentPhaseId,
   setGroupIdByPhaseId,
   setGroupContextByPhaseId,
@@ -141,12 +142,10 @@ export function useActivityRealtimeSync({
       dispatch({ type: 'ACTIVITY_FORCE_FINISHED' });
     };
 
-    const handleChatMessage = () => {
-      console.debug(`[student socket] onChatMessage received for session ${activeSessionId} and phase ${currentPhaseIdRef.current}`);
-      const phaseId = Number(currentPhaseIdRef.current);
-      if (!Number.isInteger(phaseId) || phaseId <= 0) return;
-
-      setChatRefreshTokenByPhaseId((prev) => ({ ...prev, [phaseId]: (prev[phaseId] ?? 0) + 1 }));
+    // The room that has a new message reloads its chat (#1377).
+    const handleChatMessage = (payload) => {
+      console.debug('[student socket] onChatMessage', socketEventLogDetails(activeSessionId, payload));
+      setChatRefreshTokenByRoomId((prev) => withChatRoomRefresh(prev, payload));
     };
 
     const handleExternalServiceResult = (payload) => {
@@ -233,7 +232,7 @@ export function useActivityRealtimeSync({
     onExternalServiceResult,
     selectedSession,
     session,
-    setChatRefreshTokenByPhaseId
+    setChatRefreshTokenByRoomId
   ]);
 
   useEffect(() => {

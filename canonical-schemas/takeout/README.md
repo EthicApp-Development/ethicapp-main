@@ -14,7 +14,8 @@ This directory defines the documents of both:
 | `takeout-manifest-v1.schema.json` | `takeout-manifest/v1` | `manifest.json`, at the root of the zip | v1 |
 | `takeout-design-envelope-v1.schema.json` | `takeout-design-envelope/v1` | the envelope of each design | v1 |
 | `takeout-case-envelope-v1.schema.json` | `takeout-case-envelope/v1` | the envelope of each case | v1 and v2 |
-| `ethicapp-activity-export-v1.schema.json` | `ethicapp-activity-export/v1` | one document per activity | v1 and v2 |
+| `ethicapp-activity-export-v2.schema.json` | `ethicapp-activity-export/v2` | one document per activity of the generic item model | v2 |
+| `ethicapp-activity-export-v1.schema.json` | `ethicapp-activity-export/v1` | one document per activity of the legacy tables | v1, and v2 until #1380 |
 
 The rendered representation of each case follows `../case-document-representation-v1.schema.json` in both formats. `examples/` holds one directory per schema; the examples of each format describe one package.
 
@@ -54,7 +55,7 @@ Left out of the package: visibility (roadmap decision 12; an import makes everyt
 - `generatedAt`;
 - `source.baseUrl`, the public base URL of the installation that made the package;
 - `teacher.name`, the teacher's name, with no email and no account id;
-- `activityFormat`, the `schemaVersion` of every activity document in the package. Today it is `ethicapp-activity-export/v1`, the activity model of v1 (see Activity documents). The generic item model epic of roadmap #1294 replaces the current activity tables and adds the format of its activity documents to this property's values; the builder behind it is an interface (`ethicapp/backend/services/takeout/activity-exporter.js`);
+- `activityFormat`, the format of the package's activity documents: `ethicapp-activity-export/v2`, the generic item model's (epic #1364, decision G), or `ethicapp-activity-export/v1`, the activity model of v1 (see Activity documents). Each document also names its format in `schemaVersion`. A package whose activity documents are all v1 names v1, and any other package, one without activities included, names v2. Until #1380 removes the legacy activity tables, a teacher may have activities of both models; their package names v2 and holds a v1 document for each activity launched before the generic model. That is the one case where a document's `schemaVersion` differs from `activityFormat`, and no released package has it: the cutover release ships with #1380, which deletes those activities. The builder behind it is an interface (`ethicapp/backend/services/takeout/activity-exporter.js`);
 - `entries`, described above;
 - `designs`, one result per design whose creator is the teacher, in the order of their database ids.
 
@@ -119,12 +120,37 @@ The test `a case's representation, as the package copies it, is a valid represen
 
 ## Activity documents
 
-The activity document is the same in both formats. An `ethicapp-takeout/v2` manifest names it in `activityFormat` (see Manifest).
+An activity document is one activity, for the teacher's records and for research. It is exported and never imported (roadmap decision 10). There are two formats: `ethicapp-activity-export/v2` for the activities of the generic item, response and chat model (epic #1364), and `ethicapp-activity-export/v1` for the activities of the legacy tables. An `ethicapp-takeout/v2` manifest names the package's format in `activityFormat` (see Manifest); an `ethicapp-takeout/v1` package holds v1 documents only.
 
-An activity document, `ethicapp-activity-export/v1`, is one activity of the current data model, for the teacher's records and for research. It is exported and never imported (roadmap decision 10). It holds:
+Which format an activity gets: one whose latest `activity` row has a design snapshot (`activity.design_snapshot`, #1368), or whose session has item instances or chat rooms (V56), uses the generic model and is exported as v2. Any other activity was launched before the generic model and is exported as v1 from the legacy tables, until #1380 deletes those activities and the v1 exporter with them.
+
+Both formats leave out participants' emails and devices, the AI services' `raw_payload` and any live call to a service (review decision 6), and both list the same participants: the accounts that joined the activity, were placed in one of its groups, wrote a response or a chat message in it (in the legacy tables or in the generic model), or that AI service work of it belongs to, except its teacher. They are the accounts whose forgetting expires the package in the management console (`PARTICIPATION_TAKEOUT_OWNERS_SQL`, #1387). Participants are named, with their pseudonym number when they have one, in both formats; the document does not apply the phase's anonymity, which only decides what participants see of each other.
+
+**Local ids.** Fields named `id` or ending in `Id` hold database ids of the source installation (`sessions`, `stages`, `teams`, `users`, and the item, response and chat tables of each format). They relate the parts of the document to each other and mean nothing on another installation. They appear only in activity documents; manifests and envelopes refer to cases and designs by UUID. AI service job, result and decision ids are UUIDs, and so are the design's phase and item keys.
+
+**AI service results.** Each result carries `adapterResult`, the stored `external_service_results.adapter_result`: the outcome the service's adapter recorded after handling the callback, such as the chat messages Polyadic published with their agent names. It is null when the adapter stored none, and the participant erasure redacts it as it redacts the other payloads (V31). `sanitized_payload` is left out: the current code never writes it (callbacks store `raw_payload` and `adapter_result`, `ethicapp/backend/services/external-services.service.js`, `recordCallbackResult`), so it would always be null (#1296, decision taken during wave 1). `raw_payload` stays out, as it may hold unsanitized text.
+
+### ethicapp-activity-export/v2
+
+An `ethicapp-activity-export/v2` document (`ethicapp-activity-export-v2.schema.json`, #1379) holds:
+
+- `session`: as in v1;
+- `design`: the UUID of the design the activity was launched from, and the activity's own copy of it: `snapshot`, the `ethicapp-design/v2` document taken at launch, as stored, with its `title` and `schemaVersion`. The runtime reads the snapshot, so it is what the participants saw, whatever the design became after the launch; the design as it is now is in the same package when the teacher owns it. The snapshot is null only for an activity launched before snapshots existed that already has generic model rows, which #1380 deletes;
+- `participants`: as in v1;
+- `phases`: each started phase with its instructions, mode, grouping and clock, as in v1; `designPhaseKey`, the key of the snapshot's phase it ran (the phase of its number); its groups with their members and letters; its `itemInstances`, each an item of the snapshot materialized when the phase started, with its `itemKey`, `position`, `itemType`, `definitionSchema`, `definition` and `revision`; and its `chatRooms`, one per group, closed ones included. A phase restart replaces a phase's instances and closes its rooms (roadmap #1294 decision 2): the replaced instances stay in the document with `superseded: true` and their `supersededAt`, with the responses and messages they had;
+- `responses`: every `responses` row, each submission an iteration of its own (`iteration` from 1, per item instance and participant; the latest is the participant's answer), with its `responseSchema` (`<itemType>-response/v<n>`, `../items/`), its `body` as stored, the item instance's `itemRevision` it answered, and the participant's group when they answered;
+- `chatMessages`: every message of every room, with its `chatRoomId`, the item instance it is about, the message it replies to, its `contentType` (`text/plain` for people, `text/markdown` possible for AI agents, epic decision I) and its author: a participant, the teacher, an AI service's agent with the name it had in the room (#1026), or unknown;
+- `aiServices`: the stored, processed results of the session, each with the item instance, response, chat message and room it refers to (V56, #1376), and the mediation decisions with their `mediation-decision/v1` records, their room and item, and `messages`: the chat messages each decision refers to, one entry per message and role (`window`, `intervention`, or `evidence` with the topic id of `record.topicCoverage`), as `external_service_mediation_decision_messages` stores them (epic decision C). The order of a window and any reference that names no message of EthicApp stay in the record;
+- `finalization`: as in v1.
+
+The v2 document has no design type: an item instance's `itemType` and `definitionSchema`, and a response's `responseSchema`, say how to read each item and response, so a phase may mix item types. It carries none of v1's `questionId`, the jobs' polymorphic `source`, or the decisions' message id arrays (V46, V47).
+
+### ethicapp-activity-export/v1
+
+An `ethicapp-activity-export/v1` document is one activity of the legacy tables. It holds:
 
 - `session`: name, description, status by name, creation time, time mode, the AI services switch, `archived` and the current phase;
-- `design`: the UUID, type and title of the design the activity was launched from. The activity keeps no copy of the design, which may have changed since the launch;
+- `design`: the UUID, type and title of the design the activity was launched from, read from the live design;
 - `participants`: name, gender, pseudonym number and whether the account was anonymized. No email and no device;
 - `phases`: each started phase with its instructions, mode, grouping and clock (V45), its items (`differential` rows for semantic differential, `actors` rows for ranking) and its groups with their members and letters;
 - `responses`: `differential_selection` rows, with their `iteration`, or `actor_selection` rows, which have none;
@@ -134,10 +160,6 @@ An activity document, `ethicapp-activity-export/v1`, is one activity of the curr
 
 `design.designType` selects the shape of items, responses and chat messages.
 
-**Local ids.** Fields named `id` or ending in `Id` hold database ids of the source installation (`sessions`, `stages`, `teams`, `users`, `differential`, `actors`, the response and chat tables). They relate the parts of the document to each other and mean nothing on another installation. They appear only in activity documents; manifests and envelopes refer to cases and designs by UUID. AI service job, result and decision ids are UUIDs.
-
-**AI service results.** Each result carries `adapterResult`, the stored `external_service_results.adapter_result`: the outcome the service's adapter recorded after handling the callback, such as the chat messages Polyadic published with their agent names. It is null when the adapter stored none, and the participant erasure redacts it as it redacts the other payloads (V31). `sanitized_payload` is left out: the current code never writes it (callbacks store `raw_payload` and `adapter_result`, `ethicapp/backend/services/external-services.service.js`, `recordCallbackResult`), so it would always be null (#1296, decision taken during wave 1). `raw_payload` stays out, as it may hold unsanitized text.
-
 ## Differences between v1 and v2
 
 | | `ethicapp-takeout/v1` | `ethicapp-takeout/v2` |
@@ -146,8 +168,8 @@ An activity document, `ethicapp-activity-export/v1`, is one activity of the curr
 | Designs that do not validate | exported as stored, with their errors | left out, listed with their errors; validity is the v2 shape, which every saved design has |
 | Manifest per design | `designValidations`: valid or not against `ethicapp-v1.schema.json`, with `@cfworker/json-schema` errors | `designs`: exported or not, the stored format, the upgrade warnings, and the completeness, with `{ code, path }` errors |
 | Design envelope | `takeout-design-envelope/v1`: `title` from `metainfo.title`, may be null; no author | `takeout-design-envelope/v2`: `title` from the root title, a string; `author` by name; `lineage.sourceAuthor` without emails |
-| Activity format | implied: `ethicapp-activity-export/v1` | named in `activityFormat` |
-| Case envelope, case files, activity documents, layout | as described above | the same as v1 |
+| Activity format | implied: `ethicapp-activity-export/v1` | named in `activityFormat`: `ethicapp-activity-export/v2`, or v1 for activities of the legacy tables until #1380 |
+| Case envelope, case files, layout | as described above | the same as v1 |
 | `metadata.export.packageFormat` of a case representation | `ethicapp-takeout/v1` | `ethicapp-takeout/v2` |
 
 ## What an import accepts
@@ -198,11 +220,12 @@ In v1, a design is its v1 document, at `designs/<designUuid>/design.json`, plus 
 
 ## Versions
 
-Each document names its schema in `schemaVersion`, and the package names its format in `manifest.json`'s `format`. A breaking change, such as removing or renaming a field, changing a type or making a field required, makes a new schema version next to the old one, and a package that uses it has a new format: v2 replaced the design document, the design envelope and the manifest's design results, so it is `ethicapp-takeout/v2`. Adding an optional field keeps the version, as `ethicapp-v1.schema.json` did with `durationMinutes` (#1107). Every object in these schemas is closed (`additionalProperties: false`), so a release with the older schema rejects a document that carries the new field. `ethicapp-takeout/v2` is unreleased until the cutover release of roadmap #1294, and the generic item model epic still adds its activity format to it before then.
+Each document names its schema in `schemaVersion`, and the package names its format in `manifest.json`'s `format`. A breaking change, such as removing or renaming a field, changing a type or making a field required, makes a new schema version next to the old one, and a package that uses it has a new format: v2 replaced the design document, the design envelope and the manifest's design results, so it is `ethicapp-takeout/v2`. Adding an optional field keeps the version, as `ethicapp-v1.schema.json` did with `durationMinutes` (#1107). Every object in these schemas is closed (`additionalProperties: false`), so a release with the older schema rejects a document that carries the new field. `ethicapp-takeout/v2` is unreleased until the cutover release of roadmap #1294, which also brings its activity format, `ethicapp-activity-export/v2` (#1379), and the removal of the legacy tables (#1380), after which every activity document of a v2 package is v2.
 
 ## Tests
 
 `npm run test:schemas` (repository root) runs the canonical schema tests, these among them:
 
 - `__tests__/takeout-schemas.node-test.mjs` covers v1. It compiles each schema with `@cfworker/json-schema`, validates every example, rejects invalid documents for each schema, checks that the examples form one consistent package, validates the example's mediation decision records against `../ai-additions/mediation-decision.v1.schema.json`, and checks the package copy of a case representation described above;
+- `__tests__/activity-export-v2.node-test.mjs` covers `ethicapp-activity-export/v2`. It validates the example, whose snapshot must validate against `../design/ethicapp-design-v2.schema.json`, whose item instance definitions and response bodies must validate against their item schemas and whose mediation decision records must validate against `../ai-additions/mediation-decision.v1.schema.json`, checks that every id the example names (item instances, responses, messages, rooms, replies, decision messages and their topics) resolves, that the shared parts are v1's, and rejects invalid documents: an email, a v1 shape, a superseded flag that disagrees with its time, a zero iteration, an evidence link without its topic, a v1 `questionId` or message id array;
 - `__tests__/takeout-schemas-v2.node-test.mjs` covers what v2 adds. It validates the v2 examples, rejects invalid manifests and envelopes (a completeness that disagrees with its errors, warnings on a design stored as v2, a design left out with a document, a warning that carries a value, an author email), checks that v2 keeps the entries, case reference, tags and lineage of v1, that a v1 design document fails the design v2 schema, and that the v2 examples form one consistent package.

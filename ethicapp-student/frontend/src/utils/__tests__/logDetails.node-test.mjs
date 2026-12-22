@@ -12,7 +12,7 @@ test('socketEventLogDetails keeps the session and the ids a result names', () =>
     userId: 7,
     sessionId: 3,
     phaseId: 20,
-    questionId: 30,
+    itemInstanceId: 30,
     resultId: '0c6f1d2e-5a3b-4f7e-9d1c-2b8a7e6f5d4c',
     serviceId: 'argumentation-tutor-system',
     component: { componentId: 'argument-tutor-chat-feedback', title: 'Argument Tutor Feedback' },
@@ -26,7 +26,7 @@ test('socketEventLogDetails keeps the session and the ids a result names', () =>
     resultId: '0c6f1d2e-5a3b-4f7e-9d1c-2b8a7e6f5d4c',
     serviceId: 'argumentation-tutor-system',
     phaseId: 20,
-    questionId: 30
+    itemInstanceId: 30
   });
 });
 

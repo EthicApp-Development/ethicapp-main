@@ -1,25 +1,24 @@
-import {
-  answerProblem,
-  effectiveAnswer,
-  isEmptyAnswer,
-  normalizeAnswer,
-  sameAnswer,
-  savedAnswersByTaskId
-} from './semanticDifferentialAnswer.js';
+import * as semanticDifferentialAnswers from './semanticDifferentialAnswer.js';
+import { itemInstanceIdOf, phaseItems, savedResponsesByItemInstanceId } from './phaseItems.js';
 
 /**
- * The answers a student has typed but not submitted, kept on the device
+ * The answers a participant has typed but not submitted, kept on the device
  * (epic #1105, #1118) so that a reload does not lose them and a hard
  * deadline can send them.
  *
  * One `localStorage` entry per user, session and phase, under
  * `ethicapp.student.phaseDrafts.v1:<userId>:<sessionId>:<phaseId>`:
  *
- *     { updatedAt, tasks: { [taskId]: { value?, justification? } } }
+ *     { updatedAt, tasks: { [itemInstanceId]: { value?, justification? } } }
  *
- * A task keeps only what the student changed: `value` and `justification`
- * are each optional, and the stored answer fills in the rest
- * (semanticDifferentialAnswer.js, `effectiveAnswer`).
+ * `tasks` holds the drafts by item instance id (#1377; the task id of the
+ * state before was the same id). A draft keeps only what the participant
+ * changed: `value` and `justification` are each optional, and the stored
+ * response fills in the rest (semanticDifferentialAnswer.js,
+ * `effectiveAnswer`).
+ *
+ * Only items of a type listed in DRAFT_ANSWERS_BY_ITEM_TYPE keep drafts;
+ * the others, and items of a type the app does not render, are left out.
  *
  * Growth is bounded: an entry not written for `ttlMs` is dropped, and
  * `prune` keeps the `maxEntries` newest. A draft equal to the stored answer
@@ -29,6 +28,24 @@ import {
  * data, quota): every access is wrapped, and the store then keeps nothing
  * while the page still holds the drafts in memory.
  */
+
+/**
+ * The answer rules of each item type that keeps drafts: how a stored
+ * response reads as an answer, how a draft completes it, when two answers
+ * are the same, why the server would refuse one, and the response body that
+ * sends it. Only the semantic differential runs today (epic #1364).
+ */
+export const DRAFT_ANSWERS_BY_ITEM_TYPE = Object.freeze({
+  [semanticDifferentialAnswers.SEMANTIC_DIFFERENTIAL_ITEM_TYPE]: semanticDifferentialAnswers
+});
+
+/** The answer rules of an item's type, or null when the type keeps no drafts. */
+export function draftAnswersOf(item) {
+  const type = item?.itemType;
+  return typeof type === 'string' && Object.hasOwn(DRAFT_ANSWERS_BY_ITEM_TYPE, type)
+    ? DRAFT_ANSWERS_BY_ITEM_TYPE[type]
+    : null;
+}
 
 // What became of a draft when its phase ran out of time
 // (pages/session-detail/deadlineDraftSender.js).
@@ -42,7 +59,7 @@ export const PHASE_DRAFTS_KEY_PREFIX = 'ethicapp.student.phaseDrafts.v1';
 // What became of the drafts of a phase whose time ran out, kept so the
 // phase's tab and the page notice say it after a reload (#1118):
 //
-//     { updatedAt, tasks: { [taskId]: { status, reason } }, final, dismissed }
+//     { updatedAt, tasks: { [itemInstanceId]: { status, reason } }, final, dismissed }
 //
 // `status` is "sent" or "kept"; `final` says the phase's time ran out (the
 // 00:00 or transition trigger is done); `dismissed` that the student closed
@@ -84,8 +101,8 @@ export function sanitizeTaskDrafts(tasks) {
     return {};
   }
 
-  return Object.entries(tasks).reduce((acc, [taskId, draft]) => {
-    const id = positiveInteger(taskId);
+  return Object.entries(tasks).reduce((acc, [itemInstanceId, draft]) => {
+    const id = positiveInteger(itemInstanceId);
     if (id === null || !draft || typeof draft !== 'object') {
       return acc;
     }
@@ -98,14 +115,14 @@ export function sanitizeTaskDrafts(tasks) {
   }, {});
 }
 
-/** Only settled outcomes ("sent" or "kept") of positive integer task ids. */
+/** Only settled outcomes ("sent" or "kept") of positive integer item instance ids. */
 export function sanitizeOutcomes(tasks) {
   if (!tasks || typeof tasks !== 'object') {
     return {};
   }
 
-  return Object.entries(tasks).reduce((acc, [taskId, outcome]) => {
-    const id = positiveInteger(taskId);
+  return Object.entries(tasks).reduce((acc, [itemInstanceId, outcome]) => {
+    const id = positiveInteger(itemInstanceId);
     const status = outcome?.status;
     if (id === null || (status !== DRAFT_OUTCOMES.SENT && status !== DRAFT_OUTCOMES.KEPT)) {
       return acc;
@@ -247,7 +264,7 @@ function storeOptions({
 /**
  * The drafts on the device.
  *
- * - `load(scope)`: the phase's task drafts, by task id; empty when there
+ * - `load(scope)`: the phase's drafts, by item instance id; empty when there
  *   are none or they expired;
  * - `save(scope, tasks)`: replaces them; none removes the entry. An
  *   unchanged entry is not written again, so its age counts from the last
@@ -307,63 +324,68 @@ export function clearPhaseDraftsOnDevice() {
   createDraftOutcomeStore().clearAll();
 }
 
-function phaseTasks(phase) {
-  return Array.isArray(phase?.tasks) ? phase.tasks : [];
+// The phase's items that keep drafts, with their answer rules.
+function draftItems(phase) {
+  return phaseItems(phase)
+    .map((item) => ({ item, itemInstanceId: itemInstanceIdOf(item), answers: draftAnswersOf(item) }))
+    .filter(({ answers }) => answers !== null);
 }
 
 /**
- * The task drafts worth keeping: those whose answer differs from the stored
- * one. A draft equal to the stored answer, or empty with none stored, is
- * dropped.
+ * The drafts worth keeping: those of items that keep drafts whose answer
+ * differs from the stored one. A draft equal to the stored answer, empty
+ * with none stored, or of an item the phase does not list, is dropped. A
+ * phase that lists no items yet keeps every draft as it is.
  *
  * @param {object} phase - A phase of full_state, with `tasks` and `responses`.
- * @param {object} drafts - Task drafts by task id.
- * @returns {object} Task drafts by task id.
+ * @param {object} drafts - Drafts by item instance id.
+ * @returns {object} Drafts by item instance id.
  */
 export function keepUnsavedDrafts(phase, drafts) {
   const clean = sanitizeTaskDrafts(drafts);
-  const saved = savedAnswersByTaskId(phase);
-  const taskIds = new Set(phaseTasks(phase).map((task) => Number(task?.id)));
+  if (phaseItems(phase).length === 0) return clean;
+  const saved = savedResponsesByItemInstanceId(phase);
 
-  return Object.entries(clean).reduce((acc, [taskId, draft]) => {
-    // A task the phase no longer lists has nothing to answer.
-    if (taskIds.size > 0 && !taskIds.has(Number(taskId))) return acc;
+  return draftItems(phase).reduce((acc, { itemInstanceId, answers }) => {
+    if (!Object.hasOwn(clean, itemInstanceId)) return acc;
 
-    const stored = saved[taskId];
-    const answer = effectiveAnswer(draft, stored);
-    const unchanged = stored
-      ? sameAnswer(answer, { value: stored.normalizedValue, justification: stored.normalizedJustification })
-      : isEmptyAnswer(answer);
-    if (!unchanged) acc[taskId] = draft;
+    const draft = clean[itemInstanceId];
+    const stored = answers.savedAnswer(saved[itemInstanceId]);
+    const answer = answers.effectiveAnswer(draft, stored);
+    const unchanged = stored ? answers.sameAnswer(answer, stored) : answers.isEmptyAnswer(answer);
+    if (!unchanged) acc[itemInstanceId] = draft;
     return acc;
   }, {});
 }
 
 /**
- * The phase's answers that differ from what the server stored, in task
- * order, each with the answer that would be sent and why the server would
- * refuse it (null when it would accept it).
+ * The phase's answers that differ from what the server stored, in item
+ * order, each with the answer, the response body that would be sent
+ * (`{ itemInstanceId, body }` of POST /activities/:id/response) and why the
+ * server would refuse it (null when it would accept it).
  *
  * @param {object} phase - A phase of full_state, with `tasks` and `responses`.
- * @param {object} drafts - Task drafts by task id.
- * @returns {Array<{ taskId: number, answer: { value: number|null, justification: string }, problem: string|null }>}
+ * @param {object} drafts - Drafts by item instance id.
+ * @returns {Array<{ itemInstanceId: number, answer: object, body: object|null, problem: string|null }>}
+ *     `body` is null when the answer has a problem.
  */
 export function unsentDrafts(phase, drafts) {
   const unsaved = keepUnsavedDrafts(phase, drafts);
-  const saved = savedAnswersByTaskId(phase);
+  const saved = savedResponsesByItemInstanceId(phase);
 
-  return [...phaseTasks(phase)]
-    .sort((left, right) => Number(left?.order ?? 0) - Number(right?.order ?? 0))
-    .map((task) => ({ task, taskId: Number(task?.id) }))
-    .filter(({ taskId }) => Object.hasOwn(unsaved, taskId))
-    .map(({ task, taskId }) => {
-      const answer = normalizeAnswer(effectiveAnswer(unsaved[taskId], saved[taskId]));
-      return { taskId, answer, problem: answerProblem(task, answer) };
+  return draftItems(phase)
+    .filter(({ itemInstanceId }) => Object.hasOwn(unsaved, itemInstanceId))
+    .map(({ item, itemInstanceId, answers }) => {
+      const answer = answers.normalizeAnswer(
+        answers.effectiveAnswer(unsaved[itemInstanceId], answers.savedAnswer(saved[itemInstanceId]))
+      );
+      const problem = answers.answerProblem(item.definition, answer);
+      return { itemInstanceId, answer, body: problem ? null : answers.responseBody(answer), problem };
     });
 }
 
 /**
- * The note under a task about its draft (#1118), or null:
+ * The note under an item about its draft (#1118), or null:
  *
  * - "sending": an automatic send is on its way;
  * - "sent": it was sent for the student when time ran out;

@@ -11,7 +11,7 @@ import {
     clampSplitHeight,
     detailKeyAction,
     detailPanelHeight,
-    detailQuestions,
+    detailItems,
     detailRowKey,
     detailRows,
     detailSelection,
@@ -22,6 +22,7 @@ import {
     groupValueDigest,
     isRowActivationKey,
     isRowInDetail,
+    itemMemberAnswers,
     mergeChatMessages,
     scaleOptions,
     studentGroupRow,
@@ -198,6 +199,10 @@ describe("response detail chat", () => {
         ]);
         assert.deepEqual(groupValueDigest(members, [{}]).map(item => item.number), [1]);
         assert.deepEqual(groupValueDigest(null, null), []);
+        assert.deepEqual(
+            groupValueDigest(members, [{ number: 1 }, { number: 2, available: false }])
+                .map(item => item.number),
+            [1], "an item the dashboard cannot show has no values (#1378)");
     });
 
     it("tells when a member's answer or justification changed", () => {
@@ -253,29 +258,48 @@ describe("response detail keys", () => {
     });
 });
 
-describe("response detail questions", () => {
-    it("reads a phase's questions as the modals did", () => {
-        const questions = detailQuestions({
-            descriptor: {
-                questions: [
-                    {
-                        id:         9,
-                        q_text:     "¿Avisar?",
-                        ans_format: { l_pole: "No", r_pole: "Sí", values: 4, just_required: true },
-                    },
-                    { id: 10, text: "Otra", number: 2, range: 6, justify: false },
-                ],
-            },
-        });
+describe("response detail items (#1378)", () => {
+    const DESCRIPTOR = {
+        items: [
+            { itemInstanceId: 9, itemType: "semantic-differential", position: 0,
+                definition: { q_text: "¿Avisar?", l_pole: "No", r_pole: "Sí", points: 4,
+                    just_required: true } },
+            { itemInstanceId: 10, itemType: "rankable-list", position: 1, definition: {} },
+        ],
+        // The legacy questions are not read.
+        questions: [{ id: 9, q_text: "Old", ans_format: { values: 9 } }],
+    };
 
-        const read = question => [question.number, question.text, question.leftPole,
-            question.rightPole, question.range, question.justify];
-        assert.deepEqual(questions.map(read), [
-            [1, "¿Avisar?", "No", "Sí", 4, true],
-            [2, "Otra", null, null, 6, false],
+    it("reads a phase's items through their types' views", () => {
+        const items = detailItems({ descriptor: DESCRIPTOR });
+        const read = item => [item.number, item.text, item.leftPole, item.rightPole, item.range,
+            item.justify, item.available];
+        assert.deepEqual(items.map(read), [
+            [1, "¿Avisar?", "No", "Sí", 4, true, true],
+            [2, "", null, null, 0, false, false],
         ]);
-        assert.deepEqual(scaleOptions(questions[0]), [1, 2, 3, 4]);
+        assert.match(items[1].detailTemplate, /item-detail-unavailable\.template\.html$/u);
+        assert.deepEqual(scaleOptions(items[0]), [1, 2, 3, 4]);
         assert.deepEqual(scaleOptions({}), []);
-        assert.deepEqual(detailQuestions(null), []);
+        assert.deepEqual(detailItems(null), []);
+
+        const built = [{ number: 1 }];
+        assert.equal(detailItems({ descriptor: DESCRIPTOR, items: built }), built,
+            "the items the dashboard worked out for the phase");
+    });
+
+    it("gives each member's answer to an item, a member who has not answered too", () => {
+        const [item] = detailItems({ descriptor: DESCRIPTOR });
+        const responses = [
+            { itemInstanceId: 9, userId: 1, userName: "Ana", body: { value: 2, justification: "Sí" } },
+            { itemInstanceId: 9, userId: 2, userName: "Beto", body: null },
+            { itemInstanceId: 10, userId: 1, userName: "Ana", body: { order: [] } },
+            { questionId: 9, userId: 3, value: 4, comment: "legacy" },
+        ];
+        assert.deepEqual(itemMemberAnswers(responses, item), [
+            { userId: 1, userName: "Ana", value: 2, comment: "Sí" },
+            { userId: 2, userName: "Beto", value: null, comment: null },
+        ]);
+        assert.deepEqual(itemMemberAnswers(null, item), []);
     });
 });

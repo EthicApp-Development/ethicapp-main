@@ -56,9 +56,9 @@ function positiveId(value) {
  * @route GET /phases/:id/message_count
  * @description The number of messages of each author in each room of the
  *     phase, for the activity's teacher.
- * @returns {{ messageCount: Array<{ chatRoomId, phaseId, teamId, userId,
- *     messageCount, questionId }> }} `questionId` is the phase's first
- *     legacy question, which the dashboard joins counts with until #1378.
+ * @returns {{ messageCount: Array<{ chatRoomId, phaseId, groupId, userId,
+ *     messageCount }> }} One entry per room and author; an AI agent's
+ *     messages count under `userId` null.
  */
 router.get("/phases/:id/message_count", async (req, res) => {
     const { id } = req.params;

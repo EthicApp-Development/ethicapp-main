@@ -1,87 +1,31 @@
-import { addDifferentialGroupStatistics, addRankingGroupChatCounts } from "../helpers/group-phase-statistics.js";
 import { detailRowKey, isRowActivationKey, isRowInDetail } from "../helpers/response-detail.js";
-import { groupResultsTables } from "./templates/dashboard/dashboard-views.registry.js";
+
+// A team phase's response table (#1378): one column per item of the phase,
+// of any type (`phaseData.items`, helpers/dashboard-item-views.js), the
+// group's figures in its summary row, and the messages of the group's chat.
+// The rows and figures come built (helpers/dashboard-data-joiners.js).
+export const GROUP_RESULTS_TABLE_TEMPLATE =
+    "/assets/static/views/teacher/fragments/group-results-table.template.html";
 
 let groupPhaseTableDirective = function() {
     return {
-        restrict: 'E',
-        scope: {
-            phaseData: '<',  // Processed group-phase data
-            designType: '<',  // Design type ('ranking', 'semantic_differential', etc.)
+        restrict: "E",
+        scope:    {
+            phaseData:        "<",  // The phase's descriptor, items and rows
             participantQuery: "<?",  // The dashboard's participant search (#894)
-            questionTexts:    "<?",  // The questions' text for the column headers (#895)
             detailSelection:  "<?",  // What the response detail panel shows (#896)
-            onSelectResponse: '&?',
-            onSelectGroup: '&?'
+            onSelectResponse: "&?",
+            onSelectGroup:    "&?"
         },
-        bindToController: true, // Bind the scope properties to the controller
-        controllerAs: 'gptCtrl', // Alias for the controller        
-        controller: function($scope) {
+        bindToController: true,
+        controllerAs:     "gptCtrl",
+        controller:       function() {
             const gptCtrl = this;
 
-            // The per-group figures for each design type (#919: students
-            // without a group form no group).
-            const statisticsCalculators = {
-                ranking: addRankingGroupChatCounts,
-                semantic_differential: addDifferentialGroupStatistics,
-            };
-
-            // General function to calculate statistics based on design type
-            gptCtrl.calculateGroupStatistics = function(groupData, questions) {
-                const calculator = statisticsCalculators[gptCtrl.designType];
-                if (!calculator) {
-                    throw new Error(`No statistics calculator defined for design type: '${gptCtrl.designType}'`);
-                }
-                return calculator(groupData, questions);
-            };
-
-            // Initialize data
-            gptCtrl.initialize = function() {
-                if (!gptCtrl.phaseData.state || !gptCtrl.phaseData.descriptor.questions) {
-                    console.error("Invalid phase data provided.");
-                    return;
-                }
-
-                const participantData = gptCtrl.phaseData.state;
-                const questions = gptCtrl.phaseData.descriptor.questions;
-
-                // Preprocess data based on the design type
-                gptCtrl.calculateGroupStatistics(participantData, questions);
-            };
+            gptCtrl.templateUrl = GROUP_RESULTS_TABLE_TEMPLATE;
 
             gptCtrl.getParticipantCount = function() {
-                return gptCtrl.phaseData?.state.filter(pd => !pd.groupStatistics).length ?? 0;
-            };
-
-            // Lifecycle hook: Reacts to changes in bindings
-            gptCtrl.$onChanges = function(changes) {
-                if (changes.designType && changes.designType.currentValue) {
-                    gptCtrl.designType = changes.designType.currentValue;
-                    // console.debug(`[individualPhaseTableDirective] Updated designType: ${gptCtrl.designType}`);
-                }
-
-                if (changes.phaseData && changes.phaseData.currentValue) {
-                    gptCtrl.phaseData = changes.phaseData.currentValue;
-                    // console.debug(`[groupPhaseTableDirective] Updated phaseData:`, gptCtrl.phaseData);
-
-                    // Only initialize when bindings are ready
-                    gptCtrl.initialize();
-                }
-            };
-
-            // Resolve the template URL dynamically
-            gptCtrl.getTemplateUrl = function() {
-                if (!gptCtrl.designType) {
-                    console.warn(`[groupPhaseTableDirective] Waiting for designType to be ready...`);
-                    return '/assets/static/views/teacher/fragments/default-phase-description.html';
-                }
-
-                const template = groupResultsTables[gptCtrl.designType];
-                if (!template) {
-                    console.warn(`[groupPhaseTableDirective] Template not found for design type: ${gptCtrl.designType}`);
-                    return `/assets/static/views/teacher/fragments/default-template.html`;
-                }
-                return template;
+                return gptCtrl.phaseData?.state?.filter(pd => !pd.groupStatistics).length ?? 0;
             };
 
             // The response detail panel (#896): its rows are highlighted,
@@ -102,22 +46,20 @@ let groupPhaseTableDirective = function() {
                 }
             };
 
+            // Every row has a detail, whatever its items' types: an item the
+            // dashboard cannot show says so there.
             gptCtrl.onRowClick = function(row) {
-                if (gptCtrl.designType !== 'semantic_differential') {
-                    return;
-                }
-
-                if (row?.groupStatistics && typeof gptCtrl.onSelectGroup === 'function') {
+                if (row?.groupStatistics && typeof gptCtrl.onSelectGroup === "function") {
                     gptCtrl.onSelectGroup({
-                        group: row,
+                        group:     row,
                         phaseData: gptCtrl.phaseData,
                     });
                     return;
                 }
 
-                if (!row?.groupStatistics && typeof gptCtrl.onSelectResponse === 'function') {
+                if (!row?.groupStatistics && typeof gptCtrl.onSelectResponse === "function") {
                     gptCtrl.onSelectResponse({
-                        response: row,
+                        response:  row,
                         phaseData: gptCtrl.phaseData,
                     });
                 }
@@ -125,7 +67,7 @@ let groupPhaseTableDirective = function() {
         },
         template: `
         <div>
-            <ng-include src="gptCtrl.getTemplateUrl()"></ng-include>
+            <ng-include src="gptCtrl.templateUrl"></ng-include>
         </div>`,
     };
 };

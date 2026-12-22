@@ -5,8 +5,10 @@ import { COMPOSING_NOTICE_TTL_MS } from '../../../utils/composingSignalContract.
 
 const SECOND = 1000;
 const SELF = 7;
-const TARGET = Object.freeze({ phaseId: 31, groupId: 12, questionId: 501, selfUserId: SELF });
-const LOAD = Object.freeze({ groupId: TARGET.groupId, questionId: TARGET.questionId });
+// The chat's room (#1377): notices and transcripts are matched by it.
+const ROOM = 701;
+const TARGET = Object.freeze({ chatRoomId: ROOM, selfUserId: SELF });
+const LOAD = Object.freeze({ chatRoomId: ROOM });
 
 // A manual clock with timers that fire when time advances.
 function createClock(start = 0) {
@@ -58,7 +60,8 @@ function setup(target = {}) {
 }
 
 function notice(userId, kind = 'composing', extra = {}) {
-  return { groupId: TARGET.groupId, questionId: TARGET.questionId, userId, role: 'A', name: `User ${userId}`, kind, ...extra };
+  // A signal that names its room gets a notice with `questionId: null`.
+  return { groupId: 12, chatRoomId: ROOM, questionId: null, userId, role: 'A', name: `User ${userId}`, kind, ...extra };
 }
 
 test('a composing notice adds its writer with the role and name as sent', () => {
@@ -142,14 +145,16 @@ test('the student\'s own notices, from another tab of theirs, are ignored', () =
   assert.equal(changes.length, 0);
 });
 
-test('notices of another group or question are ignored', () => {
+test('notices of another room are ignored; the question plays no part (#1377)', () => {
   const { notices, ids } = setup();
 
-  notices.receive(notice(21, 'composing', { groupId: 13 }));
-  notices.receive(notice(22, 'composing', { questionId: 502 }));
-  notices.receive(notice(23, 'composing', { groupId: '12', questionId: '501' }));
+  notices.receive(notice(21, 'composing', { chatRoomId: 702 }));
+  notices.receive(notice(22, 'composing', { chatRoomId: null }));
+  notices.receive(notice(23, 'composing', { chatRoomId: String(ROOM) }));
+  // A legacy client's notice in the same room echoes its question.
+  notices.receive(notice(24, 'composing', { questionId: 501 }));
 
-  assert.deepEqual(ids(), [23]);
+  assert.deepEqual(ids(), [23, 24]);
 });
 
 test('malformed notices are ignored', () => {
@@ -171,8 +176,8 @@ test('an unknown role counts as a participant, and a blank name as no name', () 
   assert.deepEqual(notices.writers(), [{ userId: 21, role: 'A', name: null }]);
 });
 
-test('a change of group, phase or question, or the chat closing, forgets every writer', () => {
-  for (const change of [{ groupId: 13 }, { phaseId: 32 }, { questionId: 502 }, { enabled: false }, { selfUserId: 8 }]) {
+test('a change of room, or the chat closing, forgets every writer', () => {
+  for (const change of [{ chatRoomId: 702 }, { enabled: false }, { selfUserId: 8 }]) {
     const { clock, notices, ids, changes } = setup();
     notices.receive(notice(21));
 
@@ -188,14 +193,14 @@ test('the same target on a new render keeps the writers', () => {
   const { notices, ids, changes } = setup();
   notices.receive(notice(21));
 
-  notices.update({ ...TARGET, groupId: '12', enabled: true });
+  notices.update({ ...TARGET, chatRoomId: String(ROOM), enabled: true });
 
   assert.deepEqual(ids(), [21]);
   assert.equal(changes.length, 1);
 });
 
-test('nothing is kept while the chat is disabled or its target incomplete', () => {
-  for (const target of [{ enabled: false }, { groupId: null }, { questionId: undefined }]) {
+test('nothing is kept while the chat is disabled or has no room', () => {
+  for (const target of [{ enabled: false }, { chatRoomId: null }, { chatRoomId: undefined }]) {
     const { notices, ids } = setup(target);
 
     notices.receive(notice(21));
@@ -240,10 +245,10 @@ test('the first transcript after a target change only records the messages', () 
   notices.transcriptLoaded([{ id: 1, authorId: 21 }], { ...LOAD, requestedAt: clock.now() });
   assert.deepEqual(ids(), [21]);
 
-  notices.update({ ...TARGET, questionId: 502, enabled: true });
-  notices.receive(notice(21, 'composing', { questionId: 502 }));
+  notices.update({ ...TARGET, chatRoomId: 702, enabled: true });
+  notices.receive(notice(21, 'composing', { chatRoomId: 702 }));
   clock.advance(SECOND);
-  notices.transcriptLoaded([{ id: 1, authorId: 21 }, { id: 9, authorId: 21 }], { ...LOAD, questionId: 502, requestedAt: clock.now() });
+  notices.transcriptLoaded([{ id: 1, authorId: 21 }, { id: 9, authorId: 21 }], { chatRoomId: 702, requestedAt: clock.now() });
   assert.deepEqual(ids(), [21]);
 });
 
@@ -262,14 +267,14 @@ test('a composing that arrives after the load was requested survives the message
   assert.deepEqual(ids(), [21]);
 });
 
-test('a transcript of another group or question is ignored, and does not become the baseline', () => {
+test('a transcript of another room is ignored, and does not become the baseline', () => {
   const { clock, notices, ids } = setup();
   notices.transcriptLoaded([], { ...LOAD, requestedAt: clock.now() });
   notices.receive(notice(21));
 
   clock.advance(SECOND);
-  notices.transcriptLoaded([{ id: 1, authorId: 21 }], { groupId: 13, questionId: LOAD.questionId, requestedAt: clock.now() });
-  notices.transcriptLoaded([{ id: 2, authorId: 21 }], { groupId: LOAD.groupId, questionId: 502, requestedAt: clock.now() });
+  notices.transcriptLoaded([{ id: 1, authorId: 21 }], { chatRoomId: 702, requestedAt: clock.now() });
+  notices.transcriptLoaded([{ id: 2, authorId: 21 }], { requestedAt: clock.now() });
   assert.deepEqual(ids(), [21]);
 
   notices.transcriptLoaded([{ id: 3, authorId: 21 }], { ...LOAD, requestedAt: clock.now() });
@@ -293,7 +298,7 @@ test('dispose cancels the expiry and reports nothing afterwards', () => {
 
   notices.dispose();
   notices.receive(notice(22));
-  notices.update({ ...TARGET, groupId: 13, enabled: true });
+  notices.update({ ...TARGET, chatRoomId: 702, enabled: true });
   clock.advance(COMPOSING_NOTICE_TTL_MS);
 
   assert.equal(clock.pendingCount(), 0);
