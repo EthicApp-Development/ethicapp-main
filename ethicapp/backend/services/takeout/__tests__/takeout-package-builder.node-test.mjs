@@ -14,11 +14,8 @@ import { unzipSync } from "fflate";
 
 import {
     GENERIC_ACTIVITY_FORMAT,
-    LEGACY_ACTIVITY_FORMAT,
-    activityFormatsOf,
     assertActivityExporter,
     genericActivityExporter,
-    legacyActivityExporter,
 } from "../activity-exporter.js";
 import { packageRepresentation } from "../content-cases.js";
 import {
@@ -198,10 +195,15 @@ function designResult({ document = completeDesignV2(), leftOut = false } = {}) {
     };
 }
 
+// Two activities of the generic item model, as ethicapp-activity-export/v2
+// documents; the second one is a copy of the first with a session of its own.
 function activityEntries() {
+    const second = example("ethicapp-activity-export-v2/team-discussion.json");
+    second.session.id += 1;
+    second.session.name = "Second activity";
     return [
-        example("ethicapp-activity-export-v1/semantic-differential.json"),
-        example("ethicapp-activity-export-v1/ranking.json"),
+        example("ethicapp-activity-export-v2/team-discussion.json"),
+        second,
     ].map((document, index) => ({
         path:      `activities/${index + 1}/activity.json`,
         kind:      "activity_document",
@@ -237,10 +239,8 @@ describe("takeout package assembly (#1302)", () => {
         cases = () => caseEntries(root, CASE_UUID),
         designs = () => designResult(),
         activities = () => activityEntries(),
-        activityFormat = LEGACY_ACTIVITY_FORMAT,
-        activitySchemaFile = legacyActivityExporter.schemaFile,
-        activityFormats = undefined,
-        packageActivityFormat = undefined,
+        activityFormat = GENERIC_ACTIVITY_FORMAT,
+        activitySchemaFile = genericActivityExporter.schemaFile,
         dbQuery = fakeDb(),
         logger = silentLogger,
         baseUrl = BASE_URL,
@@ -264,10 +264,9 @@ describe("takeout package assembly (#1302)", () => {
             activityExporter: {
                 format:               activityFormat,
                 schemaFile:           activitySchemaFile,
-                ...(activityFormats ? { formats: activityFormats } : {}),
                 buildActivityEntries: async (options) => {
                     calls.push({ builder: "activities", options });
-                    return { entries: activities(), format: packageActivityFormat };
+                    return { entries: activities() };
                 },
             },
         });
@@ -283,7 +282,7 @@ describe("takeout package assembly (#1302)", () => {
         assert.equal(manifest.entries.length, 1 + 1 + 1 + 2 + 2 + 2);
         assert.equal(manifest.schemaVersion, "takeout-manifest/v2");
         assert.equal(manifest.format, "ethicapp-takeout/v2");
-        assert.equal(manifest.activityFormat, "ethicapp-activity-export/v1");
+        assert.equal(manifest.activityFormat, "ethicapp-activity-export/v2");
         assert.equal(manifest.generatedAt, "2026-12-20T10:15:00.000Z");
         assert.deepEqual(manifest.source, { baseUrl: BASE_URL });
         assert.deepEqual(manifest.teacher, { name: "Ana Rojas" });
@@ -297,7 +296,7 @@ describe("takeout package assembly (#1302)", () => {
             Buffer.from(files[`cases/${CASE_UUID}/rendered/page-2.png`]),
             fs.readFileSync(path.join(root, "cases", CASE_UUID, "rendered", "page-2.png"))
         );
-        assert.equal(json("activities/2/activity.json").design.designType, "ranking");
+        assert.equal(json("activities/2/activity.json").session.name, "Second activity");
         assert.equal(JSON.stringify(manifest).includes("@"), false, "no email in the manifest");
     });
 
@@ -377,81 +376,42 @@ describe("takeout package assembly (#1302)", () => {
     });
 
     it("fails on an activity document of another format than the exporter's", async () => {
-        const builder = makeBuilder({
-            activities: () => {
-                const [entry] = activityEntries();
-                entry.document.schemaVersion = "ethicapp-activity-export/v2";
-                return [entry];
-            },
-        });
-        await assert.rejects(builder({ request: request(), outputPath }), { code: "INVALID_PACKAGE_ENTRY" });
+        for (const format of ["ethicapp-activity-export/v1", "ethicapp-activity-export/v3", undefined]) {
+            const builder = makeBuilder({
+                activities: () => {
+                    const [entry] = activityEntries();
+                    entry.document.schemaVersion = format;
+                    return [entry];
+                },
+            });
+            await assert.rejects(builder({ request: request(), outputPath }),
+                { code: "INVALID_PACKAGE_ENTRY" }, String(format));
+        }
     });
 
-    // The generic model's exporter, with fake entries: a v2 document and,
-    // until #1380, v1 documents of activities launched before it.
-    const genericBuilder = (options = {}) => makeBuilder({
-        activityFormat:     GENERIC_ACTIVITY_FORMAT,
-        activitySchemaFile: genericActivityExporter.schemaFile,
-        activityFormats:    genericActivityExporter.formats,
-        ...options,
-    });
-    const v2Entry = position => ({
-        path:      `activities/${position}/activity.json`,
-        kind:      "activity_document",
-        mediaType: "application/json",
-        document:  example("ethicapp-activity-export-v2/team-discussion.json"),
-    });
-
-    it("writes v2 activity documents and validates each document by its own format (#1379)", async () => {
-        const builder = genericBuilder({
-            activities:            () => [...activityEntries(), v2Entry(3)],
-            packageActivityFormat: GENERIC_ACTIVITY_FORMAT,
-        });
-        await builder({ request: request(), outputPath });
+    it("writes v2 activity documents, each validated, and names v2 in the manifest (#1379)", async () => {
+        await makeBuilder()({ request: request(), outputPath });
 
         const { manifest, json } = readTakeoutPackage(fs.readFileSync(outputPath));
         assert.equal(manifest.activityFormat, "ethicapp-activity-export/v2");
-        assert.deepEqual([1, 2, 3].map(n => json(`activities/${n}/activity.json`).schemaVersion), [
-            "ethicapp-activity-export/v1",
-            "ethicapp-activity-export/v1",
-            "ethicapp-activity-export/v2",
-        ]);
-        assert.deepEqual(json("activities/3/activity.json"),
+        assert.deepEqual(json("activities/1/activity.json"),
             example("ethicapp-activity-export-v2/team-discussion.json"));
+
+        await makeBuilder({ activities: () => [] })({ request: request(), outputPath });
+        assert.equal(readTakeoutPackage(fs.readFileSync(outputPath)).manifest.activityFormat,
+            "ethicapp-activity-export/v2", "a package without activities");
     });
 
-    it("names the format the exporter gives for the package, else the exporter's", async () => {
-        await genericBuilder({ packageActivityFormat: LEGACY_ACTIVITY_FORMAT })({ request: request(), outputPath });
-        assert.equal(readTakeoutPackage(fs.readFileSync(outputPath)).manifest.activityFormat,
-            "ethicapp-activity-export/v1");
-
-        await genericBuilder({ activities: () => [] })({ request: request(), outputPath });
-        assert.equal(readTakeoutPackage(fs.readFileSync(outputPath)).manifest.activityFormat,
-            "ethicapp-activity-export/v2");
-    });
-
-    it("fails on a v2 activity document that does not validate, or of a format the exporter lacks", async () => {
-        const invalid = v2Entry(1);
+    it("fails on a v2 activity document that does not validate", async () => {
+        const [invalid] = activityEntries();
         invalid.document.responses[0].iteration = 0;
-        await assert.rejects(genericBuilder({ activities: () => [invalid] })({ request: request(), outputPath }),
+        await assert.rejects(makeBuilder({ activities: () => [invalid] })({ request: request(), outputPath }),
             { code: "INVALID_PACKAGE_ENTRY" });
 
-        const unknown = v2Entry(1);
-        unknown.document.schemaVersion = "ethicapp-activity-export/v3";
-        await assert.rejects(genericBuilder({ activities: () => [unknown] })({ request: request(), outputPath }),
+        const [withoutSnapshot] = activityEntries();
+        withoutSnapshot.document.design.snapshot = null;
+        await assert.rejects(makeBuilder({ activities: () => [withoutSnapshot] })({ request: request(), outputPath }),
             { code: "INVALID_PACKAGE_ENTRY" });
-
-        // A v1 document validated against the v2 schema would fail; a v2
-        // document named v1 fails the v1 schema.
-        const misnamed = v2Entry(1);
-        misnamed.document.schemaVersion = LEGACY_ACTIVITY_FORMAT;
-        await assert.rejects(genericBuilder({ activities: () => [misnamed] })({ request: request(), outputPath }),
-            { code: "INVALID_PACKAGE_ENTRY" });
-    });
-
-    it("fails when the build names a package format the exporter does not write", async () => {
-        const builder = makeBuilder({ packageActivityFormat: GENERIC_ACTIVITY_FORMAT });
-        await assert.rejects(builder({ request: request(), outputPath }), { code: "INVALID_PACKAGE_ENTRY" });
     });
 
     it("fails when the activity exporter names a format the manifest does not know", async () => {
@@ -545,46 +505,18 @@ describe("takeout package assembly (#1302)", () => {
 });
 
 describe("takeout activity exporter (#1332)", () => {
-    it("is the current data model's activity builder until the generic model replaces it", () => {
-        assert.equal(legacyActivityExporter.format, "ethicapp-activity-export/v1");
-        assert.equal(legacyActivityExporter.schemaFile, "takeout/ethicapp-activity-export-v1.schema.json");
-        assert.equal(typeof legacyActivityExporter.buildActivityEntries, "function");
-        assert.equal(assertActivityExporter(legacyActivityExporter), legacyActivityExporter);
-        const manifestSchema = JSON.parse(fs.readFileSync(
-            new URL("../../../../../canonical-schemas/takeout/takeout-manifest-v2.schema.json", import.meta.url),
-            "utf8"
-        ));
-        assert.ok(manifestSchema.properties.activityFormat.enum.includes(legacyActivityExporter.format));
-    });
-
-    it("is the generic item model's exporter, with v1 for activities launched before it (#1379)", () => {
+    it("is the generic item model's exporter, whose format the manifest knows (#1379)", () => {
         assert.equal(genericActivityExporter.format, "ethicapp-activity-export/v2");
         assert.equal(genericActivityExporter.schemaFile, "takeout/ethicapp-activity-export-v2.schema.json");
-        assert.deepEqual(activityFormatsOf(genericActivityExporter), {
-            "ethicapp-activity-export/v2": "takeout/ethicapp-activity-export-v2.schema.json",
-            "ethicapp-activity-export/v1": "takeout/ethicapp-activity-export-v1.schema.json",
-        });
-        assert.deepEqual(activityFormatsOf(legacyActivityExporter), {
-            "ethicapp-activity-export/v1": "takeout/ethicapp-activity-export-v1.schema.json",
-        });
+        assert.equal(typeof genericActivityExporter.buildActivityEntries, "function");
         assert.equal(assertActivityExporter(genericActivityExporter), genericActivityExporter);
         const manifestSchema = JSON.parse(fs.readFileSync(
             new URL("../../../../../canonical-schemas/takeout/takeout-manifest-v2.schema.json", import.meta.url),
             "utf8"
         ));
-        for (const format of Object.keys(genericActivityExporter.formats)) {
-            assert.ok(manifestSchema.properties.activityFormat.enum.includes(format), format);
-        }
+        assert.deepEqual(manifestSchema.properties.activityFormat.enum, [genericActivityExporter.format]);
         assert.doesNotThrow(() => createTakeoutPackageBuilder({ baseUrl: BASE_URL }),
             "the package builder's default exporter");
-    });
-
-    it("refuses formats that leave out the exporter's own format or name no schema", () => {
-        const base = { format: "x/v2", schemaFile: "b.json", buildActivityEntries: async () => ({ entries: [] }) };
-        for (const formats of [null, { "x/v1": "a.json" }, { "x/v2": "c.json" }, { "x/v2": "b.json", "x/v1": "" }]) {
-            assert.throws(() => assertActivityExporter({ ...base, formats }), TypeError, JSON.stringify(formats));
-        }
-        assert.doesNotThrow(() => assertActivityExporter({ ...base, formats: { "x/v2": "b.json", "x/v1": "a.json" } }));
     });
 
     it("refuses an exporter without its format, schema or builder", () => {

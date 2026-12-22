@@ -26,9 +26,8 @@ const VALIDATORS = {
     design_document:     validatorOf("design/ethicapp-design-v2.schema.json"),
 };
 
-// Activity documents by format (#1379): v2, and v1 until #1380.
+// Activity documents by format (#1379): v2 only, since V57.
 const ACTIVITY_VALIDATORS = {
-    "ethicapp-activity-export/v1": validatorOf("takeout/ethicapp-activity-export-v1.schema.json"),
     "ethicapp-activity-export/v2": validatorOf("takeout/ethicapp-activity-export-v2.schema.json"),
 };
 
@@ -133,11 +132,9 @@ export function readTakeoutPackage(bytes) {
                 `${entry.path} completeness errors`);
             assert.equal(design.title, document.title);
         }
-        if (entry.kind === "activity_document" && document.schemaVersion !== manifest.activityFormat) {
-            // Only a package of activities of both models, before #1380,
-            // names v2 and holds v1 documents.
-            assert.equal(manifest.activityFormat, "ethicapp-activity-export/v2", entry.path);
-            assert.equal(document.schemaVersion, "ethicapp-activity-export/v1", entry.path);
+        if (entry.kind === "activity_document") {
+            assert.equal(document.schemaVersion, manifest.activityFormat,
+                `${entry.path} has the package's activity format`);
         }
 
         if (entry.kind === "case_envelope") {

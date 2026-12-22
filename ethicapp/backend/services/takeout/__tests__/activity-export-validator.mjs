@@ -1,7 +1,8 @@
-// The activity document schemas of a takeout package, for the tests of the
-// activity builders (#1301; v2, #1379). They are read at the same path
-// relative to the tests as in the repository; the ethicapp image's test
-// stage copies canonical-schemas/takeout there.
+// The activity document schema of a takeout package,
+// ethicapp-activity-export/v2, for the tests of the activity builder
+// (#1379). It is read at the same path relative to the tests as in the
+// repository; the ethicapp image's test stage copies canonical-schemas/takeout
+// there.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { URL } from "node:url";
@@ -14,7 +15,6 @@ function validatorOf(file) {
     return new Validator(schema, "2020-12", false);
 }
 
-const validator = validatorOf("ethicapp-activity-export-v1.schema.json");
 const genericValidator = validatorOf("ethicapp-activity-export-v2.schema.json");
 
 // Leaf errors only: oneOf/allOf wrappers repeat them without detail.
@@ -28,11 +28,6 @@ function describeErrors(result) {
 function assertValidWith(schemaValidator, document, label) {
     const result = schemaValidator.validate(document);
     assert.equal(result.valid, true, `${label} should be valid:\n${describeErrors(result)}`);
-}
-
-/** Asserts an `ethicapp-activity-export/v1` document. */
-export function assertValidActivityDocument(document, label = "activity document") {
-    assertValidWith(validator, document, label);
 }
 
 /** Asserts an `ethicapp-activity-export/v2` document. */

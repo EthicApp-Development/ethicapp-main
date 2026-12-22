@@ -8,8 +8,7 @@ import { Validator } from "@cfworker/json-schema";
 // The schemas ethicapp-takeout/v2 adds (#1332, epic #1321): the manifest and
 // the design envelope. The case envelope and the case representation are the
 // ones of v1; the activity documents are ethicapp-activity-export/v2 (#1379,
-// activity-export-v2.node-test.mjs) or, before #1380, v1. See
-// canonical-schemas/takeout/README.md.
+// activity-export-v2.node-test.mjs). See canonical-schemas/takeout/README.md.
 const TAKEOUT_URL = new URL("../", import.meta.url);
 const EXAMPLES_URL = new URL("examples/", TAKEOUT_URL);
 
@@ -116,13 +115,13 @@ test("the v2 manifest names the package format and the activity format", () => {
         "a teacher with an email");
 });
 
-test("the v2 manifest names either activity format, the generic model's by default", () => {
+test("the v2 manifest names the generic model's activity format only", () => {
     const manifest = manifestExample();
     assert.equal(manifest.activityFormat, "ethicapp-activity-export/v2");
-    assertValid(manifestValidator, { ...manifest, activityFormat: "ethicapp-activity-export/v1" },
-        "a package of activities launched before the generic model");
+    assertInvalid(manifestValidator, { ...manifest, activityFormat: "ethicapp-activity-export/v1" },
+        "the activity format of ethicapp-takeout/v1");
     assert.deepEqual(readSchema("takeout-manifest-v2").properties.activityFormat.enum,
-        ["ethicapp-activity-export/v2", "ethicapp-activity-export/v1"]);
+        ["ethicapp-activity-export/v2"]);
 });
 
 test("the v2 manifest keeps the entries, kinds and paths of v1", () => {

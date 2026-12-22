@@ -6,8 +6,8 @@
 // with several iterations, a chat with a reply, a teacher's message and an AI
 // service agent's message published by a callback result, a result of a
 // response, and a mediation decision with its message links (decision C).
-// The teacher also has an activity of the legacy tables. The package builder
-// assembles the whole package; every JSON entry must validate (the v2
+// The teacher also has an activity launched with a snapshot whose phases
+// have not started. The package builder assembles the whole package; every JSON entry must validate (the v2
 // document against ethicapp-activity-export-v2, its snapshot against the
 // design v2 schema and the item schemas), the design must come from the
 // snapshot and not from the live design edited after launch, and no entry
@@ -184,20 +184,13 @@ describe("activity documents of the generic item model on PostgreSQL (#1379)", {
             RETURNING id, design_uuid::text AS design_uuid
         `, [teacher.id, JSON.stringify(designDocument("The bridge case"))]);
 
-        // ── A legacy activity, launched before snapshots ───────────────────
-        const legacySession = await createSession(teacher.id, "Legacy activity");
-        await query("INSERT INTO activity (design, session) VALUES ($1, $2)", [design.id, legacySession]);
-        await query("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2)", [legacySession, student.id]);
-        const legacyPhase = await createPhase(legacySession, 1, "individual");
-        const legacyItem = await one(`
-            INSERT INTO differential (title, tleft, tright, orden, sesid, stageid, num)
-            VALUES ('Report it?', 'Yes', 'No', 1, $1, $2, 7)
-            RETURNING id
-        `, [legacySession, legacyPhase]);
+        // ── An activity launched with a snapshot, not started yet ─────────
+        const notStartedSession = await createSession(teacher.id, "Not started", 1);
         await query(`
-            INSERT INTO differential_selection (uid, did, sel, iteration, comment)
-            VALUES ($1, $2, 3, 0, 'Legacy answer.')
-        `, [student.id, legacyItem.id]);
+            INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+            VALUES ($1, $2, $3::jsonb, 'ethicapp-design/v2')
+        `, [design.id, notStartedSession, JSON.stringify(designDocument("The bridge case"))]);
+        await query("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2)", [notStartedSession, student.id]);
 
         // ── The activity of the generic model ─────────────────────────────
         const sessionId = await createSession(teacher.id, "Generic activity");
@@ -318,15 +311,14 @@ describe("activity documents of the generic item model on PostgreSQL (#1379)", {
             VALUES ($1, 'pending', $2, $3::jsonb)
         `, [serviceId, sessionId, JSON.stringify({ text: RAW_TEXT })]);
 
-        // Stored as the decisions service stores it until #1380: the V46 and
-        // V47 id columns as well as the links, which the export reads alone.
+        // Stored as the decisions service stores it: the record and the
+        // message links (decision C).
         const decisionId = randomUUID();
         const decision = await one(`
             INSERT INTO external_service_mediation_decisions
                 (service_id, decision_id, session_id, phase_id, group_id, chat_room_id, job_id,
-                 result_id, decided_at, record, window_chat_message_ids,
-                 intervention_chat_message_id, coverage_evidence_chat_message_ids)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), $9::jsonb, $10::bigint[], $11, $12::jsonb)
+                 result_id, decided_at, record)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), $9::jsonb)
             RETURNING id
         `, [serviceId, decisionId, sessionId, phase2, group.id, room.id, roomJob.id, roomResult.id,
             JSON.stringify({
@@ -350,7 +342,7 @@ describe("activity documents of the generic item model on PostgreSQL (#1379)", {
                     { id: "T1", status: "partial", evidence: [{ messageId: 1, correlationId: null }] },
                     { id: "T2", status: "pending", evidence: [] },
                 ] },
-            }), [opening, reply], agentMessage, JSON.stringify([[opening], []])]);
+            })]);
         await query(`
             INSERT INTO external_service_mediation_decision_messages
                 (decision_id, chat_message_id, role, topic_id)
@@ -367,7 +359,7 @@ describe("activity documents of the generic item model on PostgreSQL (#1379)", {
         built = readTakeoutPackage(fs.readFileSync(outputPath));
 
         fixture = {
-            teacher, student, classmate, latecomer, tutored, design, sessionId, legacySession,
+            teacher, student, classmate, latecomer, tutored, design, sessionId, notStartedSession,
             phase1, phase2, group, item1, item2, supersededItem, item3, closedRoom, room,
             firstAnswer, secondAnswer, early, opening, reply, agentMessage, teacherMessage,
             roomResult, responseResult, decisionId, serviceId,
@@ -387,17 +379,18 @@ describe("activity documents of the generic item model on PostgreSQL (#1379)", {
     const genericDocument = () => activityDocuments()
         .find(({ document }) => document.session.id === fixture.sessionId).document;
 
-    it("writes the generic model's activity as v2 and the legacy one as v1, every entry valid", () => {
+    it("writes every activity as v2, in session order, every entry valid", () => {
         // readTakeoutPackage validated every JSON entry against its schema.
         assert.equal(built.manifest.activityFormat, "ethicapp-activity-export/v2");
         assert.deepEqual(activityDocuments().map(({ path: entryPath, document }) =>
             [entryPath, document.session.id, document.schemaVersion]), [
-            ["activities/1/activity.json", fixture.legacySession, "ethicapp-activity-export/v1"],
+            ["activities/1/activity.json", fixture.notStartedSession, "ethicapp-activity-export/v2"],
             ["activities/2/activity.json", fixture.sessionId, "ethicapp-activity-export/v2"],
         ]);
-        const legacy = activityDocuments()[0].document;
-        assert.equal(legacy.responses.length, 1);
-        assert.equal(legacy.responses[0].justification, "Legacy answer.");
+        const notStarted = activityDocuments()[0].document;
+        assert.deepEqual([notStarted.phases, notStarted.responses, notStarted.chatMessages],
+            [[], [], []]);
+        assert.equal(notStarted.design.title, "The bridge case", "its snapshot");
     });
 
     it("carries no email, device or raw payload in any entry", () => {

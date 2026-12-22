@@ -1,9 +1,8 @@
 import { poolQuery } from "../external-service-jobs.service.js";
-import { ACTIVITY_EXPORT_SCHEMA_VERSION, toLocalId } from "./activity-document.js";
+import { toLocalId } from "./activity-document-common.js";
 import {
     bySession,
     exportContextOf,
-    readLegacyActivityDocuments,
     rowsOf,
     toActivityEntries,
 } from "./activity-entries.js";
@@ -13,10 +12,7 @@ import {
     PARTICIPANTS_SQL,
     PHASES_SQL,
 } from "./activity-queries.js";
-import {
-    buildGenericActivityDocument,
-    GENERIC_ACTIVITY_EXPORT_SCHEMA_VERSION,
-} from "./generic-activity-document.js";
+import { buildGenericActivityDocument } from "./generic-activity-document.js";
 import {
     AI_SERVICE_RESULTS_SQL,
     CHAT_MESSAGES_SQL,
@@ -30,30 +26,13 @@ import {
 /**
  * The activity entries of a teacher's takeout package on the generic item
  * model (#1379, epic #1364): the activity exporter the package builder uses
- * (activity-exporter.js). Its contract is activity-entries.js's, and it
- * resolves to `{ entries, format }`.
+ * (activity-exporter.js). Its contract is activity-entries.js's: every
+ * activity of the teacher, as an `ethicapp-activity-export/v2` document.
+ * Every activity has a design snapshot and one activity row per session
+ * (V57), so there is no other format to choose.
  *
- * Which format each activity gets. An activity uses the generic item model
- * when its latest activity row has a design snapshot (#1368) or its session
- * has item instances or chat rooms (V56): `uses_generic_model` in
- * ACTIVITY_SESSIONS_SQL. Such an activity is exported as
- * `ethicapp-activity-export/v2`. Until #1380 wipes them, an activity that
- * does not, launched before the generic model, is exported as
- * `ethicapp-activity-export/v1` from the legacy tables
- * (readLegacyActivityDocuments).
- *
- * Which format the manifest names (`format`, the manifest's
- * `activityFormat`): v1 when every activity document of the package is v1,
- * v2 otherwise, a package without activities included. A teacher with
- * activities of both models gets a package holding documents of both formats
- * (canonical-schemas/takeout/README.md, "Activity documents"); each document
- * names its own in `schemaVersion`. Only a database migrated to V56 before
- * #1380 can hold both, and the cutover release ships with #1380, so no
- * released package does.
- *
- * Entries keep session id order across both formats. The reads are a fixed
- * number of statements for the whole teacher, whatever the number of
- * activities.
+ * The reads are a fixed number of statements for the whole teacher,
+ * whatever the number of activities.
  */
 
 async function readGenericSessionRows(dbQuery, sessionIds) {
@@ -109,58 +88,28 @@ export async function readGenericActivityDocuments({ dbQuery, sessions, exported
 }
 
 /**
- * Whether a session row's activity is exported as v2.
- * @param {{ uses_generic_model?: unknown }} session
- */
-export function usesGenericModel(session) {
-    return session?.uses_generic_model === true;
-}
-
-/**
- * The manifest's `activityFormat` for the given documents: v1 when every
- * document is v1, v2 otherwise.
- * @param {object[]} documents
- */
-export function activityFormatOf(documents) {
-    return documents.length > 0
-        && documents.every(document => document.schemaVersion === ACTIVITY_EXPORT_SCHEMA_VERSION)
-        ? ACTIVITY_EXPORT_SCHEMA_VERSION
-        : GENERIC_ACTIVITY_EXPORT_SCHEMA_VERSION;
-}
-
-/**
  * @param {Object} options
  * @param {number} options.userId - The teacher whose activities are exported.
  * @param {(sql: string, params: unknown[]) => Promise<object[]>} [options.dbQuery]
- * @param {() => (Date|number|string)} [options.now]
- * @param {{ warn: Function }} [options.logger]
+ *     Runs one statement and resolves to its rows; by default the backend's
+ *     pool, as the takeout request store uses.
+ * @param {() => (Date|number|string)} [options.now] - The time of the package,
+ *     written as each document's `exportedAt`.
  * @returns {Promise<{ entries: Array<{
  *     path: string, kind: string, mediaType: string, document: object
- * }>, format: string }>}
+ * }> }>}
  */
 export async function buildGenericActivityEntries({
     userId,
     dbQuery = poolQuery,
     now = () => new Date(),
-    logger = console,
 } = {}) {
     const { teacherId, exportedAt } = exportContextOf({ userId, now });
     const sessions = await dbQuery(ACTIVITY_SESSIONS_SQL, [teacherId]);
-    const generic = await readGenericActivityDocuments({
-        dbQuery, sessions: sessions.filter(usesGenericModel), exportedAt,
-    });
-    const legacy = await readLegacyActivityDocuments({
-        dbQuery,
-        sessions: sessions.filter(session => !usesGenericModel(session)),
-        exportedAt,
-        logger,
-    });
-
-    const documents = sessions
-        .map((session) => {
-            const sessionId = toLocalId(session.id);
-            return generic.get(sessionId) ?? legacy.get(sessionId);
-        })
-        .filter(Boolean);
-    return { entries: toActivityEntries(documents), format: activityFormatOf(documents) };
+    const documents = await readGenericActivityDocuments({ dbQuery, sessions, exportedAt });
+    return {
+        entries: toActivityEntries(sessions
+            .map(session => documents.get(toLocalId(session.id)))
+            .filter(Boolean)),
+    };
 }

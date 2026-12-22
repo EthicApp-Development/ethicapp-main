@@ -1,12 +1,11 @@
 import { getNameByCode } from "../../../common/modules/session-status.js";
 
 /**
- * What the activity documents of both formats share: the value mappers and
- * the parts whose shape is the same in `ethicapp-activity-export/v1`
- * (activity-document.js) and `ethicapp-activity-export/v2`
- * (generic-activity-document.js): the session, the participants, a phase's
- * columns and groups, a chat message's author, the finalization. Pure
- * functions: no database, no file, no call to a service.
+ * The value mappers of the activity document (generic-activity-document.js)
+ * and the parts whose shape `ethicapp-activity-export/v2` keeps from v1: the
+ * session, the participants, a phase's columns and groups, a chat message's
+ * author, the finalization. Pure functions: no database, no file, no call to
+ * a service.
  *
  * Values are mapped defensively, so that a document validates whatever the
  * columns hold: a local id that is not a positive integer becomes null, an
@@ -183,7 +182,7 @@ export function mapGroups(rows) {
     return [...groups.values()];
 }
 
-/** The columns of a PHASES_SQL row both formats give a phase. */
+/** The columns of a PHASES_SQL row a phase carries. */
 export function mapPhaseColumns(row) {
     return {
         id:              toLocalId(row.id),

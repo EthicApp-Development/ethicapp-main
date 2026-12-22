@@ -4,7 +4,7 @@ import { externalAgentAuthorNameSql } from "../../helpers/external-agent-author.
  * The statements that read the generic item model (V56, epic #1364) for the
  * activity documents of `ethicapp-activity-export/v2` (#1379,
  * generic-activity-entries.js). The session, phase, group and participant
- * statements are shared with v1 (activity-queries.js).
+ * statements are in activity-queries.js.
  *
  * Each statement takes `$1`, the ids of the sessions to read, and returns
  * each row with the `session_id` it belongs to. Item instances and rooms
@@ -13,10 +13,8 @@ import { externalAgentAuthorNameSql } from "../../helpers/external-agent-author.
  * message link through its decision.
  *
  * AI service results and mediation decisions are read by their V56
- * references (#1376, #1399): none of these statements reads `question_id`,
- * the jobs' polymorphic `source_kind`/`source_id` (V38) or the decisions'
- * message id columns (V46, V47), which #1399 no longer fills and #1380
- * drops.
+ * references (#1376, #1399): the item instance, response, chat message and
+ * room, and the decision's message links.
  *
  * Privacy: no statement reads `users.mail` or
  * `external_service_results.raw_payload` into a column. The only read of
@@ -82,7 +80,7 @@ export const RESPONSES_SQL = `
 // Every message of every room, in the order they were written. An agent's
 // name is the per-room name its callback gave it, else the agent row's, as
 // the chat transcript names it (#1026, #1375). `uid` is the message's user,
-// named as the v1 chat rows name it, for chatAuthorOf.
+// as chatAuthorOf (activity-document-common.js) takes it.
 export const CHAT_MESSAGES_SQL = `
     SELECT
         cr.session_id,

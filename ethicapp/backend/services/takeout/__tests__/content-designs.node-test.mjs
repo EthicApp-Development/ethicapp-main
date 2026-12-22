@@ -144,7 +144,7 @@ function assertValidManifest(result) {
         generatedAt:    "2026-12-21T10:15:00.000Z",
         source:         { baseUrl: "https://ethicapp.example.org" },
         teacher:        { name: "Ana Rojas" },
-        activityFormat: "ethicapp-activity-export/v1",
+        activityFormat: "ethicapp-activity-export/v2",
         entries:        result.entries
             .map(({ path: entryPath, kind, mediaType }) => ({ path: entryPath, kind, mediaType })),
         designs:        result.designs,
