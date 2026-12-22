@@ -68,7 +68,16 @@ test('renders an external agent\'s Markdown as Markdown, and its plain text as p
 test('reads the tutor\'s structured feedback', () => {
   const message = normalizeChatMessage(row({ author_role: 'external_service', content: 'ATS_FEEDBACK_V1: {"summary":"Bien"}' }));
   assert.deepEqual(message.atsFeedback, { summary: 'Bien' });
-  assert.equal(normalizeChatMessage(row({ content: 'ATS_FEEDBACK_V1: {no' })).atsFeedback, null);
+  assert.equal(normalizeChatMessage(row({ author_role: 'external_service', content: 'ATS_FEEDBACK_V1: {no' })).atsFeedback, null);
+});
+
+test('never reads the tutor\'s feedback prefix in a person\'s message', () => {
+  const content = 'ATS_FEEDBACK_V1: {"summary":"Bien"}';
+  for (const authorRole of ['A', 'P', '']) {
+    const message = normalizeChatMessage(row({ author_role: authorRole, content }));
+    assert.equal(message.atsFeedback, null, authorRole);
+    assert.equal(message.content, content);
+  }
 });
 
 test('posts plain text with the reply\'s parent, if any', () => {

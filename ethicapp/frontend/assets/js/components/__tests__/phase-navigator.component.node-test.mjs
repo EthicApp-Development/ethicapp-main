@@ -199,7 +199,7 @@ describe("clampOverflow directive", () => {
 describe("dashboard templates", () => {
     it("has a compact phase description for every design type", () => {
         assert.deepEqual(Object.keys(compactPhaseDescriptionTemplatesRegistry).sort(),
-            ["ranking", "semantic_differential"]);
+            ["semantic_differential"]);
     });
 
     it("has every key of the new layout in both locales", () => {
@@ -212,7 +212,6 @@ describe("dashboard templates", () => {
             readAsset(`${FRAGMENTS}/group-results-table.template.html`),
             readAsset(`${FRAGMENTS}/phase-context-features.template.html`),
             readAsset(`${FRAGMENTS}/sd-phase-description-compact.template.html`),
-            readAsset(`${FRAGMENTS}/ranking-phase-description-compact.template.html`),
         ].join("\n");
         // Every quoted identifier with an underscore is a translation key.
         const keys = new Set([...sources.matchAll(/'([a-z][a-z0-9]*_[a-z0-9_]+)'/g)].map(match => match[1]));

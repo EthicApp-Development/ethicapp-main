@@ -45,7 +45,7 @@ function rowsFor(sql, params = []) {
         return [{
             id:               DESIGN_ID,
             creator:          OWNER_ID,
-            locked:           false,
+            in_use:           false,
             design:           completeDesignV2(),
             visibility:       "private",
             license_code:     "CC-BY-4.0",

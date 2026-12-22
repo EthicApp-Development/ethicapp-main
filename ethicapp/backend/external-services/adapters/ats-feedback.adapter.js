@@ -1,7 +1,6 @@
 import * as config from "../../config/database.config.js";
 import * as rpg2 from "../../db/rest-pg-2.js";
 import { loadSessionActivityLocale } from "../../helpers/activity-locale.js";
-import { activityDesignDocumentSql } from "../../helpers/activity-design.js";
 import {
     decideTutorMode,
     DEFAULT_REQUESTED_TUTOR_MODE,
@@ -166,8 +165,7 @@ export function tutorQuestionKey(context) {
  * (findTutorQuestionUnit(), #1369). The v2 hook context names the item by
  * its key (#1376).
  *
- * @param {Object|null} design - The activity's design snapshot, or the live
- *     design of an activity launched before snapshots (#1380 removes it).
+ * @param {Object|null} design - The activity's design snapshot.
  * @param {string} itemKey
  * @returns {Object|null} As findTutorQuestionUnit() returns it.
  */
@@ -249,28 +247,23 @@ async function loadCaseText(caseId) {
 
 /**
  * What a tutor session is built from: the EthicApp session's name and
- * description, the activity's design (id, document, case and language), the
- * activity and its design snapshot (#1369), and the case text. The document
- * is the one the activity runs (its snapshot, #1368, or the live design for an
- * activity without one); the id, case and language are columns of the design's
- * row. The activity is the session's latest, as every activity reader takes it
- * (helpers/activity-design.js).
+ * description, the session's activity, its design (id, case and language,
+ * columns of the design's row) and the design snapshot it runs (#1368,
+ * #1369), and the case text. A session has one activity (V57).
  */
 async function loadSessionContext(context) {
     const row = await rpg2.singleSQL({
         dbcon: config.dbconnString,
         sql:   `
             SELECT s.name, s.descr, ds.id AS design_id,
-                   ${activityDesignDocumentSql("a", "ds")} AS design, ds.case_id,
-                   ds.language_code, a.id AS activity_id, a.design_snapshot
+                   a.design_snapshot AS design, ds.case_id,
+                   ds.language_code, a.id AS activity_id
             FROM sessions AS s
             LEFT JOIN activity AS a
                 ON a.session = s.id
             LEFT JOIN designs AS ds
                 ON ds.id = a.design
             WHERE s.id = $1
-            ORDER BY a.id DESC NULLS LAST
-            LIMIT 1
         `,
         sqlParams: [rpg2.param("plain", Number(context.sessionId))],
     });
@@ -282,7 +275,6 @@ async function loadSessionContext(context) {
         designId:           positiveIdOrNull(row?.design_id),
         design:             row?.design ?? null,
         activityId:         positiveIdOrNull(row?.activity_id),
-        designSnapshot:     row?.design_snapshot ?? null,
         languageCode:       normalizeText(row?.language_code) || null,
         caseId,
         caseText:           await loadCaseText(caseId),
@@ -406,11 +398,8 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
                 caseId:     sessionContext?.caseId ?? null,
                 designId:   sessionContext?.designId ?? null,
                 sessionId:  context.sessionId,
-                // The activity's copy of the typology (#1369); an activity
-                // without a snapshot reads the design's (#1380 removes it).
-                activityId: sessionContext?.designSnapshot
-                    ? sessionContext.activityId ?? null
-                    : null,
+                // The activity's copy of the typology (#1369).
+                activityId: sessionContext?.activityId ?? null,
             });
             return decideTutorMode(inputs, tutorQuestion, options);
         } catch (error) {
@@ -448,12 +437,8 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
     async function createQuestionSession(context, questionKey) {
         const sessionContext = await dependencies.loadSessionContext(context);
         // Units come from the activity's design snapshot (#1369), found by the
-        // context's item key (#1376); an activity launched before snapshots
-        // falls back to the live design, until #1380 removes such activities.
-        const tutorQuestion = findTutorQuestion(
-            sessionContext?.designSnapshot ?? sessionContext?.design,
-            context.itemKey
-        );
+        // context's item key (#1376).
+        const tutorQuestion = findTutorQuestion(sessionContext?.design, context.itemKey);
         const runtimeQuestionText = tutorQuestion
             ? ""
             : await dependencies.resolveItemText(context);

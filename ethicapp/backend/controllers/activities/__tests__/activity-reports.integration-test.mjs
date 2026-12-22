@@ -272,10 +272,12 @@ describe("activity reports by item type and the chat transcript by room", { skip
             RETURNING id;
         `, [teacher]);
         const sessionId = session.id;
-        const [activity] = await query(
-            "INSERT INTO activity (design, session) VALUES ($1, $2) RETURNING id;",
-            [design.id, sessionId]
-        );
+        // Every activity has its design snapshot (V57, #1380).
+        const [activity] = await query(`
+            INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+            VALUES ($1, $2, '{"schemaVersion": "ethicapp-design/v2"}'::jsonb, 'ethicapp-design/v2')
+            RETURNING id;
+        `, [design.id, sessionId]);
 
         // Phase 1: two items, the first answered three times by Ana and once
         // by Beto, and a superseded instance of the first item's key.
@@ -393,7 +395,7 @@ describe("activity reports by item type and the chat transcript by room", { skip
         assert.equal(audit.status, "completed");
         assert.equal(audit.report_type, "full_report");
         assert.equal(audit.activity_id, fixture.activityId);
-        assert.equal(audit.design_type, null);
+        assert.equal(Object.hasOwn(audit, "design_type"), false, "V57 dropped the v1 design type");
         assert.equal(audit.metadata.itemType, ITEM_TYPE);
         assert.equal(audit.metadata.includeSuperseded, false);
         assert.equal(audit.row_count, 5);
@@ -459,7 +461,7 @@ describe("activity reports by item type and the chat transcript by room", { skip
         const [audit] = await query("SELECT * FROM activity_report_exports WHERE id = $1;", [response.exportId]);
         assert.equal(audit.status, "completed");
         assert.equal(audit.report_type, "chat_transcript");
-        assert.equal(audit.design_type, null);
+        assert.equal(Object.hasOwn(audit, "design_type"), false, "V57 dropped the v1 design type");
         assert.equal(Object.hasOwn(audit.metadata, "itemType"), false);
         assert.equal(audit.row_count, 5);
     });

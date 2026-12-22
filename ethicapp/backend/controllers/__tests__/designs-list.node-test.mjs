@@ -15,7 +15,7 @@ function listRow(id, { createdAt, phases, design = {} }) {
         design:           { metainfo: { title: `Design ${id}` }, phases, ...design },
         public:           false,
         visibility:       "private",
-        locked:           false,
+        in_use:           false,
         archived:         false,
         license_code:     "CC-BY-4.0",
         language_code:    "en_US",

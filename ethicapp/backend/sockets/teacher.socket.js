@@ -80,11 +80,9 @@ const teacherSocketInit = createTeacherSocketInit();
  *
  * - `onStudentJoined`: a participant joined the activity.
  * - `onResponseSubmitted` `{ ...response, phaseId }`.
- * - `onChatMessage` `{ phaseId, chatRoomId, questionId, groupId, message,
- *   contentType }`: a message of a group's room (#1373), with its
- *   `content_type` (`text/plain` or `text/markdown`). `questionId` is the question a
- *   legacy route named, or null; the dashboard's listeners read it until
- *   #1378.
+ * - `onChatMessage` `{ phaseId, chatRoomId, groupId, message, contentType }`:
+ *   a message of a group's room (#1373), with its `content_type`
+ *   (`text/plain` or `text/markdown`).
  * - `onExternalServiceInstantiated` `{ serviceId, sessionId, phaseId,
  *   itemInstanceId }` (#865, #1376): `itemInstanceId` is the item instance
  *   whose response created the instantiation, or null.
@@ -111,20 +109,16 @@ const teacherSocketInit = createTeacherSocketInit();
  * Room `teacher-group-<groupId>`, joined with `joinGroupChat`:
  *
  * - `onGroupChatMessage`: a message of the group's chat, with its
- *   `chatRoomId` and, for the dashboard until #1378, the `questionId` a
- *   legacy route named (or null). The room is still the group's socket
- *   room: a group has one chat room per phase, and its phase is the
- *   group's own.
+ *   `chatRoomId`. The room is still the group's socket room: a group has
+ *   one chat room per phase, and its phase is the group's own.
  *
  * Client -> server events, besides joining and leaving rooms:
  *
- * - `chatComposing` `{ chatRoomId, kind }`, or the legacy
- *   `{ phaseId, questionId, groupId, kind }` (epic #601, #1200, #1373;
+ * - `chatComposing` `{ chatRoomId, kind }` (epic #601, #1200, #1373;
  *   handled by sockets/chat-composing.js): the activity's teacher started
  *   ("composing") or stopped ("stopped") writing in a group's chat. It is
  *   accepted only where the teacher could post a message: the teacher
- *   created the session, the room is open (or, for the legacy payload, the
- *   group belongs to the phase) and the chat accepts messages. The
+ *   created the session, the room is open and the chat accepts messages. The
  *   group's participants get `onChatComposing` on /student, with `role`
  *   "P" and `name` null (see sockets/student.socket.js); the
  *   teacher's interface gets nothing, and the signal never reaches AI
@@ -148,12 +142,11 @@ const toTeacherNotifications = (socketNamespace) => {
         },
 
         chatMessage: (sessionId, {
-            phaseId, chatRoomId, questionId = null, groupId, message, contentType = "text/plain",
+            phaseId, chatRoomId, groupId, message, contentType = "text/plain",
         }) => {
             socketNamespace.to(`session-${sessionId}`).emit("onChatMessage", {
                 phaseId,
                 chatRoomId,
-                questionId,
                 groupId,
                 message,
                 contentType,

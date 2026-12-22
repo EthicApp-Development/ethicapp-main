@@ -60,12 +60,3 @@ export function newSemanticDifferentialDesign(title) {
     });
     return newDesignDocument(title, [newPhase({ items: [question] })]);
 }
-
-// The response of a v1 semantic differential activity, for the runtime
-// (backend/helpers/student-activity-state-helper.js).
-export const sdResponseTemplate = {
-    iteration: 0,
-    comment: '',
-    sel: 0,
-    did: 0
-};

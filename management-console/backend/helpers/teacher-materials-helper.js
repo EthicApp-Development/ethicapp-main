@@ -271,8 +271,8 @@ async function attributeKeptDesigns(client, teacherId, authorName) {
   }
 }
 
-// Moves the teacher's remaining cases, designs and activities, and the
-// semantic differential items of those activities, to the recipient.
+// Moves the teacher's remaining cases, designs and activities to the
+// recipient.
 async function transferMaterials(client, teacherId, recipientId) {
   const cases = await client.query(
     'UPDATE ethical_cases SET creator = $2 WHERE creator = $1',
@@ -284,10 +284,6 @@ async function transferMaterials(client, teacherId, recipientId) {
   );
   const activities = await client.query(
     'UPDATE sessions SET creator = $2 WHERE creator = $1',
-    [teacherId, recipientId]
-  );
-  await client.query(
-    'UPDATE differential SET creator = $2 WHERE creator = $1',
     [teacherId, recipientId]
   );
 

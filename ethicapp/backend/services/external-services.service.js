@@ -18,7 +18,7 @@ import {
     normalizeExternalServiceResultId,
     saveChatMessage,
 } from "../helpers/chat-helper.js";
-import { getChatRoomById, openRoomIfNone } from "../helpers/chat-rooms.js";
+import { getChatRoomById, getOpenRoom } from "../helpers/chat-rooms.js";
 import { describeError, summarizeCallbackResult } from "../helpers/log-safety.js";
 import { studentNotifications, teacherNotifications } from "../config/socket.config.js";
 import aiAdditionsClient from "./ai-additions-client.service.js";
@@ -599,7 +599,7 @@ export class ExternalServicesRegistry {
         validateDocument = validateStudentResultDocument,
         loadSessionLocale = loadSessionActivityLocale,
         saveChatMessage: saveMessage = saveChatMessage,
-        resolveChatRoom = openRoomIfNone,
+        resolveChatRoom = getOpenRoom,
         loadChatRoom = getChatRoomById,
     } = {}) {
         this.initialized      = false;
@@ -674,8 +674,8 @@ export class ExternalServicesRegistry {
         // (helpers/activity-locale.js); replaced in tests.
         this._loadSessionLocale = loadSessionLocale;
         // Stores the chat messages adapters publish, in the room they name
-        // (#1376) or the room of their phase and group (helpers/chat-rooms.js,
-        // #1373); replaced in tests.
+        // (#1376) or the open room of their phase and group
+        // (helpers/chat-rooms.js, #1373); replaced in tests.
         this._saveChatMessage = saveMessage;
         this._resolveChatRoom = resolveChatRoom;
         this._loadChatRoom    = loadChatRoom;
@@ -1750,7 +1750,7 @@ export class ExternalServicesRegistry {
      * external-service-report-contributions.js.
      *
      * @param {"responses"|"chat_transcript"} reportType
-     * @param {{ sessionId: number, designType?: string, rows: Object[] }} context
+     * @param {{ sessionId: number, rows: Object[] }} context
      * @param {{ reservedColumnIds?: Iterable<string> }} [options] - The
      *     report's own column ids, which contributions may not reuse.
      * @returns {Promise<Object[]>} One outcome per asked service.
@@ -2390,8 +2390,8 @@ export class ExternalServicesRegistry {
      * - `chatRoomId` (#1376) names the room, as a v2 hook context or a
      *   callback's verified destination gives it. `phaseId`, `groupId` and
      *   `sessionId`, when given, must be the room's.
-     * - Without it, the room of `phaseId` and `groupId`, opened if the group
-     *   never had one.
+     * - Without it, the open room of `phaseId` and `groupId`, which phase
+     *   start opened (#1371); none is opened here.
      *
      * A closed room refuses the message. `parentId` is a message of the same
      * room (saveChatMessage() checks it). No `chat-message-received` hook is
@@ -2468,12 +2468,9 @@ export class ExternalServicesRegistry {
             phaseId:    room.phaseId,
             groupId:    room.groupId,
         });
-        // `questionId` stays null in the teacher's notices, whose dashboard
-        // listeners read the key until #1378.
         teacherNotifications?.chatMessage(room.sessionId, {
             phaseId:     room.phaseId,
             chatRoomId:  room.id,
-            questionId:  null,
             groupId:     room.groupId,
             message:     savedMessage.content,
             contentType: savedMessage.content_type,
@@ -2521,8 +2518,7 @@ export class ExternalServicesRegistry {
     }
 
     // An agent's saved `chat_messages` row as the teacher's group socket
-    // carries it. `questionId` is always null (#1376), for the dashboard's
-    // listeners until #1378.
+    // carries it.
     normalizeServiceChatNotificationPayload({
         message, agent, authorName = "", phaseId, groupId,
     }) {
@@ -2536,7 +2532,6 @@ export class ExternalServicesRegistry {
             chatRoomId:          message.chat_room_id ?? null,
             groupId:             groupId ?? null,
             phaseId:             phaseId ?? null,
-            questionId:          null,
             content:             message.content,
             content_type:        message.content_type ?? "text/plain",
             stime:               message.created_at,

@@ -24,7 +24,7 @@ function sourceRow() {
         id:               DESIGN_ID,
         design_uuid:      DESIGN_UUID,
         creator:          OWNER_ID,
-        locked:           false,
+        in_use:           false,
         archived:         false,
         design:           { schemaVersion: "ethicapp-design/v2", title: "Design", phases: [] },
         visibility:       "private",

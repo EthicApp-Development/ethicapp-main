@@ -70,8 +70,8 @@ describe("activities page, a teacher with no activities", () => {
         assert.equal(vm.showDesignStep, false);
     });
 
-    it("counts a locked design as ready, as the launch wizard lists it", async () => {
-        const { vm } = createPage({ designs: [design(1, { locked: true })] });
+    it("counts a design in use as ready, as the launch wizard lists it", async () => {
+        const { vm } = createPage({ designs: [design(1, { inUse: true })] });
         await vm.ready;
         assert.equal(vm.showDesignStep, false);
     });

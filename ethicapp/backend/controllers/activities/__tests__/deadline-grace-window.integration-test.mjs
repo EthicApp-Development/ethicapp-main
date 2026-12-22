@@ -92,10 +92,10 @@ function submit(student, sessionId, body) {
     });
 }
 
-// The student app's v1 body (#1377 replaces it): questionId is the item
-// instance id.
+// The student app's body (#1377): the item instance answered and the
+// response body, with the phase the student loaded.
 function answer(phase, value = 4) {
-    return { phaseId: phase.id, questionId: phase.itemInstanceId, value };
+    return { phaseId: phase.id, itemInstanceId: phase.itemInstanceId, body: { value } };
 }
 
 async function storedValues(userId, itemInstanceId) {
@@ -248,7 +248,7 @@ describe("POST /activities/:id/response after an automatic advance (#1114)", {
             "SESSION_NOT_FOUND", 404);
         // The current phase's item, sent as the previous phase's.
         await assertRefused(await submit(student, activity.sessionId, {
-            phaseId: first.id, questionId: second.itemInstanceId, value: 3,
+            phaseId: first.id, itemInstanceId: second.itemInstanceId, body: { value: 3 },
         }), "QUESTION_NOT_IN_PHASE", 400);
         // A value out of the item's scale.
         const invalid = await submit(student, activity.sessionId, answer(first, 8));
@@ -287,7 +287,7 @@ describe("POST /activities/:id/response after an automatic advance (#1114)", {
         const groupAnswers = async () => {
             const view = await app.getCachedPreviousGroupResponses(second.id, peer.uid, [1]);
             return view.phases.flatMap(phase => phase.tasks.flatMap(task =>
-                task.responses.map(response => [response.userId, response.selection])));
+                task.responses.map(response => [response.userId, response.body.value])));
         };
 
         // The peer opens the team phase before the student's late answer.

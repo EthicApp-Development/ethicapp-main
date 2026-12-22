@@ -326,8 +326,7 @@ test("loadTutorModeInputs: no case or no design reads nothing", async () => {
 
 // ─── the activity's copy (#1369) ─────────────────────────────────────────────
 
-// Reads of a session whose activity has a design snapshot: `copy` is the
-// activity's activity_design_analyses row of the typology, `inventoryCopy`
+// Reads of a session's activity: `copy` is the activity's activity_design_analyses row of the typology, `inventoryCopy`
 // its row of the evidence inventory (#1376), `liveRow` the design's own row.
 function activityReads({ copy = null, inventoryCopy = null, liveRow = null,
     caseInventory = row("ready", INVENTORY_DOCUMENT) } = {}) {
@@ -358,7 +357,28 @@ const COPY = Object.freeze({
     source:          "launch",
 });
 
-test("loadTutorModeInputs: a session of an activity with a snapshot reads the activity's copy", async () => {
+test("loadTutorModeInputs: a session reads the activity's copy, and never the design's", async () => {
+    const reads = activityReads({
+        copy:          COPY,
+        inventoryCopy: { ...COPY, service_id: INVENTORY_ID, document: INVENTORY_DOCUMENT },
+        liveRow:       row("ready", typologyDocument()),
+    });
+
+    const loaded = await loadTutorModeInputs(
+        { caseId: 34, designId: 12, sessionId: 5, activityId: 7 },
+        { registry: fakeRegistry(), ...reads }
+    );
+
+    assert.deepEqual(reads.reads, [
+        { activityId: 7, serviceId: INVENTORY_ID },
+        { activityId: 7, serviceId: TYPOLOGY_ID },
+    ], "the design's analysis and the case's inventory are not read");
+    assert.equal(loaded.typology.analysis.document, COPY.document);
+    assert.equal(loaded.typology.analysis.source, "launch");
+    assert.equal(decideTutorMode(loaded, QUESTION).mode, "enhanced");
+});
+
+test("loadTutorModeInputs: a typology copied without its inventory gets none, not the case's", async () => {
     const reads = activityReads({ copy: COPY });
 
     const loaded = await loadTutorModeInputs(
@@ -366,16 +386,10 @@ test("loadTutorModeInputs: a session of an activity with a snapshot reads the ac
         { registry: fakeRegistry(), ...reads }
     );
 
-    // Without a copy of the inventory (a typology copied before #1376), the
-    // case's live inventory.
-    assert.deepEqual(reads.reads, [
-        { activityId: 7, serviceId: INVENTORY_ID },
-        { activityId: 7, serviceId: TYPOLOGY_ID },
-        { caseId: 34, serviceId: INVENTORY_ID },
-    ], "the design's analysis is not read");
-    assert.equal(loaded.typology.analysis.document, COPY.document);
-    assert.equal(loaded.typology.analysis.source, "launch");
-    assert.equal(decideTutorMode(loaded, QUESTION).mode, "enhanced");
+    assert.equal(reads.reads.some(read => Object.hasOwn(read, "caseId")), false,
+        "the case's live inventory is not read");
+    assert.equal(loaded.inventory.analysis, null);
+    assert.equal(decideTutorMode(loaded, QUESTION).reason, TUTOR_MODE_REASONS.NO_INVENTORY);
 });
 
 test("loadTutorModeInputs: the activity's typology goes with the inventory copied with it (#1376)", async () => {
@@ -432,7 +446,7 @@ test("loadTutorModeInputs: without a copy, the activity has no typology, whateve
     }
 });
 
-test("loadTutorModeInputs: an activity without a snapshot reads the design's live analysis (until #1380)", async () => {
+test("loadTutorModeInputs: a session without an activity reads no analysis", async () => {
     const reads = activityReads({ copy: COPY, liveRow: row("ready", typologyDocument()) });
 
     const loaded = await loadTutorModeInputs(
@@ -440,8 +454,8 @@ test("loadTutorModeInputs: an activity without a snapshot reads the design's liv
         { registry: fakeRegistry(), ...reads }
     );
 
-    assert.deepEqual(reads.reads.slice(1), [{ designId: 12, serviceId: TYPOLOGY_ID }]);
-    assert.equal(decideTutorMode(loaded, QUESTION).mode, "enhanced");
+    assert.deepEqual(reads.reads, [], "neither the design's analysis nor the case's inventory");
+    assert.equal(decideTutorMode(loaded, QUESTION).mode, "basic");
 });
 
 test("findTutorQuestionUnit: the tutor's unit of an item key, among the phase's context items", () => {

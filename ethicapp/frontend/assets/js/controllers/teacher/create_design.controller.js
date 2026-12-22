@@ -1,4 +1,6 @@
-import { designFactories } from  "../../../../../common/modules/design-types.js";
+import {
+    newSemanticDifferentialDesign,
+} from "../../../../../common/modules/design-templates/sd.template.js";
 import {
     designSaveErrorMessageKey,
     isCaseNotAvailableError,
@@ -10,6 +12,14 @@ import {
     newDesignCaseRefusalKey,
     requestedCaseFromSearch,
 } from "../../helpers/new-design-from-case.js";
+
+// The documents of new designs, by the type the create page offers: an
+// `ethicapp-design/v2` document (epic #1321, #1329). The create page makes
+// semantic differential designs only; ranking items come with the rankable
+// list epic.
+const designFactories = Object.freeze({
+    semantic_differential: newSemanticDifferentialDesign,
+});
 
 /*eslint func-style: ["error", "expression"]*/
 export function CreateDesignController($scope, $window,
@@ -117,7 +127,7 @@ export function CreateDesignController($scope, $window,
     vm.uploadDesign = async function (title, type) {
         vm.caseErrorKey = null;
         try {
-            const factory = designFactories[type];
+            const factory = Object.hasOwn(designFactories, type) ? designFactories[type] : null;
             if (!factory) {
                 throw Error("Unsupported design type!");
             }

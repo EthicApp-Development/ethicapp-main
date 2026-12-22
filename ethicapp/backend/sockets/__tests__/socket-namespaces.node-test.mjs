@@ -306,10 +306,11 @@ test("a composing notice reaches the writer's group but not the writer or other 
                 forget:  () => {},
             },
             composing: {
-                // The open room of the group, as helpers/chat-rooms.js finds it.
-                checkAccess: async ({ userId, groupId, phaseId }) =>
-                    (phaseId === 20 && groups.get(groupId)?.includes(userId)
-                        ? { sessionId: 57, phaseId, groupId, chatRoomId: 88 }
+                // Room 88 of group 9 in phase 20, as helpers/chat-rooms.js
+                // reads it.
+                checkAccess: async ({ userId, chatRoomId }) =>
+                    (chatRoomId === 88 && groups.get(9).includes(userId)
+                        ? { sessionId: 57, phaseId: 20, groupId: 9, chatRoomId }
                         : null),
                 resolveLabel: async ({ userId, role }) => ({ userId, role, name: "Fox" }),
             },
@@ -327,10 +328,10 @@ test("a composing notice reaches the writer's group but not the writer or other 
         const peerNotice = nextPayload(peer, "onChatComposing");
         const writerNotice = receivesWithin(writer, "onChatComposing", 300);
         const otherNotice = receivesWithin(otherGroup, "onChatComposing", 300);
-        writer.emit("chatComposing", { phaseId: 20, questionId: 30, groupId: 9, kind: "composing" });
+        writer.emit("chatComposing", { chatRoomId: 88, kind: "composing" });
 
         assert.deepEqual(await peerNotice, {
-            groupId: 9, chatRoomId: 88, questionId: 30, userId: 44, role: "A", name: "Fox", kind: "composing",
+            groupId: 9, chatRoomId: 88, userId: 44, role: "A", name: "Fox", kind: "composing",
         });
         assert.deepEqual([await writerNotice, await otherNotice], [false, false]);
         assert.deepEqual(forwarded.map(({ kind, sessionId, userId }) => [kind, sessionId, userId]),
@@ -359,9 +360,9 @@ test("a teacher's composing notice reaches the group's participants on /student"
         },
         teacherOptions: {
             composing: {
-                checkAccess: async ({ userId, groupId, phaseId, role }) =>
-                    (role === "P" && userId === 7 && phaseId === 20 && groups.has(groupId)
-                        ? { sessionId: 57, phaseId, groupId, chatRoomId: 88 }
+                checkAccess: async ({ userId, chatRoomId, role }) =>
+                    (role === "P" && userId === 7 && chatRoomId === 88
+                        ? { sessionId: 57, phaseId: 20, groupId: 9, chatRoomId }
                         : null),
             },
         },
@@ -378,17 +379,17 @@ test("a teacher's composing notice reaches the group's participants on /student"
         const memberNotice = nextPayload(member, "onChatComposing");
         const teacherNotice = receivesWithin(teacher, "onChatComposing", 300);
         const otherNotice = receivesWithin(otherGroup, "onChatComposing", 300);
-        teacher.emit("chatComposing", { phaseId: 20, questionId: 30, groupId: 9, kind: "composing" });
+        teacher.emit("chatComposing", { chatRoomId: 88, kind: "composing" });
 
         assert.deepEqual(await memberNotice, {
-            groupId: 9, chatRoomId: 88, questionId: 30, userId: 7, role: "P", name: null, kind: "composing",
+            groupId: 9, chatRoomId: 88, userId: 7, role: "P", name: null, kind: "composing",
         });
         assert.deepEqual([await teacherNotice, await otherNotice], [false, false]);
 
         const stoppedOnDisconnect = nextPayload(member, "onChatComposing");
         teacher.close();
         assert.deepEqual(await stoppedOnDisconnect, {
-            groupId: 9, chatRoomId: 88, questionId: 30, userId: 7, role: "P", name: null, kind: "stopped",
+            groupId: 9, chatRoomId: 88, userId: 7, role: "P", name: null, kind: "stopped",
         });
     } finally {
         teacher.close();

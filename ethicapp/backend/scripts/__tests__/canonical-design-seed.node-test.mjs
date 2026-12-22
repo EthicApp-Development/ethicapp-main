@@ -1,7 +1,7 @@
 // The designs of the canonical activity seed (#1328, epic #1321), with a fake
 // client that keeps a designs table in memory and runs the module's four
 // statements: a fresh insert with its completeness, a reseed that writes
-// nothing, `locked` kept, the match by design UUID and by owner and title
+// nothing, no `locked` column written (V57), the match by design UUID and by owner and title
 // (a v1 row's by the title its conversion gives it),
 // and the refusal of a manifest the seed cannot store. The manifest itself
 // is checked against design validation (the v2 schema, the key rules and the
@@ -76,7 +76,6 @@ function activity(overrides = {}) {
         title:        "Seed design",
         public:       false,
         visibility:   "private",
-        locked:       false,
         licenseCode:  "CC-BY-SA-4.0",
         languageCode: "es_CL",
         archived:     false,
@@ -146,7 +145,7 @@ function fakeClient(rows = []) {
             return { rowCount: 1, rows: [{ id }] };
         }
         if (sql === INSERT_DESIGN_SQL) {
-            const [creator, uuid, design, isPublic, visibility, locked, caseId, license,
+            const [creator, uuid, design, isPublic, visibility, caseId, license,
                 attribution, language, complete, errors] = params;
             const row = {
                 id:                  nextId++,
@@ -155,7 +154,6 @@ function fakeClient(rows = []) {
                 design:              JSON.parse(design),
                 public:              isPublic,
                 visibility,
-                locked,
                 case_id:             caseId,
                 license_code:        license,
                 attribution_text:    attribution,
@@ -182,7 +180,6 @@ function storedRow(overrides = {}) {
         design:              v2Design(),
         public:              false,
         visibility:          "private",
-        locked:              false,
         case_id:             CASE_ID,
         license_code:        "CC-BY-SA-4.0",
         attribution_text:    null,
@@ -206,7 +203,6 @@ describe("upsertSeedDesign", () => {
         assert.equal(row.design_uuid, SEED_UUID);
         assert.equal(row.creator, OWNER_ID);
         assert.equal(row.case_id, CASE_ID);
-        assert.equal(row.locked, false);
         assert.equal(row.complete, true);
         assert.deepEqual(row.completeness_errors, []);
         assert.equal(row.visibility, "private");
@@ -237,9 +233,10 @@ describe("upsertSeedDesign", () => {
         assert.deepEqual(client.table, before);
     });
 
-    it("keeps locked on an existing design, also when its document changes", async () => {
+    it("writes no lock column, and updates an existing design when its document changes", async () => {
         assert.doesNotMatch(UPDATE_DESIGN_SQL, /\blocked\b/u);
-        const client = fakeClient([storedRow({ locked: true })]);
+        assert.doesNotMatch(INSERT_DESIGN_SQL, /\blocked\b/u);
+        const client = fakeClient([storedRow()]);
 
         const unchanged = await upsertSeedDesign(client, activity(), OWNER_ID, CASE_ID);
         const changed = await upsertSeedDesign(
@@ -251,7 +248,6 @@ describe("upsertSeedDesign", () => {
 
         assert.equal(unchanged.action, "unchanged");
         assert.equal(changed.action, "updated");
-        assert.equal(client.table[0].locked, true);
         assert.equal(client.table[0].design.phases[0].items[0].definition.q_text, "A new question?");
     });
 

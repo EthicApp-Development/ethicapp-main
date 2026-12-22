@@ -102,8 +102,8 @@ describe("design-item, a listed design", () => {
 
     // A launched design is edited like any other (#1368, epic #1364, decision D).
     it("offers edit for a launched design", () => {
-        assert.equal(card({ ...LISTED, locked: true }).canEdit(), true);
-        assert.equal(card({ ...LISTED, locked: true, available: false }).canEdit(), false);
+        assert.equal(card({ ...LISTED, inUse: true }).canEdit(), true);
+        assert.equal(card({ ...LISTED, inUse: true, available: false }).canEdit(), false);
     });
 
     it("shows the badge and gates edit and launch in its template", () => {

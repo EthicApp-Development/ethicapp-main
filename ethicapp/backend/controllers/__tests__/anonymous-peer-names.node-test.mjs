@@ -15,7 +15,6 @@ import groupMessagesRouter from "../group-messages.js";
 import groupsRouter from "../groups.js";
 import redisClient from "../../db/redis.js";
 import { PHASE_ACCESS_SQL, SESSION_ACCESS_SQL } from "../../helpers/activity-owner-helper.js";
-import { GROUP_CHAT_ACCESS_SQL } from "../../helpers/group-chat-access.js";
 import { CHAT_ROOM_ACCESS_SQL, LATEST_ROOM_SQL } from "../../helpers/chat-rooms.js";
 import { ROOM_TRANSCRIPT_SQL } from "../../helpers/chat-helper.js";
 import { GROUP_MASKS_SQL } from "../../helpers/peer-names.js";
@@ -114,7 +113,7 @@ function transcriptOf(groupId) {
 function rowsFor(sql, params = []) {
     // rpg2.param() sends a JSON string `{"name": value, "type": "plain"}`;
     // other queries send plain values.
-    const [first, second, third] = params.map(value => {
+    const [first, second] = params.map(value => {
         if (typeof value === "string" && value.startsWith("{")) {
             return Number(JSON.parse(value).name);
         }
@@ -134,21 +133,6 @@ function rowsFor(sql, params = []) {
     }
     if (sql === SESSION_ACCESS_SQL) {
         return [{ session_id: SESSION_ID, owned: second === OWNER.uid, participant: USERS.has(second) }];
-    }
-    if (sql === GROUP_CHAT_ACCESS_SQL) {
-        const group = GROUPS.get(first);
-        return group
-            ? [{
-                group_id:        first,
-                phase_id:        group.phaseId,
-                session_id:      SESSION_ID,
-                creator:         OWNER.uid,
-                current_stage:   group.phaseId,
-                status:          2,
-                chat:            true,
-                is_group_member: group.masks.has(third),
-            }]
-            : [];
     }
     // Each group's room is the group's id plus 1000.
     if (sql === LATEST_ROOM_SQL) {
@@ -383,46 +367,6 @@ describe("GET /phases/:id/user_group/:user_id", () => {
     });
 });
 
-// --- GET /groups/:group_id/question/:question_id/chat_messages ------------
-
-function chatMessages(session, groupId) {
-    return requestRouter(groupMessagesRouter, {
-        path: `/groups/${groupId}/question/${QUESTION_ID}/chat_messages`,
-        session,
-    });
-}
-
-describe("GET /groups/:group_id/question/:question_id/chat_messages", () => {
-    it("labels a student's peers by their masks in an anonymous phase", async () => {
-        const { status, body } = await chatMessages(STUDENT, PHASES.get(ANONYMOUS_PHASE_ID).groupId);
-
-        assert.equal(status, 200);
-        assert.deepEqual(body.chat_transcript.map(message => [message.uid, message.author_name]), [
-            [STUDENT.uid, "Ana Soto"],
-            [PEER.uid, "B"],
-            [OWNER.uid, "Paula Vera"],
-            [null, "agente"],
-        ]);
-        assertNoPeerName(body);
-    });
-
-    it("names the peers in a phase that is not anonymous", async () => {
-        const { status, body } = await chatMessages(STUDENT, PHASES.get(NAMED_PHASE_ID).groupId);
-
-        assert.equal(status, 200);
-        assertCarriesPeerName(body);
-    });
-
-    it("names every author for the activity's teacher, without reading the masks", async () => {
-        const { status, body } = await chatMessages(OWNER, PHASES.get(ANONYMOUS_PHASE_ID).groupId);
-
-        assert.equal(status, 200);
-        assert.deepEqual(body.chat_transcript.map(message => message.author_name),
-            ["Ana Soto", "Beto Rojas", "Paula Vera", "agente"]);
-        assert.ok(!db.queries.some(({ sql }) => sql === GROUP_MASKS_SQL));
-    });
-});
-
 // --- GET /chat_rooms/:id/messages -----------------------------------------
 
 describe("GET /chat_rooms/:id/messages", () => {
@@ -443,11 +387,21 @@ describe("GET /chat_rooms/:id/messages", () => {
         assertNoPeerName(body);
     });
 
-    it("names every author for the activity's teacher", async () => {
-        const { status, body } = await roomMessages(OWNER, PHASES.get(ANONYMOUS_PHASE_ID).groupId);
+    it("names the peers in a phase that is not anonymous", async () => {
+        const { status, body } = await roomMessages(STUDENT, PHASES.get(NAMED_PHASE_ID).groupId);
 
         assert.equal(status, 200);
         assertCarriesPeerName(body);
+    });
+
+    it("names every author for the activity's teacher, without reading the masks", async () => {
+        const { status, body } = await roomMessages(OWNER, PHASES.get(ANONYMOUS_PHASE_ID).groupId);
+
+        assert.equal(status, 200);
+        assert.deepEqual(body.chat_messages.map(message => message.author_name),
+            ["Ana Soto", "Beto Rojas", "Paula Vera", "agente"]);
+        assertCarriesPeerName(body);
+        assert.ok(!db.queries.some(({ sql }) => sql === GROUP_MASKS_SQL));
     });
 });
 

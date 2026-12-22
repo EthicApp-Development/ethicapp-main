@@ -12,9 +12,7 @@ import {
  *
  * - A `composing` notice for the chat's room (`chatRoomId`, #1377) keeps
  *   its writer for `ttlMs` (COMPOSING_NOTICE_TTL_MS); a newer one extends
- *   it. The notice's `questionId` plays no part: it is null for a signal
- *   that names its room.
- *   A `stopped` removes the writer at once.
+ *   it. A `stopped` removes the writer at once.
  * - A notice about the student's own user is ignored: another tab of theirs
  *   receives it, the tab they write in does not.
  * - A message by a writer removes them. The `onChatMessage` event carries no
@@ -133,8 +131,8 @@ export function createComposingNotices({
     },
 
     /**
-     * An `onChatComposing` notice: `{ groupId, chatRoomId, questionId,
-     * userId, role, name, kind }`. Notices for another room, about the
+     * An `onChatComposing` notice: `{ groupId, chatRoomId, userId, role,
+     * name, kind }`. Notices for another room, about the
      * student, or malformed, are ignored.
      */
     receive(notice) {

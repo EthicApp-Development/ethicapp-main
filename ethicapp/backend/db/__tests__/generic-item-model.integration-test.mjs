@@ -94,8 +94,10 @@ async function count(client, sql, params = []) {
 }
 
 // Two accounts that answer, a teacher, an activity with two phases, the
-// first with two groups, and an external agent with a callback result.
-async function insertFixture(client) {
+// first with two groups, and an external agent with a callback result. The
+// activity has its design snapshot (required since V57), unless
+// `withSnapshot` is false, for a schema before V56, which has no snapshot.
+async function insertFixture(client, { withSnapshot = true } = {}) {
     const suffix = randomUUID();
     const insertUser = (name, role) => one(client, `
         INSERT INTO users (name, mail, role)
@@ -130,11 +132,17 @@ async function insertFixture(client) {
         VALUES ($1, $2::jsonb)
         RETURNING id;
     `, [teacher.id, JSON.stringify(DESIGN_SNAPSHOT)]);
-    const activity = await one(client, `
-        INSERT INTO activity (design, session)
-        VALUES ($1, $2)
-        RETURNING id;
-    `, [design.id, session.id]);
+    const activity = withSnapshot
+        ? await one(client, `
+            INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+            VALUES ($1, $2, $3::jsonb, $4)
+            RETURNING id;
+        `, [design.id, session.id, JSON.stringify(DESIGN_SNAPSHOT), DESIGN_SNAPSHOT.schemaVersion])
+        : await one(client, `
+            INSERT INTO activity (design, session)
+            VALUES ($1, $2)
+            RETURNING id;
+        `, [design.id, session.id]);
     const serviceId = `generic-model-${suffix}`;
     const agent = await one(client, `
         INSERT INTO external_service_agents (service_id, display_name)
@@ -977,33 +985,38 @@ test("a decision links a message once per role and topic: window, intervention o
     });
 });
 
-test("an activity's design snapshot and its schema version are both set or both NULL", {
+test("an activity's design snapshot and its schema version are required and agree (V57)", {
     skip: SKIP_REASON,
 }, async () => {
     await inRolledBackTransaction(async client => {
         const fixture = await insertFixture(client);
-        const legacy = await one(client, `
+        assert.deepEqual(await one(client, `
             SELECT design_snapshot, design_schema_version
             FROM activity
             WHERE id = $1;
-        `, [fixture.activityId]);
-
-        assert.deepEqual(legacy, { design_snapshot: null, design_schema_version: null });
+        `, [fixture.activityId]), {
+            design_snapshot:       DESIGN_SNAPSHOT,
+            design_schema_version: "ethicapp-design/v2",
+        });
 
         const update = `
             UPDATE activity
             SET design_snapshot = $2::jsonb, design_schema_version = $3
             WHERE id = $1;
         `;
-        await client.query(update, [
-            fixture.activityId,
-            JSON.stringify(DESIGN_SNAPSHOT),
-            "ethicapp-design/v2",
-        ]);
-
         for (const [snapshot, version] of [
             [DESIGN_SNAPSHOT, null],
             [null, "ethicapp-design/v2"],
+            [null, null],
+        ]) {
+            await assertRefused(
+                client,
+                update,
+                [fixture.activityId, snapshot === null ? null : JSON.stringify(snapshot), version],
+                "23502"
+            );
+        }
+        for (const [snapshot, version] of [
             [[DESIGN_SNAPSHOT], "ethicapp-design/v2"],
             [{ title: "No schema version", phases: [] }, "ethicapp-design/v2"],
             [DESIGN_SNAPSHOT, "ethicapp-design/v3"],
@@ -1012,11 +1025,30 @@ test("an activity's design snapshot and its schema version are both set or both 
             await assertRefused(
                 client,
                 update,
-                [fixture.activityId, snapshot === null ? null : JSON.stringify(snapshot), version],
+                [fixture.activityId, JSON.stringify(snapshot), version],
                 "23514",
                 "activity_design_snapshot_check"
             );
         }
+    });
+});
+
+test("a session has one activity (V57)", {
+    skip: SKIP_REASON,
+}, async () => {
+    await inRolledBackTransaction(async client => {
+        const fixture = await insertFixture(client);
+        const design = await one(client, "SELECT design FROM activity WHERE id = $1;",
+            [fixture.activityId]);
+        await assertRefused(
+            client,
+            `INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+             VALUES ($1, $2, $3::jsonb, $4);`,
+            [design.design, fixture.sessionId, JSON.stringify(DESIGN_SNAPSHOT),
+                DESIGN_SNAPSHOT.schemaVersion],
+            "23505",
+            "uidx_activity_session"
+        );
     });
 });
 
@@ -1357,7 +1389,7 @@ test("V56 applies on a database at V55 that holds activities", {
             DROP COLUMN item_instance_id;
         `);
 
-        const fixture = await insertFixture(client);
+        const fixture = await insertFixture(client, { withSnapshot: false });
         await client.query(`
             INSERT INTO external_service_jobs (service_id, hook_name, session_id, phase_id)
             VALUES ($1, 'phase-started', $2, $3);

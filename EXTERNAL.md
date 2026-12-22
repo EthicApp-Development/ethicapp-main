@@ -717,8 +717,8 @@ evaluations as before, then handles `decisions`:
 - Valid records are stored once per service and `decisionId`
   (`external_service_mediation_decisions`, V46): a callback delivered twice
   stores nothing new. Each row keeps the record verbatim and the room's
-  session, phase, group and chat room (`chat_room_id`, V56; `question_id` is
-  no longer written, #1376), the room job and the callback's result. When it
+  session, phase, group and chat room (`chat_room_id`, V56), the room job
+  and the callback's result. When it
   is stored, each window reference's `correlationId` (the
   `ethicapp_correlation_id` EthicApp sent with the message: the id of its
   `chat-message-received` job) is resolved to the chat message that job
@@ -733,11 +733,11 @@ evaluations as before, then handles `decisions`:
   (`intervention`), and each resolved evidence message of a topic
   (`evidence`, with the topic's `topic_id`). A message in the window that is
   also evidence has a row for each role. Unresolved references and the
-  order stay in the record. The positional columns
-  `window_chat_message_ids`, `intervention_chat_message_id` and
-  `coverage_evidence_chat_message_ids` are still written, aligned with the
-  record, because the report's decision rows and the takeout still read them
-  by position, until the columns are dropped (#1380).
+  order stay in the record. The links are the only store of the message ids
+  (V57 dropped the positional columns of V46 and V47, #1380): the report's
+  reader aligns them with the record again, through the correlation ids of
+  the jobs that forwarded each linked message, so a reference whose message
+  has no link of its role reads as null.
 - A record may carry the room's topic coverage as the Validator saw it,
   the optional `topicCoverage` key (#1233, ethicapp-ai-additions#313): each
   topic of the room with its level (`pending`, `partial`, `developed`) and
@@ -746,10 +746,9 @@ evaluations as before, then handles `decisions`:
   `duplicate_topic_id`, `unknown_topic_id`, `coverage_mismatch` and
   `duplicate_message_ref`). The record is stored verbatim, the coverage
   included, and each evidence reference is resolved like a window reference
-  (`coverage_evidence_chat_message_ids`, V47: one array per topic, aligned
-  with its evidence). Evidence may cite messages of earlier windows; they
-  resolve the same way. A record without coverage is stored as before, with
-  that column null.
+  and linked with its topic; the report reads one array per topic, aligned
+  with its evidence. Evidence may cite messages of earlier windows; they
+  resolve the same way. A record without coverage has no evidence links.
 - The callback's adapter result adds `payload.decisions`: `{ received,
   stored: [decisionId], duplicates: [decisionId], invalid: [{ index,
   decisionId, problems }], storage? }`, where `storage` is `failed` when the
@@ -1000,7 +999,6 @@ The chat message hook is dispatched from:
 ```text
 ethicapp/backend/controllers/group-messages.js
 POST /chat_rooms/:id/messages
-POST /phases/:id/question/:question_id/chat_messages (legacy adapter until #1380)
 ```
 
 The fields each hook's context carries are described in "Hook contexts v2"
@@ -1020,8 +1018,7 @@ build them with the builders below since #1376:
 
 - `POST /activities/:id/response` builds `student-response-submitted` from
   the stored `responses` row and its `item_instances` row;
-- `POST /chat_rooms/:id/messages` (and the legacy chat route until #1380)
-  builds `chat-message-received` from the saved `chat_messages` row and its
+- `POST /chat_rooms/:id/messages` builds `chat-message-received` from the saved `chat_messages` row and its
   room. An agent's message (`publishGroupChatMessage()`) dispatches no hook;
 - the composing signal builds `participant-activity` (since #1373);
 - `dispatchPhaseHook()` builds `phase-started`, `phase-ended`,
@@ -1031,8 +1028,8 @@ build them with the builders below since #1376:
 
 The phase's key and context items are read from the activity's design
 snapshot: `stages.number` names `snapshot.phases[number - 1]`
-(`helpers/activity-design.js`). A context that cannot be built (an activity
-launched with a v1 live design and no snapshot, which #1380 wipes) is not
+(`helpers/activity-design.js`). Every activity has one since V57 (#1380). A
+context that cannot be built (a phase the snapshot has no entry for) is not
 dispatched; `phase-ended` and `activity-finished` then still reach the
 registry with no service, so they close the room jobs.
 
@@ -1101,16 +1098,16 @@ foreign key, and a callback handler reads it back as `context.job.source`.
 The builders require the stored row, so a v2 context never has a `null`
 source.
 
-**Job and result columns.** Each job a hook dispatch creates records, besides
-`session_id`, `phase_id`, `group_id` and `user_id`, the ids of the generic
-model its context names: `item_instance_id`, `response_id`,
+**Job and result columns.** Each job a hook dispatch creates records,
+besides `session_id`, `phase_id`, `group_id` and `user_id`, the ids of the
+generic model its context names: `item_instance_id`, `response_id`,
 `chat_message_id` and `chat_room_id` (V56, #1376), each a foreign key that
-is set to `NULL` when its row goes. A room job records its `chat_room_id`.
-`question_id` (V15) is no longer written; #1380 drops it. The v2 source is
-also kept in `source_kind` and `source_id` (V38) until #1380 drops them. A
-callback's result copies the four ids from the job it correlates with, so a
-result names the response, message, item and room its job was about; a
-result without a job names none.
+is set to `NULL` when its row goes. A room job records its `chat_room_id`. A
+job's source is its `response_id` or `chat_message_id`; V57 dropped the v1
+`question_id` (V15) of jobs and results and the polymorphic `source_kind`
+and `source_id` (V38) of jobs (#1380). A callback's result copies the four
+ids from the job it correlates with, so a result names the response,
+message, item and room its job was about; a result without a job names none.
 
 **`student-response-submitted`.**
 
@@ -1302,7 +1299,8 @@ callback's `client_context` (`callbackIdsOf()` in
 `sessionId`, `phaseId`, `questionId` and `groupId` to the payload's top level
 with `userId`: those are read instead, `questionId` is ignored, and the
 callback names no response or item instance. Its job, which records both,
-is its destination either way.
+is its destination either way. This top-level fallback stays until #343 is
+deployed; the generic model cutover runbook (#1381) orders its removal.
 
 ### Report contributions
 
@@ -1442,18 +1440,15 @@ group's members (#655), and on `/teacher` from the activity's teacher
 
 | Event | Payload |
 | --- | --- |
-| `chatComposing` | `{ chatRoomId, kind }`, or the legacy `{ phaseId, questionId, groupId, kind }`, with `kind` `"composing"` or `"stopped"` |
+| `chatComposing` | `{ chatRoomId, kind }`, with `kind` `"composing"` or `"stopped"` |
 
-A group's chat in a phase is its room (`chat_rooms`, #1373). A client names
-it by `chatRoomId`; the student app (until #1377) and the dashboard (until
-#1378) still send the legacy payload, from which the server takes the open
-room of the phase and group and ignores the question, which the notice
-echoes. #1380 removes the legacy payload. The server drops a payload with
-any other field, or one that mixes both, and takes the writer from
-`socket.data.uid`. On every signal, without caching, it checks that the
-writer is a member of the room's group (or owns its session, for the
-teacher), that the room is open (for the legacy payload, that the group
-belongs to the phase), and that the chat accepts messages: the phase has
+A group's chat in a phase is its room (`chat_rooms`, #1373), and a client
+names it by `chatRoomId`. The server drops a payload with any other field,
+the v1 `{ phaseId, questionId, groupId, kind }` included (#1380), and takes
+the writer from `socket.data.uid`. On every signal, without caching, it
+checks that the writer is a member of the room's group (or owns its
+session, for the teacher), that the room is open, and that the chat accepts
+messages: the phase has
 chat, is the session's current phase and the session is in progress, the
 rule of `POST /chat_rooms/:id/messages`.
 A phase started by the deadline runner (#1105) closes the previous phase's
@@ -1466,11 +1461,10 @@ silently.
 
 | Event | Payload |
 | --- | --- |
-| `onChatComposing` | `{ groupId, chatRoomId, questionId, userId, role, name, kind }` |
+| `onChatComposing` | `{ groupId, chatRoomId, userId, role, name, kind }` |
 
-- `chatRoomId` is the room; `questionId` is the legacy signal's question,
-  or `null` for a signal that named its room. Socket rooms stay per group:
-  a group has one chat room per phase, and its phase is the group's own.
+- `chatRoomId` is the room. Socket rooms stay per group: a group has one
+  chat room per phase, and its phase is the group's own.
 
 - `role` is `"A"` for a participant and `"P"` for the activity's teacher.
 - `name` is resolved on the server by `chatAuthorLabel()`
@@ -1687,8 +1681,8 @@ the `student-results-reading` hook (see "Student results reading").
 
 `publishStudentResult` checks the document against its schema and the
 service's declaration before it sends it; see "Student result documents".
-A result about one item names its item instance (`itemInstanceId`, #1376) in
-place of `questionId`; the event carries `sessionId`, `phaseId`,
+A result about one item names its item instance (`itemInstanceId`, #1376);
+the event carries `sessionId`, `phaseId`,
 `itemInstanceId`, `resultId`, `message` and `status` next to the document.
 
 An adapter that publishes from a `callback-received` handler adds
@@ -1706,11 +1700,10 @@ Adapters can publish a chat message back into EthicApp through
 (`external_agent_id`, #1373), as `POST /chat_rooms/:id/messages` does, and
 emits the same teacher/student websocket refresh notifications. The room is
 the payload's `chatRoomId` (#1376), read by id; `phaseId`, `groupId` and
-`sessionId`, when given, must be that room's. Without `chatRoomId`, the room
-of `phaseId` and `groupId`, opened if the group never had one. A closed room
-refuses the message. An agent's message dispatches no
-`chat-message-received` hook. The teacher's notices keep `questionId: null`
-for the dashboard until #1378.
+`sessionId`, when given, must be that room's. Without `chatRoomId`, the open
+room of `phaseId` and `groupId`, which phase start opened (#1371). A closed
+room refuses the message. An agent's message dispatches no
+`chat-message-received` hook.
 
 ```js
 export async function register({ subscribe, publishGroupChatMessage }) {

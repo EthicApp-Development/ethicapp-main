@@ -47,19 +47,13 @@ describe('user references', () => {
     assert.deepEqual(
       BLOCKING_USER_REFERENCES.map((entry) => `${entry.table}.${entry.column}`).sort(),
       [
-        'actor_selection.uid',
         'ai_service_policy_versions.created_by',
-        'chat.uid',
         'chat_messages.user_id',
         'designs.creator',
-        'differential.creator',
-        'differential_chat.uid',
-        'differential_selection.uid',
         'ethical_cases.creator',
         'external_service_jobs.user_id',
         'external_service_results.user_id',
         'institution_text_versions.published_by',
-        'jigsaw_users.userid',
         'responses.user_id',
         'sessions.creator',
         'sesusers.uid',
@@ -87,13 +81,9 @@ describe('user references', () => {
       .sort();
 
     assert.deepEqual(byTreatment(FORGETTING_TREATMENTS.materials), ['designs.creator', 'ethical_cases.creator']);
-    assert.deepEqual(byTreatment(FORGETTING_TREATMENTS.transferred), ['differential.creator', 'sessions.creator']);
+    assert.deepEqual(byTreatment(FORGETTING_TREATMENTS.transferred), ['sessions.creator']);
     assert.deepEqual(byTreatment(FORGETTING_TREATMENTS.textReplaced), [
-      'actor_selection.uid',
-      'chat.uid',
       'chat_messages.user_id',
-      'differential_chat.uid',
-      'differential_selection.uid',
       'responses.user_id'
     ]);
     assert.deepEqual(byTreatment(FORGETTING_TREATMENTS.payloadRedacted), [
@@ -123,7 +113,7 @@ describe('user references', () => {
   it('builds one query that reports the referencing tables by position', () => {
     const sql = buildBlockingReferencesQuery([
       { table: 'sessions', column: 'creator' },
-      { table: 'chat', column: 'uid' }
+      { table: 'chat_messages', column: 'user_id' }
     ]);
 
     assert.equal(
@@ -131,7 +121,7 @@ describe('user references', () => {
       [
         'SELECT 0 AS position WHERE EXISTS (SELECT 1 FROM sessions WHERE creator = $1)',
         'UNION ALL',
-        'SELECT 1 AS position WHERE EXISTS (SELECT 1 FROM chat WHERE uid = $1)',
+        'SELECT 1 AS position WHERE EXISTS (SELECT 1 FROM chat_messages WHERE user_id = $1)',
         'ORDER BY position'
       ].join('\n')
     );

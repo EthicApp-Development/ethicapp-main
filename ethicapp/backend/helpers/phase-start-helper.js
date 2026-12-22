@@ -102,18 +102,14 @@ export const PHASE_NUMBER_SQL = `
 
 // $1 session id. The design of the activity launched in the session (its
 // snapshot, #1368, read through helpers/activity-design.js's rule), and the
-// design's case, a column of its row.
-//
-// Legacy: ORDER BY and LIMIT pick the session's latest activity; #1380 drops
-// them once activity(session) is unique.
+// design's case, a column of its row. A session has at most one activity
+// (V57).
 export const ACTIVITY_DESIGN_SQL = `
-    SELECT ${activityDesignDocumentSql("a", "d")} AS design, d.case_id
+    SELECT ${activityDesignDocumentSql("a")} AS design, d.case_id
     FROM activity AS a
     INNER JOIN designs AS d
         ON a.design = d.id
     WHERE a.session = $1
-    ORDER BY a.id DESC
-    LIMIT 1
 `;
 
 // $1 session id, $2 number of its current phase. Phases never started.
@@ -126,16 +122,13 @@ export const LEFTOVER_PHASES_SQL = `
 `;
 
 // $1 phase ids, in this order. Item instances and chat rooms cascade from
-// stages (V56), and rooms also from teams. differential and actors hold the
-// items of phases started before #1371, until #1380 drops them.
+// stages (V56), and rooms also from teams.
 export const DELETE_LEFTOVER_PHASES_SQL = [
     `DELETE FROM teamusers AS tu
      USING teams AS t
      WHERE tu.tmid = t.id
        AND t.stageid = ANY($1::integer[])`,
     "DELETE FROM teams WHERE stageid = ANY($1::integer[])",
-    "DELETE FROM differential WHERE stageid = ANY($1::integer[])",
-    "DELETE FROM actors WHERE stageid = ANY($1::integer[])",
     "DELETE FROM stages WHERE id = ANY($1::integer[])",
 ];
 

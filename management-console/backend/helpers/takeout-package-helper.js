@@ -67,10 +67,9 @@ export const LOCK_TAKEOUT_REQUESTS_SQL = 'LOCK TABLE takeout_requests IN SHARE R
 // AI service work of the account belongs to, as the activity documents of a
 // package find their participants (ethicapp/backend/services/takeout/
 // activity-queries.js, PARTICIPANTS_SQL). Responses and chat messages are
-// read from the legacy tables and from the generic model (V56, #1370): a
-// response through its item instance's session, a message through its
-// room's. The account's own sessions are left out: their teacher is the
-// account.
+// read from the generic model (V56, #1370): a response through its item
+// instance's session, a message through its room's. The account's own
+// sessions are left out: their teacher is the account.
 export const PARTICIPATION_TAKEOUT_OWNERS_SQL = `
   WITH account_sessions AS (
       SELECT su.sesid AS session_id
@@ -82,29 +81,6 @@ export const PARTICIPATION_TAKEOUT_OWNERS_SQL = `
       JOIN teams AS t ON t.id = tu.tmid
       JOIN stages AS st ON st.id = t.stageid
       WHERE tu.uid = $1
-      UNION
-      SELECT st.sesid
-      FROM differential_selection AS ds
-      JOIN differential AS d ON d.id = ds.did
-      JOIN stages AS st ON st.id = d.stageid
-      WHERE ds.uid = $1
-      UNION
-      SELECT st.sesid
-      FROM differential_chat AS dc
-      JOIN differential AS d ON d.id = dc.did
-      JOIN stages AS st ON st.id = d.stageid
-      WHERE dc.uid = $1
-      UNION
-      SELECT st.sesid
-      FROM actor_selection AS sel
-      LEFT JOIN actors AS ranked_actor ON ranked_actor.id = sel.actorid
-      JOIN stages AS st ON st.id = COALESCE(sel.stageid, ranked_actor.stageid)
-      WHERE sel.uid = $1
-      UNION
-      SELECT COALESCE(st.sesid, c.sesid)
-      FROM chat AS c
-      LEFT JOIN stages AS st ON st.id = c.stageid
-      WHERE c.uid = $1
       UNION
       SELECT item.session_id
       FROM responses AS response

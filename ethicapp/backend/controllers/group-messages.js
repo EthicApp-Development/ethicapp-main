@@ -3,18 +3,12 @@
 import express from "express";
 import { dispatchPhaseHook } from "../helpers/external-service-dispatch.js";
 import { chatMessageHookContext } from "../helpers/hook-dispatch-contexts.js";
-import { resolveGroupChatAccessContext } from "../helpers/group-chat-access.js";
-import {
-    getLatestRoom,
-    openRoomIfNone,
-    resolveChatRoomAccess,
-} from "../helpers/chat-rooms.js";
+import { resolveChatRoomAccess } from "../helpers/chat-rooms.js";
 import { describeError } from "../helpers/log-safety.js";
 import {
     countPhaseMessages,
     getRoomTranscript,
     humanContentTypeRefusal,
-    legacyTranscriptRow,
     saveChatMessage,
 } from "../helpers/chat-helper.js";
 import { responseMessageLocale } from "../helpers/student-response-request.js";
@@ -26,14 +20,8 @@ import { chatTranscriptForStudent, loadGroupMasks } from "../helpers/peer-names.
 // room for the group (helpers/chat-rooms.js): one conversation per group,
 // whatever the number of items in the phase.
 //
-// - `GET /chat_rooms/:id/messages` and `POST /chat_rooms/:id/messages` read
-//   and write a room by its id.
-// - `GET /groups/:group_id/question/:question_id/chat_messages` and
-//   `POST /phases/:id/question/:question_id/chat_messages` are the legacy
-//   routes of the student app and the dashboard, kept as adapters until
-//   #1377 and #1378 move them to the room routes; #1380 removes them. They
-//   find the room from the phase and group, ignore the question, and keep
-//   their response shapes.
+// `GET /chat_rooms/:id/messages` and `POST /chat_rooms/:id/messages` read
+// and write a room by its id.
 //
 // A room or group the requester may not read is answered like an unknown
 // one, with 404 (#923, #926); 403 is kept for a chat the requester reads but
@@ -190,7 +178,6 @@ router.post("/chat_rooms/:id/messages", async (req, res) => {
             content,
             parentId,
             itemInstanceId,
-            legacyQuestionId: null,
         });
         if (!posted) {
             return res.status(400).json({ error: "Error saving the chat message" });
@@ -207,131 +194,6 @@ router.post("/chat_rooms/:id/messages", async (req, res) => {
 });
 
 /**
- * @route GET /groups/:group_id/question/:question_id/chat_messages
- * @deprecated Legacy adapter until #1377 and #1378; #1380 removes it.
- * @description The group's chat in its phase (`teams.stageid`): the phase's
- *     room for the group, or its latest closed room. The question is not
- *     used. A group without a room yet has an empty transcript. A group the
- *     requester may not read is answered with 404, as an unknown one.
- * @returns {{ chat_transcript: Array<{ id, uid, author_role, author_name,
- *     external_service_id, content, stime, parent_id, content_type }>,
- *     chat_room_id: number|null }}
- */
-router.get("/groups/:group_id/question/:question_id/chat_messages", async (req, res) => {
-    const groupId = positiveId(req.params.group_id);
-    const questionId = positiveId(req.params.question_id);
-    const userId = req.session.uid;
-    const role = req.session.role;
-
-    if (groupId === null || questionId === null) {
-        return res.status(400).json({
-            error: "Missing required parameters: group_id or question_id.",
-        });
-    }
-
-    try {
-        const access = await resolveGroupChatAccessContext({ groupId, userId, role });
-        // A group the requester may not read is answered as an unknown one.
-        if (!access?.canRead) {
-            return res.status(404).json({
-                error: "Group not found or not associated with any phase.",
-            });
-        }
-
-        const room = await getLatestRoom(access.phaseId, access.groupId);
-        const rows = room ? await getRoomTranscript(room.id) : [];
-        const transcript = await transcriptFor(rows, { groupId: access.groupId, userId, role });
-        res.status(200).json({
-            chat_transcript: transcript.map(legacyTranscriptRow),
-            chat_room_id:    room?.id ?? null,
-        });
-    } catch (err) {
-        console.error("Error fetching chat transcript:", describeError(err));
-        res.status(500).json({ error: "Internal server error" });
-    }
-});
-
-/**
- * @route POST /phases/:id/question/:question_id/chat_messages
- * @deprecated Legacy adapter until #1377 and #1378; #1380 removes it.
- * @description Posts to the group's room in the phase (`group_id` in the
- *     body), opened if the group never had one. The question is not used
- *     to address the message; the socket notices echo it for the listeners
- *     that still filter by it. 404 for a group the requester may not read,
- *     as for an unknown one; 403 for a chat they read but may not write in.
- *     The message is plain text: a `content_type` other than `text/plain`
- *     is refused with 400 `UNSUPPORTED_CONTENT_TYPE`, as on the room route.
- * @param {Object} body - `content`, `group_id` (required), `parent_id` and
- *     `content_type`.
- * @returns {{ status: "ok", chat_message: Object }} 201.
- */
-router.post("/phases/:id/question/:question_id/chat_messages", async (req, res) => {
-    const phaseId = positiveId(req.params.id);
-    const questionId = positiveId(req.params.question_id);
-    const {
-        content,
-        parent_id: parentId = null,
-        group_id: rawGroupId,
-        content_type: contentType,
-    } = req.body ?? {};
-    const groupId = positiveId(rawGroupId);
-    const userId = req.session.uid;
-    const role = req.session.role;
-
-    if (phaseId === null || questionId === null || groupId === null
-        || typeof content !== "string" || !content.trim()) {
-        return res.status(400).json({
-            error: "Missing required parameters: phaseId, questionId, groupId, or content.",
-        });
-    }
-    // People send plain text (epic #1364, decision I), as on the room route;
-    // checked before the group is read, so it tells nothing about the group.
-    const refusedType = humanContentTypeRefusal(contentType,
-        responseMessageLocale(req.acceptsLanguages()));
-    if (refusedType) {
-        return res.status(refusedType.status)
-            .json({ error: refusedType.error, code: refusedType.code });
-    }
-
-    try {
-        const access = await resolveGroupChatAccessContext({ groupId, phaseId, userId, role });
-        // A group the requester may not read is answered as an unknown one.
-        if (!access?.canRead) {
-            return res.status(404).json({ error: "Group not found for this phase." });
-        }
-        // A group whose room was closed has no open room: its chat is
-        // read-only, like a phase that no longer accepts messages.
-        const room = access.canPost ? await openRoomIfNone(access.phaseId, access.groupId) : null;
-        if (!room) {
-            return res.status(403).json({
-                error: "Access denied or chat is read-only for this phase.",
-            });
-        }
-
-        const posted = await postRoomMessage({
-            access:           { ...access, chatRoomId: room.id },
-            userId,
-            role,
-            content,
-            parentId,
-            itemInstanceId:   null,
-            legacyQuestionId: questionId,
-        });
-        if (!posted) {
-            return res.status(400).json({ error: "Error saving the chat message" });
-        }
-        res.status(201).json({
-            status:       "ok",
-            message:      "Message posted successfully.",
-            chat_message: posted,
-        });
-    } catch (err) {
-        console.error("Error posting chat message:", describeError(err));
-        res.status(500).json({ error: "Internal server error" });
-    }
-});
-
-/**
  * Saves a message in the room `access` names, tells the sockets and
  * dispatches `chat-message-received`.
  *
@@ -339,7 +201,7 @@ router.post("/phases/:id/question/:question_id/chat_messages", async (req, res) 
  *     teacher's group socket carry it, or null when it was not saved.
  */
 async function postRoomMessage({
-    access, userId, role, content, parentId, itemInstanceId, legacyQuestionId,
+    access, userId, role, content, parentId, itemInstanceId,
 }) {
     // A person's message: saveChatMessage() stores it as text/plain.
     const savedMessage = await saveChatMessage({
@@ -355,14 +217,12 @@ async function postRoomMessage({
 
     const notificationPayload = chatNotificationPayload(savedMessage, {
         role,
-        phaseId:    access.phaseId,
-        groupId:    access.groupId,
-        questionId: legacyQuestionId,
+        phaseId: access.phaseId,
+        groupId: access.groupId,
     });
     teacherNotifications?.chatMessage(access.sessionId, {
         phaseId:     access.phaseId,
         chatRoomId:  access.chatRoomId,
-        questionId:  legacyQuestionId,
         groupId:     access.groupId,
         message:     savedMessage.content,
         contentType: savedMessage.content_type,
@@ -395,15 +255,13 @@ async function dispatchIncomingChatMessageHook({ room, message }) {
 
 /**
  * A saved message as the response and the teacher's group socket
- * (`onGroupChatMessage`) carry it. `questionId` is the question a legacy
- * route named, or null, for the dashboard's listeners until #1378.
+ * (`onGroupChatMessage`) carry it.
  *
  * @param {Object} message - A `chat_messages` row.
- * @param {{ role: string, phaseId: number, groupId: number,
- *     questionId: number|null }} context
+ * @param {{ role: string, phaseId: number, groupId: number }} context
  * @returns {Object}
  */
-export function chatNotificationPayload(message, { role, phaseId, groupId, questionId = null }) {
+export function chatNotificationPayload(message, { role, phaseId, groupId }) {
     return {
         id:               message.id,
         uid:              message.user_id ?? null,
@@ -411,7 +269,6 @@ export function chatNotificationPayload(message, { role, phaseId, groupId, quest
         chatRoomId:       Number(message.chat_room_id),
         groupId:          Number(groupId),
         phaseId:          Number(phaseId),
-        questionId:       questionId ?? null,
         content:          message.content,
         content_type:     message.content_type,
         stime:            message.created_at,

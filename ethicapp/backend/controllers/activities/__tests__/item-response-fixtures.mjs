@@ -64,7 +64,7 @@ export function createFixtures(query) {
             RETURNING id;
         `, [teacher.uid]);
         const [{ id: designId }] = await query(
-            "INSERT INTO designs (creator, design, locked) VALUES ($1, $2, true) RETURNING id;",
+            "INSERT INTO designs (creator, design) VALUES ($1, $2) RETURNING id;",
             [teacher.uid, snapshot]
         );
         await query(`

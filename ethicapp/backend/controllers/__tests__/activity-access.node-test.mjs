@@ -157,12 +157,15 @@ const itemInstanceRow = phaseId => ({
     revision:          1,
 });
 const JOIN_CODE = "JOIN42";
-// The document a launch reads to store its time mode (#1109).
-let launchedDesign = SD_DESIGN;
+// The document a launch reads to store its time mode (#1109) and its
+// snapshot (#1368): a v2 document, since every activity has one (V57).
+const LAUNCHED_DESIGN = Object.freeze({ schemaVersion: "ethicapp-design/v2", title: "Launched", phases: [] });
+let launchedDesign = LAUNCHED_DESIGN;
 // The completeness the launch transaction reads when it locks the design
 // (#1355); undefined reads the design's own, as the route's check does.
 let completeWhenLocked;
-// The activities the launch finds on the session once it locks it.
+// The activity the launch finds on the session once it locks it (at most
+// one, V57).
 let sessionActivities = [];
 
 function rowsFor(sql, params = []) {
@@ -276,7 +279,7 @@ function rowsFor(sql, params = []) {
             chat_room_id: 88, phase_id: first, group_id: GROUP_ID, user_id: STUDENT.uid, message_count: "2",
         }];
     }
-    if (/^\s*SELECT id, design\s+FROM activity\s+WHERE session = \$1\s+ORDER BY id;\s*$/u.test(sql)) {
+    if (/^\s*SELECT id, design\s+FROM activity\s+WHERE session = \$1;\s*$/u.test(sql)) {
         return sessionActivities;
     }
     // The launch's activity insert, and POST /activities reading the
@@ -481,8 +484,8 @@ describe("POST /activities", () => {
         assert.equal(body.status, "ok");
         const insert = writes().find(({ sql }) => /INSERT INTO activity/u.test(sql));
         assert.deepEqual(insert.params.slice(0, 2).map(Number), [DESIGN_ID, SESSION_ID]);
-        // A v1 document has no design schema version, so no snapshot (#1368).
-        assert.deepEqual(insert.params.slice(2), [null, null]);
+        // The snapshot of the document the launch locked (#1368).
+        assert.deepEqual(insert.params.slice(2), [JSON.stringify(LAUNCHED_DESIGN), "ethicapp-design/v2"]);
     });
 
     // A session is launched once (epic #1364, review of wave 2).
@@ -541,7 +544,7 @@ describe("POST /activities", () => {
 
     // The time mode (#1109): "soft", "hard" or "none"; missing means "none".
     describe("time mode", () => {
-        const TIMED_DESIGN = { type: "semantic_differential", phases: [{ durationMinutes: 10 }, {}] };
+        const TIMED_DESIGN = { ...LAUNCHED_DESIGN, phases: [{ durationMinutes: 10 }, {}] };
         const storedTimeMode = () => writes()
             .find(({ sql }) => /SET time_mode = \$1/u.test(sql))?.params;
 
@@ -550,7 +553,7 @@ describe("POST /activities", () => {
         });
 
         after(() => {
-            launchedDesign = SD_DESIGN;
+            launchedDesign = LAUNCHED_DESIGN;
         });
 
         it("stores the chosen mode for a design with durations", async () => {
@@ -575,7 +578,7 @@ describe("POST /activities", () => {
         });
 
         it("stores none for a design without durations, whatever the launch asks", async () => {
-            launchedDesign = SD_DESIGN;
+            launchedDesign = LAUNCHED_DESIGN;
             const { status, body } = await launch(OWNER, { timeMode: "hard" });
 
             assert.equal(status, 200);
@@ -675,9 +678,11 @@ describe("GET /activities/:session_id/responses", () => {
         const { status, body } = await read(OWNER);
 
         assert.equal(status, 200);
-        assert.equal(body.phases[0].phase_number, 1);
+        assert.equal(body.phases[0].phaseNumber, 1);
         assert.equal(body.phases[0].responses[0].itemInstanceId, ITEM_INSTANCE_ID);
-        assert.equal(body.phases[0].responses[0].did, ITEM_INSTANCE_ID);
+        // No v1 field is left (#1380).
+        assert.equal("phase_number" in body.phases[0], false);
+        assert.equal("did" in body.phases[0].responses[0], false);
     });
 });
 
@@ -716,7 +721,8 @@ describe("GET /groups/:group_id/responses", () => {
 
         assert.equal(status, 200);
         assert.equal(body.responses[0].groupId, GROUP_ID);
-        assert.equal(body.responses[0].questionId, ITEM_INSTANCE_ID);
+        assert.equal(body.responses[0].itemInstanceId, ITEM_INSTANCE_ID);
+        assert.equal("questionId" in body.responses[0], false, "no v1 field (#1380)");
         assert.equal(body.chatRoomId, 88);
     });
 
@@ -742,7 +748,7 @@ describe("GET /phases/:id/stats", () => {
         assert.equal(status, 200);
         assert.equal(body.expectedResponsesPerQuestion, 2);
         assert.equal(body.items[0].statistics.count, 1);
-        assert.deepEqual(body.responseStats, [{ question: ITEM_INSTANCE_ID, responses: 1 }]);
+        assert.equal("responseStats" in body, false, "no v1 field (#1380)");
     });
 });
 
@@ -939,7 +945,9 @@ describe("GET /activities/:session_id/descriptor", () => {
         assert.equal(body.descriptor.designTitle, "Privacy", "the design's title, trimmed");
         assert.equal(body.descriptor.status, "in_progress");
         assert.deepEqual(body.descriptor.phases.map(({ id }) => id), [PHASE_ID]);
-        assert.deepEqual(body.descriptor.phases[0].questions.map(({ id }) => id), [ITEM_INSTANCE_ID]);
+        assert.deepEqual(body.descriptor.phases[0].items.map(({ itemInstanceId }) => itemInstanceId),
+            [ITEM_INSTANCE_ID]);
+        assert.equal("questions" in body.descriptor.phases[0], false, "no v1 questions (#1380)");
         assert.equal(body.descriptor.timeMode, "soft", "the time mode chosen at launch (#1109)");
     });
 

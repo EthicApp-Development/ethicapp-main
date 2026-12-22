@@ -10,7 +10,7 @@
                 </p>
                 <p ng-if="$ctrl.isAvailable() && !$ctrl.isValid()"><i class="text-warning fa-solid fa-xmark" aria-hidden="true"></i> {{ 'invalid_design_warning_text' | translate }}</p>
                 <p ng-if="$ctrl.isValid()"><i class="text-success fa-solid fa-check" aria-hidden="true"></i> {{ 'valid_design_text' | translate }}</p>
-                <p ng-if="$ctrl.isOwner && $ctrl.design.locked">
+                <p ng-if="$ctrl.isOwner && $ctrl.design.inUse">
                     <i class="text-warning fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {{ 'design_cannot_delete_used_by_activity' | translate }}
                 </p>
                 <p ng-if="$ctrl.design.createdAt"><i class="fa-solid fa-calendar-alt" aria-hidden="true"></i> {{ 'creation_date_colon' | translate }} {{$ctrl.design.createdAt | date}}</p>

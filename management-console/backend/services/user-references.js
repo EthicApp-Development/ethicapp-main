@@ -84,15 +84,8 @@ export const USER_REFERENCES = Object.freeze([
   // Teams (V1).
   reference('teams', 'leader', noAction, true, teams, kept),
   reference('teamusers', 'uid', noAction, true, teams, kept),
-  reference('jigsaw_users', 'userid', noAction, true, teams, kept),
-  // Responses and chat (V1).
-  reference('actor_selection', 'uid', noAction, true, responses, textReplaced),
-  reference('chat', 'uid', noAction, true, responses, textReplaced),
-  reference('differential', 'creator', noAction, true, responses, transferred),
-  reference('differential_selection', 'uid', noAction, true, responses, textReplaced),
-  reference('differential_chat', 'uid', noAction, true, responses, textReplaced),
-  // Responses and chat of the generic model (V56, #1365). Forgetting keeps
-  // the rows and replaces their text, as in the legacy tables above: the
+  // Responses and chat (V56, #1365; the per-type tables of V1 were dropped
+  // by V57, #1380). Forgetting keeps the rows and replaces their text: the
   // free-text fields of a response body and a message's content
   // (helpers/activity-text-redaction.js, #1370). Nothing cascades from
   // users, so a row blocks the deletion.

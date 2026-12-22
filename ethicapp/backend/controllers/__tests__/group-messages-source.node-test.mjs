@@ -23,7 +23,7 @@ describe("chatNotificationPayload", () => {
         created_at:                 "2026-12-21T10:00:00.000Z",
     });
 
-    it("carries the room, the group, the phase and the content type", () => {
+    it("carries the room, the group, the phase and the content type, and no question", () => {
         assert.deepEqual(chatNotificationPayload(message, { role: "A", phaseId: 20, groupId: 9 }), {
             id:               77,
             uid:              9,
@@ -31,7 +31,6 @@ describe("chatNotificationPayload", () => {
             chatRoomId:       88,
             groupId:          9,
             phaseId:          20,
-            questionId:       null,
             content:          "Hello",
             content_type:     "text/plain",
             stime:            "2026-12-21T10:00:00.000Z",
@@ -40,8 +39,8 @@ describe("chatNotificationPayload", () => {
         });
     });
 
-    it("echoes the question a legacy route named", () => {
-        assert.equal(chatNotificationPayload(message,
-            { role: "P", phaseId: 20, groupId: 9, questionId: 30 }).questionId, 30);
+    it("never carries a question, even when one is passed (#1380)", () => {
+        assert.equal(Object.hasOwn(chatNotificationPayload(message,
+            { role: "P", phaseId: 20, groupId: 9, questionId: 30 }), "questionId"), false);
     });
 });

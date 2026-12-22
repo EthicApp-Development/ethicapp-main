@@ -180,11 +180,11 @@ export const SESSION_ACCESS_SQL = `
 
 /**
  * Lets a teacher launch an activity with design `designId` only when the
- * design is theirs: launching locks the design, and only its creator may lock
- * it (PATCH /designs/:id/lock). A public design of another teacher is
- * imported first (POST /designs/:id/duplicate); the launch page offers only
- * the teacher's own designs. Run it after requireSessionOwner, which already
- * refuses an anonymized account.
+ * design is theirs: an activity puts its design in use, which keeps it from
+ * being deleted, and only its creator may do that. A public design of
+ * another teacher is imported first (POST /designs/:id/duplicate); the
+ * launch page offers only the teacher's own designs. Run it after
+ * requireSessionOwner, which already refuses an anonymized account.
  *
  * Answers 401 without a signed-in user, 403 for any role other than P, and
  * the same 404 for an unknown design and for another teacher's (#923).

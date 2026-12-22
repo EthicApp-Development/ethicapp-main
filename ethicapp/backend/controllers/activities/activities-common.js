@@ -11,13 +11,12 @@ import { sessionTimeMode } from "../../helpers/session-time-mode.js";
 import { designTitleOf } from "../../helpers/teacher-activity-list.js";
 import { activityDesignDocumentSql } from "../../helpers/activity-design.js";
 import {
-    legacyDescriptorQuestions,
     genericPhaseView,
     readSessionPhaseModel,
 } from "../../helpers/teacher-activity-items.js";
 
 // The design the activity runs (its snapshot, #1368).
-const ACTIVITY_DESIGN = activityDesignDocumentSql("activity", "designs");
+const ACTIVITY_DESIGN = activityDesignDocumentSql("activity");
 
 const router = express.Router();
 
@@ -68,9 +67,7 @@ router.get("/activities/:session_id/descriptor", async (req, res) => {
                 ON activity.session = sessions.id
             INNER JOIN designs
                 ON activity.design = designs.id
-            WHERE activity.session = $1
-            ORDER BY activity.id DESC
-            LIMIT 1;
+            WHERE activity.session = $1;
         `;
 
         const result = await pool.query(queryText, [Number(session_id)]);
@@ -147,13 +144,10 @@ async function getDescriptorPhases(sessionId, design) {
     return stages.map((stage) => {
         const view = genericPhaseView(stage, design, model);
         return {
-            id:        Number(stage.id),
-            number:    Number(stage.number),
-            mode:      stage.type,
+            id:     Number(stage.id),
+            number: Number(stage.number),
+            mode:   stage.type,
             ...view,
-            // The v1 questions the AngularJS dashboard reads (#1378 stops
-            // reading them, #1380 removes them).
-            questions: legacyDescriptorQuestions(view.items),
         };
     });
 }

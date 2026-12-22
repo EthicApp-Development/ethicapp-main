@@ -4,8 +4,9 @@
 // and rendered case, a seeded case, a copy that shares its source's PDF, a
 // rendered case whose PDF is gone, v2 designs (a complete semantic
 // differential, a converted ranking design and the canonical seed designs), a v1 design the cutover left,
-// a stored design without the v2 shape, and finished semantic differential
-// and ranking activities gets a package built by the processor; it is
+// a stored design without the v2 shape, and two finished activities of the
+// generic item model, one launched before its design was edited, gets a
+// package built by the processor; it is
 // unzipped, and every JSON entry (each design document against the design v2
 // schema and the item type registry) and every path a document names is
 // checked. The
@@ -35,6 +36,7 @@ import { createTakeoutPackageBuilder } from "../takeout-package-builder.js";
 import { createTakeoutProcessor } from "../takeout-processor.js";
 import { TakeoutRequestsStore } from "../takeout-requests.store.js";
 import {
+    ITEM_KEY,
     completeDesignV2,
     malformedDesignV2,
     rankingDesignV2,
@@ -148,16 +150,22 @@ async function createDesign(teacherId, document, caseId) {
     );
 }
 
-// A finished activity of `designId` with one phase, `participants` in one
-// group, and the phase's items, responses and chat written by `seed`.
-async function finishedActivity(teacherId, designId, { type, name, participants, seed }) {
+// A finished activity of `designId`, launched with `snapshot` (the design
+// as it was then): one team phase with `participants` in one group, the
+// snapshot's item as an item instance, one response of the first
+// participant and one chat message of the second.
+async function finishedActivity(teacherId, designId, { name, snapshot, participants }) {
     const session = await one(
         `INSERT INTO sessions (name, descr, creator, time, status, type, finished_at)
-         VALUES ($1, 'Integration', $2, now(), 3, $3, now())
+         VALUES ($1, 'Integration', $2, now(), 3, 'T', now())
          RETURNING id`,
-        [name, teacherId, type]
+        [name, teacherId]
     );
-    await query("INSERT INTO activity (design, session) VALUES ($1, $2)", [designId, session.id]);
+    await query(
+        `INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+         VALUES ($1, $2, $3::jsonb, $4)`,
+        [designId, session.id, JSON.stringify(snapshot), snapshot.schemaVersion]
+    );
     for (const participant of participants) {
         await query("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2)", [session.id, participant]);
     }
@@ -175,7 +183,28 @@ async function finishedActivity(teacherId, designId, { type, name, participants,
         await query("INSERT INTO teamusers (tmid, uid, anon_mask) VALUES ($1, $2, $3)",
             [group.id, participant, String.fromCharCode(65 + index)]);
     }
-    await seed({ sessionId: session.id, phaseId: phase.id, groupId: group.id });
+    const [item] = snapshot.phases[0].items;
+    const instance = await one(
+        `INSERT INTO item_instances (session_id, phase_id, item_key, position, item_type,
+                                     definition_schema, definition)
+         VALUES ($1, $2, $3, 0, $4, $5, $6::jsonb)
+         RETURNING id`,
+        [session.id, phase.id, item.key, item.type, item.definitionSchema,
+            JSON.stringify(item.definition)]
+    );
+    await query(
+        `INSERT INTO responses (item_instance_id, user_id, group_id, response_schema, body,
+                                item_revision)
+         VALUES ($1, $2, $3, 'semantic-differential-response/v1', $4::jsonb, 1)`,
+        [instance.id, participants[0], group.id,
+            JSON.stringify({ value: 3, justification: "Report it." })]
+    );
+    const room = await one(
+        "INSERT INTO chat_rooms (session_id, phase_id, group_id) VALUES ($1, $2, $3) RETURNING id",
+        [session.id, phase.id, group.id]
+    );
+    await query("INSERT INTO chat_messages (chat_room_id, user_id, content) VALUES ($1, $2, 'I agree.')",
+        [room.id, participants[1]]);
     return session.id;
 }
 
@@ -257,53 +286,20 @@ describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
             copy.id);
 
         await finishedActivity(teacher.id, validDesign.id, {
-            type:         "T",
-            name:         "Semantic differential",
+            name:         "Bridge, first section",
+            snapshot:     completeDesignV2({ title: "Valid" }),
             participants: [student.id, classmate.id],
-            seed:         async ({ sessionId, phaseId, groupId }) => {
-                const question = await one(
-                    `INSERT INTO differential (title, tleft, tright, orden, sesid, stageid, num)
-                     VALUES ('Report it?', 'Yes', 'No', 1, $1, $2, 7)
-                     RETURNING id`,
-                    [sessionId, phaseId]
-                );
-                await query(
-                    `INSERT INTO differential_selection (uid, did, sel, iteration, comment)
-                     VALUES ($1, $2, 3, 0, 'Report it.')`,
-                    [student.id, question.id]
-                );
-                await query(
-                    `INSERT INTO differential_chat (uid, did, tmid, content)
-                     VALUES ($1, $2, $3, 'I agree.')`,
-                    [classmate.id, question.id, groupId]
-                );
-            },
         });
-        // A ranking design as the cutover converted it; its activity's type
-        // comes from the session, as v2 documents have no design type.
+        // Launched before the design was edited: the document holds the
+        // snapshot, whatever the design is now.
+        await finishedActivity(teacher.id, validDesign.id, {
+            name:         "Bridge, pilot",
+            snapshot:     completeDesignV2({ title: "Valid, as launched" }),
+            participants: [student.id, classmate.id],
+        });
+        // A ranking design as the cutover converted it, which no activity
+        // can use while the rankable list is not available.
         const rankingDesign = await createDesign(teacher.id, rankingDesignV2(), copy.id);
-        await finishedActivity(teacher.id, rankingDesign.id, {
-            type:         "R",
-            name:         "Ranking",
-            participants: [student.id, classmate.id],
-            seed:         async ({ sessionId, phaseId, groupId }) => {
-                const actor = await one(
-                    `INSERT INTO actors (name, jorder, stageid) VALUES ('The pharmacist', true, $1)
-                     RETURNING id`,
-                    [phaseId]
-                );
-                await query(
-                    `INSERT INTO actor_selection (description, orden, actorid, uid, stageid)
-                     VALUES ('Most responsible.', 1, $1, $2, $3)`,
-                    [actor.id, student.id, phaseId]
-                );
-                await query(
-                    `INSERT INTO chat (sesid, stageid, uid, content, tmid)
-                     VALUES ($1, $2, $3, 'Patient first.', $4)`,
-                    [sessionId, phaseId, classmate.id, groupId]
-                );
-            },
-        });
 
         // The canonical seed designs, as the teacher's own, without a case.
         const seedDesigns = [];
@@ -371,7 +367,7 @@ describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
         );
 
         assert.equal(manifest.format, "ethicapp-takeout/v2");
-        assert.equal(manifest.activityFormat, "ethicapp-activity-export/v1");
+        assert.equal(manifest.activityFormat, "ethicapp-activity-export/v2");
         const designs = Object.fromEntries(manifest.designs.map(design => [design.designUuid, design]));
         assert.equal(manifest.designs.length, 4 + CANONICAL_SEEDS.activities.length);
         for (const [index, seed] of fixture.seedDesigns.entries()) {
@@ -404,12 +400,15 @@ describe("takeout package on PostgreSQL (#1302)", { skip: SKIP_REASON }, () => {
         assert.equal(Object.keys(files).some(name => name.includes(fixture.leftOutDesign.design_uuid)), false);
 
         const activities = manifest.entries.filter(entry => entry.kind === "activity_document");
-        assert.deepEqual(activities.map(entry => json(entry.path).design.designType).sort(),
-            ["ranking", "semantic_differential"]);
-        assert.deepEqual(activities.map(entry => json(entry.path).design.title).sort(),
-            ["Stakeholders", "Valid"], "the designs' root titles");
+        assert.deepEqual(activities.map(entry => json(entry.path).schemaVersion),
+            ["ethicapp-activity-export/v2", "ethicapp-activity-export/v2"]);
+        assert.deepEqual(activities.map(entry => json(entry.path).design.title),
+            ["Valid", "Valid, as launched"], "the snapshots' root titles, in session order");
         for (const entry of activities) {
             const document = json(entry.path);
+            assert.equal(document.design.designUuid, fixture.validDesign.design_uuid, entry.path);
+            assert.deepEqual(document.phases[0].itemInstances.map(instance => instance.itemKey),
+                [ITEM_KEY], entry.path);
             assert.equal(document.responses.length, 1, entry.path);
             assert.equal(document.chatMessages.length, 1, entry.path);
             assert.equal(document.participants.length, 2, entry.path);

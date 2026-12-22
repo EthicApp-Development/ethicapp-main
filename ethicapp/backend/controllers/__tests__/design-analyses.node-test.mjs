@@ -18,7 +18,6 @@ const JOB_ID = "c3d4e5f6-0000-4000-8000-000000000081";
 const DESIGN_ROW = {
     id:                 5,
     creator:            OWNER_ID,
-    locked:             false,
     case_id:            42,
     case_language_code: "es",
     design:             { phases: [] },
@@ -26,7 +25,6 @@ const DESIGN_ROW = {
 };
 // The design snapshot its reservations are bound to.
 const DESIGN_SNAPSHOT = { fingerprint: "fingerprint-1", caseId: 42 };
-const LOCKED_DESIGN_ROW = { ...DESIGN_ROW, locked: true };
 
 const READY_ROW = {
     service_id:      "svc-ready",
@@ -329,26 +327,6 @@ test("saveDesignAnalysisForOwner: 409 while a generation is in flight", async ()
     assert.equal(body.code, "DESIGN_ANALYSIS_PROCESSING");
 });
 
-// A launched design's analyses are edited like any other design's (#1368,
-// epic #1364, decision D): each activity keeps its own copy (#1369).
-test("saveDesignAnalysisForOwner: saves the analysis of a locked design", async () => {
-    const { dependencies, calls } = makeDependencies({
-        getOwnedDesign: async () => LOCKED_DESIGN_ROW,
-        getValidator:   async () => async document => ({ document }),
-    });
-
-    const { status } = await saveDesignAnalysisForOwner({
-        designId:  5,
-        serviceId: "svc-ready",
-        userId:    OWNER_ID,
-        document:  {},
-        dependencies,
-    });
-
-    assert.equal(status, 200);
-    assert.equal(calls.saveReviewed.length, 1);
-});
-
 // ─── generation ──────────────────────────────────────────────────────────────
 
 test("generateDesignAnalysisForOwner: 202 for settled, stale and new analyses", async () => {
@@ -462,23 +440,6 @@ test("generateDesignAnalysisForOwner: 409 while a generation is in flight", asyn
     assert.equal(body.code, "DESIGN_ANALYSIS_PROCESSING");
     assert.equal(calls.reserveGeneration.length, 1);
     assert.equal(calls.dispatchGeneration.length, 0);
-});
-
-test("generateDesignAnalysisForOwner: generates the analysis of a locked design", async () => {
-    const { dependencies, calls } = makeDependencies({
-        getOwnedDesign: async () => LOCKED_DESIGN_ROW,
-    });
-
-    const { status } = await generateDesignAnalysisForOwner({
-        designId:  5,
-        serviceId: "svc-ready",
-        userId:    OWNER_ID,
-        dependencies,
-    });
-
-    assert.equal(status, 202);
-    assert.equal(calls.reserveGeneration.length, 1);
-    assert.equal(calls.dispatchGeneration.length, 1);
 });
 
 test("generateDesignAnalysisForOwner: 503 when the service is not usable", async () => {

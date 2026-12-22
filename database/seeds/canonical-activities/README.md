@@ -27,7 +27,8 @@ were converted from their version 1 documents with `upgradeDesignV1ToV2`
 (`ethicapp/backend/services/design-upgrade/`), with no hand edit, and their
 keys were generated once and are kept as constants. Row fields stay beside the
 document in the entry: `designUuid`, `ownerEmail`, `visibility`, `licenseCode`,
-`attributionText`, `languageCode`, `locked`, `archived` and the `case`.
+`attributionText`, `languageCode`, `archived` and the `case`. Whether a design
+is in use is not a field: activities say it (V57 dropped `designs.locked`).
 
 `designUuid` is the design's fixed `designs.design_uuid` (V51). The seed:
 
@@ -43,8 +44,7 @@ document in the entry: `designUuid`, `ownerEmail`, `visibility`, `licenseCode`,
   v1 seed row left by an earlier seed, whose UUID is a random one, is replaced
   by the v2 document on the next start, before or after the cutover script
   runs, instead of being seeded again;
-- sets `locked` only on a new design, and never changes it, nor the creator, on
-  an existing one;
+- never changes the creator of an existing design;
 - writes an existing design only when one of its stored values differs from
   the manifest's, so a reseed of an unchanged manifest changes no design row.
 

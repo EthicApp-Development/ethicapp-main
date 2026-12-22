@@ -43,7 +43,6 @@ const STEPS = [
   [/^UPDATE ethical_cases SET creator/, 'TRANSFER cases'],
   [/^UPDATE designs SET creator/, 'TRANSFER designs'],
   [/^UPDATE sessions SET creator/, 'TRANSFER activities'],
-  [/^UPDATE differential SET creator/, 'TRANSFER differential'],
   [/^SELECT \(SELECT count\(\*\)::integer FROM ethical_cases WHERE creator = \$1\) AS cases,.*case_copies_by_others/, 'COUNT totals'],
   [/^SELECT \(SELECT count\(\*\)::integer FROM ethical_cases WHERE creator = \$1\) AS cases, \(SELECT count\(\*\)::integer FROM designs WHERE creator = \$1\) AS designs, \(SELECT count\(\*\)::integer FROM sessions/, 'COUNT remaining'],
   [/^UPDATE ethical_cases SET author_email/, 'ERASE case emails'],
@@ -245,11 +244,7 @@ describe('forgetTeacher', () => {
       'STEP lock',
       // The groups the teacher wrote in, whose mediation decisions are
       // redacted (#1222); none here.
-      'SELECT tmid AS',
-      'UPDATE differential_selection SET',
-      'UPDATE differential_chat SET',
-      'UPDATE chat SET',
-      'UPDATE actor_selection SET',
+      'SELECT room.group_id, message.content',
       // The generic model's responses and chat messages (#1370).
       'WITH redacted AS',
       'UPDATE chat_messages SET',
@@ -331,7 +326,7 @@ describe('forgetTeacher', () => {
     });
 
     assert.deepEqual(call(pool.clientCalls, 'LOCK accounts').params, [[22, 40]]);
-    for (const step of ['TRANSFER cases', 'TRANSFER designs', 'TRANSFER activities', 'TRANSFER differential']) {
+    for (const step of ['TRANSFER cases', 'TRANSFER designs', 'TRANSFER activities']) {
       assert.deepEqual(call(pool.clientCalls, step).params, [22, 40], step);
     }
     assert.equal(steps(pool.clientCalls).includes('DELETE designs'), false);

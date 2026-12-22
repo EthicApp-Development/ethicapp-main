@@ -25,7 +25,7 @@ const OWNED_DESIGN = {
 
 function rowsFor(sql) {
     if (/^\s*SELECT id, design_uuid, design\b[\s\S]*?\bFROM designs\s+WHERE id = \$1/u.test(sql)) {
-        return [{ ...OWNED_DESIGN, visibility: "private", locked: false }];
+        return [{ ...OWNED_DESIGN, visibility: "private", in_use: false }];
     }
     if (/^\s*SELECT id, creator\b[\s\S]*?\bFROM designs\s+WHERE id = \$1/u.test(sql)) {
         return [{ id: DESIGN_ID, creator: TEACHER_ID }];

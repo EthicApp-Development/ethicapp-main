@@ -6,8 +6,11 @@
 // with several iterations, a chat with a reply, a teacher's message and an AI
 // service agent's message published by a callback result, a result of a
 // response, and a mediation decision with its message links (decision C).
-// The teacher also has an activity of the legacy tables. The package builder
-// assembles the whole package; every JSON entry must validate (the v2
+// The teacher also has an activity launched with a snapshot whose phases
+// have not started. Another teacher's activity of the generic model, in which
+// the first teacher's student also answered and wrote, is in the database
+// too, and none of it may reach the package. The package builder assembles
+// the whole package; every JSON entry must validate (the v2
 // document against ethicapp-activity-export-v2, its snapshot against the
 // design v2 schema and the item schemas), the design must come from the
 // snapshot and not from the live design edited after launch, and no entry
@@ -40,6 +43,7 @@ const SKIP_REASON = DATABASE_URL
 const BASE_URL = "http://localhost:8080";
 const RAW_TEXT = "unsanitized text a service sent";
 const LIVE_TITLE = "The live design, edited after the launch";
+const OTHER_TITLE = "Another teacher's activity";
 const silentLogger = { info() {}, warn() {}, error() {} };
 
 const SCHEMAS_URL = new URL("../../../../../canonical-schemas/", import.meta.url);
@@ -184,20 +188,57 @@ describe("activity documents of the generic item model on PostgreSQL (#1379)", {
             RETURNING id, design_uuid::text AS design_uuid
         `, [teacher.id, JSON.stringify(designDocument("The bridge case"))]);
 
-        // ── A legacy activity, launched before snapshots ───────────────────
-        const legacySession = await createSession(teacher.id, "Legacy activity");
-        await query("INSERT INTO activity (design, session) VALUES ($1, $2)", [design.id, legacySession]);
-        await query("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2)", [legacySession, student.id]);
-        const legacyPhase = await createPhase(legacySession, 1, "individual");
-        const legacyItem = await one(`
-            INSERT INTO differential (title, tleft, tright, orden, sesid, stageid, num)
-            VALUES ('Report it?', 'Yes', 'No', 1, $1, $2, 7)
-            RETURNING id
-        `, [legacySession, legacyPhase]);
+        // ── Another teacher's activity, which the package leaves out ──────
+        const otherTeacher = await createUser("P", "Other Teacher");
+        const otherStudent = await createUser("A", "Other Student");
+        const otherDesign = await one(`
+            INSERT INTO designs (creator, design)
+            VALUES ($1, $2::jsonb)
+            RETURNING id, design_uuid::text AS design_uuid
+        `, [otherTeacher.id, JSON.stringify(designDocument(OTHER_TITLE))]);
+        const otherSessionId = await createSession(otherTeacher.id, OTHER_TITLE);
         await query(`
-            INSERT INTO differential_selection (uid, did, sel, iteration, comment)
-            VALUES ($1, $2, 3, 0, 'Legacy answer.')
-        `, [student.id, legacyItem.id]);
+            INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+            VALUES ($1, $2, $3::jsonb, 'ethicapp-design/v2')
+        `, [otherDesign.id, otherSessionId, JSON.stringify(designDocument(OTHER_TITLE))]);
+        for (const user of [student, otherStudent]) {
+            await query("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2)", [otherSessionId, user.id]);
+        }
+        const otherPhase = await createPhase(otherSessionId, 1, "team");
+        const otherGroup = await one(
+            "INSERT INTO teams (sesid, leader, stageid) VALUES ($1, $2, $3) RETURNING id",
+            [otherSessionId, student.id, otherPhase]
+        );
+        await query(`
+            INSERT INTO teamusers (tmid, uid, anon_mask) VALUES ($1, $2, 'A'), ($1, $3, 'B')
+        `, [otherGroup.id, student.id, otherStudent.id]);
+        const otherItem = await createInstance(otherSessionId, otherPhase, KEYS.item1, 0,
+            `${OTHER_TITLE}: the question`);
+        const otherRoom = await one(`
+            INSERT INTO chat_rooms (session_id, phase_id, group_id) VALUES ($1, $2, $3) RETURNING id
+        `, [otherSessionId, otherPhase, otherGroup.id]);
+        const otherRows = {
+            responses: [
+                await respond(otherItem, student.id, 1,
+                    { value: 5, justification: `${OTHER_TITLE}: Camila's answer` },
+                    { groupId: otherGroup.id }),
+                await respond(otherItem, otherStudent.id, 1,
+                    { value: 6, justification: `${OTHER_TITLE}: the other answer` },
+                    { groupId: otherGroup.id }),
+            ],
+            messages: [
+                await say(otherRoom.id, { userId: student.id, content: `${OTHER_TITLE}: Camila says` }),
+                await say(otherRoom.id, { userId: otherStudent.id, content: `${OTHER_TITLE}: reply` }),
+            ],
+        };
+
+        // ── An activity launched with a snapshot, not started yet ─────────
+        const notStartedSession = await createSession(teacher.id, "Not started", 1);
+        await query(`
+            INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+            VALUES ($1, $2, $3::jsonb, 'ethicapp-design/v2')
+        `, [design.id, notStartedSession, JSON.stringify(designDocument("The bridge case"))]);
+        await query("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2)", [notStartedSession, student.id]);
 
         // ── The activity of the generic model ─────────────────────────────
         const sessionId = await createSession(teacher.id, "Generic activity");
@@ -318,15 +359,14 @@ describe("activity documents of the generic item model on PostgreSQL (#1379)", {
             VALUES ($1, 'pending', $2, $3::jsonb)
         `, [serviceId, sessionId, JSON.stringify({ text: RAW_TEXT })]);
 
-        // Stored as the decisions service stores it until #1380: the V46 and
-        // V47 id columns as well as the links, which the export reads alone.
+        // Stored as the decisions service stores it: the record and the
+        // message links (decision C).
         const decisionId = randomUUID();
         const decision = await one(`
             INSERT INTO external_service_mediation_decisions
                 (service_id, decision_id, session_id, phase_id, group_id, chat_room_id, job_id,
-                 result_id, decided_at, record, window_chat_message_ids,
-                 intervention_chat_message_id, coverage_evidence_chat_message_ids)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), $9::jsonb, $10::bigint[], $11, $12::jsonb)
+                 result_id, decided_at, record)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), $9::jsonb)
             RETURNING id
         `, [serviceId, decisionId, sessionId, phase2, group.id, room.id, roomJob.id, roomResult.id,
             JSON.stringify({
@@ -350,7 +390,7 @@ describe("activity documents of the generic item model on PostgreSQL (#1379)", {
                     { id: "T1", status: "partial", evidence: [{ messageId: 1, correlationId: null }] },
                     { id: "T2", status: "pending", evidence: [] },
                 ] },
-            }), [opening, reply], agentMessage, JSON.stringify([[opening], []])]);
+            })]);
         await query(`
             INSERT INTO external_service_mediation_decision_messages
                 (decision_id, chat_message_id, role, topic_id)
@@ -367,10 +407,12 @@ describe("activity documents of the generic item model on PostgreSQL (#1379)", {
         built = readTakeoutPackage(fs.readFileSync(outputPath));
 
         fixture = {
-            teacher, student, classmate, latecomer, tutored, design, sessionId, legacySession,
+            teacher, student, classmate, latecomer, tutored, design, sessionId, notStartedSession,
             phase1, phase2, group, item1, item2, supersededItem, item3, closedRoom, room,
             firstAnswer, secondAnswer, early, opening, reply, agentMessage, teacherMessage,
             roomResult, responseResult, decisionId, serviceId,
+            otherTeacher, otherStudent, otherDesign, otherSessionId, otherItem, otherRoom,
+            otherRows,
         };
     });
 
@@ -387,17 +429,18 @@ describe("activity documents of the generic item model on PostgreSQL (#1379)", {
     const genericDocument = () => activityDocuments()
         .find(({ document }) => document.session.id === fixture.sessionId).document;
 
-    it("writes the generic model's activity as v2 and the legacy one as v1, every entry valid", () => {
+    it("writes every activity as v2, in session order, every entry valid", () => {
         // readTakeoutPackage validated every JSON entry against its schema.
         assert.equal(built.manifest.activityFormat, "ethicapp-activity-export/v2");
         assert.deepEqual(activityDocuments().map(({ path: entryPath, document }) =>
             [entryPath, document.session.id, document.schemaVersion]), [
-            ["activities/1/activity.json", fixture.legacySession, "ethicapp-activity-export/v1"],
+            ["activities/1/activity.json", fixture.notStartedSession, "ethicapp-activity-export/v2"],
             ["activities/2/activity.json", fixture.sessionId, "ethicapp-activity-export/v2"],
         ]);
-        const legacy = activityDocuments()[0].document;
-        assert.equal(legacy.responses.length, 1);
-        assert.equal(legacy.responses[0].justification, "Legacy answer.");
+        const notStarted = activityDocuments()[0].document;
+        assert.deepEqual([notStarted.phases, notStarted.responses, notStarted.chatMessages],
+            [[], [], []]);
+        assert.equal(notStarted.design.title, "The bridge case", "its snapshot");
     });
 
     it("carries no email, device or raw payload in any entry", () => {
@@ -520,5 +563,33 @@ describe("activity documents of the generic item model on PostgreSQL (#1379)", {
         assert.deepEqual(byId.get(student.id),
             { id: student.id, name: "Camila Fuentes", gender: "F", pseudonymNumber: 1, anonymized: false });
         assert.equal(byId.get(latecomer.id).pseudonymNumber, null);
+    });
+
+    it("leaves out another teacher's activity, its rows and its participants", () => {
+        const { otherTeacher, otherStudent, otherDesign, otherSessionId, otherItem, otherRoom,
+            otherRows } = fixture;
+        const documents = activityDocuments().map(({ document }) => document);
+        assert.ok(documents.every(document => document.session.id !== otherSessionId));
+        assert.equal(Object.keys(built.files)
+            .some(name => name.includes(otherDesign.design_uuid)), false, "nor its design");
+        for (const [name, content] of Object.entries(built.files)) {
+            const text = Buffer.from(content).toString("utf8");
+            assert.equal(text.includes(OTHER_TITLE), false, `${name} has no text of it`);
+            assert.equal(text.includes("Other Teacher"), false, `${name} has no other teacher`);
+            assert.equal(text.includes("Other Student"), false, `${name} has no other participant`);
+        }
+        for (const document of documents) {
+            const ids = list => new Set(list.map(entry => entry.id));
+            assert.equal(document.participants.some(participant =>
+                [otherTeacher.id, otherStudent.id].includes(participant.id)), false);
+            const responseIds = ids(document.responses);
+            assert.ok(otherRows.responses.every(id => !responseIds.has(id)), "no response of it");
+            const messageIds = ids(document.chatMessages);
+            assert.ok(otherRows.messages.every(id => !messageIds.has(id)), "no message of it");
+            const phases = document.phases;
+            assert.ok(phases.every(phase =>
+                phase.itemInstances.every(instance => instance.id !== otherItem)
+                && phase.chatRooms.every(chatRoom => chatRoom.id !== otherRoom.id)));
+        }
     });
 });

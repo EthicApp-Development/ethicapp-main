@@ -1,5 +1,5 @@
 // Integration tests for starting an activity's next phase (#906), against a
-// real PostgreSQL database with migrations V1-V56 applied: the transaction
+// real PostgreSQL database with migrations V1-V57 applied: the transaction
 // that creates the phase, its item instances, its groups and their chat rooms
 // (V56, #1371) from the activity's ethicapp-design/v2 snapshot and moves the
 // session to it, its rollback, two concurrent starts of the same phase, the
@@ -109,19 +109,17 @@ async function insertUser(role) {
 // A launched activity of `design`, with `studentCount` students in it. Its
 // activity row holds `design` as its snapshot, as launch copies it (#1368),
 // and the design's row holds `liveDesign`, the same unless a test edits it
-// after launch. `snapshot: false` leaves the activity without a snapshot, as
-// one launched before #1368, which runs the live design.
+// after launch.
 async function createActivity({
     design = SD_DESIGN,
     liveDesign = design,
-    snapshot = true,
     studentCount = 5,
     status = INITIATED,
     timeMode = "none",
 } = {}) {
     const teacherId = await insertUser("P");
     const [{ id: designId }] = await query(
-        "INSERT INTO designs (creator, design, locked) VALUES ($1, $2, true) RETURNING id;",
+        "INSERT INTO designs (creator, design) VALUES ($1, $2) RETURNING id;",
         [teacherId, liveDesign]
     );
     const [{ id: sessionId }] = await query(`
@@ -132,12 +130,7 @@ async function createActivity({
     await query(`
         INSERT INTO activity (design, session, design_snapshot, design_schema_version)
         VALUES ($1, $2, $3, $4);
-    `, [
-        designId,
-        sessionId,
-        snapshot ? design : null,
-        snapshot ? design.schemaVersion : null,
-    ]);
+    `, [designId, sessionId, design, design.schemaVersion]);
     await query("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2);", [sessionId, teacherId]);
 
     const studentIds = [];
@@ -268,9 +261,6 @@ async function countRows(sessionId) {
                (SELECT count(*) FROM item_instances WHERE session_id = $1)::integer
                    AS item_instances,
                (SELECT count(*) FROM chat_rooms WHERE session_id = $1)::integer AS chat_rooms,
-               (SELECT count(*) FROM differential WHERE sesid = $1)::integer AS differential,
-               (SELECT count(*) FROM actors AS a INNER JOIN stages AS st ON a.stageid = st.id
-                WHERE st.sesid = $1)::integer AS actors,
                (SELECT count(*) FROM teams WHERE sesid = $1)::integer AS teams,
                (SELECT count(*) FROM teamusers AS tu INNER JOIN teams AS t ON tu.tmid = t.id
                 WHERE t.sesid = $1)::integer AS teamusers;
@@ -378,10 +368,8 @@ test("an activity's phases start one by one from its snapshot, with items, group
     ]);
     assert.deepEqual(await sessionOf(sessionId),
         { status: IN_PROGRESS, currentStage: third.phase.id });
-    // Nothing goes to the legacy item tables any more.
     const rows = await countRows(sessionId);
-    assert.deepEqual([rows.item_instances, rows.chat_rooms, rows.differential, rows.actors],
-        [4, 4, 0, 0]);
+    assert.deepEqual([rows.item_instances, rows.chat_rooms], [4, 4]);
 
     // There is no fourth phase.
     assert.deepEqual(await start(3), { status: "no_next_phase", currentPhaseNumber: 3 });
@@ -403,7 +391,7 @@ test("a phase with an item of a type that is not available is refused and writes
         problem: "Item 1 of the phase has a type that is not available: \"rankable-list\"",
     });
     assert.deepEqual(await countRows(sessionId), {
-        stages: 0, item_instances: 0, chat_rooms: 0, differential: 0, actors: 0, teams: 0,
+        stages: 0, item_instances: 0, chat_rooms: 0, teams: 0,
         teamusers: 0,
     });
     assert.deepEqual(await sessionOf(sessionId), { status: INITIATED, currentStage: null });
@@ -425,7 +413,7 @@ test("a team phase whose item's definition the registry refuses writes no phase,
     assert.equal(result.status, "invalid_design");
     assert.match(result.problem, /^Cannot materialize the item: schema-violation/u);
     assert.deepEqual(await countRows(sessionId), {
-        stages: 0, item_instances: 0, chat_rooms: 0, differential: 0, actors: 0, teams: 0,
+        stages: 0, item_instances: 0, chat_rooms: 0, teams: 0,
         teamusers: 0,
     });
     assert.deepEqual(await sessionOf(sessionId), { status: INITIATED, currentStage: null });
@@ -447,15 +435,6 @@ test("a phase starts from the activity's snapshot, not from the design edited af
     assert.equal(result.status, "started");
     assert.deepEqual((await instancesOf(result.phase.id)).map(row => row.definition.q_text),
         ["One", "**Two**"]);
-
-    // An activity launched before the snapshot existed runs the live design.
-    const legacy = await createActivity({ liveDesign: edited, snapshot: false, studentCount: 0 });
-    const legacyResult = await makeStarter().starter.startNextPhase({
-        sessionId: legacy.sessionId, teacherId: legacy.teacherId, expectedPhaseNumber: 0,
-    });
-    assert.equal(legacyResult.status, "started");
-    assert.deepEqual((await instancesOf(legacyResult.phase.id)).map(row => row.definition.q_text),
-        ["Edited after launch"]);
 });
 
 test("a failure after the items and groups leaves no phase, item, group or room, nor a moved "
@@ -548,11 +527,6 @@ test("a phase left by a start that failed before the transaction is replaced, wi
         "INSERT INTO stages (number, type, sesid) VALUES (1, 'team', $1) RETURNING id;",
         [sessionId]
     );
-    // An item of a phase started before #1371, and one of the generic model.
-    await query(`
-        INSERT INTO differential (tleft, tright, orden, stageid, sesid)
-        VALUES ('l', 'r', 1, $1, $2);
-    `, [leftoverId, sessionId]);
     await query(`
         INSERT INTO item_instances (
             session_id, phase_id, item_key, position, item_type, definition_schema, definition
@@ -586,7 +560,7 @@ test("a phase left by a start that failed before the transaction is replaced, wi
     // The new phase's two items only; the leftover's instance and room went
     // with its phase and team (V56 cascades).
     assert.deepEqual(await countRows(sessionId), {
-        stages: 1, item_instances: 2, chat_rooms: 0, differential: 0, actors: 0, teams: 0,
+        stages: 1, item_instances: 2, chat_rooms: 0, teams: 0,
         teamusers: 0,
     });
     assert.deepEqual(await instancesOf(leftoverId), []);
@@ -652,7 +626,7 @@ test("a start requested while the teacher is being forgotten waits and writes no
     }
 
     assert.deepEqual(await countRows(sessionId), {
-        stages: 0, item_instances: 0, chat_rooms: 0, differential: 0, actors: 0, teams: 0,
+        stages: 0, item_instances: 0, chat_rooms: 0, teams: 0,
         teamusers: 0,
     });
     assert.deepEqual(await sessionOf(sessionId), { status: INITIATED, currentStage: null });

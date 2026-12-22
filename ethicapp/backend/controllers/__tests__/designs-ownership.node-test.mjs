@@ -14,20 +14,18 @@ const OWNER_ID = 7;
 const OTHER_TEACHER_ID = 8;
 
 const OWN_DESIGN_ID = 12;
-const OWN_LOCKED_DESIGN_ID = 13;
 const OTHER_PRIVATE_DESIGN_ID = 14;
 const OTHER_PUBLIC_DESIGN_ID = 15;
 const OTHER_ARCHIVED_PUBLIC_DESIGN_ID = 16;
 const MISSING_DESIGN_ID = 999;
 const COPY_ID = 500;
 
-function designRow(id, { creator, visibility = "private", archived = false, locked = false }) {
+function designRow(id, { creator, visibility = "private", archived = false }) {
     return {
         id,
         creator,
         visibility,
         archived,
-        locked,
         public:           visibility === "public",
         design:           { metainfo: { title: `Design ${id}` }, phases: [] },
         license_code:     "CC-BY-4.0",
@@ -39,7 +37,6 @@ function designRow(id, { creator, visibility = "private", archived = false, lock
 
 const designs = new Map([
     [OWN_DESIGN_ID, designRow(OWN_DESIGN_ID, { creator: OWNER_ID })],
-    [OWN_LOCKED_DESIGN_ID, designRow(OWN_LOCKED_DESIGN_ID, { creator: OWNER_ID, locked: true })],
     [OTHER_PRIVATE_DESIGN_ID, designRow(OTHER_PRIVATE_DESIGN_ID, { creator: OTHER_TEACHER_ID })],
     [OTHER_PUBLIC_DESIGN_ID, designRow(OTHER_PUBLIC_DESIGN_ID, {
         creator:    OTHER_TEACHER_ID,
@@ -110,10 +107,6 @@ const routes = {
         path:   `/designs/${designId}/toggle_public`,
         body:   {},
     }),
-    "PATCH /designs/:id/lock": designId => ({
-        method: "PATCH",
-        path:   `/designs/${designId}/lock`,
-    }),
     "PATCH /designs/:id/archive": designId => ({
         method: "PATCH",
         path:   `/designs/${designId}/archive`,
@@ -171,30 +164,12 @@ describe("the owner's design routes", () => {
         assert.ok(writes().some(sql => /^UPDATE designs\s+SET design = \$1/u.test(sql)));
     });
 
-    // A launched design is edited like any other: its activities run their
-    // snapshots (#1368, epic #1364, decision D).
-    it("PATCH /designs/:id updates the owner's locked design", async () => {
-        const { status, body } = await send("PATCH /designs/:id", OWN_LOCKED_DESIGN_ID);
-
-        assert.equal(status, 200);
-        assert.equal(body.status, "ok");
-        assert.ok(writes().some(sql => /^UPDATE designs\s+SET design = \$1/u.test(sql)));
-    });
-
     it("PATCH /designs/:id/toggle_public publishes the owner's design", async () => {
         const { status, body } = await send("PATCH /designs/:id/toggle_public", OWN_DESIGN_ID);
 
         assert.equal(status, 200);
         assert.equal(body.result.visibility, "public");
         assert.deepEqual(transactionEnds(), ["COMMIT"]);
-    });
-
-    it("PATCH /designs/:id/lock locks the owner's design", async () => {
-        const { status, body } = await send("PATCH /designs/:id/lock", OWN_DESIGN_ID);
-
-        assert.equal(status, 200);
-        assert.equal(body.status, "ok");
-        assert.ok(writes().some(sql => /^UPDATE designs\s+SET locked = true/u.test(sql)));
     });
 
     it("PATCH /designs/:id/archive archives the owner's design", async () => {

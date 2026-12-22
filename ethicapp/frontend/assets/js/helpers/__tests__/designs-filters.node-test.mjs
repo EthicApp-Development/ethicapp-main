@@ -37,7 +37,7 @@ function makeRows() {
         own(4, "Privacidad en apps de salud", {
             associatedCase: { title: "Datos de pacientes" }, visibility: "public",
         }),
-        own(5, "Conflicto de interés", { locked: true }),
+        own(5, "Conflicto de interés", { inUse: true }),
         own(6, "Archivado", { archived: true }),
         { ...own(7, "Theirs", { visibility: "public" }), userOwned: false },
     ];
@@ -53,7 +53,7 @@ describe("designs filters, a design not available yet (#1331)", () => {
     const rows = buildDesignTables([
         listedDesign({ id: 1, userOwned: true, valid: true, title: "Ready" }),
         listedDesign({ id: 2, userOwned: true, valid: false, available: false, title: "Ranking" }),
-        listedDesign({ id: 3, userOwned: true, valid: false, available: false, locked: true, title: "Used" }),
+        listedDesign({ id: 3, userOwned: true, valid: false, available: false, inUse: true, title: "Used" }),
     ], []).mine;
 
     it("is listed under All only, among the status chips", () => {

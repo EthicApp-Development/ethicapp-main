@@ -19,10 +19,9 @@ import { designPhaseByNumber, getActivityDesignByPhaseId } from "./activity-desi
 //
 // Every function rejects with a TypeError when a context cannot be built:
 // an unknown phase, a session without an activity, a phase the design has
-// no entry for, or a design without phase keys (an activity launched before
-// the snapshot existed with a v1 live design, until #1380 wipes them). The
-// dispatch logs it and dispatches nothing, but for the hooks that close room
-// jobs (helpers/external-service-dispatch.js).
+// no entry for, or a design phase without a key. The dispatch logs it and
+// dispatches nothing, but for the hooks that close room jobs
+// (helpers/external-service-dispatch.js).
 
 /** The phase hooks whose context phaseHookContext() builds from ids. */
 export const PHASE_HOOKS = Object.freeze([...PHASE_TRANSITION_HOOKS, "phase-clock-changed"]);

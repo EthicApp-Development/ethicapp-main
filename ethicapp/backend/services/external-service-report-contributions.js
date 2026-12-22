@@ -56,12 +56,8 @@ const COLUMN_ID_PATTERN = /^[a-z][a-z0-9_]*$/u;
 const CONTRIBUTION_KEYS     = Object.freeze(["columns", "values", "rows"]);
 const COLUMN_KEYS           = Object.freeze(["id", "label"]);
 const VALUE_ENTRY_KEYS      = Object.freeze(["rowKey", "values"]);
-// `questionId` is the v1 key of a row's question. It is accepted and ignored
-// until #1380 removes it with the legacy code paths; the adapters of this
-// repository no longer send it.
 const CONTRIBUTED_ROW_KEYS  = Object.freeze([
     "phaseId", "itemInstanceId", "groupId", "time", "message", "authorName", "values",
-    "questionId",
 ]);
 
 function isPlainObject(value) {
@@ -219,7 +215,7 @@ function validateContributedRows(rows, { reportType, columnIds }, problems) {
         if (!isPositiveInteger(row.phaseId)) {
             problems.push(`${label}.phaseId must be a positive integer`);
         }
-        for (const key of ["itemInstanceId", "groupId", "questionId"]) {
+        for (const key of ["itemInstanceId", "groupId"]) {
             if (row[key] !== undefined && row[key] !== null && !isPositiveInteger(row[key])) {
                 problems.push(`${label}.${key} must be a positive integer or null`);
             }
@@ -280,7 +276,7 @@ function validateContributedRows(rows, { reportType, columnIds }, problems) {
  *   to the service and places them in the room of their phase and group;
  *   `authorName` (#1228), a string of at most MAX_CONTRIBUTION_STRING_LENGTH
  *   characters or null, names the row's author instead (null: no agent wrote
- *   it). A v1 `questionId` is accepted and ignored (CONTRIBUTED_ROW_KEYS).
+ *   it). Any other key, a v1 `questionId` included, makes it invalid.
  *
  * Any problem makes the whole contribution invalid.
  *

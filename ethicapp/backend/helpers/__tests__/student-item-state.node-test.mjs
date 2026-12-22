@@ -1,13 +1,13 @@
 // The shapes of a student's state on the generic model (#1372): tasks from
-// item instances, responses from their latest iteration, both with the v1
-// field names the student app reads until #1377; the previous responses of a
-// group; the phases a design phase shows by number; and the v1 socket and
-// hook payloads mapped from a stored response (legacy-response-signals.js).
+// item instances and responses from their latest iteration, with the generic
+// fields only (#1380 removed the v1 names); the previous responses of a
+// group; the phases a design phase shows by number; and the teacher's
+// `onResponseSubmitted` payload of a stored response.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import * as studentItemState from "../student-item-state.js";
 import {
-    blankStudentResponse,
     byPhaseNumber,
     peerStudentResponse,
     previousGroupPhases,
@@ -15,7 +15,7 @@ import {
     studentResponse,
     studentTask,
 } from "../student-item-state.js";
-import { legacyResponseSignals } from "../legacy-response-signals.js";
+import { responseSubmittedNotification } from "../teacher-activity-responses.js";
 
 const KEY = "0b6f0e1c-36a4-4f43-9a35-0d7e5b0b7a11";
 const DEFINITION = Object.freeze({
@@ -62,44 +62,31 @@ function responseRow(overrides = {}) {
 }
 
 describe("studentTask", () => {
-    it("carries the generic fields and the v1 names, the minimum words by its flag", () => {
+    it("carries the generic fields only, its order from the position", () => {
         assert.deepEqual(studentTask(itemRow()), {
-            id:                    21,
-            itemInstanceId:        21,
-            itemKey:               KEY,
-            itemType:              "semantic-differential",
-            definitionSchema:      "semantic-differential/v1",
-            definition:            DEFINITION,
-            revision:              1,
-            order:                 1,
-            title:                 "**Fair?**",
-            titleContentType:      "text/markdown",
-            leftPole:              "No",
-            rightPole:             "Yes",
-            requiresJustification: true,
-            numValues:             5,
-            // min_just_length counts only with its flag (#1366).
-            minWordCount:          0,
+            itemInstanceId:   21,
+            itemKey:          KEY,
+            itemType:         "semantic-differential",
+            definitionSchema: "semantic-differential/v1",
+            definition:       DEFINITION,
+            revision:         1,
+            order:            1,
         });
-        const flagged = studentTask(itemRow({
-            definition: JSON.stringify({ ...DEFINITION, justification_minimum_length_required: true }),
-            position:   2,
-        }));
-        assert.equal(flagged.minWordCount, 10);
-        assert.equal(flagged.order, 3);
+        const parsed = studentTask(itemRow({ definition: JSON.stringify(DEFINITION), position: 2 }));
+        assert.deepEqual(parsed.definition, DEFINITION);
+        assert.equal(parsed.order, 3);
     });
 
-    it("gives a type without v1 names only the generic fields", () => {
+    it("gives every item type the same fields", () => {
         const task = studentTask(itemRow({ item_type: "rankable-list", definition: { elements: [] } }));
-        assert.equal(task.title, undefined);
+        assert.deepEqual(Object.keys(task), Object.keys(studentTask(itemRow())));
         assert.equal(task.itemType, "rankable-list");
     });
 });
 
 describe("studentResponse and peerStudentResponse", () => {
-    it("map the latest iteration with the v1 names", () => {
+    it("map the latest iteration with the generic fields only", () => {
         assert.deepEqual(studentResponse(responseRow()), {
-            taskId:         21,
             itemInstanceId: 21,
             responseId:     300,
             iteration:      3,
@@ -107,24 +94,20 @@ describe("studentResponse and peerStudentResponse", () => {
             responseSchema: "semantic-differential-response/v1",
             body:           { value: 4, justification: "Because" },
             submittedAt:    "2026-12-21T10:00:00.000Z",
-            timestamp:      "2026-12-21T10:00:00.000Z",
-            selection:      4,
-            justification:  "Because",
         });
-        assert.equal(studentResponse(responseRow({ body: { value: 2 } })).justification, null);
 
         const peer = { id: 12, name: null, anonMask: "B" };
-        const peerResponse = peerStudentResponse(responseRow(), peer);
-        assert.equal(peerResponse.selection, 4);
-        assert.equal(peerResponse.peer, peer);
-        assert.equal(peerResponse.iteration, 3);
+        assert.deepEqual(peerStudentResponse(responseRow(), peer), {
+            itemInstanceId: 21,
+            iteration:      3,
+            body:           { value: 4, justification: "Because" },
+            submittedAt:    "2026-12-21T10:00:00.000Z",
+            peer,
+        });
     });
 
-    it("blankStudentResponse keeps the v1 blank of current_phase_state", () => {
-        const blank = blankStudentResponse(studentTask(itemRow()), 5);
-        assert.deepEqual(blank, {
-            taskId: 21, itemInstanceId: 21, iteration: 0, comment: "", sel: 0, did: 0, stime: 5,
-        });
+    it("has no blank response any more (#1380)", () => {
+        assert.equal(Object.hasOwn(studentItemState, "blankStudentResponse"), false);
     });
 });
 
@@ -136,7 +119,7 @@ describe("byPhaseNumber", () => {
             responseRow({ item_instance_id: 21, position: 0 }),
         ], studentResponse);
         assert.deepEqual(Object.keys(grouped), ["1", "2"]);
-        assert.deepEqual(grouped[1].map(({ taskId }) => taskId), [21, 22]);
+        assert.deepEqual(grouped[1].map(({ itemInstanceId }) => itemInstanceId), [21, 22]);
     });
 });
 
@@ -162,45 +145,39 @@ describe("previousGroupPhases", () => {
         );
 
         assert.deepEqual(phases.map(({ phaseNumber, tasks }) =>
-            [phaseNumber, tasks.map(({ taskId, order }) => [taskId, order])]),
+            [phaseNumber, tasks.map(({ itemInstanceId, order }) => [itemInstanceId, order])]),
         [[1, [[21, 1], [22, 2]]], [2, []]]);
         const [first] = phases[0].tasks;
-        assert.equal(first.title, "**Fair?**");
-        assert.deepEqual(first.responses.map(response => ({
-            userId:        response.userId,
-            selection:     response.selection,
-            justification: response.justification,
-            iteration:     response.iteration,
-            authorName:    response.authorName,
-        })), [
-            { userId: 9, selection: 5, justification: "Yes", iteration: 1, authorName: "Ana Soto" },
-            { userId: 12, selection: 2, justification: "", iteration: 2, authorName: "Beto Rojas" },
+        assert.deepEqual(first.definition, DEFINITION);
+        assert.deepEqual(first.responses, [
+            { userId: 9, authorName: "Ana Soto", anonMask: "A", isSelf: false, iteration: 1,
+                body: { value: 5, justification: "Yes" }, submittedAt: "t1" },
+            { userId: 12, authorName: "Beto Rojas", anonMask: "B", isSelf: false, iteration: 2,
+                body: { value: 2 }, submittedAt: "t2" },
         ]);
     });
 });
 
 describe("previousResponsePhaseNumbers", () => {
-    it("maps a v2 phase's keys to numbers and keeps a v1 phase's numbers", () => {
+    it("maps a v2 phase's keys to numbers, and leaves out anything else", () => {
         const keys = ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"];
         const design = { phases: [{ key: keys[0] }, { key: keys[1] }, {}] };
 
         assert.deepEqual(previousResponsePhaseNumbers(design,
             { prevPhasesResponse: [keys[1], keys[0], "cccccccc-cccc-4ccc-8ccc-cccccccccccc"] }),
         [2, 1]);
+        // A v1 phase's numbers are no longer read (#1380).
         assert.deepEqual(previousResponsePhaseNumbers(design, { prevPhasesResponse: [1, "2", 0, 1] }),
-            [1, 2]);
+            []);
         assert.deepEqual(previousResponsePhaseNumbers(design, {}), []);
         assert.deepEqual(previousResponsePhaseNumbers(null, null), []);
     });
 });
 
-describe("legacyResponseSignals", () => {
-    // The hook context is v2 since #1376 (helpers/hook-dispatch-contexts.js);
-    // only the dashboard's socket payload is built here.
-    it("maps a stored response to the teacher's socket payload only", () => {
-        const signals = legacyResponseSignals({
-            phaseId:      70,
-            userId:       9,
+describe("responseSubmittedNotification", () => {
+    it("is the stored response in the shape of the teacher's APIs, with its phase, and no v1 field", () => {
+        const notification = responseSubmittedNotification({
+            phaseId:      "70",
             itemInstance: { id: 21, itemKey: "item-key", itemType: "semantic-differential" },
             response:     {
                 id:             300,
@@ -213,24 +190,15 @@ describe("legacyResponseSignals", () => {
             },
         });
 
-        // The response in the shape of the teacher's APIs, with its phase
-        // (#1374), and the v1 fields the dashboard reads until #1378.
-        assert.deepEqual(signals, {
-            notification: {
-                itemInstanceId: 21,
-                itemKey:        "item-key",
-                userId:         9,
-                groupId:        77,
-                body:           { value: 4 },
-                iteration:      3,
-                submittedAt:    "2026-12-21T12:00:00.000Z",
-                phaseId:        70,
-                type:           "semantic_differential",
-                uid:            9,
-                did:            21,
-                sel:            4,
-                comment:        null,
-            },
+        assert.deepEqual(notification, {
+            itemInstanceId: 21,
+            itemKey:        "item-key",
+            userId:         9,
+            groupId:        77,
+            body:           { value: 4 },
+            iteration:      3,
+            submittedAt:    "2026-12-21T12:00:00.000Z",
+            phaseId:        70,
         });
     });
 });

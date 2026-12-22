@@ -125,31 +125,6 @@ export function genericPhaseView(stage, design, { items, chatRooms }) {
     };
 }
 
-// --- Legacy fields (#1378 stops reading them, #1380 removes them) ----------
-
-/**
- * The descriptor's `phases[].questions`, which the AngularJS dashboard reads
- * (dashboard-data-joiners.js, response-detail.js, the phase table
- * directives): one per item, with `id` the item instance id (the `did` of
- * the responses), `number` and `order` its position from 1, and for a
- * semantic differential its `justify` and `range`, with the question's text
- * and poles, which a v2 snapshot no longer holds as v1 `questions`.
- * @param {Array<Object>} items genericPhaseView().items.
- */
-export function legacyDescriptorQuestions(items) {
-    return items.map(item => ({
-        id:                  item.itemInstanceId,
-        number:              item.position + 1,
-        order:               item.position + 1,
-        justify:             item.definition?.just_required === true,
-        range:               item.definition?.points ?? null,
-        q_text:              item.definition?.q_text ?? null,
-        q_text_content_type: item.definition?.q_text_content_type ?? null,
-        l_pole:              item.definition?.l_pole ?? null,
-        r_pole:              item.definition?.r_pole ?? null,
-    }));
-}
-
 /**
  * Reads the items and chat rooms of a session's phases.
  * @param {number|string} sessionId

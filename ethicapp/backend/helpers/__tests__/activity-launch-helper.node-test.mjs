@@ -18,7 +18,7 @@ import {
 const normalize = sql => sql.replace(/\s+/g, " ").trim();
 
 const SESSION_LOCK = "SELECT ai_service_policy_version_id FROM sessions WHERE id = $1 FOR UPDATE;";
-const SESSION_ACTIVITIES = "SELECT id, design FROM activity WHERE session = $1 ORDER BY id;";
+const SESSION_ACTIVITIES = "SELECT id, design FROM activity WHERE session = $1;";
 const DESIGN_SELECT = "SELECT design, complete FROM designs WHERE id = $1 FOR UPDATE;";
 const SAVEPOINT = "SAVEPOINT launch_design_analyses_copy;";
 const RELEASE_SAVEPOINT = "RELEASE SAVEPOINT launch_design_analyses_copy;";
@@ -37,10 +37,10 @@ const V2_DOCUMENT = Object.freeze({
 // A fake `pg` client that records statements, optionally failing on one of
 // them. `design` and `complete` are the document and the stored completeness
 // the launch reads from `designs`; `missing` answers no row. `activities` are
-// the session's activities once it is locked, and `pinned` its policy
-// version.
+// the session's activity once it is locked (at most one, V57), and `pinned`
+// its policy version.
 function makeClient({
-    failOn = null, design = null, complete = true, missing = false, activities = [], pinned = 5,
+    failOn = null, design = V2_DOCUMENT, complete = true, missing = false, activities = [], pinned = 5,
 } = {}) {
     const log = [];
     const params = [];
@@ -86,13 +86,14 @@ function makePin(log, result = 5) {
 
 const LAUNCH = { sessionId: 12, designId: 34, sessionCode: "ABC123" };
 
-// The launch's dependencies with `client` and `pin`: no analyses are prepared
-// or offered unless the test passes its own.
+// The launch's dependencies with `client` and `pin`: no analyses are prepared,
+// copied or offered unless the test passes its own.
 function deps(client, pin, overrides = {}) {
     return {
         connect:               async () => client,
         pinSessionPolicy:      pin,
         prepareDesignAnalyses: async () => null,
+        copyDesignAnalyses:    async () => ({ copied: [], deferred: [] }),
         offerDesignAnalyses:   async () => [],
         ...overrides,
     };
@@ -120,9 +121,10 @@ test("launchActivity: pins the session inside the launch transaction", async () 
     assert.equal(log[8], ACTIVITY_INSERT);
     assert.equal(log[9], SAVEPOINT);
     assert.equal(log[10], RELEASE_SAVEPOINT);
-    assert.match(log[11], /^UPDATE designs SET locked = TRUE WHERE id = \$1;$/);
-    assert.equal(log[12], "COMMIT");
-    assert.equal(log.length, 13);
+    assert.equal(log[11], "COMMIT");
+    assert.equal(log.length, 12);
+    assert.ok(!log.some(statement => statement.startsWith("UPDATE designs")),
+        "the activity row marks the design in use; nothing is written to it");
     assert.ok(client.released);
 });
 
@@ -145,7 +147,7 @@ test("launchActivity: stores the AI services switch, on unless turned off (#970)
 });
 
 test("launchActivity: stores the time mode of a design with durations (#1109)", async () => {
-    const TIMED = { phases: [{ durationMinutes: 10 }, {}] };
+    const TIMED = { ...V2_DOCUMENT, phases: [{ durationMinutes: 10 }, {}] };
     const storedMode = async (launch, design) => {
         const { client, log, params } = makeClient({ design });
         const { pin } = makePin(log);
@@ -166,7 +168,8 @@ test("launchActivity: stores the time mode of a design with durations (#1109)", 
     assert.deepEqual(await storedMode({ ...LAUNCH, timeMode: "none" }, TIMED), ["none", 12]);
 
     // A design without any duration has no clock: "none" whatever is asked.
-    for (const design of [{ phases: [{}, {}] }, { phases: [] }, {}, null]) {
+    for (const design of [{ ...V2_DOCUMENT, phases: [{}, {}] }, { ...V2_DOCUMENT, phases: [] },
+        { schemaVersion: "ethicapp-design/v2" }]) {
         assert.deepEqual(await storedMode({ ...LAUNCH, timeMode: "hard" }, design), ["none", 12],
             JSON.stringify(design));
     }
@@ -208,7 +211,7 @@ test("launchActivity: a failing pin rolls back before anything else runs", async
 // launch locks the design's row and checks again.
 test("launchActivity: refuses a design that is no longer complete when its row is locked", async () => {
     for (const complete of [false, null]) {
-        const { client, log, params } = makeClient({ design: { phases: [] }, complete });
+        const { client, log, params } = makeClient({ design: V2_DOCUMENT, complete });
         const { pin } = makePin(log);
 
         await assert.rejects(
@@ -234,7 +237,7 @@ test("launchActivity: refuses a design that is no longer complete when its row i
 });
 
 test("launchActivity: a complete design launches as before", async () => {
-    const { client, log } = makeClient({ design: { phases: [] }, complete: true });
+    const { client, log } = makeClient({ design: V2_DOCUMENT, complete: true });
     const { pin } = makePin(log);
 
     assert.deepEqual(
@@ -262,13 +265,19 @@ test("launchActivity: stores the design's snapshot from the row it locked", asyn
     assert.equal(log.at(-1), "COMMIT");
 });
 
-test("launchActivity: a document without a design schema version is launched without a snapshot", async () => {
-    const { client, log, params } = makeClient({ design: { phases: [] }, complete: true });
-    const { pin } = makePin(log);
+// Every activity has a snapshot (V57): a document without a design schema
+// version is refused as incomplete, whatever its stored completeness says.
+test("launchActivity: refuses a document without a design schema version as incomplete", async () => {
+    for (const design of [{ phases: [] }, null, { schemaVersion: "ethicapp-takeout/v2", phases: [] }]) {
+        const { client, log } = makeClient({ design, complete: true });
+        const { pin } = makePin(log);
 
-    await launchActivity(LAUNCH, deps(client, pin));
-
-    assert.deepEqual(params[log.indexOf(ACTIVITY_INSERT) - 1], [34, 12, null, null]);
+        await assert.rejects(launchActivity(LAUNCH, deps(client, pin)),
+            error => error instanceof DesignIncompleteAtLaunchError, JSON.stringify(design));
+        assert.equal(log.at(-2), DESIGN_SELECT);
+        assert.equal(log.at(-1), "ROLLBACK");
+        assert.ok(!log.some(statement => statement.startsWith("INSERT INTO activity")));
+    }
 });
 
 test("designSnapshotOf: the document and its version, or nothing without a design version", () => {
@@ -367,7 +376,6 @@ test("launchActivity: a failed copy rolls back the copy only, and the launch com
     const savepoint = log.indexOf(SAVEPOINT);
     assert.equal(log[savepoint + 1], ROLLBACK_TO_SAVEPOINT);
     assert.ok(!log.includes(RELEASE_SAVEPOINT));
-    assert.match(log.at(-2), /^UPDATE designs SET locked = TRUE/);
     assert.equal(log.at(-1), "COMMIT");
     assert.ok(!log.includes("ROLLBACK"));
     assert.equal(errors.length, 1, "the failure is logged");
@@ -479,7 +487,7 @@ test("launchActivity: no pool query runs while the launch transaction is open", 
 // A session is launched once (epic #1364, review of wave 2).
 test("launchActivity: a launch of a session with an activity of the same design returns it, changing nothing", async () => {
     const { client, log } = makeClient({
-        activities: [{ id: 70, design: 34 }, { id: 71, design: "34" }],
+        activities: [{ id: 71, design: "34" }],
         pinned:     "9",
     });
     const { pin, calls } = makePin(log);

@@ -57,7 +57,7 @@ import { activityDesignDocumentSql } from "./activity-design.js";
 const FINISHED = getStatusCode("finished");
 
 // The design the activity runs (its snapshot, #1368).
-const ACTIVITY_DESIGN = activityDesignDocumentSql("a", "d");
+const ACTIVITY_DESIGN = activityDesignDocumentSql("a");
 
 // $1 session id. One row when the session exists. The design is the one the
 // activity launched in the session runs, as phase-start-helper.js reads it; a
@@ -78,11 +78,7 @@ export const PHASE_CLOCK_SQL = `
                           ELSE 0
                       END
                FROM activity AS a
-               INNER JOIN designs AS d
-                   ON a.design = d.id
                WHERE a.session = s.id
-               ORDER BY a.id DESC
-               LIMIT 1
            ) AS design_phase_count,
            clock_timestamp() AS server_now
     FROM sessions AS s

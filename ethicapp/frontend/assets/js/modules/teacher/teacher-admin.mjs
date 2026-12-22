@@ -298,7 +298,6 @@ import phaseNavigatorComponent from "../../components/phase-navigator.component.
 import responseDetailPanelComponent from "../../components/response-detail-panel.component.js";
 import studentResponseDetailComponent from "../../components/student-response-detail.component.js";
 import groupResponseDetailComponent from "../../components/group-response-detail.component.js";
-import { designDescriptionComponent } from "../../components/design-description.component.js";
 import sdItemEditorComponent from "../../components/sd-item-editor.component.js";
 import groupingModeSelectorComponent from "../../components/grouping-mode-selector.component.js";
 import serviceConfigurationFormComponent
@@ -365,7 +364,6 @@ app.component("phaseNavigator", phaseNavigatorComponent);
 app.component("responseDetailPanel", responseDetailPanelComponent);
 app.component("studentResponseDetail", studentResponseDetailComponent);
 app.component("groupResponseDetail", groupResponseDetailComponent);
-app.component('designDescription', designDescriptionComponent);
 app.component('groupingModeSelector', groupingModeSelectorComponent);
 app.component("serviceConfigurationForm", serviceConfigurationFormComponent);
 app.component("phaseExternalServicesSummary", phaseExternalServicesSummaryComponent);

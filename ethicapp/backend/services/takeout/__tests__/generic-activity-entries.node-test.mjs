@@ -5,8 +5,7 @@
 // results by reference and a mediation decision with its message links.
 // Every document must validate against ethicapp-activity-export-v2, read the
 // design from the activity's snapshot, and carry no email, device or AI
-// service raw payload. The exporter writes v2 for activities of the generic
-// model and v1 for the others, and names the package's format.
+// service raw payload. Every activity is exported as v2 (V57).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { deserialize, serialize } from "node:v8";
@@ -17,16 +16,9 @@ import {
     buildGenericActivityDocument,
     GENERIC_ACTIVITY_EXPORT_SCHEMA_VERSION,
 } from "../generic-activity-document.js";
-import {
-    activityFormatOf,
-    buildGenericActivityEntries,
-    usesGenericModel,
-} from "../generic-activity-entries.js";
+import { buildGenericActivityEntries } from "../generic-activity-entries.js";
 import * as genericQueries from "../generic-activity-queries.js";
-import {
-    assertValidActivityDocument,
-    assertValidGenericActivityDocument,
-} from "./activity-export-validator.mjs";
+import { assertValidGenericActivityDocument } from "./activity-export-validator.mjs";
 
 const TEACHER = 50;
 const NOW = new Date("2026-12-20T10:15:00.000Z");
@@ -36,7 +28,6 @@ const RAW_TEXT = "raw text the service sent";
 const LIVE_TITLE = "The live design's title, edited after launch";
 
 const GENERIC = 512;
-const LEGACY = 498;
 const NOT_STARTED = 520;
 
 const PHASE_1_KEY = "2f6b1c84-3d5e-4a7f-8b9c-0d1e2f3a4b51";
@@ -49,7 +40,6 @@ const RESPONSE_RESULT_ID = "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e";
 const JOB_ID = "f0e1d2c3-b4a5-4968-8776-655443322110";
 const DECISION_ID = "0b9e8a52-7a1f-4f7e-9d43-5c1e2f3a4b01";
 
-const silentLogger = { warn() {} };
 const clone = value => deserialize(serialize(value));
 
 function definition(text) {
@@ -92,7 +82,6 @@ function sessionRow(overrides) {
         description:            "Section 1",
         status:                 3,
         created_at:             new Date("2026-11-18T13:40:00Z"),
-        session_type:           "T",
         time_mode:              "none",
         ai_services_enabled:    true,
         archived:               false,
@@ -100,11 +89,10 @@ function sessionRow(overrides) {
         finished_at:            new Date("2026-11-18T14:20:00Z"),
         teacher_name:           "Ana Rojas",
         design_uuid:            "8D0F6A2C-1B3E-4F5A-8C7D-9E0F1A2B3C4D",
-        design_type:            null,
+        design_snapshot:        snapshot(),
+        design_schema_version:  "ethicapp-design/v2",
+        // A column no statement selects: the live design is never read.
         designTitle:            LIVE_TITLE,
-        design_snapshot:        null,
-        design_schema_version:  null,
-        uses_generic_model:     false,
         pending_ended_phase_id: null,
         pending_requested_at:   null,
         ...overrides,
@@ -215,17 +203,12 @@ function decisionRecord() {
 function fixtureTables() {
     return {
         [queries.ACTIVITY_SESSIONS_SQL]: [
-            sessionRow({ id: LEGACY, design_type: "semantic_differential",
-                designTitle: "A legacy activity" }),
-            sessionRow({ id: GENERIC, time_mode: "soft", design_snapshot: snapshot(),
-                design_schema_version: "ethicapp-design/v2", uses_generic_model: true }),
-            // Launched with a snapshot; no phase started yet.
+            sessionRow({ id: GENERIC, time_mode: "soft" }),
+            // No phase started yet.
             sessionRow({ id: NOT_STARTED, status: 1, finished_at: null,
-                design_snapshot: JSON.stringify(snapshot()),
-                design_schema_version: "ethicapp-design/v2", uses_generic_model: true }),
+                design_snapshot: JSON.stringify(snapshot()) }),
         ],
         [queries.PHASES_SQL]: [
-            phaseRow(LEGACY, 1401, 1),
             phaseRow(GENERIC, 1501, 1),
             phaseRow(GENERIC, 1502, 2, { type: "team", anon: true, chat: true,
                 prev_ans: JSON.stringify([PHASE_1_KEY]), grouping: "2:random" }),
@@ -239,23 +222,10 @@ function fixtureTables() {
                 member_id: 9002, anon_mask: "B" },
         ],
         [queries.PARTICIPANTS_SQL]: [
-            participant(LEGACY, 9001),
             participant(GENERIC, 9001, { pseudonym_number: 17 }),
             participant(GENERIC, 9002, { name: "******", sex: null, anonymized: true,
                 mail: "anonymized-9002@invalid" }),
         ],
-        [queries.SEMANTIC_DIFFERENTIAL_ITEMS_SQL]: [
-            { session_id: LEGACY, phase_id: 1401, id: 7101, orden: 1, title: "Legacy?",
-                title_content_type: null, tleft: "A", tright: "B", num: 7, justify: false,
-                word_count: 0 },
-        ],
-        [queries.SEMANTIC_DIFFERENTIAL_RESPONSES_SQL]: [
-            { session_id: LEGACY, id: 51001, did: 7101, uid: 9001, sel: 2, comment: null,
-                iteration: 0, submitted_at: new Date("2026-10-01T10:00:00Z") },
-        ],
-        [queries.SEMANTIC_DIFFERENTIAL_CHAT_SQL]: [],
-        [queries.AI_SERVICE_RESULTS_SQL]:         [],
-        [queries.MEDIATION_DECISIONS_SQL]:        [],
         [genericQueries.AI_SERVICE_RESULTS_SQL]: [
             {
                 session_id: GENERIC, id: RESULT_ID, service_id: "polyadic",
@@ -363,7 +333,7 @@ function fakeDb(tables = fixtureTables()) {
 async function build(tables) {
     const db = fakeDb(tables);
     const result = await buildGenericActivityEntries({
-        userId: TEACHER, dbQuery: db.dbQuery, now: () => NOW, logger: silentLogger,
+        userId: TEACHER, dbQuery: db.dbQuery, now: () => NOW,
     });
     return { ...result, calls: db.calls };
 }
@@ -373,47 +343,37 @@ const documentOf = (entries, sessionId) => entries
     .find(document => document.session.id === sessionId);
 
 describe("activity documents of the generic item model (#1379)", () => {
-    it("writes v2 for generic model activities and v1 for the others, in session order", async () => {
-        const { entries, format } = await build();
+    it("writes every activity as v2, in session order", async () => {
+        const { entries } = await build();
         assert.deepEqual(entries.map(entry => entry.path),
-            [1, 2, 3].map(activityEntryPath));
+            [1, 2].map(activityEntryPath));
         assert.deepEqual(entries.map(entry => [entry.document.session.id, entry.document.schemaVersion]), [
-            [LEGACY, "ethicapp-activity-export/v1"],
             [GENERIC, GENERIC_ACTIVITY_EXPORT_SCHEMA_VERSION],
             [NOT_STARTED, GENERIC_ACTIVITY_EXPORT_SCHEMA_VERSION],
         ]);
-        assert.equal(format, "ethicapp-activity-export/v2", "a package with v2 documents names v2");
-        for (const { path, document } of entries) {
-            assert.equal(entries.find(entry => entry.path === path).kind, "activity_document");
-            if (document.schemaVersion === "ethicapp-activity-export/v1") {
-                assertValidActivityDocument(document, path);
-            } else {
-                assertValidGenericActivityDocument(document, path);
-            }
+        for (const { path, kind, document } of entries) {
+            assert.equal(kind, "activity_document");
+            assertValidGenericActivityDocument(document, path);
         }
     });
 
-    it("reads each statement once, the generic ones for generic model activities only", async () => {
+    it("reads each statement once for every activity of the teacher", async () => {
         const { calls } = await build();
         const sqls = calls.map(call => call.sql);
-        assert.equal(new Set(sqls).size, sqls.length - 3,
-            "phases, groups and participants run once per format, every other statement once");
-        for (const sql of [queries.AI_SERVICE_RESULTS_SQL, queries.MEDIATION_DECISIONS_SQL]) {
-            assert.deepEqual(calls.filter(call => call.sql === sql).map(call => call.params[0]),
-                [[LEGACY]], "the v1 AI service statements read the legacy activity only");
-        }
-        for (const sql of Object.values(genericQueries)) {
+        assert.equal(new Set(sqls).size, sqls.length, "every statement once");
+        assert.deepEqual(sqls.slice(0, 1), [queries.ACTIVITY_SESSIONS_SQL]);
+        for (const sql of [...Object.values(genericQueries), ...Object.values(queries)]) {
             for (const column of ["question_id", "source_kind", "window_chat_message_ids",
-                "intervention_chat_message_id", "coverage_evidence_chat_message_ids"]) {
-                assert.equal(sql.includes(column), false, `a v2 statement reads no ${column}`);
+                "intervention_chat_message_id", "coverage_evidence_chat_message_ids",
+                "differential", "actor", "jigsaw", "designTitle", "design ->> 'type'"]) {
+                assert.equal(sql.includes(column), false, `no statement reads ${column}`);
             }
         }
         const paramsOf = sql => calls.filter(call => call.sql === sql).map(call => call.params[0]);
-        for (const sql of Object.values(genericQueries)) {
+        for (const sql of [...Object.values(genericQueries), queries.PHASES_SQL,
+            queries.GROUPS_SQL, queries.PARTICIPANTS_SQL]) {
             assert.deepEqual(paramsOf(sql), [[GENERIC, NOT_STARTED]]);
         }
-        assert.deepEqual(paramsOf(queries.SEMANTIC_DIFFERENTIAL_RESPONSES_SQL), [[LEGACY]]);
-        assert.deepEqual(paramsOf(queries.PARTICIPANTS_SQL), [[GENERIC, NOT_STARTED], [LEGACY]]);
     });
 
     it("reads the design from the activity's snapshot, never the live design", async () => {
@@ -542,23 +502,12 @@ describe("activity documents of the generic item model (#1379)", () => {
         }
     });
 
-    it("names v1 for a package whose activities are all legacy, v2 for none", async () => {
-        const legacyOnly = fixtureTables();
-        legacyOnly[queries.ACTIVITY_SESSIONS_SQL] = legacyOnly[queries.ACTIVITY_SESSIONS_SQL]
-            .filter(row => row.id === LEGACY);
-        const legacy = await build(legacyOnly);
-        assert.equal(legacy.format, "ethicapp-activity-export/v1");
-        assert.equal(legacy.calls.some(call => call.sql === genericQueries.RESPONSES_SQL), false);
-
+    it("returns no entry and reads nothing else for a teacher without activities", async () => {
         const none = fixtureTables();
         none[queries.ACTIVITY_SESSIONS_SQL] = [];
         const empty = await build(none);
-        assert.deepEqual([empty.entries, empty.format], [[], "ethicapp-activity-export/v2"]);
+        assert.deepEqual(empty.entries, []);
         assert.equal(empty.calls.length, 1);
-
-        assert.equal(activityFormatOf([{ schemaVersion: "ethicapp-activity-export/v1" }]),
-            "ethicapp-activity-export/v1");
-        assert.equal(usesGenericModel({ uses_generic_model: "true" }), false);
     });
 
     it("refuses a missing teacher or export time", async () => {
@@ -573,18 +522,15 @@ describe("activity documents of the generic item model (#1379)", () => {
 describe("the generic activity document builder (#1379)", () => {
     const EXPORTED_AT = "2026-12-20T10:15:00.000Z";
 
-    it("builds a valid document for a snapshot-less activity that has generic model rows", () => {
+    it("gives a document that does not validate when the snapshot cannot be read", () => {
         const document = buildGenericActivityDocument({
-            session:  sessionRow({ id: 600, uses_generic_model: true }),
-            phases:   [phaseRow(600, 1601, 1)],
-            itemInstances: [{ ...instanceRow(7601, 1601, ITEM_1_KEY, 0), session_id: 600 }],
+            session: sessionRow({ id: 600, design_snapshot: "not JSON" }),
+            phases:  [phaseRow(600, 1601, 1)],
         }, EXPORTED_AT);
-        assertValidGenericActivityDocument(document);
-        assert.deepEqual(document.design, {
-            designUuid: "8d0f6a2c-1b3e-4f5a-8c7d-9e0f1a2b3c4d", title: null,
-            schemaVersion: null, snapshot: null,
-        });
+        assert.equal(document.design.snapshot, null);
         assert.equal(document.phases[0].designPhaseKey, null);
+        assert.throws(() => assertValidGenericActivityDocument(document), assert.AssertionError,
+            "the package fails rather than describing another design");
     });
 
     it("keeps a document valid when the columns hold unexpected values", () => {

@@ -248,7 +248,7 @@ function manifestOf(...results) {
         generatedAt:    new Date(NOW).toISOString(),
         source:         { baseUrl: BASE_URL },
         teacher:        { name: "Ana Rojas" },
-        activityFormat: "ethicapp-activity-export/v1",
+        activityFormat: "ethicapp-activity-export/v2",
         entries:        results.flatMap(result => result.entries)
             .map(({ path: entryPath, kind, mediaType }) => ({ path: entryPath, kind, mediaType })),
         designs:        results.flatMap(result => result.designs ?? []),

@@ -150,12 +150,10 @@ test("the design is the activity's snapshot, an ethicapp-design/v2 document", ()
     }
 });
 
-test("a design without a snapshot has no title or schema version, and one with it has both", () => {
+test("a design always has its snapshot and the snapshot's schema version (V57)", () => {
     const document = exampleDocument();
     const without = { ...document.design, snapshot: null, title: null, schemaVersion: null };
-    assertValid({ ...document, design: without }, "an activity launched before snapshots");
-    assertInvalid({ ...document, design: { ...without, title: "Bridge" } },
-        "a title without a snapshot");
+    assertInvalid({ ...document, design: without }, "a design without a snapshot");
     assertInvalid({ ...document, design: { ...document.design, schemaVersion: null } },
         "a snapshot without its schema version");
     assertInvalid({ ...document, design: { ...document.design, snapshot: { title: "x", phases: [] } } },

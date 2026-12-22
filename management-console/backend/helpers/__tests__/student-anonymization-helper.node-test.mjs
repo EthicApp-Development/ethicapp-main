@@ -130,10 +130,6 @@ test("runStudentAnonymization dry-run records skipped events without changing da
     assert.equal(result.status, "completed");
 
     assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE users SET")), false);
-    assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE differential_selection")), false);
-    assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE differential_chat")), false);
-    assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE chat")), false);
-    assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE actor_selection")), false);
     assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE responses")), false);
     assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE chat_messages")), false);
     assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE sesusers")), false);
@@ -179,10 +175,8 @@ test("runStudentAnonymization anonymizes account, free-text data, session device
     assert.match(userUpdate.sql, /last_login_at = NULL/);
     assert.match(userUpdate.sql, /session_version = session_version \+ 1/);
 
-    assert.ok(pool.client.calls.some(call => call.sql.includes("UPDATE differential_selection SET comment = $1")));
-    assert.ok(pool.client.calls.some(call => call.sql.includes("UPDATE differential_chat SET content = $1")));
-    assert.ok(pool.client.calls.some(call => call.sql.includes("UPDATE chat SET content = $1")));
-    assert.ok(pool.client.calls.some(call => call.sql.includes("UPDATE actor_selection SET description = $1")));
+    assert.ok(pool.client.calls.some(call => call.sql.includes("UPDATE responses AS response SET body")));
+    assert.ok(pool.client.calls.some(call => call.sql.includes("UPDATE chat_messages SET content = $1")));
     assert.ok(pool.client.calls.some(call => call.sql.includes("UPDATE sesusers SET device = NULL")));
     assert.ok(pool.client.calls.some(call => call.sql.includes("DELETE FROM pass_reset")));
     assert.ok(pool.client.calls.some(call => call.sql === "COMMIT"));
@@ -353,7 +347,7 @@ test("anonymizeAccountInTransaction anonymizes a teacher as a teacher, in a run 
     ]);
     // users.rut no longer exists (V43, #1072).
     assert.doesNotMatch(userUpdate.sql, /\brut\b/);
-    assert.ok(client.calls.some(call => call.sql.includes("UPDATE chat SET content = $1")));
+    assert.ok(client.calls.some(call => call.sql.includes("UPDATE chat_messages SET content = $1")));
 });
 
 test("anonymizeAccountInTransaction skips an account that is no longer a teacher", async () => {
@@ -475,13 +469,14 @@ test("anonymizeAccountInTransaction replaces the account's text in the generic m
     assert.deepEqual(messages.params, ["[erased]", 14]);
     assert.match(messages.sql, /SET content = \$1, content_type = 'text\/plain' WHERE user_id = \$2$/);
 
-    // After the mediation decisions, whose terms are the account's messages,
-    // and with the legacy statements, which stay until #1380.
+    // After the mediation decisions, whose terms are the account's messages.
+    // The per-type tables V57 dropped are not named any more (#1380).
     const statements = client.calls.map(call => call.sql);
     const index = text => statements.findIndex(sql => sql.includes(text));
     assert.ok(index("FROM chat_messages AS message JOIN chat_rooms AS room") < index("UPDATE chat_messages"));
-    assert.ok(index("UPDATE actor_selection") < index("UPDATE responses AS response"));
-    assert.ok(index("UPDATE chat SET content") >= 0);
+    for (const table of ["differential_selection", "differential_chat", "actor_selection", "UPDATE chat "]) {
+        assert.equal(statements.some(sql => sql.includes(table)), false, table);
+    }
 
     const event = client.calls.find(call => call.sql.includes("SET status = 'succeeded'"));
     assert.match(event.params[0], /responses bodies redacted: 2\. chat_messages contents updated: 3\./);

@@ -51,18 +51,16 @@ function matching(pattern, value) {
 
 /**
  * The design the activity ran: the design row's UUID, and the activity's
- * snapshot as stored, with its title and schema version. The snapshot is
- * null only for an activity launched before snapshots existed that already
- * has generic model rows (generic-activity-entries.js); #1380 wipes those.
+ * snapshot as stored, with its title and schema version. Every activity has
+ * a snapshot (V57); one that cannot be read gives a design that does not
+ * validate, which fails the package rather than describing another design.
  */
 function mapDesign(session, snapshot) {
     return {
         designUuid:    toUuid(session.design_uuid),
         title:         snapshot ? toText(snapshot.title) : null,
-        schemaVersion: snapshot
-            ? matching(DESIGN_SCHEMA_VERSION_PATTERN, session.design_schema_version)
-                ?? matching(DESIGN_SCHEMA_VERSION_PATTERN, snapshot.schemaVersion)
-            : null,
+        schemaVersion: matching(DESIGN_SCHEMA_VERSION_PATTERN, session.design_schema_version)
+            ?? matching(DESIGN_SCHEMA_VERSION_PATTERN, snapshot?.schemaVersion),
         snapshot,
     };
 }

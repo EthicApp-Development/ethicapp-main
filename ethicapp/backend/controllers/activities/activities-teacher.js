@@ -247,7 +247,7 @@ router.post("/activities", async (req, res) => {
                     sessions.time,
                     sessions.code,
                     sessions.archived,
-                    ${activityDesignDocumentSql("activity", "designs")} AS design,
+                    ${activityDesignDocumentSql("activity")} AS design,
                     sessions.status,
                     sessions.type,
                     sessions.ai_services_enabled,

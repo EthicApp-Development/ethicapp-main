@@ -56,7 +56,6 @@ function row(overrides = {}) {
         design:                  v2Design(),
         public:                  false,
         visibility:              "private",
-        locked:                  true,
         design_license_code:     "CC-BY-SA-4.0",
         design_attribution_text: null,
         design_language_code:    "es_CL",
@@ -111,7 +110,7 @@ describe("the exported manifest", () => {
         assert.equal(entry.title, "Caso de prueba (Una fase)");
         assert.equal(entry.designUuid, DESIGN_UUID);
         assert.equal(entry.sourceDesignId, 5);
-        assert.equal(entry.locked, true);
+        assert.equal("locked" in entry, false, "designs.locked is gone (V57)");
         assert.deepEqual(entry.design, v2Design());
         assert.equal("case" in entry, false);
         // What the export writes, the seed reads.

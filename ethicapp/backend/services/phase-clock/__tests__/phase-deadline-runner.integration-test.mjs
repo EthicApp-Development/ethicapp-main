@@ -94,7 +94,7 @@ async function insertUser(role) {
 async function createActivity({ design = TIMED_DESIGN, timeMode = "hard" } = {}) {
     const teacherId = await insertUser("P");
     const [{ id: designId }] = await query(
-        "INSERT INTO designs (creator, design, locked) VALUES ($1, $2, true) RETURNING id;",
+        "INSERT INTO designs (creator, design) VALUES ($1, $2) RETURNING id;",
         [teacherId, design]
     );
     const [{ id }] = await query(`
@@ -103,7 +103,10 @@ async function createActivity({ design = TIMED_DESIGN, timeMode = "hard" } = {})
         RETURNING id;
     `, [teacherId, timeMode]);
     const sessionId = Number(id);
-    await query("INSERT INTO activity (design, session) VALUES ($1, $2);", [designId, sessionId]);
+    await query(`
+        INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+        VALUES ($1, $2, $3::jsonb, $3::jsonb ->> 'schemaVersion');
+    `, [designId, sessionId, JSON.stringify(design)]);
     await query("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2);", [sessionId, teacherId]);
     ownSessions.add(sessionId);
     return { teacherId, sessionId };

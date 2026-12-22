@@ -32,7 +32,6 @@ const DESIGN_ROW = {
     creator:            3,
     case_id:            42,
     case_language_code: "es",
-    locked:             false,
     design:             { phases: [{ type: "semantic_differential" }] },
 };
 
@@ -434,22 +433,6 @@ test("requestDesignAnalyses: a save overtaken by a newer save reserves and dispa
     assert.deepEqual(result.services, [{ serviceId: "svc-design", outcome: "design-changed" }]);
     assert.deepEqual(store.reserved, []);
     assert.deepEqual(dispatched, []);
-});
-
-// A launched design is requested like any other (#1368, epic #1364, decision
-// D): its activities keep the copies made at launch (#1369).
-test("requestDesignAnalyses: a locked design requests each applicable service", async () => {
-    const { dependencies, store } = makeSaveDependencies({
-        designRow: { ...SAVED_ROW, locked: true },
-        inputs:    { "svc-a": () => ({ input: { questions: ["a"] }, hash: "sha256:a" }) },
-    });
-
-    const result = await requestDesignAnalyses(5, { trigger: "updated", userId: 7, dependencies });
-
-    assert.equal(result.skipped, null);
-    assert.ok(result.services.some(({ serviceId, outcome }) =>
-        serviceId === "svc-a" && outcome === "requested"));
-    assert.ok(store.reserved.some(({ serviceId }) => serviceId === "svc-a"));
 });
 
 test("requestDesignAnalyses: incomplete, case-less and missing designs request nothing", async () => {

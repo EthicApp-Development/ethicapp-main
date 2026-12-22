@@ -74,6 +74,10 @@ export function buildArgumentClientContext(context, groupId) {
  * is ignored (the context no longer has one, so it is null). Either way the
  * registry checks them against the callback's job, whose destination wins.
  *
+ * Legacy: the top-level fallback stays until ethicapp-ai-additions#343 is
+ * deployed; the generic model cutover runbook (#1381) orders its removal
+ * once it is (epic #1364, #1380).
+ *
  * @param {Object} requestPayload - The callback payload.
  * @returns {{ sessionId: number|null, phaseId: number|null,
  *     groupId: number|null, userId: number|null,

@@ -82,11 +82,11 @@ test("createJob: records the response or chat message the job processed (#946)",
         source:    { kind: JOB_SOURCE_KIND.CHAT_MESSAGE, id: "42" },
     });
 
-    assert.match(db.calls[0].sql, /outbound_payload, source_kind, source_id,/u);
-    // The source, then item_instance_id, response_id, chat_message_id and
-    // chat_room_id (V56, #1376): a v2 source names the response or message.
-    assert.deepEqual(db.calls[0].params.slice(9), ["response", 41, null, 41, null, null]);
-    assert.deepEqual(db.calls[1].params.slice(9), ["chat_message", 42, null, null, 42, null]);
+    assert.doesNotMatch(db.calls[0].sql, /source_kind|source_id/u);
+    // item_instance_id, response_id, chat_message_id and chat_room_id (V56,
+    // #1376): a source names the response or message.
+    assert.deepEqual(db.calls[0].params.slice(9), [null, 41, null, null]);
+    assert.deepEqual(db.calls[1].params.slice(9), [null, null, 42, null]);
 });
 
 test("createJob: records the item instance, response, message and room of a v2 context (#1376)", async () => {
@@ -116,8 +116,8 @@ test("createJob: records the item instance, response, message and room of a v2 c
     assert.match(response.sql, /item_instance_id, response_id, chat_message_id, chat_room_id\)/u);
     assert.doesNotMatch(response.sql, /question_id/u, "question_id is no longer written");
     assert.deepEqual(response.params.slice(3, 7), [10, 20, 30, 40]);
-    assert.deepEqual(response.params.slice(11), [501, 9001, null, null]);
-    assert.deepEqual(message.params.slice(11), [null, null, 4242, 88]);
+    assert.deepEqual(response.params.slice(9), [501, 9001, null, null]);
+    assert.deepEqual(message.params.slice(9), [null, null, 4242, 88]);
     assert.equal(message.params.includes(7), false);
 });
 
@@ -142,7 +142,7 @@ test("createJob: records no source for other hooks or an invalid one (#946)", as
 
     assert.equal(db.calls.length, invalidSources.length);
     for (const { params } of db.calls) {
-        assert.deepEqual(params.slice(9), [null, null, null, null, null, null]);
+        assert.deepEqual(params.slice(9), [null, null, null, null]);
     }
 });
 
@@ -224,7 +224,6 @@ test("createResult: matching correlationId — resolves job, records it pending,
         id:          JOB_UUID,
         session_id:  null,
         phase_id:    null,
-        question_id: null,
         group_id:    null,
         user_id:     null,
     };
@@ -303,12 +302,10 @@ test("createResult: the job context carries the source the job processed (#946)"
         id:          JOB_UUID,
         status:      JOB_STATUS.DISPATCHED,
         session_id:  1,
-        phase_id:    2,
-        question_id: 3,
-        group_id:    4,
-        user_id:     5,
-        source_kind: "chat_message",
-        source_id:   "77",
+        phase_id:        2,
+        group_id:        4,
+        user_id:         5,
+        chat_message_id: "77",
     };
     const db  = makeDbQueue([jobRow], [{ id: RESULT_UUID, job_id: JOB_UUID }], []);
     const svc = new ExternalServiceJobsService({ dbQuery: db });
@@ -319,7 +316,7 @@ test("createResult: the job context carries the source the job processed (#946)"
         rawPayload:    {},
     });
 
-    assert.match(db.calls[0].sql, /source_kind, source_id/u);
+    assert.doesNotMatch(db.calls[0].sql, /source_kind|source_id/u);
     assert.deepEqual(result.job.source, { kind: JOB_SOURCE_KIND.CHAT_MESSAGE, id: 77 });
 });
 
@@ -379,7 +376,6 @@ test("createResult: caller-provided context takes precedence over job context", 
         id:          JOB_UUID,
         session_id:  10,
         phase_id:    20,
-        question_id: null,
         group_id:    null,
         user_id:     null,
     };
@@ -475,7 +471,6 @@ test("createResult: terminal job without eventId — is_duplicate true (backward
         status:      JOB_STATUS.COMPLETED,
         session_id:  null,
         phase_id:    null,
-        question_id: null,
         group_id:    null,
         user_id:     null,
     };
@@ -501,7 +496,6 @@ test("createResult: non-terminal job without eventId — is_duplicate false, job
         status:      JOB_STATUS.DISPATCHED,
         session_id:  null,
         phase_id:    null,
-        question_id: null,
         group_id:    null,
         user_id:     null,
     };

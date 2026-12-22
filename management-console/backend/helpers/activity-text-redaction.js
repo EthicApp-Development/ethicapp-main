@@ -1,8 +1,7 @@
 // The text a participant wrote in an activity of the generic item, response
 // and chat model (V56, epic #1364, #1370): the free text of their responses
 // and the content of their chat messages, which the per-account step
-// replaces with the placeholder (student-anonymization-helper.js). The
-// legacy tables keep their own statements there until #1380 drops them.
+// replaces with the placeholder (student-anonymization-helper.js).
 //
 // Response bodies. A response's body follows its response schema
 // (`<type>-response/v<n>`, canonical-schemas/items/), and only some of its

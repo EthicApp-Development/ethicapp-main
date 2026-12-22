@@ -1,17 +1,18 @@
 // The shapes of the teacher's activity APIs on the generic model (#1374,
-// epic #1364): the phases' items and the descriptor's v1 questions
-// (teacher-activity-items.js), the responses, group responses and socket
-// notification with their v1 fields (teacher-activity-responses.js), and the
-// phase statistics, with one body per participant (phase-statistics.js).
-// Pure functions: nothing here needs a database.
+// epic #1364): the phases' items (teacher-activity-items.js), the responses,
+// group responses and socket notification (teacher-activity-responses.js),
+// and the phase statistics, with one body per participant
+// (phase-statistics.js). #1380 removed the v1 fields of each. Pure
+// functions: nothing here needs a database.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { ItemTypeRuntimeError, RUNTIME_ERROR_CODES } from "../../services/item-types/index.js";
+import * as teacherActivityItems from "../teacher-activity-items.js";
 import {
     chatRoomsByPhaseId,
     genericPhaseView,
     itemsByPhaseId,
-    legacyDescriptorQuestions,
     SESSION_CHAT_ROOMS_SQL,
 } from "../teacher-activity-items.js";
 import {
@@ -113,19 +114,10 @@ describe("phase items (teacher-activity-items.js)", () => {
         assert.deepEqual(genericPhaseView({ id: 70, number: 1 }, null, model).phaseKey, null);
     });
 
-    it("keeps the v1 questions the dashboard reads, with the item instance as id", () => {
-        const { items: phaseItems } = genericPhaseView({ id: 70, number: 1 }, design, model);
-
-        assert.deepEqual(legacyDescriptorQuestions(phaseItems), [
-            {
-                id: 21, number: 1, order: 1, justify: true, range: 5, q_text: "Is it fair?",
-                q_text_content_type: "text/markdown", l_pole: "No", r_pole: "Yes",
-            },
-            {
-                id: 22, number: 2, order: 2, justify: true, range: 5, q_text: "Is it fair?",
-                q_text_content_type: "text/markdown", l_pole: "No", r_pole: "Yes",
-            },
-        ]);
+    it("has no v1 questions for the descriptor any more (#1380)", () => {
+        assert.equal(Object.hasOwn(teacherActivityItems, "legacyDescriptorQuestions"), false);
+        assert.deepEqual(Object.keys(genericPhaseView({ id: 70, number: 1 }, design, model)),
+            ["phaseKey", "items", "chatRooms"]);
     });
 });
 
@@ -139,7 +131,7 @@ describe("responses (teacher-activity-responses.js)", () => {
             /DISTINCT ON \(r\.item_instance_id, r\.user_id\)/u);
     });
 
-    it("groups the responses by phase, with the generic and the v1 fields", () => {
+    it("groups the responses by phase, with the generic fields only", () => {
         const phases = teacherResponsesByPhase([
             {
                 item_instance_id: 23, item_key: "key-23", user_id: 9, group_id: 77,
@@ -156,19 +148,16 @@ describe("responses (teacher-activity-responses.js)", () => {
 
         assert.deepEqual(phases, [
             {
-                phaseId: 70, phaseNumber: 1, phase_number: 1, responses: [{
+                phaseId: 70, phaseNumber: 1, responses: [{
                     itemInstanceId: 21, itemKey: "key-21", userId: 9, groupId: null,
                     body: { value: 4, justification: "Because" }, iteration: 3,
                     submittedAt: "2026-12-21T12:00:00.000Z",
-                    stageid: 70, orden: 2, uid: 9, tmid: null, did: 21, sel: 4,
-                    comment: "Because",
                 }],
             },
             {
-                phaseId: 80, phaseNumber: 2, phase_number: 2, responses: [{
+                phaseId: 80, phaseNumber: 2, responses: [{
                     itemInstanceId: 23, itemKey: "key-23", userId: 9, groupId: 77,
                     body: { value: 2 }, iteration: 1, submittedAt: "2026-12-21T12:05:00.000Z",
-                    stageid: 80, orden: 1, uid: 9, tmid: 77, did: 23, sel: 2, comment: null,
                 }],
             },
         ]);
@@ -194,12 +183,10 @@ describe("responses (teacher-activity-responses.js)", () => {
                 itemInstanceId: 23, itemKey: "key-23", userId: 9, groupId: 77,
                 body: { value: 2, justification: "x" }, iteration: 2,
                 submittedAt: "2026-12-21T12:05:00.000Z", userName: "Ana",
-                phaseId: 80, questionOrder: 1, questionId: 23, value: 2, comment: "x",
             },
             {
                 itemInstanceId: 23, itemKey: "key-23", userId: 12, groupId: 77, body: null,
                 iteration: null, submittedAt: null, userName: "Beto",
-                phaseId: 80, questionOrder: 1, questionId: 23, value: null, comment: null,
             },
         ]);
     });
@@ -271,7 +258,7 @@ describe("phase statistics (phase-statistics.js)", () => {
         ]);
     });
 
-    it("computes the registry's statistics and the v1 responseStats from them", () => {
+    it("computes the registry's statistics, with no v1 responseStats", () => {
         const stats = phaseStatistics({
             phaseId:           70,
             expectedResponses: 2,
@@ -288,12 +275,52 @@ describe("phase statistics (phase-statistics.js)", () => {
         assert.equal(item.statistics.count, 2, "one response per participant");
         assert.equal(item.statistics.completeCount, 1, "the justification is required");
         assert.equal(item.statistics.mean, 3);
-        assert.deepEqual(stats.responseStats, [{ question: 21, responses: 1 }]);
+        assert.equal(Object.hasOwn(stats, "responseStats"), false);
     });
 
     it("answers a phase without item instances with no items", () => {
         assert.deepEqual(phaseStatistics({
             phaseId: 70, expectedResponses: 0, itemRows: [], responseRows: [],
-        }), { phaseId: 70, expectedResponsesPerQuestion: 0, items: [], responseStats: [] });
+        }), { phaseId: 70, expectedResponsesPerQuestion: 0, items: [] });
+    });
+
+    it("gives null statistics for an item type that has none, unknown or not available", () => {
+        const stats = phaseStatistics({
+            phaseId:           70,
+            expectedResponses: 2,
+            itemRows:          [
+                itemRow(21, 70, 0),
+                { ...itemRow(22, 70, 1), item_type: "rankable-list",
+                    definition_schema: "rankable-list/v1", definition: { elements: [] } },
+                { ...itemRow(23, 70, 2), item_type: "unknown-type",
+                    definition_schema: "unknown-type/v1", definition: {} },
+            ],
+            responseRows: [{ item_instance_id: 21, user_id: 9, iteration: 1, body: { value: 1 } }],
+        });
+
+        assert.deepEqual(stats.items.map(({ itemInstanceId, statistics }) =>
+            [itemInstanceId, statistics === null]), [[21, false], [22, true], [23, true]]);
+        assert.equal(stats.items[0].statistics.count, 1);
+    });
+
+    it("still fails for an invalid definition or any other error", () => {
+        assert.throws(() => phaseStatistics({
+            phaseId:           70,
+            expectedResponses: 1,
+            itemRows:          [{ ...itemRow(21, 70, 0), definition: { points: "many" } }],
+            responseRows:      [],
+        }), error => error instanceof ItemTypeRuntimeError
+            && error.code === RUNTIME_ERROR_CODES.INVALID_DEFINITION);
+
+        const failure = new Error("boom");
+        assert.throws(() => phaseStatistics({
+            phaseId:            70,
+            expectedResponses:  1,
+            itemRows:           [itemRow(21, 70, 0)],
+            responseRows:       [],
+            responseStatistics: () => {
+                throw failure;
+            },
+        }), error => error === failure);
     });
 });

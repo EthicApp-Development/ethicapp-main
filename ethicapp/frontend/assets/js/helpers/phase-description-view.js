@@ -1,9 +1,8 @@
 // What the phase description shows of a design's phase (#1329): the design
 // view page (`design-viewer`) and the activity dashboard both pass it the
-// stored document. An `ethicapp-design/v2` document holds keyed, typed items
-// and names previous phases by key; a v1 document, which the dashboard still
-// reads until the generic model epic, holds `questions` or `roles` and
-// numbers. Both are read here, so the templates see one shape.
+// stored document, an `ethicapp-design/v2` document that holds keyed, typed
+// items and names previous phases by key. Any other document is not
+// described (#1380 removed the v1 branches).
 import {
     DESIGN_V2_SCHEMA_VERSION,
 } from "../../../../common/modules/design-templates/design-v2.template.js";
@@ -17,11 +16,11 @@ export function isDesignV2(design) {
 
 /**
  * The description template's design type: a v2 design is described as a
- * semantic differential design, whose items are questions; a v1 design has
- * its own `type`.
+ * semantic differential design, whose items are questions. Null for any
+ * other document, which gets the default description.
  */
 export function phaseDescriptionType(design) {
-    return isDesignV2(design) ? "semantic_differential" : design?.type;
+    return isDesignV2(design) ? "semantic_differential" : null;
 }
 
 function questionRow(definition) {
@@ -42,19 +41,12 @@ function questionRow(definition) {
  *   justificationRequired, minJustificationLength }>}
  */
 export function phaseQuestions(design, phase) {
-    if (isDesignV2(design)) {
-        return (Array.isArray(phase?.items) ? phase.items : [])
-            .filter(item => item?.type === SEMANTIC_DIFFERENTIAL_TYPE)
-            .map(item => questionRow(item.definition));
+    if (!isDesignV2(design)) {
+        return [];
     }
-    return (Array.isArray(phase?.questions) ? phase.questions : []).map(question => ({
-        ...questionRow({
-            ...question?.ans_format,
-            q_text:              question?.q_text,
-            q_text_content_type: question?.q_text_content_type,
-        }),
-        range: question?.ans_format?.values,
-    }));
+    return (Array.isArray(phase?.items) ? phase.items : [])
+        .filter(item => item?.type === SEMANTIC_DIFFERENTIAL_TYPE)
+        .map(item => questionRow(item.definition));
 }
 
 /**
@@ -71,14 +63,14 @@ export function unavailableItemCount(design, phase) {
 }
 
 /**
- * The numbers of the phases whose responses the phase shows: a v2 phase
- * names them by key, a v1 phase by number.
+ * The numbers of the phases whose responses the phase shows, which a v2
+ * phase names by key.
  * @returns {number[]}
  */
 export function previousPhaseNumbers(design, phase) {
     const previous = Array.isArray(phase?.prevPhasesResponse) ? phase.prevPhasesResponse : [];
     if (!isDesignV2(design)) {
-        return previous;
+        return [];
     }
     const phases = Array.isArray(design.phases) ? design.phases : [];
     return previous

@@ -1,5 +1,4 @@
 import {
-    CHAT_COMPOSING_PAYLOAD_FIELDS,
     CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS,
     COMPOSING_RATE_WINDOW_MS,
     COMPOSING_SIGNALS_PER_WINDOW,
@@ -10,12 +9,6 @@ import { createSlidingWindowThrottle } from "./sliding-window-throttle.js";
 // The parts of receiving a composing signal (epic #601) that do not depend on
 // who sends it: the per-socket rate limit, the payload check and the group
 // notice. The student socket (#655) and the teacher socket (#1200) share them.
-
-// Each accepted payload shape: its fields, and those that are ids.
-const PAYLOAD_SHAPES = Object.freeze([
-    { fields: CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS, ids: ["chatRoomId"] },
-    { fields: CHAT_COMPOSING_PAYLOAD_FIELDS, ids: ["phaseId", "questionId", "groupId"] },
-]);
 
 function isPositiveId(value) {
     return Number.isSafeInteger(value) && value > 0;
@@ -55,61 +48,49 @@ function hasExactly(fields, expected) {
 
 /**
  * A `chatComposing` payload as the server accepts it: an object with exactly
- * CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS (`{ chatRoomId, kind }`) or exactly the
- * legacy CHAT_COMPOSING_PAYLOAD_FIELDS (`{ phaseId, questionId, groupId,
- * kind }`), positive integer ids and a known `kind`. Anything else, such as
- * a payload with `content`, `text` or `length`, or one that mixes both
- * shapes, is refused whole.
+ * CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS (`{ chatRoomId, kind }`), a positive
+ * integer room id and a known `kind`. Anything else, such as a payload with
+ * `content`, `text` or `length`, or the former `{ phaseId, questionId,
+ * groupId, kind }`, is refused whole.
  *
  * @param {unknown} payload
- * @returns {Readonly<{ chatRoomId: number|null, phaseId: number|null,
- *     questionId: number|null, groupId: number|null,
- *     kind: "composing"|"stopped" }> | null} null for a refused payload. A
- *     room payload has the other ids null, a legacy one `chatRoomId` null.
+ * @returns {Readonly<{ chatRoomId: number, kind: "composing"|"stopped" }> | null}
+ *     null for a refused payload.
  */
 export function parseChatComposingPayload(payload) {
     if (!isPlainObject(payload)) {
         return null;
     }
-
-    const fields = Object.keys(payload);
-    const shape = PAYLOAD_SHAPES.find(candidate => hasExactly(fields, candidate.fields));
-    if (!shape || !shape.ids.every(field => isPositiveId(payload[field]))) {
+    if (!hasExactly(Object.keys(payload), CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS)
+        || !isPositiveId(payload.chatRoomId)
+        || !isComposingKind(payload.kind)) {
         return null;
     }
-    if (!isComposingKind(payload.kind)) {
-        return null;
-    }
-
     return Object.freeze({
-        chatRoomId: payload.chatRoomId ?? null,
-        phaseId:    payload.phaseId ?? null,
-        questionId: payload.questionId ?? null,
-        groupId:    payload.groupId ?? null,
+        chatRoomId: payload.chatRoomId,
         kind:       payload.kind,
     });
 }
 
 /**
- * The `onChatComposing` notice for a group: the room, the group, the legacy
- * question (null for a signal that named its room) and the kind, with the
- * writer's label (helpers/chat-author-label.js), and nothing else.
+ * The `onChatComposing` notice for a group: the room, the group and the
+ * kind, with the writer's label (helpers/chat-author-label.js), and nothing
+ * else.
  *
  * @param {{ userId: number, role: "A"|"P", name: string|null }} label
- * @param {{ groupId: number, chatRoomId: number, questionId: number|null,
+ * @param {{ groupId: number, chatRoomId: number,
  *     kind: "composing"|"stopped" }} signal
- * @returns {{ groupId: number, chatRoomId: number, questionId: number|null,
+ * @returns {{ groupId: number, chatRoomId: number,
  *     userId: number, role: "A"|"P", name: string|null,
  *     kind: "composing"|"stopped" }}
  */
-export function chatComposingNotice(label, { groupId, chatRoomId, questionId = null, kind }) {
+export function chatComposingNotice(label, { groupId, chatRoomId, kind }) {
     return {
         groupId,
         chatRoomId,
-        questionId: questionId ?? null,
-        userId:     label.userId,
-        role:       label.role,
-        name:       label.name,
+        userId: label.userId,
+        role:   label.role,
+        name:   label.name,
         kind,
     };
 }

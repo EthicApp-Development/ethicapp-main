@@ -11,22 +11,13 @@ import {
 
 // The phase's items as its template shows them, by design type. A v2 design
 // (#1329) is described as a semantic differential design.
-let designTransformers = {
+const designTransformers = Object.freeze({
     semantic_differential: transformSemanticDifferentialPhase,
-    ranking: transformRankingPhase
-};
+});
 
 function transformSemanticDifferentialPhase(ctrl) {
     ctrl.phaseQuestions = phaseQuestions(ctrl.designObject, ctrl.phaseDetails);
     ctrl.unavailableItemCount = unavailableItemCount(ctrl.designObject, ctrl.phaseDetails);
-}
-
-function transformRankingPhase(ctrl) {
-    ctrl.phaseActors = ctrl.phaseDetails.roles.map(actor => ({
-        name: actor.name,
-        justificationRequired: actor.type === 'order',
-        minJustificationLength: actor.wc || 0
-    }));
 }
 
 const phaseDescriptionDirective = function() {
@@ -70,7 +61,9 @@ const phaseDescriptionDirective = function() {
                     previousPhaseNumbers(ctrl.designObject, ctrl.phaseDetails);
     
                 const designType = phaseDescriptionType(ctrl.designObject);
-                const transformer = designTransformers[designType];
+                const transformer = Object.hasOwn(designTransformers, designType ?? "")
+                    ? designTransformers[designType]
+                    : null;
     
                 if (!transformer) {
                     console.warn(`[phaseDescription] Unsupported phase type: ${designType}`);
@@ -90,7 +83,9 @@ const phaseDescriptionDirective = function() {
                 const registry = ctrl.compact
                     ? compactPhaseDescriptionTemplatesRegistry
                     : phaseDescriptionTemplatesRegistry;
-                const templateUrl = registry[designType];
+                const templateUrl = Object.hasOwn(registry, designType)
+                    ? registry[designType]
+                    : null;
                 if (!templateUrl) {
                     console.error(`[phaseDescription] No template found for design type: ${designType}`);
                     return '/assets/static/views/teacher/fragments/default-phase-description.html';

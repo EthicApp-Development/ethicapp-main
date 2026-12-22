@@ -1,6 +1,6 @@
 // A design as the designs API returns it (#1326, epic #1321): the stored
 // document under `design` and the row's fields beside it,
-// `{ design, id, caseId, languageCode, tags, visibility, locked, ... }`.
+// `{ design, id, caseId, languageCode, tags, visibility, inUse, ... }`.
 // The document is an `ethicapp-design/v2` document, which holds content only
 // (canonical-schemas/design/README.md): its title is at its root, its phases
 // hold keyed items. The server stores each design's completeness beside its

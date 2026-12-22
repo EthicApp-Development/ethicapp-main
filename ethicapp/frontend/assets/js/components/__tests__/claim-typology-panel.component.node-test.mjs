@@ -10,7 +10,7 @@ const DESIGN = {
     id:        12,
     caseId:    57,
     userOwned: true,
-    locked:    false,
+    inUse:     false,
     type:      "semantic_differential",
     phases:    [{ questions: [{ q_text: "Should Camila omit the data?" }] }],
 };

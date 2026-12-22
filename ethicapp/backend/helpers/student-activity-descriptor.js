@@ -10,31 +10,19 @@ import { activityDesignDocumentSql } from "./activity-design.js";
 // A finished activity has no current phase (current_stage is NULL), so the
 // current phase is a left join: its descriptor is still returned, with
 // currentphaseid and currentphasenumber NULL. The design is the one the
-// activity runs (its snapshot, #1368). A session launched more than once has
-// several `activity` rows; the latest one is the activity, as
-// helpers/activity-design.js reads it. No row for a session without an
-// activity.
-//
-// Legacy: the LATERAL join picks the session's latest activity; #1380 reads
-// its one activity once activity(session) is unique.
+// activity runs (its snapshot, #1368). No row for a session without an
+// activity; a session has at most one (V57).
 export const STUDENT_ACTIVITY_DESCRIPTOR_SQL = `
     SELECT
         s.descr AS description,
         s.ai_services_enabled,
-        ${activityDesignDocumentSql("a", "d")} AS design,
+        ${activityDesignDocumentSql("a")} AS design,
         st.number AS currentphasenumber,
         st.id AS currentphaseid
     FROM
         sessions s
-    INNER JOIN LATERAL (
-        SELECT latest.design, latest.design_snapshot
-        FROM activity AS latest
-        WHERE latest.session = s.id
-        ORDER BY latest.id DESC
-        LIMIT 1
-    ) AS a ON TRUE
-    LEFT JOIN
-        designs d ON d.id = a.design
+    INNER JOIN
+        activity a ON a.session = s.id
     LEFT JOIN
         stages st ON st.id = s.current_stage
     WHERE

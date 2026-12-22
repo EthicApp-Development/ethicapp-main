@@ -20,7 +20,7 @@ function design(id, overrides = {}) {
         userOwned:            true,
         archived:             false,
         valid:                true,
-        locked:               false,
+        inUse:                false,
         public:               false,
         visibility:           "private",
         originalDesignId:     null,
@@ -113,7 +113,7 @@ describe("deriveDesignStatus (#974)", () => {
 
     it("says a design used by activities is in use, with their number", () => {
         const counts = activityCountsByDesign([{ designId: 1 }, { designId: 1 }, { designId: 2 }]);
-        const status = deriveDesignStatus(design(1, { locked: true }), counts);
+        const status = deriveDesignStatus(design(1, { inUse: true }), counts);
         assert.equal(status.status, "in-use");
         assert.equal(status.activityCount, 2);
         assert.equal(status.errorCount, 0);
@@ -130,8 +130,8 @@ describe("deriveDesignStatus (#974)", () => {
         assert.equal(status.activityCount, 1);
     });
 
-    it("says a locked design is in use even without activities of this teacher", () => {
-        const status = deriveDesignStatus(design(1, { locked: true }));
+    it("says a design the server reports in use is in use even without activities of this teacher", () => {
+        const status = deriveDesignStatus(design(1, { inUse: true }));
         assert.equal(status.status, "in-use");
         assert.equal(status.activityCount, 0);
     });
@@ -170,7 +170,7 @@ describe("deriveDesignStatus, a design not available yet (#1331)", () => {
 
     it("puts unavailable before in use, and keeps whether it is in use", () => {
         const counts = activityCountsByDesign([{ designId: 1 }, { designId: 1 }]);
-        const status = deriveDesignStatus(unavailable(1, { locked: true }), counts);
+        const status = deriveDesignStatus(unavailable(1, { inUse: true }), counts);
         assert.equal(status.status, "unavailable");
         assert.equal(status.inUse, true);
         assert.equal(status.activityCount, 2);

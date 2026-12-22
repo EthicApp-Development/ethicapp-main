@@ -331,7 +331,7 @@ test("the case and design entries of a teacher's package", { skip: SKIP_REASON }
             generatedAt:    "2026-12-20T10:15:00.000Z",
             source:         { baseUrl: BASE_URL },
             teacher:        { name: "IT teacher" },
-            activityFormat: "ethicapp-activity-export/v1",
+            activityFormat: "ethicapp-activity-export/v2",
             entries:        entries.map(({ path: entryPath, kind, mediaType }) =>
                 ({ path: entryPath, kind, mediaType })),
             designs:        designs.designs,

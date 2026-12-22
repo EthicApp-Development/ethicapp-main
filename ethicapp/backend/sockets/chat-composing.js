@@ -20,9 +20,7 @@ import { describeError } from "../helpers/log-safety.js";
 // 2. the payload check, which drops a payload with any field beyond the
 //    contract;
 // 3. the access check, read on every signal: the writer may post in the
-//    room right now. A signal names its room (`chatRoomId`), or, from a
-//    legacy client, its phase and group, whose open room is the chat; the
-//    legacy question only travels back in the notice (#1373);
+//    room right now. A signal names its room (`chatRoomId`, #1373);
 // 4. the writer's label, and the `onChatComposing` notice to the group;
 // 5. for participants, the coalesced dispatch to AI services, after the
 //    notice.
@@ -44,8 +42,7 @@ import { describeError } from "../helpers/log-safety.js";
  * @param {"A"|"P"} options.role - The writer's role in the chat.
  * @param {(groupId: number, notice: Object) => void} options.emitNotice -
  *     Sends `onChatComposing` to the group's members but the writer.
- * @param {(request: { chatRoomId: number|null, groupId: number|null,
- *     phaseId: number|null, userId: number, role: "A"|"P" }) =>
+ * @param {(request: { chatRoomId: number, userId: number, role: "A"|"P" }) =>
  *     Promise<{ chatRoomId: number, sessionId: number, phaseId: number,
  *     groupId: number }|null>}
  *     [options.checkAccess=resolveOpenChatRoomContext] - The room the writer
@@ -79,7 +76,7 @@ export function registerChatComposing(socket, {
 }) {
     const userId = socket.data.uid;
     // Rooms with a `composing` notice and no `stopped` yet, by room id, with
-    // the group, question and label the notice carried.
+    // the group and label the notice carried.
     const composingChats = new Map();
     const dispatches = new Set();
     let queue = Promise.resolve();
@@ -100,11 +97,9 @@ export function registerChatComposing(socket, {
     }
 
     async function handle(signal, receivedAt) {
-        const { questionId, kind } = signal;
+        const { kind } = signal;
         const access = await checkAccess({
             chatRoomId: signal.chatRoomId,
-            groupId:    signal.groupId,
-            phaseId:    signal.phaseId,
             userId,
             role,
         });
@@ -125,10 +120,10 @@ export function registerChatComposing(socket, {
             return;
         }
 
-        emitNotice(groupId, chatComposingNotice(label, { groupId, chatRoomId, questionId, kind }));
+        emitNotice(groupId, chatComposingNotice(label, { groupId, chatRoomId, kind }));
         counters.count("notices");
         if (kind === COMPOSING_KIND) {
-            composingChats.set(chatRoomId, { groupId, chatRoomId, questionId, label });
+            composingChats.set(chatRoomId, { groupId, chatRoomId, label });
         } else {
             composingChats.delete(chatRoomId);
         }
@@ -177,8 +172,6 @@ export function registerChatComposing(socket, {
                 logger.error("[composing] Could not handle a composing signal.", {
                     userId,
                     chatRoomId: signal.chatRoomId,
-                    phaseId:    signal.phaseId,
-                    groupId:    signal.groupId,
                     error:      describeError(error),
                 });
             }
@@ -194,12 +187,11 @@ export function registerChatComposing(socket, {
     socket.on("disconnect", () => {
         closed = true;
         enqueue(() => {
-            for (const { groupId, chatRoomId, questionId, label } of composingChats.values()) {
+            for (const { groupId, chatRoomId, label } of composingChats.values()) {
                 try {
                     emitNotice(groupId, chatComposingNotice(label, {
                         groupId,
                         chatRoomId,
-                        questionId,
                         kind: STOPPED_KIND,
                     }));
                     counters.count("notices");

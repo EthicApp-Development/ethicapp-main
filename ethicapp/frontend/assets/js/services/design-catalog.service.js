@@ -108,7 +108,7 @@ let DesignCatalogService = ($rootScope, $http) => {
                         tags:         Array.isArray(tags) ? tags : [],
                         public:       false,
                         visibility:   "private",
-                        locked:       false,
+                        inUse:        false,
                         archived:     false,
                         userOwned:    true,
                     });
@@ -160,25 +160,16 @@ let DesignCatalogService = ($rootScope, $http) => {
             }
         },
 
-        async lockDesign(id, local = false) {
-            try {
-                // Make the API call to toggle the lock property
-                if (!local) {
-                    await $http({ url: `/designs/${id}/lock`, method: "PATCH" });
-                }
-
-                // Update the locked status of the design locally
-                const design = service.designs.find(d => d.id === id);
-                if (design) {
-                    design.locked = !design.locked; // Toggle the lock status locally
-
-                    // Notify listeners
-                    service.notifyListeners("onDesignCatalogUpdated", {
-                        response: null });
-                }
-            } catch (error) {
-                console.error(`Failed to toggle lock property of design with id: '${id}'`, error);
-                // Optional: Notify the user about the failure
+        // Marks a listed design as in use once an activity is launched from
+        // it, so the Designs page keeps it from being deleted without
+        // reading the list again. The server says the same from then on
+        // (`inUse`, from its activities).
+        markDesignInUse(id) {
+            const design = service.designs.find(d => d.id === id);
+            if (design && design.inUse !== true) {
+                design.inUse = true;
+                service.notifyListeners("onDesignCatalogUpdated", {
+                    response: null });
             }
         },
 

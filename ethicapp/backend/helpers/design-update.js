@@ -4,20 +4,19 @@ import { DEFAULT_LANGUAGE_CODE } from "./sharing-policy-helper.js";
 
 // Rules for PATCH /designs/:id (#730). A launched design can be edited (epic
 // #1364, decision D): each activity runs the snapshot of the design it was
-// launched with (`activity.design_snapshot`, #1368), so a save no longer
-// checks `designs.locked`. The snapshot holds the document only: the
+// launched with (`activity.design_snapshot`, #1368), so a save does not
+// check whether activities use it. The snapshot holds the document only: the
 // design's case and language stay columns of `designs` (roadmap #1294,
 // decision 12), which running activities read live, so a design that has an
 // activity keeps them (saveDesignContent(), review of wave 2). Archiving and
 // sharing (`/archive`, `/toggle_public`) do not change the content:
 // `/toggle_public` writes only the design's visibility, never its case_id,
 // and never changes the case (#1009). A design that activities use is still
-// never deleted (DELETE /designs/:id checks for activities, not for the
-// lock).
+// never deleted (DELETE /designs/:id checks for activities).
 
 // The content update, with the document's completeness (#1325): $9 complete
-// and $10 completeness_errors. It runs whatever `designs.locked` says; no
-// returned row means the design no longer exists.
+// and $10 completeness_errors. It runs whether or not activities use the
+// design; no returned row means the design no longer exists.
 export const UPDATE_DESIGN_SQL = `
     UPDATE designs
     SET design = $1,

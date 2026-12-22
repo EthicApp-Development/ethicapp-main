@@ -7,7 +7,6 @@ import {
     HUMAN_CHAT_CONTENT_TYPE,
     humanContentTypeRefusal,
     INSERT_CHAT_MESSAGE_SQL,
-    legacyTranscriptRow,
     normalizeExternalServiceResultId,
     PHASE_MESSAGE_COUNT_SQL,
     ROOM_TRANSCRIPT_SQL,
@@ -186,29 +185,4 @@ test("getRoomTranscript reads one room in order, with each message's content typ
     assert.match(ROOM_TRANSCRIPT_SQL, /WHERE m\.chat_room_id = \$1/u);
     assert.match(ROOM_TRANSCRIPT_SQL, /m\.content_type/u);
     assert.match(ROOM_TRANSCRIPT_SQL, /ORDER BY m\.created_at ASC, m\.id ASC/u);
-});
-
-test("legacyTranscriptRow keeps the legacy route's fields and the content type", () => {
-    assert.deepEqual(legacyTranscriptRow({
-        id:                  1,
-        uid:                 5,
-        author_role:         "A",
-        author_name:         "Ana",
-        external_service_id: null,
-        content:             "Hello",
-        content_type:        "text/plain",
-        stime:               "2026-12-21T10:00:00.000Z",
-        parent_id:           null,
-        item_instance_id:    12,
-    }), {
-        id:                  1,
-        uid:                 5,
-        author_role:         "A",
-        author_name:         "Ana",
-        external_service_id: null,
-        content:             "Hello",
-        stime:               "2026-12-21T10:00:00.000Z",
-        parent_id:           null,
-        content_type:        "text/plain",
-    });
 });

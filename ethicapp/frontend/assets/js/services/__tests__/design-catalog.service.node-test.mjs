@@ -148,7 +148,7 @@ describe("DesignCatalogService.createDesign", () => {
             tags,
             public:       false,
             visibility:   "private",
-            locked:       false,
+            inUse:        false,
             archived:     false,
             userOwned:    true,
         });
@@ -167,6 +167,19 @@ describe("DesignCatalogService.createDesign", () => {
         const { service } = createPostService(async () => ({ data: { status: "err" } }));
 
         await quietly(() => assert.rejects(service.createDesign({}), /Failed to create design/u));
+    });
+});
+
+describe("DesignCatalogService.markDesignInUse (#1380)", () => {
+    it("marks a listed design in use once, and leaves other designs alone", () => {
+        const { service } = createService(async () => ({ data: { status: "ok" } }));
+        service.designs = [{ id: 4, inUse: false }, { id: 5, inUse: false }];
+
+        service.markDesignInUse(4);
+        service.markDesignInUse(4);
+        service.markDesignInUse(99);
+
+        assert.deepEqual(service.designs, [{ id: 4, inUse: true }, { id: 5, inUse: false }]);
     });
 });
 
