@@ -86,7 +86,8 @@ const teacherSocketInit = createTeacherSocketInit();
  *   legacy route named, or null; the dashboard's listeners read it until
  *   #1378.
  * - `onExternalServiceInstantiated` `{ serviceId, sessionId, phaseId,
- *   questionId }` (#865).
+ *   itemInstanceId }` (#865, #1376): `itemInstanceId` is the item instance
+ *   whose response created the instantiation, or null.
  * - `onPhaseTransition` `{ sessionId, phaseId, phaseNumber, reason }`: the
  *   activity moved to phase `phaseId` (number `phaseNumber`, from 1). `reason`
  *   is what started it, the phase's `start_trigger`: "teacher" for a teacher's
@@ -166,7 +167,7 @@ const toTeacherNotifications = (socketNamespace) => {
 
         // An AI service reported an instantiation for the session (#865),
         // for example the mode of a new tutor session: `{ serviceId,
-        // sessionId, phaseId, questionId }`.
+        // sessionId, phaseId, itemInstanceId }` (#1376).
         serviceInstantiated: (sessionId, payload) => {
             socketNamespace.to(`session-${sessionId}`).
                 emit("onExternalServiceInstantiated", payload);

@@ -22,6 +22,12 @@ import { poolQuery } from "./external-service-jobs.service.js";
  * `intervention_chat_message_id`, `coverage_evidence_chat_message_ids`) are
  * still written, aligned with the record, for the readers that need the
  * order (the report's decision rows, the takeout) until #1380 drops them.
+ *
+ * A decision refers only to messages of its own chat room: a reference
+ * resolves only through a job of that room, and a link row is written only
+ * for a message of that room, so a message of another group's room in the
+ * same session is never linked. A decision without a room resolves and links
+ * no message.
  */
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -115,15 +121,17 @@ export class ExternalServiceMediationDecisionsService {
      * EthicApp's chat message ids of the given correlation ids: each one is
      * the id of the `chat-message-received` job that forwarded a message,
      * whose `chat_message_id` is the message (V56, #1376). Only the
-     * service's jobs of the session are read.
+     * service's jobs of the session and the chat room are read; without a
+     * room nothing resolves.
      * @returns {Promise<Map<string, number>>} Lower-case correlation id ->
      *     chat message id.
      */
-    async chatMessageIdsByCorrelation({ serviceId, sessionId, correlationIds }) {
+    async chatMessageIdsByCorrelation({ serviceId, sessionId, chatRoomId, correlationIds }) {
+        const roomId = positiveIdOrNull(chatRoomId);
         const ids = [...new Set(correlationIds
             .filter(id => typeof id === "string" && UUID_PATTERN.test(id))
             .map(id => id.toLowerCase()))];
-        if (ids.length === 0) {
+        if (roomId === null || ids.length === 0) {
             return new Map();
         }
         const rows = await this._db(
@@ -131,9 +139,10 @@ export class ExternalServiceMediationDecisionsService {
              FROM external_service_jobs
              WHERE service_id = $1
                AND session_id = $2
+               AND chat_room_id = $3
                AND chat_message_id IS NOT NULL
-               AND id = ANY($3::uuid[])`,
-            [serviceId, sessionId, ids]
+               AND id = ANY($4::uuid[])`,
+            [serviceId, sessionId, roomId, ids]
         );
         return new Map(rows.map(row => [String(row.correlation_id).toLowerCase(),
             positiveIdOrNull(row.chat_message_id)]));
@@ -173,6 +182,7 @@ export class ExternalServiceMediationDecisionsService {
         const chatMessageIds = await this.chatMessageIdsByCorrelation({
             serviceId,
             sessionId,
+            chatRoomId,
             correlationIds: decisions.flatMap(({ record }) => messageReferences(record)
                 .map(reference => reference?.correlationId)),
         });
@@ -218,6 +228,7 @@ export class ExternalServiceMediationDecisionsService {
                      WHERE EXISTS (
                          SELECT 1 FROM chat_messages AS message
                          WHERE message.id = link.chat_message_id
+                           AND message.chat_room_id = $6
                      )
                      ON CONFLICT DO NOTHING
                  )

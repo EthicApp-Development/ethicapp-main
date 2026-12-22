@@ -619,7 +619,7 @@ test("the chat transcript accepts contributed rows and normalizes them", () => {
             message:        "Evaluation",
             values:         { ats_visible: false },
         }, {
-            // A v1 row: its questionId is accepted and dropped until #1376.
+            // A v1 row: its questionId is accepted and dropped until #1380.
             phaseId:    2,
             questionId: 7,
             time:       "2026-10-01T10:06:00Z",

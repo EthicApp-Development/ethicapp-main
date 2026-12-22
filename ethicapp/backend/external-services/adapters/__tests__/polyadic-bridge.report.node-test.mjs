@@ -30,7 +30,7 @@ function callbackResult({
     hookName = "phase-started",
     phaseId = 22,
     groupId = 301,
-    questionId = 701,
+    chatRoomId = 88,
     room = ROOM,
     receivedAt = "2026-11-02T10:00:00.000Z",
 }) {
@@ -40,7 +40,8 @@ function callbackResult({
         hookName,
         status:        "completed",
         phaseId,
-        questionId,
+        itemInstanceId: null,
+        chatRoomId,
         groupId,
         userId:        null,
         source,
@@ -63,8 +64,9 @@ function callbackResult({
 function studentRow(messageId, time) {
     return {
         messageId,
+        chatRoomId:              88,
         phaseId:                 22,
-        questionId:              701,
+        itemInstanceId:          null,
         groupId:                 301,
         userId:                  41,
         externalServiceId:       null,
@@ -76,8 +78,9 @@ function studentRow(messageId, time) {
 function agentRow(messageId, resultId, time) {
     return {
         messageId,
+        chatRoomId:              88,
         phaseId:                 22,
-        questionId:              701,
+        itemInstanceId:          null,
         groupId:                 301,
         userId:                  null,
         externalServiceId:       SERVICE_ID,
@@ -177,7 +180,6 @@ test("unpublished evaluations become rows at the result's time, not visible to s
     assert.deepEqual(contribution.rows, [{
         phaseId:    22,
         groupId:    301,
-        questionId: 701,
         time:       "2026-11-02T10:00:00.000Z",
         message:    "The group agrees too fast.",
         authorName: "Analista",
@@ -304,7 +306,7 @@ test("a result without a phase or group adds no rows, whatever room its payload 
         hookName:          null,
         phaseId:           null,
         groupId:           null,
-        questionId:        null,
+        chatRoomId:        null,
         evaluations:       [{ agente: "Analista", respuesta: "Quiet room." }],
         publishedMessages: [],
     });

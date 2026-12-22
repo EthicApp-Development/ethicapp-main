@@ -123,7 +123,7 @@ async function setup() {
         rawPayload: { room: "r", evaluations: [] }, sessionId, phaseId, groupId,
     });
     return {
-        serviceId, sessionId, phaseId, groupId, chatRoomId, roomJob, messageJobs,
+        serviceId, sessionId, phaseId, groupId, chatRoomId, roomJob, messageJobs, jobs,
         messageIds: room.messageIds, interventionMessageId: room.interventionMessageId,
         resultId: result.id,
         store:   new ExternalServiceMediationDecisionsService({ dbQuery }),
@@ -182,6 +182,9 @@ test("decisions are stored once, with their references resolved and their room j
         assert.deepEqual(decisions[0].record, record);
         assert.deepEqual(decisions[0].windowChatMessageIds, [...messageIds, null, null]);
         assert.equal(decisions[0].interventionChatMessageId, interventionMessageId);
+        // The decision's room, which replaced its question (#1376).
+        assert.equal(decisions[0].chatRoomId, chatRoomId);
+        assert.equal("questionId" in decisions[0], false);
         assert.equal(decisions[0].decidedAt, new Date(record.decidedAt).toISOString());
         assert.equal(decisions[0].job.id, roomJob.id);
         assert.equal(decisions[0].job.kind, "room");
@@ -199,9 +202,9 @@ test("a reference resolves only through the service's jobs of the session", { sk
     const record = freshRecord("no-intervention.es_CL.json", [context.messageJobs[0].id, other.messageJobs[0].id]);
 
     await context.store.recordDecisions({
-        serviceId: context.serviceId, sessionId: context.sessionId, phaseId: context.phaseId,
-        groupId:   context.groupId,
-        decisions: [{ record }],
+        serviceId:  context.serviceId, sessionId: context.sessionId, phaseId: context.phaseId,
+        groupId:    context.groupId, chatRoomId: context.chatRoomId,
+        decisions:  [{ record }],
     });
 
     const rows = await dbQuery(
@@ -213,6 +216,47 @@ test("a reference resolves only through the service's jobs of the session", { sk
     }]);
     assert.deepEqual(await decisionLinks(record.decisionId), [[context.messageIds[0], "window", null]]);
 });
+
+test("a decision links only messages of its own room, not another group's of the session",
+    { skip: SKIP_REASON }, async () => {
+        const context = await setup();
+        const { serviceId, sessionId, phaseId, groupId, chatRoomId, store, jobs } = context;
+        // A second group of the same phase, with its own room and a message
+        // forwarded to the same service.
+        const otherStudent = await fixtures.createUser("A");
+        await dbQuery("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2);", [sessionId, otherStudent.uid]);
+        const otherGroupId = await fixtures.createGroup(sessionId, phaseId, [otherStudent]);
+        const [otherRoom] = await dbQuery(`
+            INSERT INTO chat_rooms (session_id, phase_id, group_id)
+            VALUES ($1, $2, $3) RETURNING id;
+        `, [sessionId, phaseId, otherGroupId]);
+        const [otherMessage] = await dbQuery(`
+            INSERT INTO chat_messages (chat_room_id, user_id, content)
+            VALUES ($1, $2, 'Another group') RETURNING id;
+        `, [otherRoom.id, otherStudent.uid]);
+        const otherMessageId = Number(otherMessage.id);
+        const otherJob = await jobs.createJob({
+            serviceId, hookName: "chat-message-received", sessionId, phaseId, groupId: otherGroupId,
+            userId: null, chatRoomId: Number(otherRoom.id), chatMessageId: otherMessageId,
+            source: { kind: "chat_message", id: otherMessageId },
+        });
+        const record = freshRecord("constructive.es_CL.json", [context.messageJobs[0].id, otherJob.id]);
+
+        // The other room's message is referenced by correlation and named as
+        // the intervention: neither is linked to this room's decision.
+        await store.recordDecisions({
+            serviceId, sessionId, phaseId, groupId, chatRoomId,
+            decisions: [{ record, interventionChatMessageId: otherMessageId }],
+        });
+
+        assert.deepEqual(await decisionLinks(record.decisionId), [[context.messageIds[0], "window", null]]);
+        const [stored] = await dbQuery(
+            `SELECT window_chat_message_ids FROM external_service_mediation_decisions
+             WHERE decision_id = $1`,
+            [record.decisionId]
+        );
+        assert.deepEqual(stored.window_chat_message_ids, [String(context.messageIds[0]), null, null, null]);
+    });
 
 test("the table refuses a record whose id is not its decision id", { skip: SKIP_REASON }, async () => {
     const { serviceId, sessionId, phaseId } = await setup();

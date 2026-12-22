@@ -560,7 +560,7 @@ test("contributed rows outside the session's phases, item instances or groups ar
         }),
         "tutor-service": async () => ({
             columns: [{ id: "tutor_note" }],
-            // A v1 questionId is ignored (#1376 moves the adapters).
+            // A v1 questionId is ignored until #1380 removes it.
             rows:    [{ phaseId: 72, questionId: 999, groupId: 6, time: "2026-10-01T09:30:00.000Z" }],
         }),
     }));

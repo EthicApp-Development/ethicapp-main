@@ -17,9 +17,9 @@ const manifest = JSON.parse(await fs.readFile(new URL("../../manifest.json", imp
 const tutorEntry = manifest.services.find(service => service.id === SERVICE_ID);
 
 const ROWS = Object.freeze([
-    { responseId: 101, phaseId: 1, questionId: 7, userId: 31, groupId: null },
-    { responseId: 102, phaseId: 1, questionId: 7, userId: 32, groupId: null },
-    { responseId: 103, phaseId: 1, questionId: 8, userId: 31, groupId: null },
+    { responseId: 101, phaseId: 1, itemInstanceId: 7, userId: 31, groupId: null },
+    { responseId: 102, phaseId: 1, itemInstanceId: 7, userId: 32, groupId: null },
+    { responseId: 103, phaseId: 1, itemInstanceId: 8, userId: 31, groupId: null },
 ]);
 
 const ARGUMENT = "I think the company should disclose the defect because people trust it.";
@@ -81,7 +81,7 @@ function comparisonPayload(overrides = {}) {
 
 let nextId = 1;
 function result({
-    responseId = 101, userId = 31, phaseId = 1, questionId = 7, status = "completed",
+    responseId = 101, userId = 31, phaseId = 1, itemInstanceId = 7, status = "completed",
     receivedAt = "2026-11-02T10:00:00.000Z", rawPayload = analysisPayload(), source,
 } = {}) {
     return {
@@ -90,7 +90,8 @@ function result({
         hookName:      "student-response-submitted",
         status,
         phaseId,
-        questionId,
+        itemInstanceId,
+        chatRoomId:    null,
         groupId:       null,
         userId,
         source:        source === undefined ? { kind: "response", id: responseId } : source,
@@ -216,41 +217,18 @@ test("an analysis and its comparisons show the latest and count them all", async
     assert.equal(validate(contribution).valid, true);
 });
 
-test("a legacy result goes to the only row with its phase, question and user", async () => {
+test("a result without a source is left out, even when its phase, item and user match a row", async () => {
     const { contribution } = await contribute([
-        result({ source: null, userId: 32, questionId: 7 }),
-        result({ source: null, userId: 31, questionId: 8, receivedAt: "2026-11-02T09:00:00.000Z" }),
-        // A legacy result and a sourced one of the same response add up.
-        result({
-            responseId: 103,
-            userId:     31,
-            questionId: 8,
-            receivedAt: "2026-11-02T11:00:00.000Z",
-            rawPayload: comparisonPayload(),
-        }),
+        result({ source: null, userId: 32, itemInstanceId: 7 }),
+        result({ source: null, userId: 31, itemInstanceId: 8 }),
+        result({ responseId: 103, userId: 31, itemInstanceId: 8, rawPayload: comparisonPayload() }),
     ]);
 
+    // Only the sourced result reaches a row.
     const byRow = valuesByRow(contribution);
-    assert.deepEqual([...byRow.keys()].sort(), [102, 103]);
-    assert.equal(byRow.get(102).ats_feedback_count, 1);
-    assert.equal(byRow.get(103).ats_feedback_count, 2);
-    assert.equal(byRow.get(103).ats_mode, "comparison");
+    assert.deepEqual([...byRow.keys()], [103]);
+    assert.equal(byRow.get(103).ats_feedback_count, 1);
     assert.equal(validate(contribution).valid, true);
-});
-
-test("a legacy result is left out when its keys match several rows or none", async () => {
-    const rows = [
-        ...ROWS,
-        { responseId: 104, phaseId: 1, questionId: 7, userId: 31, groupId: null },
-    ];
-    const { contribution } = await contribute([
-        result({ source: null, userId: 31, questionId: 7 }),
-        result({ source: null, userId: 99, questionId: 7 }),
-        result({ source: null, userId: null, questionId: 7 }),
-    ], rows);
-
-    assert.deepEqual(contribution.values, []);
-    assert.equal(validate(contribution, rows).valid, true);
 });
 
 test("results of absent responses, other users or messages are ignored", async () => {

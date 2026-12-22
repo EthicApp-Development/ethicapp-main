@@ -1399,10 +1399,13 @@ that the session's pinned policy version allows; the AI Additions connection
 is not required, since no service is called. Each handler is awaited under a
 3-second timeout with `{ serviceId, sessionId, userId }` and a reader limited
 to its own service, the session and that student. It returns
-`[{ resultId, phaseId, questionId, component, payload, message, status,
-publishedAt }]`. The registry drops each entry that is malformed, that cites a
-result its reader did not return, or that moves a result to another phase or
-question, then adds `serviceId` and orders the merged list by `publishedAt`. A
+`[{ resultId, phaseId, itemInstanceId, component, payload, message, status,
+publishedAt }]`: `phaseId` is a positive integer and `itemInstanceId` (#1376)
+the item instance the result answers, a positive integer or `null`; no other
+key is accepted, a v1 `questionId` included. The registry drops each entry
+that is malformed, that cites a result its reader did not return, or that
+moves a result to another phase or item instance than the stored result's,
+then adds `serviceId` and orders the merged list by `publishedAt`. A
 handler that fails, times out or returns something other than a list
 contributes nothing and is logged; the others still answer.
 

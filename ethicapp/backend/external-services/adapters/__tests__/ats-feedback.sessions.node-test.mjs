@@ -67,7 +67,9 @@ const INVENTORY = Object.freeze({
 const INVENTORY_ID = "case-analyst-evidence-inventory";
 const TYPOLOGY_ID = "case-analyst-claim-typology";
 
-function fakeTutor({ rejectContext = false, ignoreContext = false, rejectLocale = false } = {}) {
+function fakeTutor({
+    rejectContext = false, ignoreContext = false, rejectLocale = false, noPreviousAnalysis = false,
+} = {}) {
     const requests = [];
     let sessions = 0;
     let tasks = 0;
@@ -131,6 +133,9 @@ function fakeTutor({ rejectContext = false, ignoreContext = false, rejectLocale 
             }
             if (method === "DELETE") {
                 return {};
+            }
+            if (noPreviousAnalysis && pathname.endsWith("/arguments/compare")) {
+                throw badRequest({ error: "No previous analysis for this user" });
             }
 
             tasks += 1;
@@ -230,8 +235,9 @@ async function registerAdapter({
 
 // `serviceConfiguration` is the phase's configuration of the tutor, as the
 // registry passes it to the handler (#734).
-// `itemInstanceId` is 101 or 102, items of phase 2 (#1376).
-function response(itemInstanceId, userId, comment, serviceConfiguration = {}) {
+// `itemInstanceId` is 101 or 102, items of phase 2 (#1376). `iteration`
+// counts the participant's submissions to the item from 1 (V56).
+function response(itemInstanceId, userId, comment, serviceConfiguration = {}, iteration = 1) {
     return {
         contextVersion: 2,
         sessionId:      5,
@@ -244,6 +250,7 @@ function response(itemInstanceId, userId, comment, serviceConfiguration = {}) {
         itemKey:        ITEM_KEYS[itemInstanceId] ?? itemKey(2, 9),
         itemType:       "semantic-differential",
         body:           { value: 4, justification: comment },
+        iteration,
         correlationId:  `job-${itemInstanceId}-${userId}`,
         serviceConfiguration,
     };
@@ -294,7 +301,7 @@ test("a later answer to the same question is compared in that question's session
 
     await dispatch("student-response-submitted", response(101, 1, "Q1, first."));
     await dispatch("student-response-submitted", response(102, 1, "Q2, first."));
-    await dispatch("student-response-submitted", response(101, 1, "Q1, revised."));
+    await dispatch("student-response-submitted", response(101, 1, "Q1, revised.", {}, 2));
 
     const paths = tutor.requests.map(request => request.pathname);
     assert.deepEqual(paths, [
@@ -303,6 +310,42 @@ test("a later answer to the same question is compared in that question's session
         "/sessions",
         "/sessions/ats-2/arguments",
         "/sessions/ats-1/arguments/compare",
+    ]);
+});
+
+test("the response's iteration, not the adapter's memory, chooses analysis or comparison", async () => {
+    const tutor = fakeTutor();
+    // A resubmission reaching a new adapter instance (a restart, or another
+    // instance of the backend) is still compared.
+    const { dispatch } = await registerAdapter({ tutor, typologyDocument: null });
+    await dispatch("student-response-submitted", response(101, 1, "Q1, revised.", {}, 2));
+    // A first submission is analysed, even after other responses of the
+    // same participant to the item went through this instance.
+    await dispatch("student-response-submitted", response(101, 1, "Q1, first again.", {}, 1));
+
+    const submissions = tutor.requests.filter(request => request.method === "POST"
+        && request.pathname !== "/sessions");
+    assert.deepEqual(submissions.map(request => request.pathname), [
+        "/sessions/ats-1/arguments/compare",
+        "/sessions/ats-1/arguments",
+    ]);
+    assert.equal(atsFeedback.isResubmission({ iteration: 3 }), true);
+    assert.equal(atsFeedback.isResubmission({ iteration: 1 }), false);
+    assert.equal(atsFeedback.isResubmission({}), false);
+    assert.equal(atsFeedback.isResubmission({ iteration: "2.5" }), false);
+});
+
+test("a resubmission whose tutor session has no previous analysis is analysed instead", async () => {
+    const tutor = fakeTutor({ noPreviousAnalysis: true });
+    const { dispatch } = await registerAdapter({ tutor, typologyDocument: null });
+
+    await dispatch("student-response-submitted", response(101, 1, "Q1, revised.", {}, 2));
+
+    const submissions = tutor.requests.filter(request => request.method === "POST"
+        && request.pathname !== "/sessions");
+    assert.deepEqual(submissions.map(request => request.pathname), [
+        "/sessions/ats-1/arguments/compare",
+        "/sessions/ats-1/arguments",
     ]);
 });
 
@@ -534,7 +577,8 @@ test("phase-ended deletes the tutor session of every question of the phase", asy
         ["/sessions/ats-1", "/sessions/ats-2"]);
     assert.equal(callbacks[0].status, "completed");
     assert.equal(callbacks[0].payload.clearedAtsSessions, 2);
-    assert.equal(callbacks[0].payload.clearedSubmissionCounters, 2);
+    // No submission counters are kept (#1376): the iteration decides.
+    assert.equal(Object.hasOwn(callbacks[0].payload, "clearedSubmissionCounters"), false);
 
     await dispatch("student-response-submitted", response(101, 1, "Q1 after the phase."));
     assert.equal(sessionCreations(tutor.requests).length, 3, "a new session after the phase ended");

@@ -895,7 +895,7 @@ result read from its job (V56, #1376), or `null`.
 
 `results.mediationDecisions()` (#1222) resolves to the service's stored
 mediation decisions of the session, oldest `decidedAt` first, as frozen
-`{ id, decisionId, phaseId, questionId, groupId, resultId, record,
+`{ id, decisionId, phaseId, chatRoomId, groupId, resultId, record,
 windowChatMessageIds, interventionChatMessageId,
 coverageEvidenceChatMessageIds, decidedAt, receivedAt, job }`, where `job` is
 `{ id, kind, createdAt, instantiationReport }` of the job the callback
@@ -903,6 +903,8 @@ correlated with (the room job), or null, and
 `coverageEvidenceChatMessageIds` holds the chat message ids of the evidence
 of `record.topicCoverage`, one array per topic aligned with its `evidence`
 (null where unresolved), or is null for a record without coverage (#1233).
+`chatRoomId` is the decision's chat room (V56, #1376), which replaced the
+question of V46; a decision refers only to messages of that room.
 It takes no filters.
 
 **Contribution contract.** The handler resolves to `undefined`/`null` (nothing
@@ -928,7 +930,8 @@ to add) or to:
   as above. The generator fills the identity columns itself and attributes the
   row to the service (`author_role = external_service`, #945). A v1
   `questionId` (a positive integer or `null`) is accepted and ignored until
-  #1376 moves the adapters to `itemInstanceId`; #1380 removes it.
+  #1380 removes it with the legacy code paths; no adapter of this repository
+  sends it.
 - `authorName` (optional, #1228) names who wrote a row, for a service with
   more than one agent: a string of at most 10,000 characters, or `null` for a
   row that no agent wrote, such as a record of what the service was given.
@@ -2537,11 +2540,17 @@ does not upgrade a running session.
   `itemKey` of the v2 response context (`tutorQuestionKey()`, #1376), the
   item's key in the design, as design analyses identify it. It is recorded
   as `questionKey`; the job also records the item instance, whose position
-  gives the activity view the question's number. The submission
-  counters that choose between a first analysis and a comparison are kept per
-  question and student, so a student's second answer to a question is
-  compared with their first answer to the same question. `phase-ended`
-  deletes the sessions of every question of the phase.
+  gives the activity view the question's number. The response's `iteration`
+  in the v2 context chooses between a first analysis and a comparison
+  (`isResubmission()`): iteration 1 is analysed, and a later iteration is
+  compared with the participant's previous answer to the same question, which
+  ATS keeps in the question's session. No counter is kept in memory, so a
+  restart or a second backend instance does not change the choice. A
+  comparison that reaches a session without a previous analysis (one created
+  after a restart, or whose first answer was never analysed) is answered by
+  ATS with "no previous analysis" and is sent again as a first analysis
+  (`arguments-fallback`). `phase-ended` deletes the sessions of every
+  question of the phase.
 - **Question text.** The session's `question` is the design's question of
   the context's item key as plain text (`findTutorQuestion()`, a question
   unit of `helpers/design-analysis-units.js`), the same text the typology

@@ -259,14 +259,21 @@ router.get("/groups/:group_id/question/:question_id/chat_messages", async (req, 
  *     to address the message; the socket notices echo it for the listeners
  *     that still filter by it. 404 for a group the requester may not read,
  *     as for an unknown one; 403 for a chat they read but may not write in.
- *     The message is plain text.
- * @param {Object} body - `content`, `group_id` (required) and `parent_id`.
+ *     The message is plain text: a `content_type` other than `text/plain`
+ *     is refused with 400 `UNSUPPORTED_CONTENT_TYPE`, as on the room route.
+ * @param {Object} body - `content`, `group_id` (required), `parent_id` and
+ *     `content_type`.
  * @returns {{ status: "ok", chat_message: Object }} 201.
  */
 router.post("/phases/:id/question/:question_id/chat_messages", async (req, res) => {
     const phaseId = positiveId(req.params.id);
     const questionId = positiveId(req.params.question_id);
-    const { content, parent_id: parentId = null, group_id: rawGroupId } = req.body ?? {};
+    const {
+        content,
+        parent_id: parentId = null,
+        group_id: rawGroupId,
+        content_type: contentType,
+    } = req.body ?? {};
     const groupId = positiveId(rawGroupId);
     const userId = req.session.uid;
     const role = req.session.role;
@@ -276,6 +283,14 @@ router.post("/phases/:id/question/:question_id/chat_messages", async (req, res) 
         return res.status(400).json({
             error: "Missing required parameters: phaseId, questionId, groupId, or content.",
         });
+    }
+    // People send plain text (epic #1364, decision I), as on the room route;
+    // checked before the group is read, so it tells nothing about the group.
+    const refusedType = humanContentTypeRefusal(contentType,
+        responseMessageLocale(req.acceptsLanguages()));
+    if (refusedType) {
+        return res.status(refusedType.status)
+            .json({ error: refusedType.error, code: refusedType.code });
     }
 
     try {
