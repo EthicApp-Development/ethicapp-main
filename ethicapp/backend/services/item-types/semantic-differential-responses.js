@@ -171,14 +171,23 @@ export function semanticDifferentialStatistics(definition, responses) {
 }
 
 /**
- * The item's columns of the responses CSV, in order. They are the columns of
- * SEMANTIC_DIFFERENTIAL_RESPONSE_COLUMNS
- * (controllers/activities/report-query-builders.js) that come from the item
- * and the response; the report adds the others (id, user_id, team_id, name,
- * gender, question_number, phase_number, time) around them.
+ * The item's text as the reports show it (#1375): the question as plain text,
+ * Markdown rendered (#768). The responses report puts it in its common
+ * `item_text` column, so the item's own columns below do not repeat it.
+ * @param {object} definition
+ * @returns {string}
+ */
+export function semanticDifferentialItemText(definition) {
+    return plainTextOf(definition.q_text, definition.q_text_content_type);
+}
+
+/**
+ * The item's columns of the responses CSV, in order, after the report's
+ * common columns (controllers/activities/report-query-builders.js), which
+ * hold the response, participant, phase and item, with the item's text
+ * (semanticDifferentialItemText()).
  */
 export const SEMANTIC_DIFFERENTIAL_REPORT_COLUMNS = Object.freeze([
-    "question_text",
     "left_pole",
     "right_pole",
     "max_scale_range",
@@ -187,15 +196,14 @@ export const SEMANTIC_DIFFERENTIAL_REPORT_COLUMNS = Object.freeze([
 ]);
 
 /**
- * One response's values of SEMANTIC_DIFFERENTIAL_REPORT_COLUMNS: the
- * question as plain text (Markdown rendered, #768), the poles, the number of
- * points, the value picked and the justification (null when there is none).
+ * One response's values of SEMANTIC_DIFFERENTIAL_REPORT_COLUMNS: the poles,
+ * the number of points, the value picked and the justification (null when
+ * there is none).
  * @param {object} definition
  * @param {{ value: number, justification?: string }} body
  */
 export function semanticDifferentialReportRow(definition, body) {
     return {
-        question_text:   plainTextOf(definition.q_text, definition.q_text_content_type),
         left_pole:       definition.l_pole,
         right_pole:      definition.r_pole,
         max_scale_range: definition.points,

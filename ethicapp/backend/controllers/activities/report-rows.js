@@ -1,10 +1,68 @@
-import { plainTextOf } from "../../helpers/rich-text-helper.js";
+import { getItemTypeRegistry } from "../../services/item-types/index.js";
+import { RESPONSES_REPORT_COMMON_COLUMNS, SUPERSEDED_COLUMN } from "./report-query-builders.js";
 
-// The CSV shows question text as plain text: Markdown questions are rendered
-// (#768). Other rows are left exactly as they were.
-export function withPlainQuestionText(rows) {
+/**
+ * The columns of the responses CSV of one item type (#1375): the common
+ * columns, `superseded` when superseded item instances are included, then
+ * the type's own columns (the registry's `reportColumns`).
+ *
+ * @param {string} itemType
+ * @param {Object} [options]
+ * @param {boolean} [options.includeSuperseded=false]
+ * @param {Object} [options.registry] - The item type registry.
+ * @returns {string[]}
+ * @throws {ItemTypeRuntimeError} For an unknown or unavailable type.
+ * @throws {Error} When a type column repeats a common column.
+ */
+export function responsesReportColumns(itemType, {
+    includeSuperseded = false,
+    registry = getItemTypeRegistry(),
+} = {}) {
+    const common = includeSuperseded
+        ? [...RESPONSES_REPORT_COMMON_COLUMNS, SUPERSEDED_COLUMN]
+        : [...RESPONSES_REPORT_COMMON_COLUMNS];
+    const typeColumns = registry.reportColumns(itemType);
+    const repeated = typeColumns.filter(column => common.includes(column));
+    if (repeated.length > 0) {
+        throw new Error(`Item type "${itemType}" declares report columns of the common ones: `
+            + `${repeated.join(", ")}.`);
+    }
+    return [...common, ...typeColumns];
+}
+
+/**
+ * The responses CSV's rows from `buildResponsesReportSql()` rows: each SQL
+ * row with its position from 1, the item's text (`itemText`) and the type's
+ * columns (`reportRow`) of its definition and body. The SQL row's other
+ * fields stay, so the row keys of the report-building hook can be read from
+ * them; the CSV writes only its columns.
+ *
+ * @param {Object[]} rows
+ * @param {Object} [options]
+ * @param {Object} [options.registry] - The item type registry.
+ * @returns {Object[]}
+ * @throws {ItemTypeRuntimeError} For an unknown or unavailable type, or a
+ *     definition that does not match its schema.
+ */
+export function responsesReportRows(rows, { registry = getItemTypeRegistry() } = {}) {
+    // An instance's text is the same on each of its responses.
+    const textByInstance = new Map();
+    const textOf = row => {
+        const key = row.item_instance_id ?? row;
+        if (!textByInstance.has(key)) {
+            textByInstance.set(key, registry.itemText({
+                itemType: row.item_type, definition: row.definition,
+            }));
+        }
+        return textByInstance.get(key);
+    };
+
     return rows.map(row => ({
         ...row,
-        question_text: plainTextOf(row.question_text, row.question_text_content_type),
+        ...registry.reportRow({
+            itemType: row.item_type, definition: row.definition, body: row.body,
+        }),
+        position:  Number(row.position) + 1,
+        item_text: textOf(row),
     }));
 }

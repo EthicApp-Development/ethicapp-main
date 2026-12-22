@@ -46,9 +46,10 @@ import { semanticDifferentialEntry } from "./semantic-differential.js";
  *   of a snapshot item, validated; it throws for an unavailable type;
  * - `validateResponse(...)`: the response schema first, then the type's
  *   rules against the definition (roadmap #1294);
- * - `responseStatistics(...)`, `reportColumns(itemType)` and
- *   `reportRow(...)`: what the teacher's statistics and the responses report
- *   show for an item.
+ * - `responseStatistics(...)`, `itemText(...)`, `reportColumns(itemType)`
+ *   and `reportRow(...)`: what the teacher's statistics and the responses
+ *   report show for an item; `itemText` is the item's text as plain text,
+ *   which the report's common columns hold (#1375).
  *
  * Only available types have a runtime: an entry marked available must
  * declare a response schema and every runtime function, and the runtime
@@ -65,7 +66,9 @@ function isPlainObject(value) {
 
 // What an available entry must declare besides its definition schema and
 // rules (#1366).
-const RUNTIME_FUNCTIONS = ["responseRules", "normalizeResponse", "statistics", "reportRow"];
+const RUNTIME_FUNCTIONS = [
+    "responseRules", "normalizeResponse", "statistics", "itemText", "reportRow",
+];
 
 function checkRuntime(entry) {
     if (!entry.available) {
@@ -124,6 +127,7 @@ function loadEntry(entry, schemaRoot) {
             responseRules:     entry.responseRules,
             normalizeResponse: entry.normalizeResponse,
             statistics:        entry.statistics,
+            itemText:          entry.itemText,
             reportColumns,
             reportRow:         entry.reportRow,
         }),
@@ -410,8 +414,24 @@ export function createItemTypeRegistry({
     }
 
     /**
+     * The item's text as plain text, as the reports show it (#1375): for a
+     * semantic differential, its question with Markdown rendered
+     * (`plainTextOf`). The responses report's common columns hold it, so no
+     * type repeats it in its `reportColumns`.
+     * @param {object} request
+     * @param {string} request.itemType
+     * @param {object} request.definition
+     * @returns {string}
+     * @throws {ItemTypeRuntimeError} for an unknown or unavailable type, or an
+     *   invalid definition
+     */
+    function itemText({ itemType, definition } = {}) {
+        return runtimeOf(itemType, definition, "itemText").itemText(definition);
+    }
+
+    /**
      * The columns an item of this type adds to the responses report, in
-     * order.
+     * order, after the report's common columns.
      * @param {string} itemType
      * @returns {ReadonlyArray<string>}
      * @throws {ItemTypeRuntimeError} for an unknown or unavailable type
@@ -442,6 +462,7 @@ export function createItemTypeRegistry({
         materializeItem,
         validateResponse,
         responseStatistics,
+        itemText,
         reportColumns,
         reportRow,
     });
@@ -479,6 +500,11 @@ export function validateResponse(request) {
 /** See `createItemTypeRegistry().responseStatistics`, on the default registry. */
 export function responseStatistics(request) {
     return getItemTypeRegistry().responseStatistics(request);
+}
+
+/** See `createItemTypeRegistry().itemText`, on the default registry. */
+export function itemText(request) {
+    return getItemTypeRegistry().itemText(request);
 }
 
 /** See `createItemTypeRegistry().reportColumns`, on the default registry. */

@@ -246,27 +246,48 @@ export async function countPhaseMessages(phaseId, { query = rpg2.execSQL } = {})
     }));
 }
 
-// $1 room id. The room's messages in order, with their authors.
-export const ROOM_TRANSCRIPT_SQL = `
-    SELECT m.id,
-           m.user_id AS uid,
-           CASE
+/**
+ * Who wrote the `chat_messages` row aliased `alias`, for the room transcript
+ * below and the activity's chat transcript report (#1375): `columns` selects
+ * `author_role` (`external_service` for an external agent's message, else
+ * the user's role), `author_name` (an agent's per-room name from its
+ * callback, #1026, else the agent row's name, else the user's stored name)
+ * and `external_service_id`; `joins` joins the message's user as `u` and its
+ * agent as `esa`.
+ *
+ * @param {string} [alias="m"]
+ * @returns {{ columns: string, joins: string }}
+ */
+export function chatMessageAuthorSql(alias = "m") {
+    return {
+        columns: `CASE
                WHEN esa.id IS NOT NULL THEN 'external_service'
                ELSE u.role
            END AS author_role,
            -- An agent's per-room name from its callback (#1026).
-           COALESCE(${externalAgentAuthorNameSql("m")}, esa.display_name, u.name) AS author_name,
-           esa.service_id AS external_service_id,
+           COALESCE(${externalAgentAuthorNameSql(alias)}, esa.display_name, u.name) AS author_name,
+           esa.service_id AS external_service_id`,
+        joins: `LEFT JOIN users AS u
+        ON u.id = ${alias}.user_id
+    LEFT JOIN external_service_agents AS esa
+        ON esa.id = ${alias}.external_agent_id`,
+    };
+}
+
+const MESSAGE_AUTHOR = chatMessageAuthorSql("m");
+
+// $1 room id. The room's messages in order, with their authors.
+export const ROOM_TRANSCRIPT_SQL = `
+    SELECT m.id,
+           m.user_id AS uid,
+           ${MESSAGE_AUTHOR.columns},
            m.content,
            m.content_type,
            m.created_at AS stime,
            m.parent_id,
            m.item_instance_id
     FROM chat_messages AS m
-    LEFT JOIN users AS u
-        ON u.id = m.user_id
-    LEFT JOIN external_service_agents AS esa
-        ON esa.id = m.external_agent_id
+    ${MESSAGE_AUTHOR.joins}
     WHERE m.chat_room_id = $1
     ORDER BY m.created_at ASC, m.id ASC
 `;

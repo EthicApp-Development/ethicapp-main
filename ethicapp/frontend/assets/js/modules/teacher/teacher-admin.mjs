@@ -27,6 +27,7 @@ import { TakeoutService } from "../../services/takeout.service.js";
 import { TeacherGroupChatService } from "../../services/teacher-group-chat.service.js";
 import { TeacherToastService } from "../../services/teacher-toast.service.js";
 import { TutorModesService } from "../../services/tutor-modes.service.js";
+import { ActivityReportsService } from "../../services/activity-reports.service.js";
 import UserProfileService from "../../services/user-profile.service.js";
 import SocketService from '../../services/socket.service.js';
 import { guardTranslationInstant } from "../../helpers/translation-id-guard.js";
@@ -72,6 +73,7 @@ app.factory("ActivityStateService", ["$http", "TeacherSocketService", ActivitySt
         ["$uibModal", "CaseAnalysesService", CaseAnalysisRemoveDialogService])
     .factory("DesignAnalysesService", ["$http", DesignAnalysesService])
     .factory("TutorModesService", ["$http", TutorModesService])
+    .factory("ActivityReportsService", ["$http", ActivityReportsService])
     .factory("LanguageCatalogService", ["$http", "$translate", LanguageCatalogService])
     .factory("TagCatalogService", ["$http", "$translate", TagCatalogService])
     .factory("TakeoutService", ["$http", TakeoutService]);
@@ -200,7 +202,7 @@ app.controller("ActivitiesPageController",
     ["$scope", "$rootScope", "$location", "$translate", "ActivityCatalogService",
         "DesignCatalogService", "ActivityRowActionsService", ActivitiesPageController]);
 app.controller("ActivityReportsController",
-    ["$scope", "$routeParams", "$window", ActivityReportsController]);
+    ["$scope", "$routeParams", "$window", "ActivityReportsService", ActivityReportsController]);
 app.controller("DesignsPageController",
     ["$scope", "$location", "$translate", "toast", "DesignCatalogService",
         "DesignPublicationService", "ActivityCatalogService",

@@ -1,12 +1,26 @@
-export function ActivityReportsController($scope, $routeParams, $window) {
+import {
+    chatTranscriptUrl,
+    itemTypeLabelKey,
+    responsesReportUrl,
+} from "../../helpers/activity-report-downloads.js";
+
+// The activity reports page (#1375): once the teacher accepts the notice,
+// one responses download per item type present in the activity, and the
+// chat transcript.
+export function ActivityReportsController($scope, $routeParams, $window, ActivityReportsService) {
     const vm = this;
 
     vm.sessionId = Number($routeParams.session_id);
     vm.consentAccepted = false;
+    vm.itemTypes = [];
+    vm.loading = false;
+    vm.loadFailed = false;
 
     vm.isValidSession = function() {
         return Number.isInteger(vm.sessionId) && vm.sessionId > 0;
     };
+
+    vm.itemTypeLabelKey = itemTypeLabelKey;
 
     vm.goBack = function() {
         if ($window.history.length > 1) {
@@ -22,17 +36,36 @@ export function ActivityReportsController($scope, $routeParams, $window) {
         $scope.navigateTo("/activities");
     };
 
-    vm.downloadFullReport = function() {
-        if (!vm.consentAccepted || !vm.isValidSession()) {
+    vm.loadItemTypes = async function() {
+        if (!vm.isValidSession()) {
             return;
         }
-        $window.open(`/activity/${vm.sessionId}/full_report`, "_blank", "noopener");
+        vm.loading = true;
+        vm.loadFailed = false;
+        try {
+            vm.itemTypes = await ActivityReportsService.listItemTypes(vm.sessionId);
+        } catch {
+            vm.itemTypes = [];
+            vm.loadFailed = true;
+        } finally {
+            vm.loading = false;
+            $scope.$applyAsync();
+        }
+    };
+
+    vm.downloadResponses = function(itemType) {
+        if (!vm.consentAccepted || !vm.isValidSession() || !vm.itemTypes.includes(itemType)) {
+            return;
+        }
+        $window.open(responsesReportUrl(vm.sessionId, itemType), "_blank", "noopener");
     };
 
     vm.downloadChatTranscript = function() {
         if (!vm.consentAccepted || !vm.isValidSession()) {
             return;
         }
-        $window.open(`/activity/${vm.sessionId}/chat_transcript`, "_blank", "noopener");
+        $window.open(chatTranscriptUrl(vm.sessionId), "_blank", "noopener");
     };
+
+    vm.loadItemTypes();
 }
