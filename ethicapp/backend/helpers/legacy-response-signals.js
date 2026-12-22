@@ -1,11 +1,14 @@
 import { JOB_SOURCE_KIND } from "../services/external-service-jobs.service.js";
+import { responseSubmittedNotification } from "./teacher-activity-responses.js";
 
 // What a stored response tells the teacher's dashboard and the AI services,
 // in the shapes they read before the generic model (#1372, epic #1364).
 //
-// The dashboard's `onResponseSubmitted` socket payload and the
-// `student-response-submitted` hook context keep their v1 shapes until their
-// owners switch them: #1374 and #1378 the payload, #1376 the hook context
+// The dashboard's `onResponseSubmitted` socket payload carries the response
+// in the shape of the teacher's APIs (#1374,
+// helpers/teacher-activity-responses.js) and keeps the v1 fields next to it
+// until #1378 stops reading them. The `student-response-submitted` hook
+// context keeps its v1 shape until #1376 switches it
 // (to `buildStudentResponseSubmittedContext`, external-services/hook-contexts.js,
 // `contextVersion: 2`). This is the only place that maps a `responses` row to
 // them, so those changes replace this function.
@@ -26,9 +29,8 @@ const LEGACY_DESIGN_TYPE_BY_ITEM_TYPE = Object.freeze({
  * @param {number} args.sessionId
  * @param {number} args.phaseId - The phase the response went to.
  * @param {number} args.userId
- * @param {{ id: number, itemType: string }} args.itemInstance
- * @param {{ id: number, body: Object }} args.response - storedResponse()
- *        (helpers/response-store.js).
+ * @param {{ id: number, itemKey: string, itemType: string }} args.itemInstance
+ * @param {Object} args.response - storedResponse() (helpers/response-store.js).
  * @returns {{ notification: Object, hookContext: Object }} `notification` is
  *          the teacher socket payload; `hookContext` the hook context.
  */
@@ -39,6 +41,8 @@ export function legacyResponseSignals({ sessionId, phaseId, userId, itemInstance
     const value = response.body?.value ?? null;
     const justification = response.body?.justification ?? null;
 
+    // The v1 payload: the hook's `responsePayload`, and the v1 fields of the
+    // teacher's notification (#1378 stops reading them, #1380 removes them).
     const notification = {
         type:    designType,
         uid:     userId,
@@ -48,7 +52,10 @@ export function legacyResponseSignals({ sessionId, phaseId, userId, itemInstance
     };
 
     return {
-        notification,
+        notification: {
+            ...responseSubmittedNotification({ phaseId, itemInstance, response }),
+            ...notification,
+        },
         hookContext: {
             sessionId,
             phaseId,

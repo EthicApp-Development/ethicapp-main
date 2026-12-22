@@ -271,8 +271,19 @@ describe("POST /activities/:id/response: enrolled students", () => {
             sel:     3,
             comment: "Because it is.",
         };
-        assert.deepEqual(notifyTeacher.mock.calls[0].arguments,
-            [SESSION_ID, INDIVIDUAL_PHASE, expectedNotification]);
+        // The teacher's notification carries the response as the teacher's
+        // APIs give it, with its phase, next to the v1 fields (#1374).
+        assert.deepEqual(notifyTeacher.mock.calls[0].arguments, [SESSION_ID, INDIVIDUAL_PHASE, {
+            itemInstanceId: ITEM,
+            itemKey:        "0b6f0e1c-36a4-4f43-9a35-0d7e5b0b7a11",
+            userId:         STUDENT.uid,
+            groupId:        null,
+            body:           { value: 3, justification: "Because it is." },
+            iteration:      1,
+            submittedAt:    "2026-12-21T12:00:00.000Z",
+            phaseId:        INDIVIDUAL_PHASE,
+            ...expectedNotification,
+        }]);
         assert.equal(dispatchHook.mock.callCount(), 1);
         assert.deepEqual(dispatchHook.mock.calls[0].arguments[0], {
             sessionId:       SESSION_ID,
