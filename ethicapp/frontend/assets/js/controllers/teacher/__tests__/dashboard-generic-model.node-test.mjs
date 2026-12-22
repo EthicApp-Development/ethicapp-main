@@ -49,7 +49,7 @@ function response(phaseItem, userId, value, justification) {
         body: justification ? { value, justification } : { value }, iteration: 1, submittedAt: null };
 }
 
-async function createDashboard() {
+async function createDashboard({ getPhaseStats = async phaseId => ({ phaseId }) } = {}) {
     const state = {
         users:      [{ id: 1, name: "Ana", role: "A" }, { id: 2, name: "Beto", role: "A" }],
         descriptor: descriptor(),
@@ -78,7 +78,11 @@ async function createDashboard() {
                 { chatRoomId: 88, phaseId: 41, groupId: 7, userId: null, messageCount: 1 },
             ];
         },
-        getPhaseStats:       async phaseId => ({ phaseId }),
+        // GET /phases/:id/stats; the dashboard does not read it.
+        getPhaseStats:       (...args) => {
+            calls.push(["stats", ...args]);
+            return getPhaseStats(...args);
+        },
     };
     const $scope = { navigateTo() {}, $on() {}, $applyAsync: fn => fn() };
     const $translate = Object.assign(async key => key, { instant: key => (key === "group_label" ? "Grupo" : key) });
@@ -121,5 +125,16 @@ describe("DashboardController on the generic model (#1378)", () => {
             ["Grupo 1", 4, "3.00"]);
         assert.deepEqual(calls.sort(), [["counts", 41], ["groups", 41]],
             "only a team phase reads its groups and chat counts");
+    });
+
+    it("loads every started phase when the phase statistics fail", async () => {
+        const { vm, calls } = await createDashboard({
+            getPhaseStats: async () => {
+                throw new Error("500 unavailable-type");
+            },
+        });
+        assert.deepEqual(vm.dashboardPhaseData.map(phase => phase.descriptor.id), [40, 41]);
+        assert.ok(vm.dashboardPhaseData.every(phase => !Object.hasOwn(phase, "stats")));
+        assert.ok(!calls.some(([name]) => name === "stats"), "the statistics are not read");
     });
 });

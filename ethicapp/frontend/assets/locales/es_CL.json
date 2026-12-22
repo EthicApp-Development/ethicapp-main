@@ -95,7 +95,6 @@
 	"captcha_error": "Hubo un error validando con reCAPTCHA.",
 	"launch_activity_title": "Lanzar una actividad",
 	"design_used_colon": "Diseño usado:",
-	"design_type_colon": "Tipo de diseño:",
 	"title_colon" : "Título:",
 	"number_of_phases_colon" : "Número de fases:",	
 	"launch_date_colon" : "Fecha de inicio:",

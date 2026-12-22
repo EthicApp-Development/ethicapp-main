@@ -558,24 +558,6 @@ let ActivityStateService = function($http, TeacherSocketService, now = () => Dat
             }
         },
 
-        getPhaseStats: async function(phaseId) {
-            try {
-                const response = await $http.get(`/phases/${phaseId}/stats`);
-                return response?.data;
-            } catch (error) {
-                if (error.status === 404) {
-                    console.error(`Phase stats not found for phaseId: ${phaseId}`);
-                    throw new Error("Phase stats not found.");
-                } else if (error.status === 400) {
-                    console.error(`Bad request for phaseId: ${phaseId}`);
-                    throw new Error("Invalid request for phase stats.");
-                } else {
-                    console.error("Unexpected error fetching phase stats:", error);
-                    throw new Error("An unexpected error occurred.");
-                }
-            }
-        },
-
         /**
          * A group's members and their latest responses to the phase's items
          * (GET /groups/:group_id/responses, #1374): `responses`, one entry

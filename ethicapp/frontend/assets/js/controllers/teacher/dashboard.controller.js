@@ -713,8 +713,6 @@ export function DashboardController($scope, $routeParams, $http,
                 ]);
             }
 
-            const phaseStats = await ActivityStateService.getPhaseStats(phaseId);
-
             const state = buildPhaseState({
                 descriptor:    phaseDescriptor,
                 items,
@@ -726,7 +724,7 @@ export function DashboardController($scope, $routeParams, $http,
                 previousState: phaseState,
             });
 
-            return { descriptor: phaseDescriptor, items, state, stats: phaseStats };
+            return { descriptor: phaseDescriptor, items, state };
         } catch (error) {
             console.error(`Failed to load dashboard state for phaseId: ${phaseId}`, error);
             return null;
