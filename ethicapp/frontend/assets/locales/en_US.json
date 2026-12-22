@@ -464,7 +464,7 @@
 	"activity_reports_notice": "Activity reports may contain personal data, participant responses, chat messages, and other information that can require careful handling. Before exporting these data for research or any purpose other than teaching, you are responsible for obtaining the required participant consent and, when applicable, approval from the competent ethics review body. Export operations are logged for institutional data governance and audit purposes.",
 	"activity_reports_consent_label": "I understand these responsibilities and agree to continue.",
 	"activity_reports_invalid_session": "The activity session is not valid.",
-	"activity_reports_responses_button": "Download responses: {{itemType}}",
+	"activity_reports_responses_button": "Download responses",
 	"activity_reports_item_type_semantic_differential": "semantic differential",
 	"activity_reports_item_type_rankable_list": "rankable list",
 	"activity_reports_item_type_other": "other questions",

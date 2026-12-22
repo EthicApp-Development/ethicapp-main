@@ -474,7 +474,7 @@
 	"activity_reports_notice": "Los reportes de actividad pueden contener datos personales, respuestas de participantes, mensajes de chat y otra información que requiere un tratamiento cuidadoso. Antes de exportar estos datos para investigación o para cualquier finalidad distinta de la docencia, es tu responsabilidad obtener el consentimiento requerido de los participantes y, cuando corresponda, la aprobación del órgano de ética competente. Las operaciones de exportación quedan registradas para fines de gobierno de datos institucional y auditoría.",
 	"activity_reports_consent_label": "Entiendo estas responsabilidades y acepto continuar.",
 	"activity_reports_invalid_session": "La sesión de actividad no es válida.",
-	"activity_reports_responses_button": "Descargar respuestas: {{itemType}}",
+	"activity_reports_responses_button": "Descargar respuestas",
 	"activity_reports_item_type_semantic_differential": "diferencial semántico",
 	"activity_reports_item_type_rankable_list": "lista ordenable",
 	"activity_reports_item_type_other": "otras preguntas",

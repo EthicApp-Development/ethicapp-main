@@ -111,7 +111,11 @@ describe("ActivityReportsService (#1375)", () => {
 describe("the reports page template (#1375)", () => {
     it("lists one responses button per item type and the transcript button", () => {
         assert.match(template, /ng-repeat="itemType in arc\.itemTypes"[\s\S]*ng-click="arc\.downloadResponses\(itemType\)"/u);
-        assert.match(template, /'activity_reports_responses_button' \| translate:\{ itemType: \(arc\.itemTypeLabelKey\(itemType\) \| translate\) \}/u);
+        // The type's name is translated on its own: the translations escape
+        // their parameters (sanitizeParameters), so a translated name passed
+        // as one would show its accents as HTML entities.
+        assert.match(template, /'activity_reports_responses_button' \| translate \}\}: \{\{ arc\.itemTypeLabelKey\(itemType\) \| translate \}\}/u);
+        assert.doesNotMatch(template, /activity_reports_responses_button' \| translate:/u);
         assert.match(template, /ng-click="arc\.downloadChatTranscript\(\)"/u);
         assert.doesNotMatch(template, /downloadFullReport|answers_report_button/u);
     });
@@ -125,7 +129,7 @@ describe("the reports page template (#1375)", () => {
             for (const key of keys) {
                 assert.equal(typeof catalog[key], "string", `${name} ${key}`);
             }
-            assert.match(catalog.activity_reports_responses_button, /\{\{itemType\}\}/u);
+            assert.doesNotMatch(catalog.activity_reports_responses_button, /\{\{/u);
             const added = Object.entries(catalog).filter(([key]) => key.startsWith("activity_reports_"))
                 .map(([, text]) => text).join(" ");
             assert.doesNotMatch(added, /\bstudents?\b|\bestudiantes?\b|\balumnos?\b/iu);
