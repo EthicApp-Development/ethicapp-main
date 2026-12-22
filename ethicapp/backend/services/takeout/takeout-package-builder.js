@@ -5,7 +5,11 @@ import {
     PUBLIC_BASE_URL_VARIABLE,
     readPublicBaseUrl,
 } from "../../config/public-base-url.config.js";
-import { assertActivityExporter, legacyActivityExporter } from "./activity-exporter.js";
+import {
+    activityFormatsOf,
+    assertActivityExporter,
+    genericActivityExporter,
+} from "./activity-exporter.js";
 import { buildCaseEntries, buildDesignEntries } from "./content-entries.js";
 import { PACKAGE_FORMAT, defaultDbQuery, defaultUploadsRoot } from "./content-shared.js";
 import {
@@ -36,11 +40,11 @@ import { createZipFileWriter } from "./zip-file-writer.js";
  *    PDFs and PNGs stored as they are. Every JSON entry is validated before
  *    it is written: envelopes, representations, design documents (which the
  *    design builder exports only when they have the v2 shape) and activity
- *    documents, whose `schemaVersion` must also be the activity exporter's
- *    format.
+ *    documents, each against the schema of its `schemaVersion`, which must
+ *    be one of the formats the activity exporter writes.
  * 4. `manifest.json` is written last, with every entry's byte count and
- *    SHA-256 and the activity exporter's format as `activityFormat`, once it
- *    validates.
+ *    SHA-256 and the activity format the exporter names for the package as
+ *    `activityFormat`, once it validates.
  *
  * A JSON entry or a manifest that does not validate fails the package with
  * INVALID_PACKAGE_ENTRY: it would be a builder's error, and a package with a
@@ -101,7 +105,8 @@ function serialize(document) {
  * @param {Object} [options.builders] - The case and design entry builders,
  *     for tests.
  * @param {Object} [options.activityExporter] - The activity part of the
- *     package (activity-exporter.js); by default the current data model's.
+ *     package (activity-exporter.js); by default the generic item model's
+ *     (#1379), which falls back to v1 for activities launched before it.
  * @returns {(job: { request: object, outputPath: string }) => Promise<{ entryCount: number }>}
  */
 export function createTakeoutPackageBuilder({
@@ -112,9 +117,10 @@ export function createTakeoutPackageBuilder({
     logger = console,
     fileSystem = fs,
     builders = { buildCaseEntries, buildDesignEntries },
-    activityExporter = legacyActivityExporter,
+    activityExporter = genericActivityExporter,
 } = {}) {
     assertActivityExporter(activityExporter);
+    const activityFormats = activityFormatsOf(activityExporter);
     const uploadsRoot = path.resolve(uploadsPath);
     const { baseUrl } = readPublicBaseUrl({
         [PUBLIC_BASE_URL_VARIABLE]: configuredBaseUrl ?? "",
@@ -143,19 +149,35 @@ export function createTakeoutPackageBuilder({
             logger
         );
         assertPackageConsistency(entries);
-        return { entries, designs: designs.designs ?? [] };
+        const activityFormat = activities.format ?? activityExporter.format;
+        if (!Object.hasOwn(activityFormats, activityFormat)) {
+            throw new TakeoutPackageError("INVALID_PACKAGE_ENTRY",
+                "The activity exporter named a format it does not write.");
+        }
+        return { entries, designs: designs.designs ?? [], activityFormat };
     }
 
-    // An activity document of another format than the manifest names.
-    function activityFormatResult(entry) {
-        if (entry.kind !== "activity_document"
-            || entry.document?.schemaVersion === activityExporter.format) {
-            return { valid: true, errors: [] };
+    // The schema of an activity document: its format's, among the formats
+    // the exporter writes; null for any other format.
+    function activitySchemaFileOf(entry) {
+        const format = entry.document?.schemaVersion;
+        return typeof format === "string" && Object.hasOwn(activityFormats, format)
+            ? activityFormats[format]
+            : null;
+    }
+
+    function validateJsonEntry(entry) {
+        if (entry.kind !== "activity_document") {
+            return validateEntryDocument(entry.kind, entry.document);
         }
-        return {
-            valid:  false,
-            errors: [{ instanceLocation: "#/schemaVersion", keyword: "const" }],
-        };
+        const activitySchemaFile = activitySchemaFileOf(entry);
+        if (activitySchemaFile === null) {
+            return {
+                valid:  false,
+                errors: [{ instanceLocation: "#/schemaVersion", keyword: "enum" }],
+            };
+        }
+        return validateEntryDocument(entry.kind, entry.document, { activitySchemaFile });
     }
 
     function assertValid(requestId, entryPath, result) {
@@ -175,7 +197,7 @@ export function createTakeoutPackageBuilder({
         }
         const exportTime = new Date(now());
         const name = await teacherName(userId);
-        const { entries, designs } = await listEntries(userId, baseUrl, exportTime);
+        const { entries, designs, activityFormat } = await listEntries(userId, baseUrl, exportTime);
 
         const writer = createZipFileWriter(outputPath, { mtime: exportTime, fileSystem });
         try {
@@ -183,9 +205,7 @@ export function createTakeoutPackageBuilder({
             for (const entry of entries) {
                 let written;
                 if (entry.mediaType === "application/json") {
-                    assertValid(request.id, entry.path, validateEntryDocument(entry.kind,
-                        entry.document, { activitySchemaFile: activityExporter.schemaFile }));
-                    assertValid(request.id, entry.path, activityFormatResult(entry));
+                    assertValid(request.id, entry.path, validateJsonEntry(entry));
                     written = await writer.addBytes(entry.path, serialize(entry.document));
                 } else {
                     written = await writer.addFile(entry.path, entry.sourceFile);
@@ -199,14 +219,14 @@ export function createTakeoutPackageBuilder({
             }
 
             const manifest = {
-                schemaVersion:  MANIFEST_SCHEMA_VERSION,
-                kind:           "ethicapp_takeout_manifest",
-                format:         PACKAGE_FORMAT,
-                generatedAt:    exportTime.toISOString(),
-                source:         { baseUrl },
-                teacher:        { name },
-                activityFormat: activityExporter.format,
-                entries:        listed,
+                schemaVersion: MANIFEST_SCHEMA_VERSION,
+                kind:          "ethicapp_takeout_manifest",
+                format:        PACKAGE_FORMAT,
+                generatedAt:   exportTime.toISOString(),
+                source:        { baseUrl },
+                teacher:       { name },
+                activityFormat,
+                entries:       listed,
                 designs,
             };
             assertValid(request.id, MANIFEST_PATH, validateManifest(manifest));

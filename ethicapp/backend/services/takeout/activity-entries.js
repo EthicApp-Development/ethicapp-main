@@ -51,6 +51,12 @@ import {
  * - A session whose design type cannot be told (neither its design's `type`
  *   nor `sessions.type` names one) is left out with a warning naming its id.
  *
+ * buildActivityEntries writes every activity as `ethicapp-activity-export/v1`
+ * (the legacy exporter). The exporter of the package builder writes the
+ * generic item model's activities as v2 and passes the others to
+ * readLegacyActivityDocuments (generic-activity-entries.js, #1379); #1380
+ * removes the v1 parts of this module with the legacy tables.
+ *
  * The reads are a fixed number of statements for the whole teacher
  * (activity-queries.js), not a number per activity.
  */
@@ -85,7 +91,7 @@ const CHAT_SQL = Object.freeze({
     [DESIGN_TYPE.RANKING]:               RANKING_CHAT_SQL,
 });
 
-function bySession(rows) {
+export function bySession(rows) {
     return groupBy(rows, row => toLocalId(row.session_id));
 }
 
@@ -118,7 +124,105 @@ async function readSessionRows(dbQuery, sessionIds, sessionsByType) {
     };
 }
 
+/** The rows of `sessionId` in a map bySession() built. */
+export function rowsOf(map, sessionId) {
+    return map.get(sessionId) ?? [];
+}
+
 /**
+ * The teacher and the export time of a package, checked.
+ * @param {{ userId: unknown, now: () => (Date|number|string) }} options
+ * @returns {{ teacherId: number, exportedAt: string }}
+ */
+export function exportContextOf({ userId, now }) {
+    const teacherId = toLocalId(userId);
+    if (teacherId === null) {
+        throw new TypeError("buildActivityEntries needs the teacher's user id.");
+    }
+    const exportedAt = toIsoDateTime(now());
+    if (exportedAt === null) {
+        throw new TypeError("buildActivityEntries needs a valid time for exportedAt.");
+    }
+    return { teacherId, exportedAt };
+}
+
+/**
+ * The entries of activity documents, in the order given: the n-th document
+ * at `activities/<n>/activity.json`.
+ * @param {object[]} documents
+ */
+export function toActivityEntries(documents) {
+    return documents.map((document, index) => ({
+        path:      activityEntryPath(index + 1),
+        kind:      ACTIVITY_ENTRY_KIND,
+        mediaType: ACTIVITY_ENTRY_MEDIA_TYPE,
+        document,
+    }));
+}
+
+/**
+ * The `ethicapp-activity-export/v1` documents of the given sessions, by
+ * session id. A session whose design type cannot be told is left out with a
+ * warning.
+ *
+ * @param {Object} options
+ * @param {(sql: string, params: unknown[]) => Promise<object[]>} options.dbQuery
+ * @param {object[]} options.sessions - ACTIVITY_SESSIONS_SQL rows.
+ * @param {string} options.exportedAt
+ * @param {{ warn: Function }} options.logger
+ * @returns {Promise<Map<number, object>>}
+ */
+export async function readLegacyActivityDocuments({
+    dbQuery,
+    sessions: sessionRows,
+    exportedAt,
+    logger,
+}) {
+    const sessions = [];
+    const sessionsByType = new Map(Object.values(DESIGN_TYPE).map(type => [type, []]));
+    for (const session of sessionRows) {
+        const sessionId = toLocalId(session.id);
+        const designType = designTypeOf(session);
+        if (sessionId === null || designType === null) {
+            logger.warn(
+                `[takeout] Activity of session ${session.id} left out: unknown design type.`
+            );
+            continue;
+        }
+        sessions.push({ session, sessionId, designType });
+        sessionsByType.get(designType).push(sessionId);
+    }
+    if (sessions.length === 0) {
+        return new Map();
+    }
+
+    const rows = await readSessionRows(
+        dbQuery,
+        sessions.map(({ sessionId }) => sessionId),
+        sessionsByType
+    );
+
+    return new Map(sessions.map(({ session, sessionId, designType }) => [
+        sessionId,
+        buildActivityDocument({
+            session,
+            designType,
+            phases:             rowsOf(rows.phases, sessionId),
+            items:              rowsOf(rows.items, sessionId),
+            groups:             rowsOf(rows.groups, sessionId),
+            participants:       rowsOf(rows.participants, sessionId),
+            responses:          rowsOf(rows.responses, sessionId),
+            chatMessages:       rowsOf(rows.chatMessages, sessionId),
+            aiServiceResults:   rowsOf(rows.aiServiceResults, sessionId),
+            mediationDecisions: rowsOf(rows.mediationDecisions, sessionId),
+        }, exportedAt),
+    ]));
+}
+
+/**
+ * Every activity of the teacher as an `ethicapp-activity-export/v1`
+ * document: the legacy activity exporter (activity-exporter.js).
+ *
  * @param {Object} options
  * @param {number} options.userId - The teacher whose activities are exported.
  * @param {(sql: string, params: unknown[]) => Promise<object[]>} [options.dbQuery]
@@ -137,56 +241,12 @@ export async function buildActivityEntries({
     now = () => new Date(),
     logger = console,
 } = {}) {
-    const teacherId = toLocalId(userId);
-    if (teacherId === null) {
-        throw new TypeError("buildActivityEntries needs the teacher's user id.");
-    }
-    const exportedAt = toIsoDateTime(now());
-    if (exportedAt === null) {
-        throw new TypeError("buildActivityEntries needs a valid time for exportedAt.");
-    }
-
-    const sessions = [];
-    const sessionsByType = new Map(Object.values(DESIGN_TYPE).map(type => [type, []]));
-    for (const session of await dbQuery(ACTIVITY_SESSIONS_SQL, [teacherId])) {
-        const sessionId = toLocalId(session.id);
-        const designType = designTypeOf(session);
-        if (sessionId === null || designType === null) {
-            logger.warn(
-                `[takeout] Activity of session ${session.id} left out: unknown design type.`
-            );
-            continue;
-        }
-        sessions.push({ session, sessionId, designType });
-        sessionsByType.get(designType).push(sessionId);
-    }
-    if (sessions.length === 0) {
-        return { entries: [] };
-    }
-
-    const rows = await readSessionRows(
-        dbQuery,
-        sessions.map(({ sessionId }) => sessionId),
-        sessionsByType
-    );
-    const rowsOf = (map, sessionId) => map.get(sessionId) ?? [];
-
-    const entries = sessions.map(({ session, sessionId, designType }, index) => ({
-        path:      activityEntryPath(index + 1),
-        kind:      ACTIVITY_ENTRY_KIND,
-        mediaType: ACTIVITY_ENTRY_MEDIA_TYPE,
-        document:  buildActivityDocument({
-            session,
-            designType,
-            phases:             rowsOf(rows.phases, sessionId),
-            items:              rowsOf(rows.items, sessionId),
-            groups:             rowsOf(rows.groups, sessionId),
-            participants:       rowsOf(rows.participants, sessionId),
-            responses:          rowsOf(rows.responses, sessionId),
-            chatMessages:       rowsOf(rows.chatMessages, sessionId),
-            aiServiceResults:   rowsOf(rows.aiServiceResults, sessionId),
-            mediationDecisions: rowsOf(rows.mediationDecisions, sessionId),
-        }, exportedAt),
-    }));
-    return { entries };
+    const { teacherId, exportedAt } = exportContextOf({ userId, now });
+    const sessions = await dbQuery(ACTIVITY_SESSIONS_SQL, [teacherId]);
+    const documents = await readLegacyActivityDocuments({ dbQuery, sessions, exportedAt, logger });
+    return {
+        entries: toActivityEntries(sessions
+            .map(session => documents.get(toLocalId(session.id)))
+            .filter(Boolean)),
+    };
 }
