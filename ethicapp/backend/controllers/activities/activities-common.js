@@ -11,12 +11,19 @@ import { sessionAiServicesEnabled } from "../../helpers/session-ai-services.js";
 import { sessionTimeMode } from "../../helpers/session-time-mode.js";
 import { designTitleOf } from "../../helpers/teacher-activity-list.js";
 import { activityDesignDocumentSql } from "../../helpers/activity-design.js";
+import {
+    legacyDescriptorQuestions,
+    genericPhaseView,
+    readSessionPhaseModel,
+} from "../../helpers/teacher-activity-items.js";
 
 // The design the activity runs (its snapshot, #1368).
 const ACTIVITY_DESIGN = activityDesignDocumentSql("activity", "designs");
 
 const router = express.Router();
 
+// The activity's descriptor. `design` is the activity's design snapshot;
+// `phases` (and `currentPhase`, the last one) come from getDescriptorPhases.
 router.get("/activities/:session_id/descriptor", async (req, res) => {
     if (!requireRole(req, res, ["P", "A"])) {
         return;
@@ -75,27 +82,26 @@ router.get("/activities/:session_id/descriptor", async (req, res) => {
         }
 
         const activityResult = result.rows[0];
-        const designType = activityResult.design.type;
-        const phases = await getPhasesForSessionByDesignType(session_id, designType);
+        const phases = await getDescriptorPhases(session_id, activityResult.design);
         // The design's title, as GET /activities gives it, for the
         // dashboard's activity card (#1055).
         const designTitle = designTitleOf(activityResult);
 
         const descriptor = {
-            id: activityResult.id,
-            sessionId: activityResult.sessionid,
-            creator: activityResult.creator,
-            name: activityResult.name,
-            description: activityResult.description,
-            time: activityResult.time,
-            code: activityResult.code,
-            archived: activityResult.archived,
-            status: StatusCodes.getNameByCode(activityResult.status),
-            type: activityResult.type,
-            designId: activityResult.designid,
+            id:           activityResult.id,
+            sessionId:    activityResult.sessionid,
+            creator:      activityResult.creator,
+            name:         activityResult.name,
+            description:  activityResult.description,
+            time:         activityResult.time,
+            code:         activityResult.code,
+            archived:     activityResult.archived,
+            status:       StatusCodes.getNameByCode(activityResult.status),
+            type:         activityResult.type,
+            designId:     activityResult.designid,
             designTitle,
-            design: activityResult.design,
-            phases: phases || [],
+            design:       activityResult.design,
+            phases:       phases || [],
             currentPhase: phases && phases.length > 0 ? phases[phases.length - 1] : null,
 
             // False when the activity was launched with its AI services
@@ -114,6 +120,8 @@ router.get("/activities/:session_id/descriptor", async (req, res) => {
     }
 });
 
+// The v1 design type of the session's design. Only the reports still read it,
+// until #1375 builds them per item type; #1380 removes it.
 export async function getDesignTypeBySessionId(sessionId) {
     const result = await rpg2.execSQL({
         sql: `
@@ -123,8 +131,8 @@ export async function getDesignTypeBySessionId(sessionId) {
                 ON a.design = d.id
             WHERE a.session = $1
         `,
-        dbcon: config.dbconnString,
-        sqlParams: [rpg2.param('plain', sessionId)],
+        dbcon:     config.dbconnString,
+        sqlParams: [rpg2.param("plain", sessionId)],
     });
 
     if (result.length === 0) {
@@ -140,85 +148,43 @@ export async function getDesignTypeBySessionId(sessionId) {
     return designType;
 }
 
-async function getPhasesForSessionByDesignType(sessionId, designType) {
-    const results = await rpg2.execSQL({
-        dbcon: config.dbconnString,
-        sql: `
-            SELECT id, type, number
-            FROM stages
-            WHERE sesid = $1
-            ORDER BY id ASC
-        `,
-        sqlParams: [rpg2.param('plain', sessionId)],
+// $1 session id. The session's phases, in the order they started.
+export const DESCRIPTOR_PHASES_SQL = `
+    SELECT id, type, number
+    FROM stages
+    WHERE sesid = $1
+    ORDER BY id ASC
+`;
+
+/**
+ * The descriptor's phases (#1374): each phase's id, number and mode, with its
+ * key in the design snapshot, its items and its groups' chat rooms
+ * (helpers/teacher-activity-items.js).
+ * @param {number|string} sessionId
+ * @param {Object|null} design The activity's design snapshot.
+ */
+async function getDescriptorPhases(sessionId, design) {
+    const [stages, model] = await Promise.all([
+        rpg2.execSQL({
+            dbcon:     config.dbconnString,
+            sql:       DESCRIPTOR_PHASES_SQL,
+            sqlParams: [rpg2.param("plain", Number(sessionId))],
+        }),
+        readSessionPhaseModel(sessionId),
+    ]);
+
+    return stages.map((stage) => {
+        const view = genericPhaseView(stage, design, model);
+        return {
+            id:        Number(stage.id),
+            number:    Number(stage.number),
+            mode:      stage.type,
+            ...view,
+            // The v1 questions the AngularJS dashboard reads (#1378 stops
+            // reading them, #1380 removes them).
+            questions: legacyDescriptorQuestions(view.items),
+        };
     });
-
-    if (results.length === 0) {
-        return [];
-    }
-
-    return Promise.all(
-        results.map(async (row) => {
-            const questions = await getQuestionsByPhase(row.id, designType);
-            return {
-                id: row.id,
-                number: row.number,
-                mode: row.type,
-                questions,
-            };
-        })
-    );
 }
-
-async function getQuestionsByPhase(phaseId, type) {
-    const handler = questionFetchHandlers[type];
-    if (!handler) {
-        throw new Error(`Unsupported design type: ${type}`);
-    }
-
-    return handler(phaseId);
-}
-
-const questionFetchHandlers = {
-    semantic_differential: async (phaseId) => {
-        const results = await rpg2.execSQL({
-            dbcon: config.dbconnString,
-            sql: `
-                SELECT id,
-                justify,
-                orden,
-                num
-                FROM differential
-                WHERE stageid = $1
-                ORDER BY orden ASC
-            `,
-            sqlParams: [rpg2.param('plain', phaseId)],
-        });
-
-        return results.map((row, index) => ({
-            id: row.id,
-            number: index + 1,
-            justify: row.justify,
-            range: row.num,
-            order: row.orden,
-        }));
-    },
-    ranking: async (phaseId) => {
-        const results = await rpg2.execSQL({
-            dbcon: config.dbconnString,
-            sql: `
-                SELECT id
-                FROM actors
-                WHERE stageid = $1
-                ORDER BY id ASC
-            `,
-            sqlParams: [rpg2.param('plain', phaseId)],
-        });
-
-        return results.map((row) => ({
-            name: row.name,
-            id: row.id,
-        }));
-    },
-};
 
 export default router;
