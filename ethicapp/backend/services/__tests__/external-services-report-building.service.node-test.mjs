@@ -486,20 +486,19 @@ test("the reader returns the response or chat message each result answers, from 
             // pg returns integers as numbers and bigint as strings.
             { ...row, id: "r1", job_id: "j1", source_response_id: 41, source_chat_message_id: null },
             { ...row, id: "r2", job_id: "j2", source_response_id: null, source_chat_message_id: "52" },
-            // A job of another hook, or one that recorded only the V38 source.
-            { ...row, id: "r3", job_id: "j3", source_response_id: null, source_chat_message_id: null,
-                job_source_kind: "response", job_source_id: "41" },
+            // A job of another hook, which processed no response or message.
+            { ...row, id: "r3", job_id: "j3", source_response_id: null, source_chat_message_id: null },
             // A result with no job: the LEFT JOIN leaves the job columns null.
             { ...row, id: "r4", job_id: null },
         ],
     }), { serviceId: "tutor", sessionId: SESSION_ID });
 
-    const [response, message, legacy, jobless] = await reader.list();
+    const [response, message, other, jobless] = await reader.list();
 
     assert.deepEqual(response.source, { kind: "response", id: 41 });
     assert.ok(Object.isFrozen(response.source));
     assert.deepEqual(message.source, { kind: "chat_message", id: 52 });
-    assert.equal(legacy.source, null);
+    assert.equal(other.source, null);
     assert.equal(jobless.source, null);
 });
 
@@ -619,10 +618,8 @@ test("the chat transcript accepts contributed rows and normalizes them", () => {
             message:        "Evaluation",
             values:         { ats_visible: false },
         }, {
-            // A v1 row: its questionId is accepted and dropped until #1380.
-            phaseId:    2,
-            questionId: 7,
-            time:       "2026-10-01T10:06:00Z",
+            phaseId: 2,
+            time:    "2026-10-01T10:06:00Z",
         }],
     }, { reportType: "chat_transcript", rows: CHAT_ROWS });
 
@@ -645,17 +642,25 @@ test("the chat transcript accepts contributed rows and normalizes them", () => {
     }]);
 });
 
-test("a contributed row's itemInstanceId, groupId and questionId are positive integers or null", () => {
+test("a contributed row's itemInstanceId and groupId are positive integers or null", () => {
     const row = { phaseId: 2, time: "2026-10-01T10:05:00Z" };
     const { problems } = validate({
-        rows: [{ ...row, itemInstanceId: 0, groupId: "4", questionId: -1 }],
+        rows: [{ ...row, itemInstanceId: 0, groupId: "4" }],
     }, { reportType: "chat_transcript", rows: CHAT_ROWS });
 
     assert.deepEqual(problems, [
         "rows[0].itemInstanceId must be a positive integer or null",
         "rows[0].groupId must be a positive integer or null",
-        "rows[0].questionId must be a positive integer or null",
     ]);
+});
+
+test("a contributed row with a v1 questionId is invalid (#1380)", () => {
+    const { valid, problems } = validate({
+        rows: [{ phaseId: 2, questionId: 7, time: "2026-10-01T10:05:00Z" }],
+    }, { reportType: "chat_transcript", rows: CHAT_ROWS });
+
+    assert.equal(valid, false);
+    assert.deepEqual(problems, ["rows[0] has unknown keys"]);
 });
 
 test("contributed chat rows need a phase and a time, and carry only declared scalars", () => {

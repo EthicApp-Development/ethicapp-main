@@ -191,7 +191,7 @@ test("publishGroupChatMessage resolves the room of the payload's phase and group
     assert.equal(published.notificationPayload.chatRoomId, 88);
     assert.equal(published.notificationPayload.groupId, 301);
     assert.equal(published.notificationPayload.phaseId, 22);
-    assert.equal(published.notificationPayload.questionId, null, "null for the dashboard until #1378");
+    assert.equal(Object.hasOwn(published.notificationPayload, "questionId"), false, "no v1 question (#1380)");
     assert.equal(published.notificationPayload.content_type, "text/plain");
 });
 
@@ -212,10 +212,10 @@ test("publishGroupChatMessage saves the message in the chat room it names (#1376
     assert.equal(savedMessages[0].userId, null);
     assert.equal(savedMessages[0].externalServiceResultId, RESULT_ID);
     assert.deepEqual(
-        [published.notificationPayload.phaseId, published.notificationPayload.groupId,
-            published.notificationPayload.questionId],
-        [22, 301, null]
+        [published.notificationPayload.phaseId, published.notificationPayload.groupId],
+        [22, 301]
     );
+    assert.equal(Object.hasOwn(published.notificationPayload, "questionId"), false);
 });
 
 test("publishGroupChatMessage refuses a room that is not the payload's phase, group or session", async () => {

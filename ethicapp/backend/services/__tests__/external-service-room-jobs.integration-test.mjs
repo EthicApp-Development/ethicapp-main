@@ -277,14 +277,14 @@ test("room jobs: the registry refuses a callback to a closed room job (409)", { 
     assert.equal(delivered.length, 2, "no handler ran");
 
     const rows = await dbQuery(
-        `SELECT status, chat_room_id, question_id FROM external_service_results
+        `SELECT status, chat_room_id FROM external_service_results
          WHERE job_id = $1 ORDER BY received_at`,
         [job.id]
     );
     assert.deepEqual(rows.map(row => row.status),
         [RESULT_STATUS.COMPLETED, RESULT_STATUS.COMPLETED, RESULT_STATUS.FAILED, RESULT_STATUS.FAILED]);
-    // Each result reads its chat room from its job, and no question.
-    assert.ok(rows.every(row => row.chat_room_id === room.chatRoomId && row.question_id === null));
+    // Each result reads its chat room from its job.
+    assert.ok(rows.every(row => row.chat_room_id === room.chatRoomId));
 });
 
 const randomSessionId = () => 100000 + Math.floor(Math.random() * 1000000);

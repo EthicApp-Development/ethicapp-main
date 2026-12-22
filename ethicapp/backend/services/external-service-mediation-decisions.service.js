@@ -18,10 +18,9 @@ import { poolQuery } from "./external-service-jobs.service.js";
  * per decision, message and role (epic decision C): `window`,
  * `intervention`, or `evidence` of a topic (`topic_id`). The decision and its
  * links are written by one statement, so a decision is never stored without
- * them. The positional id columns of V46 and V47 (`window_chat_message_ids`,
- * `intervention_chat_message_id`, `coverage_evidence_chat_message_ids`) are
- * still written, aligned with the record, for the readers that need the
- * order (the report's decision rows, the takeout) until #1380 drops them.
+ * them. The links keep no order and no unresolved reference: the stored
+ * record keeps both, and the readers that need the order (the report's
+ * decision rows) align the links with the record's references.
  *
  * A decision refers only to messages of its own chat room: a reference
  * resolves only through a job of that room, and a link row is written only
@@ -196,7 +195,7 @@ export class ExternalServiceMediationDecisionsService {
         for (const { record, interventionChatMessageId = null } of decisions) {
             const windowChatMessageIds = windowReferences(record).map(chatMessageIdOf);
             // Aligned with the coverage's topics and each topic's evidence;
-            // null for a record without coverage (#1233, V47).
+            // null for a record without coverage (#1233).
             const topics = coverageTopics(record);
             const coverageEvidenceChatMessageIds = topics
                 ? topics.map(topic => evidenceReferences(topic).map(chatMessageIdOf))
@@ -211,10 +210,8 @@ export class ExternalServiceMediationDecisionsService {
                 `WITH decision AS (
                      INSERT INTO external_service_mediation_decisions
                          (service_id, decision_id, session_id, phase_id, group_id, chat_room_id,
-                          job_id, result_id, decided_at, record, window_chat_message_ids,
-                          intervention_chat_message_id, coverage_evidence_chat_message_ids)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::bigint[], $12,
-                             $13::jsonb)
+                          job_id, result_id, decided_at, record)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb)
                      ON CONFLICT (service_id, decision_id) DO NOTHING
                      RETURNING id
                  ),
@@ -223,7 +220,7 @@ export class ExternalServiceMediationDecisionsService {
                          (decision_id, chat_message_id, role, topic_id)
                      SELECT decision.id, link.chat_message_id, link.role, link.topic_id
                      FROM decision
-                     CROSS JOIN jsonb_to_recordset($14::jsonb)
+                     CROSS JOIN jsonb_to_recordset($11::jsonb)
                          AS link(chat_message_id integer, role text, topic_id text)
                      WHERE EXISTS (
                          SELECT 1 FROM chat_messages AS message
@@ -237,10 +234,6 @@ export class ExternalServiceMediationDecisionsService {
                     serviceId, record.decisionId, sessionId, phaseId, groupId,
                     positiveIdOrNull(chatRoomId),
                     jobId, resultId, record.decidedAt, JSON.stringify(record),
-                    windowChatMessageIds, positiveIdOrNull(interventionChatMessageId),
-                    coverageEvidenceChatMessageIds === null
-                        ? null
-                        : JSON.stringify(coverageEvidenceChatMessageIds),
                     JSON.stringify(links),
                 ]
             );

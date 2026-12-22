@@ -144,9 +144,7 @@ export function tutorNeedsDesignAnalysis({ configuration = null } = {}) {
  * phase names none (design-analysis-units.js). A running activity passes its
  * design snapshot.
  *
- * @param {Object|null} design - The activity's design snapshot (or, for an
- *     activity launched before snapshots, its live design; #1380 removes
- *     that case).
+ * @param {Object|null} design - The activity's design snapshot.
  * @param {string} itemKey
  * @returns {{id: string, phaseKey: string|null, phaseNumber: number,
  *     questionNumber: number, text: string, textHash: string}|null}
@@ -245,9 +243,8 @@ function typologyPart(typology, question, inventoryDocument) {
  * @param {{enabled: boolean, analysis: Object|null, loadFailed?: boolean}} inputs.inventory
  *     The case's inventory analysis row (`status`, `is_stale`, `document`).
  * @param {{enabled: boolean, analysis: Object|null, loadFailed?: boolean}} inputs.typology
- *     The claim typology analysis row: the activity's copy for a session of
- *     an activity with a snapshot (see readActivityTypology()), else the
- *     design's.
+ *     The claim typology analysis row: the activity's copy for a session
+ *     (see readActivityTypology()), the design's for the design view.
  * @param {{declaresEvaluationMode: boolean}} [inputs.tutor] - Whether the
  *     tutor's capability descriptor declares `evaluation_mode`; read only for
  *     sessions.
@@ -338,8 +335,8 @@ function copyAsAnalysis(copy) {
 }
 
 /**
- * The claim typology of an activity launched with a design snapshot (#1369):
- * its copy, or null (`no-typology`). The design's live analysis is never
+ * The claim typology of an activity (#1369): its copy, or null
+ * (`no-typology`). The design's live analysis is never
  * read for the activity, not even its status: after the launched design is
  * edited, its generation answers another document and would report
  * `typology-pending` for a typology the activity can never adopt (review of
@@ -354,14 +351,15 @@ async function readActivityTypology({ activityId }, { getActivityAnalysisRow }) 
 }
 
 /**
- * The evidence inventory of an activity launched with a design snapshot: the
- * copy made with its claim typology (#1376,
- * helpers/activity-design-analyses.js), the inventory the typology was
- * generated against. The typology's `relatedEvidenceIds` name facts of that
- * inventory, and a regenerated inventory numbers its facts again (E1, E2,
- * ...), so the live one could give the same ids to other facts. Without a
- * copy (no typology was copied, or it was copied before #1376), the case's
- * live inventory, as before.
+ * The evidence inventory of an activity: the copy made with its claim
+ * typology (#1376, helpers/activity-design-analyses.js), the inventory the
+ * typology was generated against. The typology's `relatedEvidenceIds` name
+ * facts of that inventory, and a regenerated inventory numbers its facts
+ * again (E1, E2, ...), so the live one could give the same ids to other
+ * facts: a typology copied without its inventory gets none, and the tutor
+ * runs in the basic mode. Only an activity without a typology copy reads the
+ * case's live inventory, which then only tells why the tutor runs in the
+ * basic mode (`no-typology` once the inventory is ready).
  */
 async function readActivityInventory(
     { activityId, caseId },
@@ -374,9 +372,14 @@ async function readActivityInventory(
     if (copy) {
         return copyAsAnalysis(copy);
     }
-    return caseId === null
-        ? null
-        : getCaseAnalysisRow({ caseId, serviceId: EVIDENCE_INVENTORY_SERVICE_ID });
+    const typologyCopy = await getActivityAnalysisRow({
+        activityId,
+        serviceId: CLAIM_TYPOLOGY_SERVICE_ID,
+    });
+    if (typologyCopy || caseId === null) {
+        return null;
+    }
+    return getCaseAnalysisRow({ caseId, serviceId: EVIDENCE_INVENTORY_SERVICE_ID });
 }
 
 // Descriptors are read for their field keys only, so one locale is enough;
@@ -414,21 +417,19 @@ async function readDeclaresEvaluationMode(services, options) {
  * is pinned to (#815), as its hooks do; the design view follows the current
  * one. A failed read is recorded, never thrown.
  *
- * The typology of a session whose activity has a design snapshot is the
- * activity's copy (`activityId`, #1369), and its inventory the copy made
- * with it (#1376; see readActivityInventory()). Without `activityId`, both
- * are live: the design's analysis and the case's inventory, for the design
- * view and the sessions of activities launched before the snapshot existed
- * (`activity.design_snapshot` NULL). #1380 wipes those activities and
- * removes that fallback for sessions.
+ * The typology of a session is its activity's copy (`activityId`, #1369),
+ * and its inventory the copy made with it (#1376; see
+ * readActivityInventory()); a session without an activity has neither. The
+ * design view, without `sessionId`, reads both live: the design's analysis
+ * and the case's inventory.
  *
  * @param {Object} args
  * @param {number|null} args.caseId
  * @param {number|null} args.designId
  * @param {number|null} [args.sessionId] - Use this session's pinned policy,
  *     and read the tutor's descriptor (`tutor.declaresEvaluationMode`).
- * @param {number|null} [args.activityId] - The session's activity, when it
- *     has a design snapshot: read its copy of the typology.
+ * @param {number|null} [args.activityId] - The session's activity, whose
+ *     copies of the typology and inventory a session reads.
  * @param {Object} [dependencies] - Overrides for tests: `registry`
  *     (usableServiceIds(), getSessionPolicyVersion(),
  *     getServiceInstanceConfiguration()), `getCaseAnalysisRow`,
@@ -458,15 +459,15 @@ export async function loadTutorModeInputs(
     const validActivityId = positiveId(activityId);
     const inventoryEnabled = usable.has(EVIDENCE_INVENTORY_SERVICE_ID);
     const typologyEnabled = usable.has(CLAIM_TYPOLOGY_SERVICE_ID);
-    // Legacy fallback (#1380 removes it): an activity without a design
-    // snapshot reads the design's live analysis, as the design view does.
-    const readTypology = validActivityId === null
-        ? () => getDesignAnalysisRow({
+    // A session reads its activity's copies; the design view, the live
+    // analyses.
+    const readTypology = forSession
+        ? () => readActivityTypology({ activityId: validActivityId }, { getActivityAnalysisRow })
+        : () => getDesignAnalysisRow({
             designId:  validDesignId,
             serviceId: CLAIM_TYPOLOGY_SERVICE_ID,
-        })
-        : () => readActivityTypology({ activityId: validActivityId }, { getActivityAnalysisRow });
-    const readInventory = validActivityId === null
+        });
+    const readInventory = !forSession
         ? () => getCaseAnalysisRow({
             caseId:    validCaseId,
             serviceId: EVIDENCE_INVENTORY_SERVICE_ID,
@@ -477,14 +478,14 @@ export async function loadTutorModeInputs(
         );
     const [inventory, typology, declaresEvaluationMode] = await Promise.all([
         readAnalysis(
-            inventoryEnabled && validCaseId !== null,
+            inventoryEnabled && validCaseId !== null && (!forSession || validActivityId !== null),
             readInventory,
-            validActivityId === null ? "case's evidence inventory" : "activity's evidence inventory"
+            forSession ? "activity's evidence inventory" : "case's evidence inventory"
         ),
         readAnalysis(
-            typologyEnabled && (validActivityId !== null || validDesignId !== null),
+            typologyEnabled && (forSession ? validActivityId !== null : validDesignId !== null),
             readTypology,
-            validActivityId === null ? "design's claim typology" : "activity's claim typology"
+            forSession ? "activity's claim typology" : "design's claim typology"
         ),
         forSession ? readDeclaresEvaluationMode(services, options) : false,
     ]);

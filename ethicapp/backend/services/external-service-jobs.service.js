@@ -73,7 +73,7 @@ export function normalizeJobSource(source) {
 }
 
 // The source of a job row, or null: its `response_id` or `chat_message_id`
-// (V56, #1376), else what its `source_kind` and `source_id` recorded (V38).
+// (V56, #1376).
 export function jobSourceOfRow(row) {
     const responseId = Number(row?.response_id);
     if (Number.isSafeInteger(responseId) && responseId > 0) {
@@ -83,7 +83,7 @@ export function jobSourceOfRow(row) {
     if (Number.isSafeInteger(chatMessageId) && chatMessageId > 0) {
         return { kind: JOB_SOURCE_KIND.CHAT_MESSAGE, id: chatMessageId };
     }
-    return normalizeJobSource({ kind: row?.source_kind, id: row?.source_id });
+    return null;
 }
 
 function positiveIdOrNull(value) {
@@ -150,9 +150,8 @@ export class ExternalServiceJobsService {
     //
     // The job records where the hook happened (session, phase, group, user)
     // and what it processed, as the foreign keys of the generic model
-    // (jobReferences(), V56, #1376). `question_id` (V15) is no longer
-    // written; #1380 drops it. A v2 `source` is also kept in `source_kind`
-    // and `source_id` (V38) until #1380 drops them.
+    // (jobReferences(), V56, #1376). A `source` gives its `response_id` or
+    // `chat_message_id`.
     async createJob({
         id              = null,
         serviceId,
@@ -168,7 +167,6 @@ export class ExternalServiceJobsService {
         source          = null,
         outboundPayload = null,
     }) {
-        const jobSource = normalizeJobSource(source);
         const references = jobReferences({
             itemInstanceId, responseId, chatMessageId, chatRoomId, source,
         });
@@ -176,20 +174,18 @@ export class ExternalServiceJobsService {
             `INSERT INTO external_service_jobs
                  (id, service_id, hook_name, status,
                   session_id, phase_id, group_id, user_id,
-                  outbound_payload, source_kind, source_id,
+                  outbound_payload,
                   item_instance_id, response_id, chat_message_id, chat_room_id)
              VALUES (COALESCE($9::uuid, gen_random_uuid()),
-                     $1, $2, $3, $4, $5, $6, $7, $8, $10, $11, $12, $13, $14, $15)
+                     $1, $2, $3, $4, $5, $6, $7, $8, $10, $11, $12, $13)
              RETURNING id, service_id, hook_name, status,
                        session_id, phase_id, group_id, user_id,
-                       source_kind, source_id,
                        item_instance_id, response_id, chat_message_id, chat_room_id,
                        created_at`,
             [
                 serviceId, hookName, JOB_STATUS.PENDING,
                 sessionId, phaseId, groupId, userId,
                 outboundPayload, id,
-                jobSource?.kind ?? null, jobSource?.id ?? null,
                 references.itemInstanceId, references.responseId,
                 references.chatMessageId, references.chatRoomId,
             ]
@@ -258,7 +254,6 @@ export class ExternalServiceJobsService {
         if (correlationId) {
             const matchRows = await this._db(
                 `SELECT id, status, session_id, phase_id, group_id, user_id, kind,
-                        source_kind, source_id,
                         item_instance_id, response_id, chat_message_id, chat_room_id
                  FROM external_service_jobs
                  WHERE id::text = $1 AND service_id = $2`,
@@ -311,8 +306,7 @@ export class ExternalServiceJobsService {
 
         // Every callback is recorded unconsumed (#815). Receipt writes nothing
         // else: the job is only advanced when the result is claimed. The
-        // result reads its references from its job (#1376); `question_id`
-        // is no longer written.
+        // result reads its references from its job (#1376).
         const rows = await this._db(
             `INSERT INTO external_service_results
                  (job_id, correlation_id, service_id, hook_name, status,

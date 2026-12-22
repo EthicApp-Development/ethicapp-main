@@ -137,8 +137,8 @@ async function createActivity(teacher, students, {
         RETURNING id;
     `);
     const design = {
-        type:   "semantic_differential",
-        phases: [
+        schemaVersion: "ethicapp-design/v2",
+        phases:        [
             { externalServices: { enabledServiceIds: serviceIds } },
             {},
             {},
@@ -155,10 +155,11 @@ async function createActivity(teacher, students, {
         VALUES ('Integration session', '', $1, now(), 2, 'R', $2)
         RETURNING id;
     `, [teacher.uid, version.id]);
-    await query(
-        "INSERT INTO activity (design, session) VALUES ($1, $2);",
-        [designRow.id, session.id]
-    );
+    // The activity runs its design snapshot (V57, #1380).
+    await query(`
+        INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+        VALUES ($1, $2, $3::jsonb, 'ethicapp-design/v2');
+    `, [designRow.id, session.id, JSON.stringify(design)]);
     for (const user of [teacher, ...students]) {
         await query("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2);", [session.id, user.uid]);
     }

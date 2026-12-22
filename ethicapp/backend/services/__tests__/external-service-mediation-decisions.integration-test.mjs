@@ -1,10 +1,12 @@
 // Integration tests for stored mediation decisions (#1222, V46) and their
-// topic coverage (#1233, V47), against a real PostgreSQL database with
-// migrations V1-V56 applied: the uniqueness that makes a repeated callback
+// topic coverage (#1233), against a real PostgreSQL database with
+// migrations V1-V57 applied: the uniqueness that makes a repeated callback
 // store nothing, the record checks, the resolution of the window's and the
 // coverage's references through the jobs' chat messages (V56), the link
-// table's window, intervention and evidence rows (epic decision C, #1376)
-// and the report's read with the room job cannot be checked with fakes.
+// table's window, intervention and evidence rows (epic decision C, #1376),
+// the only store of the message ids since V57 dropped the positional
+// columns (#1380), and the report's read, which aligns them with the record,
+// with the room job cannot be checked with fakes.
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database.
@@ -164,10 +166,10 @@ test("decisions are stored once, with their references resolved and their room j
 
         // The decision's room, and no question (#1376).
         const [stored] = await dbQuery(`
-            SELECT chat_room_id, question_id, item_instance_id
+            SELECT chat_room_id, item_instance_id
             FROM external_service_mediation_decisions WHERE decision_id = $1
         `, [record.decisionId]);
-        assert.deepEqual(stored, { chat_room_id: chatRoomId, question_id: null, item_instance_id: null });
+        assert.deepEqual(stored, { chat_room_id: chatRoomId, item_instance_id: null });
         // The link table (epic decision C): the window's resolved messages and
         // the intervention, once each, though the callback came twice.
         assert.deepEqual(await decisionLinks(record.decisionId), [
@@ -208,13 +210,16 @@ test("a reference resolves only through the service's jobs of the session", { sk
     });
 
     const rows = await dbQuery(
-        "SELECT window_chat_message_ids, job_id, result_id FROM external_service_mediation_decisions WHERE decision_id = $1",
+        "SELECT job_id, result_id FROM external_service_mediation_decisions WHERE decision_id = $1",
         [record.decisionId]
     );
-    assert.deepEqual(rows, [{
-        window_chat_message_ids: [String(context.messageIds[0]), null], job_id: null, result_id: null,
-    }]);
+    assert.deepEqual(rows, [{ job_id: null, result_id: null }]);
     assert.deepEqual(await decisionLinks(record.decisionId), [[context.messageIds[0], "window", null]]);
+    const reader = createReportResultsReader(context.reports, {
+        serviceId: context.serviceId, sessionId: context.sessionId,
+    });
+    const [decision] = await reader.mediationDecisions();
+    assert.deepEqual(decision.windowChatMessageIds, [context.messageIds[0], null]);
 });
 
 test("a decision links only messages of its own room, not another group's of the session",
@@ -250,12 +255,10 @@ test("a decision links only messages of its own room, not another group's of the
         });
 
         assert.deepEqual(await decisionLinks(record.decisionId), [[context.messageIds[0], "window", null]]);
-        const [stored] = await dbQuery(
-            `SELECT window_chat_message_ids FROM external_service_mediation_decisions
-             WHERE decision_id = $1`,
-            [record.decisionId]
-        );
-        assert.deepEqual(stored.window_chat_message_ids, [String(context.messageIds[0]), null, null, null]);
+        const reader = createReportResultsReader(context.reports, { serviceId, sessionId });
+        const [decision] = await reader.mediationDecisions();
+        assert.deepEqual(decision.windowChatMessageIds, [context.messageIds[0], null, null, null]);
+        assert.equal(decision.interventionChatMessageId, null);
     });
 
 test("the table refuses a record whose id is not its decision id", { skip: SKIP_REASON }, async () => {
@@ -296,7 +299,7 @@ function freshCoverageRecord(correlationIdsByMessage) {
     return record;
 }
 
-test("a coverage's evidence is resolved and read back; a record without one keeps NULL",
+test("a coverage's evidence is resolved and read back aligned; a record without one has none",
     { skip: SKIP_REASON }, async () => {
         const context = await setup();
         const {
@@ -330,47 +333,17 @@ test("a coverage's evidence is resolved and read back; a record without one keep
         ]);
         assert.deepEqual(await decisionLinks(plain.decisionId), []);
 
-        const rows = await dbQuery(
-            `SELECT decision_id::text AS decision_id, window_chat_message_ids,
-                    coverage_evidence_chat_message_ids
-             FROM external_service_mediation_decisions
-             WHERE decision_id = ANY($1::uuid[])`,
-            [[record.decisionId, plain.decisionId]]
-        );
-        assert.equal(rows.length, 2);
-        const byId = new Map(rows.map(row => [row.decision_id, row]));
-        assert.deepEqual(byId.get(record.decisionId).coverage_evidence_chat_message_ids,
-            [[first, null, null], [second, null], [], []]);
-        assert.deepEqual(byId.get(record.decisionId).window_chat_message_ids,
-            [null, String(second), null, null]);
-        assert.equal(byId.get(plain.decisionId).coverage_evidence_chat_message_ids, null);
-
         const reader = createReportResultsReader(context.reports, { serviceId, sessionId });
         const decisions = new Map((await reader.mediationDecisions())
             .map(decision => [decision.decisionId, decision]));
         assert.deepEqual(decisions.get(record.decisionId).record, record);
         assert.deepEqual(decisions.get(record.decisionId).coverageEvidenceChatMessageIds,
             [[first, null, null], [second, null], [], []]);
+        assert.deepEqual(decisions.get(record.decisionId).windowChatMessageIds,
+            [null, second, null, null]);
+        assert.equal(decisions.get(record.decisionId).interventionChatMessageId, interventionMessageId);
         assert.equal(decisions.get(plain.decisionId).coverageEvidenceChatMessageIds, null);
+        assert.deepEqual(decisions.get(plain.decisionId).windowChatMessageIds,
+            plain.window.messages.map(() => null));
     });
 
-test("the table ties the coverage evidence to the record's coverage", { skip: SKIP_REASON }, async () => {
-    const { serviceId, sessionId, phaseId } = await setup();
-    const insert = (record, evidence) => dbQuery(
-        `INSERT INTO external_service_mediation_decisions
-             (service_id, decision_id, session_id, phase_id, decided_at, record,
-              coverage_evidence_chat_message_ids)
-         VALUES ($1, $2, $3, $6, now(), $4::jsonb, $5::jsonb)`,
-        [serviceId, record.decisionId, sessionId, JSON.stringify(record),
-            evidence === null ? null : JSON.stringify(evidence), phaseId]
-    );
-
-    // A coverage without its evidence ids, evidence ids without a coverage,
-    // and evidence ids that are not an array are refused.
-    await assert.rejects(insert(freshCoverageRecord({}), null), { code: "23514" });
-    await assert.rejects(insert(freshRecord("unparsed.en_US.json"), []), { code: "23514" });
-    await assert.rejects(insert(freshCoverageRecord({}), { T1: [] }), { code: "23514" });
-
-    await insert(freshCoverageRecord({}), [[null, null, null], [null, null], [], []]);
-    await insert(freshRecord("unparsed.en_US.json"), null);
-});

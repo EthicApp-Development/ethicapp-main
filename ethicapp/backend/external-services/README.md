@@ -364,7 +364,7 @@ the adapter already validated (`services/mediation-decision-records.js`), as
 service and `decisionId` with its chat room (`chatRoomId`, #1376), resolves
 each window reference's `correlationId` to the chat message its
 `chat-message-received` job forwarded (the job's `chat_message_id`), does
-the same for the evidence of a record's `topicCoverage` (#1233, V47), writes
+the same for the evidence of a record's `topicCoverage` (#1233), writes
 the decision's rows of `external_service_mediation_decision_messages` (one
 per resolved window message, the intervention message and each resolved
 evidence message with its topic; epic #1364, decision C) in the same
@@ -888,8 +888,7 @@ id }` with a numeric `id`, read from the V56 foreign keys (#1375): the
 result's own `response_id` or `chat_message_id`, else its job's. `id` is
 therefore a `responses` or `chat_messages` id, the `rowKey` of the report row
 it belongs to. It is `null` when neither names one, such as jobs of other
-hooks and results without a job; the V38 `source_kind`/`source_id` columns
-are not read.
+hooks and results without a job.
 `itemInstanceId` and `chatRoomId` are the item instance and chat room the
 result read from its job (V56, #1376), or `null`.
 
@@ -903,6 +902,10 @@ correlated with (the room job), or null, and
 `coverageEvidenceChatMessageIds` holds the chat message ids of the evidence
 of `record.topicCoverage`, one array per topic aligned with its `evidence`
 (null where unresolved), or is null for a record without coverage (#1233).
+The three are read from the decision's links
+(`external_service_mediation_decision_messages`, the only store of them since
+V57, #1380) and aligned with the record's references through the
+correlation ids of the jobs that forwarded each linked message.
 `chatRoomId` is the decision's chat room (V56, #1376), which replaced the
 question of V46; a decision refers only to messages of that room.
 It takes no filters.
@@ -928,10 +931,8 @@ to add) or to:
   integer, `itemInstanceId` and `groupId` positive integers or `null`, `time`
   a date (normalized to ISO 8601), `message` a string or `null`, and `values`
   as above. The generator fills the identity columns itself and attributes the
-  row to the service (`author_role = external_service`, #945). A v1
-  `questionId` (a positive integer or `null`) is accepted and ignored until
-  #1380 removes it with the legacy code paths; no adapter of this repository
-  sends it.
+  row to the service (`author_role = external_service`, #945). Any other
+  key, a v1 `questionId` included (#1380), makes the contribution invalid.
 - `authorName` (optional, #1228) names who wrote a row, for a service with
   more than one agent: a string of at most 10,000 characters, or `null` for a
   row that no agent wrote, such as a record of what the service was given.
@@ -982,8 +983,8 @@ transcript of every room (`GET /activity/:session_id/chat_transcript`), #1375.
   report's own. The report is delivered whatever the outcomes, and its
   `row_count` counts contributed rows.
 - The export's audit row (`activity_report_exports.metadata`) records the
-  responses report's `itemType` and `includeSuperseded` (#1375; `design_type`
-  is no longer written) and `contributions`: one `{ serviceId, status, columns, values, rows }` per
+  responses report's `itemType` and `includeSuperseded` (#1375; V57 dropped
+  the v1 `design_type`, #1380) and `contributions`: one `{ serviceId, status, columns, values, rows }` per
   service asked, with counts only, plus `reason` for an outcome other than
   `completed` and `problems` for an `invalid` one. It holds no contributed
   value. When the collector itself rejects, the report is delivered without
@@ -1394,9 +1395,9 @@ generic model (V56, #1376): `item_instance_id`, `response_id`,
 `responseId`, `chatMessageId` and `chatRoomId` (the v2 `source` names the
 response or message too). `student-response-submitted` names the stored
 `responses` row and its item instance, `chat-message-received` the saved
-`chat_messages` row and its room, and a room job its chat room. The v2
-`source` is also kept in `source_kind` and `source_id` (#946, V38) until
-#1380 drops them; `question_id` is no longer written. A callback correlated
+`chat_messages` row and its room, and a room job its chat room. V57 dropped
+the v1 `question_id` and the polymorphic `source_kind` and `source_id` (#946,
+V38) (#1380). A callback correlated
 with the job gets the ids back on `context.job` and as the destination's
 fields, and its source as `context.job.source` (`null` when there is none),
 so a result can be tied to the exact response or message it came from, for
@@ -1517,10 +1518,10 @@ The registry provides two helper publishers to adapters:
   notifications to the group and the teacher. The payload must include
   `content` and `chatRoomId` (#1376), the room a v2 context or a callback's
   trusted destination names; without `chatRoomId`, `phaseId` and `groupId`
-  name the room of that phase and group, opened if the group never had one.
-  A closed room refuses the message. `sessionId`, `phaseId` and `groupId`,
-  when given with `chatRoomId`, must be the room's. `questionId` is not read
-  (the teacher's notices carry `questionId: null` until #1378); `parentId`
+  name the open room of that phase and group, which phase start opened
+  (#1371). A closed room refuses the message. `sessionId`, `phaseId` and
+  `groupId`, when given with `chatRoomId`, must be the room's. `questionId`
+  is not read; `parentId`
   must be a message of the room; `agentDisplayName` should be provided when
   available. The agent identity is upserted in
   `external_service_agents` by `serviceId`, with `agentDisplayName` as its
@@ -2153,9 +2154,7 @@ row per activity and service, and an analysis not ready at launch is adopted
 when its result is stored, if its input hash equals the hash of the activity's
 design snapshot. The copy never changes afterwards, so editing or
 regenerating the design does not reach the activity. See
-`helpers/activity-design-analyses.js` for the readiness rule. Activities
-launched before the snapshot existed read the design's analysis until #1380.
-An activity whose session is finished adopts nothing (#1376).
+`helpers/activity-design-analyses.js` for the readiness rule. An activity whose session is finished adopts nothing (#1376).
 
 An analysis whose input carried the case's evidence inventory (the claim
 typology's `input.evidenceInventory`) brings it along (#1376): when the
@@ -2165,9 +2164,11 @@ copied too, as the activity's `case-analyst-evidence-inventory` row of
 hash as `input_hash`, the same `source`). A typology names inventory facts by
 id, and a regenerated inventory numbers its facts again (`E1`, `E2`, ...;
 only an edit keeps them), so the tutor reads the activity's inventory copy
-with its typology copy, never the case's live inventory. Without a typology
-copy the activity has no typology (`no-typology`): the design's live
-analysis, whose generation may answer an edited design, is not consulted.
+with its typology copy, never the case's live inventory: a typology copied
+without its inventory gets none (`no-inventory`). Without a typology copy
+the activity has no typology (`no-typology`): the design's live analysis,
+whose generation may answer an edited design, is not consulted, and the
+case's live inventory is read only to give that reason.
 
 Design analyses follow the case analyses lifecycle: the same statuses, the same
 15-minute stale window, and completion and failure conditional on the job id of
@@ -3191,7 +3192,9 @@ callback (epic #1364, decision E), where `callbackIdsOf()`
 (`adapters/ats-feedback.utils.js`) reads the ids back. A tutor before #343
 copies `sessionId`, `phaseId`, `questionId` and `groupId` to the callback's
 top level: the adapter reads those, ignores `questionId`, and the job the
-callback correlates with gives the item instance and response.
+callback correlates with gives the item instance and response. That
+top-level fallback stays until ethicapp-ai-additions#343 is deployed; the
+generic model cutover runbook (#1381) orders its removal.
 
 ## Adapter Guidelines
 

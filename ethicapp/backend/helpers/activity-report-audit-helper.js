@@ -51,9 +51,8 @@ function sanitizeMetadata(metadata) {
  *
  * Reports are built per item type (#1375, epic #1364), so the row records the
  * responses report's item type as `metadata.itemType` (the chat transcript
- * has none). `design_type` (V4), the v1 design type, is no longer written:
- * a v2 design has none, and the column is left NULL for new rows until a
- * migration renames or drops it.
+ * has none). The v1 design type of V4 (`design_type`) was dropped by V57
+ * (#1380).
  *
  * @param {Object} options
  * @param {Object} options.req
@@ -85,7 +84,6 @@ export async function createActivityReportExportLog({
                 design_id,
                 report_type,
                 export_format,
-                design_type,
                 actor_user_id,
                 effective_user_id,
                 actor_role,
@@ -97,7 +95,7 @@ export async function createActivityReportExportLog({
                 metadata
             )
             VALUES (
-                $1, $2, $3, $4, $5, NULL, $6, $7,
+                $1, $2, $3, $4, $5, $6, $7,
                 $8, $9, $10, NULLIF($11, '')::inet, $12, $13, $14::jsonb
             )
             RETURNING *

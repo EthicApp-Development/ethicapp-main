@@ -1,6 +1,6 @@
-// Stored mediation decisions (#1222, V46, and their topic coverage, #1233,
-// V47): the store adapters write through, and the report reader that reads
-// them back.
+// Stored mediation decisions (#1222, V46, and their topic coverage, #1233):
+// the store adapters write through, with their message links (V56), and the
+// report reader that reads them back, aligned with the record from the links.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -89,10 +89,6 @@ test("stores each record once with its room, job, result and resolved messages",
         SERVICE_ID, record.decisionId, 11, 22, 301, 88,
         "8a6e0804-2bd0-4672-b79d-d97027f9071a", "0f8fad5b-d9cb-469f-a165-70867728950e",
         record.decidedAt, JSON.stringify(record),
-        [5001, 5002, null, null],
-        6001,
-        // A record without coverage stores no coverage evidence.
-        null,
         // The link table's rows (epic decision C): the resolved window
         // messages and the intervention.
         JSON.stringify([
@@ -101,12 +97,15 @@ test("stores each record once with its room, job, result and resolved messages",
             { chat_message_id: 6001, role: "intervention", topic_id: null },
         ]),
     ]);
-    assert.match(insert.sql, /coverage_evidence_chat_message_ids\) VALUES/);
+    // The positional id columns of V46 and V47 are gone (V57, #1380).
+    assert.doesNotMatch(insert.sql, /window_chat_message_ids|intervention_chat_message_id|coverage_evidence/);
+    assert.match(insert.sql, /job_id, result_id, decided_at, record\) VALUES/);
     assert.match(insert.sql,
         /INSERT INTO external_service_mediation_decision_messages \(decision_id, chat_message_id, role, topic_id\)/);
     // A link is written only for a message of the decision's room ($6).
     assert.match(insert.sql,
         /WHERE message\.id = link\.chat_message_id AND message\.chat_room_id = \$6 \)/);
+    assert.match(insert.sql, /jsonb_to_recordset\(\$11::jsonb\)/);
 });
 
 test("a decision without a room resolves no reference", async () => {
@@ -124,8 +123,7 @@ test("a decision without a room resolves no reference", async () => {
     // No lookup, so no window message and no link.
     assert.equal(calls.length, 1);
     assert.equal(calls[0].params[5], null);
-    assert.ok(calls[0].params[10].every(id => id === null));
-    assert.deepEqual(JSON.parse(calls[0].params[13]), []);
+    assert.deepEqual(JSON.parse(calls[0].params[10]), []);
 });
 
 test("a coverage's evidence resolves with the window's, also from earlier windows", async () => {
@@ -162,12 +160,10 @@ test("a coverage's evidence resolves with the window's, also from earlier window
     const params = calls[1].params;
     // The record is stored verbatim, its coverage included.
     assert.equal(params[9], JSON.stringify(record));
-    assert.deepEqual(params[10], [5121, 5122, null, null]);
-    assert.equal(params[12], JSON.stringify([[5101, 5104, null], [5122, null], [], []]));
     // Evidence rows name their topic; a message that is both in the window
     // and evidence has a row for each role.
     const topicIds = record.topicCoverage.topics.map(topic => topic.id);
-    assert.deepEqual(JSON.parse(params[13]), [
+    assert.deepEqual(JSON.parse(params[10]), [
         { chat_message_id: 5121, role: "window", topic_id: null },
         { chat_message_id: 5122, role: "window", topic_id: null },
         { chat_message_id: 5101, role: "evidence", topic_id: topicIds[0] },
@@ -225,8 +221,15 @@ test("the access is bound to its service", async () => {
 
 // ─── The report reader ──────────────────────────────────────────────────────
 
+// A decision's link rows as listMediationDecisions() returns them: each
+// with the correlation ids of the jobs that forwarded its message.
+function link(chatMessageId, role, correlationIds = [], topicId = null) {
+    return { chatMessageId, role, topicId, correlationIds };
+}
+
 function decisionRow(overrides = {}) {
     const record = example("constructive.es_CL.json");
+    const [first, second, , fourth] = record.window.messages.map(message => message.correlationId);
     return {
         id:                           "7",
         service_id:                   SERVICE_ID,
@@ -237,8 +240,13 @@ function decisionRow(overrides = {}) {
         group_id:                     301,
         result_id:                    "0f8fad5b-d9cb-469f-a165-70867728950e",
         record,
-        window_chat_message_ids:      ["5001", "5002", null, "5005"],
-        intervention_chat_message_id: "6001",
+        message_links:                [
+            link(5001, "window", [first]),
+            // Correlation ids compare without letter case.
+            link("5002", "window", [second.toUpperCase()]),
+            link(5005, "window", ["8a6e0804-2bd0-4672-b79d-d97027f90000", fourth]),
+            link(6001, "intervention"),
+        ],
         decided_at:                   new Date("2026-11-18T17:05:12.000Z"),
         received_at:                  new Date("2026-11-18T17:05:13.000Z"),
         job_id:                       "8a6e0804-2bd0-4672-b79d-d97027f9071a",
@@ -258,7 +266,7 @@ test("the reader returns the service's decisions of the session with their room 
                 decisionRow(),
                 decisionRow({ id: "8", session_id: 12 }),
                 decisionRow({ id: "9", service_id: "another-service" }),
-                decisionRow({ id: "10", job_id: null, intervention_chat_message_id: null }),
+                decisionRow({ id: "10", job_id: null, message_links: [] }),
             ];
         },
     };
@@ -290,16 +298,30 @@ test("the reader returns the service's decisions of the session with their room 
     });
     assert.equal(decisions[1].job, null);
     assert.equal(decisions[1].interventionChatMessageId, null);
+    assert.deepEqual(decisions[1].windowChatMessageIds, [null, null, null, null]);
     assert.ok(Object.isFrozen(decisions[0]));
 });
+
+function topic(record, index) {
+    return record.topicCoverage.topics[index].evidence.map(reference => reference.correlationId);
+}
 
 test("the reader gives a coverage's evidence as chat message ids, aligned with its topics", async () => {
     const record = example("topic-coverage.es_CL.json");
     const store = {
         listMediationDecisions: async () => [decisionRow({
-            decision_id:                        record.decisionId,
+            decision_id:   record.decisionId,
             record,
-            coverage_evidence_chat_message_ids: [["5101", 5104, null], ["5122", "x"], [], "?"],
+            message_links: [
+                link(5101, "evidence", [topic(record, 0)[0]], "T1"),
+                link("5104", "evidence", [topic(record, 0)[1]], "T1"),
+                // A window link does not resolve evidence, nor evidence of
+                // another topic.
+                link(5109, "window", [topic(record, 0)[2]]),
+                link(5122, "evidence", [topic(record, 1)[0]], "T2"),
+                link(5125, "evidence", [topic(record, 1)[1]], "T1"),
+                link("x", "evidence", ["6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0199"], "T2"),
+            ],
         })],
     };
     const reader = createReportResultsReader(store, { serviceId: SERVICE_ID, sessionId: 11 });

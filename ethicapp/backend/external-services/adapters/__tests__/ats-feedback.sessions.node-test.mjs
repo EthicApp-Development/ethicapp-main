@@ -203,17 +203,34 @@ async function registerAdapter({
                 sessionDescription: "",
                 designId:           12,
                 design:             DESIGN,
+                activityId:         77,
                 languageCode,
                 caseId:             34,
                 caseText:           "Case text.",
             }),
             resolveItemText:     async context => `Runtime question ${context.itemInstanceId}`,
             loadActivityLocale:  async () => "es_CL",
+            // The activity's copies (#1369, #1376): the launch copies a ready
+            // typology with the inventory it was generated against, so both
+            // exist or neither does; without them the case's live inventory
+            // only gives the reason.
             loadTutorModeInputs: args => loadTutorModeInputs(args, {
                 registry,
-                getDesignAnalysisRow: async () => (typologyDocument
-                    ? { status: typologyStatus, is_stale: false, document: typologyDocument }
-                    : null),
+                getActivityAnalysisRow: async ({ activityId, serviceId }) => {
+                    const copied = activityId === 77 && typologyDocument && typologyStatus === "ready"
+                        && inventoryRow?.status === "ready" && inventoryRow.document;
+                    if (!copied) {
+                        return null;
+                    }
+                    return {
+                        service_id: serviceId,
+                        document:   serviceId === TYPOLOGY_ID ? typologyDocument : inventoryRow.document,
+                        source:     "launch",
+                    };
+                },
+                getDesignAnalysisRow: async () => {
+                    throw new Error("a session never reads the design's analysis");
+                },
                 getCaseAnalysisRow: async () => inventoryRow,
             }),
             now,
@@ -417,15 +434,11 @@ test("each missing or failed input opens a basic session with its reason", async
             reason:  "inventory-disabled",
         },
         { name: "no typology analysis", options: { typologyDocument: null }, reason: "no-typology" },
+        // A typology still in flight or failed at launch was not copied.
         {
-            name:    "pending typology",
+            name:    "typology not ready at launch",
             options: { typologyDocument: { ...TYPOLOGY_DOCUMENT, typologies: [] }, typologyStatus: "processing" },
-            reason:  "typology-pending",
-        },
-        {
-            name:    "failed typology",
-            options: { typologyDocument: { ...TYPOLOGY_DOCUMENT, typologies: [] }, typologyStatus: "failed" },
-            reason:  "typology-failed",
+            reason:  "no-typology",
         },
         {
             name:    "typology switched off",
@@ -699,12 +712,8 @@ test("a phase set to enhanced keeps every fallback reason of #869", async () => 
         { options: { registry: modeAwareRegistry([TYPOLOGY_ID]) }, reason: "inventory-disabled" },
         { options: { typologyDocument: null }, reason: "no-typology" },
         {
-            options: { typologyDocument: { ...TYPOLOGY_DOCUMENT, typologies: [] }, typologyStatus: "processing" },
-            reason:  "typology-pending",
-        },
-        {
             options: { typologyDocument: { ...TYPOLOGY_DOCUMENT, typologies: [] }, typologyStatus: "failed" },
-            reason:  "typology-failed",
+            reason:  "no-typology",
         },
         { options: { registry: modeAwareRegistry([INVENTORY_ID]) }, reason: "typology-disabled" },
     ];
