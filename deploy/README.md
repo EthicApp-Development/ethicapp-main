@@ -308,7 +308,8 @@ When two phases of a set both hold data, the migration stops with
 and changes nothing (Flyway rolls it back). The application must not be
 started on the new release until the migration has run. To list the
 duplicates and what each phase holds, run this read-only query against the
-database:
+database (it reads tables V57 drops, so it is valid only before the generic
+model cutover):
 
 ```sql
 SELECT st.sesid,
@@ -378,7 +379,8 @@ check keeps a design's unchanged `case_id` on update, so the rows below remain
 until someone acts on them.
 
 Before deploying, run this read-only query against the production database and
-keep its output:
+keep its output. It reads `designs.locked`, which V57 drops, so it is valid
+only before the generic model cutover:
 
 ```sql
 SELECT d.id AS design_id,
@@ -695,25 +697,20 @@ its author names and its claim typologies are what `--apply` will store.
 
 ### Dry runs before the cutover
 
-A dry run can run against a running stack at any time, with `exec`. In the
-local Compose stack:
+The script reads the columns of V54 and V55, so its database must be at V55
+or later. In the local Compose stack, which applies every migration when it
+starts, a dry run can run against the running stack at any time, with `exec`:
 
 ```bash
 docker compose exec -T ethicapp \
   node /app/backend/scripts/upgrade-designs-to-v2.js --dry-run > design-upgrade-dry-run.json
 ```
 
-On a deployed installation, from the deployment workspace:
-
-```bash
-cd "$DEPLOY_PATH"
-set -a && . apps/ethicapp/generated/compose.env && set +a
-docker compose --project-name "$COMPOSE_PROJECT_NAME" \
-  --env-file apps/ethicapp/generated/compose.env \
-  exec -T ethicapp \
-  node /app/backend/scripts/upgrade-designs-to-v2.js --dry-run \
-  > "design-upgrade-dry-run-$(date +%Y-%m-%d).json"
-```
+A deployed installation runs a release without the script, on a database at
+V53, until the cutover. Its dry runs therefore go over a copy of its
+database, restored into a disposable PostgreSQL container and migrated with
+the cutover release's `db-migrations` image, as step 2 of "Generic Model
+Cutover" below describes.
 
 ### Running it at the cutover
 
@@ -724,21 +721,34 @@ before the canonical activity seed, which replaces a v1 seed design it finds
 by title with the manifest's v2 document; a design already v2 keeps its
 positional claim typology.
 
+Step 6 of "Generic Model Cutover" below gives the whole sequence of the
+cutover release on a deployed installation, with V57 and the checks after
+each step; this section explains the conversion's part of it.
+
 So the script runs in a one-off container of the new `ethicapp` image, after
 the migration job and before the services start:
 
-- `--entrypoint node` replaces `/app/entrypoint.sh`, which ignores the
+- `--entrypoint sh` replaces `/app/entrypoint.sh`, which ignores the
   command it is given and starts the web process. Without the entrypoint, the
   container runs neither the web process nor the seeds.
+- The `ethicapp` image carries no backend `node_modules`: the entrypoint
+  installs them with `npm ci` each time a container starts. A one-off
+  container that skips it must install them itself, so the command runs
+  `npm ci` in `/app/backend` before the script, with npm's output on standard
+  error to keep the report alone on standard output. It needs the same access
+  to the npm registry as every start of the service. Running the script with
+  `--entrypoint node` fails with `Cannot find package 'pg'` (found in the
+  rehearsal of #1381 on a copy of staging).
 - `-e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false` sets the canonical seed's
   existing switch to off for that run. The entrypoint, which reads it (and
   runs the seed when `NODE_ENV` is `development`), does not run, so the
   switch is a safeguard that states the intent; no new variable is needed.
 - `docker compose run` starts the services `ethicapp` depends on. In the
   local stack these include `flyway`, so the migrations are applied first.
-  Locally, the backend's dependencies come from the
+  Locally, the backend's dependencies are also in the
   `ethicapp_backend_node_modules` volume, which the development entrypoint
-  fills the first time the stack starts.
+  fills the first time the stack starts; the command's `npm ci` reinstalls
+  them there, which takes a few seconds.
 
 On a deployed installation, from the deployment workspace:
 
@@ -754,8 +764,8 @@ On a deployed installation, from the deployment workspace:
    set -a && . apps/ethicapp/generated/compose.env && set +a
    docker compose --project-name "$COMPOSE_PROJECT_NAME" \
      --env-file apps/ethicapp/generated/compose.env \
-     run --rm -T --entrypoint node -e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false \
-     ethicapp /app/backend/scripts/upgrade-designs-to-v2.js --dry-run \
+     run --rm -T --entrypoint sh -e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false \
+     ethicapp -c 'cd /app/backend && npm ci --no-audit --no-fund >&2 && exec node scripts/upgrade-designs-to-v2.js --dry-run' \
      > "design-upgrade-dry-run-$(date +%Y-%m-%d).json"
    ```
 
@@ -765,14 +775,1000 @@ On a deployed installation, from the deployment workspace:
    ```bash
    docker compose --project-name "$COMPOSE_PROJECT_NAME" \
      --env-file apps/ethicapp/generated/compose.env \
-     run --rm -T --entrypoint node -e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false \
-     ethicapp /app/backend/scripts/upgrade-designs-to-v2.js --apply --cutover \
+     run --rm -T --entrypoint sh -e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false \
+     ethicapp -c 'cd /app/backend && npm ci --no-audit --no-fund >&2 && exec node scripts/upgrade-designs-to-v2.js --apply --cutover' \
      > "design-upgrade-apply-$(date +%Y-%m-%d).json"
    ```
 
    If its `changedConcurrently` count is not zero, run it again.
 6. Start the services (`docker compose ... up -d`), and take NGINX out of
    maintenance mode if it was in it.
+
+## Generic Model Cutover
+
+The cutover release ships epic #1321 (design documents v2) and epic #1364
+(the generic item, response and chat model of roadmap #1294) together. On a
+target running `v2026.12.20.1` (Flyway V53) it applies four migrations:
+
+- V54 stores each design's completeness, and V55 the author name of a
+  forgotten teacher's design ("Design Documents v2 Cutover" above);
+- V56 adds the generic tables (`item_instances`, `responses`, `chat_rooms`,
+  `chat_messages`), the activity's design snapshot and the new references of
+  AI service jobs, results and mediation decisions; it changes no existing
+  row;
+- V57 (`database/migrations/V57__drop_legacy_activity_tables_and_wipe_activities.sql`,
+  #1380) deletes every activity, finished or not (decision B of epic #1364):
+  - it drops the legacy tables `differential_selection`, `differential_chat`,
+    `differential`, `actor_selection`, `actors`, `chat`, `jigsaw_users` and
+    `jigsaw_role`, with V31's indexes on them;
+  - it wipes with plain `DELETE`s: every mediation decision (their message
+    links cascade); the AI service results tied to an activity, or whose job
+    is, or without a job and whose `raw_payload` names a session; the jobs
+    tied to an activity; then chat rooms, item instances, `activity` rows,
+    report export audit rows, finalizations, pseudonyms, teams and their
+    members, session participants, phases (`stages`) and sessions;
+  - it drops the replaced columns: `question_id`, `source_kind` and
+    `source_id` of external service jobs, `question_id` of results, the V46
+    and V47 message id columns of mediation decisions,
+    `activity_report_exports.design_type` and `designs.locked`;
+  - it makes `activity.design_snapshot`, `design_schema_version` and
+    `session` NOT NULL, with a unique index on `activity(session)`.
+
+  Users, cases, designs, design analyses, case analyses and takeout requests
+  stay, and so do the AI service jobs of case and design analyses and of
+  forgotten users (`user-forgotten`), with their results. On the local
+  development dump of the #1380 and #1381 rehearsals it took 123 sessions,
+  118 activities, 765 jobs and 270 results to 0 sessions, 0 activities, 145
+  jobs and 39 results, with users, cases, designs and analyses unchanged.
+
+  The `DELETE`s keep the sequences (no `RESTART IDENTITY`), so a new session,
+  activity, phase, group or room never reuses the id of a wiped one. Ids that
+  outlive the wipe stay unambiguous: participants' drafts in their browsers'
+  local storage, the descriptor cache in Redis, Polyadic's room names and the
+  research archives.
+
+No file needs deleting with the activities, and V57 queues nothing in
+`upload_deletion_requests`. Reports are streamed to the teacher as CSV and
+never stored; `activity_report_exports` holds audit rows only; the uploads
+hold only `cases/`, `user-profiles/` and `takeouts/`, none of them tied to a
+session.
+
+After the migrations, the design conversion of "Design Documents v2
+Cutover" turns every stored design into `ethicapp-design/v2` before the web
+service takes traffic. On the targets that use AI, the AI Additions release
+of ethicapp-ai-additions#343 is deployed before the cutover day, and its
+cleanup commands run in step 5.
+
+V57 cannot be undone. Teachers keep their activities through the reports and
+the takeout, and the full database dump of step 4 keeps everything for
+research and as the only way back (step 8).
+
+The runbook runs on staging first, then on production. Production uandes
+and production UVa may share a day; UVa has no AI Additions, so step 5 and
+the AI checks of step 7 do not apply to it. A target that holds
+only test data, such as staging after the reset of ethicapp-deployment#62,
+needs no announcement, report or takeout deadline and no research dump; it
+still needs the dump of step 4 as its rollback point.
+
+| Step | When | Downtime |
+| --- | --- | --- |
+| 1. Announcement | Cutover day minus 14 days, reminders at minus 7 and minus 1 | None |
+| 2. Rehearsal on a copy | Before the announcement, and again in the last week | None |
+| 3. Reports and takeout packages | Until the deadlines of step 1 | None |
+| 4. Freeze and dump | Cutover day | The target is closed from here |
+| 5. AI Additions cleanup | Cutover day, after step 4 | Closed |
+| 6. Deployment | Cutover day | Closed until 6.7 |
+| 7. Verification | Cutover day, right after 6.7 | None |
+| 8. Rollback limits | Read before step 4 | |
+| 9. Deployment record | During and after the cutover | |
+
+### Releases that ship together
+
+| Project | Release | Images |
+| --- | --- | --- |
+| ethicapp-main | `<release-tag>`, the cutover release | `ethicapp` (and `ethicapp-pdf-worker`, which uses it), `ethicapp-student`, `ethicapp-management-console`, `ethicapp-db-migrations`. From `main` to the integration branch with #1380 the changed paths are `ethicapp/`, `canonical-schemas/`, `ethicapp-student/`, `management-console/`, `database/`, `deploy/` and documentation, so `ethicapp-auth-backend`, `ethicapp-nginx` and `ethicapp-external-mock-service` do not change. The release pull request recomputes this list from its own diff. |
+| ethicapp-ai-additions | `<ai-additions-release-tag>`, the AI Additions release that contains ethicapp-ai-additions#344 (#343); its tag is set when that release is cut | `ats-flask-app`, `ats-celery-worker`, `poly-backend`, `case-analyst`. No migration. Only on targets with AI Additions, and deployed before the cutover day (step 5). |
+
+No environment variable is added, renamed or removed: the contract copy of
+the deployment repository stays byte-identical to `deploy/env.contract.yml`
+at `<release-tag>`, and the AI Additions release adds none either. If #1380
+adds one, the pin pull request in
+`ethicapp-deployment` adds it, as AGENTS.md section 7 requires.
+
+### Command conventions
+
+Run steps 4 to 7 from one bash shell on the target's host, with Docker and
+read access to the target's uploads directory. Never paste personal data
+(names, emails of real people, row contents) or secrets into issues, pull
+requests or deployment records; counts, checksums, file names, ids of test
+accounts and run ids are fine.
+
+```bash
+TARGET=<deployment-target>       # for example ethicapp-staging-uandes
+PROJECT=<compose-project>        # COMPOSE_PROJECT_NAME in the target's deployment manifest
+DIR=<deploy-dir>                 # holds apps/ethicapp/generated/compose.env for this target
+DB=<postgresql-container>        # normally "$PROJECT-postgresql-1"; check with docker ps
+UPLOADS=<uploads-host-path>      # the target's uploads host path, from its manifest
+KIT=<backup-kit-dir>             # production backup kit built from <release-tag>
+ARCHIVE=<archive-dir>            # created empty for the cutover, see step 4
+TAG=<release-tag>
+
+# Docker Compose for this target. Refuses to run when the rendered
+# compose.env belongs to another target (in local deployment mode, targets
+# that share a runner workspace overwrite each other's rendered files).
+dc() {
+  (
+    cd "$DIR" || exit 1
+    set -a
+    . apps/ethicapp/generated/compose.env || exit 1
+    set +a
+    if [ "$COMPOSE_PROJECT_NAME" != "$PROJECT" ]; then
+      echo "compose.env in $DIR is for '$COMPOSE_PROJECT_NAME', expected '$PROJECT'" >&2
+      exit 1
+    fi
+    docker compose --project-name "$COMPOSE_PROJECT_NAME" \
+      --env-file apps/ethicapp/generated/compose.env "$@"
+  )
+}
+
+# psql in the target's database container.
+sql() { docker exec -i "$DB" psql -U postgres -d ethicapp -v ON_ERROR_STOP=1 "$@"; }
+
+# The rows the cutover keeps and the rows it wipes, as counts.
+wipe_counts() {
+  sql -At -F ' ' <<'SQL'
+SELECT 'kept: users', count(*) FROM users
+UNION ALL SELECT 'kept: cases', count(*) FROM ethical_cases
+UNION ALL SELECT 'kept: designs', count(*) FROM designs
+UNION ALL SELECT 'kept: design analyses', count(*) FROM design_analyses
+UNION ALL SELECT 'kept: case analyses', count(*) FROM case_analyses
+UNION ALL SELECT 'kept: takeout requests', count(*) FROM takeout_requests
+UNION ALL SELECT 'wiped: sessions', count(*) FROM sessions
+UNION ALL SELECT 'wiped: activities', count(*) FROM activity
+UNION ALL SELECT 'wiped: phases', count(*) FROM stages
+UNION ALL SELECT 'wiped: participants', count(*) FROM sesusers
+UNION ALL SELECT 'wiped: report export audit rows', count(*) FROM activity_report_exports
+UNION ALL SELECT 'wiped: mediation decisions', count(*) FROM external_service_mediation_decisions;
+SQL
+}
+```
+
+The image names follow `INSTALL.md`, "Publishable Images", with the owner
+`ethicapp-development`.
+
+### 1. Cutover announcement and takeout deadline
+
+The maintainer sends the messages through `<communication-channel>`, in the
+installation's language, to every teacher with an account and to the
+administrators. Teachers relay to their participants. Fill in the dates:
+
+- `<cutover-date>` and `<window>`: when the target closes and when it is
+  expected to open again (America/Santiago for uandes, Europe/Madrid for
+  UVa);
+- `<takeout-deadline>`: two days before the cutover, so that every package
+  is built before the freeze (the web process builds one package at a time);
+- `<reports-deadline>`: the end of the day before the cutover.
+
+The first message, 14 days before the cutover, says:
+
+1. On `<cutover-date>` EthicApp closes during `<window>` for an update that
+   deletes every activity, finished or not: its participants, groups,
+   responses, chat messages and the AI services' feedback on them.
+   Accounts, passwords, cases and designs stay.
+2. Download the reports you need before `<reports-deadline>`: on the
+   Actividades page, open "Reportes" for each activity (archived ones are
+   under "Archivadas"), accept the notice, and use "Descargar respuestas" and
+   "Descargar chat". The reports include the columns AI services add, which
+   are complete only until the cutover.
+3. Request your data package before `<takeout-deadline>`: profile page,
+   "Descargar mis datos". It holds your cases with their files, your designs
+   and your activities with their participants' responses and chat. Once it
+   is ready you can download it for 7 days, also after the cutover. A
+   package requested after the cutover no longer holds the deleted
+   activities.
+4. Finish your activities before `<cutover-date>` and do not plan sessions
+   across it. Activities left open are deleted too.
+5. Designs move to a new format. Ranking designs stay unavailable until the
+   ranking item type returns. A phase with more than three semantic
+   differential questions must be split before the design can be launched
+   (decision J of epic #1364); the teachers concerned receive a list of their
+   designs (step 2). Designs already launched become editable.
+6. For participants: the activities you joined and your responses and
+   messages are deleted. Participants have no download of their own; ask
+   your teacher before `<reports-deadline>` if you want a copy of your
+   contributions.
+7. A full copy of the database, deleted activities included, and a copy of
+   the Polyadic agent's conversation data are kept for 24 months, for
+   research only. Only Claudio Álvarez may access them, and requests about
+   them go to him (decision K of epic #1364).
+
+Seven days before, a reminder repeats items 1 to 4, and the teachers of the
+designs found in step 2 receive their list. The day before, a last reminder
+goes with the list of activities still open, sent to their teachers:
+
+```bash
+sql -At -F ' | ' <<'SQL'
+SELECT s.creator, count(*) AS open_activities
+FROM sessions AS s
+JOIN activity AS a ON a.session = s.id
+WHERE s.status IS DISTINCT FROM 3
+GROUP BY s.creator
+ORDER BY s.creator;
+SQL
+```
+
+Status 3 is `finished` (`ethicapp/common/modules/session-status.js`). The
+query gives user ids; look up their emails on the host when writing to
+them, and keep the emails out of the record.
+
+### 2. Rehearsal on a database copy
+
+Before the announcement, and again in the last week, rehearse the migration
+and the design conversion on a copy of each target's database with the
+cutover release's images. The rehearsal on staging's copy is the acceptance
+check of #1381; the dry runs over copies of staging and production are the
+ones epic #1321 asks for. Run it on the target's host, so the copy does not
+travel: a disposable PostgreSQL container on a network of its own, with no
+published port, removed afterwards.
+
+1. Take the copy. The newest set of the target's daily backup will do; else
+   take one with the kit (step 4's command with its own prefix and
+   directory).
+
+   ```bash
+   COPY=<path-to-a-recent-dump-of-the-target>
+   REH=ethicapp-cutover-rehearsal
+   ```
+
+2. Restore it:
+
+   ```bash
+   docker network create "$REH"
+   docker run -d --name "$REH-pg" --network "$REH" \
+     -e POSTGRES_PASSWORD=rehearsal -e POSTGRES_DB=ethicapp postgres:16
+   until docker exec "$REH-pg" pg_isready -h 127.0.0.1 -U postgres -d ethicapp; do sleep 1; done
+   docker exec -i "$REH-pg" pg_restore -U postgres -d ethicapp \
+     --no-owner --no-privileges --exit-on-error < "$COPY"
+   ```
+
+   Check: `pg_restore` exits 0. `pg_isready -h 127.0.0.1` waits for the
+   final server; the image's first start runs a temporary one on the socket
+   only.
+
+3. Count, migrate, count again:
+
+   ```bash
+   reh_sql() { docker exec -i "$REH-pg" psql -U postgres -d ethicapp -v ON_ERROR_STOP=1 "$@"; }
+   DB="$REH-pg" wipe_counts > rehearsal-counts-before.txt
+   time docker run --rm --network "$REH" \
+     -e PGHOST="$REH-pg" -e PGUSER=postgres -e PGPASSWORD=rehearsal -e PGDATABASE=ethicapp \
+     "ghcr.io/ethicapp-development/ethicapp-db-migrations:$TAG" migrate
+   DB="$REH-pg" wipe_counts > rehearsal-counts-after.txt
+   ```
+
+   Check: Flyway ends with `now at version v57`; every "kept" count is
+   unchanged and every "wiped" count is 0. The time Flyway takes sizes that
+   part of the window.
+
+4. Dry run with the cutover release's `ethicapp` image:
+
+   ```bash
+   R="design-upgrade-dry-run-$TARGET-copy-$(date +%Y-%m-%d).json"
+   time docker run --rm --network "$REH" --entrypoint sh \
+     -e PGHOST="$REH-pg" -e PGUSER=postgres -e PGPASSWORD=rehearsal -e PGDATABASE=ethicapp \
+     -e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false \
+     "ghcr.io/ethicapp-development/ethicapp:$TAG" \
+     -c 'cd /app/backend && npm ci --no-audit --no-fund >&2 && exec node scripts/upgrade-designs-to-v2.js --dry-run' > "$R"
+   ```
+
+   Its progress and summary go to standard error, with npm's output, and the
+   report to `$R`.
+
+5. Read the report ("The report" above):
+
+   ```bash
+   jq '.counts | {total, v1, alreadyV2, otherDocuments, convertible, withShapeErrors,
+                  incomplete, authorNamesToKeep, claimTypologies, claimTypologiesToRewrite,
+                  claimTypologyUnitsKept}' "$R"
+   jq '.counts | {byShapeErrorCode, byCompletenessCode, byAuthorNameOutcome,
+                  byInputHashOutcome, byKeptUnitReason}' "$R"
+   ```
+
+   What to look for:
+
+   - `withShapeErrors` and `byShapeErrorCode`. `--apply` leaves these
+     designs v1, and the cutover release lists a v1 design with an empty
+     title and refuses to launch it. Settle each one with its teacher before
+     the cutover. `otherDocuments` counts documents that are neither v1 nor
+     v2; treat them the same way.
+   - `incomplete` by completeness code. `item-type-unavailable` is expected
+     for converted ranking designs, which stay hidden until the rankable
+     list ships. `too-many-items-of-type` counts converted designs with more
+     than three semantic differential items in one phase (`designs`) and
+     their phases over the limit (`occurrences`): decision J leaves them
+     incomplete until a teacher splits the phase. A converted ranking phase
+     holds one rankable list, so in converted designs this code always means
+     semantic differential. Other codes (`empty-text`, `phase-without-items`
+     and the rest) are drafts that were incomplete before.
+   - `authorNamesToKeep` and `byAuthorNameOutcome`. `from-metainfo` names are
+     stored for designs of forgotten teachers; `email` and `blank` store
+     nothing.
+   - Claim typologies, by `byInputHashOutcome`. `rewritten` needs no new
+     generation. `out-of-date` and `unverified` keep the stored hash, so the
+     next save of the design requests a generation from Case Analyst.
+     `in-flight` means a generation was running when the copy was taken;
+     the cutover run decides again. `byKeptUnitReason` counts the units that
+     keep a positional id (`text-changed`, `no-text-hash`, `no-question`).
+
+   The teachers to write to (item 5 of step 1):
+
+   ```bash
+   jq -r '[.designs[]
+           | select(.outcome == "shape-errors"
+                    or any(.completenessErrors[]?; .code == "too-many-items-of-type"))
+           | .creatorId] | unique | .[]' "$R"
+   ```
+
+6. Optionally, `--apply --cutover` on the same copy shows what the cutover
+   run writes, and a second dry run then reports every design `already-v2`:
+
+   ```bash
+   docker run --rm --network "$REH" --entrypoint sh \
+     -e PGHOST="$REH-pg" -e PGUSER=postgres -e PGPASSWORD=rehearsal -e PGDATABASE=ethicapp \
+     -e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false \
+     "ghcr.io/ethicapp-development/ethicapp:$TAG" \
+     -c 'cd /app/backend && npm ci --no-audit --no-fund >&2 && exec node scripts/upgrade-designs-to-v2.js --apply --cutover' > "${R%.json}-apply.json"
+   reh_sql -At -F ' ' -c "SELECT coalesce(design->>'schemaVersion', 'not v2'), complete, count(*)
+                          FROM designs GROUP BY 1, 2 ORDER BY 1, 2"
+   ```
+
+7. Remove the rehearsal:
+
+   ```bash
+   docker rm -f -v "$REH-pg" && docker network rm "$REH"
+   ```
+
+Keep the reports and the count files for the deployment record (step 9).
+They hold ids and codes, no names, emails or design text.
+
+### 3. Reports and takeout packages
+
+Until the deadlines, teachers download what they need (items 2 and 3 of
+step 1). Administrators can follow the takeout queue:
+
+```bash
+sql -At -F ' ' -c "SELECT status, count(*) FROM takeout_requests GROUP BY status ORDER BY status"
+```
+
+A request still `requested` or `processing` at the freeze must finish
+before the services stop (step 4), or its package would be built after V57,
+without the activities. Ready packages stay downloadable for their 7 days
+after the cutover: V57 keeps `takeout_requests`, and the files under
+`takeouts/` stay in the uploads.
+
+A package requested before the cutover is built by the release running then,
+with `main`'s v1 exporter: an `ethicapp-takeout/v1` package whose activities
+are `ethicapp-activity-export/v1` documents. A package requested after the
+cutover is `ethicapp-takeout/v2` and holds `ethicapp-activity-export/v2`
+documents of the activities launched since; until there are some, it holds
+none.
+
+### 4. Freeze and research dump
+
+1. The gate, 30 minutes before the window, on the running old release. Rows
+   marked "must be 0" must be zero before going on; the others go into the
+   record:
+
+   ```bash
+   install -d -m 0700 "$ARCHIVE"
+   sql -At -F ' ' <<'SQL' | tee "$ARCHIVE/freeze-gate.txt"
+   SELECT 'must be 0: takeouts in progress', count(*)
+     FROM takeout_requests WHERE status IN ('requested', 'processing')
+   UNION ALL SELECT 'must be 0: live hook jobs, last 24 h', count(*) FROM external_service_jobs
+     WHERE kind = 'hook' AND status IN ('pending', 'dispatched', 'callback-received')
+       AND created_at > now() - interval '24 hours'
+   UNION ALL SELECT 'must be 0: pending callback results, last 24 h', count(*) FROM external_service_results
+     WHERE status = 'pending' AND received_at > now() - interval '24 hours'
+   UNION ALL SELECT 'must be 0: analyses in flight, last 15 min',
+     (SELECT count(*) FROM case_analyses
+        WHERE status IN ('requested', 'processing') AND updated_at > now() - interval '15 minutes')
+     + (SELECT count(*) FROM design_analyses
+        WHERE status IN ('requested', 'processing') AND updated_at > now() - interval '15 minutes')
+   UNION ALL SELECT 'info: activities not finished (wiped anyway)', count(*) FROM sessions AS s
+     WHERE s.status IS DISTINCT FROM 3 AND EXISTS (SELECT 1 FROM activity AS a WHERE a.session = s.id)
+   UNION ALL SELECT 'info: activity finalizations', count(*) FROM activity_finalizations
+   UNION ALL SELECT 'info: live room jobs', count(*) FROM external_service_jobs
+     WHERE kind = 'room' AND status IN ('pending', 'open')
+   UNION ALL SELECT 'info: takeout packages ready', count(*) FROM takeout_requests WHERE status = 'ready'
+   UNION ALL SELECT 'info: upload deletions pending', count(*) FROM upload_deletion_requests WHERE status = 'pending'
+   UNION ALL SELECT 'info: erasure requests not done', count(*) FROM user_erasure_requests WHERE status <> 'done';
+   SQL
+   ```
+
+   Live room jobs are Polyadic rooms still open in AI Additions; V57 deletes
+   the jobs, and step 5 deletes the rooms.
+
+2. Maintenance mode, with the services still running so that the queues
+   drain (takeout packages, PDF renders, upload deletions, erasure
+   requests):
+
+   ```bash
+   date -u +%Y-%m-%dT%H:%M:%SZ | tee "$ARCHIVE/freeze-start.txt"
+   NGINX_MAINTENANCE_MODE=true NGINX_MAINTENANCE_RETRY_AFTER=<seconds> dc up -d --no-deps nginx
+   curl -sI "https://<public-host>/" | head -n 5
+   ```
+
+   Check: `503` with `Retry-After`. `--no-deps` keeps Compose from
+   restarting the application services.
+
+3. After a few minutes, run the gate again and append it to
+   `$ARCHIVE/freeze-gate.txt`. When the "must be 0" rows are zero and the
+   queues are stable, stop the application services; `postgresql` and both
+   Redis services stay up:
+
+   ```bash
+   dc stop ethicapp ethicapp-pdf-worker ethicapp-student auth-backend management-console
+   dc ps
+   ```
+
+4. The counts before the cutover:
+
+   ```bash
+   wipe_counts | tee "$ARCHIVE/counts-before.txt"
+   ```
+
+5. The dump and the uploads archive, with the kit, under a prefix of their
+   own so that no retention prunes them:
+
+   ```bash
+   ( cd "$KIT" &&
+     BACKUP_DB_CONTAINER="$DB" \
+     PGHOST=localhost PGPORT=5432 PGUSER=postgres PGDATABASE=ethicapp PGSSLMODE=disable \
+     PGPASSWORD="$(docker exec "$DB" printenv POSTGRES_PASSWORD)" \
+     BACKUP_UPLOADS=true UPLOADS_PATH="$UPLOADS" \
+     BACKUP_DIR="$ARCHIVE" BACKUP_PREFIX=ethicapp-cutover-archive BACKUP_RETENTION_COUNT=100 \
+     ./production-backup.sh )
+   cd "$ARCHIVE"
+   SET=$(ls ethicapp-cutover-archive-*.dump | sed 's/\.dump$//')   # exactly one set
+   chmod 0600 "$SET.dump" "$SET-uploads.tar.gz"
+   sha256sum "$SET.dump" "$SET-uploads.tar.gz" | tee "$SET.sha256"
+   docker exec -i "$DB" pg_restore --list < "$SET.dump" | wc -l
+   tar -tzf "$SET-uploads.tar.gz" | wc -l
+   ```
+
+   Check: the kit exits 0 and logs both paths with sizes above zero;
+   `pg_restore --list` and `tar -tzf` read their files. The dump is at V53
+   and holds the activities in the legacy tables; it is the rollback point
+   of step 8 and the research archive.
+
+The research archive holds every participant's responses and messages, the
+accounts' names and emails, and everything else in the database. It must
+not go to the deployment repository, GitHub (issues, pull requests, releases,
+artifacts), chat tools, the uploads volume or any path NGINX serves, the
+daily backup directory, or any storage without access control. A copy that
+leaves the host is encrypted first (for example
+`gpg --symmetric --cipher-algo AES256 "$SET.dump"`) and checked with the
+`.sha256` file where it lands. The record says where every copy is.
+
+Decision K of epic #1364 (2026-12-22) sets the rules for this archive and for
+the `ai-db` archive of step 5: they are kept for 24 months from the dump
+date, for research only, and only Claudio Álvarez may access them. Requests
+about them go to him. Both are deleted, with every copy, on the dump date
+plus 24 months, which the record states. Forgetting an account after the
+cutover does not reach the archives; a request about one's data in them goes
+to him as well.
+
+#### Local restore of the research dump
+
+A researcher restores the archive on a machine with an encrypted disk, into
+a disposable PostgreSQL 16 container that listens on localhost only. Never
+restore it into an EthicApp stack: the stack would send email, run the phase
+deadline runner and send participants' text to AI services.
+
+```bash
+DUMP=/path/to/ethicapp-cutover-archive-YYYYMMDD-HHMMSS.dump
+sha256sum -c ethicapp-cutover-archive-YYYYMMDD-HHMMSS.sha256   # macOS: shasum -a 256 -c
+docker run -d --name ethicapp-archive \
+  -e POSTGRES_PASSWORD=<local-password> -e POSTGRES_DB=ethicapp \
+  -p 127.0.0.1:55432:5432 postgres:16
+until docker exec ethicapp-archive pg_isready -h 127.0.0.1 -U postgres -d ethicapp; do sleep 1; done
+docker exec -i ethicapp-archive pg_restore -U postgres -d ethicapp \
+  --no-owner --no-privileges --exit-on-error < "$DUMP"
+docker exec ethicapp-archive psql -U postgres -d ethicapp -At -c \
+  "SELECT max(version::int) FROM flyway_schema_history WHERE version IS NOT NULL"
+```
+
+The last query answers 53. The schema is the one of migrations V1 to V53 at
+tag `v2026.12.20.1`, with semantic differential data in `differential`,
+`differential_selection` and `differential_chat`, and ranking data in
+`actors`, `actor_selection` and `chat`. Connect with any PostgreSQL client at
+`127.0.0.1:55432`. When done, remove the container and its data with
+`docker rm -f -v ethicapp-archive`.
+
+### 5. AI Additions cleanup
+
+On targets with AI Additions (staging uandes and production uandes), AI
+Additions holds data of the wiped activities that V57 does not reach:
+
+- Polyadic's rows in `ai-db`, with no expiry: room sessions named
+  `ethicapp-s<session>-p<phase>-g<group>`, their messages, with the
+  participants' texts and EthicApp user ids in `participant_id`, and their
+  room participants;
+- the tutor's (ATS) data in Redis (DB 1). EthicApp closes its tutor sessions
+  when each phase ends, so after a normal flow only the owner index
+  `user_tasks:<EthicApp user id>` is left: the user's task ids with session
+  id and client, and no argument or response text. With the default 24-hour
+  session setting, an open session lives 24 hours, the Celery result of a
+  task 24 hours after the task ends, and the owner index up to about 49
+  hours after each submission. Two days after the freeze, nothing of the
+  wiped activities is left there, even without the cleanup of item 5;
+- Case Analyst's results in Redis, which expire after an hour; they concern
+  cases and designs, which the wipe keeps.
+
+The procedure is ethicapp-ai-additions `deploy/README.md`, "Cleanup after
+EthicApp's generic model cutover" (ethicapp-ai-additions#343, PR #344). Its
+commands ship in the `poly-backend` and `ats-flask-app` images of
+`<ai-additions-release-tag>`, so that release is deployed first, before the
+cutover day, with `Deploy EthicApp AI Additions`, `action=deploy`, for the
+matching AI Additions target. It is compatible with the EthicApp release
+running before the cutover: the tutor echoes `client_context` and, for one
+more release, still sends the top-level `sessionId`, `phaseId`, `groupId`
+and `userId`; it drops only `questionId`, which the earlier EthicApp
+tolerates. It rolls back on its own pin, independently of EthicApp.
+
+Run this step after the reports deadline, since the AI columns of the
+reports come from the services when a report is built, and after the dump of
+step 4. Targets without AI services (production UVa) skip it.
+
+```bash
+AI_PROJECT=<ai-additions-compose-project>   # ai-additions-stg-uandes or ai-additions-prod-uandes
+AI_DIR=<ai-additions-deploy-dir>            # holds apps/ethicapp-ai-additions/generated/compose.env
+AI_DB=<ai-db-container>                     # normally "$AI_PROJECT-ai-db-1"; check with docker ps
+CLIENT_ID=<ethicapp-platform-client-id>     # ETHICAPP_PLATFORM_CLIENT_ID of the target, default ethicapp-platform
+
+# Docker Compose for the AI Additions target, as dc does for EthicApp.
+dcai() {
+  (
+    cd "$AI_DIR" || exit 1
+    set -a
+    . apps/ethicapp-ai-additions/generated/compose.env || exit 1
+    set +a
+    if [ "$COMPOSE_PROJECT_NAME" != "$AI_PROJECT" ]; then
+      echo "compose.env in $AI_DIR is for '$COMPOSE_PROJECT_NAME', expected '$AI_PROJECT'" >&2
+      exit 1
+    fi
+    docker compose --project-name "$COMPOSE_PROJECT_NAME" \
+      --env-file apps/ethicapp-ai-additions/generated/compose.env "$@"
+  )
+}
+
+# psql in ai-db, as its superuser, with the container's own user and database.
+ai_sql() { docker exec -i "$AI_DB" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 "$@"' sh "$@"; }
+```
+
+`ai-db` is the AI Additions stack's PostgreSQL 17 (`postgres:17`). Its
+database is `AI_ADDITIONS_DB_NAME` (`ai_additions` on both uandes targets)
+and its superuser `AI_ADDITIONS_DB_ADMIN_USER` (`ai_additions_admin`);
+Polyadic's tables are in the schema `polyadic_agents`. The service names are
+those of the deployment's AI Additions Compose files (`poly-backend`,
+`ats-flask-app`, `ai-db`); ethicapp-ai-additions' root development stack
+calls the first two `pa-backend` and `at-backend`.
+
+1. Check the release and stop Polyadic, so that no room writes while the
+   dump and the cleanup run and no room of a wiped activity stays in memory:
+
+   ```bash
+   dcai images poly-backend ats-flask-app
+   dcai stop poly-backend
+   ```
+
+   Check: both images carry `<ai-additions-release-tag>`.
+
+2. The Polyadic counts before the dump:
+
+   ```bash
+   ai_sql -At -F ' ' <<'SQL' | tee "$ARCHIVE/polyadic-counts-before.txt"
+   SELECT 'rooms, old names', count(*) FROM polyadic_agents.room_sessions
+     WHERE room_name ~ '^ethicapp-s[0-9]+-p[0-9]+-g[0-9]+$'
+   UNION ALL SELECT 'rooms, ethicapp-r names', count(*) FROM polyadic_agents.room_sessions
+     WHERE room_name ~ '^ethicapp-r[0-9]+$'
+   UNION ALL SELECT 'rooms, all', count(*) FROM polyadic_agents.room_sessions
+   UNION ALL SELECT 'messages, all', count(*) FROM polyadic_agents.messages
+   UNION ALL SELECT 'Polyadic schema version', max(version::int)
+     FROM polyadic_agents.flyway_schema_history WHERE version IS NOT NULL;
+   SQL
+   ```
+
+3. The `ai-db` research dump, before the cleanup (decision K). Polyadic writes
+   messages on its own initiative, outside the calls EthicApp makes, so
+   EthicApp's tables of external service calls cannot be assumed to hold the
+   whole content of its rooms; this dump keeps it:
+
+   ```bash
+   cd "$ARCHIVE"
+   AI_SET=ai-db-cutover-archive-$(date -u +%Y%m%d-%H%M%S)
+   docker exec "$AI_DB" sh -c \
+     'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --schema=polyadic_agents --format=custom' \
+     > "$AI_SET.dump"
+   chmod 0600 "$AI_SET.dump"
+   sha256sum "$AI_SET.dump" | tee "$AI_SET.sha256"
+   docker exec -i "$AI_DB" pg_restore --list < "$AI_SET.dump" | wc -l
+   ```
+
+   Check: the dump is larger than zero and `pg_restore --list` reads it. The
+   dump keeps the schema's owner and grants, so step 8 can restore it in
+   place. It holds EthicApp user ids and the participants' and agent's
+   messages: the storage, retention and access rules of step 4 apply to it
+   unchanged.
+
+4. The Polyadic cleanup, a dry run first, then the deletion, then Polyadic
+   started again:
+
+   ```bash
+   FREEZE=$(cat "$ARCHIVE/freeze-start.txt")
+   dcai run --rm --no-deps poly-backend \
+     python -m app.ethicapp_room_cleanup --client-id "$CLIENT_ID" --name-form positional \
+     --created-before "$FREEZE" | tee "$ARCHIVE/polyadic-cleanup-dry-run.txt"
+   dcai run --rm --no-deps poly-backend \
+     python -m app.ethicapp_room_cleanup --client-id "$CLIENT_ID" --name-form positional \
+     --created-before "$FREEZE" --execute | tee "$ARCHIVE/polyadic-cleanup.txt"
+   dcai start poly-backend
+   ```
+
+   The command prints counts only: room sessions removed per name form, how
+   many of them were active, messages, room participants, and the client's
+   room sessions it kept. `--name-form positional` deletes the room sessions
+   of EthicApp's client named `ethicapp-s<session>-p<phase>-g<group>`, with
+   their messages and participants, in one transaction, and keeps the names
+   of the form `ethicapp-r<chatRoomId>`, which the cutover release gives every
+   room it opens (#1376). `--created-before` keeps anything created after the
+   freeze. A second run finds nothing to remove.
+
+   Check: the dry run's counts match `polyadic-counts-before.txt` for the old
+   names, and the `--execute` run reports the same numbers as removed. Run
+   the counts of item 2 again into `$ARCHIVE/polyadic-counts-after.txt`:
+   rooms with old names are 0, and rooms with `ethicapp-r` names are
+   unchanged.
+
+5. The tutor's data in Redis, optional. Without this item it expires within
+   about 49 hours of the last submission (see the list above). To remove it
+   now, after the `ai-db` dump and the Polyadic cleanup, a dry run and then
+   the deletion (the tutor keeps running):
+
+   ```bash
+   dcai exec ats-flask-app \
+     python -m modules.sessions.client_session_cleanup --client-id "$CLIENT_ID" \
+     --created-before "$FREEZE" | tee "$ARCHIVE/tutor-cleanup-dry-run.txt"
+   dcai exec ats-flask-app \
+     python -m modules.sessions.client_session_cleanup --client-id "$CLIENT_ID" \
+     --created-before "$FREEZE" --execute | tee "$ARCHIVE/tutor-cleanup.txt"
+   ```
+
+   For EthicApp's client it removes the open sessions (their history and
+   per-task keys), the Celery results of those sessions' tasks and of the
+   tasks the owner index names, and the client's owner index entries; a
+   user's index is deleted once it is empty, and other clients' entries
+   stay. `--created-before` keeps open sessions created at or after the
+   freeze with their entries; entries of closed sessions carry no time and
+   are removed anyway, which the output notes. The output counts sessions,
+   history entries, per-task keys, owner index entries (with users and
+   indexes emptied and deleted), kept owner index entries of other clients or
+   without a client, and Celery results, as `Would remove` in the dry run and
+   `Removed` with `--execute`. The service is `ats-flask-app` in the
+   deployment's Compose files (`at-backend` in ethicapp-ai-additions' root
+   development stack). ethicapp-ai-additions documents it in `deploy/README.md`,
+   "Argumentation Tutor data in Redis", and in `argumentation-tutor/README.md`,
+   "Client cleanup".
+
+   Case Analyst needs nothing.
+
+#### Local restore of the `ai-db` dump
+
+As for the EthicApp archive, on a machine with an encrypted disk, into a
+disposable container that listens on localhost only, here PostgreSQL 17 to
+match `ai-db`:
+
+```bash
+AI_DUMP=/path/to/ai-db-cutover-archive-YYYYMMDD-HHMMSS.dump
+sha256sum -c ai-db-cutover-archive-YYYYMMDD-HHMMSS.sha256   # macOS: shasum -a 256 -c
+docker run -d --name ai-db-archive \
+  -e POSTGRES_PASSWORD=<local-password> -e POSTGRES_DB=ai_additions \
+  -p 127.0.0.1:55433:5432 postgres:17
+until docker exec ai-db-archive pg_isready -h 127.0.0.1 -U postgres -d ai_additions; do sleep 1; done
+docker exec ai-db-archive psql -U postgres -d ai_additions -c "CREATE EXTENSION IF NOT EXISTS pgcrypto"
+docker exec -i ai-db-archive pg_restore -U postgres -d ai_additions \
+  --no-owner --no-privileges --exit-on-error < "$AI_DUMP"
+```
+
+Polyadic's tables are in the schema `polyadic_agents`. A room name of the old
+form, `ethicapp-s<session>-p<phase>-g<group>`, gives the session, phase and
+group ids of the EthicApp archive, and `messages.participant_id` holds
+EthicApp user ids. Remove the container with `docker rm -f -v ai-db-archive`.
+
+### 6. Deployment
+
+1. Pin. Merge the `ethicapp-deployment` pull request that pins the target to
+   `<release-tag>` (`/ethicapp-release:pin-deployment`); the AI Additions
+   target was pinned and deployed earlier (step 5). It needs the deployment's
+   checks: `scripts/validate-env.sh`, `scripts/render-env.sh`,
+   `scripts/check-images.sh`.
+
+2. Render without deploying. The `deploy` action of `Deploy EthicApp`
+   starts every service right after Flyway, before the design conversion
+   can run, so it is not used for the cutover. Run the workflow with
+   `action=check-images`, then with `action=render`, for `$TARGET` with its
+   usual `deployment_mode` and runner labels. Then, on the host:
+
+   ```bash
+   grep -E '^(ETHICAPP|ETHICAPP_STUDENT|MANAGEMENT_CONSOLE|DB_MIGRATIONS|NGINX|AUTH_BACKEND)_IMAGE=' \
+     "$DIR/apps/ethicapp/generated/compose.env"
+   ```
+
+   Check: the image variables are the `<release-tag>` pins.
+
+3. Pull: `dc pull`. If the registry refuses, log in to `ghcr.io` with the
+   deployment's registry credentials, as the workflow does, and pull again.
+
+4. The migration job:
+
+   ```bash
+   dc rm -f -s flyway
+   time dc up --abort-on-container-exit --exit-code-from flyway flyway
+   sql -At -F ' ' -c "SELECT version, description, success FROM flyway_schema_history
+                      WHERE version IS NOT NULL ORDER BY installed_rank DESC LIMIT 4"
+   wipe_counts | tee "$ARCHIVE/counts-after.txt"
+   ```
+
+   Check: the job exits 0 and its log ends with `now at version v57`; the
+   history shows V54 to V57 with `success` true; every "kept" count equals
+   `counts-before.txt` and every "wiped" count is 0. From here on, step 8's
+   limits apply.
+
+5. The design conversion, dry run then apply, in one-off containers of the
+   new image ("Running it at the cutover" above explains the flags):
+
+   ```bash
+   cd "$ARCHIVE"
+   DAY=$(date +%Y-%m-%d)
+   dc run --rm -T --entrypoint sh -e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false \
+     ethicapp -c 'cd /app/backend && npm ci --no-audit --no-fund >&2 && exec node scripts/upgrade-designs-to-v2.js --dry-run' \
+     > "design-upgrade-dry-run-$TARGET-$DAY.json"
+   dc run --rm -T --entrypoint sh -e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false \
+     ethicapp -c 'cd /app/backend && npm ci --no-audit --no-fund >&2 && exec node scripts/upgrade-designs-to-v2.js --apply --cutover' \
+     > "design-upgrade-apply-$TARGET-$DAY.json"
+   jq '.counts | {total, converted, changedConcurrently, withShapeErrors, incomplete,
+                  authorNamesToKeep, claimTypologiesRewritten, byCompletenessCode,
+                  byInputHashOutcome}' "design-upgrade-apply-$TARGET-$DAY.json"
+   ```
+
+   Check: the dry run's counts match step 2's last rehearsal, apart from
+   designs saved since the copy was taken; read the differences before
+   applying. After the apply, `changedConcurrently` is 0 (nobody can save,
+   so it should be), and `converted` equals the dry run's `convertible`.
+   `dc run` also starts the services `ethicapp` depends on; Flyway finds
+   nothing to apply.
+
+   The script runs after V57: it and its modules read none of the tables or
+   columns V57 drops, #1380's integration suite runs the upgrade at V57, and
+   the local rehearsal of #1381 gave the same counts before and after V57.
+
+6. The designs after the conversion:
+
+   ```bash
+   sql -At -F ' ' -c "SELECT coalesce(design->>'schemaVersion', 'not v2') AS format,
+                             complete, count(*)
+                      FROM designs GROUP BY 1, 2 ORDER BY 1, 2"
+   ```
+
+   Check: every design is `ethicapp-design/v2` with `complete` true or
+   false, except the shape-error designs the report lists, which stay
+   `not v2` with `complete` empty; the false count equals the report's
+   `incomplete`.
+
+7. Start the services and open the target:
+
+   ```bash
+   dc up -d --remove-orphans
+   dc ps
+   curl -sI "https://<public-host>/" | head -n 5
+   dc logs --since 10m ethicapp | grep -i -E 'unhandled|error' | head -n 20
+   ```
+
+   The shell has no `NGINX_MAINTENANCE_MODE`, so `nginx` is recreated in
+   normal mode. Check: every service is up; `/` answers `302` to
+   `/auth/`; the `ethicapp` log shows no unhandled error. The canonical seed
+   runs at this start where it is enabled, now on v2 designs. The cache
+   Redis needs no flush: the student state cache keeps its entries for 5
+   minutes, and the services were stopped for longer.
+
+8. AI Additions needs no step here: its release was deployed before the
+   cutover (step 5). The cutover release reads a tutor callback's ids from
+   its echoed `client_context` and falls back to the top-level ids
+   (`callbackIdsOf` in
+   `ethicapp/backend/external-services/adapters/ats-feedback.utils.js`); the
+   tutor of `<ai-additions-release-tag>` sends both.
+
+   The two copies go in two later releases, in this order:
+   - an ethicapp release removes the top-level fallback,
+     #1406, once `<ai-additions-release-tag>` or later
+     runs on every AI Additions target that serves an ethicapp target
+     (staging uandes and production uandes) and step 7's check finds
+     `client_context` in every tutor callback since then;
+   - after it, an AI Additions release stops sending the top-level copies.
+     That one deploys after the ethicapp release on each target and rolls
+     back with it.
+
+### 7. Verification on a fresh activity
+
+With test accounts (a teacher and at least three participants, for example
+the `@ethicapp.info` training accounts on uandes), run one activity end to
+end, once with the teacher's profile language set to Español (Chile) and the
+participants' browsers in Spanish, and once with English. On targets with
+AI Additions, use a design whose phase enables the tutor and the Polyadic
+agent.
+
+1. Designs. The Diseños page lists the converted designs with their titles;
+   a complete design offers launch; an incomplete one shows why (a converted
+   ranking design, a phase over three semantic differential items). Edit and
+   save a launched design: the save succeeds.
+2. Launch and join. Launch an activity from a complete semantic differential
+   design; the participants join with its code.
+3. Phase start. Start the first phase. Participants see its items; the
+   dashboard shows the phase.
+4. Responses. Each participant answers; one changes an answer and submits
+   again. The dashboard shows the latest answers.
+5. Chat. Participants of one group exchange messages, and the typing notice
+   appears. The teacher sees the messages and the per-room counts. The
+   tutor's feedback and the Polyadic agent's messages arrive where enabled.
+6. Phases. Advance to the next phase and finish the activity; participants
+   are told.
+7. Reports. From "Reportes", download the responses report (one per item
+   type) and the chat transcript. The responses report has an `iteration`
+   column, with 2 for the changed answer; the transcript is organized by
+   room; AI service columns are filled where enabled.
+8. Takeout. Request "Descargar mis datos" as the teacher and download the
+   package. Its manifest says `ethicapp-takeout/v2`, and the activity is an
+   `ethicapp-activity-export/v2` document.
+9. AI services, on targets that use them. Upload a case or save a design
+   and see the Case Analyst analyses arrive. Then, on the host:
+
+   ```bash
+   START=$(cat "$ARCHIVE/freeze-start.txt")
+   sql -At -F ' ' <<SQL
+   SELECT 'tutor callbacks', count(*),
+          count(*) FILTER (WHERE raw_payload ? 'client_context') AS with_client_context
+   FROM external_service_results
+   WHERE service_id = 'argumentation-tutor-system' AND received_at > '$START'
+   UNION ALL
+   SELECT 'room jobs ' || status, count(*), count(chat_room_id)
+   FROM external_service_jobs
+   WHERE kind = 'room' AND created_at > '$START'
+   GROUP BY status;
+   SQL
+   ```
+
+   Check: tutor callbacks were received, all with `client_context`; every
+   room job carries a `chat_room_id`. On the AI Additions side, Polyadic names the room
+   `ethicapp-r<chatRoomId>`, with the `chat_room_id` of its room job:
+
+   ```bash
+   ai_sql -At -F ' ' -c "SELECT room_name, status, created_at FROM polyadic_agents.room_sessions
+                         WHERE created_at > '$START' ORDER BY created_at"
+   ```
+10. The model's tables after the activity:
+
+    ```bash
+    sql -At -F ' ' <<'SQL'
+    SELECT 'item instances', count(*) FROM item_instances
+    UNION ALL SELECT 'responses', count(*) FROM responses
+    UNION ALL SELECT 'responses after a resubmission', count(*) FROM responses WHERE iteration > 1
+    UNION ALL SELECT 'chat rooms', count(*) FROM chat_rooms
+    UNION ALL SELECT 'chat messages', count(*) FROM chat_messages;
+    SQL
+    dc logs --since 1h ethicapp ethicapp-student management-console | grep -i -E 'unhandled|error' | head -n 20
+    ```
+
+    Check: the counts match what the test produced, and the logs show no
+    unhandled error. On targets with the tutor, a 400 "No previous analysis"
+    from ATS followed by a first analysis (`arguments-fallback`) is expected:
+    since #1403 it is the normal path for a resubmission whose tutor session
+    has no earlier analysis, as after any restart of `ethicapp`.
+
+Archive or delete the test activity afterwards as the target's practice
+requires, and tell the teachers the target is open.
+
+### 8. Rollback limits
+
+Flyway does not roll back. V54 to V56 only add, but V57 drops the legacy
+tables that every earlier image reads, so after step 6.4 an earlier release
+cannot start on the database as it is.
+
+| Point reached | Way back | Lost |
+| --- | --- | --- |
+| Before step 6.4 | Revert the pin, render again (`action=render`), then `dc up -d --remove-orphans` | Nothing |
+| After step 6.4, before step 6.7 | Restore the step 4 set (below), revert the pin and deploy the earlier release; if step 5 ran, restore the `ai-db` set too | Nothing written by users, since the target was closed |
+| After step 6.7 | The same restores | Everything written after the freeze, in EthicApp and in Polyadic |
+
+The restore, with the application services stopped and `$SET` the archive set of step 4:
+
+```bash
+dc stop ethicapp ethicapp-pdf-worker ethicapp-student auth-backend management-console
+( cd "$KIT" &&
+  BACKUP_DB_CONTAINER="$DB" \
+  PGHOST=localhost PGPORT=5432 PGUSER=postgres PGDATABASE=ethicapp PGSSLMODE=disable \
+  PGPASSWORD="$(docker exec "$DB" printenv POSTGRES_PASSWORD)" \
+  UPLOADS_PATH="$UPLOADS" RESTORE_UPLOADS=true \
+  ./production-restore.sh "$ARCHIVE/$SET.dump" "$ARCHIVE/$SET-uploads.tar.gz" )
+```
+
+The database returns to V53 with its v1 designs and its activities, and the
+uploads directory is replaced by the archive. Everything written after the
+freeze is lost: accounts created, cases and their files, design edits,
+activities with their responses and chat, takeout packages built and
+analyses received. Before restoring a target that has been open, tell its
+teachers to download what they made since the cutover.
+
+The Polyadic rows deleted in step 5 come back from the `ai-db` set, so the
+restored activities keep their Polyadic data and the AI report columns that
+depend on it. With `poly-backend` stopped, the dump replaces the
+`polyadic_agents` schema in place, with its owner and grants:
+
+```bash
+dcai stop poly-backend
+docker exec -i "$AI_DB" sh -c \
+  'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --exit-on-error' \
+  < "$ARCHIVE/$AI_SET.dump"
+dcai start poly-backend
+```
+
+Rooms Polyadic opened after the cutover (`ethicapp-r` names) go with the
+schema, as their activities go with the EthicApp restore. AI Additions
+itself needs no rollback: `<ai-additions-release-tag>` still sends the
+top-level ids the earlier EthicApp reads.
+
+A problem found after the target opens is fixed forward with a `.N`
+release whenever possible; the restore is for a release that cannot run.
+
+### 9. Deployment record
+
+Each target's cutover gets session records in `ethicapp-deployment`,
+following `docs/sessions/README.md`: a record for the pin (not deployed),
+then one for the deployment, as for `v2026.12.20.1`
+(`docs/sessions/2026-12-20-03-...` and `2026-12-20-05-...`). The deployment
+record holds:
+
+- Summary: the target, the releases (ethicapp-main `<release-tag>` and its
+  commit; the AI Additions release), the window in UTC, and that every
+  activity was deleted.
+- Changes: the manifest pins; the contract copy (byte-identical, or what
+  changed); values and secrets (none expected); migrations V54 to V57 with
+  what V57 deletes and keeps.
+- Effects on users: activities deleted; designs converted, with the
+  incomplete ones by completeness code; launched designs editable; the
+  takeout in `ethicapp-takeout/v2`.
+- Published images, with their digests.
+- Findings: the freeze gate; `counts-before.txt` and `counts-after.txt`; the
+  research archives, the EthicApp set of step 4 and, on targets with AI, the
+  `ai-db` set of step 5, with their file names, sizes, SHA-256, the location
+  of every copy and their deletion date (the dump date plus 24 months,
+  decision K), never their contents; the `counts` of the dry run and the
+  apply reports, compared with step 2's rehearsal; `polyadic-counts-before.txt`,
+  `polyadic-counts-after.txt` and the outputs of the Polyadic cleanup, and
+  the counts of the tutor's Redis cleanup (dry run and execution) or that it
+  was skipped; how long the migration job and the
+  conversion took; the Flyway log lines.
+- Validation: each check of step 7 in each language, and what was not
+  checked.
+- Open items: the removal of the tutor fallback (step 6.8); the number of
+  teachers still to split a phase or fix a design (counts only); the
+  deletion of both research archives and every copy on the dump date plus
+  24 months; the next target.
+- Rollback: step 8's limits with the name of the target's archive set.
+
+The design upgrade reports (the dry runs of step 2 and step 6.5, and the
+apply report) go beside the record, in `docs/sessions/<record-name>/`, as
+epic #1321 asks: the repository is private, and the reports hold ids and
+codes only. The record never holds the dump, emails, names or secrets.
 
 ## Health Diagnostics Targets
 
