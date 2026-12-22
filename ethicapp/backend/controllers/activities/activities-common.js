@@ -3,7 +3,6 @@
 import express from "express";
 import * as config from "../../config/database.config.js";
 import * as rpg2 from "../../db/rest-pg-2.js";
-import * as DesignTypes from "../../../common/modules/design-types.js";
 import * as StatusCodes from "../../../common/modules/session-status.js";
 import { requireRole } from "../../helpers/auth-helper.js";
 import { requireSessionOwnerOrParticipant } from "../../helpers/activity-owner-helper.js";
@@ -119,34 +118,6 @@ router.get("/activities/:session_id/descriptor", async (req, res) => {
         return res.status(500).json({ error: "Internal server error" });
     }
 });
-
-// The v1 design type of the session's design. Only the reports still read it,
-// until #1375 builds them per item type; #1380 removes it.
-export async function getDesignTypeBySessionId(sessionId) {
-    const result = await rpg2.execSQL({
-        sql: `
-            SELECT ${activityDesignDocumentSql("a", "d")}->>'type' AS design_type
-            FROM activity AS a
-            INNER JOIN designs AS d
-                ON a.design = d.id
-            WHERE a.session = $1
-        `,
-        dbcon:     config.dbconnString,
-        sqlParams: [rpg2.param("plain", sessionId)],
-    });
-
-    if (result.length === 0) {
-        throw new Error(`No design found for session ID: ${sessionId}`);
-    }
-
-    const designType = result[0].design_type;
-
-    if (!DesignTypes.isValidDesignType(designType)) {
-        throw new Error(`Unsupported design type: ${designType}`);
-    }
-
-    return designType;
-}
 
 // $1 session id. The session's phases, in the order they started.
 export const DESCRIPTOR_PHASES_SQL = `

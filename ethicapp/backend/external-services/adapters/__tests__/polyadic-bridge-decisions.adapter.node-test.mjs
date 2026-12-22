@@ -397,7 +397,7 @@ function storedDecision(name, overrides = {}) {
         id:                        name,
         decisionId:                record.decisionId,
         phaseId:                   22,
-        questionId:                701,
+        chatRoomId:                88,
         groupId:                   301,
         resultId:                  RESULT_ID,
         record,
@@ -413,8 +413,9 @@ function storedDecision(name, overrides = {}) {
 function studentRow(messageId, time) {
     return {
         messageId,
+        chatRoomId:              88,
         phaseId:                 22,
-        questionId:              701,
+        itemInstanceId:          null,
         groupId:                 301,
         userId:                  41,
         externalServiceId:       null,
@@ -535,7 +536,6 @@ test("every decision is a row next to the transcript, no_intervention included",
     const [constructive, stuck, noIntervention, unparsed, topics] = contribution.rows;
     assert.deepEqual(constructive, {
         phaseId:    22,
-        questionId: 701,
         groupId:    301,
         time:       "2026-11-18T17:05:12.000Z",
         message:    null,
@@ -577,7 +577,6 @@ test("every decision is a row next to the transcript, no_intervention included",
 
     assert.deepEqual(topics, {
         phaseId:    22,
-        questionId: 701,
         groupId:    301,
         time:       "2026-11-18T17:00:00.000Z",
         message:    null,
@@ -603,7 +602,8 @@ test("decision rows sit beside the transcript's own contributed rows", () => {
         hookName:      "phase-started",
         status:        "completed",
         phaseId:       22,
-        questionId:    701,
+        itemInstanceId: null,
+        chatRoomId:    88,
         groupId:       301,
         userId:        null,
         source:        null,

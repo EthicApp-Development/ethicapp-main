@@ -63,7 +63,6 @@ test("stores each record once with its room, job, result and resolved messages",
         phaseId:    22,
         groupId:    301,
         chatRoomId: 88,
-        questionId: 701,
         jobId:      "8a6e0804-2bd0-4672-b79d-d97027f9071a",
         resultId:   "0f8fad5b-d9cb-469f-a165-70867728950e",
         decisions:  [{ record, interventionChatMessageId: 6001 }],
@@ -72,9 +71,10 @@ test("stores each record once with its room, job, result and resolved messages",
     assert.deepEqual(outcome, { stored: [record.decisionId], duplicates: [] });
 
     const lookup = calls[0];
-    // The forwarded message is the job's chat_message_id (V56, #1376).
-    assert.match(lookup.sql, /SELECT id::text AS correlation_id, chat_message_id FROM external_service_jobs WHERE service_id = \$1 AND session_id = \$2 AND chat_message_id IS NOT NULL AND id = ANY\(\$3::uuid\[\]\)/);
-    assert.deepEqual(lookup.params, [SERVICE_ID, 11, [
+    // The forwarded message is the job's chat_message_id (V56, #1376), of a
+    // job of the decision's room.
+    assert.match(lookup.sql, /SELECT id::text AS correlation_id, chat_message_id FROM external_service_jobs WHERE service_id = \$1 AND session_id = \$2 AND chat_room_id = \$3 AND chat_message_id IS NOT NULL AND id = ANY\(\$4::uuid\[\]\)/);
+    assert.deepEqual(lookup.params, [SERVICE_ID, 11, 88, [
         "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0101",
         "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0102",
         "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0105",
@@ -104,6 +104,28 @@ test("stores each record once with its room, job, result and resolved messages",
     assert.match(insert.sql, /coverage_evidence_chat_message_ids\) VALUES/);
     assert.match(insert.sql,
         /INSERT INTO external_service_mediation_decision_messages \(decision_id, chat_message_id, role, topic_id\)/);
+    // A link is written only for a message of the decision's room ($6).
+    assert.match(insert.sql,
+        /WHERE message\.id = link\.chat_message_id AND message\.chat_room_id = \$6 \)/);
+});
+
+test("a decision without a room resolves no reference", async () => {
+    const record = example("constructive.es_CL.json");
+    const { db, calls } = fakeDb({
+        jobs: [{ correlation_id: record.window.messages[0].correlationId, chat_message_id: 5001 }],
+    });
+    const store = new ExternalServiceMediationDecisionsService({ dbQuery: db });
+
+    await store.recordDecisions({
+        serviceId: SERVICE_ID, sessionId: 11, phaseId: 22, groupId: 301,
+        decisions: [{ record }],
+    });
+
+    // No lookup, so no window message and no link.
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].params[5], null);
+    assert.ok(calls[0].params[10].every(id => id === null));
+    assert.deepEqual(JSON.parse(calls[0].params[13]), []);
 });
 
 test("a coverage's evidence resolves with the window's, also from earlier windows", async () => {
@@ -122,13 +144,13 @@ test("a coverage's evidence resolves with the window's, also from earlier window
     const store = new ExternalServiceMediationDecisionsService({ dbQuery: db });
 
     await store.recordDecisions({
-        serviceId: SERVICE_ID, sessionId: 11, phaseId: 22, groupId: 301,
+        serviceId: SERVICE_ID, sessionId: 11, phaseId: 22, groupId: 301, chatRoomId: 88,
         decisions: [{ record }],
     });
 
     // One lookup for the window and the evidence, each id once.
     assert.equal(calls.length, 2);
-    assert.deepEqual(calls[0].params[2], [
+    assert.deepEqual(calls[0].params[3], [
         "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0121",
         "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0122",
         "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a0124",
@@ -211,7 +233,7 @@ function decisionRow(overrides = {}) {
         session_id:                   11,
         decision_id:                  record.decisionId,
         phase_id:                     22,
-        question_id:                  701,
+        chat_room_id:                 88,
         group_id:                     301,
         result_id:                    "0f8fad5b-d9cb-469f-a165-70867728950e",
         record,
@@ -250,7 +272,7 @@ test("the reader returns the service's decisions of the session with their room 
         id:                        "7",
         decisionId:                "0b9e8a52-7a1f-4f7e-9d43-5c1e2f3a4b01",
         phaseId:                   22,
-        questionId:                701,
+        chatRoomId:                88,
         groupId:                   301,
         resultId:                  "0f8fad5b-d9cb-469f-a165-70867728950e",
         record:                    example("constructive.es_CL.json"),

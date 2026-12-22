@@ -1019,9 +1019,8 @@ function placementOf({ result, ownRows }) {
     const published = ownRows.find(row => positiveIdOf(row.phaseId) && positiveIdOf(row.groupId));
     if (published) {
         return {
-            phaseId:    positiveIdOf(published.phaseId),
-            groupId:    positiveIdOf(published.groupId),
-            questionId: positiveIdOf(published.questionId),
+            phaseId: positiveIdOf(published.phaseId),
+            groupId: positiveIdOf(published.groupId),
         };
     }
 
@@ -1030,7 +1029,7 @@ function placementOf({ result, ownRows }) {
     if (!phaseId || !groupId) {
         return null;
     }
-    return { phaseId, groupId, questionId: positiveIdOf(result.questionId) };
+    return { phaseId, groupId };
 }
 
 /**

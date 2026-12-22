@@ -99,7 +99,8 @@ function coverageEvidenceIdsFromRow(value) {
 }
 
 // A stored mediation decision (#1222, V46) with the job its callback
-// correlated with, normally the room job of its room (#833).
+// correlated with, normally the room job of its room (#833). `chatRoomId` is
+// the decision's chat room (V56, #1376), which replaced its room's question.
 function mediationDecisionFromRow(row) {
     const job = row.job_id
         ? Object.freeze({
@@ -115,7 +116,7 @@ function mediationDecisionFromRow(row) {
         id:                             row.id,
         decisionId:                     row.decision_id,
         phaseId:                        row.phase_id ?? null,
-        questionId:                     row.question_id ?? null,
+        chatRoomId:                     row.chat_room_id ?? null,
         groupId:                        row.group_id ?? null,
         resultId:                       row.result_id ?? null,
         record:                         row.record ?? null,
@@ -206,7 +207,7 @@ export class ExternalServiceReportResultsService {
     async listMediationDecisions({ serviceId, sessionId }) {
         return this._db(
             `SELECT d.id, d.service_id, d.session_id, d.decision_id::text AS decision_id,
-                    d.phase_id, d.question_id, d.group_id, d.result_id, d.record,
+                    d.phase_id, d.chat_room_id, d.group_id, d.result_id, d.record,
                     d.window_chat_message_ids, d.intervention_chat_message_id,
                     d.coverage_evidence_chat_message_ids,
                     d.decided_at, d.received_at, d.job_id,

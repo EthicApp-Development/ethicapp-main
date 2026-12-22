@@ -57,8 +57,8 @@ const CONTRIBUTION_KEYS     = Object.freeze(["columns", "values", "rows"]);
 const COLUMN_KEYS           = Object.freeze(["id", "label"]);
 const VALUE_ENTRY_KEYS      = Object.freeze(["rowKey", "values"]);
 // `questionId` is the v1 key of a row's question. It is accepted and ignored
-// until #1376 moves the adapters to `itemInstanceId`, so their contributions
-// stay valid meanwhile; #1380 removes it with the legacy code paths.
+// until #1380 removes it with the legacy code paths; the adapters of this
+// repository no longer send it.
 const CONTRIBUTED_ROW_KEYS  = Object.freeze([
     "phaseId", "itemInstanceId", "groupId", "time", "message", "authorName", "values",
     "questionId",

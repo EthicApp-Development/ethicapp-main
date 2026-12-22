@@ -101,12 +101,14 @@ const legacyRead = (session, groupId) => requestRouter(groupMessagesRouter, {
     path: `/groups/${groupId}/question/${QUESTION_ID}/chat_messages`,
     session,
 });
-const legacyPost = (session, groupId, phaseId = CURRENT_PHASE_ID) => requestRouter(groupMessagesRouter, {
-    method: "POST",
-    path:   `/phases/${phaseId}/question/${QUESTION_ID}/chat_messages`,
-    body:   { group_id: groupId, content: "Hello" },
-    session,
-});
+const legacyPost = (session, groupId, phaseId = CURRENT_PHASE_ID, extraBody = {}, headers = {}) =>
+    requestRouter(groupMessagesRouter, {
+        method: "POST",
+        path:   `/phases/${phaseId}/question/${QUESTION_ID}/chat_messages`,
+        body:   { group_id: groupId, content: "Hello", ...extraBody },
+        session,
+        headers,
+    });
 
 describe("the room routes hide the rooms the requester may not read", () => {
     it("reads a room for its group's member and the activity's teacher", async () => {
@@ -182,6 +184,29 @@ describe("people send plain text only", () => {
         const html = await postRoom(OUTSIDER, OWN_ROOM_ID, { content: "<b>x</b>", content_type: "text/html" });
         assert.equal(html.status, 400);
         assert.equal(html.body.code, "UNSUPPORTED_CONTENT_TYPE");
+        noInsert();
+    });
+
+    it("refuses text/markdown on the legacy POST route too, localized, before reading the group", async () => {
+        for (const author of [STUDENT, OWNER]) {
+            db.reset();
+            const posted = await legacyPost(author, 31, CURRENT_PHASE_ID, { content_type: "text/markdown" });
+            assert.deepEqual(posted, {
+                status: 400,
+                body:   { error: "Chat messages can only be plain text.", code: "UNSUPPORTED_CONTENT_TYPE" },
+            });
+            assert.equal(db.queries.length, 0);
+        }
+
+        const spanish = await legacyPost(STUDENT, 31, CURRENT_PHASE_ID, { content_type: "text/markdown" },
+            { "Accept-Language": "es-CL,es;q=0.9" });
+        assert.equal(spanish.status, 400);
+        assert.equal(spanish.body.error, "Los mensajes del chat solo pueden ser texto plano.");
+
+        // The same for a group the requester may not read.
+        const outsider = await legacyPost(OUTSIDER, 31, CURRENT_PHASE_ID, { content_type: "text/html" });
+        assert.equal(outsider.status, 400);
+        assert.equal(outsider.body.code, "UNSUPPORTED_CONTENT_TYPE");
         noInsert();
     });
 });

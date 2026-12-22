@@ -325,6 +325,13 @@ function createDependencies(overrides = {}) {
     };
 }
 
+// Whether a response context is a resubmission: its `iteration` (V56, from
+// 1) is above 1. A context without one is a first submission.
+export function isResubmission(context) {
+    const iteration = Number(context?.iteration);
+    return Number.isSafeInteger(iteration) && iteration > 1;
+}
+
 function isMissingPreviousAnalysisError(error) {
     if (Number(error?.statusCode) !== 400) {
         return false;
@@ -362,14 +369,21 @@ async function publishFeedbackToStudent({
  * Each EthicApp session, phase and item has its own tutor session (#850),
  * created lazily by the first response to the item, with that item's
  * text and, in the enhanced mode (#865), the case context. Keys are
- * `<sessionId>:<phaseId>:<item key>` (tutorQuestionKey()), and the
- * submission counters that choose between a first analysis and a comparison
- * add `:<userId>`. `phase-ended` deletes the phase's tutor sessions.
+ * `<sessionId>:<phaseId>:<item key>` (tutorQuestionKey()). `phase-ended`
+ * deletes the phase's tutor sessions.
+ *
+ * Whether a response is a first analysis or a comparison comes from the
+ * response's `iteration` in the v2 context (V56), not from memory, so a
+ * restart or a second instance does not turn a revision into a first
+ * analysis. The previous analysis a comparison needs is the tutor's: ATS keeps
+ * it in its session, by `user_id`. A comparison that reaches a session
+ * without one (a session created after a restart, or whose first response
+ * was never analysed) gets ATS's "no previous analysis" and is sent as a
+ * first analysis instead (`arguments-fallback`).
  */
 function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
     const atsSessionByQuestion = new Map();
     const atsSessionCreationByQuestion = new Map();
-    const atsSubmissionCountByQuestionUser = new Map();
     const loggedContextOutcomes = new Set();
     let caseContextWithheldUntil = 0;
 
@@ -507,10 +521,6 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
         }
     }
 
-    function submissionCountKey(context, questionKey) {
-        return `${context.sessionId}:${context.phaseId}:${questionKey}:${context.userId}`;
-    }
-
     async function submitArgumentToAts(context, responseText, groupId, question) {
         const { sessionId: atsSessionId, creation } = await getOrCreateAtsSession(
             context, question
@@ -584,19 +594,14 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
         }
     }
 
-    // The first response of a student to a question is analysed; later ones
-    // are compared with the previous one, in the same question's session.
+    // The first response of a participant to an item (iteration 1) is
+    // analysed; a resubmission (iteration > 1) is compared with the previous
+    // one, in the same item's tutor session.
     async function submitArgumentWithFlow(context, responseText, groupId) {
         const question = { questionKey: tutorQuestionKey(context) };
-        const countKey = submissionCountKey(context, question.questionKey);
-        const submissionCount = atsSubmissionCountByQuestionUser.get(countKey) || 0;
-
-        const submission = submissionCount === 0
-            ? await submitArgumentToAts(context, responseText, groupId, question)
-            : await submitArgumentComparisonToAts(context, responseText, groupId, question);
-
-        atsSubmissionCountByQuestionUser.set(countKey, submissionCount + 1);
-        return submission;
+        return isResubmission(context)
+            ? submitArgumentComparisonToAts(context, responseText, groupId, question)
+            : submitArgumentToAts(context, responseText, groupId, question);
     }
 
     async function processStudentResponse({ context, callback, reportInstantiation }) {
@@ -674,7 +679,6 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
             }
         }
 
-        const removedCounters = clearPhaseKeys(atsSubmissionCountByQuestionUser, prefix);
         clearPhaseKeys(atsSessionByQuestion, prefix);
         clearPhaseKeys(atsSessionCreationByQuestion, prefix);
 
@@ -688,11 +692,10 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
             hook:    "phase-ended",
             status:  "completed",
             payload: {
-                clearedSubmissionCounters: removedCounters.length,
-                clearedAtsSessions:        atsSessions.length,
+                clearedAtsSessions: atsSessions.length,
                 atsSessions,
-                sessionId:                 Number(context.sessionId) || null,
-                phaseId:                   Number(context.phaseId) || null,
+                sessionId:          Number(context.sessionId) || null,
+                phaseId:            Number(context.phaseId) || null,
             },
         });
     }

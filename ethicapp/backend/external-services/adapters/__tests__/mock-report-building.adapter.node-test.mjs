@@ -38,8 +38,8 @@ async function subscriptionsOf(register, serviceId) {
 }
 
 const RESPONSE_ROWS = [
-    { responseId: 101, phaseId: 1, questionId: 7, userId: 31, groupId: null },
-    { responseId: 102, phaseId: 1, questionId: 7, userId: 32, groupId: null },
+    { responseId: 101, phaseId: 1, itemInstanceId: 7, userId: 31, groupId: null },
+    { responseId: 102, phaseId: 1, itemInstanceId: 7, userId: 32, groupId: null },
 ];
 
 test("both mock adapters declare report-building with their column prefixes", () => {
@@ -80,36 +80,50 @@ test("mock-ai-response-review notes every response with its stored results", asy
     assert.equal(await buildReviewContribution({ reportType: "chat_transcript", rows: [] }, { results }), null);
 });
 
-test("mock-chat-agent marks its messages and adds one hidden summary row per group", async () => {
+test("mock-chat-agent marks its messages and adds one hidden summary row per room", async () => {
     const serviceId = "mock-chat-agent";
     const handlers = await subscriptionsOf(registerChat, serviceId);
-    const message = (messageId, groupId, externalServiceId, time) => ({
+    const message = (messageId, phaseId, chatRoomId, groupId, externalServiceId, time) => ({
         messageId,
-        phaseId:    1,
-        questionId: 7,
+        chatRoomId,
+        phaseId,
         groupId,
+        itemInstanceId: null,
         externalServiceId,
         time,
     });
+    // Room 40 (phase 1, group 4) and room 60 (phase 2, group 6) have an
+    // agent message; room 50 has none.
     const rows = [
-        message(1, 4, null, "2026-10-01T10:00:00.000Z"),
-        message(2, 4, serviceId, "2026-10-01T10:00:05.000Z"),
-        message(3, 4, null, "2026-10-01T10:01:00.000Z"),
-        message(4, 5, null, "2026-10-01T10:02:00.000Z"),
+        message(1, 1, 40, 4, null, "2026-10-01T10:00:00.000Z"),
+        message(2, 1, 40, 4, serviceId, "2026-10-01T10:00:05.000Z"),
+        message(3, 1, 40, 4, null, "2026-10-01T10:01:00.000Z"),
+        message(4, 1, 50, 5, null, "2026-10-01T10:02:00.000Z"),
+        message(5, 2, 60, 6, null, "2026-10-01T11:00:00.000Z"),
+        message(6, 2, 60, 6, serviceId, "2026-10-01T11:00:10.000Z"),
     ];
     const context = { reportType: "chat_transcript", rows };
 
     const contribution = await handlers.get("report-building")(context, { results: { list: async () => [] } });
 
     assert.deepEqual(contribution.columns, [{ id: REPORT_SHOWN_COLUMN, label: "Shown to students" }]);
-    assert.deepEqual(contribution.values, [{ rowKey: 2, values: { [REPORT_SHOWN_COLUMN]: true } }]);
+    assert.deepEqual(contribution.values, [
+        { rowKey: 2, values: { [REPORT_SHOWN_COLUMN]: true } },
+        { rowKey: 6, values: { [REPORT_SHOWN_COLUMN]: true } },
+    ]);
+    // One summary per room, in its phase and group, with no v1 questionId.
     assert.deepEqual(contribution.rows, [{
-        phaseId:    1,
-        questionId: 7,
-        groupId:    4,
-        time:       "2026-10-01T10:00:06.000Z",
-        message:    "Mock chat agent summary: 3 message(s) in this group, 1 from the agent.",
-        values:     { [REPORT_SHOWN_COLUMN]: false },
+        phaseId: 1,
+        groupId: 4,
+        time:    "2026-10-01T10:00:06.000Z",
+        message: "Mock chat agent summary: 3 message(s) in this group, 1 from the agent.",
+        values:  { [REPORT_SHOWN_COLUMN]: false },
+    }, {
+        phaseId: 2,
+        groupId: 6,
+        time:    "2026-10-01T11:00:11.000Z",
+        message: "Mock chat agent summary: 2 message(s) in this group, 1 from the agent.",
+        values:  { [REPORT_SHOWN_COLUMN]: false },
     }]);
     assert.equal(validateReportContribution(contribution, {
         reportType:   "chat_transcript",

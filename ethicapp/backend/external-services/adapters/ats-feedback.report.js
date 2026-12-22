@@ -28,9 +28,8 @@ import {
  * - a result whose job recorded a source (#946) goes to the row of that
  *   response, and is ignored when the response is not in the report or
  *   belongs to another user;
- * - a result without a source (a job created before V38) goes to the row with
- *   the same phase, question and user, only when exactly one row has them;
- *   otherwise it is left out;
+ * - a result without a source is left out: the report's rows no longer
+ *   carry the v1 question by which such a result was once matched (#1376);
  * - when several results reach one row (a first analysis, then comparisons),
  *   the row shows the latest by `receivedAt`, whole, and `ats_feedback_count`
  *   says how many there were. Fields the latest evaluation does not report
@@ -197,39 +196,22 @@ export function feedbackColumnValues(rawPayload) {
     };
 }
 
-function legacyRowKey(phaseId, questionId, userId) {
-    return `${phaseId}:${questionId}:${userId}`;
-}
-
 // The report row each result belongs to, by response id; see the module
 // comment for the rule.
 function rowsByResult(rows) {
     const byResponseId = new Map();
-    const byLegacyKey = new Map();
     for (const row of rows) {
         byResponseId.set(Number(row.responseId), row);
-        if (row.phaseId && row.questionId && row.userId) {
-            const key = legacyRowKey(row.phaseId, row.questionId, row.userId);
-            // null marks an ambiguous key: several rows share it.
-            byLegacyKey.set(key, byLegacyKey.has(key) ? null : row);
-        }
     }
 
     return result => {
-        if (result.source) {
-            if (result.source.kind !== "response") {
-                return null;
-            }
-            const row = byResponseId.get(Number(result.source.id)) ?? null;
-            const otherUser = row && result.userId !== null && row.userId !== null
-                && Number(result.userId) !== Number(row.userId);
-            return otherUser ? null : row;
-        }
-        if (!result.phaseId || !result.questionId || !result.userId) {
+        if (result.source?.kind !== "response") {
             return null;
         }
-        const key = legacyRowKey(result.phaseId, result.questionId, result.userId);
-        return byLegacyKey.get(key) ?? null;
+        const row = byResponseId.get(Number(result.source.id)) ?? null;
+        const otherUser = row && result.userId !== null && row.userId !== null
+            && Number(result.userId) !== Number(row.userId);
+        return otherUser ? null : row;
     };
 }
 
