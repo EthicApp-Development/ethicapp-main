@@ -2,14 +2,12 @@ import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
 import redisClient from "../db/redis.js";
 import { peerOfResponse, previousGroupResponsesForStudent } from "./peer-names.js";
-import { responseFactories } from  "../../common/modules/design-types.js";
+import { phaseInstructions } from "../../common/modules/text-content-types.js";
 import {
-    phaseInstructions,
-    resolveTextContentType,
-} from "../../common/modules/text-content-types.js";
-import * as DesignsHelper from "../helpers/designs-helper.js";
-import { getActivityDesign, getActivityDesignByPhaseId } from "./activity-design.js";
-import * as ActivitiesHelper from "../helpers/activities-helper.js";
+    designPhaseByNumber,
+    getActivityDesign,
+    getActivityDesignByPhaseId,
+} from "./activity-design.js";
 import externalServicesRegistry from "../services/external-services.service.js";
 import {
     STUDENT_ACTIVITY_DESCRIPTOR_SQL,
@@ -25,37 +23,63 @@ import {
     studentActivityGroupsCacheKey,
     studentActivityPhasesCacheKey,
 } from "./student-phase-state-cache.js";
+import {
+    PHASES_ITEM_INSTANCES_BY_NUMBER_SQL,
+    PHASES_LATEST_RESPONSES_BY_NUMBER_SQL,
+    PHASE_ITEM_INSTANCES_SQL,
+    SESSION_ITEM_INSTANCES_SQL,
+    SESSION_LATEST_RESPONSES_SQL,
+    SESSION_PEER_LATEST_RESPONSES_SQL,
+    blankStudentResponse,
+    byPhaseNumber,
+    peerStudentResponse,
+    previousGroupPhases,
+    previousResponsePhaseNumbers,
+    studentResponse,
+    studentTask,
+} from "./student-item-state.js";
 
+// The state a student's app loads (full_state and current_phase_state,
+// controllers/activities/activities-student.js): tasks are the item instances
+// of each phase and responses the latest iteration of the student's
+// responses to them (#1372, helpers/student-item-state.js). No reader here
+// depends on the design's type.
+
+// The cached parts below are kept for five minutes. Their keys end in `v3`:
+// the entries cached before #1372 hold v1 tasks and responses.
+const STATE_PART_TTL_SECONDS = 300;
+
+/**
+ * The state of the phase `phaseId` for current_phase_state: its features,
+ * its tasks, and a blank response per task (no participant is known here).
+ * @param {number} phaseId
+ * @returns {Promise<{phase: Object}|null>} null when the phase or its
+ *          activity's design cannot be read.
+ */
 export const buildInitialPhaseState = async function (phaseId) {
     try {
-        // Fetch tasks and design data for the phase
-        const tasksObj = await getCachedPhaseTasks(phaseId);
-        const phaseDesign = await DesignsHelper.getPhaseDesignByPhaseId(phaseId);
-        const designType = await DesignsHelper.getDesignTypeByPhaseId(phaseId);
-        const phaseNumber = await ActivitiesHelper.getPhaseNumberByPhaseId(phaseId);
-
-        // Retrieve the response factory for the design type
-        const responseFactory = responseFactories[designType];
-        if (!responseFactory) {
-            console.error("[buildInitialPhaseState] Error: Unsupported design type!");
+        const located = await getActivityDesignByPhaseId(phaseId);
+        const phaseDesign = designPhaseByNumber(located?.design, located?.number);
+        if (!located || !phaseDesign) {
+            console.error(`[buildInitialPhaseState] No design phase for phase ${phaseId}.`);
             return null;
         }
 
-        // Generate responses for each task
-        const responses = tasksObj.tasks.map(task => responseFactory(task));
+        const { tasks } = await getCachedPhaseTasks(phaseId);
 
         return {
             phase: {
                 id:       phaseId,
-                number:   phaseNumber,
+                number:   located.number,
                 ...phaseInstructions(phaseDesign, phaseDesign?.question),
                 features: {
                     chat:              phaseDesign.chat,
                     anonymity:         phaseDesign.anonymous,
-                    previousResponses: phaseDesign.prevPhasesResponse || []
+                    previousResponses: previousResponsePhaseNumbers(located.design, phaseDesign),
                 },
-                tasks:         tasksObj.tasks,
-                responses:     responses,
+                tasks,
+                // Legacy blanks (#1377 removes them).
+                responses:     tasks.map(task => blankStudentResponse(task)),
                 peerResponses: [],
                 group:         []
             }
@@ -225,9 +249,8 @@ export async function getStudentActivityPhases(sessionId) {
                     mode:              phase.mode,
                     chat:              phase.chat,
                     anonymity:         phase.anon,
-                    previousResponses: Array.isArray(phaseDesign.prevPhasesResponse)
-                        ? phaseDesign.prevPhasesResponse
-                        : [],
+                    // By phase number; a v2 design names them by key.
+                    previousResponses: previousResponsePhaseNumbers(design, phaseDesign),
                 },
                 tasks:         [], // Placeholder: Add query to retrieve tasks
                 responses:     [], // Placeholder: Add query to retrieve responses
@@ -373,491 +396,166 @@ export async function getStudentActivityGroups(sessionId, userId, phases) {
     }
 }
 
-const studentActivityTaskGetters = {
-    semantic_differential: getStudentActivityTasks_semanticDifferential,
-    ranking:               getStudentActivityTasks_ranking
-};
+async function queryRows(sql, params) {
+    return rpg2.execSQL({
+        dbcon:     config.dbconnString,
+        sql,
+        sqlParams: params.map(value => rpg2.param("plain", value)),
+    });
+}
 
-export async function getCachedStudentActivityTasks(designType, sessionId, phases, invalidate = false) {
+function phaseNumbersKey(phases) {
+    return phases.map(phase => Number(phase.number)).sort((left, right) => left - right).join(",");
+}
+
+// Reads `cacheKey`, or computes it with `load` and caches it. `invalidate`
+// drops the cached copy first.
+async function cachedPart(cacheKey, invalidate, load) {
+    if (invalidate) {
+        await redisClient.del(cacheKey);
+    } else {
+        const cachedData = await redisClient.get(cacheKey);
+        if (cachedData) {
+            return JSON.parse(cachedData);
+        }
+    }
+    const value = await load();
+    await redisClient.set(cacheKey, JSON.stringify(value), "EX", STATE_PART_TTL_SECONDS);
+    return value;
+}
+
+/**
+ * The session's tasks by phase number: its item instances that are not
+ * superseded (helpers/student-item-state.js, studentTask).
+ * @param {number} sessionId
+ * @returns {Promise<Object<number, Array<Object>>>}
+ */
+export async function getStudentActivityTasksByPhase(sessionId) {
+    const rows = await queryRows(SESSION_ITEM_INSTANCES_SQL, [Number(sessionId)]);
+    return byPhaseNumber(rows, studentTask);
+}
+
+/**
+ * Sets `tasks` on each phase, cached for five minutes per session and list of
+ * phases.
+ * @param {number} sessionId
+ * @param {Array<Object>} phases - Phases with `number`.
+ * @param {boolean} [invalidate=false]
+ * @returns {Promise<Array<Object>>} The same phases.
+ */
+export async function getCachedStudentActivityTasks(sessionId, phases, invalidate = false) {
     if (!Array.isArray(phases) || phases.length === 0) {
-        console.error("Invalid or empty phases array:", phases);
         return phases;
     }
 
-    // Create a unique cache key using concatenated phase numbers
-    const phaseNumbers = phases.map(phase => phase.number).sort().join(",");
-    const cacheKey = `tasks:${sessionId}:phases:${phaseNumbers}`;
-
+    const cacheKey = `tasks:${sessionId}:phases:${phaseNumbersKey(phases)}:v3`;
     try {
-        // Handle cache invalidation
-        if (invalidate) {
-            console.debug(`Invalidating cache for tasks: sessionId=${sessionId}, phases=[${phaseNumbers}]`);
-            await redisClient.del(cacheKey);
-        } else {
-            // Check Redis cache
-            const cachedData = await redisClient.get(cacheKey);
-            if (cachedData) {
-                console.debug(`Cache hit for tasks: sessionId=${sessionId}, phases=[${phaseNumbers}]`);
-                const tasksByPhase = JSON.parse(cachedData);
-
-                // Attach cached tasks to the corresponding phases
-                phases.forEach(phase => {
-                    phase.tasks = tasksByPhase[phase.number] || [];
-                });
-
-                return phases;
-            }
-        }
-
-        // Cache miss or invalidation: Fetch tasks from the database
-        console.debug(`Cache miss for tasks: sessionId=${sessionId}, phases=[${phaseNumbers}]`);
-        const updatedPhases = await getStudentActivityTasks(designType, sessionId, phases);
-
-        // Extract tasks for caching
-        const tasksByPhase = updatedPhases.reduce((acc, phase) => {
-            acc[phase.number] = phase.tasks || [];
-            return acc;
-        }, {});
-
-        // Cache the result in Redis
-        await redisClient.set(cacheKey, JSON.stringify(tasksByPhase), "EX", 300); // Expiration: 5 minutes
-
-        return updatedPhases;
+        const tasksByPhase = await cachedPart(cacheKey, invalidate,
+            () => getStudentActivityTasksByPhase(sessionId));
+        phases.forEach(phase => {
+            phase.tasks = tasksByPhase[phase.number] || [];
+        });
     } catch (error) {
-        console.error(`Error in getCachedStudentActivityTasks: sessionId=${sessionId}, phases=[${phaseNumbers}]`, error);
-
-        // Fallback to empty tasks in the phases in case of error
+        console.error(`Error in getCachedStudentActivityTasks: sessionId=${sessionId}`, error);
         phases.forEach(phase => {
             phase.tasks = [];
         });
-
-        return phases;
     }
+    return phases;
 }
 
 /**
- * Get tasks for a given session and design type.
- * @param {string} designType - The type of instructional design.
- * @param {number} sessionId - The session ID.
- * @param {Array} phases - The phases to attach tasks to.
- * @returns {Promise<Array>} The updated phases with tasks.
+ * The student's responses by phase number: the latest iteration of their
+ * response to each item instance (studentResponse).
+ * @param {number} sessionId
+ * @param {number} userId
+ * @returns {Promise<Object<number, Array<Object>>>}
  */
-export async function getStudentActivityTasks(designType, sessionId, phases) {
-    const taskGetter = studentActivityTaskGetters[designType];
-    if (!taskGetter) {
-        console.error(`No task getter defined for design type: ${designType}`);
-        return phases;
-    }
-
-    try {
-        return await taskGetter(sessionId, phases);
-    } catch (error) {
-        console.error(`Failed to get tasks for design type ${designType}:`, error);
-        return phases;
-    }
+export async function getStudentActivityResponsesByPhase(sessionId, userId) {
+    const rows = await queryRows(SESSION_LATEST_RESPONSES_SQL, [Number(sessionId), Number(userId)]);
+    return byPhaseNumber(rows, studentResponse);
 }
 
 /**
- * Retrieve tasks for a specific phase (stage) by its ID.
- * Determines the design type and fetches tasks accordingly.
- *
- * @param {number} phaseId - The ID of the phase (stage).
- * @returns {Promise<Object>} - The phase object with its associated tasks.
- * @throws {Error} If there is an issue with retrieving tasks or the phase.
+ * Sets `responses` on each phase, cached for five minutes per session,
+ * student and list of phases.
+ * @param {number} sessionId
+ * @param {number} userId
+ * @param {Array<Object>} phases
+ * @param {boolean} [invalidate=false]
+ * @returns {Promise<Array<Object>>} The same phases.
  */
-export async function getStudentActivityTasksForPhase(phaseId) {
-    try {
-        // Step 1: Fetch the session ID, stage number, and the design the
-        // activity runs (its snapshot, #1368). The type is the v1 document's,
-        // which a v2 document does not have; #1372 rewrites this reader.
-        const located = await getActivityDesignByPhaseId(phaseId);
-
-        if (!located?.design) {
-            throw new Error(`No phase found for ID: ${phaseId}`);
-        }
-
-        const { sessionId, number: phaseNumber, design } = located;
-        const { type: designType, phases } = design;
-
-        if (!designType || !phases || !Array.isArray(phases)) {
-            throw new Error(`Invalid design structure for phase ID: ${phaseId}`);
-        }
-
-        // Step 2: Retrieve tasks for the specific phase based on its design type
-        const mockPhaseObject = {};
-        mockPhaseObject.number = phaseNumber;
-
-        const taskGetter = studentActivityTaskGetters[designType];
-        if (!taskGetter) {
-            throw new Error(`No task getter defined for design type: ${designType}`);
-        }
-
-        const phasesWithTasks = await taskGetter(sessionId, [mockPhaseObject]);
-        const phaseWithTasks = phasesWithTasks.find(phase => phase.number === phaseNumber);
-
-        if (!phaseWithTasks) {
-            throw new Error(`Tasks not found for phase number: ${phaseNumber}`);
-        }
-
-        // Step 3: Return the list of tasks
-        return phaseWithTasks.tasks;
-    } catch (error) {
-        console.error("Error in getStudentActivityTasksForPhase:", error);
-        throw new Error(`Unable to fetch tasks for phase ID: ${phaseId}`, { cause: error });
-    }
-}
-
-/**
- * Retrieve tasks for "semantic_differential" design type.
- * @param {number} sessionId - The session ID.
- * @param {Array} phases - The phases to attach tasks to.
- * @returns {Promise<Array>} The updated phases with tasks.
- */
-export async function getStudentActivityTasks_semanticDifferential(sessionId, phases) {
-    const query = `
-        SELECT
-            st.number as phase_number, 
-            d.stageid AS phase_id,
-            d.id AS task_id,
-            d.title AS task_title,
-            d.title_content_type AS task_title_content_type,
-            d.tleft AS left_pole,
-            d.tright AS right_pole,
-            d.orden AS order,
-            d.justify AS requires_justification,
-            d.num AS num_values,
-            d.word_count AS min_word_count
-        FROM 
-            differential d
-        JOIN
-            stages st
-        ON
-            d.stageid = st.id
-        WHERE 
-            d.sesid = $1;
-    `;
-
-    try {
-        const results = await rpg2.execSQL({
-            dbcon:     config.dbconnString,
-            sql:       query,
-            sqlParams: [rpg2.param("plain", Number(sessionId))],
-        });
-
-        const tasksByPhase = {};
-        results.forEach(task => {
-            if (!tasksByPhase[task.phase_number]) {
-                tasksByPhase[task.phase_number] = [];
-            }
-
-            tasksByPhase[task.phase_number].push({
-                id:                    task.task_id,
-                title:                 task.task_title,
-                titleContentType:      resolveTextContentType(task.task_title_content_type),
-                leftPole:              task.left_pole,
-                rightPole:             task.right_pole,
-                order:                 task.order,
-                requiresJustification: task.requires_justification,
-                numValues:             task.num_values,
-                minWordCount:          task.min_word_count,
-            });
-        });
-
-        phases.forEach(phase => {
-            phase.tasks = tasksByPhase[phase.number] || [];
-        });
-
-        return phases;
-    } catch (error) {
-        console.error("Failed to retrieve semantic differential tasks:", error);
-        return phases;
-    }
-}
-
-/**
- * Retrieve tasks for "ranking" design type.
- * @param {number} sessionId - The session ID.
- * @param {Array} phases - The phases to attach tasks to.
- * @returns {Promise<Array>} The updated phases with tasks.
- */
-export async function getStudentActivityTasks_ranking(sessionId, phases) {
-    const query = `
-                    SELECT
-                        st.number AS phase_number,
-                        a.stageid AS phase_id,
-                        a.id AS item_id,
-                        a.name AS item_name,
-                        a.jorder AS justify_order,
-                        a.justified AS justify_item,
-                        a.word_count AS min_word_count
-                    FROM 
-                        actors a
-                    JOIN
-                        stages st
-                    ON
-                        st.id = a.stageid
-                    WHERE 
-                        st.sesid = $1;
-                    `;
-
-    try {
-        const results = await rpg2.execSQL({
-            dbcon:     config.dbconnString,
-            sql:       query,
-            sqlParams: [rpg2.param("plain", Number(sessionId))],
-        });
-
-        const tasksByPhase = {};
-        results.forEach(actor => {
-            if (!tasksByPhase[actor.phase_number]) {
-                tasksByPhase[actor.phase_number] = [];
-            }
-
-            tasksByPhase[actor.phase_number].push({
-                id:                    actor.item_id,
-                name:                  actor.item_name,
-                justifyOrder:          actor.justify_order,
-                requiresJustification: actor.justify_item,
-                minWordCount:          actor.min_word_count,
-            });
-        });
-
-        phases.forEach(phase => {
-            phase.tasks = tasksByPhase[phase.number] || [];
-        });
-
-        return phases;
-    } catch (error) {
-        console.error("Failed to retrieve ranking tasks:", error);
-        return phases;
-    }
-}
-
-const studentActivityResponseGetters = {
-    semantic_differential: getStudentActivityResponses_semanticDifferential,
-    ranking:               getStudentActivityResponses_ranking,
-};
-
-export async function getCachedStudentActivityResponses(designType, sessionId, userId, phases, invalidate = false) {
+export async function getCachedStudentActivityResponses(
+    sessionId, userId, phases, invalidate = false
+) {
     if (!sessionId || isNaN(Number(sessionId)) || !userId || isNaN(Number(userId))) {
         console.error("Invalid sessionId or userId:", { sessionId, userId });
         return phases;
     }
 
-    const cacheKey = `responses:${sessionId}:${userId}:${phases.map(phase => phase.number).join(",")}`;
-
+    const cacheKey = `responses:${sessionId}:${userId}:${phaseNumbersKey(phases)}:v3`;
     try {
-        // Handle cache invalidation
-        if (invalidate) {
-            console.debug(`Invalidating cache for responses: sessionId=${sessionId}, userId=${userId}`);
-            await redisClient.del(cacheKey);
-        } else {
-            // Check Redis cache
-            const cachedData = await redisClient.get(cacheKey);
-            if (cachedData) {
-                console.debug(`Cache hit for responses: sessionId=${sessionId}, userId=${userId}`);
-                const cachedResponses = JSON.parse(cachedData);
-                const responsesByPhase = Array.isArray(cachedResponses)
-                    ? cachedResponses.reduce((acc, phase) => {
-                        const phaseNumber = Number(phase?.number);
-                        if (Number.isInteger(phaseNumber) && phaseNumber > 0) {
-                            acc[phaseNumber] = Array.isArray(phase?.responses) ? phase.responses : [];
-                        }
-                        return acc;
-                    }, {})
-                    : cachedResponses;
-
-                // Attach cached responses to the corresponding phases
-                phases.forEach(phase => {
-                    phase.responses = responsesByPhase[phase.number] || [];
-                });
-
-                return phases;
-            }
-        }
-
-        // Cache miss or invalidation: Fetch responses from the database
-        console.debug(`Cache miss for responses: sessionId=${sessionId}, userId=${userId}`);
-        const phasesWithResponses = await getStudentActivityResponses(designType, sessionId, userId, phases);
-        const responsesByPhase = phasesWithResponses.reduce((acc, phase) => {
-            acc[phase.number] = Array.isArray(phase.responses) ? phase.responses : [];
-            return acc;
-        }, {});
-
-        // Cache the normalized map of phaseNumber -> responses
-        await redisClient.set(cacheKey, JSON.stringify(responsesByPhase), "EX", 300); // Expiration: 5 minutes
-
-        // Attach responses to the corresponding phases
+        const responsesByPhase = await cachedPart(cacheKey, invalidate,
+            () => getStudentActivityResponsesByPhase(sessionId, userId));
         phases.forEach(phase => {
             phase.responses = responsesByPhase[phase.number] || [];
         });
-
-        return phases;
     } catch (error) {
-        console.error(`Error in getCachedStudentActivityResponses: sessionId=${sessionId}, userId=${userId}, designType=${designType}`, error);
-
-        // Fallback to empty responses if an error occurs
+        console.error("Error in getCachedStudentActivityResponses:", { sessionId, userId }, error);
         phases.forEach(phase => {
             phase.responses = [];
         });
-
-        return phases;
     }
+    return phases;
 }
 
 /**
- * Retrieve student responses based on the design type.
- * @param {string} designType - The type of instructional design.
- * @param {number} sessionId - The session ID.
- * @param {number} userId - The user ID.
- * @param {Array} phases - The phases to attach responses to.
- * @returns {Promise<Array>} The updated phases with responses.
+ * The responses of the student's group members by phase number: in each
+ * phase where the student has a group, the latest iteration of each other
+ * member's response to that phase's item instances. A peer's name is left out
+ * in an anonymous phase (#1199).
+ * @param {number} sessionId
+ * @param {number} userId
+ * @returns {Promise<Object<number, Array<Object>>>}
  */
-async function getStudentActivityResponses(designType, sessionId, userId, phases) {
-    const responseGetter = studentActivityResponseGetters[designType];
-    if (!responseGetter) {
-        console.error(`No response getter defined for design type: ${designType}`);
-        return phases;
-    }
-
-    try {
-        return await responseGetter(sessionId, userId, phases);
-    } catch (error) {
-        console.error(`Failed to get responses for design type ${designType}:`, error);
-        return phases;
-    }
+export async function getStudentActivityPeerResponsesByPhase(sessionId, userId) {
+    const rows = await queryRows(SESSION_PEER_LATEST_RESPONSES_SQL,
+        [Number(sessionId), Number(userId)]);
+    return byPhaseNumber(rows, row => peerStudentResponse(row, peerOfResponse(row)));
 }
 
 /**
- * Retrieve student responses for "semantic_differential" design type.
- * @param {number} sessionId - The session ID.
- * @param {number} userId - The user ID.
- * @param {Array} phases - The phases to attach responses to.
- * @returns {Promise<Array>} The updated phases with responses.
+ * Sets `peerResponses` on each phase, cached for five minutes per session and
+ * student.
+ * @param {number} sessionId
+ * @param {number} userId
+ * @param {Array<Object>} phases
+ * @param {boolean} [invalidate=false]
+ * @returns {Promise<Array<Object>>} The same phases.
  */
-export async function getStudentActivityResponses_semanticDifferential(sessionId, userId, phases) {
-    const query = `
-        SELECT
-            st.number AS phase_number,
-            ds.did AS task_id,
-            ds.sel AS selection,
-            ds.comment AS justification,
-            ds.stime AS timestamp,
-            d.stageid AS phase_id
-        FROM 
-            differential_selection ds
-        JOIN 
-            differential d ON ds.did = d.id
-        JOIN
-            stages st ON st.id = d.stageid
-        WHERE 
-            ds.uid = $1
-            AND d.sesid = $2;
-    `;
+export async function getCachedStudentActivityPeerResponses(
+    sessionId, userId, phases, invalidate = false
+) {
+    if (!sessionId || isNaN(Number(sessionId)) || !userId || isNaN(Number(userId))) {
+        console.error("Invalid sessionId or userId:", { sessionId, userId });
+        return phases;
+    }
 
+    const cacheKey = `session:${sessionId}:user:${userId}:peer_responses:v3`;
     try {
-        const results = await rpg2.execSQL({
-            dbcon:     config.dbconnString,
-            sql:       query,
-            sqlParams: [
-                rpg2.param("plain", Number(userId)),
-                rpg2.param("plain", Number(sessionId)),
-            ],
-        });
-
-        const responsesByPhase = {};
-        results.forEach(response => {
-            if (!responsesByPhase[response.phase_number]) {
-                responsesByPhase[response.phase_number] = [];
-            }
-
-            responsesByPhase[response.phase_number].push({
-                taskId:        response.task_id,
-                selection:     response.selection,
-                justification: response.justification,
-                timestamp:     response.timestamp,
-            });
-        });
-
+        const peerResponsesByPhase = await cachedPart(cacheKey, invalidate,
+            () => getStudentActivityPeerResponsesByPhase(sessionId, userId));
         phases.forEach(phase => {
-            phase.responses = responsesByPhase[phase.number] || [];
+            phase.peerResponses = peerResponsesByPhase[phase.number] || [];
         });
-
-        return phases;
     } catch (error) {
-        console.error("Failed to retrieve semantic differential responses:", error);
-        return phases;
-    }
-}
-
-/**
- * Retrieve student responses for "ranking" design type.
- * @param {number} sessionId - The session ID.
- * @param {number} userId - The user ID.
- * @param {Array} phases - The phases to attach responses to.
- * @returns {Promise<Array>} The updated phases with responses.
- */
-export async function getStudentActivityResponses_ranking(sessionId, userId, phases) {
-    const query = `
-        SELECT 
-            st.number AS phase_number,
-            asel.actorid AS actor_id,
-            asel.orden AS order,
-            asel.description AS description,
-            asel.stime AS timestamp,
-            a.stageid AS phase_id
-        FROM 
-            actor_selection asel
-        JOIN 
-            actors a ON asel.actorid = a.id
-        JOIN
-            stages st ON st.id = a.stageid
-        WHERE 
-            asel.uid = $1
-            AND a.stageid IN (
-                SELECT id FROM stages WHERE sesid = $2
-            );
-    `;
-
-    try {
-        const results = await rpg2.execSQL({
-            dbcon:     config.dbconnString,
-            sql:       query,
-            sqlParams: [
-                rpg2.param("plain", Number(userId)),
-                rpg2.param("plain", Number(sessionId)),
-            ],
-        });
-
-        const responsesByPhase = {};
-        results.forEach(response => {
-            if (!responsesByPhase[response.phase_number]) {
-                responsesByPhase[response.phase_number] = [];
-            }
-
-            responsesByPhase[response.phase_number].push({
-                actorId:     response.actor_id,
-                order:       response.order,
-                description: response.description,
-                timestamp:   response.timestamp,
-            });
-        });
-
+        console.error("Error in getCachedStudentActivityPeerResponses:", { sessionId, userId }, error);
         phases.forEach(phase => {
-            phase.responses = responsesByPhase[phase.number] || [];
+            phase.peerResponses = [];
         });
-
-        return phases;
-    } catch (error) {
-        console.error("Failed to retrieve ranking responses:", error);
-        return phases;
     }
+    return phases;
 }
-
-const studentActivityPeerResponseGetters = {
-    semantic_differential: getStudentActivityPeerResponses_semanticDifferential,
-    ranking:               getStudentActivityPeerResponses_ranking,
-};
 
 function normalizePhaseNumberList(phaseNumbers) {
     if (!Array.isArray(phaseNumbers)) {
@@ -974,225 +672,35 @@ function markPreviousGroupResponsesForUser(responsePayload, userId) {
     }, normalizedUserId);
 }
 
-function attachResponsesToTasks(phaseRows, taskRows, responseRows, participantsByUserId, designType) {
-    const phasesByNumber = phaseRows.reduce((acc, row) => {
-        acc[Number(row.phase_number)] = {
-            phaseId:     Number(row.phase_id),
-            phaseNumber: Number(row.phase_number),
-            tasks:       [],
-        };
-        return acc;
-    }, {});
+// $1 session id, $2 phase numbers (integer[]). The session's phases with
+// those numbers.
+export const PHASES_BY_NUMBER_SQL = `
+    SELECT id AS phase_id,
+           number AS phase_number
+    FROM stages
+    WHERE sesid = $1
+      AND number = ANY($2::integer[])
+    ORDER BY number
+`;
 
-    const tasksById = {};
-    taskRows.forEach(row => {
-        const phaseNumber = Number(row.phase_number);
-        const phase = phasesByNumber[phaseNumber];
-        if (!phase) {
-            return;
-        }
-
-        const task = designType === "semantic_differential"
-            ? {
-                taskId:           Number(row.task_id),
-                order:            Number(row.task_order),
-                title:            row.task_title,
-                titleContentType: resolveTextContentType(row.task_title_content_type),
-                leftPole:         row.left_pole,
-                rightPole:        row.right_pole,
-                numValues:        row.num_values,
-                responses:        [],
-            }
-            : {
-                taskId:    Number(row.task_id),
-                order:     Number(row.task_order),
-                name:      row.task_name,
-                responses: [],
-            };
-
-        phase.tasks.push(task);
-        tasksById[task.taskId] = task;
-    });
-
-    responseRows.forEach(row => {
-        const task = tasksById[Number(row.task_id)];
-        const author = participantsByUserId[Number(row.user_id)];
-        if (!task || !author) {
-            return;
-        }
-
-        const baseResponse = {
-            userId:     Number(row.user_id),
-            authorName: author.name,
-            anonMask:   author.anonMask,
-            isSelf:     author.isSelf,
-            timestamp:  row.timestamp,
-        };
-
-        task.responses.push(designType === "semantic_differential"
-            ? {
-                ...baseResponse,
-                selection:     row.selection,
-                justification: row.justification || "",
-            }
-            : {
-                ...baseResponse,
-                rankOrder:     row.rank_order,
-                justification: row.justification || "",
-            });
-    });
-
-    return Object.values(phasesByNumber)
-        .map(phase => ({
-            ...phase,
-            tasks: phase.tasks.sort((left, right) => Number(left.order) - Number(right.order)),
-        }))
-        .sort((left, right) => Number(left.phaseNumber) - Number(right.phaseNumber));
+// The phases `phaseNumbers` of a session, with their item instances and the
+// latest response of each of `participantIds` to each.
+async function readPreviousGroupPhases(
+    sessionId, phaseNumbers, participantIds, participantsByUserId
+) {
+    const [phaseRows, itemRows, responseRows] = await Promise.all([
+        queryRows(PHASES_BY_NUMBER_SQL, [sessionId, phaseNumbers]),
+        queryRows(PHASES_ITEM_INSTANCES_BY_NUMBER_SQL, [sessionId, phaseNumbers]),
+        queryRows(PHASES_LATEST_RESPONSES_BY_NUMBER_SQL, [sessionId, phaseNumbers, participantIds]),
+    ]);
+    return previousGroupPhases(phaseRows, itemRows, responseRows, participantsByUserId);
 }
-
-const previousGroupResponseHandlers = {
-    semantic_differential: async (sessionId, phaseNumbers, participantIds, participantsByUserId) => {
-        const phasePlaceholders = phaseNumbers.map((_, index) => `$${index + 2}`).join(", ");
-        const participantPlaceholders = participantIds.map((_, index) => `$${index + phaseNumbers.length + 2}`).join(", ");
-        const phaseSqlParams = [
-            rpg2.param("plain", Number(sessionId)),
-            ...phaseNumbers.map(number => rpg2.param("plain", number)),
-        ];
-        const responseSqlParams = [
-            ...phaseSqlParams,
-            ...participantIds.map(id => rpg2.param("plain", id)),
-        ];
-
-        const phaseRows = await rpg2.execSQL({
-            dbcon: config.dbconnString,
-            sql:   `
-                SELECT id AS phase_id,
-                       number AS phase_number
-                FROM stages
-                WHERE sesid = $1
-                  AND number IN (${phasePlaceholders})
-                ORDER BY number
-            `,
-            sqlParams: phaseSqlParams,
-        });
-
-        const taskRows = await rpg2.execSQL({
-            dbcon: config.dbconnString,
-            sql:   `
-                SELECT st.number AS phase_number,
-                       d.id AS task_id,
-                       d.title AS task_title,
-                       d.title_content_type AS task_title_content_type,
-                       d.tleft AS left_pole,
-                       d.tright AS right_pole,
-                       d.orden AS task_order,
-                       d.num AS num_values
-                FROM differential AS d
-                INNER JOIN stages AS st
-                    ON st.id = d.stageid
-                WHERE st.sesid = $1
-                  AND st.number IN (${phasePlaceholders})
-                ORDER BY st.number, d.orden
-            `,
-            sqlParams: phaseSqlParams,
-        });
-
-        const responseRows = await rpg2.execSQL({
-            dbcon: config.dbconnString,
-            sql:   `
-                SELECT st.number AS phase_number,
-                       ds.uid AS user_id,
-                       ds.did AS task_id,
-                       ds.sel AS selection,
-                       ds.comment AS justification,
-                       ds.stime AS timestamp
-                FROM differential_selection AS ds
-                INNER JOIN differential AS d
-                    ON d.id = ds.did
-                INNER JOIN stages AS st
-                    ON st.id = d.stageid
-                WHERE st.sesid = $1
-                  AND st.number IN (${phasePlaceholders})
-                  AND ds.uid IN (${participantPlaceholders})
-                ORDER BY st.number, d.orden, ds.uid
-            `,
-            sqlParams: responseSqlParams,
-        });
-
-        return attachResponsesToTasks(phaseRows, taskRows, responseRows, participantsByUserId, "semantic_differential");
-    },
-
-    ranking: async (sessionId, phaseNumbers, participantIds, participantsByUserId) => {
-        const phasePlaceholders = phaseNumbers.map((_, index) => `$${index + 2}`).join(", ");
-        const participantPlaceholders = participantIds.map((_, index) => `$${index + phaseNumbers.length + 2}`).join(", ");
-        const phaseSqlParams = [
-            rpg2.param("plain", Number(sessionId)),
-            ...phaseNumbers.map(number => rpg2.param("plain", number)),
-        ];
-        const responseSqlParams = [
-            ...phaseSqlParams,
-            ...participantIds.map(id => rpg2.param("plain", id)),
-        ];
-
-        const phaseRows = await rpg2.execSQL({
-            dbcon: config.dbconnString,
-            sql:   `
-                SELECT id AS phase_id,
-                       number AS phase_number
-                FROM stages
-                WHERE sesid = $1
-                  AND number IN (${phasePlaceholders})
-                ORDER BY number
-            `,
-            sqlParams: phaseSqlParams,
-        });
-
-        const taskRows = await rpg2.execSQL({
-            dbcon: config.dbconnString,
-            sql:   `
-                SELECT st.number AS phase_number,
-                       a.id AS task_id,
-                       a.name AS task_name,
-                       a.jorder AS task_order
-                FROM actors AS a
-                INNER JOIN stages AS st
-                    ON st.id = a.stageid
-                WHERE st.sesid = $1
-                  AND st.number IN (${phasePlaceholders})
-                ORDER BY st.number, a.jorder
-            `,
-            sqlParams: phaseSqlParams,
-        });
-
-        const responseRows = await rpg2.execSQL({
-            dbcon: config.dbconnString,
-            sql:   `
-                SELECT st.number AS phase_number,
-                       asel.uid AS user_id,
-                       asel.actorid AS task_id,
-                       asel.orden AS rank_order,
-                       asel.description AS justification,
-                       asel.stime AS timestamp
-                FROM actor_selection AS asel
-                INNER JOIN actors AS a
-                    ON a.id = asel.actorid
-                INNER JOIN stages AS st
-                    ON st.id = a.stageid
-                WHERE st.sesid = $1
-                  AND st.number IN (${phasePlaceholders})
-                  AND asel.uid IN (${participantPlaceholders})
-                ORDER BY st.number, a.jorder, asel.uid
-            `,
-            sqlParams: responseSqlParams,
-        });
-
-        return attachResponsesToTasks(phaseRows, taskRows, responseRows, participantsByUserId, "ranking");
-    },
-};
 
 /**
  * The answers of the student's group in phase `phaseId` to the earlier
- * phases `phaseNumbers`, cached for five minutes per phase and group.
+ * phases `phaseNumbers` (by `stages.number`): the latest iteration of each
+ * member's response to each item instance of those phases. Cached for five
+ * minutes per phase and group.
  *
  * Nothing is cached while the phase before `phaseId` still takes answers,
  * in the grace window after the deadline runner started `phaseId` (#1114):
@@ -1220,8 +728,8 @@ export async function getCachedPreviousGroupResponses(phaseId, userId, phaseNumb
     }
 
     const participantIds = groupContext.participants.map(participant => Number(participant.userId));
-    const designType = await DesignsHelper.getDesignTypeByPhaseId(phaseId);
-    const cacheKey = `phase:${phaseId}:group:${groupContext.groupId}:previous_group_responses:${designType}:${normalizedPhaseNumbers.join(",")}`;
+    const cacheKey = `phase:${phaseId}:group:${groupContext.groupId}:previous_group_responses:v3:`
+        + normalizedPhaseNumbers.join(",");
 
     if (!invalidate) {
         const cachedData = await redisClient.get(cacheKey);
@@ -1230,16 +738,11 @@ export async function getCachedPreviousGroupResponses(phaseId, userId, phaseNumb
         }
     }
 
-    const handler = previousGroupResponseHandlers[designType];
-    if (!handler) {
-        throw new Error(`Unsupported design type: ${designType}`);
-    }
-
     // Decided before the answers are read, so that answers read inside the
     // window are never cached once it closes.
     const cacheable = !await previousPhaseTakesAnswers(Number(phaseId));
     const participantsByUserId = buildParticipantLookup(groupContext.participants, null);
-    const phases = await handler(
+    const phases = await readPreviousGroupPhases(
         groupContext.sessionId,
         normalizedPhaseNumbers,
         participantIds,
@@ -1254,276 +757,18 @@ export async function getCachedPreviousGroupResponses(phaseId, userId, phaseNumb
     };
 
     if (cacheable) {
-        await redisClient.set(cacheKey, JSON.stringify(responsePayload), "EX", 300);
+        await redisClient.set(cacheKey, JSON.stringify(responsePayload), "EX",
+            STATE_PART_TTL_SECONDS);
     }
     return markPreviousGroupResponsesForUser(responsePayload, userId);
 }
 
 /**
- * Wrapper function to get student activity peer responses with Redis caching.
- * @param {string} designType - The type of instructional design.
- * @param {number} sessionId - The session ID.
- * @param {number} userId - The user ID.
- * @param {Array} phases - The phases to attach peer responses to.
- * @returns {Promise<Array>} The updated phases with peer responses.
- */
-export async function getCachedStudentActivityPeerResponses(designType, sessionId, userId, phases, invalidate = false) {
-    if (!sessionId || isNaN(Number(sessionId)) || !userId || isNaN(Number(userId))) {
-        console.error("Invalid sessionId or userId:", { sessionId, userId });
-        return phases;
-    }
-
-    // `v2`: entries cached before #1199 carried the names of anonymous peers.
-    const cacheKey = `session:${sessionId}:user:${userId}:peer_responses:v2:${designType}`;
-
-    try {
-        // Handle cache invalidation
-        if (invalidate) {
-            console.debug(`Invalidating cache for peer responses: sessionId=${sessionId}, userId=${userId}, designType=${designType}`);
-            await redisClient.del(cacheKey);
-        } else {
-            // Check Redis cache
-            const cachedData = await redisClient.get(cacheKey);
-            if (cachedData) {
-                console.debug(`Cache hit for peer responses: sessionId=${sessionId}, userId=${userId}, designType=${designType}`);
-                const peerResponsesByPhase = JSON.parse(cachedData);
-
-                // Attach cached responses to the corresponding phases
-                phases.forEach(phase => {
-                    phase.peerResponses = peerResponsesByPhase[phase.number] || [];
-                });
-
-                return phases;
-            }
-        }
-
-        // Fetch peer responses from the database
-        console.debug(`Cache miss for peer responses: sessionId=${sessionId}, userId=${userId}, designType=${designType}`);
-        const peerResponsesByPhase = await studentActivityPeerResponseGetters[designType](sessionId, userId);
-
-        // Cache the result
-        await redisClient.set(cacheKey, JSON.stringify(peerResponsesByPhase), "EX", 300);
-
-        // Attach responses to the corresponding phases
-        phases.forEach(phase => {
-            phase.peerResponses = peerResponsesByPhase[phase.number] || [];
-        });
-
-        return phases;
-    } catch (error) {
-        console.error(`Error in getCachedStudentActivityPeerResponses: sessionId=${sessionId}, userId=${userId}, designType=${designType}`, error);
-        // Fallback to no peer responses if caching or database fails
-        phases.forEach(phase => {
-            phase.peerResponses = [];
-        });
-        return phases;
-    }
-}
-
-/**
- * Retrieve peer responses based on the design type.
- * @param {string} designType - The type of instructional design.
- * @param {number} sessionId - The session ID.
- * @param {number} userId - The user ID.
- * @param {Array} phases - The phases to attach peer responses to.
- * @returns {Promise<Array>} The updated phases with peer responses.
- */
-export async function getStudentActivityPeerResponses(designType, sessionId, userId, phases) {
-    const peerResponseGetter = studentActivityPeerResponseGetters[designType];
-    if (!peerResponseGetter) {
-        console.error(`No peer response getter defined for design type: ${designType}`);
-        return phases;
-    }
-
-    try {
-        const peerResponsesByPhase = await peerResponseGetter(sessionId, userId);
-
-        // Attach peer responses to the corresponding phases
-        phases.forEach(phase => {
-            phase.peerResponses = peerResponsesByPhase[phase.number] || [];
-        });
-
-        return phases;
-    } catch (error) {
-        console.error(`Failed to get peer responses for design type ${designType}:`, error);
-        return phases;
-    }
-}
-
-/**
- * Retrieve peer responses for "semantic_differential" design.
- */
-export async function getStudentActivityPeerResponses_semanticDifferential(sessionId, userId) {
-    try {
-        const query = `
-            SELECT 
-                st.number AS phase_number,
-                ds.did AS task_id,
-                ds.sel AS selection,
-                ds.comment AS justification,
-                ds.stime AS timestamp,
-                d.stageid AS phase_id,
-                tu.uid AS peer_id,
-                u.name AS peer_name,
-                tu.anon_mask AS peer_anonymity,
-                st.anon AS phase_anonymous
-            FROM 
-                teamusers tu
-            JOIN 
-                users u ON tu.uid = u.id
-            JOIN 
-                teams t ON tu.tmid = t.id
-            JOIN 
-                stages st ON t.stageid = st.id
-            JOIN 
-                differential_selection ds ON ds.uid = tu.uid
-            JOIN 
-                differential d ON ds.did = d.id
-            WHERE 
-                st.sesid = $1
-                AND ds.uid != $2
-                AND tu.tmid IN (
-                    SELECT tmid 
-                    FROM teamusers 
-                    WHERE uid = $2
-                )
-            ORDER BY 
-                st.number, ds.did;
-        `;
-
-        const results = await rpg2.execSQL({
-            dbcon:     config.dbconnString,
-            sql:       query,
-            sqlParams: [
-                rpg2.param("plain", Number(sessionId)),
-                rpg2.param("plain", Number(userId)),
-            ],
-        });
-
-        const peerResponsesByPhase = {};
-        results.forEach(row => {
-            if (!peerResponsesByPhase[row.phase_number]) {
-                peerResponsesByPhase[row.phase_number] = [];
-            }
-
-            peerResponsesByPhase[row.phase_number].push({
-                taskId:        row.task_id,
-                selection:     row.selection,
-                justification: row.justification,
-                timestamp:     row.timestamp,
-                // No name in an anonymous phase (#1199).
-                peer:          peerOfResponse(row),
-            });
-        });
-
-        return peerResponsesByPhase;
-    } catch (error) {
-        console.error("Failed to retrieve peer responses for semantic_differential:", error);
-        return {};
-    }
-}
-
-/**
- * Retrieve peer responses for "ranking" design.
- */
-export async function getStudentActivityPeerResponses_ranking(sessionId, userId) {
-    try {
-        const query = `
-            SELECT
-                st.number AS phase_number,
-                asel.actorid AS task_id,
-                asel.orden AS rank_order,
-                asel.description AS justification,
-                asel.stime AS timestamp,
-                asel.stageid AS phase_id,
-                tu.uid AS peer_id,
-                u.name AS peer_name,
-                tu.anon_mask AS peer_anonymity,
-                st.anon AS phase_anonymous
-            FROM 
-                teamusers tu
-            JOIN 
-                users u ON tu.uid = u.id
-            JOIN 
-                teams t ON tu.tmid = t.id
-            JOIN 
-                stages st ON t.stageid = st.id
-            JOIN 
-                actor_selection asel ON asel.uid = tu.uid
-            WHERE 
-                st.sesid = $1
-                AND asel.uid != $2
-                AND tu.tmid IN (
-                    SELECT tmid 
-                    FROM teamusers 
-                    WHERE uid = $2
-                )
-            ORDER BY 
-                st.number, asel.actorid;
-        `;
-
-        const results = await rpg2.execSQL({
-            dbcon:     config.dbconnString,
-            sql:       query,
-            sqlParams: [
-                rpg2.param("plain", Number(sessionId)),
-                rpg2.param("plain", Number(userId)),
-            ],
-        });
-
-        const peerResponsesByPhase = {};
-        results.forEach(row => {
-            if (!peerResponsesByPhase[row.phase_number]) {
-                peerResponsesByPhase[row.phase_number] = [];
-            }
-
-            peerResponsesByPhase[row.phase_number].push({
-                taskId:        row.task_id,
-                rankOrder:     row.rank_order,
-                justification: row.justification,
-                timestamp:     row.timestamp,
-                // No name in an anonymous phase (#1199).
-                peer:          peerOfResponse(row),
-            });
-        });
-
-        return peerResponsesByPhase;
-    } catch (error) {
-        console.error("Failed to retrieve peer responses for ranking:", error);
-        return {};
-    }
-}
-
-// The v1 `type` of the design the session's activity runs (its snapshot,
-// #1368), or null; a v2 document has none. It is read each time: the Redis
-// copy it kept (`session:<id>:design_type`) was never invalidated, and the
-// only caller asks for it when the cached descriptor's design, the same
-// document, has no type. #1372 rewrites the caller.
-export async function getDesignTypeBySessionId(sessionId) {
-    if (!sessionId || isNaN(Number(sessionId))) {
-        console.error("Invalid sessionId:", sessionId);
-        return null;
-    }
-
-    try {
-        const design = await getActivityDesign(sessionId);
-        return design?.type ?? null;
-    } catch (error) {
-        console.error(`Unable to determine design type for sessionId ${sessionId}:`, error);
-        return null;
-    }
-}
-
-export const getPhaseTaskGetters = {
-    semantic_differential: getTasksForPhase_semanticDifferential,
-    ranking:               getTasksForPhase_ranking
-};
-
-/**
- * Retrieve tasks for a specific phase with caching, deducing the design type from the phaseId.
- * @param {number} phaseId - The ID of the phase.
- * @param {boolean} [invalidate=false] - Whether to invalidate the cache.
- * @returns {Promise<Object>} An object containing the list of tasks.
+ * The tasks of phase `phaseId`: its item instances that are not superseded,
+ * cached for five minutes.
+ * @param {number} phaseId
+ * @param {boolean} [invalidate=false]
+ * @returns {Promise<{tasks: Array<Object>}>} No tasks when they cannot be read.
  */
 export async function getCachedPhaseTasks(phaseId, invalidate = false) {
     if (!phaseId || isNaN(Number(phaseId))) {
@@ -1532,164 +777,12 @@ export async function getCachedPhaseTasks(phaseId, invalidate = false) {
     }
 
     try {
-        // Step 1: Retrieve the design type from the design the phase's
-        // activity runs (its snapshot, #1368). The type is the v1 document's,
-        // which a v2 document does not have; #1372 rewrites this reader.
-        const located = await getActivityDesignByPhaseId(phaseId);
-
-        if (!located?.design) {
-            throw new Error(`No design or session found for phase ID: ${phaseId}`);
-        }
-
-        const designType = located.design.type;
-
-        if (!designType) {
-            throw new Error(`Design type not found for phase ID: ${phaseId}`);
-        }
-
-        const cacheKey = `phase:${phaseId}:tasks:${designType}`;
-
-        // Step 2: Handle caching
-        if (invalidate) {
-            console.debug(`Invalidating cache for tasks: phaseId=${phaseId}, designType=${designType}`);
-            await redisClient.del(cacheKey);
-        } else {
-            const cachedData = await redisClient.get(cacheKey);
-            if (cachedData) {
-                console.debug(`Cache hit for tasks: phaseId=${phaseId}, designType=${designType}`);
-                return JSON.parse(cachedData);
-            }
-        }
-
-        // Step 3: Fetch tasks using the appropriate task getter
-        const taskGetter = getPhaseTaskGetters[designType];
-        if (!taskGetter) {
-            console.error(`No task getter defined for design type: ${designType}`);
-            return { tasks: [] };
-        }
-
-        console.debug(`Cache miss for tasks: phaseId=${phaseId}, designType=${designType}`);
-        const result = await taskGetter(phaseId);
-
-        // Cache the result in Redis
-        await redisClient.set(cacheKey, JSON.stringify(result), "EX", 300);
-
-        return result;
+        return await cachedPart(`phase:${phaseId}:tasks:v3`, invalidate, async () => {
+            const rows = await queryRows(PHASE_ITEM_INSTANCES_SQL, [Number(phaseId)]);
+            return { tasks: rows.map(studentTask) };
+        });
     } catch (error) {
         console.error(`Error in getCachedPhaseTasks: phaseId=${phaseId}`, error);
-        return { tasks: [] }; // Fallback to an empty tasks list in case of error
-    }
-}
-
-/**
- * Retrieve tasks for a specific phase based on the design type.
- * @param {string} designType - The type of instructional design.
- * @param {number} phaseId - The ID of the phase.
- * @returns {Promise<Object>} An object containing the list of tasks.
- */
-export async function getPhaseTasks(designType, phaseId) {
-    const taskGetter = getPhaseTaskGetters[designType];
-    if (!taskGetter) {
-        console.error(`No task getter defined for design type: ${designType}`);
-        return { tasks: [] };
-    }
-
-    try {
-        return await taskGetter(phaseId);
-    } catch (error) {
-        console.error(`Failed to get tasks for phase ID ${phaseId} and design type ${designType}:`, error);
-        return { tasks: [] };
-    }
-}
-
-/**
- * Retrieve tasks for a specific phase in "semantic_differential" design type.
- * @param {number} phaseId - The ID of the phase.
- * @returns {Promise<Object>} An object containing the list of tasks.
- */
-export async function getTasksForPhase_semanticDifferential(phaseId) {
-    const query = `
-        SELECT
-            d.id AS task_id,
-            d.title AS task_title,
-            d.title_content_type AS task_title_content_type,
-            d.tleft AS left_pole,
-            d.tright AS right_pole,
-            d.orden AS task_order,
-            d.justify AS requires_justification,
-            d.num AS num_values,
-            d.word_count AS min_word_count
-        FROM 
-            differential d
-        WHERE 
-            d.stageid = $1;
-    `;
-
-    try {
-        const results = await rpg2.execSQL({
-            dbcon:     config.dbconnString,
-            sql:       query,
-            sqlParams: [rpg2.param("plain", Number(phaseId))],
-        });
-
-        // Transform the results into a list of tasks
-        const tasks = results.map(task => ({
-            id:                    task.task_id,
-            title:                 task.task_title,
-            titleContentType:      resolveTextContentType(task.task_title_content_type),
-            leftPole:              task.left_pole,
-            rightPole:             task.right_pole,
-            order:                 task.task_order,
-            requiresJustification: task.requires_justification,
-            numValues:             task.num_values,
-            minWordCount:          task.min_word_count,
-        }));
-
-        return { tasks };
-    } catch (error) {
-        console.error(`Failed to retrieve tasks for phase ID ${phaseId}:`, error);
-        return { tasks: [] };
-    }
-}
-
-/**
- * Retrieve tasks for a specific phase in "ranking" design type.
- * @param {number} phaseId - The ID of the phase.
- * @returns {Promise<Object>} An object containing the list of tasks.
- */
-export async function getTasksForPhase_ranking(phaseId) {
-    const query = `
-        SELECT
-            a.id AS actor_id,
-            a.name AS actor_name,
-            a.jorder AS is_ordered,
-            a.justified AS requires_justification,
-            a.word_count AS min_word_count
-        FROM 
-            actors a
-        WHERE 
-            a.stageid = $1;
-    `;
-
-    try {
-        const results = await rpg2.execSQL({
-            dbcon:     config.dbconnString,
-            sql:       query,
-            sqlParams: [rpg2.param("plain", Number(phaseId))],
-        });
-
-        // Transform the results into a list of tasks
-        const tasks = results.map(actor => ({
-            id:                    actor.actor_id,
-            name:                  actor.actor_name,
-            isOrdered:             actor.is_ordered,
-            requiresJustification: actor.requires_justification,
-            minWordCount:          actor.min_word_count,
-        }));
-
-        return { tasks };
-    } catch (error) {
-        console.error(`Failed to retrieve tasks for phase ID ${phaseId}:`, error);
         return { tasks: [] };
     }
 }
