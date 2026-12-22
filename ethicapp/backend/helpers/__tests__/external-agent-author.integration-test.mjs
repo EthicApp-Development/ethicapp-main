@@ -1,9 +1,9 @@
 // Integration tests for the author name of external agents' chat messages
 // (#1026, epic #1025), against a real PostgreSQL database with migrations
 // applied. The room transcript (helpers/chat-helper.js, `chat_messages`,
-// #1373) and the semantic differential report transcript (still on
-// differential_chat until #1375) read a message's per-room name from the
-// callback result it links to (helpers/external-agent-author.js):
+// #1373) and the activity's chat transcript report (#1375), which share its
+// author columns, read a message's per-room name from the callback result it
+// links to (helpers/external-agent-author.js):
 //
 // - the result's adapter_result.payload.publishedMessages[].displayName;
 // - while the result has no published messages yet, raw_payload's
@@ -51,7 +51,7 @@ async function loadApplication() {
     ]);
     return {
         getRoomTranscript:      chatHelper.getRoomTranscript,
-        reportSql:              reportQueries.buildSemanticDifferentialChatTranscriptSql(),
+        reportSql:              reportQueries.buildChatTranscriptSql(),
         async close() {
             await (await rpg2.getDBInstance(config.dbconnString)).end();
             await pool.end();
@@ -92,65 +92,35 @@ async function completeResult(resultId, publishedMessages) {
     })]);
 }
 
-// Where the messages are written: the group's room (`chat_messages`), or
-// differential_chat, which the semantic differential report still reads
-// until #1375. Each call adds a phase to the one session, so phases are
-// numbered in order.
+// The messages are written to the group's room (`chat_messages`). Each call
+// adds a phase to the one session, so phases are numbered in order.
 let phaseNumber = 0;
-const stores = {
-    room: {
-        async createPhase(sessionId) {
-            const [phase] = await query(`
-                INSERT INTO stages (number, type, chat, sesid)
-                VALUES ($2, 'team', true, $1)
-                RETURNING id;
-            `, [sessionId, ++phaseNumber]);
-            return { sessionId, phaseId: phase.id };
-        },
-        async openChat(phase, groupId) {
-            const [room] = await query(`
-                INSERT INTO chat_rooms (session_id, phase_id, group_id)
-                VALUES ($1, $2, $3)
-                RETURNING id;
-            `, [phase.sessionId, phase.phaseId, groupId]);
-            phase.chatRoomId = room.id;
-        },
-        async writeMessage({ chatRoomId }, { userId = null, agentId = null, resultId = null }, content) {
-            const [message] = await query(`
-                INSERT INTO chat_messages (
-                    chat_room_id, user_id, external_agent_id, external_service_result_id, content
-                )
-                VALUES ($1, $2, $3, $4, $5)
-                RETURNING id;
-            `, [chatRoomId, userId, agentId, resultId, content]);
-            return message.id;
-        },
+const room = {
+    async createPhase(sessionId) {
+        const [phase] = await query(`
+            INSERT INTO stages (number, type, chat, sesid)
+            VALUES ($2, 'team', true, $1)
+            RETURNING id;
+        `, [sessionId, ++phaseNumber]);
+        return { sessionId, phaseId: phase.id };
     },
-    differential_chat: {
-        async createPhase(sessionId) {
-            const [phase] = await query(`
-                INSERT INTO stages (number, type, chat, sesid)
-                VALUES ($2, 'team', true, $1)
-                RETURNING id;
-            `, [sessionId, ++phaseNumber]);
-            const [question] = await query(`
-                INSERT INTO differential (title, tleft, tright, orden, sesid, stageid)
-                VALUES ('Integration question', 'Left', 'Right', 1, $1, $2)
-                RETURNING id;
-            `, [sessionId, phase.id]);
-            return { sessionId, phaseId: phase.id, questionId: question.id };
-        },
-        async openChat(phase, groupId) {
-            phase.groupId = groupId;
-        },
-        async writeMessage({ questionId, groupId }, { userId = null, agentId = null, resultId = null }, content) {
-            const [message] = await query(`
-                INSERT INTO differential_chat (uid, external_agent_id, external_service_result_id, did, tmid, content)
-                VALUES ($1, $2, $3, $4, $5, $6)
-                RETURNING id;
-            `, [userId, agentId, resultId, questionId, groupId, content]);
-            return message.id;
-        },
+    async openChat(phase, groupId) {
+        const [chatRoom] = await query(`
+            INSERT INTO chat_rooms (session_id, phase_id, group_id)
+            VALUES ($1, $2, $3)
+            RETURNING id;
+        `, [phase.sessionId, phase.phaseId, groupId]);
+        phase.chatRoomId = chatRoom.id;
+    },
+    async writeMessage({ chatRoomId }, { userId = null, agentId = null, resultId = null }, content) {
+        const [message] = await query(`
+            INSERT INTO chat_messages (
+                chat_room_id, user_id, external_agent_id, external_service_result_id, content
+            )
+            VALUES ($1, $2, $3, $4, $5)
+            RETURNING id;
+        `, [chatRoomId, userId, agentId, resultId, content]);
+        return message.id;
     },
 };
 
@@ -186,9 +156,8 @@ describe("external agent author names", { skip: SKIP_REASON }, () => {
 
     // Writes one message per case into the store's chat, in order, and
     // returns their ids with the author name each must show.
-    async function writeCases(storeName) {
-        const kind = stores[storeName];
-        const phase = await kind.createPhase(fixture.sessionId);
+    async function writeCases() {
+        const phase = await room.createPhase(fixture.sessionId);
         const [group] = await query(`
             INSERT INTO teams (sesid, leader, stageid)
             VALUES ($1, $2, $3)
@@ -198,17 +167,17 @@ describe("external agent author names", { skip: SKIP_REASON }, () => {
             "INSERT INTO teamusers (tmid, uid, anon_mask) VALUES ($1, $2, 'A'), ($1, $3, 'B');",
             [group.id, fixture.student, fixture.forgotten]
         );
-        await kind.openChat(phase, group.id);
+        await room.openChat(phase, group.id);
 
         const { serviceId, agentId } = fixture;
         const guide = (displayName) => ({ agente: CANONICAL, respuesta: "A reply", display_name: displayName });
         const agentMessage = async (resultId, content) =>
-            kind.writeMessage(phase, { agentId, resultId }, content);
+            room.writeMessage(phase, { agentId, resultId }, content);
         const expected = [];
 
         // A student's message keeps the student's name.
         expected.push([
-            await kind.writeMessage(phase, { userId: fixture.student }, "Student message"),
+            await room.writeMessage(phase, { userId: fixture.student }, "Student message"),
             "Integration student",
         ]);
 
@@ -280,7 +249,7 @@ describe("external agent author names", { skip: SKIP_REASON }, () => {
     }
 
     it("shows each message's author name in the room transcript", async () => {
-        const { phase, expected } = await writeCases("room");
+        const { phase, expected } = await writeCases();
 
         const transcript = await app.getRoomTranscript(phase.chatRoomId);
 
@@ -295,15 +264,18 @@ describe("external agent author names", { skip: SKIP_REASON }, () => {
         assert.ok(transcript.every(row => row.content_type === "text/plain"));
     });
 
-    // The report reads differential_chat until #1375 moves it to rooms.
-    it("shows each message's author name in the semantic differential report transcript", async () => {
-        const { expected } = await writeCases("differential_chat");
+    it("shows each message's author name in the activity's chat transcript report", async () => {
+        const { phase, expected } = await writeCases();
 
-        const rows = await query(app.reportSql, [fixture.sessionId]);
+        const rows = (await query(app.reportSql, [fixture.sessionId]))
+            .filter(row => row.chat_room_id === phase.chatRoomId);
 
         const byId = new Map(rows.map(row => [Number(row.id), row]));
         for (const [messageId, name] of expected) {
-            assert.equal(byId.get(Number(messageId))?.name, name, `message ${messageId}`);
+            assert.equal(byId.get(Number(messageId))?.author_name, name, `message ${messageId}`);
         }
+        assert.equal(rows.length, expected.length);
+        assert.ok(rows.filter(row => row.author_role === "external_service")
+            .every(row => row.external_service_id === fixture.serviceId));
     });
 });

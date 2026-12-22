@@ -1,9 +1,10 @@
+import { buildReportBuildingContext } from "../../external-services/hook-contexts.js";
 import { normalizeExternalAgentAuthorName } from "../../helpers/external-agent-author.js";
-import { withPlainQuestionText } from "./report-rows.js";
 
 /**
  * Merges what external services contribute (the `report-building` hook,
- * epic #620, #944) into a semantic-differential report (#945).
+ * epic #620, #944) into an activity report (#945): the responses report of
+ * one item type or the chat transcript by room (#1375).
  *
  * The generator owns the report: its rows, its identity columns and the CSV.
  * A completed contribution adds columns after the report's own, ordered by
@@ -31,24 +32,29 @@ function isoTime(value) {
 }
 
 // The row keys a handler receives (see the external-services README,
-// "Report building"), from the report's SQL rows.
+// "Report building"), from the report's SQL rows. A responses row is keyed by
+// its `responses` row, a transcript row by its `chat_messages` row; both name
+// the item instance (`itemInstanceId`), never a v1 question.
 export function responsesRowKeys(rows) {
     return rows.map(row => ({
-        responseId: row.id,
-        phaseId:    row.phase_id ?? null,
-        questionId: row.question_id ?? null,
-        userId:     row.user_id ?? null,
-        groupId:    row.team_id ?? null,
+        responseId:     row.id,
+        itemInstanceId: row.item_instance_id ?? null,
+        itemKey:        row.item_key ?? null,
+        phaseId:        row.phase_id ?? null,
+        userId:         row.user_id ?? null,
+        groupId:        row.team_id ?? null,
+        iteration:      row.iteration ?? null,
     }));
 }
 
 export function chatTranscriptRowKeys(rows) {
     return rows.map(row => ({
         messageId:               row.id,
+        chatRoomId:              row.chat_room_id ?? null,
         phaseId:                 row.phase_id ?? null,
-        questionId:              row.question_id ?? null,
         groupId:                 row.team_id ?? null,
         userId:                  row.user_id ?? null,
+        itemInstanceId:          row.item_instance_id ?? null,
         externalServiceId:       row.external_service_id ?? null,
         externalServiceResultId: row.external_service_result_id ?? null,
         externalAgentName:       row.external_agent_name ?? null,
@@ -63,28 +69,38 @@ function logLeftOut(details) {
 }
 
 /**
- * What a contributed chat row may name: the session's phases, their
- * questions and their groups.
+ * What a contributed chat row may name: the session's phases, their item
+ * instances and their groups, with each group's room in the phase (the open
+ * one, else the latest).
  *
- * @param {Object[]} questionRows - `buildSemanticDifferentialSessionQuestionsSql()` rows.
+ * @param {Object[]} phaseItemRows - `buildSessionPhaseItemsSql()` rows.
  * @param {Object[]} groupRows - `buildSessionGroupsSql()` rows.
+ * @param {Object[]} [roomRows] - `buildSessionRoomsSql()` rows, each phase
+ *     and group's preferred room first.
  */
-export function buildSessionChatScope(questionRows, groupRows) {
+export function buildSessionChatScope(phaseItemRows, groupRows, roomRows = []) {
     const phases = new Map();
-    for (const row of questionRows) {
+    for (const row of phaseItemRows) {
         if (!phases.has(row.phase_id)) {
             phases.set(row.phase_id, {
                 phaseNumber: row.phase_number,
-                questions:   new Map(),
+                items:       new Map(),
                 groups:      new Set(),
+                rooms:       new Map(),
             });
         }
-        if (row.question_id !== null && row.question_id !== undefined) {
-            phases.get(row.phase_id).questions.set(row.question_id, row);
+        if (row.item_instance_id !== null && row.item_instance_id !== undefined) {
+            phases.get(row.phase_id).items.set(row.item_instance_id, row);
         }
     }
     for (const row of groupRows) {
         phases.get(row.phase_id)?.groups.add(row.team_id);
+    }
+    for (const row of roomRows) {
+        const rooms = phases.get(row.phase_id)?.rooms;
+        if (rooms && !rooms.has(row.team_id)) {
+            rooms.set(row.team_id, row.chat_room_id);
+        }
     }
     return { phases };
 }
@@ -106,8 +122,8 @@ function sessionScopeProblems(rows, scope) {
             problems.push(`${label}.phaseId is not a phase of the session`);
             return;
         }
-        if (row.questionId !== null && !phase.questions.has(row.questionId)) {
-            problems.push(`${label}.questionId is not a question of its phase`);
+        if (row.itemInstanceId !== null && !phase.items.has(row.itemInstanceId)) {
+            problems.push(`${label}.itemInstanceId is not an item instance of its phase`);
         }
         if (row.groupId !== null && !phase.groups.has(row.groupId)) {
             problems.push(`${label}.groupId is not a group of its phase`);
@@ -141,37 +157,35 @@ function contributedAuthorOf(row, { serviceId, agent }) {
 
 // A contributed chat row in the transcript's columns. The generator, not the
 // service, fills the identity columns: the row is the service's, with no chat
-// message, user or gender.
+// message, user or gender. It goes to the room of its phase and group, when
+// it names a group that has one.
 function attributedChatRow(row, { serviceId, agent, scope }) {
     const phase = scope.phases.get(row.phaseId);
-    const question = row.questionId === null ? null : phase.questions.get(row.questionId);
+    const item = row.itemInstanceId === null ? null : phase.items.get(row.itemInstanceId);
     const author = contributedAuthorOf(row, { serviceId, agent });
     return {
-        id:                         null,
-        user_id:                    null,
-        external_agent_id:          author.external_agent_id,
-        team_id:                    row.groupId,
-        author_role:                "external_service",
-        name:                       author.name,
-        gender:                     null,
-        external_service_id:        serviceId,
-        question_number:            question?.question_number ?? null,
-        question_text:              question?.question_text ?? null,
-        question_text_content_type: question?.question_text_content_type ?? null,
-        left_pole:                  question?.left_pole ?? null,
-        right_pole:                 question?.right_pole ?? null,
-        message:                    row.message,
-        phase_number:               phase.phaseNumber,
-        time:                       row.time,
-        reply_to:                   null,
-        phase_id:                   row.phaseId,
-        question_id:                row.questionId,
+        id:                  null,
+        chat_room_id:        row.groupId === null ? null : phase.rooms.get(row.groupId) ?? null,
+        phase_number:        phase.phaseNumber,
+        team_id:             row.groupId,
+        user_id:             null,
+        external_agent_id:   author.external_agent_id,
+        author_role:         "external_service",
+        author_name:         author.name,
+        gender:              null,
+        external_service_id: serviceId,
+        message:             row.message,
+        reply_to:            null,
+        item_key:            item?.item_key ?? null,
+        time:                row.time,
+        phase_id:            row.phaseId,
+        item_instance_id:    row.itemInstanceId,
     };
 }
 
-// The transcript's order (report-query-builders.js): phase, question, group,
+// The transcript's order (report-query-builders.js): phase, group, room,
 // time, with NULLs last as in PostgreSQL.
-const CHAT_ORDER_FIELDS = ["phase_number", "question_number", "team_id", "time"];
+const CHAT_ORDER_FIELDS = ["phase_number", "team_id", "chat_room_id", "time"];
 
 function orderValue(row, field) {
     const value = row[field];
@@ -224,8 +238,8 @@ function contributesRows(outcome) {
     return outcome.status === COMPLETED && outcome.contribution.rows.length > 0;
 }
 
-// Leaves out a completed contribution whose rows name a phase, question or
-// group outside the session, as the collector leaves out an invalid one.
+// Leaves out a completed contribution whose rows name a phase, item instance
+// or group outside the session, as the collector leaves out an invalid one.
 function checkRowsAgainstSession(outcomes, scope, ids) {
     return outcomes.map(outcome => {
         if (!contributesRows(outcome)) {
@@ -285,7 +299,7 @@ export function summarizeContributionOutcomes(outcomes) {
  * @param {Object[]} options.outcomes - The collector's outcomes, in service order.
  * @param {Object} [options.scope] - `buildSessionChatScope()`, for contributed rows.
  * @param {Map<string, Object>} [options.agents] - Agent rows by service id.
- * @returns {{ columns: string[], rows: Object[] }} Rows with plain question text.
+ * @returns {{ columns: string[], rows: Object[] }}
  */
 export function mergeReportContributions({
     reportType,
@@ -325,11 +339,9 @@ export function mergeReportContributions({
         }
     }
 
-    const plainRows = withPlainQuestionText(merged.map(entry => entry.row));
     return {
         columns: contributedColumns.length > 0 ? [...columns, ...contributedColumns] : columns,
-        rows:    plainRows.map((row, index) => {
-            const { values } = merged[index];
+        rows:    merged.map(({ row, values }) => {
             if (contributedColumns.length === 0) {
                 return row;
             }
@@ -349,11 +361,13 @@ export function mergeReportContributions({
  * @param {Object} options
  * @param {"responses"|"chat_transcript"} options.reportType
  * @param {number} options.sessionId
- * @param {string} options.designType
+ * @param {string|null} [options.itemType] - The responses report's item type;
+ *     null for the chat transcript.
  * @param {string[]} options.columns - The report's own columns.
- * @param {Object[]} options.rows - The report's SQL rows, in report order.
+ * @param {Object[]} options.rows - The report's rows, in report order.
  * @param {Function} options.collect - `(reportType, context, { reservedColumnIds })`,
- *     the registry's collectReportContributions.
+ *     the registry's collectReportContributions. `context` is the
+ *     `report-building` context v2 (buildReportBuildingContext()).
  * @param {Function} [options.loadSessionScope] - `(sessionId)` resolving to
  *     `buildSessionChatScope()`; read only when a contribution adds rows.
  * @param {Function} [options.loadServiceAgents] - `(serviceIds)` resolving to
@@ -364,7 +378,7 @@ export function mergeReportContributions({
 export async function buildReportWithContributions({
     reportType,
     sessionId,
-    designType,
+    itemType = null,
     columns,
     rows,
     collect,
@@ -375,11 +389,16 @@ export async function buildReportWithContributions({
     const rowKeys = reportType === "chat_transcript"
         ? chatTranscriptRowKeys(rows)
         : responsesRowKeys(rows);
+    const context = buildReportBuildingContext({
+        session:  { id: sessionId },
+        reportType,
+        itemType: reportType === "chat_transcript" ? null : itemType,
+        rows:     rowKeys,
+    });
 
     let outcomes;
     try {
-        outcomes = await collect(reportType, { sessionId, designType, rows: rowKeys },
-            { reservedColumnIds: columns });
+        outcomes = await collect(reportType, context, { reservedColumnIds: columns });
     } catch (error) {
         // The report is delivered without contributions.
         console.warn("[external-services] Could not collect report contributions.",

@@ -2,6 +2,7 @@ export {
     ITEM_TYPE_ENTRIES,
     createItemTypeRegistry,
     getItemTypeRegistry,
+    itemText,
     materializeItem,
     reportColumns,
     reportRow,

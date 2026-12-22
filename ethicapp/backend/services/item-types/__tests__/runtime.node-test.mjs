@@ -18,6 +18,7 @@ import {
     SHAPE_ERROR_CODES,
     createItemTypeRegistry,
     getItemTypeRegistry,
+    itemText,
     materializeItem,
     reportColumns,
     reportRow,
@@ -25,7 +26,8 @@ import {
     validateResponse,
 } from "../index.js";
 import { responseSchemaFile } from "../item-type-schemas.js";
-import { SEMANTIC_DIFFERENTIAL_RESPONSE_COLUMNS } from
+import { rankableListItemText } from "../rankable-list.js";
+import { RESPONSES_REPORT_COMMON_COLUMNS } from
     "../../../controllers/activities/report-query-builders.js";
 
 // The runtime of the item type registry (#1366, epic #1364), against the
@@ -411,28 +413,23 @@ describe("responseStatistics: semantic differential (#1366)", () => {
     });
 });
 
-describe("report rows: semantic differential (#1366)", () => {
-    it("names the item's columns of the responses CSV, in the CSV's order", () => {
+describe("report rows: semantic differential (#1366, #1375)", () => {
+    it("names the item's own columns, none of them a common column or the item text", () => {
         const columns = registry.reportColumns(SEMANTIC_DIFFERENTIAL);
         assert.deepEqual(columns, [
-            "question_text", "left_pole", "right_pole", "max_scale_range",
-            "selected_value", "comment",
+            "left_pole", "right_pole", "max_scale_range", "selected_value", "comment",
         ]);
-        const start = SEMANTIC_DIFFERENTIAL_RESPONSE_COLUMNS.indexOf(columns[0]);
-        assert.deepEqual(
-            SEMANTIC_DIFFERENTIAL_RESPONSE_COLUMNS.slice(start, start + columns.length),
-            [...columns],
-        );
+        assert.deepEqual(columns.filter(column => RESPONSES_REPORT_COMMON_COLUMNS.includes(column)), []);
+        assert.ok(!columns.includes("question_text"));
         assert.ok(Object.isFrozen(columns));
     });
 
-    it("gives a response's values: plain question text, poles, scale, value and comment", () => {
+    it("gives a response's values: poles, scale, value and comment", () => {
         assert.deepEqual(registry.reportRow({
             itemType:   SEMANTIC_DIFFERENTIAL,
             definition: sdDefinition(),
             body:       { value: 6, justification: FIVE_WORDS },
         }), {
-            question_text:   "Is it fair?",
             left_pole:       "Unfair",
             right_pole:      "Fair",
             max_scale_range: 7,
@@ -441,14 +438,12 @@ describe("report rows: semantic differential (#1366)", () => {
         });
     });
 
-    it("keeps plain text as written and gives a null comment without a justification", () => {
-        const definition = sdDefinition({ q_text: "Is it **fair**?", q_text_content_type: undefined });
-        delete definition.q_text_content_type;
+    it("gives a null comment without a justification", () => {
         const row = registry.reportRow({
-            itemType: SEMANTIC_DIFFERENTIAL, definition, body: { value: 2 },
+            itemType: SEMANTIC_DIFFERENTIAL, definition: sdDefinition(), body: { value: 2 },
         });
-        assert.equal(row.question_text, "Is it **fair**?");
         assert.equal(row.comment, null);
+        assert.equal(row.selected_value, 2);
     });
 
     it("refuses the rankable list and unknown types", () => {
@@ -459,6 +454,45 @@ describe("report rows: semantic differential (#1366)", () => {
         assert.throws(() => registry.reportRow({
             itemType: RANKABLE_LIST, definition: rlItem().definition, body: {},
         }), { code: RUNTIME_ERROR_CODES.UNAVAILABLE_TYPE });
+    });
+});
+
+describe("item text (#1375)", () => {
+    it("is a semantic differential's question with Markdown rendered as plain text", () => {
+        assert.equal(registry.itemText({
+            itemType:   SEMANTIC_DIFFERENTIAL,
+            definition: sdDefinition({ q_text: "**¿Qué harías?**\\\nPiensa en *Sebastián*." }),
+        }), "¿Qué harías?\nPiensa en Sebastián.");
+    });
+
+    it("keeps a plain-text question exactly as written", () => {
+        const definition = sdDefinition({ q_text: "  Is it **fair**?  " });
+        delete definition.q_text_content_type;
+        assert.equal(registry.itemText({ itemType: SEMANTIC_DIFFERENTIAL, definition }),
+            "  Is it **fair**?  ");
+        assert.equal(registry.itemText({
+            itemType:   SEMANTIC_DIFFERENTIAL,
+            definition: sdDefinition({ q_text: "1. one", q_text_content_type: "text/plain" }),
+        }), "1. one");
+    });
+
+    it("is a rankable list's prompt as plain text, empty without one", () => {
+        assert.equal(rankableListItemText({ ...rlItem().definition, q_text: "Order *them*",
+            q_text_content_type: "text/markdown" }), "Order them");
+        assert.equal(rankableListItemText({ ...rlItem().definition, q_text: "Order *them*" }),
+            "Order *them*");
+        assert.equal(rankableListItemText(rlItem().definition), "");
+    });
+
+    it("refuses the unavailable rankable list, unknown types and an invalid definition", () => {
+        assert.throws(() => registry.itemText({
+            itemType: RANKABLE_LIST, definition: rlItem().definition,
+        }), { name: "ItemTypeRuntimeError", code: RUNTIME_ERROR_CODES.UNAVAILABLE_TYPE });
+        assert.throws(() => registry.itemText({ itemType: "essay", definition: {} }),
+            { code: RUNTIME_ERROR_CODES.UNKNOWN_TYPE });
+        assert.throws(() => registry.itemText({
+            itemType: SEMANTIC_DIFFERENTIAL, definition: sdDefinition({ points: -1 }),
+        }), { code: RUNTIME_ERROR_CODES.INVALID_DEFINITION });
     });
 });
 
@@ -474,7 +508,10 @@ describe("the default registry's runtime (#1366)", () => {
         assert.equal(responseStatistics({
             itemType: instance.itemType, definition: instance.definition, responses: [{ value: 4 }],
         }).count, 1);
-        assert.equal(reportColumns(SEMANTIC_DIFFERENTIAL).length, 6);
+        assert.equal(reportColumns(SEMANTIC_DIFFERENTIAL).length, 5);
+        assert.equal(itemText({
+            itemType: instance.itemType, definition: instance.definition,
+        }), "Is it fair?");
         assert.equal(reportRow({
             itemType: instance.itemType, definition: instance.definition, body: { value: 4 },
         }).selected_value, 4);
@@ -539,5 +576,8 @@ describe("response schema loading (#1366)", () => {
         assert.throws(() => createItemTypeRegistry({
             entries: [{ ...sdEntry(), statistics: undefined, reportColumns: undefined }],
         }), /does not declare statistics, reportColumns/);
+        assert.throws(() => createItemTypeRegistry({
+            entries: [{ ...sdEntry(), itemText: undefined }],
+        }), /does not declare itemText/);
     });
 });
