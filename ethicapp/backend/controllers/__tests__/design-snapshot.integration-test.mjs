@@ -348,20 +348,6 @@ describe("DELETE /designs/:id", { skip: SKIP_REASON }, () => {
         assert.equal((await activitiesOf(sessionId)).length, 1);
     });
 
-    it("refuses it whatever designs.locked says", async () => {
-        const designId = await createDesign(completeDesignV2());
-        const sessionId = await createSession();
-        await query("INSERT INTO activity (design, session) VALUES ($1, $2);", [designId, sessionId]);
-        const [{ locked }] = await query("SELECT locked FROM designs WHERE id = $1;", [designId]);
-        assert.notEqual(locked, true, "the fixture's design is not locked");
-
-        const { status, body } = await asTeacher({ method: "DELETE", path: `/designs/${designId}` });
-
-        assert.equal(status, 409);
-        assert.equal(body.code, "DESIGN_IN_USE");
-        assert.notEqual(await liveDesign(designId), null);
-    });
-
     it("deletes a design without activities", async () => {
         const designId = await createDesign(completeDesignV2());
 

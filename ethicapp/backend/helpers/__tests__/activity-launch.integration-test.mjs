@@ -49,23 +49,24 @@ async function query(sql, params = []) {
     return (await db.query(sql, params)).rows;
 }
 
-// A design whose first phase has a duration, and a second one without.
-const TIMED_DESIGN = { phases: [{ durationMinutes: 10 }, {}] };
-
 // A document with a design schema version, which a launch copies into the
-// activity's snapshot (#1368).
+// activity's snapshot (#1368). A launch refuses a document without one, since
+// every activity has a snapshot (V57).
 const V2_DOCUMENT = {
     schemaVersion: "ethicapp-design/v2",
     title:         "Launched",
     phases:        [],
 };
 
+// A design whose first phase has a duration, and a second one without.
+const TIMED_DESIGN = { ...V2_DOCUMENT, phases: [{ durationMinutes: 10 }, {}] };
+
 // The stored completeness (V54) of an incomplete design.
 const INCOMPLETENESS_ERRORS = [{ code: "no-phases", path: "/phases" }];
 
 // A design stored complete unless `complete` says otherwise (#1355): launch
 // refuses one whose stored completeness is not true.
-async function createFixture({ document = {}, complete = true } = {}) {
+async function createFixture({ document = V2_DOCUMENT, complete = true } = {}) {
     const suffix = randomUUID();
     const [user] = await query(`
         INSERT INTO users (name, mail, role)
@@ -110,17 +111,16 @@ async function sessionState(sessionId) {
 
 async function designState(designId) {
     const [row] = await query(`
-        SELECT locked,
-               complete,
+        SELECT complete,
                (SELECT count(*) FROM activity WHERE activity.design = designs.id) AS activities
         FROM designs
         WHERE id = $1;
     `, [designId]);
-    return { locked: row.locked === true, complete: row.complete, activities: Number(row.activities) };
+    return { complete: row.complete, activities: Number(row.activities) };
 }
 
 // A save of the design as PATCH /designs/:id writes it: the content update
-// with its completeness, whether or not the design is locked (#1368). The
+// with its completeness, whether or not activities use the design (#1368). The
 // row's other fields are written back as they are.
 async function saveDesign(client, designId, { complete }) {
     const [row] = await query(`
@@ -212,9 +212,9 @@ test("a launch of a session with an activity of another design is refused, and c
     await launchActivity({ sessionId, designId, sessionCode: "INT030", timeMode: "hard" }, { connect });
     const [other] = await query(`
         INSERT INTO designs (creator, design, complete, completeness_errors)
-        VALUES ($1, '{}'::jsonb, TRUE, '[]'::jsonb)
+        VALUES ($1, $2::jsonb, TRUE, '[]'::jsonb)
         RETURNING id;
-    `, [userId]);
+    `, [userId, JSON.stringify(V2_DOCUMENT)]);
     const before = await sessionState(sessionId);
 
     await assert.rejects(
@@ -224,7 +224,7 @@ test("a launch of a session with an activity of another design is refused, and c
 
     assert.deepEqual(await sessionState(sessionId), before);
     assert.equal(await storedTimeMode(sessionId), "hard");
-    assert.deepEqual(await designState(other.id), { locked: false, complete: true, activities: 0 });
+    assert.deepEqual(await designState(other.id), { complete: true, activities: 0 });
 });
 
 test("two concurrent launches of a session leave one activity", { skip: SKIP_REASON }, async () => {
@@ -288,7 +288,7 @@ test("a launch without a mode stores none", { skip: SKIP_REASON }, async () => {
 test("a design without durations launches with none, whatever is asked", {
     skip: SKIP_REASON,
 }, async () => {
-    const { designId, sessionId } = await createFixture({ document: { phases: [{}, {}] } });
+    const { designId, sessionId } = await createFixture({ document: { ...V2_DOCUMENT, phases: [{}, {}] } });
 
     await launchActivity({ sessionId, designId, sessionCode: "INT013", timeMode: "soft" }, {
         connect,
@@ -338,10 +338,10 @@ test("a concurrent launch keeps the pin of the launch that committed first", {
 
         // A finishes its launch.
         await clientA.query("UPDATE sessions SET code = $1 WHERE id = $2;", ["INT004", sessionId]);
-        await clientA.query("INSERT INTO activity (design, session) VALUES ($1, $2);", [
-            designId,
-            sessionId,
-        ]);
+        await clientA.query(`
+            INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+            VALUES ($1, $2, $3::jsonb, $4);
+        `, [designId, sessionId, JSON.stringify(V2_DOCUMENT), V2_DOCUMENT.schemaVersion]);
         await clientA.query("COMMIT");
 
         const resultB = await launchB;
@@ -372,7 +372,7 @@ test("a launch refuses a design whose stored completeness is not true, and leave
         );
 
         assert.deepEqual(await sessionState(sessionId), before, String(complete));
-        assert.deepEqual(await designState(designId), { locked: false, complete, activities: 0 });
+        assert.deepEqual(await designState(designId), { complete, activities: 0 });
     }
 });
 
@@ -410,7 +410,7 @@ test("a launch that waits for a save of an incomplete design is refused once the
     }
 
     assert.deepEqual(await sessionState(sessionId), before);
-    assert.deepEqual(await designState(designId), { locked: false, complete: false, activities: 0 });
+    assert.deepEqual(await designState(designId), { complete: false, activities: 0 });
 });
 
 // Epic #1364, decision D (#1368): a save no longer refuses a launched design.
@@ -466,7 +466,7 @@ test("a save that waits for a launch changes the design after it, not the activi
     }
 
     // The launch still sets the lock, which no save reads.
-    assert.deepEqual(await designState(designId), { locked: true, complete: false, activities: 1 });
+    assert.deepEqual(await designState(designId), { complete: false, activities: 1 });
     const [activity] = await query(`
         SELECT design_snapshot, design_schema_version
         FROM activity

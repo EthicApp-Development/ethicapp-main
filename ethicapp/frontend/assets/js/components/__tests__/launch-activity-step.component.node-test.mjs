@@ -17,7 +17,7 @@ const template = readFileSync(new URL(
     "../../../static/views/teacher/fragments/launch-activity-step.template.html", import.meta.url), "utf8");
 
 // A listed design (#1326): the document under `design`, the row's fields beside it.
-const DESIGN = { id: 7, locked: false, design: { title: "Privacidad", phases: [] } };
+const DESIGN = { id: 7, inUse: false, design: { title: "Privacidad", phases: [] } };
 
 function httpError(status, data = {}) {
     return Object.assign(new Error(`HTTP ${status}`), { status, data });
@@ -33,7 +33,7 @@ function createStep({
     description = "",
     plannedDuration = undefined,
 } = {}) {
-    const calls = { navigated: null, created: [], locked: [], validChecks: 0 };
+    const calls = { navigated: null, created: [], markedInUse: [], validChecks: 0 };
     const $scope = { $applyAsync() {} };
     const $rootScope = {
         $on: () => () => {},
@@ -62,8 +62,8 @@ function createStep({
         async getDesignById() {
             return design;
         },
-        async lockDesign(id, local) {
-            calls.locked.push([id, local]);
+        markDesignInUse(id) {
+            calls.markedInUse.push(id);
         },
     };
     const activityCatalog = {
@@ -252,7 +252,7 @@ describe("launch step, launch", () => {
 
         assert.deepEqual(calls.created,
             [[DESIGN, "Sección 3", { aiServices: undefined, timeMode: undefined }]]);
-        assert.deepEqual(calls.locked, [[7, true]]);
+        assert.deepEqual(calls.markedInUse, [7], "the listed design is marked in use");
         assert.equal(calls.navigated, "/activities/41");
         assert.equal(vm.launching, true, "it stays busy until the dashboard opens");
     });
@@ -265,14 +265,6 @@ describe("launch step, launch", () => {
 
         await vm.launch();
         assert.deepEqual(calls.created[0][2], { aiServices: false, timeMode: undefined });
-    });
-
-    it("does not toggle the local lock of a design already locked", async () => {
-        const { vm, calls } = createStep({ description: "Sección 3", design: { ...DESIGN, locked: true } });
-        await vm.ready;
-        await vm.launch();
-        assert.deepEqual(calls.locked, []);
-        assert.equal(calls.navigated, "/activities/41");
     });
 
     it("shows an invalid design in the bar", async () => {

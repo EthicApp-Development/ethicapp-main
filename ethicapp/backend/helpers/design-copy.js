@@ -19,7 +19,8 @@
 // case's author email in `associatedCase` (epic #1296), nor the source
 // author's `metainfo.email` (#1342): the copy belongs to the importing
 // teacher. `metainfo.author` stays as attribution.
-// Its `public` and `locked` flags are reset, as the copy's row is, and the
+// Its own `public` and `locked` fields (v1 document fields, not columns) are
+// reset, as the copy starts private and unused, and the
 // title is written both at the root, where the library reads it, and in
 // `metainfo.title`, which the cutover's upgrade prefers
 // (services/design-upgrade/), so the converted copy keeps the copy's title.

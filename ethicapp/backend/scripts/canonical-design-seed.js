@@ -17,9 +17,9 @@
 //   else its root title (upgradeDesignV1ToV2). A v1 seed row left by an
 //   earlier seed, whose UUID is V51's random default, is thus replaced by the
 //   manifest's v2 document instead of being seeded a second time.
-// - An update never changes `locked`, which launch sets, nor the creator. It
-//   writes only when a stored value differs from the manifest's, so a reseed
-//   of an unchanged manifest changes no row.
+// - An update never changes the creator. It writes only when a stored value
+//   differs from the manifest's, so a reseed of an unchanged manifest changes
+//   no row.
 import { designCompleteness, validateDesign } from "../helpers/design-validation.js";
 import {
     DESIGN_DEFAULT_LICENSE,
@@ -82,13 +82,13 @@ export const UPDATE_DESIGN_SQL = `
 // $2 is the manifest's design UUID, or null for a new one (V51's default).
 export const INSERT_DESIGN_SQL = `
     INSERT INTO designs
-        (creator, design_uuid, design, public, visibility, locked, case_id,
+        (creator, design_uuid, design, public, visibility, case_id,
          license_code, attribution_text, language_code, archived,
          complete, completeness_errors)
     VALUES
-        ($1, COALESCE($2::uuid, gen_random_uuid()), $3::jsonb, $4, $5, $6, $7,
-         $8, $9, $10, false,
-         $11, $12::jsonb)
+        ($1, COALESCE($2::uuid, gen_random_uuid()), $3::jsonb, $4, $5, $6,
+         $7, $8, $9, false,
+         $10, $11::jsonb)
     RETURNING id
 `;
 
@@ -178,7 +178,6 @@ export function seedDesignValues(activity, { completeness = designCompleteness }
         document:    activity.design,
         public:      visibility === PUBLIC_VISIBILITY,
         visibility,
-        locked:      activity.locked === true,
         licenseCode: normalizeLicenseCode(
             activity.licenseCode || activity.license_code,
             DESIGN_DEFAULT_LICENSE,
@@ -243,7 +242,6 @@ export async function upsertSeedDesign(client, activity, ownerId, caseId, option
         document,
         values.public,
         values.visibility,
-        values.locked,
         caseId,
         values.licenseCode,
         values.attributionText,

@@ -408,7 +408,7 @@ router.get("/designs/:id", async (req, res) => {
         const result = await rpg2.singleSQL({
             dbcon: config.dbconnString,
             sql: `
-                SELECT id, design_uuid, design, creator, visibility, public, locked,
+                SELECT id, design_uuid, design, creator, visibility, public,
                        archived, case_id, language_code, license_code,
                        attribution_text, created_at, complete, completeness_errors,
                        EXISTS (
@@ -827,7 +827,8 @@ router.get("/designs", async (req, res) => {
         const rows = await rpg2.execSQL({
             dbcon: config.dbconnString,
             sql: `
-                SELECT DISTINCT ON (d.id) d.id, d.design, d.public, d.visibility, d.locked, d.archived, d.license_code,
+                SELECT DISTINCT ON (d.id) d.id, d.design, d.public, d.visibility, d.archived,
+                       d.license_code,
                        d.language_code,
                        d.design_uuid,
                        d.complete,
@@ -837,6 +838,9 @@ router.get("/designs", async (req, res) => {
                        d.case_id,
                        d.created_at,
                        d.author_name,
+                       EXISTS (
+                           SELECT 1 FROM activity a WHERE a.design = d.id
+                       ) AS in_use,
                        c.id IS NOT NULL AS case_found,
                        c.creator AS case_creator,
                        c.title AS case_title,
@@ -1016,53 +1020,6 @@ router.patch("/designs/:id/toggle_public", async (req, res) => {
     }
 });
 
-router.patch("/designs/:id/lock", async (req, res) => {
-    if (!requireRole(req, res, "P")) {
-        return;
-    }
-
-    try {
-        const sessionUid = req.session.uid;
-        const designId = parseInt(req.params.id, 10);
-
-        // Validate input
-        if (!designId) {
-            return res.status(400).json({ status: "err", message: "Design ID is required" });
-        }
-
-        const design = await rpg2.singleSQL({
-            dbcon: config.dbconnString,
-            sql: `
-                SELECT id, creator
-                FROM designs
-                WHERE id = $1;
-            `,
-            sqlParams: [rpg2.param("plain", designId)],
-        });
-
-        // singleSQL returns {} when no row matches. Another teacher's design
-        // is answered as a missing one (#929).
-        if (!design?.id || !sameId(sessionUid, design.creator)) {
-            return designNotFoundResponse(res);
-        }
-
-        await rpg2.execSQL({
-            dbcon: config.dbconnString,
-            sql: `
-                UPDATE designs
-                SET locked = true
-                WHERE id = $1;
-            `,
-            sqlParams: [rpg2.param("plain", designId)],
-        });
-
-        return res.json({ status: "ok", message: "Design locked successfully" });
-    } catch (err) {
-        console.error("Error in /designs/:id/lock:", err);
-        return res.status(500).json({ status: "err", message: "Internal Server Error" });
-    }
-});
-
 router.patch("/designs/:id/archive", async (req, res) => {
     if (!requireRole(req, res, "P")) {
         return;
@@ -1203,12 +1160,12 @@ router.post("/designs/:id/duplicate", async (req, res) => {
             const sourceLicenseCode = design.license_code || DESIGN_DEFAULT_LICENSE;
             const result = await client.query(`
                 INSERT INTO designs
-                    (creator, design, case_id, visibility, public, locked, license_code, attribution_text,
+                    (creator, design, case_id, visibility, public, license_code, attribution_text,
                      original_design_id, imported_from_design_id, source_design_title,
                      source_design_author, source_design_license_code, is_editable_copy, language_code,
                      archived, complete, completeness_errors)
                 VALUES
-                    ($1, $2, $3, 'private', false, false, $4, COALESCE($5, $6),
+                    ($1, $2, $3, 'private', false, $4, COALESCE($5, $6),
                      $7, $8, $9, $10, $11, true, $12,
                      false, $13, $14)
                 RETURNING id;

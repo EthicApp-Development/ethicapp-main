@@ -657,15 +657,19 @@ test("design analyses: an explicit generation from an outdated design reserves n
 });
 
 // Launches a design as POST /activities leaves it: an activity of a session
-// of its creator, and the design locked.
+// of its creator, with the design's snapshot, which makes the design in use.
 async function launchDesign(ids) {
     const [session] = await dbQuery(`
         INSERT INTO sessions (name, descr, creator, time, status, type)
         VALUES ('Launched session', '', $1, now(), 1, 'T')
         RETURNING id;
     `, [ids.userId]);
-    await dbQuery("INSERT INTO activity (design, session) VALUES ($1, $2);", [ids.designId, session.id]);
-    await dbQuery("UPDATE designs SET locked = true WHERE id = $1;", [ids.designId]);
+    await dbQuery(`
+        INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+        SELECT id, $2, design, design ->> 'schemaVersion'
+        FROM designs
+        WHERE id = $1;
+    `, [ids.designId, session.id]);
 }
 
 // Epic #1364, decision D (#1368): a launched design's analyses behave like

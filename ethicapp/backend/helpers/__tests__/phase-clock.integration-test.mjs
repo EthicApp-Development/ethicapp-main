@@ -78,7 +78,7 @@ async function createActivity({ design = MIXED_DESIGN, timeMode = "hard", launch
     `, [teacherId, timeMode]);
     if (launched) {
         const [{ id: designId }] = await query(
-            "INSERT INTO designs (creator, design, locked) VALUES ($1, $2, true) RETURNING id;",
+            "INSERT INTO designs (creator, design) VALUES ($1, $2) RETURNING id;",
             [teacherId, design]
         );
         await query("INSERT INTO activity (design, session) VALUES ($1, $2);",

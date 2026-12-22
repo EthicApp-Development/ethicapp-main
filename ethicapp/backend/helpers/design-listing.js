@@ -106,7 +106,9 @@ export function normalizeDesignRow(row) {
         uuid:                    row.design_uuid,
         public:                  isPublicVisibility(visibility),
         visibility,
-        locked:                  row.locked,
+        // Whether activities use it (epic #1364, decision D): it cannot be
+        // deleted, and the Designs page shows it in use.
+        inUse:                   row.in_use === true,
         archived:                row.archived === true,
         licenseCode:             row.license_code || DESIGN_DEFAULT_LICENSE,
         languageCode:            row.language_code || DEFAULT_LANGUAGE_CODE,
@@ -141,7 +143,7 @@ export function normalizeDesignRow(row) {
  * columns of its own row, without the joins of the list.
  *
  * @param {object} row - `id`, `design_uuid`, `design`, `creator`,
- *     `visibility`, `public`, `locked`, `archived`, `case_id`,
+ *     `visibility`, `public`, `archived`, `case_id`,
  *     `language_code`, `license_code`, `attribution_text`, `created_at`,
  *     `complete`, `completeness_errors` and `in_use`.
  * @param {number|string} userId - The teacher who reads it.
@@ -159,7 +161,6 @@ export function designFromOwnRow(row, userId) {
         uuid:            row.design_uuid,
         public:          isPublicVisibility(visibility),
         visibility,
-        locked:          row.locked === true,
         archived:        row.archived === true,
         caseId:          row.case_id ?? null,
         languageCode:    row.language_code || DEFAULT_LANGUAGE_CODE,

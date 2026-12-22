@@ -63,7 +63,7 @@ function listRow(overrides = {}) {
         creator:                       OWNER_ID,
         public:                        false,
         visibility:                    "private",
-        locked:                        false,
+        in_use:                        false,
         archived:                      false,
         license_code:                  "CC-BY-SA-4.0",
         language_code:                 "es_CL",
@@ -112,8 +112,8 @@ function listRow(overrides = {}) {
 
 const LISTED_FIELDS = [
     "archived", "associatedCase", "attributionText", "authorEmail", "authorName", "available", "caseId",
-    "complete", "createdAt", "design", "id", "importedFromDesignId", "isEditableCopy", "languageCode",
-    "licenseCode", "locked", "originalDesignId", "public", "sourceDesignAuthor",
+    "complete", "createdAt", "design", "id", "importedFromDesignId", "inUse", "isEditableCopy",
+    "languageCode", "licenseCode", "originalDesignId", "public", "sourceDesignAuthor",
     "sourceDesignLicenseCode", "sourceDesignTitle", "tags", "userOwned", "usesAiServices",
     "uuid", "visibility",
 ];

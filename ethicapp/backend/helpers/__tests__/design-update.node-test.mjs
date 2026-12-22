@@ -13,16 +13,10 @@ import {
 
 const OWNER = 7;
 
-test("designUpdateRefusal: the owner may update an unlocked design", () => {
-    assert.equal(designUpdateRefusal({ id: 1, creator: OWNER, locked: false }, OWNER), null);
-    assert.equal(designUpdateRefusal({ id: 1, creator: "7", locked: null }, OWNER), null,
-        "ids compare as numbers and a null lock is unlocked");
-});
-
-// Epic #1364, decision D (#1368): activities run their snapshots, so a
-// launched design is saved like any other.
-test("designUpdateRefusal: the owner may update a locked design", () => {
-    assert.equal(designUpdateRefusal({ id: 1, creator: OWNER, locked: true }, OWNER), null);
+test("designUpdateRefusal: the owner may update their design, whether or not activities use it", () => {
+    assert.equal(designUpdateRefusal({ id: 1, creator: OWNER }, OWNER), null);
+    assert.equal(designUpdateRefusal({ id: 1, creator: "7" }, OWNER), null,
+        "ids compare as numbers");
 });
 
 test("designUpdateRefusal: 404 for a missing design, including singleSQL's empty row", () => {
@@ -35,18 +29,15 @@ test("designUpdateRefusal: 404 for a missing design, including singleSQL's empty
 test("designUpdateRefusal: another teacher's design gets a missing design's 404 (#929)", () => {
     const missing = designUpdateRefusal({}, OWNER);
 
-    assert.deepEqual(designUpdateRefusal({ id: 1, creator: 8, locked: true }, OWNER), missing,
-        "ownership is checked before the lock");
-    assert.deepEqual(designUpdateRefusal({ id: 1, creator: 8, locked: false }, OWNER), missing);
-    const unlocked = { id: 1, creator: OWNER, locked: false };
-    assert.deepEqual(designUpdateRefusal(unlocked, undefined), missing);
+    assert.deepEqual(designUpdateRefusal({ id: 1, creator: 8 }, OWNER), missing);
+    assert.deepEqual(designUpdateRefusal({ id: 1, creator: OWNER }, undefined), missing);
 });
 
-test("the content UPDATE ignores the lock and reports whether it ran", () => {
+test("the content UPDATE reports whether it ran", () => {
     const sql = UPDATE_DESIGN_SQL.replace(/\s+/gu, " ");
 
     assert.match(sql, /WHERE id = \$3 RETURNING id/u);
-    assert.doesNotMatch(sql, /\blocked\b/u, "the update neither reads nor changes the lock");
+    assert.doesNotMatch(sql, /\blocked\b/u, "designs.locked is gone (V57)");
 });
 
 // Review of wave 2 (epic #1364): activities read the design's case and

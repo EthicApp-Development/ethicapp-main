@@ -94,7 +94,7 @@ async function insertUser(role) {
 async function createActivity({ design = TIMED_DESIGN, timeMode = "hard" } = {}) {
     const teacherId = await insertUser("P");
     const [{ id: designId }] = await query(
-        "INSERT INTO designs (creator, design, locked) VALUES ($1, $2, true) RETURNING id;",
+        "INSERT INTO designs (creator, design) VALUES ($1, $2) RETURNING id;",
         [teacherId, design]
     );
     const [{ id }] = await query(`

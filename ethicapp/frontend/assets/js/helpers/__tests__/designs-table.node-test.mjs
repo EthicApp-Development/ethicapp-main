@@ -80,7 +80,7 @@ describe("designs table, the row menu", () => {
         assert.deepEqual(one.reason, { key: "designs_delete_in_use_one", params: { count: 1 } });
     });
 
-    it("says only 'in use' for a locked design without activities of this teacher", () => {
+    it("says only 'in use' for a design in use without activities of this teacher", () => {
         const remove = rowMenuEntries({ ...IN_USE, activityCount: 0 }).at(-1);
         assert.equal(remove.disabled, true);
         assert.deepEqual(remove.reason, { key: "designs_delete_in_use", params: {} });
@@ -126,7 +126,7 @@ describe("designs table, the lists", () => {
     const DESIGNS = [
         own(1, "2026-01-01T00:00:00Z", { title: "Old", phases: [{}] }),
         own(2, "2026-10-01T00:00:00Z", { valid: false, phases: [], associatedCase: { title: "Bridge" } }),
-        own(3, "2026-05-01T00:00:00Z", { locked: true }),
+        own(3, "2026-05-01T00:00:00Z", { inUse: true }),
         own(4, "2026-06-01T00:00:00Z", { archived: true }),
         theirs(5, { createdAt: "2026-02-01T00:00:00Z" }),
         theirs(6, { valid: false }),
@@ -151,8 +151,8 @@ describe("designs table, the lists", () => {
         assert.equal(byId.get(2).sharing.disabled, true);
         assert.equal(byId.get(2).caseTitle, "Bridge");
         assert.equal(byId.get(2).phaseCountKey, "launch_wizard_phases_other");
-        assert.equal(byId.get(3).primary.id, "edit", "locked");
-        assert.equal(byId.get(3).menu.at(-1).disabled, true, "a locked design is not deleted");
+        assert.equal(byId.get(3).primary.id, "edit", "in use");
+        assert.equal(byId.get(3).menu.at(-1).disabled, true, "a design in use is not deleted");
         assert.equal(tables.archived[0].primary.id, "restore");
         assert.deepEqual(ids(tables.archived[0].menu), ["view", "duplicate", "delete"]);
     });
@@ -237,7 +237,7 @@ describe("designs table, a design not available yet (#1331)", () => {
 
     it("builds its row from the listed design, in use or not", () => {
         const tables = buildDesignTables(
-            [unavailable(1, { createdAt: "2026-01-01T00:00:00Z" }), unavailable(2, { locked: true })],
+            [unavailable(1, { createdAt: "2026-01-01T00:00:00Z" }), unavailable(2, { inUse: true })],
             [{ designId: 2 }],
         );
         const byId = new Map(tables.mine.map(row => [row.id, row]));

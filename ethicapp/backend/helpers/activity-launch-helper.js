@@ -78,11 +78,10 @@ const DESIGN_SCHEMA_VERSION_PATTERN = /^ethicapp-design\/v[1-9][0-9]*$/u;
 /**
  * The snapshot an activity launched from `document` stores (#1368): the
  * design's document as the launch read it, and its `schemaVersion`. A
- * document without a design schema version gets no snapshot (both null), and
- * its activity reads the live design through the fallback of
- * helpers/activity-design.js. A save stores only v2 documents and the v2
- * cutover leaves no complete v1 design, so only integration fixtures launch
- * such a document; #1380 removes the case with the fallback.
+ * document without a design schema version has no snapshot (both null), and
+ * the launch refuses it as incomplete, since every activity needs one (V57).
+ * A save stores only v2 documents and the v2 cutover leaves no complete v1
+ * design, so no stored design should be refused that way.
  * @param {unknown} document The stored `designs.design`.
  * @returns {{ snapshot: Object|null, schemaVersion: string|null }}
  */
@@ -135,33 +134,35 @@ async function copyAnalysesInSavepoint(client, copyDesignAnalyses, args) {
  * service policy version, assigns the session code (only if it has none yet),
  * stores the AI services switch (#970) and the time mode (#1109), creates the
  * `activity` row with the design's snapshot (#1368), copies the design
- * analyses ready for it (#1369, helpers/activity-design-analyses.js) and locks
- * the design. Any failure rolls back all of it, except a failure of the
+ * analyses ready for it (#1369, helpers/activity-design-analyses.js). The
+ * `activity` row is also what marks the design as in use (epic #1364,
+ * decision D). Any failure rolls back all of it, except a failure of the
  * analyses copy, which rolls back the copy only.
  *
  * A session is launched once (epic #1364, review of wave 2). The transaction
- * first locks the session's row, then reads its activities in a statement of
- * its own, so a launch that waited for another one sees its activity:
+ * first locks the session's row, then reads its activity in a statement of
+ * its own, so a launch that waited for another one sees it:
  * - an activity of the same design makes the launch a retry: it changes and
- *   creates nothing, and returns the existing activity (the latest, when a
- *   session launched before this rule has several), with the pin, the AI
+ *   creates nothing, and returns the existing activity, with the pin, the AI
  *   services switch and the time mode of the first launch;
  * - an activity of another design refuses it with
  *   SessionAlreadyLaunchedError.
- * #1380 adds a unique index on `activity(session)`.
+ * The unique index on `activity(session)` (V57) makes the rule hold in the
+ * database too.
  *
  * The design's row is read FOR UPDATE, and the launch goes on only while its
- * stored completeness (`designs.complete`, #1325) is true; otherwise it rolls
- * back and throws DesignIncompleteAtLaunchError (#1355, epic #1321, decision
- * B). The row lock orders the launch with a save of the same design: a save
- * that commits first is seen here, in the completeness and in the snapshot,
- * and one that waits changes the design after the launch commits, never the
+ * stored completeness (`designs.complete`, #1325) is true and its document
+ * has a design schema version (designSnapshotOf); otherwise it rolls back and
+ * throws DesignIncompleteAtLaunchError (#1355, epic #1321, decision B). The
+ * row lock orders the launch with a save of the same design: a save that
+ * commits first is seen here, in the completeness and in the snapshot, and
+ * one that waits changes the design after the launch commits, never the
  * activity's snapshot (epic #1364, decision D). A design id with no row is not
- * refused here: the activity insert fails on its foreign key, as before.
+ * refused here: the activity insert fails, as before (on its missing
+ * snapshot, then its foreign key).
  *
  * The snapshot is the document of that same row (designSnapshotOf), written
- * by the activity insert. The launch still sets `designs.locked`, which no
- * save reads any more; #1380 drops the column.
+ * by the activity insert.
  *
  * The input hashes of the design analyses need queries on the shared pool
  * (the case, the AI service policy, the evidence inventory). They are
@@ -248,27 +249,26 @@ async function launchInTransaction(
     { pinSessionPolicy, copyDesignAnalyses }
 ) {
     // A launch of the same session waits here for the one before it. The
-    // activities are read in a statement of their own, after the lock, so
-    // they include those of a launch that committed meanwhile.
+    // activity is read in a statement of its own, after the lock, so it
+    // includes that of a launch that committed meanwhile.
     const { rows: [session] = [] } = await client.query(`
         SELECT ai_service_policy_version_id
         FROM sessions
         WHERE id = $1
         FOR UPDATE;
     `, [sessionId]);
-    const { rows: existing = [] } = await client.query(`
+    const { rows: [existing] = [] } = await client.query(`
         SELECT id, design
         FROM activity
-        WHERE session = $1
-        ORDER BY id;
+        WHERE session = $1;
     `, [sessionId]);
-    if (existing.length > 0) {
-        if (existing.some(activity => Number(activity.design) !== Number(designId))) {
+    if (existing) {
+        if (Number(existing.design) !== Number(designId)) {
             throw new SessionAlreadyLaunchedError(sessionId);
         }
         return {
             policyVersionId: positiveIdOrNull(session?.ai_service_policy_version_id),
-            activityId:      Number(existing.at(-1).id),
+            activityId:      Number(existing.id),
             retried:         true,
             offer:           [],
         };
@@ -300,7 +300,8 @@ async function launchInTransaction(
         WHERE id = $1
         FOR UPDATE;
     `, [designId]);
-    if (designRows.length > 0 && designRows[0].complete !== true) {
+    const { snapshot, schemaVersion } = designSnapshotOf(designRows[0]?.design);
+    if (designRows.length > 0 && (designRows[0].complete !== true || snapshot === null)) {
         throw new DesignIncompleteAtLaunchError(designId);
     }
 
@@ -315,7 +316,6 @@ async function launchInTransaction(
           );
     `, [launchTimeMode(timeMode, designRows[0]?.design), sessionId]);
 
-    const { snapshot, schemaVersion } = designSnapshotOf(designRows[0]?.design);
     const { rows: [activity] = [] } = await client.query(`
         INSERT INTO activity (design, session, design_snapshot, design_schema_version)
         VALUES ($1, $2, $3::jsonb, $4)
@@ -333,12 +333,6 @@ async function launchInTransaction(
         snapshot,
         prepared,
     });
-
-    await client.query(`
-        UPDATE designs
-        SET locked = TRUE
-        WHERE id = $1;
-    `, [designId]);
 
     return { policyVersionId, activityId, retried: false, offer };
 }

@@ -450,15 +450,12 @@ test("a failing copy does not abort the launch, and the analysis is offered once
 
     assert.equal(result.retried, false);
     const [activity] = await dbQuery(`
-        SELECT a.id, a.design_snapshot, d.locked
+        SELECT a.id, a.design_snapshot
         FROM activity AS a
-        INNER JOIN designs AS d
-            ON d.id = a.design
         WHERE a.session = $1;
     `, [sessionId]);
     assert.equal(activity.id, result.activityId);
     assert.deepEqual(activity.design_snapshot, design);
-    assert.equal(activity.locked, true, "the statements after the copy ran");
     assert.equal(errors.length, 1, "the failure is logged");
 
     // The analysis it could not copy was offered after the commit.

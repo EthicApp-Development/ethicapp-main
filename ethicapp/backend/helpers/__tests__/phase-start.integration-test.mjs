@@ -121,7 +121,7 @@ async function createActivity({
 } = {}) {
     const teacherId = await insertUser("P");
     const [{ id: designId }] = await query(
-        "INSERT INTO designs (creator, design, locked) VALUES ($1, $2, true) RETURNING id;",
+        "INSERT INTO designs (creator, design) VALUES ($1, $2) RETURNING id;",
         [teacherId, liveDesign]
     );
     const [{ id: sessionId }] = await query(`

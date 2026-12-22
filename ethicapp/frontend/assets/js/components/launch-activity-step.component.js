@@ -227,13 +227,10 @@ function LaunchActivityStepController($scope, $rootScope, $timeout, $window,
                     timeMode:   launchTimeModeField(vm.timeModeView, vm.timeMode),
                 });
 
-            // The server marked the design as launched (`locked`); the
-            // catalog follows, so the Designs page shows it in use and keeps
-            // it from being deleted. It stays editable (#1368). The local
-            // flag toggles, so a design already marked is left as it is.
-            if (design.locked !== true) {
-                await DesignCatalogService.lockDesign(vm.designId, true);
-            }
+            // The activity makes the design in use; the catalog follows, so
+            // the Designs page shows it in use and keeps it from being
+            // deleted. It stays editable (#1368).
+            DesignCatalogService.markDesignInUse(vm.designId);
 
             launched = true;
             $rootScope.navigateTo(`/activities/${sessionId}`);

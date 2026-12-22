@@ -218,9 +218,9 @@ export function DesignEditorController($scope, $translate, $timeout,
     });
 
     // Whether activities use the design: GET /designs/:id says so, and the
-    // list's lock, set at launch, when the detail could not be read.
+    // list's `inUse` when the detail could not be read.
     function designInUse(detail, listed) {
-        return detail ? detail.inUse === true : listed?.locked === true;
+        return detail ? detail.inUse === true : listed?.inUse === true;
     }
 
     // The design as the list has it (its tags) and as GET /designs/:id has

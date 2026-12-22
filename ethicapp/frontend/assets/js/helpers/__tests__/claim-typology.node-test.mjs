@@ -220,12 +220,12 @@ describe("citesEvidence and evidenceFactsById", () => {
 });
 
 describe("canGenerateClaimTypology", () => {
-    const design = { userOwned: true, locked: false, caseId: 57 };
+    const design = { userOwned: true, inUse: false, caseId: 57 };
     const allowed = { design, analysis: null, units: UNITS, producerUsable: true };
 
     it("allows the owner of a design with a case, covered questions and a usable service", () => {
         assert.equal(canGenerateClaimTypology(allowed), true);
-        assert.equal(canGenerateClaimTypology({ ...allowed, design: { ...design, locked: true } }), true,
+        assert.equal(canGenerateClaimTypology({ ...allowed, design: { ...design, inUse: true } }), true,
             "a launched design too (#1368)");
         assert.equal(canGenerateClaimTypology({
             ...allowed, analysis: { status: "requested", stale: true },

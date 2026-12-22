@@ -18,9 +18,11 @@
 //   including one in use that an edit left incomplete. The number is the
 //   count of the stored completeness errors when the answer carries them; the
 //   designs list does not, so the row says "With errors" without a number.
-// - "in-use": activities use it, or it is locked. It can be edited, since
-//   each activity runs the copy of the design it was launched with (#1368,
-//   epic #1364, decision D), but not deleted.
+// - "in-use": activities use it: the teacher's own activities, or the
+//   server's `inUse`, which counts every activity launched from it (V57
+//   dropped `designs.locked`). It can be edited, since each activity runs
+//   the copy of the design it was launched with (#1368, epic #1364,
+//   decision D), but not deleted.
 // - "ready": it can be edited and launched.
 // `inUse` is the flag beside the status that keeps Delete disabled, also for
 // a design in use whose status is "errors" or "unavailable".
@@ -85,13 +87,13 @@ export function activityCountsByDesign(activities) {
  * }} `errorCount` is the number of stored completeness errors of a design
  *   with errors when the answer carries them, and 0 otherwise; the page then
  *   shows "With errors" without a number.
- *   `activityCount` is 0 for a design that is locked without activities of
- *   this teacher. `inUse` says whether activities use it or it is locked,
- *   also when its status is "errors" or "unavailable".
+ *   `activityCount` is 0 for a design in use without activities of this
+ *   teacher in GET /activities. `inUse` says whether activities use it, also
+ *   when its status is "errors" or "unavailable".
  */
 export function deriveDesignStatus(design, activityCounts = new Map()) {
     const activityCount = activityCounts.get(designIdOf(design?.id)) || 0;
-    const inUse = activityCount > 0 || design?.locked === true;
+    const inUse = activityCount > 0 || design?.inUse === true;
     const hasErrors = !isListedDesignValid(design);
 
     let status = DESIGN_STATUS_READY;

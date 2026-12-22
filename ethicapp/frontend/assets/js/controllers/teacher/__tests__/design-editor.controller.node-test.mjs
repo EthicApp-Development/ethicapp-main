@@ -57,13 +57,13 @@ function createEditor({
     detail,
     update = async () => true,
     detailAfterSave,
-    listedLocked = false,
+    listedInUse = false,
 } = {}) {
     const calls = { updates: [], details: 0, toasts: [], navigations: [], caseReads: 0 };
     const listed = { design: document, id: 8, caseId: 4, languageCode: "es_CL",
-        tags: [{ id: 2, label: "Privacy" }], locked: listedLocked, complete: false };
+        tags: [{ id: 2, label: "Privacy" }], inUse: listedInUse, complete: false };
     let detailAnswer = detail ?? { design: document, id: 8, caseId: 4, languageCode: "es_CL",
-        locked: false, complete: false, completenessErrors: STORED_ERRORS };
+        inUse: false, complete: false, completenessErrors: STORED_ERRORS };
     const $scope = {
         $watch() {},
         $on() {},
@@ -140,7 +140,7 @@ describe("DesignEditorController loading (#1329)", () => {
         assert.equal(vm.design.schemaVersion, "ethicapp-design/v2");
         assert.equal(vm.design.title, "Design");
         assert.deepEqual(vm.columns, { caseId: 4, tags: [{ id: 2, label: "Privacy" }], languageCode: "es_CL" });
-        for (const field of ["caseId", "tags", "languageCode", "locked", "id"]) {
+        for (const field of ["caseId", "tags", "languageCode", "inUse", "id"]) {
             assert.equal(Object.hasOwn(vm.design, field), false, field);
         }
         assert.equal(vm.support.editable, true);
@@ -284,7 +284,7 @@ describe("DesignEditorController saving (#1329)", () => {
 // in use keeps them (epic #1364, review of wave 2).
 describe("DesignEditorController for a design in use (epic #1364)", () => {
     const inUseDetail = () => ({ design: storedDocument(), id: 8, caseId: 4, languageCode: "es_CL",
-        locked: true, inUse: true, complete: true, completenessErrors: [] });
+        inUse: true, complete: true, completenessErrors: [] });
 
     it("shows the case and the language read-only, and leaves the rest editable", async () => {
         const { vm, calls } = createEditor({ detail: inUseDetail() });
@@ -305,7 +305,7 @@ describe("DesignEditorController for a design in use (epic #1364)", () => {
     });
 
     it("leaves the case and the language editable for a design without activities", async () => {
-        const { vm } = createEditor({ detail: { ...inUseDetail(), locked: false, inUse: false } });
+        const { vm } = createEditor({ detail: { ...inUseDetail(), inUse: false } });
         await vm.ready;
 
         assert.equal(vm.columnsLocked, false);
@@ -313,9 +313,9 @@ describe("DesignEditorController for a design in use (epic #1364)", () => {
         assert.equal(vm.columns.caseId, 9);
     });
 
-    it("reads the list's lock when the detail cannot be read", async () => {
+    it("reads the list's inUse when the detail cannot be read", async () => {
         const { vm } = await quietly(async () => {
-            const editor = createEditor({ detail: new Error("offline"), listedLocked: true });
+            const editor = createEditor({ detail: new Error("offline"), listedInUse: true });
             await editor.vm.ready;
             return editor;
         });
