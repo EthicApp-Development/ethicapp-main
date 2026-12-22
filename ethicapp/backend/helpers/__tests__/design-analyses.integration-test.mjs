@@ -3,7 +3,9 @@
 // (explicit and on save, with their input hash, in-flight, superseding and
 // stale conditions), the conditional completion and failure, the copy of
 // ready analyses, and the cascade on design deletion cannot be checked with
-// fakes.
+// fakes. Since #1330 the analyses of v2 designs identify their questions by
+// item key, so a copied design's analyses, stored and read back here, still
+// answer its questions, and a save that only reorders them runs nothing.
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database.
@@ -35,6 +37,14 @@ import {
     buildMockDesignAnalysis,
     MOCK_DESIGN_ANALYSIS_SCHEMA,
 } from "../../external-services/adapters/mock-design-analysis.adapter.js";
+import {
+    designAnalysisInput as claimTypologyInput,
+} from "../../external-services/adapters/case-analyst-claim-typology.adapter.js";
+import { hashAnalysisInput } from "../analysis-input-hash.js";
+import { buildDesignCopyDocument } from "../design-copy.js";
+import { selectQuestionUnits } from "../design-analysis-units.js";
+import { findQuestionTypology } from "../tutor-claim-typology.js";
+import { designV2 } from "./design-v2-analysis-fixtures.mjs";
 
 const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
 const SKIP_REASON = DATABASE_URL
@@ -447,15 +457,13 @@ function deferred() {
 const TUTOR_PHASE = { externalServices: { enabledServiceIds: ["argumentation-tutor-system"] } };
 
 function tutorDesign(questionText) {
-    return {
-        type:   "semantic_differential",
-        valid:  true,
-        phases: [{ ...TUTOR_PHASE, questions: [{ q_text: questionText }] }],
-    };
+    return designV2([{ ...TUTOR_PHASE, questions: [questionText] }]);
 }
 
-// A valid design with a case and one tutor question, as a save stores it.
-async function createSavedDesign(questionText) {
+// A complete v2 design with a case and one tutor question, as a save stores
+// it: with its stored completeness (designs.complete, #1325), which analyses
+// require.
+async function createSavedDesign(questionText, document = tutorDesign(questionText)) {
     const { userId, designId, serviceId } = await createDesign();
     const [ethicalCase] = await dbQuery(`
         INSERT INTO ethical_cases
@@ -466,20 +474,24 @@ async function createSavedDesign(questionText) {
     await dbQuery(`
         UPDATE designs
         SET design = $2::jsonb,
-            case_id = $3
+            case_id = $3,
+            complete = true,
+            completeness_errors = '[]'::jsonb
         WHERE id = $1;
-    `, [designId, JSON.stringify(tutorDesign(questionText)), ethicalCase.id]);
+    `, [designId, JSON.stringify(document), ethicalCase.id]);
     return { userId, designId, serviceId, caseId: ethicalCase.id };
 }
 
-// The content update of PATCH /designs/:id.
-async function saveDesign(designId, questionText) {
+// The content update of PATCH /designs/:id, which a launched design goes
+// through too (#1368).
+async function saveDesign(designId, questionText, document = tutorDesign(questionText)) {
     await dbQuery(`
         UPDATE designs
-        SET design = $2::jsonb
-        WHERE id = $1
-          AND locked IS NOT TRUE;
-    `, [designId, JSON.stringify(tutorDesign(questionText))]);
+        SET design = $2::jsonb,
+            complete = true,
+            completeness_errors = '[]'::jsonb
+        WHERE id = $1;
+    `, [designId, JSON.stringify(document)]);
 }
 
 /**
@@ -632,7 +644,7 @@ test("design analyses on save: a reservation waits for a save in progress, then 
     assert.equal((await getDesignAnalysis(ids, query)).input_hash, "hash-old");
 });
 
-test("design analyses: an explicit generation from an outdated or locked design reserves nothing", { skip: SKIP_REASON }, async () => {
+test("design analyses: an explicit generation from an outdated design reserves nothing", { skip: SKIP_REASON }, async () => {
     const ids = await createSavedDesign("OLD question");
     const outdated = await currentSnapshot(ids.designId);
     await saveDesign(ids.designId, "NEW question");
@@ -641,12 +653,221 @@ test("design analyses: an explicit generation from an outdated or locked design 
         await reserveGenerationResult({ ...ids, inputHash: "hash-1", designSnapshot: outdated }, query),
         { designChanged: true, reservation: null }
     );
-
-    const current = await currentSnapshot(ids.designId);
-    await dbQuery("UPDATE designs SET locked = true WHERE id = $1;", [ids.designId]);
-    assert.deepEqual(
-        await reserveGenerationResult({ ...ids, inputHash: "hash-1", designSnapshot: current }, query),
-        { designChanged: true, reservation: null }
-    );
     assert.equal(await getDesignAnalysis(ids, query), null);
+});
+
+// Launches a design as POST /activities leaves it: an activity of a session
+// of its creator, with the design's snapshot, which makes the design in use.
+async function launchDesign(ids) {
+    const [session] = await dbQuery(`
+        INSERT INTO sessions (name, descr, creator, time, status, type)
+        VALUES ('Launched session', '', $1, now(), 1, 'T')
+        RETURNING id;
+    `, [ids.userId]);
+    await dbQuery(`
+        INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+        SELECT id, $2, design, design ->> 'schemaVersion'
+        FROM designs
+        WHERE id = $1;
+    `, [ids.designId, session.id]);
+}
+
+// Epic #1364, decision D (#1368): a launched design's analyses behave like
+// any other design's; its activities keep their own copies (#1369).
+test("design analyses of a launched design: a save requests them, and generation and review succeed", { skip: SKIP_REASON }, async () => {
+    const ids = await createSavedDesign("OLD question");
+    await launchDesign(ids);
+
+    // A save of the launched design requests its analysis.
+    await saveDesign(ids.designId, "NEW question");
+    const saved = await runSaveRequest(ids).result;
+    assert.equal(saved.skipped, null);
+    assert.equal(saved.services[0].outcome, "requested");
+    let row = await getDesignAnalysis(ids, query);
+    assert.equal(row.status, "ready");
+    assert.equal(await storedQuestion(ids), "NEW question");
+
+    // An explicit generation is reserved, and completes.
+    const { designChanged, reservation } = await reserveGenerationResult({
+        ...ids, inputHash: "hash-generate", userId: ids.userId,
+        designSnapshot: await currentSnapshot(ids.designId),
+    }, query);
+    assert.equal(designChanged, false);
+    assert.ok(reservation, "the generation is reserved");
+    assert.ok(await markDesignAnalysisProcessing({ ...ids, jobId: reservation.job_id }, query));
+    assert.ok(await completeDesignAnalysis({
+        serviceId:      ids.serviceId,
+        jobId:          reservation.job_id,
+        documentSchema: MOCK_DESIGN_ANALYSIS_SCHEMA,
+        document:       { generated: true },
+    }, query));
+
+    // A teacher's edit is stored.
+    assert.ok(await saveReviewedDesignAnalysis({
+        ...ids, documentSchema: MOCK_DESIGN_ANALYSIS_SCHEMA, document: { reviewed: true }, userId: ids.userId,
+    }, query));
+    row = await getDesignAnalysis(ids, query);
+    assert.deepEqual(row.document, { reviewed: true });
+    assert.ok(row.reviewed_at);
+});
+
+// ─── v2 designs: analyses identified by item key (#1330) ─────────────────────
+
+const TYPOLOGY_SERVICE = "case-analyst-claim-typology";
+const TUTOR_SERVICE = "argumentation-tutor-system";
+const TYPOLOGY_CASE = { title: "A case", languageCode: "es", contentHash: "sha256:pdf" };
+
+// The claim typology's real input, with the tutor as its usable consumer and
+// no evidence inventory.
+function typologyInputOf(args) {
+    return claimTypologyInput(args, {
+        registry: {
+            getDesignAnalysisConsumerIds: producerId => (
+                producerId === TYPOLOGY_SERVICE ? [TUTOR_SERVICE] : []
+            ),
+            usableServiceIds: async serviceIds => serviceIds,
+        },
+        getAnalysis: async () => null,
+    });
+}
+
+// The document a generation stores for `design`: one typology per question,
+// by item key, annotated with the hash of the text it answers.
+function typologyDocumentFor(design) {
+    return {
+        schemaVersion: "claim-typology/v1",
+        kind:          "design_claim_typology",
+        language:      "es_CL",
+        typologies:    selectQuestionUnits(design, { serviceIds: [TUTOR_SERVICE] }).map(unit => ({
+            questionId:       unit.id,
+            phaseId:          unit.phaseKey,
+            focalAction:      "report it",
+            types:            [{ id: "AF1", label: "Report", description: "Report it.", stance: "in_favor" }],
+            questionTextHash: unit.textHash,
+        })),
+    };
+}
+
+// The save-time (or creation-time) request of a design whose only
+// design-scoped service is the claim typology, against the database. A
+// reservation fails the test: no generation is expected.
+function requestTypology(designId, trigger) {
+    return requestDesignAnalyses(designId, {
+        trigger,
+        dependencies: {
+            getDesignRow: id => readDesignForAnalyses(id, query),
+            loadCase:     async caseId => ({ id: caseId, ...TYPOLOGY_CASE }),
+            registry:     {
+                initialize:                    async () => {},
+                getUsableServiceIdsForScope:   async () => [TYPOLOGY_SERVICE],
+                getDesignAnalysisInputBuilder: () => typologyInputOf,
+            },
+            reserve:  args => reserveForSavedInputResult(args, query),
+            dispatch: async () => assert.fail("no generation is dispatched"),
+        },
+    });
+}
+
+const outcomes = result => result.services.map(({ serviceId, outcome }) => [serviceId, outcome]);
+
+const TWO_QUESTIONS = designV2([
+    { questions: ["Warm-up without the tutor."] },
+    { ...TUTOR_PHASE, questions: ["Should Ana report it?", "Should she tell her manager?"] },
+]);
+
+test("design analyses of v2 designs: a copy keeps the claim typology of its items", { skip: SKIP_REASON }, async () => {
+    const source = await createSavedDesign(null, TWO_QUESTIONS);
+    const ids = { designId: source.designId, serviceId: TYPOLOGY_SERVICE };
+    const { hash } = await typologyInputOf({
+        design:     TWO_QUESTIONS,
+        designCase: { id: source.caseId, ...TYPOLOGY_CASE },
+    });
+    await generate(ids, { inputHash: hash, document: typologyDocumentFor(TWO_QUESTIONS) });
+
+    // The copy, as POST /designs/:id/duplicate stores it, with a copied case.
+    const copy = await createSavedDesign(
+        null,
+        buildDesignCopyDocument(TWO_QUESTIONS, { title: "Copy of the design" })
+    );
+    assert.deepEqual(await copyReadyDesignAnalyses(
+        { sourceDesignId: source.designId, targetDesignId: copy.designId },
+        query
+    ), [{ service_id: TYPOLOGY_SERVICE }]);
+
+    // Read back: the copied typology answers every question of the stored copy.
+    const copyRow = await readDesignForAnalyses(copy.designId, query);
+    const copied = await getDesignAnalysis({ designId: copy.designId, serviceId: TYPOLOGY_SERVICE }, query);
+    const units = selectQuestionUnits(copyRow.design, { serviceIds: [TUTOR_SERVICE] });
+    assert.equal(units.length, 2);
+    for (const unit of units) {
+        const { typology, reason } = findQuestionTypology(copied.document, unit);
+        assert.equal(reason, null, `the copy's question ${unit.text} has its typology`);
+        assert.equal(typology.questionId, unit.id);
+    }
+
+    // The copy's creation finds its input covered, and so does a save that
+    // only reorders its items.
+    assert.deepEqual(outcomes(await requestTypology(copy.designId, "created")),
+        [[TYPOLOGY_SERVICE, "unchanged"]]);
+
+    const reordered = structuredClone(copyRow.design);
+    reordered.phases.reverse();
+    reordered.phases[0].items.reverse();
+    await saveDesign(copy.designId, null, reordered);
+    assert.deepEqual(outcomes(await requestTypology(copy.designId, "updated")),
+        [[TYPOLOGY_SERVICE, "unchanged"]]);
+    const stored = await readDesignForAnalyses(copy.designId, query);
+    for (const unit of selectQuestionUnits(stored.design, { serviceIds: [TUTOR_SERVICE] })) {
+        assert.equal(findQuestionTypology(copied.document, unit).reason, null,
+            `the typology follows ${unit.text} to position ${unit.phaseNumber}.${unit.questionNumber}`);
+    }
+});
+
+test("design analyses of v2 designs: an edited question no longer matches, and a positional typology never does", { skip: SKIP_REASON }, async () => {
+    const design = await createSavedDesign(null, TWO_QUESTIONS);
+    const ids = { designId: design.designId, serviceId: TYPOLOGY_SERVICE };
+    const designCase = { id: design.caseId, ...TYPOLOGY_CASE };
+    const { input } = await typologyInputOf({ design: TWO_QUESTIONS, designCase });
+
+    // A typology generated before #1330: positional ids and their input hash.
+    const legacy = typologyDocumentFor(TWO_QUESTIONS);
+    for (const [index, typology] of legacy.typologies.entries()) {
+        const { phaseNumber, questionNumber } = input.questions[index];
+        Object.assign(typology, { questionId: `p${phaseNumber}-q${questionNumber}`, phaseId: phaseNumber });
+    }
+    const legacyHash = hashAnalysisInput({
+        case:              { language: "es_CL", contentHash: TYPOLOGY_CASE.contentHash },
+        questions:         input.questions.map(({ phaseNumber, questionNumber, textHash }) => ({
+            id: `p${phaseNumber}-q${questionNumber}`, textHash,
+        })),
+        evidenceInventory: null,
+    });
+    await generate(ids, { inputHash: legacyHash, document: legacy });
+
+    const stored = await getDesignAnalysis(ids, query);
+    for (const unit of selectQuestionUnits(TWO_QUESTIONS, { serviceIds: [TUTOR_SERVICE] })) {
+        assert.equal(findQuestionTypology(stored.document, unit).reason, "no-typology");
+    }
+
+    // The first save of the v2 design requests the typology again.
+    const saveReservation = await reserveDesignAnalysisForSavedInput(
+        { ...ids, inputHash: (await typologyInputOf({ design: TWO_QUESTIONS, designCase })).hash }
+    );
+    assert.ok(saveReservation, "the save reserves a new generation");
+    assert.ok(await markDesignAnalysisProcessing({ ...ids, jobId: saveReservation.job_id }, query));
+    assert.ok(await completeDesignAnalysis({
+        serviceId:      TYPOLOGY_SERVICE,
+        jobId:          saveReservation.job_id,
+        documentSchema: "claim-typology/v1",
+        document:       typologyDocumentFor(TWO_QUESTIONS),
+    }, query));
+
+    // An edited question keeps its key, and its typology is out of date.
+    const edited = structuredClone(TWO_QUESTIONS);
+    edited.phases[1].items[0].definition.q_text = "Should Ana report it today?";
+    await saveDesign(design.designId, null, edited);
+    const regenerated = await getDesignAnalysis(ids, query);
+    const [first, second] = selectQuestionUnits(edited, { serviceIds: [TUTOR_SERVICE] });
+    assert.equal(findQuestionTypology(regenerated.document, first).reason, "out-of-date");
+    assert.equal(findQuestionTypology(regenerated.document, second).reason, null);
 });

@@ -57,7 +57,7 @@ function recordedLocale(result) {
  *     null when it could not be read; callbacks with no recorded locale are
  *     then mapped in the default locale.
  * @param {{results: {list: Function}}} reader - The student results reader.
- * @returns {Promise<Object[]>} `{ resultId, phaseId, questionId, component,
+ * @returns {Promise<Object[]>} `{ resultId, phaseId, itemInstanceId, component,
  *     payload, message, status, publishedAt }`, oldest first.
  */
 export async function readStudentResults(context, { results }) {
@@ -67,10 +67,10 @@ export async function readStudentResults(context, { results }) {
         && publishedToUserId(result) === context.userId);
     return Promise.all(published.map(async result => {
         const { studentResult } = await buildStudentFeedback(result.rawPayload, {
-            sessionId:  context.sessionId,
-            phaseId:    result.phaseId,
-            questionId: result.questionId,
-            userId:     result.userId,
+            sessionId:      context.sessionId,
+            phaseId:        result.phaseId,
+            itemInstanceId: result.itemInstanceId,
+            userId:         result.userId,
         }, {
             resolveLocale: async () => recordedLocale(result) ?? context.locale ?? null,
         });

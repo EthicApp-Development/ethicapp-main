@@ -183,7 +183,8 @@ export function interventionChatMessageIdOf(record, savedMessages) {
  * @param {Object} args
  * @param {unknown[]} args.decisions - The callback's `decisions`.
  * @param {string} args.room - The room name, for the logs.
- * @param {{ sessionId, phaseId, questionId, groupId }} args.placement
+ * @param {{ sessionId, phaseId, groupId, chatRoomId }} args.placement - The
+ *     callback's room (#1376).
  * @param {string|null} args.jobId - The job the callback correlated with.
  * @param {string|null} args.resultId - The callback's result.
  * @param {Array<Object>} args.savedMessages - What the handler published.
@@ -362,6 +363,9 @@ function topicsJson(topics) {
 
 // ─── Transcript rows ────────────────────────────────────────────────────────
 
+// A decision row's place in the transcript: its phase and group, so the
+// report puts it in the group's room. The decision's `chatRoomId` (#1376) is
+// not a contributed row key.
 function placementOf(decision) {
     const phaseId = positiveIdOf(decision.phaseId);
     if (!phaseId) {
@@ -369,8 +373,7 @@ function placementOf(decision) {
     }
     return {
         phaseId,
-        questionId: positiveIdOf(decision.questionId),
-        groupId:    positiveIdOf(decision.groupId),
+        groupId: positiveIdOf(decision.groupId),
     };
 }
 

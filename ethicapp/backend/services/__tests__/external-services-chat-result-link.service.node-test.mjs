@@ -2,27 +2,41 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ExternalServicesRegistry } from "../external-services.service.js";
 
-// publishGroupChatMessage() stores the callback result an agent message came
-// from (#947), with fakes for the chat store and the agent upsert.
+// publishGroupChatMessage() stores an agent message in the room it names
+// (#1376) or the room of its phase and group (#1373), with the callback
+// result it came from (#947), with fakes for the room lookups, the chat store
+// and the agent upsert.
 
 const SERVICE_ID = "svc-chat-agent";
 const RESULT_ID = "6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f";
 
-function createRegistry() {
+const OPEN_ROOM = Object.freeze({ id: 88, sessionId: 11, phaseId: 22, groupId: 301, closed: false });
+
+function createRegistry({ room = OPEN_ROOM } = {}) {
     const savedMessages = [];
+    const roomLookups = [];
     const registry = new ExternalServicesRegistry({
         jobsService:     {},
         roomJobsService: {},
+        resolveChatRoom: async (phaseId, groupId) => {
+            roomLookups.push([phaseId, groupId]);
+            return room;
+        },
+        loadChatRoom: async chatRoomId => {
+            roomLookups.push([chatRoomId]);
+            return room && room.id === chatRoomId ? room : null;
+        },
         saveChatMessage: async data => {
             savedMessages.push(data);
             return {
                 id:                         savedMessages.length,
-                uid:                        null,
+                chat_room_id:               data.chatRoomId,
+                item_instance_id:           null,
+                user_id:                    null,
                 external_agent_id:          data.externalAgentId,
-                did:                        data.questionId,
-                tmid:                       data.groupId,
                 content:                    data.content,
-                stime:                      "2026-11-02T10:00:00.000Z",
+                content_type:               "text/plain",
+                created_at:                 "2026-11-02T10:00:00.000Z",
                 parent_id:                  data.parentId,
                 external_service_result_id: data.externalServiceResultId,
             };
@@ -33,13 +47,12 @@ function createRegistry() {
         serviceId,
         displayName: displayName ?? serviceId,
     });
-    return { registry, savedMessages };
+    return { registry, savedMessages, roomLookups };
 }
 
 const basePayload = {
     sessionId:        11,
     phaseId:          22,
-    questionId:       701,
     groupId:          301,
     agentDisplayName: "ConversationGuide",
     content:          "Which tradeoff matters most here?",
@@ -55,12 +68,10 @@ test("publishGroupChatMessage stores the result id the adapter passes", async ()
 
     assert.equal(savedMessages.length, 1);
     assert.deepEqual(savedMessages[0], {
+        chatRoomId:              88,
         userId:                  null,
         externalAgentId:         9,
         externalServiceResultId: RESULT_ID,
-        phaseId:                 22,
-        questionId:              701,
-        groupId:                 301,
         parentId:                null,
         content:                 "Which tradeoff matters most here?",
     });
@@ -169,4 +180,79 @@ test("publishGroupChatMessage cuts a long author name to 80 characters", async (
     });
 
     assert.equal(published.notificationPayload.author_name, "ñ".repeat(80));
+});
+
+test("publishGroupChatMessage resolves the room of the payload's phase and group", async () => {
+    const { registry, roomLookups } = createRegistry();
+
+    const published = await registry.publishGroupChatMessage(SERVICE_ID, basePayload);
+
+    assert.deepEqual(roomLookups, [[22, 301]]);
+    assert.equal(published.notificationPayload.chatRoomId, 88);
+    assert.equal(published.notificationPayload.groupId, 301);
+    assert.equal(published.notificationPayload.phaseId, 22);
+    assert.equal(Object.hasOwn(published.notificationPayload, "questionId"), false, "no v1 question (#1380)");
+    assert.equal(published.notificationPayload.content_type, "text/plain");
+});
+
+test("publishGroupChatMessage saves the message in the chat room it names (#1376)", async () => {
+    const { registry, savedMessages, roomLookups } = createRegistry();
+
+    const published = await registry.publishGroupChatMessage(SERVICE_ID, {
+        chatRoomId:       88,
+        agentDisplayName: "ConversationGuide",
+        content:          "Hello room.",
+        resultId:         RESULT_ID,
+        questionId:       701,
+    });
+
+    assert.deepEqual(roomLookups, [[88]], "read by id, not by phase and group");
+    assert.equal(savedMessages[0].chatRoomId, 88);
+    assert.equal(savedMessages[0].externalAgentId, 9);
+    assert.equal(savedMessages[0].userId, null);
+    assert.equal(savedMessages[0].externalServiceResultId, RESULT_ID);
+    assert.deepEqual(
+        [published.notificationPayload.phaseId, published.notificationPayload.groupId],
+        [22, 301]
+    );
+    assert.equal(Object.hasOwn(published.notificationPayload, "questionId"), false);
+});
+
+test("publishGroupChatMessage refuses a room that is not the payload's phase, group or session", async () => {
+    const originalWarn = console.warn;
+    console.warn = () => {};
+    try {
+        for (const payload of [
+            { chatRoomId: 88, phaseId: 23 },
+            { chatRoomId: 88, groupId: 302 },
+            { chatRoomId: 88, sessionId: 12 },
+            { chatRoomId: 89 },
+        ]) {
+            const { registry, savedMessages } = createRegistry();
+            assert.equal(await registry.publishGroupChatMessage(SERVICE_ID, {
+                content: "Hello", ...payload,
+            }), null, JSON.stringify(payload));
+            assert.equal(savedMessages.length, 0);
+        }
+    } finally {
+        console.warn = originalWarn;
+    }
+});
+
+test("publishGroupChatMessage saves nothing without an open room or for another session", async () => {
+    const originalWarn = console.warn;
+    console.warn = () => {};
+    try {
+        for (const [room, payload] of [
+            [null, basePayload],
+            [{ ...OPEN_ROOM, closed: true }, basePayload],
+            [OPEN_ROOM, { ...basePayload, sessionId: 12 }],
+        ]) {
+            const { registry, savedMessages } = createRegistry({ room });
+            assert.equal(await registry.publishGroupChatMessage(SERVICE_ID, payload), null);
+            assert.equal(savedMessages.length, 0);
+        }
+    } finally {
+        console.warn = originalWarn;
+    }
 });

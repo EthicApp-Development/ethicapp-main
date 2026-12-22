@@ -130,10 +130,8 @@ test("runStudentAnonymization dry-run records skipped events without changing da
     assert.equal(result.status, "completed");
 
     assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE users SET")), false);
-    assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE differential_selection")), false);
-    assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE differential_chat")), false);
-    assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE chat")), false);
-    assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE actor_selection")), false);
+    assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE responses")), false);
+    assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE chat_messages")), false);
     assert.equal(pool.client.calls.some(call => call.sql.includes("UPDATE sesusers")), false);
     assert.equal(
         pool.client.calls.filter(call => call.sql.includes("'Dry run: account would be anonymized.'")).length,
@@ -177,10 +175,8 @@ test("runStudentAnonymization anonymizes account, free-text data, session device
     assert.match(userUpdate.sql, /last_login_at = NULL/);
     assert.match(userUpdate.sql, /session_version = session_version \+ 1/);
 
-    assert.ok(pool.client.calls.some(call => call.sql.includes("UPDATE differential_selection SET comment = $1")));
-    assert.ok(pool.client.calls.some(call => call.sql.includes("UPDATE differential_chat SET content = $1")));
-    assert.ok(pool.client.calls.some(call => call.sql.includes("UPDATE chat SET content = $1")));
-    assert.ok(pool.client.calls.some(call => call.sql.includes("UPDATE actor_selection SET description = $1")));
+    assert.ok(pool.client.calls.some(call => call.sql.includes("UPDATE responses AS response SET body")));
+    assert.ok(pool.client.calls.some(call => call.sql.includes("UPDATE chat_messages SET content = $1")));
     assert.ok(pool.client.calls.some(call => call.sql.includes("UPDATE sesusers SET device = NULL")));
     assert.ok(pool.client.calls.some(call => call.sql.includes("DELETE FROM pass_reset")));
     assert.ok(pool.client.calls.some(call => call.sql === "COMMIT"));
@@ -351,7 +347,7 @@ test("anonymizeAccountInTransaction anonymizes a teacher as a teacher, in a run 
     ]);
     // users.rut no longer exists (V43, #1072).
     assert.doesNotMatch(userUpdate.sql, /\brut\b/);
-    assert.ok(client.calls.some(call => call.sql.includes("UPDATE chat SET content = $1")));
+    assert.ok(client.calls.some(call => call.sql.includes("UPDATE chat_messages SET content = $1")));
 });
 
 test("anonymizeAccountInTransaction skips an account that is no longer a teacher", async () => {
@@ -442,4 +438,46 @@ test("anonymizeAccountInTransaction anonymizes a test account when the console f
 
     assert.equal(result.status, "succeeded");
     assert.ok(client.calls.some(call => call.sql.includes("UPDATE users SET")));
+});
+
+test("anonymizeAccountInTransaction replaces the account's text in the generic model and counts it (#1370)", async () => {
+    const handler = createQueryHandler({ lockedUsers: [{ id: 14, mail: "student14@example.test" }] });
+    const client = new FakeClient((sql, params, calls) => {
+        if (sql.includes("UPDATE responses AS response SET body")) {
+            return { rows: [], rowCount: 2 };
+        }
+        if (sql.startsWith("UPDATE chat_messages")) {
+            return { rows: [], rowCount: 3 };
+        }
+        return handler(sql, params, calls);
+    });
+
+    const result = await anonymizeAccountInTransaction(client, 3, { id: 14 }, { placeholderText: "[erased]" });
+
+    assert.equal(result.status, "succeeded");
+    assert.equal(result.counts.responseBodies, 2);
+    assert.equal(result.counts.chatMessageContents, 3);
+
+    const responses = client.calls.find(call => call.sql.includes("UPDATE responses AS response SET body"));
+    assert.deepEqual(responses.params, [
+        "[erased]",
+        14,
+        JSON.stringify({ "semantic-differential-response/v1": ["justification"] }),
+    ]);
+    assert.match(responses.sql, /WHERE response\.user_id = \$2 AND \$3::jsonb \? response\.response_schema FOR UPDATE/);
+    const messages = client.calls.find(call => call.sql.startsWith("UPDATE chat_messages"));
+    assert.deepEqual(messages.params, ["[erased]", 14]);
+    assert.match(messages.sql, /SET content = \$1, content_type = 'text\/plain' WHERE user_id = \$2$/);
+
+    // After the mediation decisions, whose terms are the account's messages.
+    // The per-type tables V57 dropped are not named any more (#1380).
+    const statements = client.calls.map(call => call.sql);
+    const index = text => statements.findIndex(sql => sql.includes(text));
+    assert.ok(index("FROM chat_messages AS message JOIN chat_rooms AS room") < index("UPDATE chat_messages"));
+    for (const table of ["differential_selection", "differential_chat", "actor_selection", "UPDATE chat "]) {
+        assert.equal(statements.some(sql => sql.includes(table)), false, table);
+    }
+
+    const event = client.calls.find(call => call.sql.includes("SET status = 'succeeded'"));
+    assert.match(event.params[0], /responses bodies redacted: 2\. chat_messages contents updated: 3\./);
 });

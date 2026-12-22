@@ -1,5 +1,5 @@
 // Integration tests for the phase deadline runner (#1113, epic #1105),
-// against a real PostgreSQL database with migrations V1-V45 applied: the
+// against a real PostgreSQL database with migrations V1-V56 applied: the
 // runner's statements, the real phase start (helpers/phase-start-helper.js)
 // with its students' descriptor, notifications and hooks recorded in place of
 // Redis, Socket.IO and the external services, and a fake teacher notice.
@@ -24,6 +24,12 @@ import test from "node:test";
 import pg from "pg";
 
 import { createPhaseStarter, LOCK_SESSION_SQL } from "../../../helpers/phase-start-helper.js";
+import {
+    designKey,
+    designPhase,
+    designV2,
+    semanticDifferentialItem,
+} from "../../../helpers/__tests__/phase-start-design-fixtures.mjs";
 import { createPhaseDeadlineRunner } from "../phase-deadline-runner.js";
 import {
     createPhaseDeadlineStore,
@@ -54,37 +60,24 @@ test.after(async () => {
     await pool?.end();
 });
 
-function individualPhase(durationMinutes) {
-    return {
-        mode:               "individual",
-        anonymous:          false,
-        chat:               false,
-        grouping_algorithm: "random",
-        stdntAmount:        3,
-        prevPhasesResponse: [],
+// An individual phase with one item (ethicapp-design/v2, #1371).
+function individualPhase(number, durationMinutes) {
+    return designPhase(designKey(number), {
+        stdntAmount: 3,
         ...(durationMinutes ? { durationMinutes } : {}),
-        questions:          [{
-            q_text:     "A question",
-            ans_format: { l_pole: "Left", r_pole: "Right", values: 7, just_required: false },
-        }],
-    };
+        items:       [semanticDifferentialItem(designKey(100 + number), "A question")],
+    });
 }
 
 // Three timed phases.
-const TIMED_DESIGN = {
-    type:   "semantic_differential",
-    phases: [individualPhase(5), individualPhase(5), individualPhase(5)],
-};
+const TIMED_DESIGN = designV2([individualPhase(1, 5), individualPhase(2, 5), individualPhase(3, 5)]);
 
 // Its second phase keeps the groups of an earlier team phase, which there
 // is none of: starting it throws (helpers/groups-helper.js).
-const PRESERVE_WITHOUT_TEAMS_DESIGN = {
-    type:   "semantic_differential",
-    phases: [
-        individualPhase(5),
-        { ...individualPhase(5), mode: "team", grouping_algorithm: "preserve", stdntAmount: 2 },
-    ],
-};
+const PRESERVE_WITHOUT_TEAMS_DESIGN = designV2([
+    individualPhase(1, 5),
+    { ...individualPhase(2, 5), mode: "team", grouping_algorithm: "preserve", stdntAmount: 2 },
+]);
 
 // The sessions this file created; the runners act on these only.
 const ownSessions = new Set();
@@ -101,7 +94,7 @@ async function insertUser(role) {
 async function createActivity({ design = TIMED_DESIGN, timeMode = "hard" } = {}) {
     const teacherId = await insertUser("P");
     const [{ id: designId }] = await query(
-        "INSERT INTO designs (creator, design, locked) VALUES ($1, $2, true) RETURNING id;",
+        "INSERT INTO designs (creator, design) VALUES ($1, $2) RETURNING id;",
         [teacherId, design]
     );
     const [{ id }] = await query(`
@@ -110,7 +103,10 @@ async function createActivity({ design = TIMED_DESIGN, timeMode = "hard" } = {})
         RETURNING id;
     `, [teacherId, timeMode]);
     const sessionId = Number(id);
-    await query("INSERT INTO activity (design, session) VALUES ($1, $2);", [designId, sessionId]);
+    await query(`
+        INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+        VALUES ($1, $2, $3::jsonb, $3::jsonb ->> 'schemaVersion');
+    `, [designId, sessionId, JSON.stringify(design)]);
     await query("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2);", [sessionId, teacherId]);
     ownSessions.add(sessionId);
     return { teacherId, sessionId };

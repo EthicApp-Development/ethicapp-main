@@ -46,15 +46,35 @@ function sanitizeMetadata(metadata) {
     return metadata;
 }
 
+/**
+ * Starts the audit row of a report export.
+ *
+ * Reports are built per item type (#1375, epic #1364), so the row records the
+ * responses report's item type as `metadata.itemType` (the chat transcript
+ * has none). The v1 design type of V4 (`design_type`) was dropped by V57
+ * (#1380).
+ *
+ * @param {Object} options
+ * @param {Object} options.req
+ * @param {{ activity_id, session_id, design_id }} options.activity
+ * @param {string|null} [options.itemType] - The responses report's item type.
+ * @param {string} options.reportType - `full_report` or `chat_transcript`.
+ * @param {string} [options.exportFormat="csv"]
+ * @param {Object} [options.metadata]
+ */
 export async function createActivityReportExportLog({
     req,
     activity,
-    designType,
+    itemType = null,
     reportType,
     exportFormat = "csv",
     metadata = {},
 }) {
     const actor = getRequestActor(req);
+    const recordedMetadata = {
+        ...sanitizeMetadata(metadata),
+        ...(itemType ? { itemType } : {}),
+    };
     const rows = await rpg2.execSQL({
         dbcon: config.dbconnString,
         sql: `
@@ -64,7 +84,6 @@ export async function createActivityReportExportLog({
                 design_id,
                 report_type,
                 export_format,
-                design_type,
                 actor_user_id,
                 effective_user_id,
                 actor_role,
@@ -76,8 +95,8 @@ export async function createActivityReportExportLog({
                 metadata
             )
             VALUES (
-                $1, $2, $3, $4, $5, $6, $7, $8,
-                $9, $10, $11, NULLIF($12, '')::inet, $13, $14, $15::jsonb
+                $1, $2, $3, $4, $5, $6, $7,
+                $8, $9, $10, NULLIF($11, '')::inet, $12, $13, $14::jsonb
             )
             RETURNING *
         `,
@@ -87,7 +106,6 @@ export async function createActivityReportExportLog({
             activity.design_id,
             reportType,
             exportFormat,
-            designType,
             actor.actorUserId,
             actor.effectiveUserId,
             actor.actorRole,
@@ -96,7 +114,7 @@ export async function createActivityReportExportLog({
             getRequestIp(req) || "",
             req.get("User-Agent") || null,
             req.get("X-Request-Id") || null,
-            JSON.stringify(sanitizeMetadata(metadata)),
+            JSON.stringify(recordedMetadata),
         ],
     });
 

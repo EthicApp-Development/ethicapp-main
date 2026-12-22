@@ -8,6 +8,7 @@ import {
     failCaseAnalysis,
     markCaseAnalysisProcessing,
 } from "../helpers/case-analyses-helper.js";
+import { adoptDesignAnalysis } from "../helpers/activity-design-analyses.js";
 import {
     completeDesignAnalysis,
     failDesignAnalysis,
@@ -17,6 +18,7 @@ import {
     normalizeExternalServiceResultId,
     saveChatMessage,
 } from "../helpers/chat-helper.js";
+import { getChatRoomById, getOpenRoom } from "../helpers/chat-rooms.js";
 import { describeError, summarizeCallbackResult } from "../helpers/log-safety.js";
 import { studentNotifications, teacherNotifications } from "../config/socket.config.js";
 import aiAdditionsClient from "./ai-additions-client.service.js";
@@ -31,14 +33,18 @@ import {
     catalogWarnings,
     developmentAdaptersEnabled,
     manifestStudentOutputs,
+    RESPONSE_HOOKS,
+    servicesForItemType,
     validateCatalog,
     validateCatalogEntry,
 } from "../external-services/catalog.js";
 import { CapabilityDescriptorsClient } from "./capability-descriptors.service.js";
 import {
+    createCallbackReferenceLoader,
     createPhaseStateLoader,
     isActivePhaseState,
     resolveCallbackDestination,
+    resolveCallbackTargetReferences,
 } from "../helpers/callback-destination.js";
 import {
     externalServiceJobsService,
@@ -150,6 +156,7 @@ const DEFAULT_DESIGN_ANALYSES_STORE = Object.freeze({
     markDesignAnalysisProcessing,
     completeDesignAnalysis,
     failDesignAnalysis,
+    adoptDesignAnalysis,
 });
 
 function isValidHookName(hookName) {
@@ -321,9 +328,10 @@ function isPlainObject(value) {
 }
 
 // The keys a document publication emits next to the document (#1131); any
-// other key the adapter passes stays out of the student's event.
+// other key the adapter passes stays out of the student's event. A result
+// about one item names its item instance (#1376).
 const STUDENT_DOCUMENT_EVENT_KEYS = Object.freeze([
-    "sessionId", "phaseId", "questionId", "resultId", "message", "status",
+    "sessionId", "phaseId", "itemInstanceId", "resultId", "message", "status",
 ]);
 
 // A publishStudentResult() payload in the document form (#1131).
@@ -396,8 +404,20 @@ function createDesignAnalysesAccess(store, serviceId) {
             });
             return analysis ? { ...analysis, jobId } : null;
         },
-        complete: ({ jobId, documentSchema, document }) =>
-            store.completeDesignAnalysis({ serviceId, jobId, documentSchema, document }),
+        // Stores the result, then offers it to the activities of the design
+        // that have no copy of this service (#1369): each adopts it when
+        // its design snapshot has the same input hash. Adoption runs after
+        // the result is stored and never fails the callback
+        // (adoptDesignAnalysis()).
+        async complete({ jobId, documentSchema, document }) {
+            const stored = await store.completeDesignAnalysis({
+                serviceId, jobId, documentSchema, document,
+            });
+            if (stored && typeof store.adoptDesignAnalysis === "function") {
+                await store.adoptDesignAnalysis(stored);
+            }
+            return stored;
+        },
         fail: ({ jobId, errorCode, errorMessage }) =>
             store.failDesignAnalysis({ serviceId, jobId, errorCode, errorMessage }),
     };
@@ -450,10 +470,13 @@ function assertCallbackCorrelation(resultRecord, serviceId) {
     }
 }
 
-// The destination fields a callback target may name. Each one the payload
-// names must equal the job's own value; a job without that value (null)
-// accepts no target for it.
-const CALLBACK_TARGET_FIELDS = Object.freeze(["sessionId", "phaseId", "questionId", "groupId", "userId"]);
+// The destination fields a callback target may name, once its references
+// are read from the database (resolveCallbackTargetReferences(), #1376).
+// Each one the target names must equal the job's own value; a job without
+// that value (null) accepts no target for it.
+const CALLBACK_TARGET_FIELDS = Object.freeze([
+    "sessionId", "phaseId", "groupId", "userId", "chatRoomId", "itemInstanceId", "responseId",
+]);
 
 function sameId(left, right) {
     return left !== null && left !== undefined && Number(left) === Number(right);
@@ -462,9 +485,12 @@ function sameId(left, right) {
 /**
  * Checks that the destination a callback payload names stays inside the job
  * it correlates with (#815). `target` comes from the adapter's
- * `getCallbackTarget(requestPayload)`; fields it leaves null or undefined are
- * not named. Throws 409 when a named field differs from the job's.
- * @param {{ sessionId, phaseId, questionId, groupId, userId }} job
+ * `getCallbackTarget(requestPayload)`, with the session, phase and group of
+ * the rooms, items and responses it names read from the database (#1376);
+ * fields it leaves null or undefined are not named. Throws 409 when a named
+ * field differs from the job's.
+ * @param {{ sessionId, phaseId, groupId, userId, chatRoomId, itemInstanceId,
+ *     responseId }} job
  * @param {object|null} target
  * @param {string} serviceId
  */
@@ -573,6 +599,8 @@ export class ExternalServicesRegistry {
         validateDocument = validateStudentResultDocument,
         loadSessionLocale = loadSessionActivityLocale,
         saveChatMessage: saveMessage = saveChatMessage,
+        resolveChatRoom = getOpenRoom,
+        loadChatRoom = getChatRoomById,
     } = {}) {
         this.initialized      = false;
         this.services         = new Map();
@@ -609,6 +637,10 @@ export class ExternalServicesRegistry {
         this._callbackDestinationLookups = callbackDestinationLookups;
         // The phase state a room job's callback is checked against (#833).
         this._loadPhaseState = callbackDestinationLookups.loadPhaseState ?? createPhaseStateLoader();
+        // Reads the rooms, items and responses a callback target names
+        // (#1376); `callbackDestinationLookups.loadReferences` replaces it.
+        this._loadCallbackReferences = callbackDestinationLookups.loadReferences
+            ?? createCallbackReferenceLoader();
 
         this.uiTranslationProviders   = new Map();
         this.uiTranslationsCache      = new Map();
@@ -641,8 +673,12 @@ export class ExternalServicesRegistry {
         // Reads the locale of a session's activity for student-results-reading
         // (helpers/activity-locale.js); replaced in tests.
         this._loadSessionLocale = loadSessionLocale;
-        // Stores the chat messages adapters publish; replaced in tests.
+        // Stores the chat messages adapters publish, in the room they name
+        // (#1376) or the open room of their phase and group
+        // (helpers/chat-rooms.js, #1373); replaced in tests.
         this._saveChatMessage = saveMessage;
+        this._resolveChatRoom = resolveChatRoom;
+        this._loadChatRoom    = loadChatRoom;
 
         this._capabilityDescriptors = capabilityDescriptors ?? new CapabilityDescriptorsClient({
             getDescriptorLink: serviceId => this.getServiceDescriptor(serviceId),
@@ -747,6 +783,12 @@ export class ExternalServicesRegistry {
                         : [],
                 }
                 : null,
+
+            // The item types whose responses the adapter processes (#1367),
+            // for servicesForItemType() in catalog.js; [] when undeclared.
+            supportedItemTypes: Array.isArray(service.supportedItemTypes)
+                ? [...service.supportedItemTypes]
+                : [],
         };
 
         this.services.set(normalizedService.id, normalizedService);
@@ -835,7 +877,7 @@ export class ExternalServicesRegistry {
                 this._mediationDecisionsService,
                 normalizedService.id
             ),
-            sessionInputs:           Object.freeze({
+            sessionInputs: Object.freeze({
                 declares:   name => this.declaresSessionInput(normalizedService.id, name),
                 descriptor: ({ sessionId }) =>
                     this.getSessionServiceInstanceConfiguration(normalizedService.id, sessionId),
@@ -1387,16 +1429,20 @@ export class ExternalServicesRegistry {
         presetJobId = null,
     }) {
         const job = await this._jobsService.createJob({
-            id:         presetJobId,
+            id:             presetJobId,
             serviceId,
             hookName,
-            sessionId:  context.sessionId  ?? null,
-            phaseId:    context.phaseId    ?? null,
-            questionId: context.questionId ?? null,
-            groupId:    context.groupId    ?? null,
-            userId:     context.userId     ?? null,
+            sessionId:      context.sessionId      ?? null,
+            phaseId:        context.phaseId        ?? null,
+            groupId:        context.groupId        ?? null,
+            userId:         context.userId         ?? null,
+            // The ids of the generic model a v2 context names (#1376).
+            itemInstanceId: context.itemInstanceId ?? null,
+            responseId:     context.responseId     ?? null,
+            chatMessageId:  context.chatMessageId  ?? null,
+            chatRoomId:     context.chatRoomId     ?? null,
             // The response or chat message the hook processed (#946).
-            source:     context.source     ?? null,
+            source:         context.source         ?? null,
         }).catch(() => null);
 
         // A preset id keeps identifying the work even when its job row could
@@ -1444,6 +1490,21 @@ export class ExternalServicesRegistry {
         }
     }
 
+    // The ids among `requestedIds` (registered services) that may receive
+    // `hookName` for the item type of `context` (#1376): for a response hook,
+    // those whose `supportedItemTypes` name `context.itemType`; for any other
+    // hook, all of them.
+    itemTypeServiceIds(hookName, context, requestedIds) {
+        if (!RESPONSE_HOOKS.includes(hookName)) {
+            return requestedIds;
+        }
+        const supporting = new Set(servicesForItemType(
+            requestedIds.map(serviceId => this.services.get(serviceId)),
+            context?.itemType
+        ).map(service => service.id));
+        return requestedIds.filter(serviceId => supporting.has(serviceId));
+    }
+
     // The ids among `requestedIds` that pass the policy gate for `hookName`.
     async policyEnabledServiceIds(hookName, context, requestedIds) {
         // Only production adapters depend on the policy, so the version is
@@ -1482,6 +1543,11 @@ export class ExternalServicesRegistry {
     //
     // phase-ended and activity-finished first close the room jobs they end
     // (closeRoomJobsForHook), before and regardless of the gate.
+    //
+    // A hook about one response (RESPONSE_HOOKS) goes only to the services
+    // whose `supportedItemTypes` name the context's `itemType`
+    // (servicesForItemType(), #1376); a service without the declaration
+    // receives none.
     async dispatchHook(hookName, context, options = {}) {
         // report-building and student-results-reading have their own
         // collecting dispatches (collectReportContributions,
@@ -1498,8 +1564,9 @@ export class ExternalServicesRegistry {
 
         await this.closeRoomJobsForHook(hookName, context);
 
-        const requestedIds = Array.from(new Set(options.enabledServiceIds || []))
-            .filter(serviceId => this.services.has(serviceId));
+        const requestedIds = this.itemTypeServiceIds(hookName, context,
+            Array.from(new Set(options.enabledServiceIds || []))
+                .filter(serviceId => this.services.has(serviceId)));
         if (requestedIds.length === 0) {
             return [];
         }
@@ -1544,9 +1611,9 @@ export class ExternalServicesRegistry {
      * without content and affects neither the others nor the caller.
      *
      * @param {string} hookName - One of EPHEMERAL_HOOKS.
-     * @param {Object} context - For `participant-activity`: `{ kind,
-     *     sessionId, phaseId, questionId, groupId, userId, receivedAt,
-     *     ttlSeconds }`; other fields are dropped.
+     * @param {Object} context - For `participant-activity`: the v2 context
+     *     `{ contextVersion, kind, sessionId, phaseId, groupId, chatRoomId,
+     *     userId, receivedAt, ttlSeconds }`; other fields are dropped.
      * @param {{ enabledServiceIds?: string[] }} [options]
      * @returns {Promise<{ serviceId: string, status: "delivered"|"failed" }[]>}
      *     One outcome per service called.
@@ -1683,7 +1750,7 @@ export class ExternalServicesRegistry {
      * external-service-report-contributions.js.
      *
      * @param {"responses"|"chat_transcript"} reportType
-     * @param {{ sessionId: number, designType?: string, rows: Object[] }} context
+     * @param {{ sessionId: number, rows: Object[] }} context
      * @param {{ reservedColumnIds?: Iterable<string> }} [options] - The
      *     report's own column ids, which contributions may not reuse.
      * @returns {Promise<Object[]>} One outcome per asked service.
@@ -1830,7 +1897,6 @@ export class ExternalServicesRegistry {
             eventId:       context.eventId    ?? null,
             sessionId:     context.sessionId  ?? null,
             phaseId:       context.phaseId    ?? null,
-            questionId:    context.questionId ?? null,
             groupId:       context.groupId    ?? null,
             userId:        context.userId     ?? null,
         }).catch(() => null);
@@ -1848,8 +1914,13 @@ export class ExternalServicesRegistry {
         try {
             assertCallbackCorrelation(resultRecord, serviceId);
 
+            // What the payload names, with the session, phase and group of
+            // its rooms, items and responses read from the database (#1376).
             const resolveTarget = this.callbackTargetResolvers.get(serviceId);
-            const target = resolveTarget ? resolveTarget(context.requestPayload ?? {}) : null;
+            const target = await resolveCallbackTargetReferences(
+                resolveTarget ? resolveTarget(context.requestPayload ?? {}) : null,
+                { serviceId, loadReferences: this._loadCallbackReferences }
+            );
 
             if (resultRecord.job_id) {
                 job = resultRecord.job ?? { id: resultRecord.job_id };
@@ -1910,12 +1981,16 @@ export class ExternalServicesRegistry {
         const outcomes = await Promise.allSettled(selectedSubscribers.map(async ({ handler }) => {
             const serviceContext = {
                 ...context,
-                // The trusted destination: the job's, or the verified one.
-                sessionId:            destination.sessionId  ?? null,
-                phaseId:              destination.phaseId    ?? null,
-                questionId:           destination.questionId ?? null,
-                groupId:              destination.groupId    ?? null,
-                userId:               destination.userId     ?? null,
+                // The trusted destination: the job's, or the verified one,
+                // with the ids of the generic model it names (#1376).
+                sessionId:            destination.sessionId      ?? null,
+                phaseId:              destination.phaseId        ?? null,
+                groupId:              destination.groupId        ?? null,
+                userId:               destination.userId         ?? null,
+                chatRoomId:           destination.chatRoomId     ?? null,
+                itemInstanceId:       destination.itemInstanceId ?? null,
+                responseId:           destination.responseId     ?? null,
+                chatMessageId:        destination.chatMessageId  ?? null,
                 job,
                 callbackDestination:  destination,
                 serviceId,
@@ -1999,8 +2074,8 @@ export class ExternalServicesRegistry {
             this._notifyServiceInstantiated(sessionId, {
                 serviceId,
                 sessionId,
-                phaseId:    positiveId(context.phaseId),
-                questionId: positiveId(context.questionId),
+                phaseId:        positiveId(context.phaseId),
+                itemInstanceId: positiveId(context.itemInstanceId),
             });
         } catch (error) {
             console.error("[external-services] Could not notify teachers of an instantiation.", error);
@@ -2020,9 +2095,11 @@ export class ExternalServicesRegistry {
                 startedPhaseId: context.startedPhaseId,
                 endedPhaseId:   context.endedPhaseId,
                 userId:         context.userId,
-                questionId:     context.questionId,
                 groupId:        context.groupId,
-                messageId:      context.savedMessage?.id,
+                chatRoomId:     context.chatRoomId,
+                itemInstanceId: context.itemInstanceId,
+                responseId:     context.responseId,
+                chatMessageId:  context.chatMessageId,
             },
         };
 
@@ -2097,7 +2174,8 @@ export class ExternalServicesRegistry {
      * their service id. It takes two forms:
      *
      * - A document (epic #1124, #1131): `{ userId, documentSchema, document }`
-     *   with the optional `sessionId`, `phaseId`, `questionId`, `resultId`,
+     *   with the optional `sessionId`, `phaseId`, `itemInstanceId` (the item
+     *   the result is about, #1376), `resultId`,
      *   `message` and `status`. The document is emitted as
      *   `component: { documentSchema }` with the document as `payload`, and
      *   only those keys go with it. It is sent only when it validates against
@@ -2304,25 +2382,59 @@ export class ExternalServicesRegistry {
      * room gives the agent (#1026). The live notification carries it, and the
      * chat history reads it from the callback result the message links to, so
      * an adapter that passes it records it in its handler's result as well.
+     *
+     * The message is saved in a room as a `chat_messages` row authored by the
+     * service's agent (#1373), linked to the callback result it comes from
+     * (`resultId`, #947):
+     *
+     * - `chatRoomId` (#1376) names the room, as a v2 hook context or a
+     *   callback's verified destination gives it. `phaseId`, `groupId` and
+     *   `sessionId`, when given, must be the room's.
+     * - Without it, the open room of `phaseId` and `groupId`, which phase
+     *   start opened (#1371); none is opened here.
+     *
+     * A closed room refuses the message. `parentId` is a message of the same
+     * room (saveChatMessage() checks it). No `chat-message-received` hook is
+     * dispatched for an agent's message: the hook's context needs a user
+     * (buildChatMessageReceivedContext()), and an agent must not answer
+     * itself.
      */
     async publishGroupChatMessage(serviceId, payload) {
         const content = typeof payload?.content === "string" ? payload.content.trim() : "";
-        const sessionId = Number(payload?.sessionId);
-        const phaseId = Number(payload?.phaseId);
-        const questionId = Number(payload?.questionId);
-        const groupId = Number(payload?.groupId);
+        const chatRoomId = positiveId(payload?.chatRoomId);
+        const phaseId = positiveId(payload?.phaseId);
+        const groupId = positiveId(payload?.groupId);
         const parentId = payload?.parentId == null ? null : Number(payload.parentId);
         // The callback result the message comes from (#947): the adapter
         // passes `context.resultId` of its callback-received handler.
         const resultId = normalizeExternalServiceResultId(payload?.resultId);
 
-        if (!content || !phaseId || !questionId || !groupId) {
+        if (!content || (!chatRoomId && (!phaseId || !groupId))) {
             console.warn(`[external-services] Cannot publish chat message with incomplete payload from ${serviceId}.`);
             return null;
         }
 
         if (payload?.resultId != null && !resultId) {
             console.warn(`[external-services] Ignoring an invalid result id in a chat message from ${serviceId}.`);
+        }
+
+        const room = chatRoomId
+            ? await this._loadChatRoom(chatRoomId)
+            : await this._resolveChatRoom(phaseId, groupId);
+        if (!room || room.closed) {
+            console.warn(`[external-services] No open chat room for a message from ${serviceId}.`,
+                JSON.stringify({ chatRoomId, phaseId, groupId }));
+            return null;
+        }
+        const named = { sessionId: positiveId(payload?.sessionId), phaseId, groupId };
+        const mismatched = Object.entries(named)
+            .filter(([field, id]) => id !== null && id !== room[field])
+            .map(([field]) => field);
+        if (mismatched.length > 0) {
+            console.warn(`[external-services] A chat message from ${serviceId} names another `
+                + `${mismatched.join(", ")} than its room's.`,
+            JSON.stringify({ chatRoomId: room.id }));
+            return null;
         }
 
         const agent = await this.getOrCreateExternalAgent({
@@ -2336,12 +2448,10 @@ export class ExternalServicesRegistry {
         }
 
         const savedMessage = await this._saveChatMessage({
+            chatRoomId:              room.id,
             userId:                  null,
             externalAgentId:         agent.id,
             externalServiceResultId: resultId,
-            phaseId,
-            questionId,
-            groupId,
             parentId,
             content,
         });
@@ -2355,17 +2465,18 @@ export class ExternalServicesRegistry {
             message:    savedMessage,
             agent,
             authorName: normalizeExternalAgentAuthorName(payload?.authorName),
-            phaseId,
-            questionId,
+            phaseId:    room.phaseId,
+            groupId:    room.groupId,
         });
-        teacherNotifications?.chatMessage(sessionId, phaseId, questionId, groupId, content);
-        teacherNotifications?.groupChatMessage(groupId, {
-            ...notificationPayload,
-            phaseId,
-            questionId,
-            groupId,
+        teacherNotifications?.chatMessage(room.sessionId, {
+            phaseId:     room.phaseId,
+            chatRoomId:  room.id,
+            groupId:     room.groupId,
+            message:     savedMessage.content,
+            contentType: savedMessage.content_type,
         });
-        studentNotifications?.chatMessage(groupId);
+        teacherNotifications?.groupChatMessage(room.groupId, notificationPayload);
+        studentNotifications?.chatMessage(room.groupId, { chatRoomId: room.id });
 
         return {
             savedMessage,
@@ -2406,20 +2517,25 @@ export class ExternalServicesRegistry {
         };
     }
 
-    normalizeServiceChatNotificationPayload({ message, agent, authorName = "", phaseId, questionId }) {
+    // An agent's saved `chat_messages` row as the teacher's group socket
+    // carries it.
+    normalizeServiceChatNotificationPayload({
+        message, agent, authorName = "", phaseId, groupId,
+    }) {
         return {
             id:                  message.id,
-            uid:                 message.uid,
+            uid:                 message.user_id ?? null,
             author_role:         "external_service",
             author_name:         authorName || agent.displayName,
             external_service_id: agent.serviceId,
             external_agent_id:   agent.id,
-            groupId:             message.tmid,
-            phaseId:             message.stageid || phaseId,
-            questionId:          message.did || questionId,
+            chatRoomId:          message.chat_room_id ?? null,
+            groupId:             groupId ?? null,
+            phaseId:             phaseId ?? null,
             content:             message.content,
-            stime:               message.stime,
-            parent_id:           message.parent_id,
+            content_type:        message.content_type ?? "text/plain",
+            stime:               message.created_at,
+            parent_id:           message.parent_id ?? null,
         };
     }
 }

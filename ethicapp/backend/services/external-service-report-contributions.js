@@ -1,4 +1,4 @@
-import { REPORT_BUILDING_HOOK } from "../external-services/catalog.js";
+import { REPORT_BUILDING_HOOK, servicesForItemType } from "../external-services/catalog.js";
 import { createReportResultsReader } from "./external-service-report-results.service.js";
 import {
     errorClassification,
@@ -16,6 +16,14 @@ import {
  * handler reads its own stored results through a reader bound to its service
  * and the report's session. Merging the contributions into the report is the
  * generator's job (#945).
+ *
+ * The context is the `report-building` context v2 (#1375, epic #1364;
+ * `buildReportBuildingContext()` in external-services/hook-contexts.js): one
+ * responses report per item type, with its `itemType`, and the chat
+ * transcript by room, with `itemType: null`. A responses report asks only the
+ * services whose `supportedItemTypes` names its item type
+ * (servicesForItemType()); the chat transcript asks every service that worked
+ * in the session, as room hooks are not filtered by item type.
  */
 
 export { REPORT_BUILDING_HOOK };
@@ -49,7 +57,7 @@ const CONTRIBUTION_KEYS     = Object.freeze(["columns", "values", "rows"]);
 const COLUMN_KEYS           = Object.freeze(["id", "label"]);
 const VALUE_ENTRY_KEYS      = Object.freeze(["rowKey", "values"]);
 const CONTRIBUTED_ROW_KEYS  = Object.freeze([
-    "phaseId", "questionId", "groupId", "time", "message", "authorName", "values",
+    "phaseId", "itemInstanceId", "groupId", "time", "message", "authorName", "values",
 ]);
 
 function isPlainObject(value) {
@@ -207,7 +215,7 @@ function validateContributedRows(rows, { reportType, columnIds }, problems) {
         if (!isPositiveInteger(row.phaseId)) {
             problems.push(`${label}.phaseId must be a positive integer`);
         }
-        for (const key of ["questionId", "groupId"]) {
+        for (const key of ["itemInstanceId", "groupId"]) {
             if (row[key] !== undefined && row[key] !== null && !isPositiveInteger(row[key])) {
                 problems.push(`${label}.${key} must be a positive integer or null`);
             }
@@ -237,13 +245,13 @@ function validateContributedRows(rows, { reportType, columnIds }, problems) {
         }
 
         normalized.push({
-            phaseId:    row.phaseId,
-            questionId: row.questionId ?? null,
-            groupId:    row.groupId ?? null,
-            time:       time && !Number.isNaN(time.getTime()) ? time.toISOString() : null,
-            message:    typeof row.message === "string" ? row.message : null,
+            phaseId:        row.phaseId,
+            itemInstanceId: row.itemInstanceId ?? null,
+            groupId:        row.groupId ?? null,
+            time:           time && !Number.isNaN(time.getTime()) ? time.toISOString() : null,
+            message:        typeof row.message === "string" ? row.message : null,
             ...(row.authorName === undefined ? {} : { authorName: row.authorName }),
-            values:     row.values === undefined
+            values:         row.values === undefined
                 ? {}
                 : validateCellValues(row.values, columnIds, `${label}.values`, problems),
         });
@@ -263,11 +271,12 @@ function validateContributedRows(rows, { reportType, columnIds }, problems) {
  *   report (REPORT_ROW_KEYS), once at most; `values` maps declared column ids
  *   to scalars: strings of at most MAX_CONTRIBUTION_STRING_LENGTH characters,
  *   finite numbers, booleans or null.
- * - `rows`, chat transcript only: `[{ phaseId, questionId?, groupId?, time,
- *   message?, authorName?, values? }]`. The generator attributes them to the
- *   service; `authorName` (#1228), a string of at most
- *   MAX_CONTRIBUTION_STRING_LENGTH characters or null, names the row's author
- *   instead (null: no agent wrote it).
+ * - `rows`, chat transcript only: `[{ phaseId, itemInstanceId?, groupId?,
+ *   time, message?, authorName?, values? }]`. The generator attributes them
+ *   to the service and places them in the room of their phase and group;
+ *   `authorName` (#1228), a string of at most MAX_CONTRIBUTION_STRING_LENGTH
+ *   characters or null, names the row's author instead (null: no agent wrote
+ *   it). Any other key, a v1 `questionId` included, makes it invalid.
  *
  * Any problem makes the whole contribution invalid.
  *
@@ -319,6 +328,10 @@ function assertReportArguments(reportType, context) {
     if (!Array.isArray(context.rows)) {
         throw new TypeError("A report contribution context needs its rows.");
     }
+    if (reportType === "responses"
+        && (typeof context.itemType !== "string" || context.itemType === "")) {
+        throw new TypeError("A responses report contribution context needs its itemType.");
+    }
 }
 
 // The report's row keys, by their string form, so a contributed rowKey of
@@ -335,15 +348,17 @@ function rowKeysOf(reportType, rows) {
     return rowKeys;
 }
 
-// What a handler receives as `context`: a frozen copy, so one adapter cannot
-// change what the next one or the generator sees.
+// What a handler receives as `context`: the context v2 with its `serviceId`,
+// as a frozen copy, so one adapter cannot change what the next one or the
+// generator sees.
 function handlerContext(reportType, context, serviceId) {
     return Object.freeze({
+        contextVersion: context.contextVersion ?? null,
         reportType,
         serviceId,
-        sessionId:  context.sessionId,
-        designType: context.designType ?? null,
-        rows:       Object.freeze(context.rows.map(row => Object.freeze({ ...row }))),
+        sessionId:      context.sessionId,
+        itemType:       context.itemType ?? null,
+        rows:           Object.freeze(context.rows.map(row => Object.freeze({ ...row }))),
     });
 }
 
@@ -403,15 +418,34 @@ async function collectOne({
 }
 
 /**
+ * The subscribers a report may ask: for a responses report, only those whose
+ * service declares the report's item type in `supportedItemTypes`; for the
+ * chat transcript, all of them.
+ */
+function subscribersForReport(reportType, context, subscribers, services) {
+    if (reportType !== "responses") {
+        return subscribers;
+    }
+    const supporting = new Set(servicesForItemType(
+        subscribers.map(({ serviceId }) => services.get(serviceId)),
+        context.itemType,
+    ).map(service => service.id));
+    return subscribers.filter(({ serviceId }) => supporting.has(serviceId));
+}
+
+/**
  * Collects the contributions to a report from the services that worked in
  * its session: those registered, subscribed to `report-building`, and with at
  * least one job in the session, whatever the AI service policy says today
- * (the data was produced while they were allowed).
+ * (the data was produced while they were allowed). A responses report asks
+ * only those that declare its item type (`supportedItemTypes`, #1375).
  *
  * @param {Object} options
  * @param {string} options.reportType - One of REPORT_TYPES.
- * @param {Object} options.context - `{ sessionId, designType, rows }`; `rows`
- *     are the report's row keys (see the README, "report-building").
+ * @param {Object} options.context - The context v2, `{ contextVersion,
+ *     reportType, sessionId, itemType, rows }`; `rows` are the report's row
+ *     keys (see the README, "Report building"). `itemType` is required for a
+ *     responses report.
  * @param {Map<string, Object>} options.services - The registered services.
  * @param {Array<{ serviceId, handler }>} options.subscribers - The
  *     `report-building` subscribers.
@@ -436,7 +470,8 @@ export async function collectReportContributions({
 }) {
     assertReportArguments(reportType, context);
 
-    const subscribed = subscribers.filter(({ serviceId }) => services.has(serviceId));
+    const registered = subscribers.filter(({ serviceId }) => services.has(serviceId));
+    const subscribed = subscribersForReport(reportType, context, registered, services);
     if (subscribed.length === 0) {
         return [];
     }

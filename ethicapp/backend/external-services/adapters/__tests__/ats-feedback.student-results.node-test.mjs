@@ -31,7 +31,7 @@ const tutorEntry = manifest.services.find(service => service.id === SERVICE_ID);
 
 const SESSION_ID = 5;
 const PHASE_ID = 20;
-const QUESTION_ID = 101;
+const ITEM_INSTANCE_ID = 101;
 const STUDENT_ID = 31;
 const OTHER_STUDENT_ID = 32;
 
@@ -75,7 +75,7 @@ function analysisPayload(overrides = {}) {
     return {
         sessionId:  SESSION_ID,
         phaseId:    PHASE_ID,
-        questionId: QUESTION_ID,
+        itemInstanceId: ITEM_INSTANCE_ID,
         groupId:    7,
         userId:     String(STUDENT_ID),
         taskId:     "task-1",
@@ -106,7 +106,7 @@ function comparisonPayload(overrides = {}) {
     return {
         sessionId:  SESSION_ID,
         phaseId:    PHASE_ID,
-        questionId: QUESTION_ID,
+        itemInstanceId: ITEM_INSTANCE_ID,
         groupId:    7,
         userId:     String(STUDENT_ID),
         taskId:     "task-2",
@@ -177,7 +177,7 @@ async function publishLive(requestPayload, {
         requestPayload,
         sessionId:  SESSION_ID,
         phaseId:    PHASE_ID,
-        questionId: QUESTION_ID,
+        itemInstanceId: ITEM_INSTANCE_ID,
         groupId:    7,
         userId,
         jobId:      `job-${id}`,
@@ -196,7 +196,7 @@ function storedResult({ id, requestPayload, callback, userId = STUDENT_ID,
         hookName:      "student-response-submitted",
         status:        status ?? (callback?.status === "failed" ? "failed" : "completed"),
         phaseId:       PHASE_ID,
-        questionId:    QUESTION_ID,
+        itemInstanceId:    ITEM_INSTANCE_ID,
         groupId:       7,
         userId,
         source:        { kind: "response", id: 900 },
@@ -277,7 +277,7 @@ test("the feedback published live is a document with the stored result's id", as
         sessionId:      SESSION_ID,
         resultId:       id,
         phaseId:        PHASE_ID,
-        questionId:     QUESTION_ID,
+        itemInstanceId:     ITEM_INSTANCE_ID,
         documentSchema: "student-result/v1",
         document:       published[0].document,
         message:        "Ya está disponible la retroalimentación sobre tu argumento.",
@@ -467,7 +467,7 @@ test("callbacks processed before #1133 are mapped in the activity's locale", asy
 
 test("a callback that names no ids is rebuilt with its stored ids, as published live", async () => {
     const requestPayload = analysisPayload({
-        sessionId: null, phaseId: null, questionId: undefined, userId: null,
+        sessionId: null, phaseId: null, itemInstanceId: undefined, userId: null,
     });
     const live = await publishLive(requestPayload);
     const stored = [storedResult({ id: live.id, requestPayload, callback: live.callback })];
@@ -475,7 +475,7 @@ test("a callback that names no ids is rebuilt with its stored ids, as published 
     const rebuilt = await readStudentResults(context(), readerOf(stored));
 
     assert.equal(live.published[0].phaseId, PHASE_ID);
-    assert.equal(live.published[0].questionId, QUESTION_ID);
+    assert.equal(live.published[0].itemInstanceId, ITEM_INSTANCE_ID);
     assert.deepEqual(withoutPublishedAt(rebuilt[0]), publishedEntry(live.published[0]));
 });
 
@@ -581,7 +581,7 @@ function memoryStore(jobs) {
                 status:          "pending",
                 session_id:      job?.sessionId ?? null,
                 phase_id:        job?.phaseId ?? null,
-                question_id:     job?.questionId ?? null,
+                item_instance_id: job?.itemInstanceId ?? null,
                 group_id:        job?.groupId ?? null,
                 user_id:         job?.userId ?? null,
                 raw_payload:     asJson(rawPayload),
@@ -589,8 +589,9 @@ function memoryStore(jobs) {
                 event_id:        eventId,
                 received_at:     new Date(Date.UTC(2026, 10, 5, 10, rows.length)),
                 job_hook_name:   job ? "student-response-submitted" : null,
-                job_source_kind: job ? "response" : null,
-                job_source_id:   job ? 900 + rows.length : null,
+                // The response the job processed (V56 foreign keys, #1375).
+                source_response_id:     job ? 900 + rows.length : null,
+                source_chat_message_id: null,
             };
             rows.push(row);
             return {
@@ -624,7 +625,7 @@ function memoryStore(jobs) {
             const columns = {
                 hookName:   "job_hook_name",
                 phaseId:    "phase_id",
-                questionId: "question_id",
+                itemInstanceId: "item_instance_id",
                 userId:     "user_id",
                 groupId:    "group_id",
             };
@@ -647,7 +648,7 @@ function studentJob(id, userId) {
         serviceId:  SERVICE_ID,
         sessionId:  SESSION_ID,
         phaseId:    PHASE_ID,
-        questionId: QUESTION_ID,
+        itemInstanceId: ITEM_INSTANCE_ID,
         groupId:    7,
         userId,
     };

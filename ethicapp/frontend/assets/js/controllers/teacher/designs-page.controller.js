@@ -21,7 +21,6 @@ import {
     ROW_ACTION_ARCHIVE,
     ROW_ACTION_DELETE,
     ROW_ACTION_DUPLICATE,
-    ROW_ACTION_DUPLICATE_TO_EDIT,
     ROW_ACTION_EDIT,
     ROW_ACTION_FIX,
     ROW_ACTION_RESTORE,
@@ -38,6 +37,7 @@ import {
     sharedRowMatchesSearch,
 } from "../../helpers/designs-shared-table.js";
 import { designMatchesLaunchSearch } from "../../helpers/launch-design-list.js";
+import { isListedDesignAvailable } from "../../helpers/listed-design.js";
 import {
     DELETE_CHOICE_ARCHIVE,
     DELETE_CHOICE_DELETE,
@@ -362,18 +362,17 @@ export function DesignsPageController($scope, $location, $translate, toast,
         }
     }
 
-    // "Duplicate" stays on the page and names the copy, with "Edit copy".
+    // "Duplicate" stays on the page and names the copy, with "Edit copy"
+    // when the copy can be edited (not for a copy of a design that is not
+    // available yet, #1331).
     async function duplicate(id) {
         const copyId = await copyDesign(id);
         if (copyId !== null) {
-            vm.showNotice(duplicateNotice(copyId, await titleOf(copyId)));
-        }
-    }
-
-    async function duplicateToEdit(id) {
-        const copyId = await copyDesign(id);
-        if (copyId !== null && copyId !== undefined) {
-            $scope.navigateTo(`/designs/${copyId}/edit`);
+            const designs = await DesignCatalogService.getDesigns();
+            const copy = Array.isArray(designs) ? designs.find(item => item?.id === copyId) : null;
+            vm.showNotice(duplicateNotice(copyId, findDesignTitle(designs, copyId), {
+                editable: isListedDesignAvailable(copy),
+            }));
         }
     }
 
@@ -415,14 +414,13 @@ export function DesignsPageController($scope, $location, $translate, toast,
     }
 
     const ACTIONS = {
-        [ROW_ACTION_EDIT]:              id => $scope.navigateTo(`/designs/${id}/edit`),
-        [ROW_ACTION_FIX]:               id => $scope.navigateTo(`/designs/${id}/edit`),
-        [ROW_ACTION_VIEW]:              id => $scope.navigateTo(`/designs/${id}`),
-        [ROW_ACTION_DUPLICATE_TO_EDIT]: duplicateToEdit,
-        [ROW_ACTION_DUPLICATE]:         duplicate,
-        [ROW_ACTION_ARCHIVE]:           id => setArchived(id, true),
-        [ROW_ACTION_RESTORE]:           id => setArchived(id, false),
-        [ROW_ACTION_DELETE]:            deleteDesign,
+        [ROW_ACTION_EDIT]:      id => $scope.navigateTo(`/designs/${id}/edit`),
+        [ROW_ACTION_FIX]:       id => $scope.navigateTo(`/designs/${id}/edit`),
+        [ROW_ACTION_VIEW]:      id => $scope.navigateTo(`/designs/${id}`),
+        [ROW_ACTION_DUPLICATE]: duplicate,
+        [ROW_ACTION_ARCHIVE]:   id => setArchived(id, true),
+        [ROW_ACTION_RESTORE]:   id => setArchived(id, false),
+        [ROW_ACTION_DELETE]:    deleteDesign,
     };
 
     vm.runAction = async function(row, action) {

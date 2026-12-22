@@ -1,6 +1,6 @@
 // The Polyadic bridge's chat transcript rows as the export writes them: the
 // bridge's contribution through the real collector and generator, with the
-// SQL rows of the report faked. Who wrote each contributed row (#1228) and
+// SQL rows of the report faked (the transcript by room, #1375). Who wrote each contributed row (#1228) and
 // what made each agent message (#1226), epic ethicapp-ai-additions#293.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import test from "node:test";
 
 import { AGENT_TRIGGER, contributeToReport } from "../polyadic-bridge.adapter.js";
 import { buildCsv } from "../../../controllers/activities/csv-builder.js";
-import { SEMANTIC_DIFFERENTIAL_CHAT_COLUMNS } from "../../../controllers/activities/report-query-builders.js";
+import { CHAT_TRANSCRIPT_COLUMNS } from "../../../controllers/activities/report-query-builders.js";
 import {
     buildReportWithContributions,
     buildSessionChatScope,
@@ -17,7 +17,7 @@ import { collectReportContributions } from "../../../services/external-service-r
 
 const SERVICE_ID = "polyadic-devils-advocate";
 const SESSION_ID = 11;
-const ROOM = "ethicapp-s11-p22-g301";
+const ROOM = "ethicapp-r301";
 const ROOM_JOB_ID = "8a6e0804-2bd0-4672-b79d-d97027f9071a";
 const AGENT_ROW = Object.freeze({ external_agent_id: 9, service_id: SERVICE_ID, display_name: "ConversationGuide" });
 
@@ -30,39 +30,33 @@ function example(name) {
     return JSON.parse(readFileSync(new URL(name, EXAMPLES_URL), "utf8"));
 }
 
-const SCOPE = buildSessionChatScope([{
-    phase_id:                   22,
-    phase_number:               1,
-    question_id:                701,
-    question_number:            1,
-    question_text:              "Should Ana report it?",
-    question_text_content_type: null,
-    left_pole:                  "No",
-    right_pole:                 "Yes",
-}], [{ team_id: 301, phase_id: 22 }]);
+const CHAT_ROOM_ID = 88;
+
+const SCOPE = buildSessionChatScope(
+    [{ phase_id: 22, phase_number: 1, item_instance_id: 701, item_key: "0b8f3c52-4a1e-4c6b-9d2a-7e5f1a3b9c0d" }],
+    [{ team_id: 301, phase_id: 22 }],
+    [{ chat_room_id: CHAT_ROOM_ID, phase_id: 22, team_id: 301 }],
+);
 
 // A transcript row as the report's SQL selects it.
 function sqlRow(id, time, overrides = {}) {
     return {
         id,
+        chat_room_id:               CHAT_ROOM_ID,
+        phase_number:               1,
+        team_id:                    301,
         user_id:                    31,
         external_agent_id:          null,
-        team_id:                    301,
         author_role:                "A",
-        name:                       "Student 1",
+        author_name:                "Student 1",
         gender:                     "F",
         external_service_id:        null,
-        question_number:            1,
-        question_text:              "Should Ana report it?",
-        question_text_content_type: null,
-        left_pole:                  "No",
-        right_pole:                 "Yes",
         message:                    `Message ${id}`,
-        phase_number:               1,
-        time:                       new Date(time),
         reply_to:                   null,
+        item_key:                   null,
+        time:                       new Date(time),
         phase_id:                   22,
-        question_id:                701,
+        item_instance_id:           null,
         external_service_result_id: null,
         external_agent_name:        null,
         ...overrides,
@@ -75,7 +69,7 @@ function guideSqlRow(id, resultId, time, message) {
         user_id:                    null,
         external_agent_id:          AGENT_ROW.external_agent_id,
         author_role:                "external_service",
-        name:                       "agente",
+        author_name:                "agente",
         gender:                     null,
         external_service_id:        SERVICE_ID,
         message,
@@ -92,7 +86,8 @@ function callbackResult({ id, evaluations, publishedMessages, source = null, rec
         hookName:      source ? "chat-message-received" : "phase-started",
         status:        "completed",
         phaseId:       22,
-        questionId:    701,
+        itemInstanceId: null,
+        chatRoomId:    88,
         groupId:       301,
         userId:        null,
         source,
@@ -147,7 +142,7 @@ function storedDecision(name, overrides = {}) {
         id:                        name,
         decisionId:                record.decisionId,
         phaseId:                   22,
-        questionId:                701,
+        chatRoomId:                88,
         groupId:                   301,
         resultId:                  null,
         record,
@@ -167,8 +162,7 @@ async function exportTranscript({ rows, results, decisions = [] }) {
     const report = await buildReportWithContributions({
         reportType: "chat_transcript",
         sessionId:  SESSION_ID,
-        designType: "semantic_differential",
-        columns:    SEMANTIC_DIFFERENTIAL_CHAT_COLUMNS,
+        columns:    CHAT_TRANSCRIPT_COLUMNS,
         rows,
         collect:    (reportType, context, { reservedColumnIds }) => collectReportContributions({
             reportType,
@@ -196,7 +190,7 @@ function parseCsvLine(line) {
 }
 
 function authorOf(row) {
-    return { name: row.name, external_agent_id: row.external_agent_id };
+    return { name: row.author_name, external_agent_id: row.external_agent_id };
 }
 
 // A contentCoverage room: a published guide message, an unpublished
@@ -248,7 +242,7 @@ test("the room's topic list is a row no agent wrote", async () => {
     // Both export as empty fields.
     const [header, ...lines] = report.csv.replace(/^﻿/u, "").trimEnd().split("\n").map(parseCsvLine);
     const fields = lines[report.rows.indexOf(topics)];
-    assert.equal(fields[header.indexOf("name")], "");
+    assert.equal(fields[header.indexOf("author_name")], "");
     assert.equal(fields[header.indexOf("external_agent_id")], "");
 });
 
@@ -276,7 +270,7 @@ test("an unpublished guide evaluation's row shows the room's name for the guide"
         })],
     });
 
-    assert.deepEqual(report.rows.map(row => [row.message, row.name, row.external_agent_id]), [
+    assert.deepEqual(report.rows.map(row => [row.message, row.author_name, row.external_agent_id]), [
         ["Lost.", "Sofía", 9],
         ["Also lost.", "ConversationGuide", 9],
         ["Lost too.", "Orientador", 9],
@@ -288,8 +282,8 @@ test("published message rows keep the author the report's SQL gives them", async
     const report = await exportTranscript(session);
 
     const published = report.rows.find(row => row.id === 6001);
-    const { phase_id: _phaseId, question_id: _questionId, external_service_result_id: _resultId,
-        external_agent_name: _agentName, question_text_content_type: _contentType, ...exported } = session.rows[1];
+    const { phase_id: _phaseId, item_instance_id: _itemInstanceId, external_service_result_id: _resultId,
+        external_agent_name: _agentName, ...exported } = session.rows[1];
     for (const [column, value] of Object.entries(exported)) {
         assert.deepEqual(published[column], value, column);
     }
@@ -340,25 +334,22 @@ test("callbacks without trigger export exactly as before #1226", async () => {
         ],
     });
 
-    // Built before #1226 (and #1228) from the same callbacks.
-    const common = "\"external_service\",\"%NAME%\",\"\",\"polyadic-devils-advocate\",\"1\","
-        + "\"Should Ana report it?\",\"No\",\"Yes\",";
-    const agent = name => common.replace("%NAME%", name);
-    assert.equal(report.csv, `﻿${[
-        "\"id\",\"user_id\",\"external_agent_id\",\"team_id\",\"author_role\",\"name\",\"gender\","
-            + "\"external_service_id\",\"question_number\",\"question_text\",\"left_pole\",\"right_pole\","
-            + "\"message\",\"phase_number\",\"time\",\"reply_to\",\"polyadic_agent_name\","
-            + "\"polyadic_agent_trigger\",\"polyadic_agent_in_reply_to\",\"polyadic_agent_visible_to_students\"",
-        `"600","","9","301",${agent("agente")}"Welcome.","1","2026-11-02T09:58:00.000Z","",`
-            + "\"ConversationGuide\",\"unknown\",\"\",\"true\"",
-        "\"501\",\"31\",\"\",\"301\",\"A\",\"Student 1\",\"F\",\"\",\"1\",\"Should Ana report it?\",\"No\",\"Yes\","
-            + "\"Message 501\",\"1\",\"2026-11-02T09:59:00.000Z\",\"\",\"\",\"\",\"\",\"\"",
-        `"","","9","301",${agent("ConversationGuide")}"Lost ""reply"".","1","2026-11-02T10:00:00.500Z","",`
-            + "\"ConversationGuide\",\"reactive\",\"501\",\"false\"",
-        `"601","","9","301",${agent("agente")}"Why?","1","2026-11-02T10:00:01.000Z","",`
-            + "\"ConversationGuide\",\"reactive\",\"501\",\"true\"",
-        `"602","","9","301",${agent("agente")}"Five minutes left.","1","2026-11-02T10:05:01.000Z","",`
-            + "\"ConversationGuide\",\"unknown\",\"\",\"true\"",
+    // The values are those exported before #1226 (and #1228) from the same
+    // callbacks, in the transcript's columns by room (#1375).
+    const q = values => values.map(value => `"${value.replaceAll("\"", "\"\"")}"`).join(",");
+    const agent = (id, name, message, time, trigger) => q([id, "88", "1", "301", "", "9", "external_service",
+        name, "", "polyadic-devils-advocate", message, "", "", time, ...trigger]);
+    assert.equal(report.csv, `\uFEFF${[
+        q([...CHAT_TRANSCRIPT_COLUMNS, "polyadic_agent_name", "polyadic_agent_trigger",
+            "polyadic_agent_in_reply_to", "polyadic_agent_visible_to_students"]),
+        agent("600", "agente", "Welcome.", "2026-11-02T09:58:00.000Z", ["ConversationGuide", "unknown", "", "true"]),
+        q(["501", "88", "1", "301", "31", "", "A", "Student 1", "F", "", "Message 501", "", "",
+            "2026-11-02T09:59:00.000Z", "", "", "", ""]),
+        agent("", "ConversationGuide", "Lost \"reply\".", "2026-11-02T10:00:00.500Z",
+            ["ConversationGuide", "reactive", "501", "false"]),
+        agent("601", "agente", "Why?", "2026-11-02T10:00:01.000Z", ["ConversationGuide", "reactive", "501", "true"]),
+        agent("602", "agente", "Five minutes left.", "2026-11-02T10:05:01.000Z",
+            ["ConversationGuide", "unknown", "", "true"]),
     ].join("\n")}\n`);
 });
 
@@ -486,7 +477,7 @@ test("an unpublished evaluation's row exports its own evaluation's trigger", asy
 
     const [validator] = report.rows.filter(row => row.polyadic_agent_visible_to_students === false
         && row.polyadic_row_kind === null);
-    assert.equal(validator.name, "Validator");
+    assert.equal(validator.author_name, "Validator");
     assert.equal(validator.polyadic_agent_trigger, "adaptive_window");
     assert.equal(validator.polyadic_agent_decision_id, null);
 

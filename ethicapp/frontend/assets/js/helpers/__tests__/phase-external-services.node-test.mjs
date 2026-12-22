@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import designEditActions from "../phase-edition-helpers.js";
+import { addPhase, duplicatePhaseAt } from "../phase-edition-helpers.js";
 import {
     emptyExternalServicesConfig,
     normalizeExternalServicesConfig,
@@ -56,18 +56,19 @@ describe("phase external services (#729)", () => {
     });
 
     it("initializes phases the editor creates or opens", () => {
-        const blank = designEditActions.buildBlankPhase({ type: "semantic_differential" });
+        const blank = addPhase({ phases: [] });
         assert.deepEqual(blank.externalServices, EMPTY);
 
         const opened = { mode: "individual", externalServices: { enabledServiceIds: ["svc"] } };
-        designEditActions.initPhase(opened);
+        normalizeExternalServicesConfig(opened);
         assert.deepEqual(opened.externalServices, { ...EMPTY, enabledServiceIds: ["svc"] });
     });
 
     it("cloning a phase copies its configurations without sharing them", () => {
         const design = {
-            type:   "semantic_differential",
             phases: [{
+                key:              "0d6f1c2a-5b3e-4f7a-9c8d-1e2f3a4b5c6d",
+                items:            [],
                 externalServices: {
                     enabledServiceIds: ["polyadic-devils-advocate"],
                     configurations:    structuredClone(CONFIGURATIONS),
@@ -75,7 +76,7 @@ describe("phase external services (#729)", () => {
             }],
         };
 
-        designEditActions.clonePhaseByIndex(design, 0);
+        duplicatePhaseAt(design, 0);
         const [original, clone] = design.phases.map(phase => phase.externalServices.configurations);
         clone["polyadic-devils-advocate"].llm_tier = "advanced";
 

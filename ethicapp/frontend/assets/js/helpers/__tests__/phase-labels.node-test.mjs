@@ -27,7 +27,6 @@ describe("phase label keys", () => {
 
     it("is what the phase descriptions translate, never the stored value", () => {
         const templates = [
-            "ranking-phase-description.template.html",
             "sd-phase-description.template.html",
             "phase-context-features.template.html",
         ];

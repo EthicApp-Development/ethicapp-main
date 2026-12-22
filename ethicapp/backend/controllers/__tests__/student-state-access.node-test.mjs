@@ -12,6 +12,12 @@ import activitiesStudentRouter from "../activities/activities-student.js";
 import redisClient from "../../db/redis.js";
 import { SESSION_ACCESS_SQL } from "../../helpers/activity-owner-helper.js";
 import { STUDENT_ACTIVITY_DESCRIPTOR_SQL } from "../../helpers/student-activity-descriptor.js";
+import {
+    PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL,
+    SESSION_ACTIVITY_DESIGN_DOCUMENT_SQL,
+} from "../../helpers/activity-design.js";
+import { PARTICIPANT_OPEN_ROOM_SQL } from "../../helpers/chat-rooms.js";
+import { participantChatRoomId } from "../../helpers/student-activity-state-helper.js";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 
 const OWNER = Object.freeze({ uid: 5, role: "P" });
@@ -44,10 +50,17 @@ const sessions = new Map([
 ]);
 const anonymizedUserIds = new Set([FORGOTTEN_STUDENT.uid]);
 
-const SD_DESIGN = Object.freeze({
-    type:   "semantic_differential",
-    phases: [{ question: "Rate the case.", chat: false, anonymous: false }],
-});
+// Whether the phase has chat; a test turns it on and beforeEach off again.
+let phaseChat = false;
+// The open room of STUDENT's group in PHASE_ID (#1377); PEER has no group.
+const STUDENT_ROOM_ID = 700;
+
+function sdDesign() {
+    return {
+        type:   "semantic_differential",
+        phases: [{ question: "Rate the case.", chat: phaseChat, anonymous: false }],
+    };
+}
 
 function sessionAccessRow(sessionId, requesterId) {
     const session = sessions.get(sessionId);
@@ -75,14 +88,18 @@ function rowsFor(sql, params = []) {
         return sessions.has(first)
             ? [{
                 description:        "Activity",
-                design:             SD_DESIGN,
+                design:             sdDesign(),
                 currentphasenumber: 1,
                 currentphaseid:     PHASE_ID,
             }]
             : [];
     }
-    if (/SELECT d\.design\s+FROM activity a/u.test(sql)) {
-        return [{ design: SD_DESIGN }];
+    // The design the activity runs (helpers/activity-design.js, #1368).
+    if (sql === SESSION_ACTIVITY_DESIGN_DOCUMENT_SQL) {
+        return [{ design: sdDesign() }];
+    }
+    if (sql === PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL) {
+        return [{ session_id: SESSION_ID, phase_number: 1, design: sdDesign() }];
     }
     if (/FROM\s+stages st\s+WHERE\s+st\.sesid = \$1/u.test(sql)) {
         return [{
@@ -90,12 +107,21 @@ function rowsFor(sql, params = []) {
             number:       1,
             mode:         "individual",
             anon:         false,
-            chat:         false,
+            chat:         phaseChat,
             instructions: "Rate the case.",
         }];
     }
-    if (/st\.sesid AS session_id,\s+d\.design AS design_json/u.test(sql)) {
-        return [{ session_id: SESSION_ID, design_json: SD_DESIGN }];
+    if (sql === PARTICIPANT_OPEN_ROOM_SQL) {
+        return first === PHASE_ID && second === STUDENT.uid
+            ? [{
+                id:         STUDENT_ROOM_ID,
+                session_id: SESSION_ID,
+                phase_id:   PHASE_ID,
+                group_id:   50,
+                opened_at:  new Date(0),
+                closed_at:  null,
+            }]
+            : [];
     }
     if (/SELECT sesid, number\s+FROM stages/u.test(sql)) {
         return [{ sesid: SESSION_ID, number: 1 }];
@@ -106,12 +132,9 @@ function rowsFor(sql, params = []) {
     if (/SELECT number\s+FROM stages/u.test(sql)) {
         return [{ number: 1 }];
     }
-    if (/SELECT design\s+FROM activity\s+WHERE session = \$1/u.test(sql)) {
-        return [{ design: DESIGN_ID }];
-    }
     if (/SELECT design\s+FROM designs\s+WHERE id = \$1/u.test(sql)
         || /AS public\s+FROM designs/u.test(sql)) {
-        return [{ id: DESIGN_ID, design: SD_DESIGN }];
+        return [{ id: DESIGN_ID, design: sdDesign() }];
     }
     return [];
 }
@@ -149,6 +172,7 @@ after(() => {
 });
 
 beforeEach(() => {
+    phaseChat = false;
     db.reset();
     cache.clear();
     cacheCalls.length = 0;
@@ -244,6 +268,30 @@ describe("GET /activities/:session_id/current_phase_state", () => {
         assert.deepEqual(flushedKeys(), []);
     });
 
+    it("names no chat room for a phase without chat, without looking one up", async () => {
+        const { body } = await currentPhaseState(STUDENT);
+
+        assert.equal(body.phase.chatRoomId, null);
+        assert.ok(!db.queries.some(({ sql }) => sql === PARTICIPANT_OPEN_ROOM_SQL));
+    });
+
+    it("names the open chat room of the student's group in a phase with chat (#1377)", async () => {
+        phaseChat = true;
+        const { status, body } = await currentPhaseState(STUDENT);
+
+        assert.equal(status, 200);
+        assert.equal(body.phase.chatRoomId, STUDENT_ROOM_ID);
+        const lookup = db.queries.find(({ sql }) => sql === PARTICIPANT_OPEN_ROOM_SQL);
+        assert.deepEqual(lookup.params.map(Number), [PHASE_ID, STUDENT.uid]);
+    });
+
+    it("names no chat room for a student without a group in the phase", async () => {
+        phaseChat = true;
+        const { body } = await currentPhaseState(PEER);
+
+        assert.equal(body.phase.chatRoomId, null);
+    });
+
     it("lets an enrolled student flush the session's descriptor", async () => {
         const { status, body } = await currentPhaseState(STUDENT, { invalidate: true });
 
@@ -280,6 +328,25 @@ describe("GET /activities/:id/users/:user_id/full_state", () => {
         assert.deepEqual(flushedKeys(), []);
     });
 
+    it("names no chat room for a phase without chat (#1377)", async () => {
+        const { body } = await fullState(STUDENT);
+
+        assert.equal(body.state.phases[0].chatRoomId, null);
+        assert.ok(!db.queries.some(({ sql }) => sql === PARTICIPANT_OPEN_ROOM_SQL));
+    });
+
+    it("names the open chat room of the student's group in each phase with chat", async () => {
+        phaseChat = true;
+        const own = await fullState(STUDENT);
+        const peer = await fullState(PEER);
+
+        assert.equal(own.body.state.phases[0].chatRoomId, STUDENT_ROOM_ID);
+        assert.equal(peer.body.state.phases[0].chatRoomId, null);
+        const lookups = db.queries.filter(({ sql }) => sql === PARTICIPANT_OPEN_ROOM_SQL);
+        assert.deepEqual(lookups.map(({ params }) => params.map(Number)),
+            [[PHASE_ID, STUDENT.uid], [PHASE_ID, PEER.uid]]);
+    });
+
     it("lets an enrolled student flush the session's keys and their own", async () => {
         const { status } = await fullState(STUDENT, { invalidate: true });
 
@@ -287,11 +354,41 @@ describe("GET /activities/:id/users/:user_id/full_state", () => {
         assert.equal(db.queries[0].sql, SESSION_ACCESS_SQL);
         assert.deepEqual(flushedKeys(), [
             `descriptor:${SESSION_ID}:v2`,
-            `responses:${SESSION_ID}:${STUDENT.uid}:1`,
+            `responses:${SESSION_ID}:${STUDENT.uid}:1:v3`,
             `session:${SESSION_ID}:phases:v2`,
             `session:${SESSION_ID}:user:${STUDENT.uid}:groups:1`,
-            `session:${SESSION_ID}:user:${STUDENT.uid}:peer_responses:v2:semantic_differential`,
-            `tasks:${SESSION_ID}:phases:1`,
+            `session:${SESSION_ID}:user:${STUDENT.uid}:peer_responses:v3`,
+            `tasks:${SESSION_ID}:phases:1:v3`,
         ]);
+    });
+});
+
+// --- participantChatRoomId (#1377) -----------------------------------------
+
+describe("participantChatRoomId", () => {
+    it("is the id of the participant's open room in a phase with chat", async () => {
+        const calls = [];
+        const getRoom = async (phaseId, userId) => {
+            calls.push([phaseId, userId]);
+            return { id: 31, closed: false };
+        };
+
+        const id = await participantChatRoomId({ id: 4, features: { chat: true } }, 9, { getRoom });
+
+        assert.equal(id, 31);
+        assert.deepEqual(calls, [[4, 9]]);
+    });
+
+    it("is null without an open room, and for a phase without chat, unread", async () => {
+        let reads = 0;
+        const getRoom = async () => {
+            reads += 1;
+            return null;
+        };
+
+        assert.equal(await participantChatRoomId({ id: 4, features: { chat: true } }, 9, { getRoom }), null);
+        assert.equal(await participantChatRoomId({ id: 4, features: { chat: false } }, 9, { getRoom }), null);
+        assert.equal(await participantChatRoomId({ id: 4 }, 9, { getRoom }), null);
+        assert.equal(reads, 1);
     });
 });

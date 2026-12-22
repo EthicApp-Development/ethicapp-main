@@ -15,7 +15,7 @@ const OTHER_TEACHER_ID = 99;
 const RECORD = Object.freeze({
     phaseId:         20,
     phaseNumber:     2,
-    questionId:      101,
+    itemInstanceId:  101,
     questionKey:     "p2-q1",
     questionNumber:  1,
     requestedMode:   "enhanced",
@@ -47,22 +47,22 @@ function makeDependencies() {
 test("toTutorModeRecords: one record per tutor session, with its evaluations by mode", () => {
     const records = toTutorModeRecords([
         {
-            phase_id:          20, phase_number:      2, question_id:       102, question_key:      "p2-q2",
+            phase_id:          20, phase_number:      2, item_instance_id:       102, item_position: 1, question_key:      "p2-q2",
             tutor_mode:        "enhanced", tutor_mode_reason: "ignored", created_at:        "t2",
         },
         {
-            phase_id:          20, phase_number:      2, question_id:       101, question_key:      "p2-q1",
+            phase_id:          20, phase_number:      2, item_instance_id:       101, item_position: 0, question_key:      "p2-q1",
             tutor_mode:        "basic", tutor_mode_reason: "typology-pending", created_at:        "t1",
         },
         {
-            phase_id:          10, phase_number:      1, question_id:       null, question_key:      "phase",
+            phase_id:          10, phase_number:      1, item_instance_id:       null, item_position: null, question_key:      "phase",
             tutor_mode:        "basic", tutor_mode_reason: null, created_at:        "t0",
         },
-        { phase_id: 20, phase_number: 2, question_id: 103, question_key: "p2-q3", tutor_mode: "other" },
+        { phase_id: 20, phase_number: 2, item_instance_id: 103, item_position: 2, question_key: "p2-q3", tutor_mode: "other" },
     ], [
-        { phase_id: 20, question_id: 102, tutor_mode: "enhanced", evaluations: 3 },
-        { phase_id: 20, question_id: 102, tutor_mode: null, evaluations: 1 },
-        { phase_id: 20, question_id: 101, tutor_mode: null, evaluations: 2 },
+        { phase_id: 20, item_instance_id: 102, tutor_mode: "enhanced", evaluations: 3 },
+        { phase_id: 20, item_instance_id: 102, tutor_mode: null, evaluations: 1 },
+        { phase_id: 20, item_instance_id: 101, tutor_mode: null, evaluations: 2 },
     ]);
 
     assert.deepEqual(records.map(record => record.questionKey), ["phase", "p2-q1", "p2-q2"],
@@ -70,7 +70,7 @@ test("toTutorModeRecords: one record per tutor session, with its evaluations by 
     assert.deepEqual(records[1], {
         phaseId:         20,
         phaseNumber:     2,
-        questionId:      101,
+        itemInstanceId:  101,
         questionKey:     "p2-q1",
         questionNumber:  1,
         requestedMode:   null,
@@ -90,7 +90,7 @@ test("listSessionTutorModes: reads the latest report per phase and question, and
     const query = async ({ sql, sqlParams }) => {
         queries.push({ sql, sqlParams });
         return /external_service_jobs/u.test(sql)
-            ? [{ phase_id: 20, phase_number: 2, question_id: 101, question_key: "p2-q1", tutor_mode: "enhanced" }]
+            ? [{ phase_id: 20, phase_number: 2, item_instance_id: 101, item_position: 0, question_key: "p2-q1", tutor_mode: "enhanced" }]
             : [];
     };
 
@@ -106,6 +106,10 @@ test("listSessionTutorModes: reads the latest report per phase and question, and
     assert.match(queries[0].sql, /ORDER BY j\.phase_id, j\.instantiation_report->>'questionKey', j\.created_at DESC/u);
     assert.match(queries[1].sql, /adapter_result->'payload'->>'tutorMode'/u);
     assert.match(queries[0].sql, /instantiation_report->>'requestedMode' AS requested_mode/u);
+    // The question's position comes from the job's item instance (#1376).
+    assert.match(queries[0].sql, /LEFT JOIN item_instances AS ii\s+ON ii\.id = j\.item_instance_id/u);
+    assert.match(queries[1].sql, /GROUP BY r\.phase_id, r\.item_instance_id/u);
+    assert.equal(records[0].questionNumber, 1);
 });
 
 // A study comparing modes (#870): two phases, one chosen basic and one that
@@ -114,25 +118,25 @@ test("listSessionTutorModes: reads the latest report per phase and question, and
 test("toTutorModeRecords: the requested and effective mode per question, chosen or fallen back", () => {
     const records = toTutorModeRecords([
         {
-            phase_id:          10, phase_number:      1, question_id:       101, question_key:      "p1-q1",
+            phase_id:          10, phase_number:      1, item_instance_id:       101, item_position: 0, question_key:      "p1-q1",
             tutor_mode:        "basic", tutor_mode_reason: "basic-selected", requested_mode:    "basic",
         },
         {
-            phase_id:          20, phase_number:      2, question_id:       201, question_key:      "p2-q1",
+            phase_id:          20, phase_number:      2, item_instance_id:       201, item_position: 0, question_key:      "p2-q1",
             tutor_mode:        "basic", tutor_mode_reason: "no-inventory", requested_mode:    "enhanced",
         },
         {
-            phase_id:          20, phase_number:      2, question_id:       202, question_key:      "p2-q2",
+            phase_id:          20, phase_number:      2, item_instance_id:       202, item_position: 1, question_key:      "p2-q2",
             tutor_mode:        "enhanced", tutor_mode_reason: null, requested_mode:    "enhanced",
         },
         {
-            phase_id:       20, phase_number:   2, question_id:    203, question_key:   "p2-q3",
+            phase_id:       20, phase_number:   2, item_instance_id:    203, item_position: 2, question_key:   "p2-q3",
             tutor_mode:     "enhanced", requested_mode: "other",
         },
     ], [
-        { phase_id: 10, question_id: 101, tutor_mode: "basic", evaluations: 4 },
-        { phase_id: 20, question_id: 201, tutor_mode: "basic", evaluations: 2 },
-        { phase_id: 20, question_id: 202, tutor_mode: "enhanced", evaluations: 3 },
+        { phase_id: 10, item_instance_id: 101, tutor_mode: "basic", evaluations: 4 },
+        { phase_id: 20, item_instance_id: 201, tutor_mode: "basic", evaluations: 2 },
+        { phase_id: 20, item_instance_id: 202, tutor_mode: "enhanced", evaluations: 3 },
     ]);
 
     assert.deepEqual(records.map(({ questionKey, requestedMode, tutorMode, tutorModeReason }) => [

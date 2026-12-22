@@ -1,5 +1,7 @@
+import { getActivityDesignAnalysis } from "./activity-design-analyses.js";
 import { getCaseAnalysis } from "./case-analyses-helper.js";
 import { getDesignAnalysis } from "./design-analyses-helper.js";
+import { findQuestionUnitByKey } from "./design-analysis-units.js";
 import { phaseExternalServices } from "./phase-external-services.js";
 import {
     CLAIM_TYPOLOGY_SERVICE_ID,
@@ -19,8 +21,12 @@ import {
  * A tutor question runs in the enhanced mode when
  *
  * - the case's `case-analyst-evidence-inventory` analysis has a document, and
- * - the design's `case-analyst-claim-typology` analysis has a typology for the
- *   question whose `questionTextHash` matches the question text,
+ * - the `case-analyst-claim-typology` analysis has a typology for the
+ *   question whose `questionTextHash` matches the question text. A session
+ *   reads its activity's copy of the analysis (#1369,
+ *   helpers/activity-design-analyses.js) and finds the question in the
+ *   activity's design snapshot by item key (findTutorQuestionUnit()); the
+ *   design view reads the design's own analysis,
  *
  * and both adapters are usable under the AI service policy, including their
  * per-adapter switches (#864). The session then receives both as
@@ -130,6 +136,25 @@ export function tutorNeedsDesignAnalysis({ configuration = null } = {}) {
     return requestedTutorMode(configuration) === TUTOR_MODES.ENHANCED;
 }
 
+/**
+ * The tutor's question unit for an item (#1369): the unit of the item with
+ * key `itemKey` in `design`, when its phase enables the tutor and the item is
+ * one of the phase's units. Those are the non-empty semantic differential
+ * items among the phase's `contextItemKeys`, or among all its items when the
+ * phase names none (design-analysis-units.js). A running activity passes its
+ * design snapshot.
+ *
+ * @param {Object|null} design - The activity's design snapshot.
+ * @param {string} itemKey
+ * @returns {{id: string, phaseKey: string|null, phaseNumber: number,
+ *     questionNumber: number, text: string, textHash: string}|null}
+ */
+export function findTutorQuestionUnit(design, itemKey) {
+    return findQuestionUnitByKey(design, itemKey, {
+        serviceIds: [ARGUMENTATION_TUTOR_SERVICE_ID],
+    });
+}
+
 const IN_FLIGHT_STATUSES = new Set(["requested", "processing"]);
 
 const GENERATION = Object.freeze({
@@ -218,7 +243,8 @@ function typologyPart(typology, question, inventoryDocument) {
  * @param {{enabled: boolean, analysis: Object|null, loadFailed?: boolean}} inputs.inventory
  *     The case's inventory analysis row (`status`, `is_stale`, `document`).
  * @param {{enabled: boolean, analysis: Object|null, loadFailed?: boolean}} inputs.typology
- *     The design's claim typology analysis row.
+ *     The claim typology analysis row: the activity's copy for a session
+ *     (see readActivityTypology()), the design's for the design view.
  * @param {{declaresEvaluationMode: boolean}} [inputs.tutor] - Whether the
  *     tutor's capability descriptor declares `evaluation_mode`; read only for
  *     sessions.
@@ -297,6 +323,65 @@ function positiveId(value) {
     return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
+// An activity's copy of an analysis as an analysis row decideTutorMode()
+// reads: ready by construction.
+function copyAsAnalysis(copy) {
+    return {
+        status:   "ready",
+        is_stale: false,
+        document: copy.document ?? null,
+        source:   copy.source ?? null,
+    };
+}
+
+/**
+ * The claim typology of an activity (#1369): its copy, or null
+ * (`no-typology`). The design's live analysis is never
+ * read for the activity, not even its status: after the launched design is
+ * edited, its generation answers another document and would report
+ * `typology-pending` for a typology the activity can never adopt (review of
+ * wave 2, #1376). A typology adopted later is read as soon as it is copied.
+ */
+async function readActivityTypology({ activityId }, { getActivityAnalysisRow }) {
+    const copy = await getActivityAnalysisRow({
+        activityId,
+        serviceId: CLAIM_TYPOLOGY_SERVICE_ID,
+    });
+    return copy ? copyAsAnalysis(copy) : null;
+}
+
+/**
+ * The evidence inventory of an activity: the copy made with its claim
+ * typology (#1376, helpers/activity-design-analyses.js), the inventory the
+ * typology was generated against. The typology's `relatedEvidenceIds` name
+ * facts of that inventory, and a regenerated inventory numbers its facts
+ * again (E1, E2, ...), so the live one could give the same ids to other
+ * facts: a typology copied without its inventory gets none, and the tutor
+ * runs in the basic mode. Only an activity without a typology copy reads the
+ * case's live inventory, which then only tells why the tutor runs in the
+ * basic mode (`no-typology` once the inventory is ready).
+ */
+async function readActivityInventory(
+    { activityId, caseId },
+    { getActivityAnalysisRow, getCaseAnalysisRow }
+) {
+    const copy = await getActivityAnalysisRow({
+        activityId,
+        serviceId: EVIDENCE_INVENTORY_SERVICE_ID,
+    });
+    if (copy) {
+        return copyAsAnalysis(copy);
+    }
+    const typologyCopy = await getActivityAnalysisRow({
+        activityId,
+        serviceId: CLAIM_TYPOLOGY_SERVICE_ID,
+    });
+    if (typologyCopy || caseId === null) {
+        return null;
+    }
+    return getCaseAnalysisRow({ caseId, serviceId: EVIDENCE_INVENTORY_SERVICE_ID });
+}
+
 // Descriptors are read for their field keys only, so one locale is enough;
 // it is the one design validation reads, so both share a cache entry.
 const DESCRIPTOR_LOCALE = "en_US";
@@ -327,27 +412,36 @@ async function readDeclaresEvaluationMode(services, options) {
 /**
  * What decideTutorMode() needs for the questions of one design: whether the
  * inventory and typology adapters are usable, the case's inventory analysis
- * and the design's typology analysis, and, for a session, whether the tutor
+ * and the typology analysis, and, for a session, whether the tutor
  * declares `evaluation_mode` (#870). A session follows the policy version it
  * is pinned to (#815), as its hooks do; the design view follows the current
  * one. A failed read is recorded, never thrown.
+ *
+ * The typology of a session is its activity's copy (`activityId`, #1369),
+ * and its inventory the copy made with it (#1376; see
+ * readActivityInventory()); a session without an activity has neither. The
+ * design view, without `sessionId`, reads both live: the design's analysis
+ * and the case's inventory.
  *
  * @param {Object} args
  * @param {number|null} args.caseId
  * @param {number|null} args.designId
  * @param {number|null} [args.sessionId] - Use this session's pinned policy,
  *     and read the tutor's descriptor (`tutor.declaresEvaluationMode`).
+ * @param {number|null} [args.activityId] - The session's activity, whose
+ *     copies of the typology and inventory a session reads.
  * @param {Object} [dependencies] - Overrides for tests: `registry`
  *     (usableServiceIds(), getSessionPolicyVersion(),
- *     getServiceInstanceConfiguration()), `getCaseAnalysisRow` and
- *     `getDesignAnalysisRow`.
+ *     getServiceInstanceConfiguration()), `getCaseAnalysisRow`,
+ *     `getDesignAnalysisRow` and `getActivityAnalysisRow`.
  */
 export async function loadTutorModeInputs(
-    { caseId, designId, sessionId = null },
+    { caseId, designId, sessionId = null, activityId = null },
     {
         registry,
         getCaseAnalysisRow = getCaseAnalysis,
         getDesignAnalysisRow = getDesignAnalysis,
+        getActivityAnalysisRow = getActivityDesignAnalysis,
     } = {}
 ) {
     const services = registry ?? await defaultRegistry();
@@ -362,24 +456,36 @@ export async function loadTutorModeInputs(
 
     const validCaseId = positiveId(caseId);
     const validDesignId = positiveId(designId);
+    const validActivityId = positiveId(activityId);
     const inventoryEnabled = usable.has(EVIDENCE_INVENTORY_SERVICE_ID);
     const typologyEnabled = usable.has(CLAIM_TYPOLOGY_SERVICE_ID);
+    // A session reads its activity's copies; the design view, the live
+    // analyses.
+    const readTypology = forSession
+        ? () => readActivityTypology({ activityId: validActivityId }, { getActivityAnalysisRow })
+        : () => getDesignAnalysisRow({
+            designId:  validDesignId,
+            serviceId: CLAIM_TYPOLOGY_SERVICE_ID,
+        });
+    const readInventory = !forSession
+        ? () => getCaseAnalysisRow({
+            caseId:    validCaseId,
+            serviceId: EVIDENCE_INVENTORY_SERVICE_ID,
+        })
+        : () => readActivityInventory(
+            { activityId: validActivityId, caseId: validCaseId },
+            { getActivityAnalysisRow, getCaseAnalysisRow }
+        );
     const [inventory, typology, declaresEvaluationMode] = await Promise.all([
         readAnalysis(
-            inventoryEnabled && validCaseId !== null,
-            () => getCaseAnalysisRow({
-                caseId:    validCaseId,
-                serviceId: EVIDENCE_INVENTORY_SERVICE_ID,
-            }),
-            "case's evidence inventory"
+            inventoryEnabled && validCaseId !== null && (!forSession || validActivityId !== null),
+            readInventory,
+            forSession ? "activity's evidence inventory" : "case's evidence inventory"
         ),
         readAnalysis(
-            typologyEnabled && validDesignId !== null,
-            () => getDesignAnalysisRow({
-                designId:  validDesignId,
-                serviceId: CLAIM_TYPOLOGY_SERVICE_ID,
-            }),
-            "design's claim typology"
+            typologyEnabled && (forSession ? validActivityId !== null : validDesignId !== null),
+            readTypology,
+            forSession ? "activity's claim typology" : "design's claim typology"
         ),
         forSession ? readDeclaresEvaluationMode(services, options) : false,
     ]);
@@ -399,7 +505,8 @@ function unitRequestedMode(design, unit) {
 
 /**
  * The mode each question would get if its tutor session were created now,
- * under the current policy: `{ [unit id]: { mode, reason, requestedMode } }`.
+ * under the current policy: `{ [unit id]: { mode, reason, requestedMode } }`,
+ * by item key (#1330).
  * A question of a phase that requests the basic mode is `basic-selected`
  * (#870); when every question is, no analysis is read.
  *

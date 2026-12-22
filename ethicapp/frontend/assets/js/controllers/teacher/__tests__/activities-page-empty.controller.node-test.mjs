@@ -7,6 +7,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { ActivitiesPageController } from "../activities-page.controller.js";
+import { listedDesign } from "../../../helpers/__tests__/fake-listed-design.mjs";
 
 const ASSETS = new URL("../../../../", import.meta.url);
 const VIEWS = new URL("static/views/teacher/", ASSETS);
@@ -14,7 +15,7 @@ const read = path => readFileSync(new URL(path, VIEWS), "utf8");
 const locale = name => JSON.parse(readFileSync(new URL(`locales/${name}.json`, ASSETS), "utf8"));
 
 function design(id, fields = {}) {
-    return { id, userOwned: true, archived: false, valid: true, ...fields };
+    return listedDesign({ id, userOwned: true, archived: false, valid: true, ...fields });
 }
 
 function createPage({ activities = [], designs = [], loadDesigns } = {}) {
@@ -69,8 +70,8 @@ describe("activities page, a teacher with no activities", () => {
         assert.equal(vm.showDesignStep, false);
     });
 
-    it("counts a locked design as ready, as the launch wizard lists it", async () => {
-        const { vm } = createPage({ designs: [design(1, { locked: true })] });
+    it("counts a design in use as ready, as the launch wizard lists it", async () => {
+        const { vm } = createPage({ designs: [design(1, { inUse: true })] });
         await vm.ready;
         assert.equal(vm.showDesignStep, false);
     });

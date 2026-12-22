@@ -90,6 +90,13 @@ function fakeWorld(sessions = {}, { failOn = {}, pending: pendingRows = {} } = {
             failIfAsked("registryHook", context.sessionId);
             effects.push(["registry-hook", hookName, context, options]);
         },
+        // The v2 context (helpers/hook-dispatch-contexts.js, #1376).
+        buildActivityFinishedContext: async ({ sessionId, endedPhaseId }) => {
+            failIfAsked("buildContext", sessionId);
+            return {
+                contextVersion: 2, sessionId, phaseId: endedPhaseId, startedPhaseId: null, endedPhaseId,
+            };
+        },
         logger: { error: (...args) => errors.push(args) },
     };
 
@@ -143,7 +150,7 @@ describe("finishActivity", () => {
             }],
             ["notify", "7"],
             ["registry-hook", "activity-finished", {
-                sessionId: 7, phaseId: 21, startedPhaseId: null, endedPhaseId: 21,
+                contextVersion: 2, sessionId: 7, phaseId: 21, startedPhaseId: null, endedPhaseId: 21,
             }, { enabledServiceIds: ["service-of-7", "shared-service"] }],
             ["complete", 7],
         ]);
@@ -162,8 +169,23 @@ describe("finishActivity", () => {
             "update", "invalidate", "notify", "registry-hook", "complete",
         ]);
         assert.deepEqual(world.effects.at(-2)[2], {
-            sessionId: 8, phaseId: null, startedPhaseId: null, endedPhaseId: null,
+            contextVersion: 2, sessionId: 8, phaseId: null, startedPhaseId: null, endedPhaseId: null,
         });
+    });
+
+    it("broadcasts activity-finished to no service when its context cannot be built (#1376)", async () => {
+        const world = fakeWorld({ 7: { status: 2, current_stage: 21, creator: 5 } }, {
+            failOn: { buildContext: [7] },
+        });
+        const finisher = createActivityFinisher(world.dependencies);
+
+        const result = await finisher.finishActivity(7);
+
+        assert.equal(result.status, "finished");
+        assert.deepEqual(world.effects.at(-2).slice(1), [
+            "activity-finished", { sessionId: 7, phaseId: 21 }, { enabledServiceIds: [] },
+        ], "the registry still closes the activity's room jobs");
+        assert.equal(world.errors.length, 1);
     });
 
     it("finishes an already finished session again, as the teacher's route always did", async () => {

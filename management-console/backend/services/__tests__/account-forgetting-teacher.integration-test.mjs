@@ -1,9 +1,12 @@
 // Integration tests for forgetting a teacher (V32, #877), against a real
-// PostgreSQL database with migrations V1-V32 applied: the transaction and the
+// PostgreSQL database with migrations V1-V57 applied: the transaction and the
 // materials (deleted, transferred or kept), the author emails erased in the
-// teacher's materials and in other teachers' copies, the refusals, the race
-// with an activity opened while the teacher is being forgotten, concurrent
-// forgettings and edits, the preview, and the indexes V32 adds.
+// teacher's materials and in other teachers' copies, the teacher's name
+// kept in `designs.author_name` (V55, #1353), the refusals, the race with an
+// activity opened while the teacher is being forgotten, concurrent
+// forgettings and edits, the preview, and the indexes V32 adds. A design
+// used by an activity is kept, and the teacher's chat messages of the
+// generic model are replaced (V56, #1370).
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. ethicapp's finishing of the activities (#881) is
@@ -142,12 +145,20 @@ async function insertDesign(creatorId, {
   return Number(row.id);
 }
 
+// An activity launched with a copy of the design, which every activity has
+// since V57 (#1368, #1380).
 async function insertActivity(creatorId, designId, { status = FINISHED } = {}) {
   const session = await one(
     "INSERT INTO sessions (name, creator, status, type) VALUES ('Activity', $1, $2, 'T') RETURNING id",
     [creatorId, status]
   );
-  await query('INSERT INTO activity (design, session) VALUES ($1, $2)', [designId, session.id]);
+  await query(
+    `
+      INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+      VALUES ($1, $2, '{"schemaVersion": "ethicapp-design/v2"}'::jsonb, 'ethicapp-design/v2')
+    `,
+    [designId, session.id]
+  );
   return Number(session.id);
 }
 
@@ -193,13 +204,10 @@ async function teacherWithMaterials() {
     pdfPath: `/uploads/cases/${copiedCase}/case.pdf`
   });
 
-  // Private, used in a finished activity: kept.
+  // Private, used in a finished activity: kept, although the activity reads
+  // its own copy of the design (epic #1364, decision D).
   const usedDesign = await insertDesign(teacher.id);
   const finishedActivity = await insertActivity(teacher.id, usedDesign);
-  await query(
-    "INSERT INTO differential (tleft, tright, orden, creator, sesid) VALUES ('a', 'b', 1, $1, $2)",
-    [teacher.id, finishedActivity]
-  );
   // Private, copied by the other teacher: kept; the copy keeps the author's
   // name and loses the email.
   const copiedDesign = await insertDesign(teacher.id, { email: teacher.mail });
@@ -222,11 +230,22 @@ async function teacherWithMaterials() {
     associatedCase: { id: unrelatedCase, authorFirstname: 'Olga', authorLastname: 'Other', authorEmail: other.mail }
   });
 
-  // A chat message the teacher posted, and a classmate's.
+  // A chat message the teacher posted in a room of the generic model, and a
+  // student's (V56, #1370).
   const student = await insertUser({ role: 'A' });
-  await query('INSERT INTO chat (uid, content, sesid) VALUES ($1, $2, $4), ($3, $5, $4)', [
-    teacher.id, 'Teacher message', student.id, finishedActivity, 'Student message'
-  ]);
+  const stage = await one("INSERT INTO stages (number, type, sesid) VALUES (1, 'team', $1) RETURNING id", [finishedActivity]);
+  const team = await one('INSERT INTO teams (sesid, stageid) VALUES ($1, $2) RETURNING id', [finishedActivity, stage.id]);
+  const room = await one(
+    'INSERT INTO chat_rooms (session_id, phase_id, group_id) VALUES ($1, $2, $3) RETURNING id',
+    [finishedActivity, stage.id, team.id]
+  );
+  await query(
+    `
+      INSERT INTO chat_messages (chat_room_id, user_id, content, content_type)
+      VALUES ($1, $2, 'Teacher **message**', 'text/markdown'), ($1, $3, 'Student message', 'text/plain')
+    `,
+    [room.id, teacher.id, student.id]
+  );
 
   await query(
     `
@@ -261,6 +280,12 @@ async function teacherWithMaterials() {
     caseAuthoredDesign,
     unrelatedDesign
   };
+}
+
+// designs.author_name by design id (V55, #1353).
+async function authorNames(designIds) {
+  const rows = await query('SELECT id, author_name FROM designs WHERE id = ANY($1::integer[])', [designIds]);
+  return Object.fromEntries(rows.map((row) => [Number(row.id), row.author_name]));
 }
 
 async function existing(table, ids) {
@@ -352,6 +377,15 @@ test('V32: forgetting a teacher deletes, keeps and erases as decided, in one tra
   assert.equal(unrelatedDesign.design.associatedCase.authorEmail, m.other.mail);
   assert.equal(unrelatedDesign.design.metainfo.email, m.other.mail);
   assert.equal(result.materials.authorEmails.designs, 3, 'the copied design, its copy and the case-authored design');
+  // The kept designs are attributed to the teacher's name (V55, #1353);
+  // the other teacher's designs, copies included, are not.
+  assert.deepEqual(await authorNames([m.usedDesign, m.copiedDesign, m.designCopy, m.caseAuthoredDesign, m.unrelatedDesign]), {
+    [m.usedDesign]: 'Tom Teacher',
+    [m.copiedDesign]: 'Tom Teacher',
+    [m.designCopy]: null,
+    [m.caseAuthoredDesign]: null,
+    [m.unrelatedDesign]: null
+  });
   const leftovers = await one(
     `
       SELECT
@@ -387,8 +421,20 @@ test('V32: forgetting a teacher deletes, keeps and erases as decided, in one tra
   assert.equal(user.profile_image_path, null);
   assert.ok(user.anonymized_at);
   assert.equal(Number(user.anonymization_run_id), result.runId);
-  const chat = await query('SELECT uid, content FROM chat WHERE sesid = $1 ORDER BY id', [m.finishedActivity]);
-  assert.deepEqual(chat.map((row) => row.content), [PLACEHOLDER, 'Student message']);
+  const roomMessages = await query(
+    `
+      SELECT message.content, message.content_type
+      FROM chat_messages AS message
+      JOIN chat_rooms AS room ON room.id = message.chat_room_id
+      WHERE room.session_id = $1
+      ORDER BY message.id
+    `,
+    [m.finishedActivity]
+  );
+  assert.deepEqual(roomMessages, [
+    { content: PLACEHOLDER, content_type: 'text/plain' },
+    { content: 'Student message', content_type: 'text/plain' }
+  ]);
   assert.equal((await one('SELECT count(*)::int AS n FROM user_passkeys WHERE user_id = $1', [m.teacher.id])).n, 0);
 
   // The background work it leaves for ethicapp.
@@ -420,10 +466,18 @@ test('V32: forgetting a teacher deletes, keeps and erases as decided, in one tra
 test('V32: a recipient receives the remaining cases, designs and activities', { skip: SKIP_REASON }, async () => {
   const m = await teacherWithMaterials();
   const recipient = await insertUser({ firstname: 'Rita', lastname: 'Recipient' });
+  const recipientDesign = await insertDesign(recipient.id);
 
   const result = await forget(m.teacher, { recipientId: recipient.id, expectedRecipientEmail: recipient.mail });
 
   assert.equal(result.recipientId, recipient.id);
+  // The transferred designs keep the forgotten teacher's name (V55, #1353);
+  // the recipient's own design has none.
+  assert.deepEqual(await authorNames([m.usedDesign, m.copiedDesign, recipientDesign]), {
+    [m.usedDesign]: 'Tom Teacher',
+    [m.copiedDesign]: 'Tom Teacher',
+    [recipientDesign]: null
+  });
   assert.deepEqual(result.materials.transferred, { cases: 2, designs: 2, activities: 1 });
   assert.deepEqual(result.materials.kept, { cases: 0, designs: 0, activities: 0 });
   const owners = await one(
@@ -431,16 +485,14 @@ test('V32: a recipient receives the remaining cases, designs and activities', { 
       SELECT
           (SELECT array_agg(DISTINCT creator) FROM ethical_cases WHERE id = ANY($1)) AS cases,
           (SELECT array_agg(DISTINCT creator) FROM designs WHERE id = ANY($2)) AS designs,
-          (SELECT array_agg(DISTINCT creator) FROM sessions WHERE id = $3) AS sessions,
-          (SELECT array_agg(DISTINCT creator) FROM differential WHERE sesid = $3) AS differential
+          (SELECT array_agg(DISTINCT creator) FROM sessions WHERE id = $3) AS sessions
     `,
     [[m.publicCase, m.copiedCase], [m.usedDesign, m.copiedDesign], m.finishedActivity]
   );
   assert.deepEqual(owners, {
     cases: [recipient.id],
     designs: [recipient.id],
-    sessions: [recipient.id],
-    differential: [recipient.id]
+    sessions: [recipient.id]
   });
   // The private, unused and uncopied materials are still deleted, and the
   // copies stay with the teacher who made them.
@@ -449,6 +501,36 @@ test('V32: a recipient receives the remaining cases, designs and activities', { 
   // Nothing of the recipient's account changed.
   const recipientRow = await one('SELECT mail, active, anonymized_at FROM users WHERE id = $1', [recipient.id]);
   assert.deepEqual(recipientRow, { mail: recipient.mail, active: true, anonymized_at: null });
+});
+
+test('V55: the kept designs take the account\'s name, and keep the name of a teacher forgotten before', { skip: SKIP_REASON }, async () => {
+  const teacher = await insertUser({ firstname: 'Tomasa', lastname: 'Tejeda' });
+  const recipient = await insertUser({ firstname: 'Rita', lastname: 'Recipient' });
+  // Kept because an activity used them; their documents still name the
+  // fixture's metainfo.author, which the column does not copy.
+  const teacherDesign = await insertDesign(teacher.id);
+  await insertActivity(teacher.id, teacherDesign);
+  const recipientDesign = await insertDesign(recipient.id);
+  await insertActivity(recipient.id, recipientDesign);
+
+  await forget(teacher, { recipientId: recipient.id, expectedRecipientEmail: recipient.mail });
+
+  assert.deepEqual(await authorNames([teacherDesign, recipientDesign]), {
+    [teacherDesign]: 'Tomasa Tejeda',
+    [recipientDesign]: null
+  });
+
+  // Forgetting the recipient later attributes the recipient's own design to
+  // the recipient, and leaves the received one attributed to the teacher who
+  // created it.
+  await forget(recipient);
+
+  assert.deepEqual(await authorNames([teacherDesign, recipientDesign]), {
+    [teacherDesign]: 'Tomasa Tejeda',
+    [recipientDesign]: 'Rita Recipient'
+  });
+  const creators = await query('SELECT DISTINCT creator FROM designs WHERE id = ANY($1::integer[])', [[teacherDesign, recipientDesign]]);
+  assert.deepEqual(creators.map((row) => row.creator), [recipient.id]);
 });
 
 test('V32: refusals change nothing, finish no activity, and are recorded', { skip: SKIP_REASON }, async () => {

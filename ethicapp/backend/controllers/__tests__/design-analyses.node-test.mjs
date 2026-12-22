@@ -18,7 +18,6 @@ const JOB_ID = "c3d4e5f6-0000-4000-8000-000000000081";
 const DESIGN_ROW = {
     id:                 5,
     creator:            OWNER_ID,
-    locked:             false,
     case_id:            42,
     case_language_code: "es",
     design:             { phases: [] },
@@ -26,7 +25,6 @@ const DESIGN_ROW = {
 };
 // The design snapshot its reservations are bound to.
 const DESIGN_SNAPSHOT = { fingerprint: "fingerprint-1", caseId: 42 };
-const LOCKED_DESIGN_ROW = { ...DESIGN_ROW, locked: true };
 
 const READY_ROW = {
     service_id:      "svc-ready",
@@ -49,13 +47,20 @@ const STALE_ROW = { ...BUSY_ROW, service_id: "svc-stale", is_stale: true };
 const DESIGN_SERVICES = ["svc-ready", "svc-busy", "svc-stale", "svc-new"];
 
 // What describeDesignAnalysisUnits() returns for DESIGN_ROW (#865).
+// A unit is identified by its item key (#1330).
+const ITEM_KEY = "20000000-0000-4000-8000-000001000001";
 const UNIT = Object.freeze({
-    id: "p1-q1", phaseNumber: 1, questionNumber: 1, text: "Why?", textHash: "sha256:why",
+    id:             ITEM_KEY,
+    phaseKey:       "10000000-0000-4000-8000-000000000001",
+    phaseNumber:    1,
+    questionNumber: 1,
+    text:           "Why?",
+    textHash:       "sha256:why",
 });
 const SELECTION = Object.freeze({
     units:       [UNIT],
     unitsReason: null,
-    tutorModes:  { "p1-q1": { mode: "basic", reason: "no-inventory", requestedMode: "enhanced" } },
+    tutorModes:  { [ITEM_KEY]: { mode: "basic", reason: "no-inventory", requestedMode: "enhanced" } },
     tutorPhases: [
         { phaseNumber: 1, requestedMode: "enhanced", reason: null },
         { phaseNumber: 2, requestedMode: "basic", reason: "basic-selected" },
@@ -63,7 +68,7 @@ const SELECTION = Object.freeze({
 });
 
 // What the adapter's designAnalysisInput() returns for DESIGN_ROW.
-const ANALYSIS_INPUT = { input: { questions: ["p1-q1"] }, hash: "sha256:input" };
+const ANALYSIS_INPUT = { input: { questions: [ITEM_KEY] }, hash: "sha256:input" };
 
 // The condition of reserveDesignAnalysisGeneration() and saveReviewedDesignAnalysis().
 const isInFlight = row => ["requested", "processing"].includes(row.status) && !row.is_stale;
@@ -322,25 +327,6 @@ test("saveDesignAnalysisForOwner: 409 while a generation is in flight", async ()
     assert.equal(body.code, "DESIGN_ANALYSIS_PROCESSING");
 });
 
-test("saveDesignAnalysisForOwner: 409 on a locked design, without validating", async () => {
-    const { dependencies, calls } = makeDependencies({
-        getOwnedDesign: async () => LOCKED_DESIGN_ROW,
-        getValidator:   async () => async () => assert.fail("no validation expected"),
-    });
-
-    const { status, body } = await saveDesignAnalysisForOwner({
-        designId:  5,
-        serviceId: "svc-ready",
-        userId:    OWNER_ID,
-        document:  {},
-        dependencies,
-    });
-
-    assert.equal(status, 409);
-    assert.equal(body.code, "DESIGN_LOCKED");
-    assert.equal(calls.saveReviewed.length, 0);
-});
-
 // ─── generation ──────────────────────────────────────────────────────────────
 
 test("generateDesignAnalysisForOwner: 202 for settled, stale and new analyses", async () => {
@@ -453,24 +439,6 @@ test("generateDesignAnalysisForOwner: 409 while a generation is in flight", asyn
     assert.equal(status, 409);
     assert.equal(body.code, "DESIGN_ANALYSIS_PROCESSING");
     assert.equal(calls.reserveGeneration.length, 1);
-    assert.equal(calls.dispatchGeneration.length, 0);
-});
-
-test("generateDesignAnalysisForOwner: 409 DESIGN_LOCKED on a locked design", async () => {
-    const { dependencies, calls } = makeDependencies({
-        getOwnedDesign: async () => LOCKED_DESIGN_ROW,
-    });
-
-    const { status, body } = await generateDesignAnalysisForOwner({
-        designId:  5,
-        serviceId: "svc-ready",
-        userId:    OWNER_ID,
-        dependencies,
-    });
-
-    assert.equal(status, 409);
-    assert.equal(body.code, "DESIGN_LOCKED");
-    assert.equal(calls.reserveGeneration.length, 0);
     assert.equal(calls.dispatchGeneration.length, 0);
 });
 

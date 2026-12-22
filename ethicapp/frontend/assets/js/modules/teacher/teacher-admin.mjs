@@ -27,6 +27,7 @@ import { TakeoutService } from "../../services/takeout.service.js";
 import { TeacherGroupChatService } from "../../services/teacher-group-chat.service.js";
 import { TeacherToastService } from "../../services/teacher-toast.service.js";
 import { TutorModesService } from "../../services/tutor-modes.service.js";
+import { ActivityReportsService } from "../../services/activity-reports.service.js";
 import UserProfileService from "../../services/user-profile.service.js";
 import SocketService from '../../services/socket.service.js';
 import { guardTranslationInstant } from "../../helpers/translation-id-guard.js";
@@ -72,6 +73,7 @@ app.factory("ActivityStateService", ["$http", "TeacherSocketService", ActivitySt
         ["$uibModal", "CaseAnalysesService", CaseAnalysisRemoveDialogService])
     .factory("DesignAnalysesService", ["$http", DesignAnalysesService])
     .factory("TutorModesService", ["$http", TutorModesService])
+    .factory("ActivityReportsService", ["$http", ActivityReportsService])
     .factory("LanguageCatalogService", ["$http", "$translate", LanguageCatalogService])
     .factory("TagCatalogService", ["$http", "$translate", TagCatalogService])
     .factory("TakeoutService", ["$http", TakeoutService]);
@@ -200,7 +202,7 @@ app.controller("ActivitiesPageController",
     ["$scope", "$rootScope", "$location", "$translate", "ActivityCatalogService",
         "DesignCatalogService", "ActivityRowActionsService", ActivitiesPageController]);
 app.controller("ActivityReportsController",
-    ["$scope", "$routeParams", "$window", ActivityReportsController]);
+    ["$scope", "$routeParams", "$window", "ActivityReportsService", ActivityReportsController]);
 app.controller("DesignsPageController",
     ["$scope", "$location", "$translate", "toast", "DesignCatalogService",
         "DesignPublicationService", "ActivityCatalogService",
@@ -253,8 +255,6 @@ import { groupPhaseTableDirective } from "../../directives/group-phase-table.dir
 import { individualPhaseTableDirective } from "../../directives/individual-phase-table.directive.js";
 import phaseModeValueAdapter from "../../directives/phase-mode-value-adapter.directive.js";
 import phaseDeleterDirective from "../../directives/phase-deleter.directive.js";
-import validateDesignDirective from '../../directives/validate-design.directive.js';
-import validatePhaseDirective from '../../directives/validate-phase.directive.js';
 import { designViewerDirective } from '../../directives/design-viewer.directive.js';
 import copyToClipboardDirective from '../../directives/copy-to-clipboard.directive.js';
 import tooltipDirective from   '../../directives/tooltip.directive.js';
@@ -273,8 +273,6 @@ app.directive("phaseState", phaseStateDirective);
 app.directive("groupPhaseTable", groupPhaseTableDirective);
 app.directive("individualPhaseTable", individualPhaseTableDirective);
 app.directive("phaseModeValueAdapter", phaseModeValueAdapter);
-app.directive("validateDesign", validateDesignDirective);
-app.directive("validatePhase", validatePhaseDirective);
 app.directive("designViewer", designViewerDirective);
 app.directive("tooltip", ["$translate", "$timeout", tooltipDirective]);
 app.directive("copyToClipboard", copyToClipboardDirective);
@@ -298,11 +296,8 @@ import phaseTimerComponent from "../../components/phase-timer.component.js";
 import phaseNavigatorComponent from "../../components/phase-navigator.component.js";
 // The response detail panel of the activity dashboard and its contents (#896).
 import responseDetailPanelComponent from "../../components/response-detail-panel.component.js";
-import sdStudentResponseDetailComponent
-    from "../../components/sd-student-response-detail.component.js";
-import sdGroupResponseDetailComponent from "../../components/sd-group-response-detail.component.js";
-import { designDescriptionComponent } from "../../components/design-description.component.js";
-import rankingItemEditorComponent from "../../components/ranking-item-editor.component.js";
+import studentResponseDetailComponent from "../../components/student-response-detail.component.js";
+import groupResponseDetailComponent from "../../components/group-response-detail.component.js";
 import sdItemEditorComponent from "../../components/sd-item-editor.component.js";
 import groupingModeSelectorComponent from "../../components/grouping-mode-selector.component.js";
 import serviceConfigurationFormComponent
@@ -312,6 +307,7 @@ import phaseExternalServicesSummaryComponent
 import richTextComponent from "../../components/rich-text.component.js";
 import richTextEditorComponent from "../../components/rich-text-editor.component.js";
 import previousPhasesSelectorComponent from "../../components/previous-phases-selector.component.js";
+import contextItemsPickerComponent from "../../components/context-items-picker.component.js";
 import numericInputWithSpinbuttonComponent from "../../components/numeric-input-with-spinbutton.component.js";
 import phaseMoverComponent from "../../components/phase-mover.component.js";
 import itemDeleterComponent from "../../components/item-deleter.component.js";
@@ -366,22 +362,21 @@ app.component("activityBar", activityBarComponent);
 app.component("phaseTimer", phaseTimerComponent);
 app.component("phaseNavigator", phaseNavigatorComponent);
 app.component("responseDetailPanel", responseDetailPanelComponent);
-app.component("sdStudentResponseDetail", sdStudentResponseDetailComponent);
-app.component("sdGroupResponseDetail", sdGroupResponseDetailComponent);
-app.component('designDescription', designDescriptionComponent);
+app.component("studentResponseDetail", studentResponseDetailComponent);
+app.component("groupResponseDetail", groupResponseDetailComponent);
 app.component('groupingModeSelector', groupingModeSelectorComponent);
 app.component("serviceConfigurationForm", serviceConfigurationFormComponent);
 app.component("phaseExternalServicesSummary", phaseExternalServicesSummaryComponent);
 app.component("richText", richTextComponent);
 app.component("richTextEditor", richTextEditorComponent);
 app.component('previousPhasesSelector', previousPhasesSelectorComponent);
+app.component('contextItemsPicker', contextItemsPickerComponent);
 app.component('numericInputWithSpinbutton', numericInputWithSpinbuttonComponent);
 app.component('phaseMover', phaseMoverComponent);
 app.component('itemMover', itemMoverComponent);
 app.component('itemDeleter', itemDeleterComponent);
 app.component('itemDuplicator', itemDuplicatorComponent);
 app.component('designErrorSummary', designErrorSummaryComponent);
-app.component('rankingItemEditor', rankingItemEditorComponent);
 app.component('sdItemEditor', sdItemEditorComponent);
 app.component('designItem', designItemComponent);
 app.component("launchDesignPreview", launchDesignPreviewComponent);

@@ -1,285 +1,148 @@
-import Enumerable from 'linq';
+// The rows of a started phase's response table in the teacher's activity
+// dashboard (#1378, epic #1364), from the generic model's APIs:
+//
+// - the phase's items, as helpers/dashboard-item-views.js `phaseItems()`
+//   gives them from the descriptor;
+// - its responses, the latest iteration per item instance and participant
+//   (GET /activities/:session_id/responses): `{ itemInstanceId, itemKey,
+//   userId, groupId, body, iteration, submittedAt }`;
+// - the session's users (GET /sessions/:id/users);
+// - in a team phase, its groups (GET /phases/:id/groups) and the messages per
+//   chat room and author (GET /phases/:id/message_count): `{ chatRoomId,
+//   phaseId, groupId, userId, messageCount }`, an agent's messages under
+//   `userId` null. A group has one chat per phase (its room), and a room's
+//   group is the one the phase's `chatRooms` name (`{ chatRoomId, groupId,
+//   closed }`, in the descriptor and GET /activities/:session_id/phases), or
+//   else the count's own `groupId`.
+//
+// A participant's row is `{ userId, userName, totalChatCount, r<n>,
+// commentR<n> }`, where `<n>` is an item's column number and `r<n>` is null
+// until the participant answers it. Only items whose type the dashboard can
+// show get an `r<n>`, so an unavailable item never counts as unanswered. In a
+// team phase each row also has `groupId`, `groupNumber` and `groupLetter`,
+// and each group gets a summary row after its members (`groupStatistics:
+// true`) with the messages of its room, `totalChatCount`, and its figures
+// per item (helpers/group-phase-statistics.js).
 
-export const DashboardDataJoiners = {
-    semantic_differential: {
-        joinPhaseData: (phaseDescriptor, responses, users, chatMessageCount, phaseState = null) => {
-            return sdPhaseDataJoiner(phaseDescriptor, responses, users, chatMessageCount, phaseState)
-        },
-        addGroupInfo: (phaseState, groups) => {
-            return addParticipantGroupInfo(phaseState, groups);
-        },
-        addExternalGroupChatInfo: (phaseState, chatMessageCount, questions) => {
-            return addExternalGroupChatInfo(phaseState, chatMessageCount, questions);
-        },
-        updateGroupStatistics: (phaseState, translator) => {
-            return updateGroupStatistics(phaseState, translator);
-        },
-    },
-    ranking: {
-        joinPhaseData: (phaseDescriptor, responses, users, chatMessageCount, phaseState) => {
-            return rankingPhaseDataJoiner(phaseDescriptor, responses, users, chatMessageCount, phaseState);
-        },
-        addGroupInfo: (phaseState, groups) => {
-            return addParticipantGroupInfo(phaseState, groups);
-        },
-        updateGroupStatistics: (phaseState, translator) => {
-            return updateGroupStatistics(phaseState, translator);
-        },
-        assignRankingClusters: (phaseState) => {
-            return assignRankingClusters(phaseState);
-        },
-    },
-};
+import Enumerable from "linq";
 
-let sdPhaseDataJoiner = (phaseDescriptor, responses, users, 
-    chatMessageStats, existingData = null) => {
+import { itemAnswer } from "./dashboard-item-views.js";
+import { addGroupItemStatistics } from "./group-phase-statistics.js";
 
-    // Extract phase details
-    const phaseNumber = phaseDescriptor.number;
-    const questions = phaseDescriptor.questions;
+function positiveId(value) {
+    const id = Number(value);
+    return Number.isInteger(id) && id > 0 ? id : null;
+}
 
-    // Filter relevant users (only those with role 'A')
-    const relevantUsers = users.filter(u => u.role === 'A');
-
-    // Match relevant chat statistics
-    const relevantChats = chatMessageStats ?? [];
-
-    // Initialize a map of users indexed by their user ID
-    const usersMap = relevantUsers.reduce((acc, user) => {
-        acc[user.id] = {
-            userId: user.id,
-            userName: user.name
-        };
-        return acc;
-    }, {});
-
-    // Ensure responders that are not currently present in the connected users
-    // list are still visible in the dashboard.
-    responses.forEach((response) => {
-        const uid = Number(response.uid);
-        if (!usersMap[uid]) {
-            usersMap[uid] = {
-                userId: uid,
-                userName: `User ${uid}`
-            };
+// The messages of each author (by user id) and of each group (by group id,
+// every author of its room: members, the teacher and AI agents). A count's
+// room gives its group through `chatRooms`.
+export function chatMessageTotals(chatMessageCount, chatRooms = []) {
+    const roomGroups = new Map((Array.isArray(chatRooms) ? chatRooms : [])
+        .filter(room => positiveId(room?.chatRoomId) !== null && positiveId(room?.groupId) !== null)
+        .map(room => [positiveId(room.chatRoomId), positiveId(room.groupId)]));
+    const byUser = new Map();
+    const byGroup = new Map();
+    (Array.isArray(chatMessageCount) ? chatMessageCount : []).forEach(count => {
+        const messages = Number(count?.messageCount) || 0;
+        const userId = positiveId(count?.userId);
+        const groupId = roomGroups.get(positiveId(count?.chatRoomId)) ?? positiveId(count?.groupId);
+        if (userId !== null) {
+            byUser.set(userId, (byUser.get(userId) ?? 0) + messages);
+        }
+        if (groupId !== null) {
+            byGroup.set(groupId, (byGroup.get(groupId) ?? 0) + messages);
         }
     });
+    return { byUser, byGroup };
+}
 
-    // Ensure all questions have default values for all users
-    questions.forEach(question => {
-        const questionNumber = question.number;
+/**
+ * The participants' rows of a phase.
+ *
+ * @param {Array<Object>} items phaseItems() of the phase.
+ * @param {Array<Object>} responses The phase's responses.
+ * @param {Array<Object>} users The session's users; only students (`A`) get
+ *     a row, and a participant who answered gets one even when not listed.
+ * @param {Array<Object>|null} chatMessageCount Null in a phase without chat.
+ * @param {Array<Object>|null} [existingData] The phase's previous rows, which
+ *     keep their place and are updated.
+ * @returns {Array<Object>}
+ */
+export function joinPhaseData(items, responses, users, chatMessageCount, existingData = null) {
+    const columns = (Array.isArray(items) ? items : []).filter(item => item.available);
+    const answers = Array.isArray(responses) ? responses : [];
+    const { byUser } = chatMessageTotals(chatMessageCount);
 
-        // Initialize default values for responses and chat counts
-        Object.values(usersMap).forEach(user => {
-            user[`r${questionNumber}`] = null; // Default value for responses
-            user[`chatR${questionNumber}`] = null; // Default value for chat counts
+    const usersMap = new Map();
+    const addUser = (userId, userName) => {
+        if (userId !== null && !usersMap.has(userId)) {
+            usersMap.set(userId, { userId, userName });
+        }
+    };
+    (Array.isArray(users) ? users : [])
+        .filter(user => user?.role === "A")
+        .forEach(user => addUser(positiveId(user.id), user.name));
+    // A participant who answered stays visible when they are no longer in
+    // the users list.
+    answers.forEach(response => {
+        const userId = positiveId(response?.userId);
+        addUser(userId, `User ${userId}`);
+    });
+
+    usersMap.forEach(user => {
+        columns.forEach(column => {
+            user[`r${column.number}`] = null;
+            user[`commentR${column.number}`] = null;
         });
+        user.totalChatCount = byUser.get(user.userId) ?? 0;
+    });
 
-        // Assign response values (e.g., r1, r2) to corresponding users
-        responses
-            .filter(response => response.did === question.id)
+    columns.forEach(column => {
+        answers
+            .filter(response => Number(response?.itemInstanceId) === column.itemInstanceId)
             .forEach(response => {
-                const user = usersMap[response.uid];
+                const user = usersMap.get(positiveId(response.userId));
                 if (user) {
-                    user[`r${questionNumber}`] = response.sel; // Assign response value
-                    user[`commentR${questionNumber}`] = response.comment; // Assign comment value
-                }
-            });
-
-        // Assign chat statistics (e.g., chatR1, chatR2) to corresponding users
-        relevantChats
-            .filter(chat => Number(chat.did || chat.questionId) === Number(question.id))
-            .forEach(chat => {
-                const user = usersMap[chat.uid || chat.userId];
-                if (user) {
-                    user[`chatR${questionNumber}`] = chat.messageCount; // Assign chat count
+                    const { value, comment } = itemAnswer(column, response);
+                    user[`r${column.number}`] = value;
+                    user[`commentR${column.number}`] = comment;
                 }
             });
     });
 
-    Object.values(usersMap).forEach(user => {
-        user.totalChatCount = questions.reduce((total, question) =>
-            total + Number(user[`chatR${question.number}`] || 0), 0);
-    });
-
-    // If no existingData is provided, return the newly created data structure
-    if (!existingData) {
-        return Object.values(usersMap);
+    if (!Array.isArray(existingData)) {
+        return [...usersMap.values()];
     }
 
-    // If existingData is provided, update it with the new responses and chats
-    const existingDataMap = existingData.reduce((acc, user) => {
-        acc[user.userId] = user;
-        return acc;
-    }, {});
-
-    // Merge existing data with new data
-    Object.values(usersMap).forEach(user => {
-        if (!existingDataMap[user.userId]) {
-            existingDataMap[user.userId] = user; // Add new users
+    // The previous rows keep their place and take the new values.
+    const merged = new Map();
+    existingData
+        .filter(row => row && !row.groupStatistics && positiveId(row.userId) !== null)
+        .forEach(row => merged.set(Number(row.userId), row));
+    usersMap.forEach((user, userId) => {
+        if (merged.has(userId)) {
+            Object.assign(merged.get(userId), user);
         } else {
-            // Update existing users
-            Object.assign(existingDataMap[user.userId], user);
+            merged.set(userId, user);
         }
     });
+    return [...merged.values()];
+}
 
-    // Convert the updated map back to an array
-    return Object.values(existingDataMap);
-};
-
-let rankingPhaseDataJoiner = (phaseDescriptor, responses, users, 
-    chatMessageStats, existingData = null) => {
-
-    // Extract phase details from phaseDescriptor
-    const phaseNumber = phaseDescriptor.number;
-    const questions = phaseDescriptor.questions;
-
-    // Filter relevant users (only those with role 'A')
-    const relevantUsers = users.filter(u => u.role === 'A');
-
-    // Extract relevant chat statistics; phases without chat have none.
-    const relevantChats = chatMessageStats ?? [];
-
-    // Initialize a map of users indexed by their user ID
-    const usersMap = relevantUsers.reduce((acc, user) => {
-        acc[user.id] = {
-            uid: user.id,
-            userName: user.name,
-            chatCount: 0 // Default chat count
-        };
-        return acc;
-    }, {});
-
-    // Ensure responders that are not currently present in the connected users
-    // list are still visible in the dashboard.
-    responses.forEach((response) => {
-        const uid = Number(response.uid);
-        if (!usersMap[uid]) {
-            usersMap[uid] = {
-                uid,
-                userName: `User ${uid}`,
-                chatCount: 0
-            };
-        }
-    });
-
-    // Sum the current cumulative chat counts before merging with persisted data.
-    // The API returns totals rather than deltas, so these values must replace
-    // any counts from a previous dashboard refresh.
-    relevantChats.forEach(chat => {
-        const user = usersMap[chat.uid || chat.userId];
-        if (user) {
-            user.chatCount += Number(chat.messageCount || 0);
-        }
-    });
-
-    // If no existingData is provided, build the structure from scratch
-    if (!existingData) {
-        // Assign responses and chat statistics for each user
-        responses.forEach(response => {
-            const user = usersMap[response.uid];
-            if (user) {
-                // Assign the ranked item description and actor ID to the respective order
-                user[`r${response.orden}`] = response.description || null;
-                user[`idR${response.orden}`] = response.actorid || null;
-            }
-        });
-
-        // Ensure all users have default values for ranking slots
-        questions.forEach((_, index) => {
-            const rankNumber = index + 1;
-            Object.values(usersMap).forEach(user => {
-                user[`r${rankNumber}`] = user[`r${rankNumber}`] || null;
-                user[`idR${rankNumber}`] = user[`idR${rankNumber}`] || null;
-            });
-        });
-
-        return Object.values(usersMap);
-    }
-
-    // If existingData is provided, update it with the new responses
-    const existingDataMap = existingData.reduce((acc, user) => {
-        acc[user.uid] = user;
-        return acc;
-    }, {});
-
-    // Merge existing data with new responses
-    Object.values(usersMap).forEach(user => {
-        if (!existingDataMap[user.uid]) {
-            existingDataMap[user.uid] = user; // Add new users
-        } else {
-            const existingUser = existingDataMap[user.uid];
-            existingUser.chatCount = user.chatCount;
-
-            // Update ranked items and actor IDs
-            responses
-                .filter(response => response.uid === user.uid)
-                .forEach(response => {
-                    existingUser[`r${response.orden}`] = response.description || null;
-                    existingUser[`idR${response.orden}`] = response.actorid || null;
-                });
-
-        }
-    });
-
-    // Ensure all users in existingData have default values for ranking slots
-    questions.forEach((_, index) => {
-        const rankNumber = index + 1;
-        Object.values(existingDataMap).forEach(user => {
-            user[`r${rankNumber}`] = user[`r${rankNumber}`] || null;
-            user[`idR${rankNumber}`] = user[`idR${rankNumber}`] || null;
-        });
-    });
-
-    return Object.values(existingDataMap); // Convert the updated map back to an array
-};
-
-let assignRankingClusters = (rankingData) => {
-    // Step 1: Regenerate concatenated sequences of idR values for each user
-    rankingData.forEach(user => {
-        user.rankSequence = Object.keys(user)
-            .filter(key => key.startsWith('idR')) // Only include keys for idR fields
-            .sort() // Ensure the order is consistent
-            .map(key => user[key]) // Map to the idR values
-            .join('-'); // Concatenate with a separator (e.g., '-')
-    });
-
-    // Step 2: Sort users by their rankSequence
-    rankingData.sort((a, b) => a.rankSequence.localeCompare(b.rankSequence));
-
-    // Step 3: Assign responseCluster numbers
-    let currentCluster = 1;
-    rankingData.forEach((user, index) => {
-        if (index > 0 && user.rankSequence !== rankingData[index - 1].rankSequence) {
-            currentCluster++; // Increment cluster for a new unique sequence
-        }
-        user.responseCluster = currentCluster; // Assign the cluster number
-    });
-
-    // Step 4: Sort by responseCluster and then by userName
-    rankingData.sort((a, b) => {
-        if (a.responseCluster !== b.responseCluster) {
-            return a.responseCluster - b.responseCluster; // Sort by cluster
-        }
-        return a.userName.localeCompare(b.userName); // Sort by name within the cluster
-    });
-
-    // Step 5: Remove temporary rankSequence field
-    rankingData.forEach(user => delete user.rankSequence);
-
-    return rankingData;
-};
-
-function addParticipantGroupInfo(phaseData, groups) {
-    // Step 1: Create a map of participant ID to group details, with each
-    // member's letter within the group (`anon_mask`), which the dashboard
-    // shows while names are hidden (#897).
-    const participantGroupMap = groups.reduce((map, group) => {
+/**
+ * Each participant's group in the phase (GET /phases/:id/groups): its id,
+ * number and the member's letter (`anon_mask`, which the dashboard shows
+ * while names are hidden, #897). The rows come back ordered by group, then
+ * by name; participants without a group go last.
+ */
+export function addParticipantGroupInfo(phaseData, groups) {
+    const participantGroupMap = (Array.isArray(groups) ? groups : []).reduce((map, group) => {
         const letters = (group.members || []).reduce((acc, member) => {
             acc[member.id] = member.anon_mask ?? null;
             return acc;
         }, {});
-        group.participants.forEach(participantId => {
+        (group.participants || []).forEach(participantId => {
             map[participantId] = {
                 groupId:     group.id,
                 groupNumber: group.number,
@@ -289,131 +152,87 @@ function addParticipantGroupInfo(phaseData, groups) {
         return map;
     }, {});
 
-    // Step 2: Add group info to each user object
     const updatedUsers = phaseData.map(user => {
         const groupInfo = participantGroupMap[user.userId]
             || { groupId: null, groupNumber: null, groupLetter: null };
         return {
             ...user,
-            groupId: groupInfo.groupId,
+            groupId:     groupInfo.groupId,
             groupNumber: groupInfo.groupNumber,
-            groupLetter: groupInfo.groupLetter
+            groupLetter: groupInfo.groupLetter,
         };
     });
 
-    // Step 3: Sort users by group (groupNumber) and then by name (userName)
     return updatedUsers.sort((a, b) => {
-        // Sort by groupNumber (null groups go last)
         if (a.groupNumber === null && b.groupNumber !== null) return 1;
         if (b.groupNumber === null && a.groupNumber !== null) return -1;
         if (a.groupNumber !== b.groupNumber) return a.groupNumber - b.groupNumber;
-
-        // If groupNumber is the same, sort alphabetically by userName
         return a.userName.localeCompare(b.userName);
     });
 }
 
-function addExternalGroupChatInfo(phaseState, chatMessageCount, questions) {
-    const usersById = new Set(phaseState.map(user => Number(user.userId)));
-    const questionsById = (questions || []).reduce((acc, question) => {
-        acc[Number(question.id)] = question;
-        return acc;
-    }, {});
-
-    phaseState
-        .filter(user => !user.groupStatistics)
-        .forEach(user => {
-            (questions || []).forEach(question => {
-                user[`__groupChatR${question.number}`] = 0;
-            });
-        });
-
-    (chatMessageCount || []).forEach(chat => {
-        if (usersById.has(Number(chat.userId))) {
-            return;
-        }
-
-        const question = questionsById[Number(chat.questionId)];
-        const questionNumber = Number(question?.number);
-        const teamId = Number(chat.teamId);
-
-        if (!questionNumber || !teamId) {
-            return;
-        }
-
-        const targetGroupMember = phaseState.find(user =>
-            !user.groupStatistics && Number(user.groupId) === teamId
-        );
-
-        if (!targetGroupMember) {
-            return;
-        }
-
-        const key = `__groupChatR${questionNumber}`;
-        targetGroupMember[key] = Number(targetGroupMember[key] || 0) + Number(chat.messageCount || 0);
-    });
-
-    return phaseState;
-}
-
-let updateGroupStatistics = function(data, translator) {
-    // Step 0: Filter out existing group summary objects
+/**
+ * A summary row after each group's members: its name and the messages of its
+ * room in the phase, every author's. Summary rows from a previous build are
+ * replaced, so the totals never add up twice.
+ *
+ * @param {Array<Object>} data The phase's rows, with their groups.
+ * @param {(key: string) => string} translator
+ * @param {Array<Object>|null} [chatMessageCount]
+ * @param {Array<Object>} [chatRooms] The phase's `chatRooms`.
+ */
+export function updateGroupStatistics(data, translator, chatMessageCount = null, chatRooms = []) {
+    const { byGroup } = chatMessageTotals(chatMessageCount, chatRooms);
     const filteredData = data.filter(user => !user.groupStatistics);
 
-    // Step 1: Group users by `groupId`
     const groupedData = Enumerable.from(filteredData)
         .groupBy(
-            user => user.groupId, // Group by groupId
-            user => user,         // Keep the user object
-            (groupId, users) => ({ groupId, users: users.toArray() }) // Transform to a useful structure
+            user => user.groupId,
+            user => user,
+            (groupId, users) => ({ groupId, users: users.toArray() })
         )
         .toArray();
 
-    // Step 2: Process each group to calculate statistics and append a summary object
-    const processedData = groupedData.flatMap(group => {
-        const { groupId, users } = group;
-
-        if (groupId === null) {
-            // Handle users without a group (no statistics to compute)
+    return groupedData.flatMap(({ groupId, users }) => {
+        if (groupId === null || groupId === undefined) {
             return users;
         }
-
-        // Extract group details (assumes all users in the group have the same groupNumber)
         const groupNumber = users[0].groupNumber;
-        const groupLabel = translator('group_label');
-        const groupName = `${groupLabel} ${groupNumber}`;
-
-        // Calculate chat statistics for the group
-        const chatStats = users.reduce((stats, user) => {
-            Object.keys(user).forEach(key => {
-                if (key.startsWith("chatR")) {
-                    stats[key] = (stats[key] || 0) + (user[key] || 0);
-                }
-                if (key.startsWith("__groupChatR")) {
-                    const summaryKey = key.replace("__groupChatR", "chatR");
-                    stats[summaryKey] = (stats[summaryKey] || 0) + (user[key] || 0);
-                }
-            });
-            return stats;
-        }, {});
-
-        // Calculate totalChatCount as the sum of all chatR values
-        const totalChatCount = Object.values(chatStats).reduce((sum, value) => sum + value, 0);
-
-        // Create the group summary object
-        const groupSummary = {
+        return [...users, {
             groupStatistics: true,
             groupId,
-            groupName,
+            groupName:       `${translator("group_label")} ${groupNumber}`,
             groupNumber,
-            ...chatStats,
-            totalChatCount
-        };
-
-        // Return the group users followed by the summary
-        return [...users, groupSummary];
+            totalChatCount:  byGroup.get(Number(groupId)) ?? 0,
+        }];
     });
+}
 
-    // Step 3: Return the processed data
-    return processedData;
-};
+/**
+ * A started phase's rows: the participants' answers and messages and, in a
+ * team phase, their groups and each group's summary row with its figures.
+ *
+ * @param {Object} args
+ * @param {Object} args.descriptor The phase's descriptor (`mode`, `chatRooms`).
+ * @param {Array<Object>} args.items phaseItems() of the phase.
+ * @param {Array<Object>} args.responses
+ * @param {Array<Object>} args.users
+ * @param {Array<Object>|null} args.groups Null outside a team phase.
+ * @param {Array<Object>|null} args.chatMessageCount
+ * @param {(key: string) => string} args.translate
+ * @param {Array<Object>|null} [args.previousState]
+ * @returns {Array<Object>}
+ */
+export function buildPhaseState({
+    descriptor, items, responses, users, groups, chatMessageCount, translate,
+    previousState = null,
+}) {
+    let state = joinPhaseData(items, responses, users, chatMessageCount, previousState);
+    if (descriptor?.mode === "team") {
+        state = addParticipantGroupInfo(state, groups || []);
+        state = updateGroupStatistics(state, translate, chatMessageCount,
+            descriptor.chatRooms);
+        addGroupItemStatistics(state, items);
+    }
+    return state;
+}

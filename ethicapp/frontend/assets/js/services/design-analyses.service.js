@@ -13,9 +13,9 @@ function resultOf(response, description) {
     throw new Error(`Unexpected ${description} response format.`);
 }
 
-// The 409 answers of POST .../generate, by their `code`.
+// The 409 answers of POST .../generate, by their `code`. A launched design's
+// analyses are generated like any other's (#1368), so there is no lock.
 const GENERATE_CONFLICTS = Object.freeze({
-    DESIGN_LOCKED:                  "locked",
     DESIGN_ANALYSIS_PROCESSING:     "busy",
     DESIGN_ANALYSIS_NOT_APPLICABLE: "not-applicable",
     DESIGN_CHANGED:                 "changed",
@@ -45,8 +45,8 @@ export function DesignAnalysesService($http) {
 
         /**
          * Requests a new generation. Resolves with `{ outcome, analysis }`:
-         * "accepted" with the reserved analysis; "locked", "busy",
-         * "not-applicable" or "changed" for the 409 answers; "disabled" when
+         * "accepted" with the reserved analysis; "busy", "not-applicable"
+         * or "changed" for the 409 answers; "disabled" when
          * the service is not usable (503). Other failures reject.
          */
         async generateAnalysis(designId, serviceId) {

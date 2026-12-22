@@ -14,21 +14,22 @@ import {
     launchSummary,
     orderDesignsForLaunch,
 } from "../launch-design-list.js";
+import { listedDesign } from "./fake-listed-design.mjs";
 
 function design(id, overrides = {}) {
-    return {
+    return listedDesign({
         id,
         userOwned:      true,
         archived:       false,
         valid:          true,
         createdAt:      null,
         usesAiServices: false,
-        metainfo:       { title: `Design ${id}` },
+        title:          `Design ${id}`,
         phases:         [],
         tags:           [],
         associatedCase: null,
         ...overrides,
-    };
+    });
 }
 
 const ids = designs => designs.map(item => item.id);
@@ -53,6 +54,23 @@ describe("launchable designs", () => {
         ];
         assert.equal(countDesignsWithErrors(designs), 2);
         assert.equal(countDesignsWithErrors(undefined), 0);
+    });
+
+    // A converted ranking design (#1331): stored incomplete, and not
+    // available. It is left out of the list, but not counted among the
+    // designs with errors, which the "With errors" filter lists.
+    it("leaves out a design not available yet without counting it as one with errors", () => {
+        const unavailable = design(2, { valid: false, available: false });
+        assert.equal(isLaunchableDesign(unavailable), false);
+        assert.equal(isLaunchableDesign(design(3, { available: false })), false,
+            "even if the answer said it was complete");
+        assert.equal(isLaunchableDesign(design(4, { available: true })), true);
+
+        const designs = [design(1), unavailable, design(5, { valid: false })];
+        assert.equal(countDesignsWithErrors(designs), 1);
+        const list = buildLaunchList(designs, []);
+        assert.deepEqual(list.rows.map(row => row.id), [1]);
+        assert.equal(list.designsWithErrors, 1);
     });
 });
 
@@ -114,7 +132,7 @@ describe("launch order", () => {
 
 describe("launch search", () => {
     const sample = design(1, {
-        metainfo:       { title: "Privacidad en apps de salud" },
+        title:          "Privacidad en apps de salud",
         associatedCase: { id: 5, title: "Datos de pacientes en la nube" },
         tags:           [{ id: 1, label: "Ética de datos" }],
     });
@@ -133,17 +151,17 @@ describe("launch search", () => {
 
     it("matches everything for an empty query", () => {
         assert.equal(designMatchesLaunchSearch(sample, "  "), true);
-        assert.equal(designMatchesLaunchSearch(design(2, { metainfo: {} }), ""), true);
+        assert.equal(designMatchesLaunchSearch(design(2, { title: undefined }), ""), true);
     });
 });
 
 describe("launch list", () => {
     it("builds the ordered, searched rows with their totals", () => {
         const designs = [
-            design(1, { metainfo: { title: "Puente" }, createdAt: "2026-01-01T00:00:00Z" }),
-            design(2, { metainfo: { title: "Examen" }, usesAiServices: true, phases: [{}, {}] }),
-            design(3, { metainfo: { title: "Puente roto" }, valid: false }),
-            design(4, { metainfo: { title: "Puente archivado" }, archived: true }),
+            design(1, { title: "Puente", createdAt: "2026-01-01T00:00:00Z" }),
+            design(2, { title: "Examen", usesAiServices: true, phases: [{}, {}] }),
+            design(3, { title: "Puente roto", valid: false }),
+            design(4, { title: "Puente archivado", archived: true }),
         ];
         const activities = [{ designId: 2, time: "2026-10-28T00:00:00Z" }];
         const formatDate = value => (value ? value.slice(0, 10) : "");
@@ -203,20 +221,21 @@ describe("launch dates", () => {
 
 describe("preview phases", () => {
     it("describes mode, groups, chat, questions and services", () => {
-        const phases = describeDesignPhases({
+        // The phases of a listed v2 document, whose items count as questions (#1326).
+        const phases = describeDesignPhases(listedDesign({
             phases: [
-                { mode: "individual", questions: [{}, {}], chat: true, durationMinutes: 10 },
+                { mode: "individual", items: [{}, {}], chat: true, durationMinutes: 10 },
                 {
                     mode:             "team",
                     durationMinutes:  0,
                     stdntAmount:      3,
                     chat:             true,
-                    questions:        [{}],
+                    items:            [{}],
                     externalServices: { enabledServiceIds: ["tutor", "tutor", " agent "] },
                 },
-                { mode: "team", stdntAmount: null, chat: false },
+                { mode: "team", stdntAmount: null, chat: false, questions: [{}] },
             ],
-        }, id => (id === "tutor" ? "Tutor" : null));
+        }), id => (id === "tutor" ? "Tutor" : null));
 
         assert.deepEqual(phases, [
             {

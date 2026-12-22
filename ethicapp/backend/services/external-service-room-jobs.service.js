@@ -32,7 +32,9 @@ import {
  * room when its job opens or fails (#1221): the Polyadic bridge records the
  * case inputs a room was created with, and why a room was not created.
  *
- * A room is (service, session, phase, group). Every write is one statement,
+ * A room is (service, session, phase, group), and its job records the chat
+ * room it serves (`chat_room_id`, V56, #1376): a phase holds one open chat
+ * room per group. Every write is one statement,
  * conditional on the job's current status, so concurrent phase transitions
  * and room re-creations cannot reopen a closed job.
  */
@@ -48,8 +50,9 @@ export class ExternalServiceRoomJobsService {
 
     /**
      * Creates the pending room job of a room. Its id is the room's
-     * correlation id. `room` is the provider's room name, kept as the job's
-     * provider reference for auditing.
+     * correlation id. `chatRoomId` is the EthicApp chat room the provider's
+     * room serves (#1376); `room` is the provider's room name, kept as the
+     * job's provider reference for auditing.
      */
     async createRoomJob({
         serviceId,
@@ -57,19 +60,19 @@ export class ExternalServiceRoomJobsService {
         sessionId,
         phaseId,
         groupId,
-        questionId = null,
+        chatRoomId = null,
         room       = null,
     }) {
         const rows = await this._db(
             `INSERT INTO external_service_jobs
                  (service_id, hook_name, kind, status,
-                  session_id, phase_id, question_id, group_id, provider_reference)
+                  session_id, phase_id, group_id, chat_room_id, provider_reference)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
              RETURNING id, service_id, hook_name, kind, status,
-                       session_id, phase_id, question_id, group_id, created_at`,
+                       session_id, phase_id, group_id, chat_room_id, created_at`,
             [
                 serviceId, hookName, JOB_KIND.ROOM, JOB_STATUS.PENDING,
-                sessionId, phaseId, questionId, groupId, room,
+                sessionId, phaseId, groupId, chatRoomId, room,
             ]
         );
         return rows[0] || null;
@@ -200,8 +203,8 @@ export class ExternalServiceRoomJobsService {
  */
 export function createRoomJobsAccess(store, serviceId) {
     return Object.freeze({
-        create: ({ hookName, sessionId, phaseId, groupId, questionId, room }) =>
-            store.createRoomJob({ serviceId, hookName, sessionId, phaseId, groupId, questionId, room }),
+        create: ({ hookName, sessionId, phaseId, groupId, chatRoomId, room }) =>
+            store.createRoomJob({ serviceId, hookName, sessionId, phaseId, groupId, chatRoomId, room }),
         open: (jobId, options) => store.openRoomJob(jobId, options),
         fail: (jobId, options) => store.failRoomJob(jobId, options),
     });

@@ -6,7 +6,12 @@ import {
     ExternalServicesRegistry,
     SERVICE_SCOPES,
 } from "../../services/external-services.service.js";
-import { catalogWarnings, validateCatalog } from "../catalog.js";
+import {
+    catalogWarnings,
+    RESPONSE_HOOKS,
+    servicesForItemType,
+    validateCatalog,
+} from "../catalog.js";
 
 const manifestUrl  = new URL("../manifest.json", import.meta.url);
 const manifestPath = fileURLToPath(manifestUrl);
@@ -97,6 +102,26 @@ test("catalog: case analysis adapters declare the document they store", async ()
     assert.deepEqual(declared, Object.fromEntries(Object.entries(adapterSchemas)
         .map(([id, documentSchema]) => [id, [{ documentSchema, unit: "case" }]])));
     assert.equal(adapterSchemas["case-analyst-topic-listing"], "topic-listing/v1");
+});
+
+// Response hooks reach only the item types a service declares (#1367): every
+// adapter that lists one declares them, and the room services, which act per
+// room, declare none.
+test("catalog: adapters that process responses declare their item types", () => {
+    const declared = Object.fromEntries(manifest.services
+        .filter(service => service.supportedItemTypes !== undefined
+            || service.hooks?.some(hook => RESPONSE_HOOKS.includes(hook)))
+        .map(service => [service.id, service.supportedItemTypes]));
+
+    assert.deepEqual(declared, {
+        "mock-ai-response-review":    ["semantic-differential"],
+        "argumentation-tutor-system": ["semantic-differential"],
+    });
+    assert.deepEqual(
+        servicesForItemType(manifest.services, "semantic-differential").map(service => service.id),
+        ["mock-ai-response-review", "argumentation-tutor-system"]
+    );
+    assert.deepEqual(servicesForItemType(manifest.services, "rankable-list"), []);
 });
 
 test("catalog: no service declares the removed enabled or capabilities keys", () => {

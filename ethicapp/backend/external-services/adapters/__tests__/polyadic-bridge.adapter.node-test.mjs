@@ -3,9 +3,10 @@ import test from "node:test";
 import {
     buildPolyadicSessionPayload,
     composeTopic,
-    formatQuestionText,
+    chatRoomIdOfRoomName,
+    formatItemText,
+    getCallbackTarget,
     getRoomName,
-    parseRoomName,
     register,
     resolvePolyadicLocale,
     resolvePolyadicUsername,
@@ -15,6 +16,16 @@ import {
     normalizeParticipantActivityContext,
 } from "../../../services/external-service-ephemeral-hooks.js";
 import { createComposingSignalCounters } from "../../../helpers/composing-signal-counters.js";
+
+// The phase's open chat rooms as getPhaseRooms() gives them. In these tests a
+// group's chat room has the group's id, so room `ethicapp-r301` is group 301's.
+function rooms(groupIds) {
+    return groupIds.map(groupId => ({ chatRoomId: groupId, groupId }));
+}
+
+// The callback's trusted destination, as the registry passes it: the room
+// job's, or the verified one (#1376).
+const ROOM_301 = Object.freeze({ sessionId: 11, phaseId: 22, groupId: 301, chatRoomId: 301 });
 
 function createHarness({
     dependencies = {},
@@ -38,14 +49,16 @@ function createHarness({
     };
 
     const defaultDependencies = {
-        getTeamIdsForPhase:         async () => [301, 302],
-        getFirstQuestionIdForPhase: async () => 701,
-        getFirstQuestionForPhase:   async () => ({
-            id:     701,
-            title:  "Should the team intervene?",
-            tleft:  "Intervene",
-            tright: "Do not intervene",
-        }),
+        getPhaseRooms:          async () => rooms([301, 302]),
+        getPhaseContextItems:   async () => [{
+            key:        "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+            type:       "semantic-differential",
+            definition: {
+                q_text: "Should the team intervene?",
+                l_pole: "Intervene",
+                r_pole: "Do not intervene",
+            },
+        }],
         getCaseIdBySessionId:   async () => 51,
         getCaseDocumentRawText: async () => "Case text for discussion.",
         getParticipantIdentity: async () => null,
@@ -91,26 +104,34 @@ function createHarness({
     };
 }
 
-test("polyadic bridge formats stable room names and topics", () => {
-    assert.equal(getRoomName(10, 20, 30), "ethicapp-s10-p20-g30");
-    assert.deepEqual(parseRoomName("ethicapp-s10-p20-g30"), {
-        sessionId: 10,
-        phaseId:   20,
-        groupId:   30,
-    });
-    assert.equal(parseRoomName("other-room"), null);
+test("polyadic bridge names rooms after their chat room and formats topics (#1376)", () => {
+    assert.equal(getRoomName(88), "ethicapp-r88");
+    assert.equal(chatRoomIdOfRoomName("ethicapp-r88"), 88);
+    assert.equal(chatRoomIdOfRoomName(" ethicapp-r88 "), 88);
+    for (const name of ["ethicapp-s10-p20-g30", "ethicapp-r0", "ethicapp-r", "other-room", null]) {
+        assert.equal(chatRoomIdOfRoomName(name), null, String(name));
+    }
+    // The registry reads the room's session, phase and group from the
+    // database; the name only gives the chat room.
+    assert.deepEqual(getCallbackTarget({ room: "ethicapp-r88" }), { chatRoomId: 88 });
+    assert.deepEqual(getCallbackTarget({ room: "ethicapp-s10-p20-g30" }), {});
     assert.equal(
-        formatQuestionText({
-            title:  "Initial question",
-            tleft:  "Agree",
-            tright: "Disagree",
+        formatItemText({
+            type:       "semantic-differential",
+            definition: { q_text: "Initial question", l_pole: "Agree", r_pole: "Disagree" },
         }),
         "Initial question | Agree vs. Disagree"
     );
+    assert.equal(formatItemText({ type: "semantic-differential" }), "");
     assert.equal(
         composeTopic("Case body", "Initial question"),
         "Case body\n\nCentral question: Initial question"
     );
+    assert.equal(
+        composeTopic("Case body", ["First", "", "Second"]),
+        "Case body\n\nCentral questions:\n- First\n- Second"
+    );
+    assert.equal(composeTopic("", []), "EthicApp discussion");
 });
 
 test("phase-started creates one Polyadic room per EthicApp group", async () => {
@@ -123,8 +144,8 @@ test("phase-started creates one Polyadic room per EthicApp group", async () => {
     assert.deepEqual(
         harness.requests.map(request => request.pathname),
         [
-            "/rooms/ethicapp-s11-p22-g301/sessions",
-            "/rooms/ethicapp-s11-p22-g302/sessions",
+            "/rooms/ethicapp-r301/sessions",
+            "/rooms/ethicapp-r302/sessions",
         ]
     );
     assert.equal(harness.requests[0].options.method, "POST");
@@ -139,7 +160,7 @@ test("phase-started creates one Polyadic room per EthicApp group", async () => {
 test("chat-message-received creates a missing room and forwards the message", async () => {
     const harness = createHarness({
         dependencies: {
-            getTeamIdsForPhase: async () => [],
+            getPhaseRooms: async () => rooms([]),
         },
     });
     await harness.initialize();
@@ -147,8 +168,8 @@ test("chat-message-received creates a missing room and forwards the message", as
     await harness.dispatch("chat-message-received", {
         sessionId:     11,
         phaseId:       22,
-        questionId:    701,
         groupId:       301,
+        chatRoomId:    301,
         userId:        9001,
         correlationId: "corr-msg-001",
         content:       "  We should discuss the consequences.  ",
@@ -157,8 +178,8 @@ test("chat-message-received creates a missing room and forwards the message", as
     assert.deepEqual(
         harness.requests.map(request => `${request.options.method} ${request.pathname}`),
         [
-            "POST /rooms/ethicapp-s11-p22-g301/sessions",
-            "POST /rooms/ethicapp-s11-p22-g301/messages",
+            "POST /rooms/ethicapp-r301/sessions",
+            "POST /rooms/ethicapp-r301/messages",
         ]
     );
     assert.deepEqual(harness.requests[1].options.body, {
@@ -175,7 +196,7 @@ test("chat-message-received creates a missing room and forwards the message", as
 test("chat-message-received includes ethicapp_correlation_id only in message forwarding, not session creation", async () => {
     const harness = createHarness({
         dependencies: {
-            getTeamIdsForPhase: async () => [],
+            getPhaseRooms: async () => rooms([]),
         },
     });
     await harness.initialize();
@@ -184,6 +205,7 @@ test("chat-message-received includes ethicapp_correlation_id only in message for
         sessionId:     11,
         phaseId:       22,
         groupId:       301,
+        chatRoomId:    301,
         userId:        9001,
         correlationId: "corr-msg-002",
         content:       "Test message",
@@ -198,7 +220,7 @@ test("chat-message-received includes ethicapp_correlation_id only in message for
 test("phase-started session creation does not include ethicapp_correlation_id", async () => {
     const harness = createHarness({
         dependencies: {
-            getTeamIdsForPhase: async () => [301, 302],
+            getPhaseRooms: async () => rooms([301, 302]),
         },
     });
     await harness.initialize();
@@ -213,7 +235,7 @@ test("phase-started session creation does not include ethicapp_correlation_id", 
 test("ethicapp_correlation_id defaults to null when correlationId absent from chat-message-received", async () => {
     const harness = createHarness({
         dependencies: {
-            getTeamIdsForPhase: async () => [],
+            getPhaseRooms: async () => rooms([]),
         },
     });
     await harness.initialize();
@@ -223,6 +245,7 @@ test("ethicapp_correlation_id defaults to null when correlationId absent from ch
         sessionId: 11,
         phaseId:   22,
         groupId:   301,
+        chatRoomId: 301,
         userId:    9001,
         content:   "Hello",
     });
@@ -237,9 +260,10 @@ test("callback-received publishes ConversationGuide and legacy Orientador respon
     const resultId = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
     await harness.dispatch("callback-received", {
+        ...ROOM_301,
         resultId,
         requestPayload: {
-            room:        "ethicapp-s11-p22-g301",
+            room:        "ethicapp-r301",
             evaluations: [
                 { agente: "Validador", respuesta: "NO_INTERVENIR: active debate" },
                 { agente: "ConversationGuide", respuesta: "Which tradeoff matters most here?" },
@@ -254,8 +278,8 @@ test("callback-received publishes ConversationGuide and legacy Orientador respon
     assert.deepEqual(harness.publishedMessages[0], {
         sessionId:        11,
         phaseId:          22,
-        questionId:       701,
         groupId:          301,
+        chatRoomId:       301,
         agentDisplayName: "ConversationGuide",
         authorName:       "ConversationGuide",
         content:          "Which tradeoff matters most here?",
@@ -264,8 +288,8 @@ test("callback-received publishes ConversationGuide and legacy Orientador respon
     assert.deepEqual(harness.publishedMessages[1], {
         sessionId:        11,
         phaseId:          22,
-        questionId:       701,
         groupId:          301,
+        chatRoomId:       301,
         agentDisplayName: "Orientador",
         authorName:       "Orientador",
         content:          "What assumption is your group making?",
@@ -284,9 +308,10 @@ test("callback-received publishes each message under the room's name for its age
     const resultId = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
     await harness.dispatch("callback-received", {
+        ...ROOM_301,
         resultId,
         requestPayload: {
-            room:        "ethicapp-s11-p22-g301",
+            room:        "ethicapp-r301",
             evaluations: [
                 { agente: "ConversationGuide", respuesta: "Default name", display_name: "agente" },
                 { agente: "ConversationGuide", respuesta: "Nickname", display_name: "  Profe Ana  " },
@@ -319,8 +344,9 @@ test("callback-received without a result id publishes messages with no result li
     await harness.initialize();
 
     await harness.dispatch("callback-received", {
+        ...ROOM_301,
         requestPayload: {
-            room:        "ethicapp-s11-p22-g301",
+            room:        "ethicapp-r301",
             evaluations: [{ agente: "ConversationGuide", respuesta: "Why?" }],
         },
     });
@@ -339,15 +365,25 @@ test("phase-ended closes rooms created for that phase", async () => {
     assert.deepEqual(
         harness.requests.slice(2).map(request => `${request.options.method} ${request.pathname}`),
         [
-            "DELETE /rooms/ethicapp-s11-p22-g301/sessions/active",
-            "DELETE /rooms/ethicapp-s11-p22-g302/sessions/active",
+            "DELETE /rooms/ethicapp-r301/sessions/active",
+            "DELETE /rooms/ethicapp-r302/sessions/active",
         ]
     );
     assert.equal(harness.callbacks.at(-1).payload.roomsClosed, 2);
 });
 
+// The open chat rooms of each phase: rooms of different phases are different
+// chat rooms.
+const ROOMS_BY_PHASE = Object.freeze({
+    22: [{ chatRoomId: 301, groupId: 301 }, { chatRoomId: 302, groupId: 302 }],
+    23: [{ chatRoomId: 401, groupId: 401 }],
+    33: [{ chatRoomId: 331, groupId: 331 }, { chatRoomId: 332, groupId: 332 }],
+});
+
 test("activity-finished closes every room for the session across all phases", async () => {
-    const harness = createHarness();
+    const harness = createHarness({
+        dependencies: { getPhaseRooms: async phaseId => ROOMS_BY_PHASE[phaseId] ?? [] },
+    });
     await harness.initialize();
 
     await harness.dispatch("phase-started", { sessionId: 11, phaseId: 22 });
@@ -359,28 +395,33 @@ test("activity-finished closes every room for the session across all phases", as
         .map(request => request.pathname);
 
     assert.deepEqual(deletes, [
-        "/rooms/ethicapp-s11-p22-g301/sessions/active",
-        "/rooms/ethicapp-s11-p22-g302/sessions/active",
-        "/rooms/ethicapp-s11-p33-g301/sessions/active",
-        "/rooms/ethicapp-s11-p33-g302/sessions/active",
+        "/rooms/ethicapp-r301/sessions/active",
+        "/rooms/ethicapp-r302/sessions/active",
+        "/rooms/ethicapp-r331/sessions/active",
+        "/rooms/ethicapp-r332/sessions/active",
     ]);
     assert.equal(harness.callbacks.at(-1).hook, "activity-finished");
     assert.equal(harness.callbacks.at(-1).payload.roomsClosed, 4);
 });
 
 test("activity-finished only closes rooms belonging to the finished session", async () => {
-    const harness = createHarness();
+    const harness = createHarness({
+        dependencies: { getPhaseRooms: async phaseId => ROOMS_BY_PHASE[phaseId] ?? [] },
+    });
     await harness.initialize();
 
     await harness.dispatch("phase-started", { sessionId: 11, phaseId: 22 });
-    await harness.dispatch("phase-started", { sessionId: 12, phaseId: 22 });
+    await harness.dispatch("phase-started", { sessionId: 12, phaseId: 23 });
     await harness.dispatch("activity-finished", { sessionId: 11, phaseId: 22 });
 
     const deletes = harness.requests
         .filter(request => request.options.method === "DELETE")
         .map(request => request.pathname);
 
-    assert.ok(deletes.every(pathname => pathname.includes("-s11-")), "should not close other sessions' rooms");
+    assert.deepEqual(deletes, [
+        "/rooms/ethicapp-r301/sessions/active",
+        "/rooms/ethicapp-r302/sessions/active",
+    ], "should not close other sessions' rooms");
     assert.equal(harness.callbacks.at(-1).payload.roomsClosed, 2);
 });
 
@@ -426,7 +467,7 @@ test("resolvePolyadicUsername falls back to user-<id> when anonymous but anon_ma
 test("chat-message-received forwards anon_mask for anonymous phase participants", async () => {
     const harness = createHarness({
         dependencies: {
-            getTeamIdsForPhase:    async () => [],
+            getPhaseRooms:    async () => rooms([]),
             getParticipantIdentity: async () => ({
                 phase_anonymous: true,
                 anon_mask:       "A",
@@ -451,7 +492,7 @@ test("chat-message-received forwards anon_mask for anonymous phase participants"
 test("chat-message-received forwards firstname for identified phase participants", async () => {
     const harness = createHarness({
         dependencies: {
-            getTeamIdsForPhase:    async () => [],
+            getPhaseRooms:    async () => rooms([]),
             getParticipantIdentity: async () => ({
                 phase_anonymous: false,
                 anon_mask:       "B",
@@ -476,7 +517,7 @@ test("chat-message-received forwards firstname for identified phase participants
 test("chat-message-received forwards with user-<id> fallback when identity resolution fails", async () => {
     const harness = createHarness({
         dependencies: {
-            getTeamIdsForPhase:    async () => [],
+            getPhaseRooms:    async () => rooms([]),
             getParticipantIdentity: async () => {
                 throw new Error("db unavailable");
             },
@@ -510,7 +551,7 @@ test("resolvePolyadicLocale maps design languages to Polyadic locales, defaultin
 test("phase-started creates rooms with the design's locale and no agent nickname (en_US)", async () => {
     const harness = createHarness({
         dependencies: {
-            getTeamIdsForPhase:     async () => [301],
+            getPhaseRooms:     async () => rooms([301]),
             getSessionLanguageCode: async () => "en_US",
         },
     });
@@ -527,7 +568,7 @@ test("phase-started creates rooms with the design's locale and no agent nickname
 test("chat-message-received creates a missing room with the design's locale and no agent nickname (es_CL)", async () => {
     const harness = createHarness({
         dependencies: {
-            getTeamIdsForPhase:     async () => [],
+            getPhaseRooms:     async () => rooms([]),
             getSessionLanguageCode: async () => "es_CL",
         },
     });
@@ -547,7 +588,7 @@ test("chat-message-received creates a missing room with the design's locale and 
 test("phase-started falls back to the default locale when language resolution fails", async () => {
     const harness = createHarness({
         dependencies: {
-            getTeamIdsForPhase:     async () => [301],
+            getPhaseRooms:     async () => rooms([301]),
             getSessionLanguageCode: async () => {
                 throw new Error("db unavailable");
             },
@@ -565,21 +606,21 @@ test("phase-started falls back to the default locale when language resolution fa
 test("phase room tracking is scoped by session and phase", async () => {
     const harness = createHarness({
         dependencies: {
-            getTeamIdsForPhase: async (sessionId) => sessionId === 11 ? [301] : [401],
+            getPhaseRooms: async phaseId => (phaseId === 22 ? rooms([301]) : rooms([401])),
         },
     });
     await harness.initialize();
 
     await harness.dispatch("phase-started", { sessionId: 11, phaseId: 22 });
-    await harness.dispatch("phase-started", { sessionId: 12, phaseId: 22 });
+    await harness.dispatch("phase-started", { sessionId: 12, phaseId: 23 });
     await harness.dispatch("phase-ended", { sessionId: 11, phaseId: 22 });
 
     assert.deepEqual(
         harness.requests.map(request => `${request.options.method} ${request.pathname}`),
         [
-            "POST /rooms/ethicapp-s11-p22-g301/sessions",
-            "POST /rooms/ethicapp-s12-p22-g401/sessions",
-            "DELETE /rooms/ethicapp-s11-p22-g301/sessions/active",
+            "POST /rooms/ethicapp-r301/sessions",
+            "POST /rooms/ethicapp-r401/sessions",
+            "DELETE /rooms/ethicapp-r301/sessions/active",
         ]
     );
     assert.equal(harness.callbacks.at(-1).payload.roomsClosed, 1);
@@ -651,7 +692,7 @@ test("buildPolyadicSessionPayload: pipeline_type precedence, configuration then 
 });
 
 test("phase-started sends the phase's configured settings", async () => {
-    const harness = createHarness({ dependencies: { getTeamIdsForPhase: async () => [301] } });
+    const harness = createHarness({ dependencies: { getPhaseRooms: async () => rooms([301]) } });
     await harness.initialize();
 
     await harness.dispatch("phase-started", {
@@ -673,13 +714,14 @@ test("phase-started sends the phase's configured settings", async () => {
 });
 
 test("chat-message-received sends the configured settings for a missing room", async () => {
-    const harness = createHarness({ dependencies: { getTeamIdsForPhase: async () => [] } });
+    const harness = createHarness({ dependencies: { getPhaseRooms: async () => rooms([]) } });
     await harness.initialize();
 
     await harness.dispatch("chat-message-received", {
         sessionId:            11,
         phaseId:              22,
         groupId:              301,
+        chatRoomId:           301,
         userId:               9001,
         correlationId:        "corr-735",
         content:              "Hola",
@@ -696,8 +738,8 @@ test("phase-started reports Polyadic's warnings and degraded mode per room", asy
         message: "model is deprecated; use llm_tier instead",
     };
     const harness = createHarness({
-        dependencies: { getTeamIdsForPhase: async () => [301, 302] },
-        respond:      (pathname) => (pathname.includes("g301")
+        dependencies: { getPhaseRooms: async () => rooms([301, 302]) },
+        respond:      (pathname) => (pathname.includes("r301")
             ? { status: "created", warnings: [warning], degraded: false }
             : { status: "created", warnings: [], degraded: true }),
     });
@@ -707,13 +749,13 @@ test("phase-started reports Polyadic's warnings and degraded mode per room", asy
 
     assert.deepEqual(harness.callbacks.at(-1).payload.rooms, [
         {
-            room:                  "ethicapp-s11-p22-g301",
+            room:                  "ethicapp-r301",
             warnings:              [warning],
             degraded:              false,
             configurationRejected: false,
         },
         {
-            room:                  "ethicapp-s11-p22-g302",
+            room:                  "ethicapp-r302",
             warnings:              [],
             degraded:              true,
             configurationRejected: false,
@@ -724,7 +766,7 @@ test("phase-started reports Polyadic's warnings and degraded mode per room", asy
 test("a rejected configuration falls back to EthicApp's defaults and is reported", async () => {
     const rejection = { detail: { errors: { session_duration_seconds: "below minimum" } } };
     const harness = createHarness({
-        dependencies: { getTeamIdsForPhase: async () => [301] },
+        dependencies: { getPhaseRooms: async () => rooms([301]) },
         respond:      (pathname, options, count) => {
             if (count === 1) {
                 const error = new Error("HTTP 400");
@@ -751,7 +793,7 @@ test("a rejected configuration falls back to EthicApp's defaults and is reported
 
 test("without a configuration a 400 is not retried", async () => {
     const harness = createHarness({
-        dependencies: { getTeamIdsForPhase: async () => [301] },
+        dependencies: { getPhaseRooms: async () => rooms([301]) },
         respond:      () => {
             const error = new Error("HTTP 400");
             error.statusCode = 400;
@@ -771,8 +813,8 @@ test("without a configuration a 400 is not retried", async () => {
 test("phase-started reports every room's warnings once per job", async () => {
     const warning = { field: "model", verdict: "deprecated" };
     const harness = createHarness({
-        dependencies: { getTeamIdsForPhase: async () => [301, 302] },
-        respond:      (pathname) => (pathname.includes("g301")
+        dependencies: { getPhaseRooms: async () => rooms([301, 302]) },
+        respond:      (pathname) => (pathname.includes("r301")
             ? { status: "created", warnings: [warning], degraded: false }
             : { status: "created", warnings: [], degraded: true }),
     });
@@ -782,15 +824,15 @@ test("phase-started reports every room's warnings once per job", async () => {
 
     assert.equal(harness.reports.length, 1);
     const [report] = harness.reports;
-    assert.deepEqual(report.warnings, [{ ...warning, room: "ethicapp-s11-p22-g301" }]);
+    assert.deepEqual(report.warnings, [{ ...warning, room: "ethicapp-r301" }]);
     assert.equal(report.degraded, true);
     assert.equal(report.configurationRejected, false);
     assert.deepEqual(report.rooms.map(room => room.room),
-        ["ethicapp-s11-p22-g301", "ethicapp-s11-p22-g302"]);
+        ["ethicapp-r301", "ethicapp-r302"]);
 });
 
 test("no instantiation report when no room is created", async () => {
-    const harness = createHarness({ dependencies: { getTeamIdsForPhase: async () => [] } });
+    const harness = createHarness({ dependencies: { getPhaseRooms: async () => rooms([]) } });
     await harness.initialize();
 
     await harness.dispatch("phase-started", { sessionId: 11, phaseId: 22 });
@@ -800,7 +842,7 @@ test("no instantiation report when no room is created", async () => {
 
 test("chat-message-received reports the room it creates", async () => {
     const harness = createHarness({
-        dependencies: { getTeamIdsForPhase: async () => [] },
+        dependencies: { getPhaseRooms: async () => rooms([]) },
         respond:      (pathname) => (pathname.endsWith("/sessions")
             ? { status: "created", warnings: [], degraded: false }
             : { status: "ok" }),
@@ -811,31 +853,38 @@ test("chat-message-received reports the room it creates", async () => {
         sessionId:     11,
         phaseId:       22,
         groupId:       301,
+        chatRoomId:    301,
         userId:        9001,
         correlationId: "corr-737",
         content:       "Hola",
     });
 
     assert.equal(harness.reports.length, 1);
-    assert.deepEqual(harness.reports[0].rooms.map(room => room.room), ["ethicapp-s11-p22-g301"]);
+    assert.deepEqual(harness.reports[0].rooms.map(room => room.room), ["ethicapp-r301"]);
 });
 
 
 // ─── Plain question text (#768) ─────────────────────────────────────────────
 
-test("formatQuestionText sends Markdown questions as plain text", () => {
-    assert.equal(formatQuestionText({
-        title:            "**¿Qué harías?**\\\nPiensa en *Sebastián*.",
-        titleContentType: "text/markdown",
-        tleft:            "Lo ayudo",
-        tright:           "No lo ayudo",
+test("formatItemText sends Markdown questions as plain text", () => {
+    assert.equal(formatItemText({
+        type:       "semantic-differential",
+        definition: {
+            q_text:              "**¿Qué harías?**\\\nPiensa en *Sebastián*.",
+            q_text_content_type: "text/markdown",
+            l_pole:              "Lo ayudo",
+            r_pole:              "No lo ayudo",
+        },
     }), "¿Qué harías?\nPiensa en Sebastián. | Lo ayudo vs. No lo ayudo");
 });
 
-test("formatQuestionText leaves questions without a Markdown content type as they were", () => {
-    for (const titleContentType of [undefined, null, "text/plain"]) {
-        const question = { title: "**literal**", titleContentType, tleft: "A", tright: "B" };
-        assert.equal(formatQuestionText(question), "**literal** | A vs. B");
+test("formatItemText leaves questions without a Markdown content type as they were", () => {
+    for (const contentType of [undefined, null, "text/plain"]) {
+        const item = {
+            type:       "semantic-differential",
+            definition: { q_text: "**literal**", q_text_content_type: contentType, l_pole: "A", r_pole: "B" },
+        };
+        assert.equal(formatItemText(item), "**literal** | A vs. B");
     }
 });
 
@@ -888,7 +937,7 @@ test("a rejected configuration is retried with the same room correlation id", as
         },
         roomJobs: {
             create: async room => {
-                roomJobCalls.push(["create", room.room, room.hookName]);
+                roomJobCalls.push(["create", room.room, room.hookName, room.chatRoomId]);
                 return { id: "room-job-7" };
             },
             open:  async (id, options) => { roomJobCalls.push(["open", id, options]); return true; },
@@ -896,8 +945,8 @@ test("a rejected configuration is retried with the same room correlation id", as
             close: async () => 0,
         },
         polyadicBridgeDependencies: {
-            getTeamIdsForPhase:       async () => [301],
-            getFirstQuestionForPhase: async () => null,
+            getPhaseRooms:            async () => rooms([301]),
+            getPhaseContextItems:     async () => [],
             getCaseIdBySessionId:     async () => null,
             getSessionLanguageCode:   async () => "es_CL",
         },
@@ -916,26 +965,28 @@ test("a rejected configuration is retried with the same room correlation id", as
 
     assert.deepEqual(bodies.map(body => body.ethicapp_room_correlation_id), ["room-job-7", "room-job-7"]);
     assert.deepEqual(roomJobCalls, [
-        ["create", "ethicapp-s11-p22-g301", "phase-started"],
+        ["create", "ethicapp-r301", "phase-started", 301],
         ["open", "room-job-7", { bound: true }],
     ]);
 });
 
 // ─── participant-activity (epic #601, #657) ──────────────────────────────────
 
-const ACTIVITY_ROOM = "ethicapp-s11-p22-g301";
+const ACTIVITY_ROOM = "ethicapp-r301";
 const ACTIVITY_PATH = `/rooms/${ACTIVITY_ROOM}/sessions/active/activity`;
 
 // The context the registry hands the handler: normalized, frozen, with the
-// service id, and nothing else.
+// service id, and nothing else. A v2 context (#1373): the room replaces the
+// question.
 function activityContext(overrides = {}) {
     return Object.freeze({
         ...normalizeParticipantActivityContext({
+            contextVersion: 2,
             kind:       "composing",
             sessionId:  11,
             phaseId:    22,
-            questionId: 701,
             groupId:    301,
+            chatRoomId: 301,
             userId:     9001,
             receivedAt: Date.UTC(2026, 10, 12, 15, 4, 5, 123),
             ...overrides,
@@ -968,7 +1019,7 @@ async function withConsole(method, action) {
 }
 
 test("participant-activity: a known room gets one request with the contract fields", async () => {
-    const harness = createHarness({ dependencies: { getTeamIdsForPhase: async () => [301] } });
+    const harness = createHarness({ dependencies: { getPhaseRooms: async () => rooms([301]) } });
     await harness.initialize();
     await harness.dispatch("phase-started", { sessionId: 11, phaseId: 22 });
     const before = harness.requests.length;
@@ -996,10 +1047,10 @@ test("participant-activity: a known room gets one request with the contract fiel
 });
 
 test("participant-activity: a chat message's room is known, and stopped is forwarded", async () => {
-    const harness = createHarness({ dependencies: { getTeamIdsForPhase: async () => [] } });
+    const harness = createHarness({ dependencies: { getPhaseRooms: async () => rooms([]) } });
     await harness.initialize();
     await harness.dispatch("chat-message-received", {
-        sessionId: 11, phaseId: 22, questionId: 701, groupId: 301, userId: 9002, content: "Hello",
+        sessionId: 11, phaseId: 22, groupId: 301, chatRoomId: 301, userId: 9002, content: "Hello",
     });
 
     await dispatchActivity(harness, activityContext({ kind: "stopped", ttlSeconds: 45 }));
@@ -1015,7 +1066,7 @@ test("participant-activity: a chat message's room is known, and stopped is forwa
 });
 
 test("participant-activity: an unknown group, phase or session calls nothing", async () => {
-    const harness = createHarness({ dependencies: { getTeamIdsForPhase: async () => [301] } });
+    const harness = createHarness({ dependencies: { getPhaseRooms: async () => rooms([301]) } });
     await harness.initialize();
 
     // Before any room exists, as after a restart.
@@ -1024,7 +1075,7 @@ test("participant-activity: an unknown group, phase or session calls nothing", a
 
     await harness.dispatch("phase-started", { sessionId: 11, phaseId: 22 });
     const before = harness.requests.length;
-    await dispatchActivity(harness, activityContext({ groupId: 302 }));
+    await dispatchActivity(harness, activityContext({ groupId: 302, chatRoomId: 302 }));
     await dispatchActivity(harness, activityContext({ phaseId: 23 }));
     await dispatchActivity(harness, activityContext({ sessionId: 12 }));
 
@@ -1038,7 +1089,7 @@ test("participant-activity: a room still being created is skipped, not awaited",
         releaseCreation = resolve;
     });
     const harness = createHarness({
-        dependencies: { getTeamIdsForPhase: async () => [301] },
+        dependencies: { getPhaseRooms: async () => rooms([301]) },
         respond:      async (pathname, options) => {
             if (pathname.endsWith("/sessions") && options.method === "POST") {
                 await creationGate;
@@ -1065,7 +1116,7 @@ test("participant-activity: a room still being created is skipped, not awaited",
 
 test("participant-activity: a 404 means the room is not running and raises nothing", async () => {
     const harness = createHarness({
-        dependencies: { getTeamIdsForPhase: async () => [301] },
+        dependencies: { getPhaseRooms: async () => rooms([301]) },
         respond:      pathname => {
             if (pathname === ACTIVITY_PATH) {
                 throw Object.assign(new Error("HTTP 404"), { statusCode: 404 });
@@ -1095,7 +1146,7 @@ test("participant-activity: errors and timeouts never escape and log no content"
     ];
     let failure = null;
     const harness = createHarness({
-        dependencies: { getTeamIdsForPhase: async () => [301] },
+        dependencies: { getPhaseRooms: async () => rooms([301]) },
         respond:      pathname => {
             if (pathname === ACTIVITY_PATH) {
                 throw failure;
@@ -1113,7 +1164,7 @@ test("participant-activity: errors and timeouts never escape and log no content"
         });
 
         assert.equal(debug.length, 1);
-        assert.match(debug[0][0], /ethicapp-s11-p22-g301/);
+        assert.match(debug[0][0], /ethicapp-r301/);
         assert.deepEqual(debug[0][1], {
             name:       error.name,
             code:       error.code ?? null,
@@ -1128,7 +1179,7 @@ test("participant-activity: each outcome is counted under the service's id only"
     let answer = null;
     const counters = createComposingSignalCounters();
     const harness = createHarness({
-        dependencies:      { getTeamIdsForPhase: async () => [301] },
+        dependencies:      { getPhaseRooms: async () => rooms([301]) },
         composingCounters: counters,
         respond:           pathname => {
             if (pathname === ACTIVITY_PATH && answer) {
@@ -1166,6 +1217,7 @@ test("buildRoomActivityBody: only the contract's fields, or null for an invalid 
         content:    "draft text",
         length:     10,
         groupId:    301,
+        chatRoomId: 301,
     }), {
         kind:           "composing",
         received_at:    "2026-11-12T15:04:05.123Z",
@@ -1179,4 +1231,83 @@ test("buildRoomActivityBody: only the contract's fields, or null for an invalid 
         null
     );
     assert.equal(buildRoomActivityBody(null), null);
+});
+
+// ─── Rooms of the generic model (#1376) ─────────────────────────────────────
+
+test("phase-started opens a room per open chat room, with the phase's context items as topic", async () => {
+    const asked = [];
+    const harness = createHarness({
+        dependencies: {
+            getPhaseRooms:        async phaseId => (phaseId === 22 ? [
+                { chatRoomId: 88, groupId: 301 },
+                { chatRoomId: 89, groupId: 302 },
+            ] : []),
+            getPhaseContextItems: async (phaseId, itemKeys) => {
+                asked.push([phaseId, itemKeys]);
+                return [
+                    { type: "semantic-differential", definition: { q_text: "First item" } },
+                    { type: "semantic-differential", definition: { q_text: "Second item" } },
+                ];
+            },
+        },
+    });
+    await harness.initialize();
+    const contextItemKeys = [
+        "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+        "1a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+    ];
+
+    await harness.dispatch("phase-started", { sessionId: 11, phaseId: 22, contextItemKeys });
+
+    assert.deepEqual(asked, [[22, contextItemKeys]]);
+    assert.deepEqual(harness.requests.map(request => request.pathname),
+        ["/rooms/ethicapp-r88/sessions", "/rooms/ethicapp-r89/sessions"]);
+    assert.match(harness.requests[0].options.body.prompt_inicial,
+        /Central questions:\n- First item\n- Second item$/u);
+});
+
+test("callback-received refuses a room that is not its destination's chat room", async () => {
+    const harness = createHarness();
+    await harness.initialize();
+    const evaluations = [{ agente: "ConversationGuide", respuesta: "Why?" }];
+
+    await harness.dispatch("callback-received", {
+        ...ROOM_301,
+        requestPayload: { room: "ethicapp-r302", evaluations },
+    });
+    await harness.dispatch("callback-received", {
+        sessionId:      11,
+        phaseId:        22,
+        groupId:        301,
+        requestPayload: { room: "ethicapp-r301", evaluations },
+    });
+    await harness.dispatch("callback-received", {
+        ...ROOM_301,
+        requestPayload: { room: "ethicapp-s11-p22-g301", evaluations },
+    });
+
+    assert.equal(harness.publishedMessages.length, 0);
+    assert.deepEqual(harness.callbacks.map(callback => callback.payload.reason),
+        ["unknown_room", "unknown_room", "unknown_room"]);
+});
+
+test("callback-received publishes agent messages to its chat room", async () => {
+    const harness = createHarness();
+    await harness.initialize();
+
+    await harness.dispatch("callback-received", {
+        sessionId:      11,
+        phaseId:        22,
+        groupId:        302,
+        chatRoomId:     89,
+        resultId:       "0f8fad5b-d9cb-469f-a165-70867728950e",
+        requestPayload: {
+            room:        "ethicapp-r89",
+            evaluations: [{ agente: "ConversationGuide", respuesta: "Why?" }],
+        },
+    });
+
+    assert.deepEqual(harness.publishedMessages.map(({ chatRoomId, groupId, phaseId }) =>
+        ({ chatRoomId, groupId, phaseId })), [{ chatRoomId: 89, groupId: 302, phaseId: 22 }]);
 });

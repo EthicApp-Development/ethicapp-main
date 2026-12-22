@@ -12,64 +12,50 @@ import {
     findImportedCopy,
     importedCopiesBySource,
 } from "../design-status.js";
-
-function validQuestion() {
-    return {
-        q_text:     "How fair was this decision?",
-        ans_format: { l_pole: "Unfair", r_pole: "Fair", values: 7 },
-    };
-}
-
-function validPhases() {
-    return [{ mode: "individual", instructions: "Answer.", questions: [validQuestion()] }];
-}
+import { listedDesign } from "./fake-listed-design.mjs";
 
 function design(id, overrides = {}) {
-    return {
+    return listedDesign({
         id,
-        type:                 "semantic_differential",
         userOwned:            true,
         archived:             false,
         valid:                true,
-        locked:               false,
+        inUse:                false,
         public:               false,
         visibility:           "private",
         originalDesignId:     null,
         importedFromDesignId: null,
-        metainfo:             { title: `Design ${id}` },
-        phases:               validPhases(),
+        title:                `Design ${id}`,
+        phases:               [],
         ...overrides,
-    };
+    });
 }
 
-// Two errors in phase 1's item (question text, right pole) and one in phase 2
-// (missing instructions).
+// A design stored incomplete with three completeness errors (#1325), as
+// GET /designs/:id returns them.
 function designWithThreeErrors(id, overrides = {}) {
     return design(id, {
-        valid:  false,
-        phases: [
-            {
-                mode:         "individual",
-                instructions: "Answer.",
-                questions:    [{ q_text: "", ans_format: { l_pole: "Unfair", r_pole: "" } }],
-            },
-            { mode: "individual", instructions: "", questions: [validQuestion()] },
+        valid:              false,
+        completenessErrors: [
+            { code: "empty-text", path: "/phases/0/items/0/definition/q_text" },
+            { code: "empty-text", path: "/phases/0/items/0/definition/r_pole" },
+            { code: "empty-text", path: "/phases/1/instructions" },
         ],
         ...overrides,
     });
 }
 
-describe("countDesignErrors (#974)", () => {
-    it("counts nothing for a valid design", () => {
+describe("countDesignErrors (#974, #1325)", () => {
+    it("counts nothing for a complete design", () => {
         assert.equal(countDesignErrors(design(1)), 0);
     });
 
-    it("counts each message of the editor's validator", () => {
+    it("counts the stored completeness errors", () => {
         assert.equal(countDesignErrors(designWithThreeErrors(1)), 3);
     });
 
-    it("counts a design without phases as one error", () => {
-        assert.equal(countDesignErrors(design(1, { phases: [] })), 1);
+    it("counts nothing when the answer carries no errors, as the list", () => {
+        assert.equal(countDesignErrors(design(1, { valid: false })), 0);
     });
 });
 
@@ -97,6 +83,7 @@ describe("deriveDesignStatus (#974)", () => {
             status:        "ready",
             errorCount:    0,
             activityCount: 0,
+            inUse:         false,
             shared:        false,
             archived:      false,
             own:           true,
@@ -109,33 +96,42 @@ describe("deriveDesignStatus (#974)", () => {
         assert.equal(status.errorCount, 3);
     });
 
-    it("follows the stored valid flag, as the launch wizard does", () => {
-        // Flag stale: the validator finds nothing, the design still is not launchable.
-        const stale = deriveDesignStatus(design(1, { valid: false }));
-        assert.equal(stale.status, "errors");
-        assert.equal(stale.errorCount, 0);
+    it("follows the stored completeness, as the launch wizard does", () => {
+        // The list carries no errors: "With errors" without a number.
+        const listed = deriveDesignStatus(design(1, { valid: false }));
+        assert.equal(listed.status, "errors");
+        assert.equal(listed.errorCount, 0);
 
-        const missingFlag = deriveDesignStatus(design(1, { valid: undefined }));
-        assert.equal(missingFlag.status, "errors");
+        // A design not yet saved as v2 has no completeness.
+        const missing = deriveDesignStatus(design(1, { valid: null }));
+        assert.equal(missing.status, "errors");
+
+        // The document's v1 `valid` flag is not read.
+        const v1Flag = deriveDesignStatus({ ...design(1, { valid: null }), design: { valid: true } });
+        assert.equal(v1Flag.status, "errors");
     });
 
     it("says a design used by activities is in use, with their number", () => {
         const counts = activityCountsByDesign([{ designId: 1 }, { designId: 1 }, { designId: 2 }]);
-        const status = deriveDesignStatus(design(1, { locked: true }), counts);
+        const status = deriveDesignStatus(design(1, { inUse: true }), counts);
         assert.equal(status.status, "in-use");
         assert.equal(status.activityCount, 2);
         assert.equal(status.errorCount, 0);
     });
 
-    it("puts in use before errors", () => {
+    // An edit can leave a launched design incomplete (#1368); the launch
+    // wizard leaves it out, so "With errors" lists it.
+    it("puts errors before in use, and keeps whether it is in use", () => {
         const counts = activityCountsByDesign([{ designId: 1 }]);
         const status = deriveDesignStatus(designWithThreeErrors(1), counts);
-        assert.equal(status.status, "in-use");
-        assert.equal(status.errorCount, 0);
+        assert.equal(status.status, "errors");
+        assert.equal(status.errorCount, 3);
+        assert.equal(status.inUse, true);
+        assert.equal(status.activityCount, 1);
     });
 
-    it("says a locked design is in use even without activities of this teacher", () => {
-        const status = deriveDesignStatus(design(1, { locked: true }));
+    it("says a design the server reports in use is in use even without activities of this teacher", () => {
+        const status = deriveDesignStatus(design(1, { inUse: true }));
         assert.equal(status.status, "in-use");
         assert.equal(status.activityCount, 0);
     });
@@ -155,6 +151,41 @@ describe("deriveDesignStatus (#974)", () => {
 
     it("says whether the design is the teacher's own", () => {
         assert.equal(deriveDesignStatus(design(1, { userOwned: false })).own, false);
+    });
+});
+
+// A converted ranking design (#1331): the server says `available: false`, and
+// stores it incomplete.
+describe("deriveDesignStatus, a design not available yet (#1331)", () => {
+    function unavailable(id, overrides = {}) {
+        return design(id, { valid: false, available: false, ...overrides });
+    }
+
+    it("says it is unavailable, not with errors", () => {
+        const status = deriveDesignStatus(unavailable(1));
+        assert.equal(status.status, "unavailable");
+        assert.equal(status.errorCount, 0);
+        assert.equal(status.inUse, false);
+    });
+
+    it("puts unavailable before in use, and keeps whether it is in use", () => {
+        const counts = activityCountsByDesign([{ designId: 1 }, { designId: 1 }]);
+        const status = deriveDesignStatus(unavailable(1, { inUse: true }), counts);
+        assert.equal(status.status, "unavailable");
+        assert.equal(status.inUse, true);
+        assert.equal(status.activityCount, 2);
+    });
+
+    it("keeps the archived flag", () => {
+        const status = deriveDesignStatus(unavailable(1, { archived: true }));
+        assert.equal(status.status, "unavailable");
+        assert.equal(status.archived, true);
+    });
+
+    it("does not mark a design whose answer says nothing about availability", () => {
+        assert.equal(deriveDesignStatus(design(1, { available: null })).status, "ready");
+        assert.equal(deriveDesignStatus(design(1)).status, "ready");
+        assert.equal(deriveDesignStatus(design(1, { available: true })).status, "ready");
     });
 });
 

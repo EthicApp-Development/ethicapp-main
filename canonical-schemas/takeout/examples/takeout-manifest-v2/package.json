@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "takeout-manifest/v2",
+  "kind": "ethicapp_takeout_manifest",
+  "format": "ethicapp-takeout/v2",
+  "generatedAt": "2026-12-20T10:15:00.000Z",
+  "source": { "baseUrl": "https://ethicapp.example.org" },
+  "teacher": { "name": "Ana Rojas" },
+  "activityFormat": "ethicapp-activity-export/v2",
+  "entries": [
+    {
+      "path": "cases/3f2b8c1e-5a4d-4c6b-9e7f-1a2b3c4d5e6f/envelope.json",
+      "kind": "case_envelope",
+      "mediaType": "application/json"
+    },
+    {
+      "path": "cases/3f2b8c1e-5a4d-4c6b-9e7f-1a2b3c4d5e6f/source/case.pdf",
+      "kind": "case_pdf",
+      "mediaType": "application/pdf",
+      "byteCount": 482113,
+      "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+    },
+    {
+      "path": "cases/3f2b8c1e-5a4d-4c6b-9e7f-1a2b3c4d5e6f/representation.json",
+      "kind": "case_representation",
+      "mediaType": "application/json"
+    },
+    {
+      "path": "cases/3f2b8c1e-5a4d-4c6b-9e7f-1a2b3c4d5e6f/rendered/page-1.png",
+      "kind": "case_rendered_page",
+      "mediaType": "image/png"
+    },
+    {
+      "path": "cases/3f2b8c1e-5a4d-4c6b-9e7f-1a2b3c4d5e6f/rendered/page-2.png",
+      "kind": "case_rendered_page",
+      "mediaType": "image/png"
+    },
+    {
+      "path": "designs/8d0f6a2c-1b3e-4f5a-8c7d-9e0f1a2b3c4d/envelope.json",
+      "kind": "design_envelope",
+      "mediaType": "application/json"
+    },
+    {
+      "path": "designs/8d0f6a2c-1b3e-4f5a-8c7d-9e0f1a2b3c4d/design.json",
+      "kind": "design_document",
+      "mediaType": "application/json"
+    },
+    {
+      "path": "designs/c4a1e7b2-6f3d-4a8e-9b0c-2d1e3f4a5b6c/envelope.json",
+      "kind": "design_envelope",
+      "mediaType": "application/json"
+    },
+    {
+      "path": "designs/c4a1e7b2-6f3d-4a8e-9b0c-2d1e3f4a5b6c/design.json",
+      "kind": "design_document",
+      "mediaType": "application/json"
+    },
+    {
+      "path": "activities/1/activity.json",
+      "kind": "activity_document",
+      "mediaType": "application/json"
+    }
+  ],
+  "designs": [
+    {
+      "designUuid": "8d0f6a2c-1b3e-4f5a-8c7d-9e0f1a2b3c4d",
+      "title": "Diferencial semántico: el caso del puente",
+      "exported": true,
+      "document": "designs/8d0f6a2c-1b3e-4f5a-8c7d-9e0f1a2b3c4d/design.json",
+      "storedFormat": "ethicapp-design/v2",
+      "upgradeWarnings": [],
+      "complete": true,
+      "completenessErrors": []
+    },
+    {
+      "designUuid": "c4a1e7b2-6f3d-4a8e-9b0c-2d1e3f4a5b6c",
+      "title": "Ranking of stakeholders",
+      "exported": true,
+      "document": "designs/c4a1e7b2-6f3d-4a8e-9b0c-2d1e3f4a5b6c/design.json",
+      "storedFormat": "ethicapp-v1",
+      "upgradeWarnings": [
+        {
+          "code": "field-defaulted",
+          "path": "/phases/0/instructions"
+        }
+      ],
+      "complete": false,
+      "completenessErrors": [
+        {
+          "code": "empty-text",
+          "path": "/phases/0/instructions"
+        },
+        {
+          "code": "item-type-unavailable",
+          "path": "/phases/0/items/0/type"
+        },
+        {
+          "code": "too-few-elements",
+          "path": "/phases/0/items/0/definition/elements"
+        }
+      ]
+    },
+    {
+      "designUuid": "e6c3a9d4-8b5f-4c0a-9d2e-4f3a5b6c7d8e",
+      "title": null,
+      "exported": false,
+      "storedFormat": "unknown",
+      "errors": [
+        {
+          "code": "invalid-document",
+          "path": ""
+        }
+      ]
+    }
+  ]
+}

@@ -8,11 +8,12 @@
 //   `intervalMs` after the last one sent; a keypress never sends more.
 // - `stopped` goes out once, and only after a `composing`: `idleMs` after
 //   the last edit, on `stop()` (a blur or a submit), when the target changes
-//   (another group, phase or question, a chat that stops accepting
-//   messages, another channel) and on `dispose()`. It goes to the target and
-//   the channel the `composing` went to.
+//   (another chat room, a chat that stops accepting messages, another
+//   channel) and on `dispose()`. It goes to the target and the channel the
+//   `composing` went to.
 // - It knows that an edit happened, never what the draft holds: a payload
-//   carries only `{ phaseId, questionId, groupId, kind }`.
+//   carries only `{ chatRoomId, kind }`, the group's chat room in the phase
+//   (#1378; CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS on the server).
 // - Nothing goes out while the chat is disabled, its target is incomplete,
 //   or the channel is missing or not connected. An emit that throws is
 //   ignored; signals are best-effort and never affect the chat itself.
@@ -33,20 +34,13 @@ function positiveInteger(value) {
     return Number.isInteger(number) && number > 0 ? number : null;
 }
 
-function targetOf({ phaseId, questionId, groupId }) {
-    const target = {
-        phaseId:    positiveInteger(phaseId),
-        questionId: positiveInteger(questionId),
-        groupId:    positiveInteger(groupId),
-    };
-    return target.phaseId && target.questionId && target.groupId ? target : null;
+function targetOf({ chatRoomId }) {
+    const id = positiveInteger(chatRoomId);
+    return id ? { chatRoomId: id } : null;
 }
 
 function sameTarget(left, right) {
-    return Boolean(left && right)
-        && left.phaseId === right.phaseId
-        && left.questionId === right.questionId
-        && left.groupId === right.groupId;
+    return Boolean(left && right) && left.chatRoomId === right.chatRoomId;
 }
 
 const defaultTimers = {
@@ -93,12 +87,7 @@ export function createComposingSignal({
             return false;
         }
         try {
-            channel.emit(CHAT_COMPOSING_EVENT, {
-                phaseId:    target.phaseId,
-                questionId: target.questionId,
-                groupId:    target.groupId,
-                kind,
-            });
+            channel.emit(CHAT_COMPOSING_EVENT, { chatRoomId: target.chatRoomId, kind });
             return true;
         } catch {
             return false;
@@ -146,17 +135,15 @@ export function createComposingSignal({
          * @param {{ isConnected: () => boolean,
          *     emit: (event: string, payload: Object) => void }|null}
          *     options.channel - The teacher socket.
-         * @param {number} options.phaseId
-         * @param {number} options.questionId
-         * @param {number} options.groupId
+         * @param {number} options.chatRoomId - The group's chat room.
          * @param {boolean} options.enabled - The chat accepts the teacher's
          *     messages.
          */
-        update({ channel = null, phaseId, questionId, groupId, enabled = false } = {}) {
+        update({ channel = null, chatRoomId, enabled = false } = {}) {
             if (disposed) {
                 return;
             }
-            const target = enabled && channel ? targetOf({ phaseId, questionId, groupId }) : null;
+            const target = enabled && channel ? targetOf({ chatRoomId }) : null;
             current = target ? { channel, target } : null;
 
             const stillComposingHere = current

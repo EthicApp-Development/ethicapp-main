@@ -2,30 +2,22 @@ import phaseDescriptionTemplatesRegistry, {
     compactPhaseDescriptionTemplatesRegistry,
 } from "./templates/dashboard/phase-description-templates.registry.js";
 import { groupingAlgorithmLabelKey, phaseModeLabelKey } from "../helpers/phase-labels.js";
+import {
+    phaseDescriptionType,
+    phaseQuestions,
+    previousPhaseNumbers,
+    unavailableItemCount,
+} from "../helpers/phase-description-view.js";
 
-let designTransformers = {
+// The phase's items as its template shows them, by design type. A v2 design
+// (#1329) is described as a semantic differential design.
+const designTransformers = Object.freeze({
     semantic_differential: transformSemanticDifferentialPhase,
-    ranking: transformRankingPhase
-};
+});
 
 function transformSemanticDifferentialPhase(ctrl) {
-    ctrl.phaseQuestions = ctrl.phaseDetails.questions.map(q => ({
-        text:                   q.q_text,
-        contentType:            q.q_text_content_type,
-        leftPole:               q.ans_format.l_pole,
-        rightPole:              q.ans_format.r_pole,
-        range:                  q.ans_format.values,
-        justificationRequired:  q.ans_format.just_required,
-        minJustificationLength: q.ans_format.min_just_length,
-    }));
-}
-
-function transformRankingPhase(ctrl) {
-    ctrl.phaseActors = ctrl.phaseDetails.roles.map(actor => ({
-        name: actor.name,
-        justificationRequired: actor.type === 'order',
-        minJustificationLength: actor.wc || 0
-    }));
+    ctrl.phaseQuestions = phaseQuestions(ctrl.designObject, ctrl.phaseDetails);
+    ctrl.unavailableItemCount = unavailableItemCount(ctrl.designObject, ctrl.phaseDetails);
 }
 
 const phaseDescriptionDirective = function() {
@@ -65,9 +57,13 @@ const phaseDescriptionDirective = function() {
                 // The labels are translated; only known names are used as keys.
                 ctrl.phaseModeLabelKey = phaseModeLabelKey(ctrl.phaseDetails.mode);
                 ctrl.groupingAlgorithmLabelKey = groupingAlgorithmLabelKey(ctrl.phaseDetails.grouping_algorithm);
+                ctrl.previousPhaseNumbers =
+                    previousPhaseNumbers(ctrl.designObject, ctrl.phaseDetails);
     
-                const designType = ctrl.designObject.type;
-                const transformer = designTransformers[designType];
+                const designType = phaseDescriptionType(ctrl.designObject);
+                const transformer = Object.hasOwn(designTransformers, designType ?? "")
+                    ? designTransformers[designType]
+                    : null;
     
                 if (!transformer) {
                     console.warn(`[phaseDescription] Unsupported phase type: ${designType}`);
@@ -78,7 +74,8 @@ const phaseDescriptionDirective = function() {
             };
 
             ctrl.getTemplateUrl = function() {
-                if (!ctrl.designObject || !ctrl.designObject.type) {
+                const designType = phaseDescriptionType(ctrl.designObject);
+                if (!designType) {
                     // console.warn(`[phaseDescription] Waiting for designObject to be ready...`);
                     return '/assets/static/views/teacher/fragments/default-phase-description.html';
                 }
@@ -86,9 +83,11 @@ const phaseDescriptionDirective = function() {
                 const registry = ctrl.compact
                     ? compactPhaseDescriptionTemplatesRegistry
                     : phaseDescriptionTemplatesRegistry;
-                const templateUrl = registry[ctrl.designObject.type];
+                const templateUrl = Object.hasOwn(registry, designType)
+                    ? registry[designType]
+                    : null;
                 if (!templateUrl) {
-                    console.error(`[phaseDescription] No template found for design type: ${ctrl.designObject.type}`);
+                    console.error(`[phaseDescription] No template found for design type: ${designType}`);
                     return '/assets/static/views/teacher/fragments/default-phase-description.html';
                 }
                 return templateUrl;

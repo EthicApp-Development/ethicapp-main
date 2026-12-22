@@ -43,7 +43,9 @@ function makeRegistry(jobsServiceOverrides = {}) {
         isAiAdditionsConfigured: async () => false,
     });
     registry.initialized = true;
-    registry.services.set("svc-a", { id: "svc-a", development: true });
+    registry.services.set("svc-a", {
+        id: "svc-a", development: true, supportedItemTypes: ["semantic-differential"],
+    });
     return { registry, jobsService };
 }
 
@@ -85,7 +87,7 @@ test("dispatchHook: creates job with context fields", async () => {
 
     await registry.dispatchHook(
         "phase-started",
-        { sessionId: 1, phaseId: 2, questionId: 3, groupId: 4, userId: 5 },
+        { sessionId: 1, phaseId: 2, groupId: 4, userId: 5 },
         { enabledServiceIds: ["svc-a"] }
     );
 
@@ -94,6 +96,76 @@ test("dispatchHook: creates job with context fields", async () => {
     assert.equal(calls[0].hookName, "phase-started");
     assert.equal(calls[0].sessionId, 1);
     assert.equal(calls[0].phaseId, 2);
+    assert.equal(Object.hasOwn(calls[0], "questionId"), false, "question_id is no longer written");
+});
+
+test("dispatchHook: creates jobs with the ids of the generic model a v2 context names (#1376)", async () => {
+    const calls = [];
+    const { registry } = makeRegistry({
+        createJob: async (args) => {
+            calls.push(args);
+            return { id: JOB_UUID };
+        },
+    });
+    for (const hookName of ["student-response-submitted", "chat-message-received"]) {
+        registry.hookSubscribers.set(hookName, [{ serviceId: "svc-a", handler: async () => {} }]);
+    }
+
+    await registry.dispatchHook("student-response-submitted", {
+        contextVersion: 2, sessionId: 1, phaseId: 2, groupId: 4, userId: 5,
+        responseId: 9001, itemInstanceId: 501, itemType: "semantic-differential",
+        source: { kind: "response", id: 9001 },
+    }, { enabledServiceIds: ["svc-a"] });
+    await registry.dispatchHook("chat-message-received", {
+        contextVersion: 2, sessionId: 1, phaseId: 2, groupId: 4, userId: 5,
+        chatRoomId: 88, chatMessageId: 4242, itemInstanceId: null,
+        source: { kind: "chat_message", id: 4242 },
+    }, { enabledServiceIds: ["svc-a"] });
+
+    const ids = ({ itemInstanceId, responseId, chatMessageId, chatRoomId }) =>
+        ({ itemInstanceId, responseId, chatMessageId, chatRoomId });
+    assert.deepEqual(calls.map(ids), [
+        { itemInstanceId: 501, responseId: 9001, chatMessageId: null, chatRoomId: null },
+        { itemInstanceId: null, responseId: null, chatMessageId: 4242, chatRoomId: 88 },
+    ]);
+});
+
+test("dispatchHook: a response hook reaches only the services that support its item type (#1376)", async () => {
+    const calls = [];
+    const { registry } = makeRegistry({
+        createJob: async (args) => {
+            calls.push(args);
+            return { id: JOB_UUID };
+        },
+    });
+    registry.services.set("svc-ranking", {
+        id: "svc-ranking", development: true, supportedItemTypes: ["rankable-list"],
+    });
+    registry.services.set("svc-undeclared", { id: "svc-undeclared", development: true });
+    const reached = [];
+    for (const hookName of ["student-response-submitted", "phase-started"]) {
+        registry.hookSubscribers.set(hookName, ["svc-a", "svc-ranking", "svc-undeclared"]
+            .map(serviceId => ({ serviceId, handler: async () => { reached.push(`${serviceId}:${hookName}`); } })));
+    }
+    const enabledServiceIds = ["svc-a", "svc-ranking", "svc-undeclared"];
+
+    await registry.dispatchHook("student-response-submitted",
+        { sessionId: 1, phaseId: 2, itemType: "semantic-differential" }, { enabledServiceIds });
+    await registry.dispatchHook("student-response-submitted",
+        { sessionId: 1, phaseId: 2, itemType: "rankable-list" }, { enabledServiceIds });
+    await registry.dispatchHook("student-response-submitted",
+        { sessionId: 1, phaseId: 2 }, { enabledServiceIds });
+    // A phase hook is not filtered by item type.
+    await registry.dispatchHook("phase-started", { sessionId: 1, phaseId: 2 }, { enabledServiceIds });
+
+    assert.deepEqual(reached, [
+        "svc-a:student-response-submitted",
+        "svc-ranking:student-response-submitted",
+        "svc-a:phase-started",
+        "svc-ranking:phase-started",
+        "svc-undeclared:phase-started",
+    ]);
+    assert.equal(calls.length, reached.length, "a filtered service gets no job");
 });
 
 test("dispatchHook: writes the context's source to the job it creates (#946)", async () => {
@@ -114,7 +186,7 @@ test("dispatchHook: writes the context's source to the job it creates (#946)", a
 
     const source = { kind: "response", id: 41 };
     await registry.dispatchHook("student-response-submitted",
-        { sessionId: 1, phaseId: 2, questionId: 3, userId: 5, source },
+        { sessionId: 1, phaseId: 2, userId: 5, itemType: "semantic-differential", source },
         { enabledServiceIds: ["svc-a"] });
     await registry.dispatchHook("phase-started", { sessionId: 1, phaseId: 2 },
         { enabledServiceIds: ["svc-a"] });
@@ -672,7 +744,7 @@ test("dispatchGlobalHook: creates a job with null activity columns", async () =>
     assert.equal(calls[0].hookName, "case-created");
     assert.equal(calls[0].sessionId, null);
     assert.equal(calls[0].phaseId, null);
-    assert.equal(calls[0].questionId, null);
+    assert.equal(calls[0].itemInstanceId, null);
     assert.equal(calls[0].groupId, null);
     assert.equal(calls[0].userId, 7);
 });
@@ -1174,13 +1246,15 @@ test("dispatchHook: a stored instantiation report is announced to the session's 
         },
     }]);
 
-    await registry.dispatchHook("student-response-submitted", { sessionId: 1, phaseId: 2, questionId: 3 }, {
+    await registry.dispatchHook("student-response-submitted", {
+        sessionId: 1, phaseId: 2, itemInstanceId: 3, itemType: "semantic-differential",
+    }, {
         enabledServiceIds: ["svc-a"],
     });
 
     assert.deepEqual(announced, [{
         sessionId: 1,
-        payload:   { serviceId: "svc-a", sessionId: 1, phaseId: 2, questionId: 3 },
+        payload:   { serviceId: "svc-a", sessionId: 1, phaseId: 2, itemInstanceId: 3 },
     }]);
 });
 

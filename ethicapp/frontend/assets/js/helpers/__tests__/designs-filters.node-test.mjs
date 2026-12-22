@@ -20,10 +20,11 @@ import {
     statusFilterSearchValue,
 } from "../designs-filters.js";
 import { buildDesignTables } from "../designs-table.js";
+import { listedDesign } from "./fake-listed-design.mjs";
 
 function makeRows() {
-    const own = (id, title, fields) => ({
-        id, userOwned: true, valid: true, visibility: "private", metainfo: { title }, ...fields,
+    const own = (id, title, fields) => listedDesign({
+        id, userOwned: true, valid: true, visibility: "private", title, ...fields,
     });
     const designs = [
         own(1, "Ética en la IA", {
@@ -36,7 +37,7 @@ function makeRows() {
         own(4, "Privacidad en apps de salud", {
             associatedCase: { title: "Datos de pacientes" }, visibility: "public",
         }),
-        own(5, "Conflicto de interés", { locked: true }),
+        own(5, "Conflicto de interés", { inUse: true }),
         own(6, "Archivado", { archived: true }),
         { ...own(7, "Theirs", { visibility: "public" }), userOwned: false },
     ];
@@ -44,6 +45,24 @@ function makeRows() {
 }
 
 const ids = rows => rows.map(row => row.id).sort((left, right) => left - right);
+
+// A converted ranking design (#1331) has its own status: "All" lists it,
+// and the status chips do not, so "With errors" (the launch wizard's link)
+// leaves it out.
+describe("designs filters, a design not available yet (#1331)", () => {
+    const rows = buildDesignTables([
+        listedDesign({ id: 1, userOwned: true, valid: true, title: "Ready" }),
+        listedDesign({ id: 2, userOwned: true, valid: false, available: false, title: "Ranking" }),
+        listedDesign({ id: 3, userOwned: true, valid: false, available: false, inUse: true, title: "Used" }),
+    ], []).mine;
+
+    it("is listed under All only, among the status chips", () => {
+        assert.deepEqual(ids(filterDesignRows(rows)), [1, 2, 3]);
+        assert.deepEqual(ids(filterDesignRows(rows, { status: DESIGNS_FILTER_READY })), [1]);
+        assert.deepEqual(ids(filterDesignRows(rows, { status: DESIGNS_FILTER_ERRORS })), []);
+        assert.deepEqual(ids(filterDesignRows(rows, { status: DESIGNS_FILTER_IN_USE })), []);
+    });
+});
 
 describe("designs filters, status chips", () => {
     const rows = makeRows();

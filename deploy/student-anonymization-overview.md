@@ -202,8 +202,9 @@ Decisions of 2026-10-29 (#877):
 
 - Authorship attribution is kept. The author names stay in the teacher's
   cases (`author_firstname`, `author_lastname`, `ethical_case_author`), in
-  their designs (`metainfo.author`) and in other teachers' copies
-  (`source_*_author`, `attribution_text`). What is erased is the account
+  their designs (`metainfo.author` in v1 documents, and `author_name` since
+  V55, #1353) and in other teachers' copies (`source_*_author`,
+  `attribution_text`). What is erased is the account
   identity and the author emails.
 - Case texts and PDFs are not changed; the terms of service say so (#880).
 - Open activities are finished first, as the teacher's own "finish" does.
@@ -281,9 +282,19 @@ next request: the auth backend drops a session whose account is inactive
 (`deserializeUser`) or whose `session_version` changed (`sessionPolicy.js`),
 and NGINX checks every ethicapp request against it.
 
-ethicapp attributes a design whose creator is anonymized to the author name
-it keeps (`metainfo.author`), never to "Former Teacher <id>" or its address,
-in the design list and in the attribution of new copies.
+Before the transfer, the forgetting writes the teacher's name, as the account
+holds it before the per-account step replaces it (first and last names, or
+the account's name, never the email), into `designs.author_name` (V55, #1353)
+of every design of the teacher that is kept, transferred or not. A design that
+already has an `author_name`, received from a teacher forgotten earlier,
+keeps it. Other teachers' designs are not changed.
+
+ethicapp attributes a design whose creator is anonymized to `author_name`,
+or, for a v1 document not yet converted to v2, to `metainfo.author`; never to
+"Former Teacher <id>" or its address, in the design list and in the
+attribution of new copies. Design documents v2 have no `metainfo`; the
+cutover script fills `author_name` from `metainfo.author` for designs whose
+creator was forgotten before it (#1350).
 
 ## Deletion of upload files
 
@@ -458,7 +469,7 @@ run status, failed account count, and restoration checks.
 - Forgetting a teacher with a recipient makes the recipient the owner of the
   teacher's designs, and ethicapp's design list names the owner as the
   author of a public design; the design keeps the original author in
-  `metainfo.author`.
+  `author_name` (and, in a v1 document, `metainfo.author`).
 - A request already authorized before the teacher was forgotten can still
   write after the commit, for example create a case. The account is then
   anonymized and inactive, so the row is unreachable, but it is not handled

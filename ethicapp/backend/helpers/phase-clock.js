@@ -52,11 +52,15 @@ import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
 import { getStatusCode } from "../../common/modules/session-status.js";
 import { sessionTimeMode, TIME_MODES } from "./session-time-mode.js";
+import { activityDesignDocumentSql } from "./activity-design.js";
 
 const FINISHED = getStatusCode("finished");
 
-// $1 session id. One row when the session exists. The design is the one of
-// the activity launched in the session, as phase-start-helper.js reads it; a
+// The design the activity runs (its snapshot, #1368).
+const ACTIVITY_DESIGN = activityDesignDocumentSql("a");
+
+// $1 session id. One row when the session exists. The design is the one the
+// activity launched in the session runs, as phase-start-helper.js reads it; a
 // session without an activity or a design without phases has a phase count
 // of zero.
 export const PHASE_CLOCK_SQL = `
@@ -69,16 +73,12 @@ export const PHASE_CLOCK_SQL = `
            st.ends_at,
            (
                SELECT CASE
-                          WHEN jsonb_typeof(d.design -> 'phases') = 'array'
-                              THEN jsonb_array_length(d.design -> 'phases')
+                          WHEN jsonb_typeof(${ACTIVITY_DESIGN} -> 'phases') = 'array'
+                              THEN jsonb_array_length(${ACTIVITY_DESIGN} -> 'phases')
                           ELSE 0
                       END
                FROM activity AS a
-               INNER JOIN designs AS d
-                   ON a.design = d.id
                WHERE a.session = s.id
-               ORDER BY a.id DESC
-               LIMIT 1
            ) AS design_phase_count,
            clock_timestamp() AS server_now
     FROM sessions AS s

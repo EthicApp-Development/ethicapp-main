@@ -5,7 +5,10 @@ import {
   ACCOUNT_FORGETTING_ERRORS,
   createAccountForgettingService
 } from '../account-forgetting.service.js';
-import { ERASE_DESIGN_AUTHOR_EMAILS_SQL } from '../../helpers/teacher-materials-helper.js';
+import {
+  ERASE_DESIGN_AUTHOR_EMAILS_SQL,
+  teacherAttributionName
+} from '../../helpers/teacher-materials-helper.js';
 
 // Forgetting a teacher (#877), with a fake database: the order of the
 // statements, the refusals before and inside the transaction, and the
@@ -29,6 +32,8 @@ const STEPS = [
   [/^SELECT count\(\*\)::integer AS open_activities/, 'COUNT open activities'],
   [/^INSERT INTO student_anonymization_runs/, 'INSERT run'],
   [/^SELECT DISTINCT lower\(author\.author_email\)/, 'SELECT author emails'],
+  [/^SELECT firstname, lastname, name FROM users WHERE id = \$1$/, 'SELECT teacher name'],
+  [/^UPDATE designs SET author_name = \$2 WHERE creator = \$1 AND author_name IS NULL$/, 'ATTRIBUTE designs'],
   [/^SELECT d\.id FROM designs d/, 'SELECT deletable designs'],
   [/^SELECT c\.id, c\.pdf_path/, 'SELECT deletable cases'],
   [/^DELETE FROM designs/, 'DELETE designs'],
@@ -38,7 +43,6 @@ const STEPS = [
   [/^UPDATE ethical_cases SET creator/, 'TRANSFER cases'],
   [/^UPDATE designs SET creator/, 'TRANSFER designs'],
   [/^UPDATE sessions SET creator/, 'TRANSFER activities'],
-  [/^UPDATE differential SET creator/, 'TRANSFER differential'],
   [/^SELECT \(SELECT count\(\*\)::integer FROM ethical_cases WHERE creator = \$1\) AS cases,.*case_copies_by_others/, 'COUNT totals'],
   [/^SELECT \(SELECT count\(\*\)::integer FROM ethical_cases WHERE creator = \$1\) AS cases, \(SELECT count\(\*\)::integer FROM designs WHERE creator = \$1\) AS designs, \(SELECT count\(\*\)::integer FROM sessions/, 'COUNT remaining'],
   [/^UPDATE ethical_cases SET author_email/, 'ERASE case emails'],
@@ -81,6 +85,7 @@ function createFakePool({
   participationOwners = [],
   erasedDesignCreators = [],
   ownTakeoutPaths = [],
+  teacherName = { firstname: 'Tom', lastname: 'Teacher', name: 'Tom Teacher' },
   failOn = null
 } = {}) {
   const clientCalls = [];
@@ -107,6 +112,10 @@ function createFakePool({
         return { rows: [{ id: '91' }] };
       case 'SELECT author emails':
         return { rows: [{ email: 'tom.author@example.com' }] };
+      case 'SELECT teacher name':
+        return { rows: teacherName ? [teacherName] : [] };
+      case 'ATTRIBUTE designs':
+        return { rowCount: 2 };
       case 'SELECT deletable designs':
         return { rows: deletableDesigns };
       case 'SELECT deletable cases':
@@ -216,6 +225,7 @@ describe('forgetTeacher', () => {
       'COUNT open activities',
       'INSERT run',
       'SELECT author emails',
+      'SELECT teacher name',
       'SELECT takeout owners',
       'SELECT deletable designs',
       'SELECT deletable cases',
@@ -223,6 +233,8 @@ describe('forgetTeacher', () => {
       'SELECT case authors',
       'DELETE cases',
       'DELETE orphan authors',
+      // The kept designs, attributed to the teacher's name (#1353).
+      'ATTRIBUTE designs',
       'ERASE case emails',
       'ERASE author emails',
       'ERASE design emails',
@@ -232,11 +244,10 @@ describe('forgetTeacher', () => {
       'STEP lock',
       // The groups the teacher wrote in, whose mediation decisions are
       // redacted (#1222); none here.
-      'SELECT tmid AS',
-      'UPDATE differential_selection SET',
-      'UPDATE differential_chat SET',
-      'UPDATE chat SET',
-      'UPDATE actor_selection SET',
+      'SELECT room.group_id, message.content',
+      // The generic model's responses and chat messages (#1370).
+      'WITH redacted AS',
+      'UPDATE chat_messages SET',
       'SELECT id, raw_payload,',
       'SELECT id, outbound_payload',
       'UPDATE sesusers SET',
@@ -259,6 +270,9 @@ describe('forgetTeacher', () => {
     assert.deepEqual(call(pool.clientCalls, 'LOCK accounts').params, [[22]]);
     assert.equal(call(pool.clientCalls, 'INSERT run').params[2], 'P');
     assert.deepEqual(call(pool.clientCalls, 'SELECT deletable cases').params, [22, [7]]);
+    // The name read before the per-account step replaces it (#1353).
+    assert.deepEqual(call(pool.clientCalls, 'SELECT teacher name').params, [22]);
+    assert.deepEqual(call(pool.clientCalls, 'ATTRIBUTE designs').params, [22, 'Tom Teacher']);
     // The teacher's account email and the linked author email are erased.
     assert.deepEqual(call(pool.clientCalls, 'ERASE case emails').params, [
       ['tom@example.com', 'tom.author@example.com'],
@@ -312,11 +326,16 @@ describe('forgetTeacher', () => {
     });
 
     assert.deepEqual(call(pool.clientCalls, 'LOCK accounts').params, [[22, 40]]);
-    for (const step of ['TRANSFER cases', 'TRANSFER designs', 'TRANSFER activities', 'TRANSFER differential']) {
+    for (const step of ['TRANSFER cases', 'TRANSFER designs', 'TRANSFER activities']) {
       assert.deepEqual(call(pool.clientCalls, step).params, [22, 40], step);
     }
     assert.equal(steps(pool.clientCalls).includes('DELETE designs'), false);
     assert.equal(steps(pool.clientCalls).includes('DELETE cases'), false);
+    // The designs are attributed while the teacher is still their creator.
+    const order = steps(pool.clientCalls);
+    assert.ok(order.indexOf('ATTRIBUTE designs') > -1);
+    assert.ok(order.indexOf('ATTRIBUTE designs') < order.indexOf('TRANSFER designs'));
+    assert.deepEqual(call(pool.clientCalls, 'ATTRIBUTE designs').params, [22, 'Tom Teacher']);
     assert.equal(steps(pool.clientCalls).includes('INSERT upload deletions'), false);
     assert.equal(result.recipientId, 40);
     assert.deepEqual(result.materials.transferred, { cases: 2, designs: 3, activities: 4 });
@@ -363,6 +382,20 @@ describe('forgetTeacher', () => {
     ]);
     assert.equal(result.uploadDeletions, 4);
     assert.deepEqual(result.materials.authorEmails, { cases: 1, authors: 0, designs: 3, rerenders: 0 });
+  });
+
+  it('writes no author name when the account has none (#1353)', async () => {
+    const pool = createFakePool({ teacherName: { firstname: ' ', lastname: null, name: '' } });
+
+    const result = await service(pool).forgetTeacher({
+      adminUserId: 7,
+      userId: 22,
+      expectedEmail: STORED_EMAIL,
+      finishActivities: finishSucceeding()
+    });
+
+    assert.equal(result.status, 'anonymized');
+    assert.equal(steps(pool.clientCalls).includes('ATTRIBUTE designs'), false);
   });
 
   it('delays the deletion of a case directory the PDF worker may still be writing', async () => {
@@ -641,4 +674,18 @@ describe('previewTeacherForgetting', () => {
       assert.equal(pool.released, 1);
     });
   }
+});
+
+describe('teacherAttributionName (#1353)', () => {
+  it('joins the first and last names, as ethicapp names an author', () => {
+    assert.equal(teacherAttributionName({ firstname: 'Tomasa', lastname: 'Teacher', name: 'T. Teacher' }), 'Tomasa Teacher');
+    assert.equal(teacherAttributionName({ firstname: ' Tomasa ', lastname: '', name: 'T. Teacher' }), 'Tomasa');
+    assert.equal(teacherAttributionName({ firstname: null, lastname: 'Teacher', name: null }), 'Teacher');
+  });
+
+  it('falls back to the name, and never to the email', () => {
+    assert.equal(teacherAttributionName({ firstname: '', lastname: null, name: ' T. Teacher ' }), 'T. Teacher');
+    assert.equal(teacherAttributionName({ firstname: '', lastname: '', name: '', mail: 'tomasa@example.invalid' }), null);
+    assert.equal(teacherAttributionName(undefined), null);
+  });
 });

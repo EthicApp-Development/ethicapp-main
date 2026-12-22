@@ -39,7 +39,7 @@ function jsonArray(expression) {
 
 /**
  * A SQL expression for the per-message author name of the agent message
- * aliased `messageAlias` (a chat or differential_chat row), or NULL when its
+ * aliased `messageAlias` (a chat_messages row), or NULL when its
  * callback result names none. `agentAlias` is the joined
  * external_service_agents row. Use it ahead of the canonical name:
  * `COALESCE(<expression>, esa.display_name, u.name)`.

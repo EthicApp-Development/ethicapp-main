@@ -96,7 +96,7 @@ async function loadApplication() {
         (await results.list()).map(result => ({
             resultId:    result.id,
             phaseId:     result.phaseId ?? result.rawPayload.phaseId,
-            questionId:  result.questionId,
+            itemInstanceId: result.itemInstanceId,
             component:   { componentId: "integration-component" },
             payload:     { text: result.rawPayload.text },
             message:     null,
@@ -137,8 +137,8 @@ async function createActivity(teacher, students, {
         RETURNING id;
     `);
     const design = {
-        type:   "semantic_differential",
-        phases: [
+        schemaVersion: "ethicapp-design/v2",
+        phases:        [
             { externalServices: { enabledServiceIds: serviceIds } },
             {},
             {},
@@ -155,10 +155,11 @@ async function createActivity(teacher, students, {
         VALUES ('Integration session', '', $1, now(), 2, 'R', $2)
         RETURNING id;
     `, [teacher.uid, version.id]);
-    await query(
-        "INSERT INTO activity (design, session) VALUES ($1, $2);",
-        [designRow.id, session.id]
-    );
+    // The activity runs its design snapshot (V57, #1380).
+    await query(`
+        INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+        VALUES ($1, $2, $3::jsonb, 'ethicapp-design/v2');
+    `, [designRow.id, session.id, JSON.stringify(design)]);
     for (const user of [teacher, ...students]) {
         await query("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2);", [session.id, user.uid]);
     }
@@ -183,15 +184,15 @@ async function storeResult(sessionId, phaseId, user, text, minute, {
 } = {}) {
     const [job] = await query(`
         INSERT INTO external_service_jobs
-            (service_id, hook_name, status, session_id, phase_id, question_id, user_id)
-        VALUES ($1, 'student-response-submitted', 'completed', $2, $3, 1, $4)
+            (service_id, hook_name, status, session_id, phase_id, user_id)
+        VALUES ($1, 'student-response-submitted', 'completed', $2, $3, $4)
         RETURNING id;
     `, [SERVICE_ID, sessionId, phaseId, user.uid]);
     const [result] = await query(`
         INSERT INTO external_service_results
             (job_id, correlation_id, service_id, status, session_id, phase_id,
-             question_id, user_id, raw_payload, received_at)
-        VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $8::jsonb, $9)
+             user_id, raw_payload, received_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
         RETURNING id;
     `, [
         job.id, String(job.id), SERVICE_ID, status, sessionId, phaseId, user.uid,
@@ -272,7 +273,8 @@ describe(ROUTE, { skip: SKIP_REASON }, () => {
             serviceId:   SERVICE_ID,
             resultId:    ids.first,
             phaseId:     activity.phaseIds[0],
-            questionId:  1,
+            // A result about no item instance (#1376).
+            itemInstanceId: null,
             component:   { componentId: "integration-component" },
             payload:     { text: "First" },
             message:     null,

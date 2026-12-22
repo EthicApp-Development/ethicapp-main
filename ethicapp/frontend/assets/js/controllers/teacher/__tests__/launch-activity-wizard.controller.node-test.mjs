@@ -9,22 +9,28 @@ import {
     LaunchActivityWizardController,
     stepFromSearch,
 } from "../launch-activity-wizard.controller.js";
+import { listedDesign } from "../../../helpers/__tests__/fake-listed-design.mjs";
 
 const template = readFileSync(new URL(
     "../../../../static/views/teacher/activity.new.html", import.meta.url), "utf8");
 
+// Listed designs (#1326): the document's title, validity and phases under `design`.
 const DESIGNS = [
-    {
-        id:        1, userOwned: true, archived:  false, valid:     true, createdAt: "2026-01-01T00:00:00Z",
-        metainfo:  { title: "Puente" }, phases:    [{ mode: "individual", questions: [{}] }],
-    },
-    {
-        id:             2, userOwned:      true, archived:       false, valid:          true, createdAt:      "2026-10-31T00:00:00Z",
-        usesAiServices: true, metainfo:       { title: "Privacidad" },
-        phases:         [{ mode:             "team", stdntAmount:      3, chat:             true, questions:        [],
-            externalServices: { enabledServiceIds: ["tutor"] } }],
-    },
-    { id: 3, userOwned: true, archived: false, valid: false, metainfo: { title: "Roto" }, phases: [] },
+    listedDesign({
+        id:     1, userOwned: true, archived: false, valid: true, createdAt: "2026-01-01T00:00:00Z",
+        title:  "Puente",
+        phases: [{ mode: "individual", items: [{}] }],
+    }),
+    listedDesign({
+        id:             2, userOwned: true, archived: false, valid: true, createdAt: "2026-10-31T00:00:00Z",
+        usesAiServices: true,
+        title:          "Privacidad",
+        phases:         [{
+            mode: "team", stdntAmount: 3, chat: true, items: [],
+            externalServices: { enabledServiceIds: ["tutor"] },
+        }],
+    }),
+    listedDesign({ id: 3, userOwned: true, archived: false, valid: false, title: "Roto", phases: [] }),
 ];
 
 // A fake $location whose search changes reach the controller as Angular's
@@ -146,7 +152,7 @@ describe("launch wizard, step 1", () => {
             { totalMinutes: 0, timedPhaseCount: 0, phaseCount: 1 });
         assert.equal(vm.preview.plannedDurationText, null);
 
-        DESIGNS[1].phases[0].durationMinutes = 15;
+        DESIGNS[1].design.phases[0].durationMinutes = 15;
         try {
             vm.refreshPreview();
             assert.deepEqual(vm.preview.plannedDuration,
@@ -154,7 +160,7 @@ describe("launch wizard, step 1", () => {
             assert.deepEqual(vm.preview.plannedDurationText,
                 { key: "phase_duration_minutes", values: { minutes: 15 } });
         } finally {
-            delete DESIGNS[1].phases[0].durationMinutes;
+            delete DESIGNS[1].design.phases[0].durationMinutes;
         }
     });
 

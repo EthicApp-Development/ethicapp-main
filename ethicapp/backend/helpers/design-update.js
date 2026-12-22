@@ -1,16 +1,23 @@
-// Rules for PATCH /designs/:id (#730). Launching an activity locks its design
-// (`designs.locked`), so the activity keeps the content it started with; a
-// locked design's content can no longer change. Archiving and sharing
-// (`/archive`, `/toggle_public`) do not change the content and stay allowed:
-// `/toggle_public` writes only the design's visibility, never its case_id, and
-// never changes the case (#1009).
+import * as config from "../config/database.config.js";
+import * as rpg2 from "../db/rest-pg-2.js";
+import { DEFAULT_LANGUAGE_CODE } from "./sharing-policy-helper.js";
 
-export const DESIGN_LOCKED_CODE = "DESIGN_LOCKED";
+// Rules for PATCH /designs/:id (#730). A launched design can be edited (epic
+// #1364, decision D): each activity runs the snapshot of the design it was
+// launched with (`activity.design_snapshot`, #1368), so a save does not
+// check whether activities use it. The snapshot holds the document only: the
+// design's case and language stay columns of `designs` (roadmap #1294,
+// decision 12), which running activities read live, so a design that has an
+// activity keeps them (saveDesignContent(), review of wave 2). Archiving and
+// sharing (`/archive`, `/toggle_public`) do not change the content:
+// `/toggle_public` writes only the design's visibility, never its case_id,
+// and never changes the case (#1009). A design that activities use is still
+// never deleted (DELETE /designs/:id checks for activities).
 
-// The content update. `locked IS NOT TRUE` repeats the lock check inside the
-// UPDATE itself, so a design locked after the check is still not modified;
-// no returned row means the design is locked.
-export const UPDATE_UNLOCKED_DESIGN_SQL = `
+// The content update, with the document's completeness (#1325): $9 complete
+// and $10 completeness_errors. It runs whether or not activities use the
+// design; no returned row means the design no longer exists.
+export const UPDATE_DESIGN_SQL = `
     UPDATE designs
     SET design = $1,
         case_id = $2,
@@ -18,22 +25,15 @@ export const UPDATE_UNLOCKED_DESIGN_SQL = `
         public = $5,
         license_code = $6,
         attribution_text = $7,
-        language_code = $8
+        language_code = $8,
+        complete = $9,
+        completeness_errors = $10
     WHERE id = $3
-      AND locked IS NOT TRUE
     RETURNING id
 `;
 
-export function designLockedRefusal() {
-    return {
-        status: 409,
-        body:   {
-            status:  "err",
-            code:    DESIGN_LOCKED_CODE,
-            message: "This design is used by an activity and can no longer be edited. "
-                + "Duplicate it to make changes.",
-        },
-    };
+export function designNotFoundRefusal() {
+    return { status: 404, body: { status: "err", message: "Design not found" } };
 }
 
 function sameId(left, right) {
@@ -41,17 +41,158 @@ function sameId(left, right) {
 }
 
 // Why the session user cannot update `existingDesign` (as read from
-// `designs`: id, creator, locked), as `{ status, body }`, or null when the
-// update may proceed. Another teacher's design gets the same 404 as a missing
-// one, so the answer does not reveal that it exists (#929, epic #923).
+// `designs`: id, creator), as `{ status, body }`, or null when the update may
+// proceed. Another teacher's design gets the same 404 as a missing one, so
+// the answer does not reveal that it exists (#929, epic #923). A launched
+// design may be updated (decision D).
 export function designUpdateRefusal(existingDesign, sessionUid) {
     // rest-pg-2's singleSQL returns {} when no row matches.
     if (!existingDesign?.id || !sameId(sessionUid, existingDesign.creator)) {
-        return { status: 404, body: { status: "err", message: "Design not found" } };
-    }
-    if (existingDesign.locked === true) {
-        return designLockedRefusal();
+        return designNotFoundRefusal();
     }
 
     return null;
+}
+
+export const DESIGN_CASE_LOCKED_CODE = "DESIGN_CASE_LOCKED";
+
+const DESIGN_CASE_LOCKED_MESSAGES = Object.freeze({
+    es_CL: "Este diseño tiene actividades, así que su caso y su idioma no se pueden cambiar. "
+        + "El resto del diseño se puede editar.",
+    en_US: "This design has activities, so its case and its language cannot be changed. "
+        + "The rest of the design can be edited.",
+});
+
+// The canonical locale rule (AGENTS.md): Spanish only for a Spanish locale.
+function normalizeLocale(value) {
+    return /^es(?:[-_]|$)/iu.test(String(value ?? "").trim()) ? "es_CL" : "en_US";
+}
+
+/**
+ * The 409 answer of PATCH /designs/:id when the save would change the case or
+ * the language of a design that has activities.
+ * @param {string} [locale] - The request's locale; Spanish gives es_CL, and
+ *     anything else en_US.
+ * @returns {{ status: number, body: { status: string, code: string, message: string } }}
+ */
+export function designCaseLockedRefusal(locale) {
+    return {
+        status: 409,
+        body:   {
+            status:  "err",
+            code:    DESIGN_CASE_LOCKED_CODE,
+            message: DESIGN_CASE_LOCKED_MESSAGES[normalizeLocale(locale)],
+        },
+    };
+}
+
+function sameCaseId(left, right) {
+    const stored = left ?? null;
+    const requested = right ?? null;
+    return stored === null || requested === null ? stored === requested : sameId(stored, requested);
+}
+
+/**
+ * Whether a save changes the design's case (clearing it included) or its
+ * language, compared with the stored row. A design stored without a language
+ * has the default one, as the designs API and the activity locale read it.
+ * @param {{ case_id: number|null, language_code: string|null }} stored
+ * @param {{ caseId: number|null, languageCode: string|null }} requested
+ * @returns {boolean}
+ */
+export function changesCaseOrLanguage(stored, { caseId, languageCode }) {
+    const storedLanguage = stored.language_code || DEFAULT_LANGUAGE_CODE;
+    return !sameCaseId(stored.case_id, caseId)
+        || storedLanguage !== (languageCode || DEFAULT_LANGUAGE_CODE);
+}
+
+// $1 design id. Locks the design's row: a launch locks it too before it
+// inserts the activity.
+export const LOCK_DESIGN_COLUMNS_SQL = `
+    SELECT case_id, language_code
+    FROM designs
+    WHERE id = $1
+    FOR UPDATE
+`;
+
+// $1 design id. Run as a statement of its own once the row is locked, so it
+// sees the activity of a launch that committed while the save waited.
+export const DESIGN_HAS_ACTIVITY_SQL = `
+    SELECT EXISTS (
+        SELECT 1
+        FROM activity
+        WHERE activity.design = $1
+    ) AS launched
+`;
+
+async function defaultConnect() {
+    const db = await rpg2.getDBInstance(config.dbconnString);
+    return db.connect();
+}
+
+/**
+ * Writes a design's content and columns (UPDATE_DESIGN_SQL) in one
+ * transaction, unless the design has an activity and the save changes its
+ * case or its language.
+ *
+ * The transaction locks the design's row first, then checks its activities in
+ * a statement of its own. A launch locks the same row before it inserts its
+ * activity, so either the launch commits first and the check sees its
+ * activity, or it waits until the save commits. The stored case and language
+ * compared are the ones of the locked row.
+ *
+ * @param {Object} save
+ * @param {number} save.designId
+ * @param {Object} save.document - The document to store.
+ * @param {number|null} save.caseId
+ * @param {string} save.visibility
+ * @param {boolean} save.isPublic
+ * @param {string} save.licenseCode
+ * @param {string|null} save.attributionText
+ * @param {string} save.languageCode
+ * @param {boolean} save.complete
+ * @param {Object[]} save.completenessErrors
+ * @param {Object} [dependencies]
+ * @param {() => Promise<{ query: Function, release: Function }>} [dependencies.connect]
+ * @returns {Promise<{ saved: true }|{ saved: false, reason: "not-found"|"case-locked" }>}
+ */
+export async function saveDesignContent(save, { connect = defaultConnect } = {}) {
+    const client = await connect();
+    try {
+        await client.query("BEGIN");
+        const { rows: [stored] = [] } = await client.query(LOCK_DESIGN_COLUMNS_SQL, [
+            save.designId,
+        ]);
+        if (stored && changesCaseOrLanguage(stored, save)) {
+            const { rows: [activity] = [] } = await client.query(DESIGN_HAS_ACTIVITY_SQL, [
+                save.designId,
+            ]);
+            if (activity?.launched === true) {
+                await client.query("ROLLBACK");
+                return { saved: false, reason: "case-locked" };
+            }
+        }
+
+        const { rows: updated = [] } = await client.query(UPDATE_DESIGN_SQL, [
+            JSON.stringify(save.document),
+            save.caseId,
+            save.designId,
+            save.visibility,
+            save.isPublic,
+            save.licenseCode,
+            save.attributionText,
+            save.languageCode,
+            save.complete,
+            JSON.stringify(save.completenessErrors),
+        ]);
+        await client.query("COMMIT");
+        return updated.length > 0 ? { saved: true } : { saved: false, reason: "not-found" };
+    } catch (error) {
+        await client.query("ROLLBACK").catch((rollbackError) => {
+            console.error("Error rolling back a design save:", rollbackError);
+        });
+        throw error;
+    } finally {
+        client.release();
+    }
 }

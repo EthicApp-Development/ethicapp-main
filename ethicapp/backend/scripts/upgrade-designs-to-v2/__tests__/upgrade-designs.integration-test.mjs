@@ -1,11 +1,14 @@
 // Integration tests for the cutover script of design documents v2 (#1327,
-// epic #1321), against a real PostgreSQL database with migrations applied:
-// seeded v1 designs read in batches, converted in one transaction per batch,
-// designs already v2 and malformed ones left as they are (a key rule broken
-// included), the completeness of design validation (#1325) reported in the
-// dry run as apply's documents have it, a second run that changes nothing, a
-// design saved between the read and the write left as saved, and dry-run
-// sessions that cannot write.
+// #1350, epic #1321), against a real PostgreSQL database with migrations
+// applied: seeded v1 designs read in batches, converted in one transaction per
+// batch, designs already v2 and malformed ones left as they are (a key rule
+// broken included), the completeness of design validation (#1325) reported in
+// the dry run and stored by apply with each converted document (V54), and for
+// a design already v2 that had none, the name of a forgotten teacher kept in
+// `designs.author_name` (V55) and not for an active creator, a claim typology
+// by position rewritten by item key with the input hash a save computes, a
+// second run that changes nothing, a design saved between the read and the
+// write left as saved, and dry-run sessions that cannot write.
 //
 // The script converts every design in the database, not only the ones these
 // tests insert, so point ETHICAPP_INTEGRATION_DATABASE_URL at a disposable
@@ -20,9 +23,25 @@ import pg from "pg";
 
 import { upgradeDesignV1ToV2 } from "../../../services/design-upgrade/upgrade-design-v1-to-v2.js";
 import { validateDesign } from "../../../helpers/design-validation.js";
+import { selectQuestionUnits } from "../../../helpers/design-analysis-units.js";
+import { findQuestionTypology } from "../../../helpers/tutor-claim-typology.js";
 import { main } from "../../upgrade-designs-to-v2.js";
+import { createClaimTypologyInput } from "../claim-typology-input.js";
 import { createPgDesignStore } from "../pg-design-store.js";
-import { OUTCOMES, RUN_MODES, runDesignUpgrade } from "../run-design-upgrade.js";
+import {
+    OUTCOMES,
+    RUN_MODES,
+    TYPOLOGY_OUTCOMES,
+    runDesignUpgrade,
+} from "../run-design-upgrade.js";
+import {
+    TUTOR_SERVICE,
+    fakeRegistry,
+    legacyTypologyDocument,
+    tutorDesignV1,
+    typologyInputOf,
+    v1InputHash,
+} from "./claim-typology-fixtures.mjs";
 
 const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
 const SKIP_REASON = DATABASE_URL
@@ -51,12 +70,12 @@ test.after(async () => {
     await pool?.end();
 });
 
-async function createTeacher() {
+async function createTeacher({ anonymized = false } = {}) {
     const [user] = await query(`
-        INSERT INTO users (name, mail, role)
-        VALUES ('Integration teacher', $1, 'P')
+        INSERT INTO users (name, mail, role, anonymized_at)
+        VALUES ('Integration teacher', $1, 'P', CASE WHEN $2 THEN now() END)
         RETURNING id;
-    `, [`${randomUUID()}@integration.test`]);
+    `, [`${randomUUID()}@integration.test`, anonymized]);
     return user.id;
 }
 
@@ -71,7 +90,8 @@ async function insertDesign(creator, document) {
 
 async function storedDesigns(ids) {
     const rows = await query(`
-        SELECT id, design_uuid::text AS uuid, design::text AS text, design
+        SELECT id, design_uuid::text AS uuid, design::text AS text, design,
+               complete, completeness_errors, author_name
         FROM designs
         WHERE id = ANY($1::int[])
         ORDER BY id;
@@ -142,7 +162,8 @@ test("upgrade designs: a dry run converts in memory and changes no row", {
     const entries = entriesFor(report, seeded.ids);
     assert.equal(entries.get(seeded.semanticDifferential.id).outcome, OUTCOMES.CONVERTIBLE);
     assert.equal(entries.get(seeded.ranking.id).outcome, OUTCOMES.CONVERTIBLE);
-    assert.equal(entries.get(seeded.v2.id).outcome, OUTCOMES.ALREADY_V2);
+    // Inserted without a completeness, as a v2 design saved before V54 would be.
+    assert.equal(entries.get(seeded.v2.id).outcome, OUTCOMES.COMPLETENESS_PENDING);
     assert.equal(entries.get(seeded.unsupported.id).outcome, OUTCOMES.SHAPE_ERRORS);
     assert.equal(entries.get(seeded.empty.id).outcome, OUTCOMES.SHAPE_ERRORS);
     assert.equal(entries.get(seeded.ranking.id).uuid, seeded.ranking.uuid);
@@ -201,6 +222,19 @@ test("upgrade designs: apply converts v1 rows in batches and a second run change
             completenessErrors.map(({ code, path }) => ({ code, path })),
             dryRun.get(id).completenessErrors,
         );
+        // Stored with it, as a save stores them.
+        assert.deepEqual(stored.completeness_errors, completenessErrors);
+        assert.equal(stored.complete, completenessErrors.length === 0);
+    }
+    assert.equal(after.get(seeded.semanticDifferential.id).complete, true);
+    assert.equal(after.get(seeded.ranking.id).complete, false);
+    assert.equal(after.get(seeded.incomplete.id).complete, false);
+    assert.equal(entries.get(seeded.v2.id).outcome, OUTCOMES.COMPLETENESS_STORED);
+    assert.equal(after.get(seeded.v2.id).complete, true);
+    assert.deepEqual(after.get(seeded.v2.id).completeness_errors, []);
+    for (const { id } of [seeded.unsupported, seeded.empty, seeded.duplicateKey]) {
+        assert.equal(after.get(id).complete, null);
+        assert.equal(after.get(id).completeness_errors, null);
     }
     assert.equal(
         after.get(seeded.semanticDifferential.id).design.title,
@@ -221,13 +255,146 @@ test("upgrade designs: apply converts v1 rows in batches and a second run change
 
     assert.equal(second.counts.converted, 0);
     assert.equal(second.counts.convertible, 0);
+    assert.equal(second.counts.completenessPending, 0);
     const again = await storedDesigns(seeded.ids);
     for (const id of seeded.ids) {
-        assert.equal(again.get(id).text, after.get(id).text);
+        assert.deepEqual(again.get(id), after.get(id));
     }
     const secondEntries = entriesFor(second, seeded.ids);
     assert.equal(secondEntries.get(seeded.ranking.id).outcome, OUTCOMES.ALREADY_V2);
+    assert.equal(secondEntries.get(seeded.v2.id).outcome, OUTCOMES.ALREADY_V2);
     assert.equal(secondEntries.get(seeded.unsupported.id).outcome, OUTCOMES.SHAPE_ERRORS);
+});
+
+test("upgrade designs: apply keeps a forgotten teacher's name, and no active creator's", {
+    skip: SKIP_REASON,
+}, async () => {
+    const withAuthor = author => ({
+        ...fixture("seed-one-phase-ai.json"),
+        metainfo: { ...fixture("seed-one-phase-ai.json").metainfo, author },
+    });
+    const forgotten = await createTeacher({ anonymized: true });
+    const active = await createTeacher();
+    const kept = await insertDesign(forgotten, withAuthor("  Ana Pérez  "));
+    const activeDesign = await insertDesign(active, withAuthor("Ana Pérez"));
+    const emailAuthor = await insertDesign(forgotten, withAuthor("ana@example.org"));
+    const named = await insertDesign(forgotten, withAuthor("Ana Pérez"));
+    await query("UPDATE designs SET author_name = 'Earlier name' WHERE id = $1;", [named.id]);
+    const ids = [kept.id, activeDesign.id, emailAuthor.id, named.id];
+
+    const dryRun = entriesFor(await runDesignUpgrade({ store: createPgDesignStore(getPool()) }), ids);
+    assert.deepEqual(ids.map(id => dryRun.get(id).authorName), ["from-metainfo", null, "email", null]);
+    assert.deepEqual([...(await storedDesigns(ids)).values()].map(row => row.author_name), [
+        null, null, null, "Earlier name",
+    ]);
+
+    await runDesignUpgrade({ store: createPgDesignStore(getPool()), mode: RUN_MODES.APPLY });
+
+    const after = await storedDesigns(ids);
+    assert.equal(after.get(kept.id).author_name, "Ana Pérez");
+    assert.equal(after.get(activeDesign.id).author_name, null);
+    assert.equal(after.get(emailAuthor.id).author_name, null);
+    assert.equal(after.get(named.id).author_name, "Earlier name");
+    for (const id of ids) {
+        assert.equal(after.get(id).design.schemaVersion, "ethicapp-design/v2");
+        assert.equal(Object.hasOwn(after.get(id).design, "metainfo"), false);
+    }
+});
+
+async function insertCaseWithPdfHash(creator) {
+    const [caseRow] = await query(`
+        INSERT INTO ethical_cases
+            (title, author_firstname, author_lastname, author_email, pdf_path, creator, language_code)
+        VALUES ('A case', 'Ana', 'Author', 'ana@integration.test', $1, $2, 'es_CL')
+        RETURNING id;
+    `, [`/uploads/cases/it1350-${randomUUID()}/case.pdf`, creator]);
+    await query(`
+        INSERT INTO pdf_render_jobs (owner_type, owner_id, source_path, source_sha256)
+        SELECT 'case', id, pdf_path, 'pdf' FROM ethical_cases WHERE id = $1;
+    `, [caseRow.id]);
+    return caseRow.id;
+}
+
+async function storedTypology(designId) {
+    const [row] = await query(`
+        SELECT status, document, input_hash, updated_at
+        FROM design_analyses
+        WHERE design_id = $1 AND service_id = 'case-analyst-claim-typology';
+    `, [designId]);
+    return row;
+}
+
+test("upgrade designs: apply rewrites a claim typology by item key, with the hash a save computes", {
+    skip: SKIP_REASON,
+}, async () => {
+    const creator = await createTeacher();
+    const caseId = await insertCaseWithPdfHash(creator);
+    const v1 = tutorDesignV1();
+    const [design] = await query(`
+        INSERT INTO designs (creator, design, case_id)
+        VALUES ($1, $2::jsonb, $3)
+        RETURNING id;
+    `, [creator, JSON.stringify(v1), caseId]);
+    const legacyDocument = legacyTypologyDocument(v1, { textOf: { "p1-q3": "An older third question" } });
+    const legacyHash = v1InputHash(v1, { designCase: { languageCode: "es_CL", contentHash: "sha256:pdf" } });
+    await query(`
+        INSERT INTO design_analyses
+            (design_id, service_id, status, document_schema, document, input_hash, generated_at)
+        VALUES ($1, 'case-analyst-claim-typology', 'ready', 'claim-typology/v1', $2::jsonb, $3, now());
+    `, [design.id, JSON.stringify(legacyDocument), legacyHash]);
+    const before = await storedTypology(design.id);
+    const runWith = mode => {
+        const store = createPgDesignStore(getPool());
+        return runDesignUpgrade({
+            store,
+            mode,
+            claimTypologyInput: createClaimTypologyInput({ store, loadRegistry: async () => fakeRegistry }),
+        });
+    };
+
+    const dryRun = entriesFor(await runWith(RUN_MODES.DRY_RUN), [design.id]).get(design.id);
+    assert.deepEqual(dryRun.claimTypology, {
+        status:         "ready",
+        units:          3,
+        rewrittenUnits: 2,
+        keptUnits:      [{ unitId: "p1-q3", reason: "text-changed" }],
+        inputHash:      "rewritten",
+        outcome:        TYPOLOGY_OUTCOMES.REWRITABLE,
+    });
+    assert.deepEqual(await storedTypology(design.id), before);
+
+    const first = entriesFor(await runWith(RUN_MODES.APPLY), [design.id]).get(design.id);
+
+    assert.equal(first.outcome, OUTCOMES.CONVERTED);
+    assert.equal(first.claimTypology.outcome, TYPOLOGY_OUTCOMES.REWRITTEN);
+    const [converted] = (await storedDesigns([design.id])).values();
+    const typology = await storedTypology(design.id);
+    const phases = converted.design.phases;
+    assert.deepEqual(typology.document.typologies.map(({ questionId, phaseId }) => [questionId, phaseId]), [
+        [phases[0].items[0].key, phases[0].key],
+        ["p1-q3", 1],
+        [phases[1].items[0].key, phases[1].key],
+    ]);
+    // The hash a save of the converted design computes, so it requests nothing.
+    const saveInput = await typologyInputOf({
+        design:     converted.design,
+        designCase: { id: caseId, title: "A case", languageCode: "es_CL", contentHash: "sha256:pdf" },
+    });
+    assert.equal(typology.input_hash, saveInput.hash);
+    assert.notEqual(typology.input_hash, legacyHash);
+    assert.equal(typology.status, "ready");
+    assert.deepEqual(typology.updated_at, before.updated_at);
+    const units = selectQuestionUnits(converted.design, { serviceIds: [TUTOR_SERVICE] });
+    assert.deepEqual(units.map(unit => findQuestionTypology(typology.document, unit).reason), [
+        null, "no-typology", null,
+    ]);
+
+    const second = entriesFor(await runWith(RUN_MODES.APPLY), [design.id]).get(design.id);
+
+    assert.equal(second.outcome, OUTCOMES.ALREADY_V2);
+    assert.equal(second.claimTypology, null);
+    assert.deepEqual(await storedTypology(design.id), typology);
+    assert.deepEqual([...(await storedDesigns([design.id])).values()][0], converted);
 });
 
 test("upgrade designs: a design saved between the read and the write is left as saved", {
@@ -240,7 +407,7 @@ test("upgrade designs: a design saved between the read and the write is left as 
     const store = createPgDesignStore(getPool());
     let saved = false;
     const racingStore = {
-        readBatch: store.readBatch,
+        ...store,
         async writeBatch(designs) {
             if (!saved && designs.some(({ id }) => id === edited.id)) {
                 saved = true;
@@ -292,9 +459,10 @@ test("upgrade designs: the command line's dry run cannot write", {
         assert.equal(entriesFor(report, [design.id]).get(design.id).outcome, OUTCOMES.CONVERTIBLE);
         await assert.rejects(
             createPgDesignStore(readOnlyPool).writeBatch([{
-                id:       design.id,
-                version:  JSON.stringify(fixture("seed-three-phases-ai.json")),
-                document: { schemaVersion: "ethicapp-design/v2", title: "", phases: [] },
+                id:           design.id,
+                version:      JSON.stringify(fixture("seed-three-phases-ai.json")),
+                document:     { schemaVersion: "ethicapp-design/v2", title: "", phases: [] },
+                completeness: { complete: true, completenessErrors: [] },
             }]),
             /read-only transaction/u,
         );

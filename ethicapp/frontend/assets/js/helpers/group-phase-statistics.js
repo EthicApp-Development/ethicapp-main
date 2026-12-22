@@ -1,7 +1,10 @@
-// The group-phase table's per-group figures (#919): the group chat count of
-// a ranking, and the averages and coefficients of variation of a semantic
-// differential. A student without a group in the phase belongs to no group:
-// they get no group figures and no summary row.
+// The group-phase table's per-group figures (#919, #1378): for each item
+// whose type has group figures (helpers/dashboard-item-views.js), such as the
+// average and the coefficient of variation of a semantic differential, over
+// the values of the group's members. A student without a group in the phase
+// belongs to no group: they get no group figures and no summary row.
+
+import { itemGroupFigures } from "./dashboard-item-views.js";
 
 function hasGroup(row) {
     return row?.groupNumber !== null && row?.groupNumber !== undefined && row?.groupNumber !== "";
@@ -26,60 +29,37 @@ export function membersByGroup(rows) {
     return groups;
 }
 
-/**
- * Ranking: each member shows the chat messages of their whole group, as
- * `groupChatMessages`. A groupless student has none.
- */
-export function addRankingGroupChatCounts(rows) {
-    membersByGroup(rows).forEach(members => {
-        const total = members.reduce((sum, member) => sum + (member.totalChatCount || 0), 0);
-        members.forEach(member => {
-            member.groupChatMessages = total;
-        });
-    });
-    (rows || []).filter(row => !row?.groupStatistics && !hasGroup(row)).forEach(row => {
-        delete row.groupChatMessages;
-    });
-    return rows;
-}
-
-function questionStatistics(members, questions) {
+function itemStatistics(members, items) {
     const stats = {};
-    questions.forEach((question, index) => {
-        const values = members.map(member => member[`r${index + 1}`])
-            .filter(value => value !== null && value !== undefined);
-
-        if (values.length === 0) {
-            stats[`averageR${index + 1}`] = "-";
-            stats[`cvR${index + 1}`] = "-";
-            return;
+    items.forEach(item => {
+        const figures = itemGroupFigures(item, members.map(member => member[`r${item.number}`]));
+        if (figures) {
+            stats[`averageR${item.number}`] = figures.average;
+            stats[`cvR${item.number}`] = figures.cv;
         }
-
-        const average = values.reduce((sum, value) => sum + value, 0) / values.length;
-        const variance = values.reduce((sum, value) => sum + Math.pow(value - average, 2), 0)
-            / values.length;
-        const cv = average !== 0 ? Math.sqrt(variance) / average : 0;
-        stats[`averageR${index + 1}`] = average.toFixed(2);
-        stats[`cvR${index + 1}`] = cv.toFixed(2);
     });
     return stats;
 }
 
 /**
- * Semantic differential: each group's summary row gets the average and the
- * coefficient of variation of every question. A group without a summary row
- * gets one at the end.
+ * Each group's summary row gets its figures per item, as `averageR<n>` and
+ * `cvR<n>` for the item in column `<n>`. A group without a summary row gets
+ * one at the end.
+ *
+ * @param {Array<Object>} rows The phase's rows.
+ * @param {Array<Object>} items phaseItems() of the phase.
+ * @returns {Array<Object>} The same rows.
  */
-export function addDifferentialGroupStatistics(rows, questions) {
+export function addGroupItemStatistics(rows, items) {
+    const columns = Array.isArray(items) ? items : [];
     membersByGroup(rows).forEach((members, groupNumber) => {
-        let summary = rows.find(row => {
-            return row.groupStatistics && Number(row.groupNumber) === groupNumber;
-        });
+        let summary = rows.find(row =>
+            row.groupStatistics && Number(row.groupNumber) === groupNumber);
         if (!summary) {
-            summary = { groupStatistics: true, groupNumber, stats: {} };
+            summary = { groupStatistics: true, groupNumber };
             rows.push(summary);
         }
-        Object.assign(summary, questionStatistics(members, questions || []));
+        Object.assign(summary, itemStatistics(members, columns));
     });
     return rows;
 }

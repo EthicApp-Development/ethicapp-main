@@ -4,7 +4,8 @@ import { createPhaseDraftStore, keepUnsavedDrafts } from '../../../utils/phaseDr
 const sharedStore = createPhaseDraftStore();
 
 /**
- * The student's unsent answers of an activity, by phase and task (#1118):
+ * The student's unsent answers of an activity, by phase and item instance
+ * (#1118, #1377):
  * page state mirrored on the device (utils/phaseDrafts.js), so a reload
  * restores them.
  *
@@ -19,8 +20,9 @@ const sharedStore = createPhaseDraftStore();
  * @param {number} options.userId
  * @param {number} options.sessionId
  * @param {Array<object>} options.phases - full_state's phases.
- * @param {boolean} options.enabled - The design keeps drafts (semantic differential).
- * @returns {{ draftsByPhaseId: object, draftsRef: { current: object }, setTaskDraft: Function }}
+ * @param {boolean} options.enabled - The activity started; each item's type
+ *     says whether it keeps drafts (utils/phaseDrafts.js).
+ * @returns {{ draftsByPhaseId: object, draftsRef: { current: object }, setItemDraft: Function }}
  */
 export function usePhaseDrafts({ userId, sessionId, phases, enabled, store = sharedStore }) {
   const [draftsByPhaseId, setDraftsByPhaseId] = useState({});
@@ -66,8 +68,8 @@ export function usePhaseDrafts({ userId, sessionId, phases, enabled, store = sha
         Object.entries(restored).forEach(([phaseId, tasks]) => {
           const current = previous[phaseId] ?? {};
           next[phaseId] = { ...tasks };
-          Object.entries(current).forEach(([taskId, draft]) => {
-            next[phaseId][taskId] = { ...(tasks[taskId] ?? {}), ...draft };
+          Object.entries(current).forEach(([itemInstanceId, draft]) => {
+            next[phaseId][itemInstanceId] = { ...(tasks[itemInstanceId] ?? {}), ...draft };
           });
         });
         return next;
@@ -86,7 +88,7 @@ export function usePhaseDrafts({ userId, sessionId, phases, enabled, store = sha
     });
   }, [draftsByPhaseId, isActive, phases, sessionId, store, userId]);
 
-  const setTaskDraft = useCallback((phaseId, taskId, partialUpdate) => {
+  const setItemDraft = useCallback((phaseId, itemInstanceId, partialUpdate) => {
     if (!Number.isInteger(phaseId) || phaseId <= 0) {
       return;
     }
@@ -95,13 +97,13 @@ export function usePhaseDrafts({ userId, sessionId, phases, enabled, store = sha
       ...previous,
       [phaseId]: {
         ...(previous[phaseId] ?? {}),
-        [taskId]: {
-          ...((previous[phaseId] ?? {})[taskId] ?? {}),
+        [itemInstanceId]: {
+          ...((previous[phaseId] ?? {})[itemInstanceId] ?? {}),
           ...partialUpdate
         }
       }
     }));
   }, []);
 
-  return { draftsByPhaseId, draftsRef, setTaskDraft };
+  return { draftsByPhaseId, draftsRef, setItemDraft };
 }

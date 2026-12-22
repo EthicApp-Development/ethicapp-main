@@ -92,7 +92,7 @@ const SNAPSHOT = { fingerprint: "fp-1", caseId: 42 };
 // was prepared from, locking the design row for the statement.
 const CURRENT_DESIGN_CHECK = "WITH current_design AS ( SELECT d.id FROM designs AS d "
     + "WHERE d.id = $1::integer AND md5(d.design::text) IS NOT DISTINCT FROM $5::text "
-    + "AND d.case_id IS NOT DISTINCT FROM $6::integer AND d.locked IS NOT TRUE FOR SHARE )";
+    + "AND d.case_id IS NOT DISTINCT FROM $6::integer FOR SHARE )";
 
 test("reserveDesignAnalysisGeneration: creates or re-reserves the row in one statement", async () => {
     const { query, calls } = makeQuery([{ design_current: true, status: "requested", job_id: JOB_ID }]);

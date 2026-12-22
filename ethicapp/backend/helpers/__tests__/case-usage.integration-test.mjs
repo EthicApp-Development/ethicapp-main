@@ -67,7 +67,12 @@ async function launchActivity(designId, teacherId) {
         VALUES ('Integration session', '', $1, now(), 1, 'R')
         RETURNING id;
     `, [teacherId]);
-    await query("INSERT INTO activity (design, session) VALUES ($1, $2);", [designId, session.id]);
+    // The snapshot is required (V57); case usage reads the design's row only.
+    await query(`
+        INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+        VALUES ($1, $2, '{"schemaVersion": "ethicapp-design/v2", "title": "Launched"}'::jsonb,
+                'ethicapp-design/v2');
+    `, [designId, session.id]);
 }
 
 // The usage of each case as GET /cases selects it for `teacherId`.
@@ -193,28 +198,33 @@ test("case uses: the teacher's own designs, archived last, and no one else's (#1
     const caseId = await createCase(author);
     const otherCaseId = await createCase(author);
     const older = await createDesign(colleague, caseId, {
-        design: { metainfo: { title: "Older" } },
+        design: { title: "Older" },
     });
     const archived = await createDesign(colleague, caseId, {
         archived: true,
-        design:   { title: "Legacy title" },
+        design:   { title: "Archived" },
     });
     const newer = await createDesign(colleague, caseId, {
-        design: { metainfo: { title: "Newer" } },
+        design: { title: "Newer" },
     });
     const untitled = await createDesign(colleague, caseId);
-    await createDesign(colleague, otherCaseId, { design: { metainfo: { title: "Other case" } } });
-    await createDesign(author, caseId, { design: { metainfo: { title: "Author's design" } } });
+    await createDesign(colleague, otherCaseId, { design: { title: "Other case" } });
+    await createDesign(author, caseId, { design: { title: "Author's design" } });
+    // A v1 title in `metainfo` is not read: v2 titles are at the root (#1326).
+    const v1Titled = await createDesign(colleague, caseId, {
+        design: { metainfo: { title: "V1 title" } },
+    });
 
     // Several activities of one design do not repeat it.
     await launchActivity(newer, colleague);
     await launchActivity(newer, colleague);
 
     assert.deepEqual((await usesOf(colleague, caseId)).own_designs, [
+        { id: v1Titled, title: null, archived: false },
         { id: untitled, title: null, archived: false },
         { id: newer, title: "Newer", archived: false },
         { id: older, title: "Older", archived: false },
-        { id: archived, title: "Legacy title", archived: true },
+        { id: archived, title: "Archived", archived: true },
     ]);
 });
 

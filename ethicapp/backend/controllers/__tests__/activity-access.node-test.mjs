@@ -21,7 +21,20 @@ import {
     SESSION_ACCESS_SQL,
     SESSION_OWNERSHIP_SQL,
 } from "../../helpers/activity-owner-helper.js";
+import { PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL } from "../../helpers/activity-design.js";
+import { LATEST_ROOM_SQL } from "../../helpers/chat-rooms.js";
+import { SESSION_CHAT_ROOMS_SQL } from "../../helpers/teacher-activity-items.js";
+import {
+    PHASE_ITEM_INSTANCES_SQL,
+    SESSION_ITEM_INSTANCES_SQL,
+} from "../../helpers/student-item-state.js";
+import {
+    GROUP_TEACHER_RESPONSES_SQL,
+    SESSION_TEACHER_RESPONSES_SQL,
+} from "../../helpers/teacher-activity-responses.js";
+import { PHASE_LATEST_RESPONSE_BODIES_SQL } from "../../helpers/phase-statistics.js";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
+import { rankingDesignV2 } from "./design-v2-documents.mjs";
 
 const OWNER = Object.freeze({ uid: 5, role: "P" });
 const OTHER_TEACHER = Object.freeze({ uid: 6, role: "P" });
@@ -37,6 +50,9 @@ const OTHER_PHASE_ID = 200;
 const GROUP_ID = 77;
 const DESIGN_ID = 1;
 const OTHER_DESIGN_ID = 2;
+const INCOMPLETE_DESIGN_ID = 3;
+const UNCONVERTED_DESIGN_ID = 4;
+const UNAVAILABLE_DESIGN_ID = 5;
 const UNKNOWN_ID = 999;
 
 // --- Fake PostgreSQL -------------------------------------------------------
@@ -57,9 +73,18 @@ const phases = new Map([
     [OTHER_PHASE_ID, { sesid: OTHER_SESSION_ID }],
 ]);
 // The other teacher's design is public: launching still needs one's own.
+// `complete` is the stored completeness (#1325); a v1 design the cutover has
+// not converted has none. A converted ranking design holds a rankable list,
+// an item type not available yet (#1331), and is stored incomplete.
+const RANKING_DOCUMENT = rankingDesignV2();
 const designs = new Map([
-    [DESIGN_ID, { creator: OWNER.uid, visibility: "private" }],
-    [OTHER_DESIGN_ID, { creator: OTHER_TEACHER.uid, visibility: "public" }],
+    [DESIGN_ID, { creator: OWNER.uid, visibility: "private", complete: true }],
+    [OTHER_DESIGN_ID, { creator: OTHER_TEACHER.uid, visibility: "public", complete: true }],
+    [INCOMPLETE_DESIGN_ID, { creator: OWNER.uid, visibility: "private", complete: false }],
+    [UNCONVERTED_DESIGN_ID, { creator: OWNER.uid, visibility: "private", complete: null }],
+    [UNAVAILABLE_DESIGN_ID, {
+        creator: OWNER.uid, visibility: "private", complete: false, design: RANKING_DOCUMENT,
+    }],
 ]);
 const groups = new Map([
     [GROUP_ID, { stageid: PHASE_ID, members: [STUDENT.uid, PEER.uid] }],
@@ -113,9 +138,35 @@ function groupOf(phaseId, userId) {
 }
 
 const SD_DESIGN = { type: "semantic_differential", phases: [] };
+// The phase's item instance (#1374).
+const ITEM_INSTANCE_ID = 31;
+const ITEM_KEY = "5d0f3c1e-0b1d-4f7a-9a55-6f1c2a3b4c5d";
+const ITEM_DEFINITION = Object.freeze({
+    q_text: "Is it fair?", l_pole: "No", r_pole: "Yes", points: 5, just_required: false,
+    justification_minimum_length_required: false, min_just_length: 0,
+});
+const itemInstanceRow = phaseId => ({
+    id:                ITEM_INSTANCE_ID,
+    phase_id:          phaseId,
+    phase_number:      1,
+    item_key:          ITEM_KEY,
+    position:          0,
+    item_type:         "semantic-differential",
+    definition_schema: "semantic-differential/v1",
+    definition:        ITEM_DEFINITION,
+    revision:          1,
+});
 const JOIN_CODE = "JOIN42";
-// The document a launch reads to store its time mode (#1109).
-let launchedDesign = SD_DESIGN;
+// The document a launch reads to store its time mode (#1109) and its
+// snapshot (#1368): a v2 document, since every activity has one (V57).
+const LAUNCHED_DESIGN = Object.freeze({ schemaVersion: "ethicapp-design/v2", title: "Launched", phases: [] });
+let launchedDesign = LAUNCHED_DESIGN;
+// The completeness the launch transaction reads when it locks the design
+// (#1355); undefined reads the design's own, as the route's check does.
+let completeWhenLocked;
+// The activity the launch finds on the session once it locks it (at most
+// one, V57).
+let sessionActivities = [];
 
 function rowsFor(sql, params = []) {
     const [first, second] = params.map(Number);
@@ -135,10 +186,20 @@ function rowsFor(sql, params = []) {
     }
     if (sql === DESIGN_LAUNCH_SQL) {
         const design = designs.get(first);
-        return design ? [{ design_id: first, owned: design.creator === second }] : [];
+        return design
+            ? [{
+                design_id: first,
+                owned:     design.creator === second,
+                complete:  design.complete,
+                design:    design.design ?? null,
+            }]
+            : [];
     }
-    if (/^\s*SELECT design\s+FROM designs\s+WHERE id = \$1;\s*$/u.test(sql)) {
-        return designs.has(first) ? [{ design: launchedDesign }] : [];
+    if (/^\s*SELECT design, complete\s+FROM designs\s+WHERE id = \$1\s+FOR UPDATE;\s*$/u.test(sql)) {
+        const design = designs.get(first);
+        return design
+            ? [{ design: launchedDesign, complete: completeWhenLocked ?? design.complete }]
+            : [];
     }
 
     // What the endpoints read once the check lets them through.
@@ -146,12 +207,12 @@ function rowsFor(sql, params = []) {
         return (sessions.get(first)?.participants ?? [])
             .map(uid => ({ id: uid, name: names.get(uid) ?? null, role: "A", device: null }));
     }
-    if (/d\.design->>'type' AS design_type/u.test(sql)) {
-        return [{ design_type: "semantic_differential" }];
-    }
-    if (/FROM differential_selection AS s/u.test(sql)) {
-        const response = { stageid: PHASE_ID, orden: 1, uid: STUDENT.uid, tmid: GROUP_ID };
-        return [{ ...response, did: 1, sel: 3, phase_number: 1 }];
+    if (sql === SESSION_TEACHER_RESPONSES_SQL) {
+        return [{
+            item_instance_id: ITEM_INSTANCE_ID, item_key: ITEM_KEY, user_id: STUDENT.uid,
+            group_id: GROUP_ID, body: { value: 3 }, iteration: 2, submitted_at: null,
+            position: 0, phase_id: PHASE_ID, phase_number: 1,
+        }];
     }
     if (/FROM teams\s+WHERE id = \$1\s+AND stageid = \$2/u.test(sql)) {
         return groups.get(first)?.stageid === second ? [{ id: first }] : [];
@@ -160,25 +221,43 @@ function rowsFor(sql, params = []) {
         const phase = phases.get(first);
         return phase ? [{ sesid: phase.sesid }] : [];
     }
-    if (/FROM differential AS d\s+INNER JOIN teamusers AS tu/u.test(sql)) {
-        const response = { stageid: second, orden: 1, did: 1, uid: STUDENT.uid };
-        return [{ ...response, user_name: "Ana", tmid: first, sel: 3 }];
+    if (sql === GROUP_TEACHER_RESPONSES_SQL) {
+        return [{
+            item_instance_id: ITEM_INSTANCE_ID, item_key: ITEM_KEY, position: 0, phase_id: second,
+            group_id: first, user_id: STUDENT.uid, user_name: "Ana", body: { value: 3 },
+            iteration: 1, submitted_at: null,
+        }];
+    }
+    if (sql === SESSION_ITEM_INSTANCES_SQL) {
+        return [...phases].filter(([, phase]) => phase.sesid === first)
+            .map(([id]) => itemInstanceRow(id));
+    }
+    if (sql === SESSION_CHAT_ROOMS_SQL) {
+        return [...groups].filter(([, group]) => phases.get(group.stageid)?.sesid === first)
+            .map(([id, group]) => ({ id: 88, phase_id: group.stageid, group_id: id, closed_at: null }));
+    }
+    if (sql === LATEST_ROOM_SQL) {
+        return groups.get(second)?.stageid === first
+            ? [{ id: 88, session_id: SESSION_ID, phase_id: first, group_id: second }]
+            : [];
+    }
+    if (sql === PHASE_ITEM_INSTANCES_SQL) {
+        return phases.has(first) ? [itemInstanceRow(first)] : [];
+    }
+    if (sql === PHASE_LATEST_RESPONSE_BODIES_SQL) {
+        return [{ item_instance_id: ITEM_INSTANCE_ID, user_id: STUDENT.uid, iteration: 1, body: { value: 2 } }];
     }
     if (/grouping\s+FROM stages\s+WHERE sesid = \$1/u.test(sql)) {
         return [...phases].filter(([, phase]) => phase.sesid === first)
             .map(([id]) => ({ id, number: 1, type: "individual" }));
     }
-    if (/SELECT d\.design\s+FROM designs d/u.test(sql)) {
-        return [{ design: SD_DESIGN }];
+    // The design the phase's activity runs (#1368).
+    if (sql === PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL) {
+        const phase = phases.get(first);
+        return phase ? [{ session_id: phase.sesid, phase_number: 1, design: SD_DESIGN }] : [];
     }
     if (/COUNT\(\*\) AS student_count/u.test(sql)) {
         return [{ student_count: "2" }];
-    }
-    if (/SELECT d\.id AS question_id, d\.justify/u.test(sql)) {
-        return [{ question_id: 1, justify: false }];
-    }
-    if (/FROM differential_selection ds/u.test(sql)) {
-        return [{ count: "1" }];
     }
     if (/FROM teams AS t\s+LEFT JOIN teamusers AS tu/u.test(sql)) {
         return [...groups].filter(([, group]) => group.stageid === first)
@@ -192,20 +271,28 @@ function rowsFor(sql, params = []) {
         return (groups.get(first)?.members ?? [])
             .map(uid => ({ user_id: uid, name: names.get(uid) }));
     }
-    if (/SELECT design\s+FROM activity\s+WHERE session = \$1/u.test(sql)) {
-        return [{ design: DESIGN_ID }];
-    }
     if (/AS public\s+FROM designs/u.test(sql)) {
         return [{ id: first, design: SD_DESIGN }];
     }
-    if (/FROM differential_chat AS c/u.test(sql)) {
-        return [{ did: 1, uid: STUDENT.uid, tmid: GROUP_ID, message_count: "2" }];
+    if (/FROM chat_messages AS m\s+INNER JOIN chat_rooms AS r/u.test(sql)) {
+        return [{
+            chat_room_id: 88, phase_id: first, group_id: GROUP_ID, user_id: STUDENT.uid, message_count: "2",
+        }];
+    }
+    if (/^\s*SELECT id, design\s+FROM activity\s+WHERE session = \$1;\s*$/u.test(sql)) {
+        return sessionActivities;
+    }
+    // The launch's activity insert, and POST /activities reading the
+    // activity it returns by id.
+    if (/^\s*INSERT INTO activity \(/u.test(sql)) {
+        return [{ id: 50 }];
     }
     if (/sessions\.code,[\s\S]*FROM activity\s+INNER JOIN sessions/u.test(sql)) {
+        const sessionId = /WHERE activity\.id = \$1/u.test(sql) ? SESSION_ID : first;
         return [{
             id:          50,
-            sessionid:   first,
-            creator:     sessions.get(first).creator,
+            sessionid:   sessionId,
+            creator:     sessions.get(sessionId).creator,
             name:        "Activity",
             code:        JOIN_CODE,
             status:      2,
@@ -321,13 +408,116 @@ describe("POST /activities", () => {
         assert.deepEqual(writes(), []);
     });
 
+    it("refuses the owner's incomplete design with 409 and a code, without writing", async () => {
+        for (const designId of [INCOMPLETE_DESIGN_ID, UNCONVERTED_DESIGN_ID]) {
+            db.reset();
+            const { status, body } = await launch(OWNER, { designId });
+
+            assert.equal(status, 409, `design ${designId}`);
+            assert.deepEqual(body, {
+                error: "This design is not complete and cannot be launched.",
+                code:  "DESIGN_INCOMPLETE",
+            });
+            assert.deepEqual(writes(), []);
+        }
+    });
+
+    it("refuses the owner's unavailable design with its own code, before its completeness (#1331)", async () => {
+        const { status, body } = await launch(OWNER, { designId: UNAVAILABLE_DESIGN_ID });
+
+        assert.equal(status, 409);
+        assert.equal(body.code, "ITEM_TYPE_NOT_AVAILABLE");
+        assert.deepEqual(body.itemTypes, ["rankable-list"]);
+        assert.deepEqual(writes(), []);
+    });
+
+    it("answers another teacher's unavailable design as unknown (#1331)", async () => {
+        const design = designs.get(UNAVAILABLE_DESIGN_ID);
+        designs.set(UNAVAILABLE_DESIGN_ID, { ...design, creator: OTHER_TEACHER.uid });
+        try {
+            const { status, body } = await launch(OWNER, { designId: UNAVAILABLE_DESIGN_ID });
+
+            assert.equal(status, 404);
+            assert.deepEqual(body, { error: "Design not found." });
+        } finally {
+            designs.set(UNAVAILABLE_DESIGN_ID, design);
+        }
+    });
+
+    it("answers another teacher's design as unknown before its completeness", async () => {
+        designs.set(OTHER_DESIGN_ID, { ...designs.get(OTHER_DESIGN_ID), complete: false });
+        try {
+            const { status, body } = await launch(OWNER, { designId: OTHER_DESIGN_ID });
+
+            assert.equal(status, 404);
+            assert.deepEqual(body, { error: "Design not found." });
+        } finally {
+            designs.set(OTHER_DESIGN_ID, { ...designs.get(OTHER_DESIGN_ID), complete: true });
+        }
+    });
+
+    it("refuses with the same 409 a design that became incomplete before the launch locked it", async () => {
+        // A save committed an incomplete document between the check and the
+        // launch transaction (#1355, epic #1321, decision B).
+        completeWhenLocked = false;
+        try {
+            const { status, body } = await launch(OWNER);
+
+            assert.equal(status, 409);
+            assert.deepEqual(body, {
+                error: "This design is not complete and cannot be launched.",
+                code:  "DESIGN_INCOMPLETE",
+            });
+            const statements = db.queries.map(({ sql }) => sql.trim());
+            assert.equal(statements.at(-1), "ROLLBACK");
+            assert.ok(!statements.includes("COMMIT"));
+            assert.ok(!writes().some(({ sql }) => /INSERT INTO activity|UPDATE designs/u.test(sql)));
+        } finally {
+            completeWhenLocked = undefined;
+        }
+    });
+
     it("launches the activity for the owner with the owner's design", async () => {
         const { status, body } = await launch(OWNER);
 
         assert.equal(status, 200);
         assert.equal(body.status, "ok");
         const insert = writes().find(({ sql }) => /INSERT INTO activity/u.test(sql));
-        assert.deepEqual(insert.params.map(Number), [DESIGN_ID, SESSION_ID]);
+        assert.deepEqual(insert.params.slice(0, 2).map(Number), [DESIGN_ID, SESSION_ID]);
+        // The snapshot of the document the launch locked (#1368).
+        assert.deepEqual(insert.params.slice(2), [JSON.stringify(LAUNCHED_DESIGN), "ethicapp-design/v2"]);
+    });
+
+    // A session is launched once (epic #1364, review of wave 2).
+    it("answers a launch of a launched session with the same design with its activity, writing nothing", async () => {
+        sessionActivities = [{ id: 50, design: DESIGN_ID }];
+        try {
+            const { status, body } = await launch(OWNER);
+
+            assert.equal(status, 200);
+            assert.equal(body.status, "ok");
+            assert.equal(body.activity.id, 50);
+            assert.deepEqual(writes().filter(({ sql }) => !/^\s*(BEGIN|COMMIT)\s*$/u.test(sql)), []);
+        } finally {
+            sessionActivities = [];
+        }
+    });
+
+    it("refuses a launch of a session that has an activity of another design", async () => {
+        sessionActivities = [{ id: 50, design: OTHER_DESIGN_ID }];
+        try {
+            const { status, body } = await launch(OWNER);
+
+            assert.equal(status, 409);
+            assert.deepEqual(body, {
+                error: "This session already has an activity with another design.",
+                code:  "SESSION_ALREADY_LAUNCHED",
+            });
+            assert.equal(db.queries.at(-1).sql.trim(), "ROLLBACK");
+            assert.ok(!writes().some(({ sql }) => /INSERT INTO activity|UPDATE (sessions|designs)/u.test(sql)));
+        } finally {
+            sessionActivities = [];
+        }
     });
 
     // The AI services switch (#970): only `aiServices: false` turns them off.
@@ -354,7 +544,7 @@ describe("POST /activities", () => {
 
     // The time mode (#1109): "soft", "hard" or "none"; missing means "none".
     describe("time mode", () => {
-        const TIMED_DESIGN = { type: "semantic_differential", phases: [{ durationMinutes: 10 }, {}] };
+        const TIMED_DESIGN = { ...LAUNCHED_DESIGN, phases: [{ durationMinutes: 10 }, {}] };
         const storedTimeMode = () => writes()
             .find(({ sql }) => /SET time_mode = \$1/u.test(sql))?.params;
 
@@ -363,7 +553,7 @@ describe("POST /activities", () => {
         });
 
         after(() => {
-            launchedDesign = SD_DESIGN;
+            launchedDesign = LAUNCHED_DESIGN;
         });
 
         it("stores the chosen mode for a design with durations", async () => {
@@ -388,7 +578,7 @@ describe("POST /activities", () => {
         });
 
         it("stores none for a design without durations, whatever the launch asks", async () => {
-            launchedDesign = SD_DESIGN;
+            launchedDesign = LAUNCHED_DESIGN;
             const { status, body } = await launch(OWNER, { timeMode: "hard" });
 
             assert.equal(status, 200);
@@ -488,7 +678,11 @@ describe("GET /activities/:session_id/responses", () => {
         const { status, body } = await read(OWNER);
 
         assert.equal(status, 200);
-        assert.equal(body.phases[0].phase_number, 1);
+        assert.equal(body.phases[0].phaseNumber, 1);
+        assert.equal(body.phases[0].responses[0].itemInstanceId, ITEM_INSTANCE_ID);
+        // No v1 field is left (#1380).
+        assert.equal("phase_number" in body.phases[0], false);
+        assert.equal("did" in body.phases[0].responses[0], false);
     });
 });
 
@@ -507,6 +701,8 @@ describe("GET /activities/:session_id/phases", () => {
 
         assert.equal(status, 200);
         assert.deepEqual(body.phases.map(({ id }) => id), [PHASE_ID]);
+        assert.deepEqual(body.phases[0].items.map(item => item.itemInstanceId), [ITEM_INSTANCE_ID]);
+        assert.deepEqual(body.phases[0].chatRooms, [{ chatRoomId: 88, groupId: GROUP_ID, closed: false }]);
     });
 });
 
@@ -525,6 +721,9 @@ describe("GET /groups/:group_id/responses", () => {
 
         assert.equal(status, 200);
         assert.equal(body.responses[0].groupId, GROUP_ID);
+        assert.equal(body.responses[0].itemInstanceId, ITEM_INSTANCE_ID);
+        assert.equal("questionId" in body.responses[0], false, "no v1 field (#1380)");
+        assert.equal(body.chatRoomId, 88);
     });
 
     it("answers 404 for a group of another phase", async () => {
@@ -548,6 +747,8 @@ describe("GET /phases/:id/stats", () => {
 
         assert.equal(status, 200);
         assert.equal(body.expectedResponsesPerQuestion, 2);
+        assert.equal(body.items[0].statistics.count, 1);
+        assert.equal("responseStats" in body, false, "no v1 field (#1380)");
     });
 });
 
@@ -581,6 +782,9 @@ describe("GET /phases/:id/message_count", () => {
 
         assert.equal(status, 200);
         assert.equal(body.messageCount[0].messageCount, 2);
+        assert.equal(body.messageCount[0].groupId, GROUP_ID);
+        assert.equal("questionId" in body.messageCount[0], false);
+        assert.equal("teamId" in body.messageCount[0], false);
     });
 });
 
@@ -741,6 +945,9 @@ describe("GET /activities/:session_id/descriptor", () => {
         assert.equal(body.descriptor.designTitle, "Privacy", "the design's title, trimmed");
         assert.equal(body.descriptor.status, "in_progress");
         assert.deepEqual(body.descriptor.phases.map(({ id }) => id), [PHASE_ID]);
+        assert.deepEqual(body.descriptor.phases[0].items.map(({ itemInstanceId }) => itemInstanceId),
+            [ITEM_INSTANCE_ID]);
+        assert.equal("questions" in body.descriptor.phases[0], false, "no v1 questions (#1380)");
         assert.equal(body.descriptor.timeMode, "soft", "the time mode chosen at launch (#1109)");
     });
 

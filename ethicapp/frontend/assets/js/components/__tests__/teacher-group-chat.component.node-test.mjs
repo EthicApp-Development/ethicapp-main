@@ -1,7 +1,9 @@
 // The teacher's group chat sends the teacher's composing signal (epic #601,
 // #1200) through the teacher socket: on edits, blur, submit, a change of
-// group or question, and when it goes away. It listens to no composing
-// notice. The timing itself is tested in helpers/__tests__.
+// chat room (#1378), and when it goes away. It listens to no composing
+// notice. The timing itself is tested in helpers/__tests__. It renders an AI
+// agent's Markdown message as Markdown and every other message as plain
+// text (decision I of #1364).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
@@ -33,7 +35,7 @@ function createFakeSocketService({ connected = true } = {}) {
     };
 }
 
-const BINDINGS = Object.freeze({ phaseId: 20, questionId: 30, groupId: 9, canUseLiveChat: true });
+const BINDINGS = Object.freeze({ chatRoomId: 88, canUseLiveChat: true });
 
 // A chat as AngularJS builds it: bindings, the first $onChanges, $onInit.
 function createChat({ socketService = createFakeSocketService(), bindings = {} } = {}) {
@@ -68,7 +70,7 @@ function change(vm, values) {
 
 function signals(socketService) {
     return socketService.emitted.map(({ eventName, payload }) =>
-        [eventName, payload.groupId, payload.questionId, payload.kind]);
+        [eventName, payload.chatRoomId, payload.kind]);
 }
 
 describe("the teacher's group chat composing signal", () => {
@@ -81,7 +83,7 @@ describe("the teacher's group chat composing signal", () => {
 
         assert.deepEqual(socketService.emitted[0], {
             eventName: "chatComposing",
-            payload:   { phaseId: 20, questionId: 30, groupId: 9, kind: "composing" },
+            payload:   { chatRoomId: 88, kind: "composing" },
         });
         assert.doesNotMatch(JSON.stringify(socketService.emitted), /Recuerden/u);
     });
@@ -91,8 +93,8 @@ describe("the teacher's group chat composing signal", () => {
         vm.onDraftChange();
         vm.onDraftBlur();
         assert.deepEqual(signals(socketService), [
-            ["chatComposing", 9, 30, "composing"],
-            ["chatComposing", 9, 30, "stopped"],
+            ["chatComposing", 88, "composing"],
+            ["chatComposing", 88, "stopped"],
         ]);
         vm.$onDestroy();
     });
@@ -103,24 +105,23 @@ describe("the teacher's group chat composing signal", () => {
         vm.onDraftChange();
         vm.sendMessage();
 
-        assert.deepEqual(signals(socketService).map(signal => signal[3]), ["composing", "stopped"]);
+        assert.deepEqual(signals(socketService).map(signal => signal[2]), ["composing", "stopped"]);
         assert.deepEqual(sent, [{ content: "Hola", parentId: null, signals: 2 }]);
         vm.$onDestroy();
     });
 
-    it("sends stopped to the previous group or question when they change", () => {
+    it("sends stopped to the previous chat room when it changes", () => {
         const { vm, socketService } = createChat();
         vm.onDraftChange();
-        change(vm, { groupId: 10 });
+        change(vm, { chatRoomId: 89 });
         vm.onDraftChange();
-        change(vm, { questionId: 31 });
         vm.$onDestroy();
 
         assert.deepEqual(signals(socketService), [
-            ["chatComposing", 9, 30, "composing"],
-            ["chatComposing", 9, 30, "stopped"],
-            ["chatComposing", 10, 30, "composing"],
-            ["chatComposing", 10, 30, "stopped"],
+            ["chatComposing", 88, "composing"],
+            ["chatComposing", 88, "stopped"],
+            ["chatComposing", 89, "composing"],
+            ["chatComposing", 89, "stopped"],
         ]);
     });
 
@@ -130,7 +131,7 @@ describe("the teacher's group chat composing signal", () => {
         change(vm, { canUseLiveChat: false });
         vm.onDraftChange();
         vm.$onDestroy();
-        assert.deepEqual(signals(socketService).map(signal => signal[3]), ["composing", "stopped"]);
+        assert.deepEqual(signals(socketService).map(signal => signal[2]), ["composing", "stopped"]);
     });
 
     it("sends stopped when the chat goes away", () => {
@@ -138,7 +139,7 @@ describe("the teacher's group chat composing signal", () => {
         vm.onDraftChange();
         vm.$onDestroy();
         vm.onDraftChange();
-        assert.deepEqual(signals(socketService).map(signal => signal[3]), ["composing", "stopped"]);
+        assert.deepEqual(signals(socketService).map(signal => signal[2]), ["composing", "stopped"]);
     });
 
     it("sends nothing while the teacher socket is disconnected", () => {
@@ -150,8 +151,8 @@ describe("the teacher's group chat composing signal", () => {
         assert.deepEqual(socketService.emitted, []);
     });
 
-    it("sends nothing without the chat's ids", () => {
-        const { vm, socketService } = createChat({ bindings: { questionId: undefined } });
+    it("sends nothing without the chat room", () => {
+        const { vm, socketService } = createChat({ bindings: { chatRoomId: null } });
         vm.onDraftChange();
         vm.$onDestroy();
         assert.deepEqual(socketService.emitted, []);
@@ -182,13 +183,28 @@ describe("the teacher's group chat composing signal", () => {
         assert.match(chat, /ng-change="\$ctrl\.onDraftChange\(\)"/u);
         assert.match(chat, /ng-blur="\$ctrl\.onDraftBlur\(\)"/u);
 
-        const group = readAsset(`${FRAGMENTS}/sd-group-response-detail.template.html`);
-        assert.match(group, /phase-id="\$ctrl\.phaseData\.descriptor\.id"/u);
-        assert.match(group, /question-id="\$ctrl\.questions\[0\]\.id"/u);
-        assert.match(group, /group-id="\$ctrl\.group\.groupId"/u);
+        const group = readAsset(`${FRAGMENTS}/group-response-detail.template.html`);
+        assert.match(group, /chat-room-id="\$ctrl\.chatRoomId"/u);
+        assert.doesNotMatch(group, /question-id=|phase-id=|group-id=/u);
+        assert.equal(teacherGroupChatComponent.bindings.chatRoomId, "<");
         assert.deepEqual(
             ["phaseId", "questionId", "groupId"].map(name => teacherGroupChatComponent.bindings[name]),
-            ["<", "<", "<"]
+            [undefined, undefined, undefined]
         );
+    });
+
+    it("renders only an AI agent's Markdown message as Markdown", () => {
+        const { vm } = createChat();
+        const agent = { authorRole: "external_service", contentType: "text/markdown" };
+        assert.equal(vm.rendersAsMarkdown(agent), true);
+        assert.equal(vm.rendersAsMarkdown({ ...agent, contentType: "text/plain" }), false);
+        assert.equal(vm.rendersAsMarkdown({ authorRole: "A", contentType: "text/markdown" }), false,
+            "a participant's message is plain text");
+        assert.equal(vm.rendersAsMarkdown({ authorRole: "P", contentType: "text/markdown" }), false);
+        vm.$onDestroy();
+
+        const chat = readAsset(`${FRAGMENTS}/teacher-group-chat.template.html`);
+        assert.match(chat, /<rich-text ng-if="\$ctrl\.rendersAsMarkdown\(message\)"/u);
+        assert.match(chat, /ng-if="!\$ctrl\.rendersAsMarkdown\(message\)">\{\{ message\.content \}\}/u);
     });
 });

@@ -33,14 +33,70 @@ export async function getUiTranslations() {
     return UI_TRANSLATIONS;
 }
 
+function positiveIdOrNull(value) {
+    const id = Number(value);
+    return value !== null && value !== undefined && value !== ""
+        && Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+/**
+ * The `client_context` of an argument sent to the tutor: the ids of the v2
+ * `student-response-submitted` context (epic #1364, #1376). The tutor echoes
+ * it unchanged in its callback (epic decision E,
+ * ethicapp-ai-additions#343), so EthicApp reads its ids back from it
+ * (callbackIdsOf()) and AI Additions needs no list of their names.
+ *
+ * @param {Object} context - The hook context.
+ * @param {number|null} groupId
+ * @returns {Object}
+ */
 export function buildArgumentClientContext(context, groupId) {
     return {
-        service:       "ethicapp",
-        correlationId: context.correlationId ?? null,
-        sessionId:     context.sessionId,
-        phaseId:       context.phaseId,
-        questionId:    context.questionId,
-        groupId:       Number.isInteger(groupId) ? groupId : null,
+        service:        "ethicapp",
+        contextVersion: context.contextVersion ?? null,
+        correlationId:  context.correlationId ?? null,
+        sessionId:      context.sessionId ?? null,
+        phaseId:        context.phaseId ?? null,
+        groupId:        Number.isInteger(groupId) ? groupId : null,
+        userId:         context.userId ?? null,
+        responseId:     context.responseId ?? null,
+        itemInstanceId: context.itemInstanceId ?? null,
+        itemKey:        context.itemKey ?? null,
+    };
+}
+
+/**
+ * The ids a tutor callback names. A tutor of ethicapp-ai-additions#343
+ * echoes the `client_context` it received (buildArgumentClientContext()), so
+ * they are read from it. An older tutor copies `sessionId`, `phaseId`,
+ * `questionId` and `groupId` from it to the payload's top level, with
+ * `userId`: until #343 is deployed those are read instead, and `questionId`
+ * is ignored (the context no longer has one, so it is null). Either way the
+ * registry checks them against the callback's job, whose destination wins.
+ *
+ * Legacy: the top-level fallback stays until ethicapp-ai-additions#343 is
+ * deployed; the generic model cutover runbook (#1381) orders its removal
+ * once it is (epic #1364, #1380).
+ *
+ * @param {Object} requestPayload - The callback payload.
+ * @returns {{ sessionId: number|null, phaseId: number|null,
+ *     groupId: number|null, userId: number|null,
+ *     itemInstanceId: number|null, responseId: number|null }}
+ */
+export function callbackIdsOf(requestPayload) {
+    const root = requestPayload && typeof requestPayload === "object" ? requestPayload : {};
+    const echoed = root.client_context && typeof root.client_context === "object"
+        && !Array.isArray(root.client_context)
+        ? root.client_context
+        : null;
+    const source = echoed ?? root;
+    return {
+        sessionId:      positiveIdOrNull(source.sessionId),
+        phaseId:        positiveIdOrNull(source.phaseId),
+        groupId:        positiveIdOrNull(source.groupId),
+        userId:         positiveIdOrNull(echoed?.userId ?? root.userId),
+        itemInstanceId: echoed ? positiveIdOrNull(echoed.itemInstanceId) : null,
+        responseId:     echoed ? positiveIdOrNull(echoed.responseId) : null,
     };
 }
 
@@ -270,10 +326,10 @@ export function buildFeedbackPayloadFromAtsStatus(statusResponse, context, submi
         argumentPreview,
         comparison,
         meta:    {
-            sessionId:  context.sessionId,
-            phaseId:    context.phaseId,
-            questionId: context.questionId,
-            userId:     context.userId,
+            sessionId:      context.sessionId,
+            phaseId:        context.phaseId,
+            itemInstanceId: context.itemInstanceId ?? null,
+            userId:         context.userId,
         },
     };
 }
@@ -297,6 +353,7 @@ function scaleBounds(item) {
  */
 export function buildFeedbackPayloadFromExternalResult(requestPayload, fallbackContext) {
     const payloadRoot = requestPayload && typeof requestPayload === "object" ? requestPayload : {};
+    const ids = callbackIdsOf(requestPayload);
     const sourcePayload = payloadRoot?.payload?.feedback || payloadRoot?.payload || payloadRoot;
     const input = sourcePayload && typeof sourcePayload === "object" ? sourcePayload : {};
 
@@ -342,10 +399,10 @@ export function buildFeedbackPayloadFromExternalResult(requestPayload, fallbackC
         comparison,
         ...(evaluation ? { rubric: evaluation.rubric } : {}),
         meta:            {
-            sessionId:  Number(payloadRoot.sessionId) || fallbackContext?.sessionId || null,
-            phaseId:    Number(payloadRoot.phaseId) || fallbackContext?.phaseId || null,
-            questionId: Number(payloadRoot.questionId) || fallbackContext?.questionId || null,
-            userId:     Number(payloadRoot.userId) || fallbackContext?.userId || null,
+            sessionId:      ids.sessionId || fallbackContext?.sessionId || null,
+            phaseId:        ids.phaseId || fallbackContext?.phaseId || null,
+            itemInstanceId: ids.itemInstanceId || fallbackContext?.itemInstanceId || null,
+            userId:         ids.userId || fallbackContext?.userId || null,
         },
     };
 }
@@ -864,20 +921,21 @@ export function tutorStudentDocument(requestPayload) {
  * the result.
  *
  * `destination` is the callback's trusted destination (`sessionId`,
- * `phaseId`, `questionId`, `userId`): the job's when the callback arrives,
- * the stored result's ids, which the result took from the same job, when it
- * is rebuilt. The ids the callback payload names come first; the registry
- * refuses a callback whose ids differ from its job's (#815).
+ * `phaseId`, `itemInstanceId`, `userId`): the job's when the callback
+ * arrives, the stored result's ids, which the result took from the same job,
+ * when it is rebuilt. The ids the callback names (callbackIdsOf()) come
+ * first; the registry refuses a callback whose ids differ from its job's
+ * (#815, #1376).
  *
  * @param {Object} requestPayload - The callback payload, as stored in
  *     `external_service_results.raw_payload`.
- * @param {{sessionId, phaseId, questionId, userId}} destination
+ * @param {{sessionId, phaseId, itemInstanceId, userId}} destination
  * @param {Object} [options]
  * @param {() => Promise<string|null>} [options.resolveLocale] - The
  *     activity's locale for a mapped document; null gives `es-CL`.
  * @returns {Promise<{fallbackContext: Object, source: "tutor"|"evaluation"|"legacy",
  *     tutorDocumentProblems: Object[]|null, studentResult: {phaseId:
- *     number|null, questionId: number|null, documentSchema: string,
+ *     number|null, itemInstanceId: number|null, documentSchema: string,
  *     document: Object, message: string, status: string}}>}
  *     `studentResult` is the publishStudentResult() payload without
  *     `userId`, `sessionId` and `resultId`.
@@ -886,11 +944,12 @@ export async function buildStudentFeedback(requestPayload, destination, {
     resolveLocale = async () => null,
 } = {}) {
     const payloadRoot = isPlainObject(requestPayload) ? requestPayload : {};
+    const ids = callbackIdsOf(payloadRoot);
     const fallbackContext = {
-        sessionId:  Number(payloadRoot.sessionId) || destination?.sessionId,
-        phaseId:    Number(payloadRoot.phaseId) || destination?.phaseId,
-        questionId: Number(payloadRoot.questionId) || destination?.questionId,
-        userId:     Number(payloadRoot.userId) || destination?.userId,
+        sessionId:      ids.sessionId || destination?.sessionId,
+        phaseId:        ids.phaseId || destination?.phaseId,
+        itemInstanceId: ids.itemInstanceId || destination?.itemInstanceId,
+        userId:         ids.userId || destination?.userId,
     };
 
     const tutor = tutorStudentDocument(requestPayload);
@@ -904,7 +963,7 @@ export async function buildStudentFeedback(requestPayload, destination, {
         tutorDocumentProblems: tutor.problems,
         studentResult:         {
             phaseId:        Number(fallbackContext.phaseId) || null,
-            questionId:     Number(fallbackContext.questionId) || null,
+            itemInstanceId: Number(fallbackContext.itemInstanceId) || null,
             documentSchema: STUDENT_RESULT_DOCUMENT_SCHEMA,
             document,
             message:        DOCUMENT_TEXTS[document.locale]?.message
@@ -920,23 +979,27 @@ export function phaseInstructionsText(phaseDesign) {
     return normalizeText(plainTextOf(instructions, instructionsContentType));
 }
 
-/** The phase's first non-empty question, as plain text (#768), or "". */
+/**
+ * The question of an item definition (`q_text`), as plain text (#768), or "".
+ * @param {Object|null} definition - An item's `definition`.
+ */
+export function itemQuestionText(definition) {
+    return normalizeText(plainTextOf(definition?.q_text, definition?.q_text_content_type));
+}
+
+/**
+ * The first non-empty question of a v2 design phase's items, as plain text
+ * (#768), or "".
+ */
 export function questionTextFromPhaseDesign(phaseDesign) {
-    const questions = Array.isArray(phaseDesign?.questions) ? phaseDesign.questions : [];
-    for (const question of questions) {
-        const questionText = normalizeText(
-            plainTextOf(question?.q_text, question?.q_text_content_type)
-        );
+    const items = Array.isArray(phaseDesign?.items) ? phaseDesign.items : [];
+    for (const item of items) {
+        const questionText = itemQuestionText(item?.definition);
         if (questionText) {
             return questionText;
         }
     }
     return "";
-}
-
-/** A semantic differential row's question (`differential.title`), as plain text (#768). */
-export function differentialQuestionText(row) {
-    return normalizeText(plainTextOf(row?.title, row?.title_content_type));
 }
 
 /**

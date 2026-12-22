@@ -1,0 +1,93 @@
+<p ng-if="gptCtrl.phaseData.state.length === 0">{{ 'waiting_for_responses_text' | translate }}</p>
+<table class="table table-striped" ng-if="gptCtrl.phaseData.state.length > 0">
+    <thead>
+        <tr>
+            <th>{{ 'participant_column_header' | translate }}</th>
+            <th>{{ 'group_column_header' | translate }}</th>
+            <!-- One column per item of the phase, of any type (#1378) -->
+            <th ng-repeat="item in gptCtrl.phaseData.items track by item.number">
+                <!-- The item's text on hover and keyboard focus (#895); Escape hides it
+                     while it is hovered or focused (#956) -->
+                <span class="dashboard-item" ng-if="item.plainText"
+                    ng-class="{ 'dashboard-item-end': $last && !$first }"
+                    dismissible-tip="dashboard-item-tip-dismissed">
+                    <button type="button" class="dashboard-item-header"
+                        aria-describedby="dashboard-item-tip-{{ $id }}">
+                        <span aria-hidden="true">{{ 'dashboard_item_short' | translate:{ number: item.number } }}</span>
+                        <span class="sr-only">{{ 'item_label' | translate }} {{ item.number }}</span>
+                    </button>
+                    <span class="dashboard-item-tip" role="tooltip" id="dashboard-item-tip-{{ $id }}"><span class="dashboard-item-tip-body">{{ item.plainText }}</span></span>
+                </span>
+                <abbr ng-if="!item.plainText" title="{{ 'item_label' | translate }} {{ item.number }}">{{ 'dashboard_item_short' | translate:{ number: item.number } }}</abbr><span ng-if="item.range > 0"> (1-{{ item.range }})</span>
+                <span ng-if="item.justify" class="text-danger">*</span>
+            </th>
+            <th>{{ 'chat_column_header' | translate }}</th>
+        </tr>
+    </thead>
+    <tbody>
+        <!-- A row opens the response detail panel (#896), by click or by
+             Enter or Space: a student's row the student, a group's row the
+             group. The rows the panel shows are highlighted. -->
+        <tr ng-repeat="user in gptCtrl.phaseData.state | participantSearch:gptCtrl.participantQuery track by $index"
+            class="response-detail-row"
+            ng-class="{ 'group-summary': user.groupStatistics, 'response-detail-row-selected': gptCtrl.isRowInDetail(user) }"
+            ng-attr-aria-current="{{ gptCtrl.isRowInDetail(user) ? 'true' : undefined }}"
+            data-detail-key="{{ gptCtrl.detailKey(user) }}"
+            tabindex="0"
+            ng-keydown="gptCtrl.onRowKeydown($event, user)"
+            ng-click="gptCtrl.onRowClick(user)">
+            <td>
+                <span ng-if="!user.groupStatistics">{{ user.userName }}</span>
+                <strong ng-if="user.groupStatistics">{{ user.groupName }}</strong>
+            </td>
+
+            <td>{{ user.groupNumber || ('no_group_label' | translate) }}</td>
+
+            <td ng-repeat="item in gptCtrl.phaseData.items track by item.number">
+                <!-- A type the dashboard cannot show yet (#1378) -->
+                <span ng-if="!item.available" class="text-muted dashboard-item-unavailable">{{ 'dashboard_item_type_unavailable_short' | translate }}</span>
+                <div ng-if="item.available && !user.groupStatistics">
+                    {{ user['r' + item.number] || ('no_response' | translate) }}
+                    <i ng-if="user['commentR' + item.number] && user['commentR' + item.number].length > 0"
+                    class="fa-regular fa-note-sticky text-warning"
+                    aria-hidden="true"
+                    title="{{ 'comment_exists_tooltip' | translate }}"></i>
+                </div>
+                <div ng-if="item.available && user.groupStatistics && user['averageR' + item.number]">
+                    <span>
+                        A: {{ user['averageR' + item.number] || '-' }}
+                    </span>
+                    <span class="badge badge-success">
+                        CV: {{ user['cvR' + item.number] || '-' }}
+                    </span>
+                </div>
+            </td>
+
+            <!-- The group has one chat in the phase (#1378): a student's
+                 messages, and every message of the group's chat. -->
+            <td>
+                <span ng-if="!user.groupStatistics">
+                    <span class="badge badge-danger">
+                        <i class="fa fa-comments"></i> {{ user.totalChatCount || 0 }}
+                    </span>
+                </span>
+                <span ng-if="user.groupStatistics">
+                    <strong>{{ 'group_chat_total_label' | translate }}:</strong>
+                    <span class="badge badge-danger">
+                        <i class="fa fa-comments"></i> {{ user.totalChatCount || 0 }}
+                    </span>
+                </span>
+            </td>
+        </tr>
+    </tbody>
+    <tfoot>
+        <tr>
+            <td colspan="{{ gptCtrl.phaseData.items.length + 3 }}">
+                <div class="summary-text">
+                    <strong>{{ 'participants_label' | translate }}:</strong> {{ gptCtrl.getParticipantCount() }}<br>
+                    <strong>A:</strong> {{ 'average_label' | translate }}. <strong>CV:</strong> {{ 'coefficient_of_variation_label' | translate }}. <i class="fa fa-comments"></i> {{ 'chat_messages_label' | translate }}. <span class="text-danger">*</span>{{'justification_required_caption' | translate }}.
+                </div>
+            </td>
+        </tr>
+    </tfoot>
+</table>

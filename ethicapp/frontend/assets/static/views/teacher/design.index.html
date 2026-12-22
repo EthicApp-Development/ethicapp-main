@@ -99,14 +99,20 @@
                             ng-if="!row.caseTitle">{{ 'designs_no_case' | translate }}</span></span>
                     </td>
                     <td class="designs-cell designs-cell-status">
+                        <!-- A design that is not available yet (#1331) shows a badge
+                             whose tooltip says why; screen readers read it too. -->
                         <span class="designs-status" ng-class="{
                             'designs-status-ready': row.status.tone === 'ready',
                             'designs-status-errors': row.status.tone === 'errors',
-                            'designs-status-in-use': row.status.tone === 'in-use' }">
+                            'designs-status-in-use': row.status.tone === 'in-use',
+                            'designs-status-unavailable': row.status.tone === 'unavailable' }"
+                            ng-attr-title="{{ row.status.tooltipKey ? (row.status.tooltipKey | translate) : undefined }}">
                             <i class="fa-solid fa-circle" aria-hidden="true" ng-if="row.status.tone === 'ready'"></i>
                             <i class="fa-solid fa-triangle-exclamation" aria-hidden="true" ng-if="row.status.tone === 'errors'"></i>
                             <i class="fa-solid fa-lock" aria-hidden="true" ng-if="row.status.tone === 'in-use'"></i>
+                            <i class="fa-regular fa-clock" aria-hidden="true" ng-if="row.status.tone === 'unavailable'"></i>
                             {{ row.status.key | translate:row.status.params }}
+                            <span class="sr-only" ng-if="row.status.tooltipKey">{{ row.status.tooltipKey | translate }}</span>
                         </span>
                     </td>
                     <td class="designs-cell designs-cell-sharing">

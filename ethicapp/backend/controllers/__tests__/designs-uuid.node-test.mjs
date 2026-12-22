@@ -1,6 +1,6 @@
 // Every design has a stable UUID, designs.design_uuid (V51, #1297, epic
-// #1296). GET /designs returns it as `uuid`; the stored document never
-// carries it, so the editor saving the listed object back, or a duplicate
+// #1296). GET /designs returns it as `uuid` beside the document, which never
+// carries it (#1326), so the editor saving the document back, or a duplicate
 // copying its source's document, cannot give a design another design's UUID.
 // A duplicate gets a fresh UUID from the column default because its insert
 // does not name the column. PostgreSQL is a fake pg pool that answers by
@@ -24,11 +24,9 @@ function sourceRow() {
         id:               DESIGN_ID,
         design_uuid:      DESIGN_UUID,
         creator:          OWNER_ID,
-        locked:           false,
+        in_use:           false,
         archived:         false,
-        // A document saved from the listed object may carry an `id` and a
-        // `uuid`; neither is the design's own.
-        design:           { id: 3, uuid: STALE_UUID, metainfo: { title: "Design" }, phases: [] },
+        design:           { schemaVersion: "ethicapp-design/v2", title: "Design", phases: [] },
         visibility:       "private",
         license_code:     "CC-BY-4.0",
         attribution_text: null,
@@ -85,7 +83,10 @@ describe("GET /designs returns each design's UUID (#1297)", () => {
     });
 
     it("returns the column as `uuid`, whatever the stored document says", async () => {
-        listRows = [{ ...sourceRow(), tags: [], user_owned: true, created_at: null }];
+        // A v1 document saved from the listed object before #1326 may carry
+        // an `id` and a `uuid`; neither is the design's own.
+        const stale = { id: 3, uuid: STALE_UUID, metainfo: { title: "Design" }, phases: [] };
+        listRows = [{ ...sourceRow(), design: stale, tags: [], user_owned: true, created_at: null }];
 
         const { status, body } = await send({ path: "/designs" });
 
@@ -93,6 +94,7 @@ describe("GET /designs returns each design's UUID (#1297)", () => {
         const [design] = body.result;
         assert.equal(design.id, DESIGN_ID);
         assert.equal(design.uuid, DESIGN_UUID);
+        assert.deepEqual(design.design, stale, "the document comes back as stored");
     });
 });
 
@@ -107,57 +109,47 @@ describe("POST /designs/:id/duplicate gives the copy its own UUID (#1297)", () =
         assert.ok(!insert.params.includes(DESIGN_UUID), "the source's UUID is not a parameter");
     });
 
-    it("stores a copy document without the source's id or uuid", async () => {
+    it("stores the source's document with the copy's title, and nothing more (#1326)", async () => {
         await send({ method: "POST", path: `/designs/${DESIGN_ID}/duplicate` });
 
         const insert = designWrite(/^\s*INSERT INTO designs\s*\(/u);
         const document = parsedDocument(insert.params[1]);
-        assert.equal(Object.hasOwn(document, "id"), false);
-        assert.equal(Object.hasOwn(document, "uuid"), false);
-        assert.equal(document.metainfo.title.startsWith("Design"), true);
+        assert.deepEqual(Object.keys(document).sort(), ["phases", "schemaVersion", "title"]);
+        assert.equal(document.title, "Design (copy)");
     });
 });
 
-describe("saving a design does not store its UUID in the document (#1297)", () => {
-    // The editor sends back the object GET /designs returned, `uuid` included.
-    const listedDesign = {
-        id:       DESIGN_ID,
-        uuid:     DESIGN_UUID,
-        type:     "semantic_differential",
-        metainfo: { title: "Design" },
-        phases:   [],
+describe("saving a design never writes its UUID (#1297, #1326)", () => {
+    // The v2 document the editor sends: content only, no `id` or `uuid`.
+    const sentDocument = {
+        schemaVersion: "ethicapp-design/v2",
+        title:         "Design",
+        phases:        [],
     };
 
-    it("POST /designs drops `id` and `uuid` from the stored document", async () => {
+    it("POST /designs stores the sent document and leaves design_uuid to its default", async () => {
         const { status } = await send({
             method: "POST",
             path:   "/designs",
-            body:   { design: listedDesign, visibility: "private" },
+            body:   { design: sentDocument, visibility: "private" },
         });
 
         assert.equal(status, 200);
         const insert = designWrite(/^\s*INSERT INTO designs\s*\(/u);
         assert.doesNotMatch(insert.sql, /design_uuid/u);
-        const document = parsedDocument(insert.params[1]);
-        assert.deepEqual(document, {
-            type:     "semantic_differential",
-            metainfo: { title: "Design" },
-            phases:   [],
-        });
+        assert.deepEqual(parsedDocument(insert.params[1]), sentDocument);
     });
 
-    it("PATCH /designs/:id drops `id` and `uuid` and leaves the column alone", async () => {
+    it("PATCH /designs/:id stores the sent document and leaves the column alone", async () => {
         const { status } = await send({
             method: "PATCH",
             path:   `/designs/${DESIGN_ID}`,
-            body:   { design: listedDesign, visibility: "private" },
+            body:   { design: sentDocument, visibility: "private" },
         });
 
         assert.equal(status, 200);
         const update = designWrite(/^\s*UPDATE designs\s+SET design = \$1/u);
         assert.doesNotMatch(update.sql, /design_uuid/u);
-        const document = parsedDocument(update.params[0]);
-        assert.equal(Object.hasOwn(document, "id"), false);
-        assert.equal(Object.hasOwn(document, "uuid"), false);
+        assert.deepEqual(parsedDocument(update.params[0]), sentDocument);
     });
 });

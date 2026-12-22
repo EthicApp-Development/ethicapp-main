@@ -19,13 +19,20 @@ describe("DesignCatalogService.updateDesign", () => {
     it("sends a PATCH and resolves true when the design is saved", async () => {
         const { service, requests } = createService(async () => ({ data: { status: "ok" } }));
 
-        const design = { caseId: 3, languageCode: "es_CL", tags: [{ id: 9 }] };
-        const saved = await service.updateDesign(5, design);
+        const document = { schemaVersion: "ethicapp-design/v2", title: "D", phases: [] };
+        const saved = await service.updateDesign(5, document,
+            { caseId: 3, languageCode: "es_CL", tags: [{ id: 9 }] });
 
         assert.equal(saved, true);
         assert.equal(requests[0].url, "/designs/5");
         assert.equal(requests[0].method, "PATCH");
-        assert.deepEqual(requests[0].data.tagIds, [9]);
+        // The document as `design`, the column fields beside it (#1326).
+        assert.deepEqual(requests[0].data, {
+            design:       document,
+            caseId:       3,
+            languageCode: "es_CL",
+            tagIds:       [9],
+        });
     });
 
     it("rejects with the HTTP error when the save is refused (#730)", async () => {
@@ -51,6 +58,43 @@ describe("DesignCatalogService.updateDesign", () => {
         } finally {
             console.error = originalError;
         }
+    });
+});
+
+describe("DesignCatalogService.getDesignDetail (#1329)", () => {
+    function serviceAnswering(answer) {
+        const urls = [];
+        const $http = async () => ({ data: { status: "ok" } });
+        $http.get = async (url) => {
+            urls.push(url);
+            return answer();
+        };
+        const $rootScope = { $broadcast() {}, $emit() {}, $applyAsync(fn) { fn?.(); } };
+        return { service: DesignCatalogService($rootScope, $http), urls };
+    }
+
+    it("resolves the design with its stored completeness errors", async () => {
+        const result = {
+            design:             { schemaVersion: "ethicapp-design/v2", title: "D", phases: [] },
+            id:                 5,
+            complete:           false,
+            completenessErrors: [{ code: "no-phases", path: "/phases" }],
+        };
+        const { service, urls } = serviceAnswering(async () => ({ data: { status: "ok", result } }));
+
+        assert.equal(await service.getDesignDetail(5), result);
+        assert.deepEqual(urls, ["/designs/5"]);
+    });
+
+    it("rejects with the HTTP error, or when the answer has no design", async () => {
+        const rejection = { status: 404, data: { status: "err" } };
+        const refused = serviceAnswering(async () => {
+            throw rejection;
+        });
+        await assert.rejects(refused.service.getDesignDetail(5), error => error === rejection);
+
+        const malformed = serviceAnswering(async () => ({ data: { status: "ok" } }));
+        await assert.rejects(malformed.service.getDesignDetail(5), /Unexpected design response/u);
     });
 });
 
@@ -83,21 +127,38 @@ describe("DesignCatalogService.createDesign", () => {
             data: { status: "ok", id: 31 },
         }));
 
-        const design = { caseId: 3, languageCode: "es_CL", tags: [{ id: 9 }] };
-        const designId = await service.createDesign(design);
+        const document = { schemaVersion: "ethicapp-design/v2", title: "D", phases: [] };
+        const tags = [{ id: 9 }];
+        const designId = await service.createDesign(document, { caseId: 3, languageCode: "es_CL", tags });
 
         assert.equal(designId, 31);
         assert.equal(posts[0].url, "/designs");
-        assert.equal(posts[0].body.caseId, 3);
-        assert.deepEqual(posts[0].body.tagIds, [9]);
-        assert.equal(service.designs[0], design);
+        assert.deepEqual(posts[0].body, {
+            design:       document,
+            caseId:       3,
+            languageCode: "es_CL",
+            tagIds:       [9],
+        });
+        // Listed as GET /designs lists it: the document beside the row (#1326).
+        assert.deepEqual(service.designs[0], {
+            design:       document,
+            id:           31,
+            caseId:       3,
+            languageCode: "es_CL",
+            tags,
+            public:       false,
+            visibility:   "private",
+            inUse:        false,
+            archived:     false,
+            userOwned:    true,
+        });
     });
 
     it("rejects with the HTTP error when the case is refused (#924)", async () => {
         const rejection = { status: 404, data: { status: "err", code: "CASE_NOT_AVAILABLE" } };
         const { service } = createPostService(async () => { throw rejection; });
 
-        await quietly(() => assert.rejects(service.createDesign({ caseId: 43 }),
+        await quietly(() => assert.rejects(service.createDesign({}, { caseId: 43 }),
             (error) => error === rejection));
         assert.deepEqual(service.designs, []);
     });
@@ -106,6 +167,19 @@ describe("DesignCatalogService.createDesign", () => {
         const { service } = createPostService(async () => ({ data: { status: "err" } }));
 
         await quietly(() => assert.rejects(service.createDesign({}), /Failed to create design/u));
+    });
+});
+
+describe("DesignCatalogService.markDesignInUse (#1380)", () => {
+    it("marks a listed design in use once, and leaves other designs alone", () => {
+        const { service } = createService(async () => ({ data: { status: "ok" } }));
+        service.designs = [{ id: 4, inUse: false }, { id: 5, inUse: false }];
+
+        service.markDesignInUse(4);
+        service.markDesignInUse(4);
+        service.markDesignInUse(99);
+
+        assert.deepEqual(service.designs, [{ id: 4, inUse: true }, { id: 5, inUse: false }]);
     });
 });
 
@@ -261,9 +335,9 @@ describe("DesignCatalogService.checkCaseInputs (#1220)", () => {
     it("asks the validator about the design as edited, with its case", async () => {
         const result = { inputs: [], missing: [], unchecked: [] };
         const { service, posts } = createCheckService(async () => ({ data: { status: "ok", result } }));
-        const design = { caseId: 3, phases: [] };
+        const design = { phases: [] };
 
-        assert.deepEqual(await service.checkCaseInputs(5, design), result);
+        assert.deepEqual(await service.checkCaseInputs(5, design, 3), result);
         assert.deepEqual(posts, [{
             url:  "/designs/case-inputs",
             data: { design, caseId: 3, designId: 5 },

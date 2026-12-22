@@ -56,8 +56,9 @@ export function slugify(value, fallback = "canonical-activity") {
     return slug || fallback;
 }
 
+// The root title of an ethicapp-design/v2 document (epic #1321).
 export function getDesignTitle(design, fallback) {
-    return design?.metainfo?.title || design?.title || fallback;
+    return design?.title || fallback;
 }
 
 export function publicUploadPathToFilePath(pdfPath) {

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { DesignsPageController } from "../designs-page.controller.js";
+import { listedDesign } from "../../../helpers/__tests__/fake-listed-design.mjs";
 
 const template = readFileSync(new URL(
     "../../../../static/views/teacher/design.index.html", import.meta.url), "utf8");
@@ -13,11 +14,11 @@ const noticeTemplate = readFileSync(new URL(
     import.meta.url), "utf8");
 
 const theirs = (id, title) =>
-    ({ id, userOwned: false, valid: true, visibility: "public", metainfo: { title } });
+    listedDesign({ id, userOwned: false, valid: true, visibility: "public", title });
 
 function makeDesigns() {
     const own = (id, title, fields) =>
-        ({ id, userOwned: true, valid: true, visibility: "private", metainfo: { title }, ...fields });
+        listedDesign({ id, userOwned: true, valid: true, visibility: "private", title, ...fields });
     return [
         own(1, "Ready", { createdAt: "2026-10-01T00:00:00Z" }),
         own(2, "Broken", { valid: false, createdAt: "2026-09-01T00:00:00Z" }),
@@ -90,7 +91,7 @@ function createPage({ search = {}, catalog = {}, publication = {}, deleteChoice 
         applyPrivateVisibilityToDesigns() {},
         duplicateDesign:  async (id) => {
             calls.duplicated.push(id);
-            designs.push({ id: 99, userOwned: true, valid: true, metainfo: { title: "Copy" } });
+            designs.push(listedDesign({ id: 99, userOwned: true, valid: true, title: "Copy" }));
             return 99;
         },
         updateDesignArchived: async (id, archived) => {
@@ -209,14 +210,15 @@ describe("designs page, row actions", () => {
         assert.deepEqual(calls.navigated, ["/designs/1/edit", "/designs/2/edit"]);
     });
 
-    it("duplicates a design in use and opens the copy in the editor", async () => {
+    // A launched design is edited like any other (#1368, epic #1364, decision D).
+    it("edits a design in use in the editor, without duplicating it", async () => {
         const { vm, calls } = createPage();
         await vm.ready;
         const row = rowOf(vm, 3);
-        assert.equal(row.primary.id, "duplicate-to-edit");
+        assert.equal(row.primary.id, "edit");
         await vm.runAction(row, row.primary);
-        assert.deepEqual(calls.duplicated, [3]);
-        assert.deepEqual(calls.navigated, ["/designs/99/edit"]);
+        assert.deepEqual(calls.duplicated, []);
+        assert.deepEqual(calls.navigated, ["/designs/3/edit"]);
     });
 
     it("stays on the page and says so when the duplicate fails", async () => {
@@ -227,7 +229,8 @@ describe("designs page, row actions", () => {
                 catalog: { duplicateDesign: async () => { throw new Error("nope"); } },
             });
             await vm.ready;
-            await vm.runAction(rowOf(vm, 3), rowOf(vm, 3).primary);
+            const duplicate = rowOf(vm, 3).menu.find(entry => entry.id === "duplicate");
+            await vm.runAction(rowOf(vm, 3), duplicate);
             await settle();
             assert.deepEqual(calls.navigated, []);
             assert.equal(vm.notice.messageKey, "designs_duplicate_failed");
@@ -342,6 +345,29 @@ describe("designs page, action feedback", () => {
         await vm.runNoticeAction(vm.notice.actions[0]);
         assert.deepEqual(calls.navigated, ["/designs/99/edit"]);
         assert.equal(vm.notice, null);
+    });
+
+    // A converted ranking design (#1331): its copy is not available either,
+    // so the notice offers no Edit copy.
+    it("offers no Edit copy after duplicating a design not available yet", async () => {
+        const designs = makeDesigns();
+        const { vm } = createPage({
+            catalog: {
+                getDesigns:      async () => designs,
+                duplicateDesign: async () => {
+                    designs.push(listedDesign({
+                        id: 99, userOwned: true, valid: false, available: false, title: "Ranking (copy)",
+                    }));
+                    return 99;
+                },
+            },
+        });
+        await vm.ready;
+        const duplicate = rowOf(vm, 1).menu.find(entry => entry.id === "duplicate");
+        await vm.runAction(rowOf(vm, 1), duplicate);
+        assert.equal(vm.notice.messageKey, "designs_notice_duplicated");
+        assert.deepEqual(vm.notice.params, { title: "Ranking (copy)" });
+        assert.deepEqual(vm.notice.actions, []);
     });
 
     it("says when an archive fails", async () => {

@@ -13,9 +13,10 @@ COPY canonical-schemas/ai-additions-connection /canonical-schemas/ai-additions-c
 COPY canonical-schemas/ai-additions /canonical-schemas/ai-additions
 # The development mock's document builder (#1134), checked against those copies.
 COPY external-mock-service/student-result.js /external-mock-service/student-result.js
-# The design and case representation schemas, which the takeout case and design
-# builders read at runtime (see below), and the takeout package schemas their
-# tests validate documents against (#1300).
+# The legacy v1 design schema, which the tests of the design document helpers
+# read; the case representation schema, which the takeout case builder reads at
+# runtime (see below); and the takeout package schemas the takeout reads at
+# runtime and its tests validate documents against (#1300, #1332).
 COPY canonical-schemas/ethicapp-v1.schema.json /canonical-schemas/ethicapp-v1.schema.json
 COPY canonical-schemas/case-document-representation-v1.schema.json /canonical-schemas/case-document-representation-v1.schema.json
 COPY canonical-schemas/takeout /canonical-schemas/takeout
@@ -23,6 +24,9 @@ COPY canonical-schemas/takeout /canonical-schemas/takeout
 # (services/item-types/) and checked by its tests.
 COPY canonical-schemas/design /canonical-schemas/design
 COPY canonical-schemas/items /canonical-schemas/items
+# The canonical seed manifest (#1328), whose v2 designs the backend tests check
+# with design validation, as the seed does before it writes anything.
+COPY database/seeds/canonical-activities/manifest.json /database/seeds/canonical-activities/manifest.json
 RUN npm test && touch /tmp/backend-tests-passed
 
 FROM node:26
@@ -50,12 +54,12 @@ COPY database/seeds /database/seeds
 # them at ../../../canonical-schemas/ai-additions from its services folder,
 # the same path as in the repository.
 COPY canonical-schemas/ai-additions /canonical-schemas/ai-additions
-# The schemas a takeout package's design documents are validated against and
-# its case representations follow (#1300), and the takeout package schemas
-# every other document of a package is validated against before it is written
-# (#1302), read by services/takeout/ at ../../../../canonical-schemas, the
-# same path as in the repository. Only the schemas: not their examples or tests.
-COPY canonical-schemas/ethicapp-v1.schema.json /canonical-schemas/ethicapp-v1.schema.json
+# The schema a takeout package's case representations follow (#1300), and the
+# takeout package schemas of ethicapp-takeout/v2 (#1332) every document of a
+# package is validated against before it is written (#1302), read by
+# services/takeout/ at ../../../../canonical-schemas, the same path as in the
+# repository. Only the schemas: not their examples or tests. Design documents
+# are validated against the design v2 schema below.
 COPY canonical-schemas/case-document-representation-v1.schema.json /canonical-schemas/case-document-representation-v1.schema.json
 COPY canonical-schemas/takeout/*.schema.json /canonical-schemas/takeout/
 # The design v2 and item type schemas (#1321), read by the item type registry

@@ -129,7 +129,7 @@ test("argumentation tutor: a student response fails with not_configured before a
         sessionId:       1,
         phaseId:         2,
         userId:          3,
-        responsePayload: { comment: "My argument." },
+        body:            { value: 2, justification: "My argument." },
     });
 
     assert.equal(thrown, null);

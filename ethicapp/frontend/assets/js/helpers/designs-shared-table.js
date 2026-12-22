@@ -17,6 +17,7 @@ import {
     importedCopiesBySource,
 } from "./design-status.js";
 import { normalizeSearchText, phaseCountKey } from "./launch-design-list.js";
+import { listedDesignPhases, listedDesignTitle } from "./listed-design.js";
 import { plannedDurationListText } from "./phase-duration.js";
 
 export { IMPORT_STATE_IMPORTABLE, IMPORT_STATE_IMPORTED, IMPORT_STATE_NOT_IMPORTABLE };
@@ -28,24 +29,27 @@ function knownText(value) {
     return tokens.every(token => token.toLowerCase() === "unknown") ? "" : text;
 }
 
-/** The shared design's author as the row shows it, or "" when unknown. */
+/**
+ * The shared design's author as the row shows it, or "" when unknown. The
+ * designs list names it beside the document (#1326).
+ */
 export function sharedDesignAuthor(design) {
-    return knownText(design?.metainfo?.authorName);
+    return knownText(design?.authorName);
 }
 
 /** One row of "Shared by others". */
 export function buildSharedRow(design, copies) {
-    const phaseCount = Array.isArray(design?.phases) ? design.phases.length : 0;
+    const phases = listedDesignPhases(design);
     const { state, copy } = deriveImportState(design, copies);
     return {
         id:              design.id,
         design,
-        title:           design?.metainfo?.title || "",
+        title:           listedDesignTitle(design),
         caseTitle:       design?.associatedCase?.title || "",
-        phaseCount,
-        phaseCountKey:   phaseCountKey(phaseCount),
+        phaseCount:      phases.length,
+        phaseCountKey:   phaseCountKey(phases.length),
         // The phases' planned total, or null without durations (#1107).
-        plannedDuration: plannedDurationListText(design?.phases),
+        plannedDuration: plannedDurationListText(phases),
         author:          sharedDesignAuthor(design),
         licenseCode:     design?.licenseCode || "",
         importState:     state,
@@ -92,5 +96,5 @@ export function sharedRowMatchesSearch(row, query) {
 export function importedCopyTitle(copyId, designs, sharedTitle = "") {
     const copy = (Array.isArray(designs) ? designs : [])
         .find(design => String(design?.id) === String(copyId));
-    return copy?.metainfo?.title || sharedTitle || "";
+    return listedDesignTitle(copy) || sharedTitle || "";
 }

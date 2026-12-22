@@ -61,7 +61,8 @@ export function designFingerprintSql(alias = "d") {
  * re-checked in its latest version, and an update in progress is waited for.
  * Either the reservation runs before a newer save's update, and that save's
  * own reservation, which comes after its update, supersedes it; or it runs
- * after the update and is rejected. A locked design is rejected too.
+ * after the update and is rejected. A launched design is reserved like any
+ * other (#1368): its activities keep their own copies of its analyses.
  *
  * The result always has one row: `design_current`, and the reservation's
  * columns, which are NULL when nothing was reserved.
@@ -74,7 +75,6 @@ function reservationSql(refusal) {
             WHERE d.id = $1::integer
               AND ${designFingerprintSql("d")} IS NOT DISTINCT FROM $5::text
               AND d.case_id IS NOT DISTINCT FROM $6::integer
-              AND d.locked IS NOT TRUE
             FOR SHARE
         ),
         reserved AS (
@@ -146,8 +146,8 @@ const SUCCEEDED_FOR_INPUT_HASH = "(da.status = 'ready' AND da.error_code IS NULL
  *
  * `designSnapshot` is `{ fingerprint, caseId }` of the design row the input
  * was prepared from (`design_fingerprint` and `case_id`, see
- * designFingerprintSql()). Nothing is reserved when the design changed since,
- * or was locked (`designChanged: true`), nor while another generation is in
+ * designFingerprintSql()). Nothing is reserved when the design changed since
+ * (`designChanged: true`), nor while another generation is in
  * flight, unless it is stale (`reservation: null`).
  *
  * This is the explicit regeneration: it runs whatever the stored input hash.

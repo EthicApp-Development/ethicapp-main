@@ -4,7 +4,13 @@ import express from "express";
 import * as config from "../../config/database.config.js";
 import * as rpg2 from "../../db/rest-pg-2.js";
 import * as ActivitiesHelper from "../../helpers/activities-helper.js";
-import { launchActivity } from "../../helpers/activity-launch-helper.js";
+import {
+    DesignIncompleteAtLaunchError,
+    designIncompleteAtLaunchRefusal,
+    launchActivity,
+    SessionAlreadyLaunchedError,
+    sessionAlreadyLaunchedRefusal,
+} from "../../helpers/activity-launch-helper.js";
 import { servicesNotRunningAtLaunch } from "../../helpers/ai-service-launch-notice.js";
 import { requireRole } from "../../helpers/auth-helper.js";
 import {
@@ -16,7 +22,15 @@ import {
     requestedTimeMode,
     sessionTimeMode,
 } from "../../helpers/session-time-mode.js";
-import { getDesignTypeBySessionId } from "./activities-common.js";
+import { activityDesignDocumentSql, getActivityDesign } from "../../helpers/activity-design.js";
+import { genericPhaseView, readSessionPhaseModel } from "../../helpers/teacher-activity-items.js";
+import { getLatestRoom } from "../../helpers/chat-rooms.js";
+import {
+    GROUP_TEACHER_RESPONSES_SQL,
+    SESSION_TEACHER_RESPONSES_SQL,
+    teacherGroupResponses,
+    teacherResponsesByPhase,
+} from "../../helpers/teacher-activity-responses.js";
 import activityFinisher from "../../helpers/activity-finish-helper.js";
 import { CREATE_SESSION_SQL } from "../../helpers/teacher-activity-writes.js";
 import {
@@ -32,6 +46,30 @@ import {
 import { getStatusCode } from "../../../common/modules/session-status.js";
 
 const router = express.Router();
+
+// $1 session id. The session's phases, in number order, with the columns
+// GET /activities/:session_id/phases has always given.
+export const ACTIVITY_PHASES_SQL = `
+    SELECT id,
+           number,
+           type,
+           anon,
+           chat,
+           prev_ans,
+           question,
+           grouping
+    FROM stages
+    WHERE sesid = $1
+    ORDER BY number, id
+`;
+
+// $1 group id, $2 phase id. The group, when it belongs to the phase.
+export const GROUP_OF_PHASE_SQL = `
+    SELECT id
+    FROM teams
+    WHERE id = $1
+      AND stageid = $2
+`;
 
 router.post("/sessions", async (req, res) => {
     if (!requireRole(req, res, "P")) {
@@ -77,7 +115,7 @@ router.post("/sessions", async (req, res) => {
 
         await rpg2.singleSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 INSERT INTO sesusers (sesid, uid)
                 VALUES ($1, $2);
             `,
@@ -103,8 +141,8 @@ router.get("/activities", async (req, res) => {
         const userId = req.session.uid;
 
         const rawActivities = await rpg2.execSQL({
-            dbcon: config.dbconnString,
-            sql: TEACHER_ACTIVITIES_SQL,
+            dbcon:     config.dbconnString,
+            sql:       TEACHER_ACTIVITIES_SQL,
             sqlParams: [rpg2.param("plain", userId)],
         });
 
@@ -137,7 +175,7 @@ router.get("/sessions/:id/users", async (req, res) => {
 
         const users = await rpg2.execSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT u.id,
                        u.name,
                        u.mail,
@@ -190,13 +228,16 @@ router.post("/activities", async (req, res) => {
 
         const sessionCode = ActivitiesHelper.generateSessionCode(sessionId);
 
-        const { policyVersionId } = await launchActivity({
+        // A session is launched once: launching it again with the same
+        // design is a retry that returns its activity, and with another
+        // design it is refused below.
+        const { policyVersionId, activityId } = await launchActivity({
             sessionId, designId, sessionCode, aiServicesEnabled, timeMode,
         });
 
         const activity = await rpg2.singleSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT
                     activity.id as id,
                     activity.session as sessionId,
@@ -206,7 +247,7 @@ router.post("/activities", async (req, res) => {
                     sessions.time,
                     sessions.code,
                     sessions.archived,
-                    designs.design,
+                    ${activityDesignDocumentSql("activity")} AS design,
                     sessions.status,
                     sessions.type,
                     sessions.ai_services_enabled,
@@ -217,30 +258,43 @@ router.post("/activities", async (req, res) => {
                     ON activity.session = sessions.id
                 INNER JOIN designs
                     ON activity.design = designs.id
-                WHERE activity.session = $1 AND activity.design = $2
-                ORDER BY activity.id DESC
-                LIMIT 1
+                WHERE activity.id = $1
             `,
-            sqlParams: [rpg2.param('plain', sessionId), rpg2.param('plain', designId)],
+            sqlParams: [rpg2.param("plain", activityId)],
         });
 
         return res.status(200).json({
             status:             "ok",
-            // The stored time mode: a relaunch keeps the first launch's.
+            // The stored time mode: a retry keeps the first launch's.
             activity:           activity && { ...activity, timeMode: sessionTimeMode(activity) },
             servicesNotRunning: await servicesNotRunningAtLaunch({
                 design:            activity?.design,
                 policyVersionId,
-                // The stored switch: a relaunch keeps the first launch's.
+                // The stored switch: a retry keeps the first launch's.
                 aiServicesEnabled: sessionAiServicesEnabled(activity),
             }),
         });
     } catch (error) {
+        // The design became incomplete after the check above (#1355).
+        if (error instanceof DesignIncompleteAtLaunchError) {
+            const { status, body } = designIncompleteAtLaunchRefusal();
+            return res.status(status).json(body);
+        }
+        // The session already has an activity of another design.
+        if (error instanceof SessionAlreadyLaunchedError) {
+            const { status, body } = sessionAlreadyLaunchedRefusal();
+            return res.status(status).json(body);
+        }
         console.error("Error in POST /activities endpoint:", error);
         return res.status(500).json({ status: "err", message: "Error processing activity addition" });
     }
 });
 
+// The latest iteration of each participant's response to each item instance
+// that is not superseded, grouped by phase (#1374):
+// `{ phases: [{ phaseId, phaseNumber, phase_number, responses }] }`, in phase
+// order. helpers/teacher-activity-responses.js documents a response and the
+// v1 fields it keeps for the AngularJS dashboard.
 router.get("/activities/:session_id/responses", async (req, res) => {
     if (!requireRole(req, res, "P")) {
         return;
@@ -253,38 +307,30 @@ router.get("/activities/:session_id/responses", async (req, res) => {
 
     try {
         // Only the activity's teacher reads its responses (#910).
-        if (!await requireSessionOwner(req, res, session_id)) {
+        const owner = await requireSessionOwner(req, res, session_id);
+        if (!owner) {
             return;
         }
 
-        const designType = await getDesignTypeBySessionId(session_id);
+        const rows = await rpg2.execSQL({
+            dbcon:     config.dbconnString,
+            sql:       SESSION_TEACHER_RESPONSES_SQL,
+            sqlParams: [rpg2.param("plain", owner.sessionId)],
+        });
 
-        const handler = activityResponsesFetchHandlers[designType];
-        if (!handler) {
-            return res.status(400).json({ error: `Unsupported design type: ${designType}` });
-        }
-
-        const results = await handler(session_id);
-
-        if (!results || results.length === 0) {
-            console.warn(`No responses found for session_id: ${session_id}`);
-            return res.status(200).json({ phases: [] });
-        }
-
-        const groupedResponses = results.reduce((acc, row) => {
-            const { phase_number, ...response } = row;
-            acc[phase_number] = acc[phase_number] || { phase_number, responses: [] };
-            acc[phase_number].responses.push(response);
-            return acc;
-        }, {});
-
-        res.status(200).json({ phases: Object.values(groupedResponses) });
+        return res.status(200).json({ phases: teacherResponsesByPhase(rows) });
     } catch (err) {
         console.error(`Error fetching responses for session_id: ${session_id}`, err);
-        res.status(500).json({ error: "Internal server error" });
+        return res.status(500).json({ error: "Internal server error" });
     }
 });
 
+// The group's members and their latest response to each item instance of
+// the phase that is not superseded (#1374): `{ responses }`, one entry per
+// member and item instance, with null `body`, `iteration` and `submittedAt`
+// for a member who has not answered, and `chatRoomId`, the group's chat room
+// in the phase (the open one, or else the latest closed one; null when it
+// never had one).
 router.get("/groups/:group_id/responses", async (req, res) => {
     if (!requireRole(req, res, "P")) {
         return;
@@ -308,21 +354,29 @@ router.get("/groups/:group_id/responses", async (req, res) => {
             return;
         }
 
-        const designType = await getDesignTypeByGroupAndPhase(groupId, phaseId);
-
-        const handler = groupResponsesFetchHandlers[designType];
-        if (!handler) {
-            return res.status(400).json({ error: `Unsupported design type: ${designType}` });
-        }
-
-        const responses = await handler(groupId, phaseId);
-
-        return res.status(200).json({ responses });
-    } catch (err) {
-        if (err.message === "GROUP_PHASE_MISMATCH") {
+        const group = await rpg2.execSQL({
+            dbcon:     config.dbconnString,
+            sql:       GROUP_OF_PHASE_SQL,
+            sqlParams: [rpg2.param("plain", groupId), rpg2.param("plain", phaseId)],
+        });
+        if (group.length === 0) {
             return res.status(404).json({ error: "Group not found for this phase." });
         }
 
+        const [rows, room] = await Promise.all([
+            rpg2.execSQL({
+                dbcon:     config.dbconnString,
+                sql:       GROUP_TEACHER_RESPONSES_SQL,
+                sqlParams: [rpg2.param("plain", groupId), rpg2.param("plain", phaseId)],
+            }),
+            getLatestRoom(phaseId, groupId),
+        ]);
+
+        return res.status(200).json({
+            responses:  teacherGroupResponses(rows),
+            chatRoomId: room?.id ?? null,
+        });
+    } catch (err) {
         console.error(`Error fetching responses for group_id: ${groupId}, phase_id: ${phaseId}`, err);
         return res.status(500).json({ error: "Internal server error" });
     }
@@ -364,6 +418,10 @@ router.post("/activities/:session_id/finish", async (req, res) => {
     }
 });
 
+// The activity's phases (#1374): `{ phases }`, each with the `stages`
+// columns of ACTIVITY_PHASES_SQL, its key in the design snapshot
+// (`phaseKey`), its items and its groups' chat rooms (`chatRooms`,
+// helpers/teacher-activity-items.js).
 router.get("/activities/:session_id/phases", async (req, res) => {
     if (!requireRole(req, res, "P")) {
         return;
@@ -376,33 +434,25 @@ router.get("/activities/:session_id/phases", async (req, res) => {
 
     try {
         // Only the activity's teacher reads its phases (#910).
-        if (!await requireSessionOwner(req, res, session_id)) {
+        const owner = await requireSessionOwner(req, res, session_id);
+        if (!owner) {
             return;
         }
 
-        const phases = await rpg2.execSQL({
-            dbcon: config.dbconnString,
-            sql: `
-                SELECT id,
-                       number,
-                       type,
-                       anon,
-                       chat,
-                       prev_ans,
-                       question,
-                       grouping
-                FROM stages
-                WHERE sesid = $1
-            `,
-            sqlParams: [rpg2.param('plain', session_id)],
-        });
+        const [stages, design, model] = await Promise.all([
+            rpg2.execSQL({
+                dbcon:     config.dbconnString,
+                sql:       ACTIVITY_PHASES_SQL,
+                sqlParams: [rpg2.param("plain", owner.sessionId)],
+            }),
+            getActivityDesign(owner.sessionId),
+            readSessionPhaseModel(owner.sessionId),
+        ]);
 
-        if (!phases || phases.length === 0) {
-            console.warn(`No phases found for session_id: ${session_id}`);
-            return res.status(200).json({ phases: [] });
-        }
-
-        console.info(`Successfully retrieved ${phases.length} phases for session_id: ${session_id}.`);
+        const phases = stages.map(stage => ({
+            ...stage,
+            ...genericPhaseView(stage, design, model),
+        }));
         return res.status(200).json({ phases });
     } catch (err) {
         console.error(`Error fetching phases for session_id: ${session_id}`, err);
@@ -491,176 +541,5 @@ router.patch("/activities/:session_id/archive", async (req, res) => {
         return res.status(500).json({ status: "err", message: "Internal Server Error" });
     }
 });
-
-async function fetchSemanticDifferentialResponses(sessionId) {
-    const results = await rpg2.execSQL({
-        sql: `
-            SELECT d.stageid,
-                   d.orden,
-                   s.uid,
-                   r.tmid,
-                   s.did,
-                   s.sel,
-                   s.comment,
-                   st.number AS phase_number
-            FROM differential_selection AS s
-            INNER JOIN differential AS d
-                ON s.did = d.id
-            INNER JOIN stages AS st
-                ON d.stageid = st.id
-            LEFT JOIN (
-                SELECT tu.*
-                FROM teamusers AS tu
-                INNER JOIN teams AS t
-                    ON tu.tmid = t.id
-            ) AS r
-                ON r.uid = s.uid
-            WHERE st.sesid = $1
-            ORDER BY d.stageid, s.uid, d.orden
-        `,
-        dbcon: config.dbconnString,
-        sqlParams: [rpg2.param('plain', sessionId)],
-    });
-
-    return results;
-}
-
-async function fetchSemanticDifferentialGroupResponses(groupId, phaseId) {
-    const results = await rpg2.execSQL({
-        sql: `
-            SELECT d.stageid,
-                   d.orden,
-                   d.id AS did,
-                   tu.uid,
-                   u.name AS user_name,
-                   tu.tmid,
-                   s.sel,
-                   s.comment,
-                   s.stime
-            FROM differential AS d
-            INNER JOIN teamusers AS tu
-                ON tu.tmid = $1
-            INNER JOIN users AS u
-                ON u.id = tu.uid
-            LEFT JOIN differential_selection AS s
-                ON s.did = d.id
-               AND s.uid = tu.uid
-            WHERE d.stageid = $2
-            ORDER BY d.orden, u.name
-        `,
-        dbcon: config.dbconnString,
-        sqlParams: [rpg2.param("plain", groupId), rpg2.param("plain", phaseId)],
-    });
-
-    return results.map(row => ({
-        phaseId: row.stageid,
-        questionOrder: row.orden,
-        questionId: row.did,
-        userId: row.uid,
-        userName: row.user_name,
-        groupId: row.tmid,
-        value: row.sel,
-        comment: row.comment,
-        submittedAt: row.stime,
-    }));
-}
-
-async function fetchRankingResponses(sessionId) {
-    const results = await rpg2.execSQL({
-        sql: `
-            SELECT a.id,
-                   a.description,
-                   a.orden,
-                   a.actorid,
-                   a.uid,
-                   st.number AS phase_number
-            FROM actor_selection AS a
-            INNER JOIN stages AS st
-                ON a.stageid = st.id
-            WHERE st.sesid = $1
-            ORDER BY a.uid, a.orden
-        `,
-        dbcon: config.dbconnString,
-        sqlParams: [rpg2.param('plain', sessionId)],
-    });
-
-    return results;
-}
-
-async function fetchRankingGroupResponses(groupId, phaseId) {
-    const results = await rpg2.execSQL({
-        sql: `
-            SELECT a.id,
-                   a.description,
-                   a.orden,
-                   a.actorid,
-                   tu.uid,
-                   u.name AS user_name,
-                   tu.tmid,
-                   a.stime
-            FROM teamusers AS tu
-            INNER JOIN users AS u
-                ON u.id = tu.uid
-            LEFT JOIN actor_selection AS a
-                ON a.uid = tu.uid
-               AND a.stageid = $2
-            WHERE tu.tmid = $1
-            ORDER BY tu.uid, a.orden
-        `,
-        dbcon: config.dbconnString,
-        sqlParams: [rpg2.param("plain", groupId), rpg2.param("plain", phaseId)],
-    });
-
-    return results.map(row => ({
-        phaseId,
-        selectionId: row.id,
-        description: row.description,
-        order: row.orden,
-        actorId: row.actorid,
-        userId: row.uid,
-        userName: row.user_name,
-        groupId: row.tmid,
-        submittedAt: row.stime,
-    }));
-}
-
-async function getDesignTypeByGroupAndPhase(groupId, phaseId) {
-    const groupPhase = await rpg2.execSQL({
-        sql: `
-            SELECT id
-            FROM teams
-            WHERE id = $1
-              AND stageid = $2
-        `,
-        dbcon: config.dbconnString,
-        sqlParams: [rpg2.param("plain", groupId), rpg2.param("plain", phaseId)],
-    });
-
-    if (groupPhase.length === 0) {
-        throw new Error("GROUP_PHASE_MISMATCH");
-    }
-
-    return getDesignTypeBySessionId(
-        await rpg2.singleSQL({
-            sql: `
-                SELECT sesid
-                FROM stages
-                WHERE id = $1
-            `,
-            dbcon: config.dbconnString,
-            sqlParams: [rpg2.param("plain", phaseId)],
-        }).then(row => row.sesid)
-    );
-}
-
-const activityResponsesFetchHandlers = {
-    semantic_differential: fetchSemanticDifferentialResponses,
-    ranking: fetchRankingResponses,
-};
-
-const groupResponsesFetchHandlers = {
-    semantic_differential: fetchSemanticDifferentialGroupResponses,
-    ranking: fetchRankingGroupResponses,
-};
 
 export default router;

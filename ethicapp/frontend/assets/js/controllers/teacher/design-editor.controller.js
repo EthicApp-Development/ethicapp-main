@@ -1,10 +1,44 @@
-import designEditActions from "../../helpers/phase-edition-helpers.js";
-import * as phaseValidationHelpers from "../../helpers/phase-validation-helpers.js"
-import accordionStateHelpers from "../../helpers/accordeon-state-helpers.js"
+// The AngularJS design editor (epic #1321, #1329). It edits the design's
+// `ethicapp-design/v2` document, `vm.design`, and beside it the column fields
+// it shows, `vm.columns` (case, tags, language). Saving sends the document
+// alone and the column fields apart (#1326). The server checks the document:
+// a malformed one is refused (400 INVALID_DESIGN_DOCUMENT), and a well-formed
+// one is saved with its completeness (#1325), which the editor reads back and
+// shows on the phases and items it names. The editor computes no validity of
+// its own; it keeps only the hints that help while typing (empty fields,
+// group sizes, durations, service settings).
+import {
+    NEW_ITEM_TYPE,
+    addItem,
+    addPhase,
+    canAddItem,
+    canDuplicateItemAt,
+    duplicateItemAt,
+    duplicatePhaseAt,
+    hasInvalidGroupSize,
+    keepEarlierPreviousPhases,
+    removeItemAt,
+    removePhaseAt,
+    updatePhaseMode,
+} from "../../helpers/phase-edition-helpers.js";
+import {
+    designEditorSupport,
+    designLayoutSignature,
+    editorColumnsFromEntry,
+    editorDocumentFromEntry,
+} from "../../helpers/design-editor-document.js";
+import {
+    designErrorView,
+    itemErrorsOf,
+    phaseErrorsOf,
+} from "../../helpers/design-error-view.js";
+import { itemLimitReachedNote } from "../../helpers/item-type-limit-messages.js";
 import { normalizeExternalServicesConfig } from "../../helpers/phase-external-services.js";
 import {
     designSaveErrorMessageKey,
+    invalidDesignDocumentErrors,
     isCaseNotAvailableError,
+    isDesignCaseLockedError,
     isMissingCaseInputsSaveError,
 } from "../../helpers/design-save-errors.js";
 import {
@@ -17,6 +51,7 @@ import { designVideoWarnings } from "../../helpers/case-video-embeds.js";
 import {
     hasInvalidPhaseDuration,
     isPhaseDurationEnabled,
+    phaseDurationErrors,
     phaseDurationSwitch,
     plannedDesignDurationText,
 } from "../../helpers/phase-duration.js";
@@ -27,21 +62,67 @@ export function DesignEditorController($scope, $translate, $timeout,
 
     const vm = this;
     vm.designId = 0;
+    // The v2 document being edited.
     vm.design = null;
+    // The design's column fields, saved beside the document.
+    vm.columns = { caseId: null, tags: [], languageCode: undefined };
+    // Whether this editor can edit the document (helpers/design-editor-document.js).
+    vm.support = { editable: false, reasonKey: null };
+    vm.loaded = false;
+    // Whether activities use the design (epic #1364): its case and language
+    // are then shown read-only, since activities read them from the design
+    // and a save may not change them. The rest stays editable.
+    vm.columnsLocked = false;
+    // The language as last loaded or saved, restored when a save is refused
+    // for changing it.
+    let storedLanguageCode;
+    // Open phases, by phase key.
     vm.accordionState = {};
-    
-    vm.validationErrors = {
-        global: [], // Global design-related errors
-        phases: {}, // Specific per-phase errors
-    };
     vm.associatedCase = null;
     vm.externalServices = [];
     vm.languages = [];
 
+    // The server's completeness of the design as last saved (#1325): `complete`
+    // and its errors, null while unknown. And the shape errors of the last
+    // save, when the server refused it.
+    vm.completeness = { complete: null, errors: null };
+    vm.shapeErrors = [];
+    vm.errorView = designErrorView([], null);
+    vm.refusalView = designErrorView([], null);
+
+    function refreshErrorViews() {
+        vm.errorView = designErrorView(vm.completeness.errors, vm.design);
+        vm.refusalView = designErrorView(vm.shapeErrors, vm.design);
+    }
+
+    // Errors follow their phases and items by key: the views are rebuilt
+    // when phases or items are added, deleted or moved.
+    $scope.$watch(() => designLayoutSignature(vm.design), refreshErrorViews);
+
+    vm.setCompleteness = function(entry) {
+        vm.completeness = {
+            complete: typeof entry?.complete === "boolean" ? entry.complete : null,
+            errors:   Array.isArray(entry?.completenessErrors) ? entry.completenessErrors : null,
+        };
+        refreshErrorViews();
+    };
+
+    vm.isCompletenessKnown = function() {
+        return vm.completeness.complete !== null;
+    };
+
+    vm.phaseErrors = function(phase) {
+        return phaseErrorsOf(vm.errorView, phase);
+    };
+
+    vm.itemErrors = function(item) {
+        return itemErrorsOf(vm.errorView, item);
+    };
+
     // The design's case videos (#787): null while the case is unknown, empty
     // when the design has no case. Questions can embed them, and embedded
     // videos the case does not hold are listed as warnings. Warnings do not
-    // make the design invalid: such a video still plays from its link.
+    // make the design incomplete: such a video still plays from its link.
     vm.caseVideos = null;
     vm.videoWarnings = [];
     $scope.$watch(
@@ -64,7 +145,7 @@ export function DesignEditorController($scope, $translate, $timeout,
     const serviceSettingErrorCounts = new Map();
     const serverServiceErrors = new Map();
     const NO_SERVER_ERRORS = Object.freeze([]);
-    
+
     // Case inputs (#1220): what the server's validator says the design's
     // services require from the case's analyses, shown next to each
     // service's configuration. The editor asks again, after a short pause,
@@ -90,15 +171,24 @@ export function DesignEditorController($scope, $translate, $timeout,
             input => caseAnalysisLabel(input, vm.caseServices, language));
     };
 
+    // The case and the phases' services, as the case inputs check reads them.
+    function caseInputsSubject() {
+        return vm.design ? { caseId: vm.columns.caseId, phases: vm.design.phases } : null;
+    }
+
     vm.refreshCaseInputs = async function() {
         const sequence = ++caseInputsSequence;
-        if (caseInputsRequestKey(vm.design) === null) {
+        if (caseInputsRequestKey(caseInputsSubject()) === null) {
             vm.applyCaseInputs([]);
             return;
         }
         const phases = [...vm.design.phases];
         try {
-            const result = await DesignCatalogService.checkCaseInputs(vm.designId, vm.design);
+            const result = await DesignCatalogService.checkCaseInputs(
+                vm.designId,
+                vm.design,
+                vm.columns.caseId
+            );
             if (sequence === caseInputsSequence) {
                 vm.applyCaseInputs(result.inputs, phases);
             }
@@ -110,7 +200,7 @@ export function DesignEditorController($scope, $translate, $timeout,
         }
     };
 
-    $scope.$watch(() => caseInputsRequestKey(vm.design), (key) => {
+    $scope.$watch(() => caseInputsRequestKey(caseInputsSubject()), (key) => {
         if (caseInputsTimer) {
             $timeout.cancel(caseInputsTimer);
         }
@@ -127,46 +217,72 @@ export function DesignEditorController($scope, $translate, $timeout,
         caseInputsSequence += 1;
     });
 
+    // Whether activities use the design: GET /designs/:id says so, and the
+    // list's `inUse` when the detail could not be read.
+    function designInUse(detail, listed) {
+        return detail ? detail.inUse === true : listed?.inUse === true;
+    }
+
+    // The design as the list has it (its tags) and as GET /designs/:id has
+    // it (its completeness errors). Either may be missing.
+    async function loadDesignEntries(designId) {
+        const [listed, detail] = await Promise.all([
+            DesignCatalogService.getDesignById(designId),
+            DesignCatalogService.getDesignDetail(designId).catch((error) => {
+                console.error("[DesignEditorController::init] Could not load the completeness.",
+                    error);
+                return null;
+            }),
+        ]);
+        return { listed, detail };
+    }
+
     vm.init = async function() {
         vm.languages = await LanguageCatalogService.getLanguages();
 
-        // Retrieve the design from the route path
-        if ($routeParams.id !== undefined) {
-
-            const designId = Number($routeParams.id);
-            vm.designId = designId;
-
-            const designObj = await DesignCatalogService.getDesignById(designId);
-            vm.design = designObj;
-
-            if (designObj === null) {
-                console.error("[DesignEditorController::init] Design not found.");
-                $scope.navigateTo("/error/404/2");
-                return;
-            }
-
-            vm.design.tags = Array.isArray(vm.design.tags) ? vm.design.tags : [];
-            vm.design.languageCode = vm.design.languageCode ||
-                LanguageCatalogService.getDefaultLanguageCode(vm.languages, "en_US");
-
-            // Ensure the design is properly digested
-            $scope.$applyAsync(() => {
-                vm.design = designObj;
-            });
-
-            await DesignStateService.setDesign(designId, designObj);
-            vm.rememberStoredDesign();
-            await vm.loadExternalServices();
-            await vm.loadAssociatedCase();
-
-            vm.initializeExternalServicesConfig();
-            vm.initializeAccordionStates();
+        if ($routeParams.id === undefined) {
+            return;
         }
+        const designId = Number($routeParams.id);
+        vm.designId = designId;
+
+        const { listed, detail } = await loadDesignEntries(designId);
+        const entry = detail ?? listed;
+        const designDocument = editorDocumentFromEntry(entry);
+        if (designDocument === null) {
+            console.error("[DesignEditorController::init] Design not found.");
+            $scope.navigateTo("/error/404/2");
+            return;
+        }
+
+        const fallbackLanguage =
+            LanguageCatalogService.getDefaultLanguageCode(vm.languages, "en_US");
+        vm.design = designDocument;
+        vm.columns = editorColumnsFromEntry(entry, listed, fallbackLanguage);
+        storedLanguageCode = vm.columns.languageCode;
+        vm.columnsLocked = designInUse(detail, listed);
+        vm.support = designEditorSupport(designDocument);
+        vm.setCompleteness(detail ?? { complete: listed?.complete });
+        vm.loaded = true;
+        $scope.$applyAsync();
+        // A design this editor cannot edit (not v2, or with items of a type
+        // that is not available yet) is shown with the reason, not opened.
+        if (!vm.support.editable) {
+            return;
+        }
+
+        await DesignStateService.setDesign(designId, designDocument);
+        vm.rememberStoredDesign();
+        await vm.loadExternalServices();
+        await vm.loadAssociatedCase();
+
+        vm.initializeExternalServicesConfig();
+        vm.initializeAccordionStates();
     };
 
     vm.loadExternalServices = async function() {
         try {
-            // Phases offer the services that work on student responses or group chats.
+            // Phases offer the services that work on participant responses or group chats.
             vm.externalServices = await ExternalServicesCatalogService.getServices({
                 scopes: ["response", "chat"],
             });
@@ -204,9 +320,6 @@ export function DesignEditorController($scope, $translate, $timeout,
             serviceSettingErrorCounts.set(phase, new Map());
         }
         serviceSettingErrorCounts.get(phase).set(serviceId, count);
-        if (vm.design) {
-            vm.design.valid = vm.isDesignValid();
-        }
     };
 
     vm.hasServiceSettingErrors = function() {
@@ -261,7 +374,7 @@ export function DesignEditorController($scope, $translate, $timeout,
 
     // Service names, descriptions and settings follow the UI language (#745).
     const stopLanguageListener = $rootScope.$on("$translateChangeEnd", () => {
-        if (vm.design) {
+        if (vm.design && vm.support.editable) {
             vm.loadExternalServices();
         }
     });
@@ -278,15 +391,15 @@ export function DesignEditorController($scope, $translate, $timeout,
             vm.associatedCase = response;
             vm.caseVideos = caseVideosOf(response);
             if (response && response.id) {
-                vm.design.caseId = response.id;
+                vm.columns.caseId = response.id;
                 vm.selectedCase = vm.formatCaseLabel(response);
             } else {
-                vm.design.caseId = null;
+                vm.columns.caseId = null;
                 vm.selectedCase = "";
             }
         } catch (error) {
             console.error("[DesignEditorController::loadAssociatedCase] Error loading associated case.", error);
-            vm.design.caseId = null;
+            vm.columns.caseId = null;
             vm.selectedCase = "";
         } finally {
             $scope.$applyAsync();
@@ -294,11 +407,14 @@ export function DesignEditorController($scope, $translate, $timeout,
     };
 
     vm.selectCase = function(caseItem) {
+        if (vm.columnsLocked) {
+            return;
+        }
         if (!caseItem) {
             vm.clearAssociatedCase();
             return;
         }
-        vm.design.caseId = caseItem.id;
+        vm.columns.caseId = caseItem.id;
         vm.associatedCase = caseItem;
         // Search results carry video ids only: the full case adds YouTube's
         // titles and durations for the video dialog.
@@ -309,7 +425,7 @@ export function DesignEditorController($scope, $translate, $timeout,
     vm.loadSelectedCaseVideos = async function(caseId) {
         try {
             const fullCase = await CasesCatalogService.getCaseById(caseId);
-            if (vm.design?.caseId === caseId) {
+            if (vm.columns.caseId === caseId) {
                 vm.caseVideos = caseVideosOf(fullCase);
             }
         } catch (error) {
@@ -320,7 +436,10 @@ export function DesignEditorController($scope, $translate, $timeout,
     };
 
     vm.clearAssociatedCase = function() {
-        vm.design.caseId = null;
+        if (vm.columnsLocked) {
+            return;
+        }
+        vm.columns.caseId = null;
         vm.associatedCase = null;
         vm.caseVideos = [];
     };
@@ -336,59 +455,42 @@ export function DesignEditorController($scope, $translate, $timeout,
         return caseItem.title;
     };
 
-    vm.initializeAccordionStates = function () {
-        vm.accordionState = {};
-        try {
-            vm.design.phases.forEach((_, index) => {
-                vm.accordionState[index] = true;
-            });
-        } catch (error) {
-            console.warn("The design does not appear to have any phases yet.");
+    // Every phase starts open; a phase keeps its state by key when it moves.
+    vm.initializeAccordionStates = function() {
+        for (const phase of vm.design?.phases || []) {
+            if (!Object.hasOwn(vm.accordionState, phase.key)) {
+                vm.accordionState[phase.key] = true;
+            }
         }
     };
 
-    vm.toggleAccordionState = function (index, event) {
+    vm.toggleAccordionState = function(phase, event) {
         if (event) {
             event.preventDefault();
             event.stopPropagation();
         }
-        vm.accordionState[index] = !vm.accordionState[index];
-    };
-
-    vm.initializePhases = function(design) {
-        try {
-            vm.design.phases.forEach(vm.initPhase);
-        } catch (error) {
-            console.warn("The current design is probably invalid.");
-        }
+        vm.accordionState[phase.key] = !vm.accordionState[phase.key];
     };
 
     vm.initializeExternalServicesConfig = function() {
-        try {
-            vm.design.phases.forEach(vm.initExternalServicesConfig);
-        } catch (error) {
-            console.warn("The current design does not have phases to initialize external services.");
+        for (const phase of vm.design?.phases || []) {
+            normalizeExternalServicesConfig(phase);
         }
     };
 
-    vm.initPhase = function(phase) {
-        $scope.$applyAsync(() => {
-            designEditActions.initPhase(phase);
-            vm.initExternalServicesConfig(phase);
-        });
-    };    
-
-    vm.initExternalServicesConfig = function(phase) {
-        normalizeExternalServicesConfig(phase);
-    };
-
     vm.isExternalServiceEnabled = function(phase, serviceId) {
-        vm.initExternalServicesConfig(phase);
+        normalizeExternalServicesConfig(phase);
         return phase.externalServices.enabledServiceIds.includes(serviceId);
     };
 
+    // Whether a service of the phase is enabled: the phase then offers the
+    // picker of the items its agents receive.
+    vm.hasEnabledExternalService = function(phase) {
+        return vm.externalServices.some(service => vm.isExternalServiceEnabled(phase, service.id));
+    };
+
     vm.setExternalServiceEnabled = function(phase, serviceId, enabled) {
-        vm.initExternalServicesConfig(phase);
+        normalizeExternalServicesConfig(phase);
         const enabledServiceIds = phase.externalServices.enabledServiceIds;
         const index = enabledServiceIds.indexOf(serviceId);
 
@@ -400,35 +502,22 @@ export function DesignEditorController($scope, $translate, $timeout,
         }
     };
 
-    // Phase durations (#1107): the "Set duration" switch, and the planned
-    // total of the phases that have one.
+    // Phase durations (#1107): the "Set duration" switch, its hint while
+    // typing, and the planned total of the phases that have one.
     vm.phaseDurationSwitch = phaseDurationSwitch;
     vm.isPhaseDurationEnabled = isPhaseDurationEnabled;
+    vm.phaseDurationErrors = phaseDurationErrors;
     vm.plannedDurationText = function() {
         return plannedDesignDurationText(vm.design?.phases);
     };
 
-    vm.updatePhaseType = function(phase) {
-        $scope.$applyAsync(() => {
-            designEditActions.updatePhaseType(phase);
-        });
-    }
-
-    vm.addPhase = function() { 
-        const phase = designEditActions.buildBlankPhase(vm.design);
-        $scope.$applyAsync(() => {
-            designEditActions.addPhase(vm.design, phase);
-            const numPhases = vm.design.phases.length;
-            vm.accordionState[numPhases-1] = true;
-        });
+    vm.updatePhaseMode = function(phase) {
+        updatePhaseMode(phase);
     };
 
-    vm.addItemToPhase = function(phase) {
-        const item = designEditActions.buildBlankItem(vm.design);
-        // console.debug(`[vm.addItemToPhase] ${JSON.stringify(item)}`);
-        $scope.$applyAsync(() => {
-            designEditActions.addPhaseItem(vm.design, phase, item);
-        });
+    vm.addPhase = function() {
+        const phase = addPhase(vm.design);
+        vm.accordionState[phase.key] = true;
     };
 
     vm.duplicatePhase = function(phaseIndex, event = null) {
@@ -436,506 +525,170 @@ export function DesignEditorController($scope, $translate, $timeout,
             event.preventDefault();
             event.stopPropagation();
         }
+        const source = vm.design.phases[phaseIndex];
+        const copy = duplicatePhaseAt(vm.design, phaseIndex);
+        if (copy) {
+            vm.accordionState[copy.key] = vm.accordionState[source.key] !== false;
+        }
+    };
+
+    vm.removePhase = function(phaseIndex) {
+        const removed = removePhaseAt(vm.design, phaseIndex);
+        if (removed) {
+            delete vm.accordionState[removed.key];
+        }
+    };
+
+    // Moving phases keeps in each phase only the previous phases that still
+    // come before it.
+    vm.handlePhaseMove = function() {
+        keepEarlierPreviousPhases(vm.design);
+    };
+
+    // Items per phase by type (#1397, epic #1364, decision J): once a phase
+    // holds the limit of a type, "Add question" and "Duplicate" are disabled
+    // with a note that names the limit, and the helpers refuse to go past it.
+    vm.itemLimitNote = itemLimitReachedNote(NEW_ITEM_TYPE);
+
+    vm.canAddItem = function(phase) {
+        return canAddItem(phase);
+    };
+
+    vm.canDuplicateItem = function(phase, itemIndex) {
+        return canDuplicateItemAt(phase, itemIndex);
+    };
+
+    vm.addItemToPhase = function(phase) {
+        addItem(phase);
+    };
+
+    vm.duplicateItem = function(phase, itemIndex) {
+        duplicateItemAt(phase, itemIndex);
+    };
+
+    vm.removeItem = function(phase, itemIndex) {
+        removeItemAt(phase, itemIndex);
+    };
+
+    function showToast(translationKey, { params, className, timeout }) {
         $scope.$applyAsync(() => {
-            const state = vm.accordionState[phaseIndex];
-            accordionStateHelpers.insertAccordionState(vm.accordionState, phaseIndex+1, state);
-            designEditActions.clonePhaseByIndex(vm.design, phaseIndex);
-        });
-    };
-
-    vm.removeItemFromPhase = function(phase, item) {
-        designEditActions.removeItem(vm.design, phase, item);
-    };
-
-    vm.toggleAccordion = function (index) {
-        vm.accordionState[index] = !vm.accordionState[index];
-    };
-
-    vm.isAccordionOpen = function (index) {
-        return vm.accordionState[index] || false;
-    };      
-
-    vm.showValidationToast = function(valid) {
-        const translationKey = valid
-            ? "run_validations_success"
-            : "run_validations_errors";
-        const className = valid ? undefined : "alert-warning";
-
-        $translate(translationKey).then((result) => {
-            toast.create({
-                timeout:           4 * 1000,
-                message:           result,
-                className,
-                containerClass:    "design-editor-toast-container",
-                dismissible:       false,
-                defaultToastClass: "toast",
-                insertFromTop:     true,
-            });
-        });
-    };
-
-    vm.applyValidationState = function(validationErrors) {
-        vm.validationErrors = validationErrors;
-
-        if (vm.design) {
-            vm.design.valid = vm.isDesignValid();
-            if (!vm.design.valid) {
-                vm.design.public = false;
-            }
-        }
-
-        return vm.design?.valid === true;
-    };
-
-    vm.runValidations = function({ showToast = true } = {}) {
-        if (!vm.design) {
-            return false;
-        }
-
-        const validationResult = phaseValidationHelpers.validateDesign(vm.design);
-        const valid = vm.applyValidationState(validationResult.validationErrors);
-
-        if (showToast) {
-            vm.showValidationToast(valid);
-        }
-
-        return valid;
-    };
-
-    vm.saveDesign = async function() {
-        try {
-            if (vm.design == null) {
-                throw Error("Cannot save a null design");
-            }
-
-            vm.runValidations({ showToast: false });
-            if (vm.hasServiceSettingErrors()) {
-                vm.showSaveErrorToast("save_design_invalid_service_settings");
-                return;
-            }
-            if (hasInvalidPhaseDuration(vm.design.phases)) {
-                vm.showSaveErrorToast("save_design_invalid_phase_duration");
-                return;
-            }
-            await DesignCatalogService.updateDesign(vm.designId, vm.design);
-            serverServiceErrors.clear();
-            vm.rememberStoredDesign();
-
-            $scope.$applyAsync(() => {
-                $translate("save_design_success").then((result) => {
-                    toast.create({
-                        timeout: 3 * 1000,
-                        message: result,
-                        containerClass: 'design-editor-toast-container',
-                        dismissible: false,
-                        defaultToastClass: 'toast',
-                        insertFromTop: true,
-                    });
+            $translate(translationKey, params).then((message) => {
+                toast.create({
+                    timeout,
+                    message,
+                    className,
+                    dismissible:       false,
+                    containerClass:    "design-editor-toast-container",
+                    defaultToastClass: "toast",
+                    insertFromTop:     true,
                 });
             });
+        });
+    }
+
+    vm.showSaveErrorToast = function(translationKey) {
+        showToast(translationKey, { className: "alert-danger", timeout: 5 * 1000 });
+    };
+
+    // The design's completeness as the server stored it with the save.
+    vm.loadCompleteness = async function() {
+        try {
+            vm.setCompleteness(await DesignCatalogService.getDesignDetail(vm.designId));
         } catch (error) {
+            console.error("[DesignEditorController::loadCompleteness] Error.", error);
+            vm.setCompleteness(null);
+        }
+    };
+
+    // Problems the server would refuse the document for, found while typing.
+    function typingProblemKey() {
+        if (vm.hasServiceSettingErrors()) {
+            return "save_design_invalid_service_settings";
+        }
+        if (hasInvalidPhaseDuration(vm.design.phases)) {
+            return "save_design_invalid_phase_duration";
+        }
+        if (hasInvalidGroupSize(vm.design.phases)) {
+            return "save_design_invalid_group_size";
+        }
+        return null;
+    }
+
+    vm.saveDesign = async function() {
+        if (!vm.design || !vm.support.editable) {
+            return;
+        }
+        const problemKey = typingProblemKey();
+        if (problemKey) {
+            vm.showSaveErrorToast(problemKey);
+            return;
+        }
+
+        try {
+            await DesignCatalogService.updateDesign(vm.designId, vm.design, vm.columns);
+        } catch (error) {
+            vm.handleSaveError(error);
+            return;
+        }
+
+        serverServiceErrors.clear();
+        vm.shapeErrors = [];
+        storedLanguageCode = vm.columns.languageCode;
+        vm.rememberStoredDesign();
+        await vm.loadCompleteness();
+
+        const errorCount = vm.errorView.count;
+        if (vm.completeness.complete === false) {
+            showToast("save_design_success_incomplete", {
+                params:    { count: errorCount },
+                className: "alert-warning",
+                timeout:   5 * 1000,
+            });
+        } else {
+            showToast("save_design_success", { timeout: 3 * 1000 });
+        }
+    };
+
+    vm.handleSaveError = function(error) {
+        $scope.$applyAsync(() => {
             if (error?.data?.code === "INVALID_SERVICE_CONFIGURATION") {
-                $scope.$applyAsync(() => vm.applyServerServiceErrors(error.data.errors));
+                vm.applyServerServiceErrors(error.data.errors);
             }
             if (isMissingCaseInputsSaveError(error)) {
-                $scope.$applyAsync(() => vm.applyCaseInputs(error.data.errors));
+                vm.applyCaseInputs(error.data.errors);
             }
             // The case can no longer be associated (#924): clear it, so the
             // teacher can pick another case or save without one.
             if (isCaseNotAvailableError(error)) {
-                $scope.$applyAsync(() => vm.clearAssociatedCase());
+                vm.clearAssociatedCase();
             }
-            vm.showSaveErrorToast(designSaveErrorMessageKey(error));
-            console.error(error);
-        }
-    };
-
-    vm.showSaveErrorToast = function(translationKey) {
-        $scope.$applyAsync(() => {
-            $translate(translationKey).then((result) => {
-                toast.create({
-                    timeout: 5 * 1000,
-                    message: result,
-                    className: 'alert-danger',
-                    dismissible: false,
-                    containerClass: 'design-editor-toast-container',
-                    defaultToastClass: 'toast',
-                    insertFromTop: true
-                });
-            });
+            // The design was launched meanwhile (epic #1364): its case and
+            // language go back to the stored ones, read-only.
+            if (isDesignCaseLockedError(error)) {
+                vm.lockColumns();
+            }
+            // The document is not a well-formed v2 document (#1325): the
+            // summary lists why.
+            vm.shapeErrors = invalidDesignDocumentErrors(error);
+            refreshErrorViews();
         });
+        vm.showSaveErrorToast(designSaveErrorMessageKey(error));
+        console.error(error);
     };
 
-    vm.handleValidationResult = function (result) {
-        const { type, context, messages } = result;
-        
-        // Handle global errors
-        if (type === "global") {
-            // console.debug(`[vm.handleValidationResult] global error handling`);
-            if (messages.length > 0) {
-                vm.validationErrors.global = messages;
-            } else {
-                vm.validationErrors.global = [];
-            }
-        }
-    
-        if (type === "phase") {
-            const phaseKey = `phase_${context.phaseNumber}`;
-    
-            // Initialize the phase's error container if it doesn't exist
-            if (!vm.validationErrors.phases[phaseKey]) {
-                vm.validationErrors.phases[phaseKey] = {
-                    items:             {}, // For item/question errors
-                    groupingConfig:    [], // For grouping configuration errors
-                    phaseInstructions: [], // For phase instructions errors
-                    duration:          [], // For phase duration errors (#1107)
-                    other:             [], // Other phase-related errors
-                };
-            }
-    
-            // Handle item (question/roles) errors
-            if (context.itemNumber !== undefined) {
-                const itemKey = `item_${context.itemNumber}`;
-                if (messages.length > 0) {
-                    vm.validationErrors.phases[phaseKey].items[itemKey] = messages;
-                } else {
-                    delete vm.validationErrors.phases[phaseKey].items[itemKey];
-                }
-            }
-    
-            // Handle grouping configuration errors
-            if (context.groupingConfig) {
-                if (messages.length > 0) {
-                    vm.validationErrors.phases[phaseKey].groupingConfig = messages;
-                } else {
-                    vm.validationErrors.phases[phaseKey].groupingConfig = [];
-                }
-            }
-
-            if (context.phaseInstructions) {
-                if (messages.length > 0) {
-                    vm.validationErrors.phases[phaseKey].phaseInstructions = messages;
-                } else {
-                    vm.validationErrors.phases[phaseKey].phaseInstructions = [];
-                }
-            }
-    
-            if (context.duration) {
-                vm.validationErrors.phases[phaseKey].duration = [...messages];
-            }
-
-            // Handle general phase errors
-            if (!context.itemNumber && !context.groupingConfig && !context.phaseInstructions
-                && !context.duration) {
-                if (messages.length > 0) {
-                    vm.validationErrors.phases[phaseKey].other = messages;
-                } else {
-                    vm.validationErrors.phases[phaseKey].other = [];
-                }
-            }
-    
-            // Clean up the phase key if there are no errors
-            if (phaseValidationHelpers.isPhaseValid(vm.validationErrors.phases[phaseKey])) {
-                delete vm.validationErrors.phases[phaseKey];
-            }
-        }
-
-        // Update the design's validity flag
-        if (vm.design) {
-            vm.design.valid = vm.isDesignValid();
-            if (!vm.design.valid) {
-                vm.design.public = false;
-            }
-        }
-
-        // console.debug("Validation Errors:", JSON.stringify(vm.validationErrors));
+    // Shows the stored case and language, read-only.
+    vm.lockColumns = function() {
+        vm.columnsLocked = true;
+        vm.columns.languageCode = storedLanguageCode;
+        vm.loadAssociatedCase();
     };
 
-    vm.isDesignValid = function() {
-        let valid = true;
-
-        if (vm.validationErrors.global && vm.validationErrors.global.length > 0) {
-            // console.debug("[isDesignValid] The design has global errors.");
-            valid = false;
-        }
-        if (vm.validationErrors.phases && Object.keys(vm.validationErrors.phases).length > 0) {
-            // console.debug("[isDesignValid] The design has phase errors.");
-            valid = false;
-        }
-        if (vm.hasServiceSettingErrors()) {
-            valid = false;
-        }
-
-        return valid;
-    };
-
-    vm.handleItemDeletion = function({ phaseNumber, deletedItem, index }) {
-        // console.log("[handleItemDeletion]");
-    
-        // Validate that phaseNumber is provided and valid
-        if (phaseNumber === undefined || phaseNumber === null) {
-            console.warn("[handleItemDeletion] phaseNumber is missing or invalid:", phaseNumber);
-            return;
-        }
-    
-        // Validate that index is provided and valid
-        if (index === undefined || index === null || index < 0) {
-            console.warn("[handleItemDeletion] index is missing or invalid:", index);
-            return;
-        }
-    
-        const phaseKey = `phase_${phaseNumber}`;
-        const itemKey = `item_${index + 1}`;
-    
-        // Check that the validationErrors structure is initialized
-        if (!vm.validationErrors || !vm.validationErrors.phases) {
-            console.warn("[handleItemDeletion] Validation errors structure is not initialized.");
-            return;
-        }
-    
-        // Check if the phase exists in validationErrors
-        if (!vm.validationErrors.phases[phaseKey]) {
-            console.warn(`[handleItemDeletion] Phase key '${phaseKey}' does not exist in validationErrors.`);
-            return;
-        }
-    
-        // Ensure the items field is initialized within the phase
-        if (!vm.validationErrors.phases[phaseKey].items) {
-            console.warn(`[handleItemDeletion] Items for phase '${phaseKey}' are not initialized.`);
-            return;
-        }
-    
-        // Check if the specific item exists in the phase
-        if (!vm.validationErrors.phases[phaseKey].items[itemKey]) {
-            console.warn(`[handleItemDeletion] Item key '${itemKey}' does not exist in phase '${phaseKey}'.`);
-            return;
-        }
-    
-        $scope.$applyAsync(() => {
-            // Remove validation errors associated with the deleted item
-            delete vm.validationErrors.phases[phaseKey].items[itemKey];
-            // console.debug(`[handleItemDeletion] Validation errors for item '${itemKey}' in phase '${phaseKey}' deleted.`);
-        
-            // Update keys for subsequent items
-            const itemKeys = Object.keys(vm.validationErrors.phases[phaseKey].items).sort();
-            itemKeys.forEach((currentKey) => {
-                const currentIndex = parseInt(currentKey.split('_')[1], 10);
-                if (currentIndex > index + 1) {
-                    const newKey = `item_${currentIndex - 1}`;
-                    vm.validationErrors.phases[phaseKey].items[newKey] = vm.validationErrors.phases[phaseKey].items[currentKey];
-                    delete vm.validationErrors.phases[phaseKey].items[currentKey];
-                    // console.debug(`[handleItemDeletion] Item key updated from '${currentKey}' to '${newKey}'.`);
-                }
-            });
-        
-            // Clean up the phase if it has no remaining errors
-            const phaseErrors = vm.validationErrors.phases[phaseKey];
-            if (
-                Object.keys(phaseErrors.items).length === 0 &&
-                phaseErrors.groupingConfig.length === 0 &&
-                phaseErrors.other.length === 0
-            ) {
-                delete vm.validationErrors.phases[phaseKey];
-                // console.debug(`[handleItemDeletion] Phase '${phaseKey}' has no errors left and was removed.`);
-            }
-        });
-    };
-
-    vm.handlePhaseDeletion = function (deletedIndex) {
-        // console.debug(`[handlePhaseDeletion] Deleted phase at index: ${deletedIndex}`);
-    
-        const phaseKeyPrefix = 'phase_';
-
-        // Remove the accordion state entry
-        accordionStateHelpers.removeAccordionState(vm.accordionState, deletedIndex);
-    
-        $scope.$applyAsync(function() {
-            // Removes errors associated with the deleted phase
-            const phaseKey = `${phaseKeyPrefix}${deletedIndex + 1}`;
-            if (vm.validationErrors.phases && vm.validationErrors.phases[phaseKey]) {
-                delete vm.validationErrors.phases[phaseKey];
-                // console.debug(`[handlePhaseDeletion] Removed validation errors for ${phaseKey}`);
-                // console.debug(`[handlePhaseDeletion] validation errors ${JSON.stringify(vm.validationErrors.phases)}`);
-            }
-        
-            // Updates the keys of the remaining phases
-            if (vm.validationErrors.phases) {
-                const updatedPhases = {};
-                Object.keys(vm.validationErrors.phases).forEach((key) => {
-                    const phaseNumber = parseInt(key.split('_')[1], 10);
-                    if (phaseNumber > deletedIndex + 1) {
-                        const newPhaseKey = `${phaseKeyPrefix}${phaseNumber - 1}`;
-                        updatedPhases[newPhaseKey] = vm.validationErrors.phases[key];
-                        // console.debug(`[handlePhaseDeletion] Updated phase key: ${key} -> ${newPhaseKey}`);
-                    } else {
-                        updatedPhases[key] = vm.validationErrors.phases[key];
-                    }
-                });
-                // console.debug(`[handlePhaseDeletion] validation errors post update ${JSON.stringify(vm.validationErrors.phases)}`);
-                vm.validationErrors.phases = updatedPhases;
-            }
-        });
-    };
-
-    vm.handlePhaseMove = function ({ fromIndex, toIndex }) {
-        // console.log(`[handlePhaseMove] Moving phase from ${fromIndex + 1} to ${toIndex + 1}`);
-    
-        const fromPhaseKey = `phase_${fromIndex + 1}`;
-        const toPhaseKey = `phase_${toIndex + 1}`;
-
-        // Move the accordion state entry accordingly
-        const up = fromIndex - toIndex > 0;
-        if (up) {
-            accordionStateHelpers.moveAccordionStateUp(vm.accordionState, fromIndex);
-        } else {
-            accordionStateHelpers.moveAccordionStateDown(vm.accordionState, fromIndex);
-        }
-
-        // Ensure validationErrors and phases exist
-        if (!vm.validationErrors || !vm.validationErrors.phases) {
-            console.warn("[handlePhaseMove] validationErrors or phases structure is not initialized.");
-            return;
-        }
-    
-        $scope.$applyAsync(function () {
-            // Case 1: Both phases exist in validationErrors
-            if (vm.validationErrors.phases[fromPhaseKey] && vm.validationErrors.phases[toPhaseKey]) {
-                const temp = vm.validationErrors.phases[fromPhaseKey];
-                vm.validationErrors.phases[fromPhaseKey] = vm.validationErrors.phases[toPhaseKey];
-                vm.validationErrors.phases[toPhaseKey] = temp;
-                // console.debug(`[handlePhaseMove] Swapped validation errors for phases ${fromPhaseKey} and ${toPhaseKey}.`);
-            }
-            // Case 2: Only the "from" phase exists in validationErrors
-            else if (vm.validationErrors.phases[fromPhaseKey] && !vm.validationErrors.phases[toPhaseKey]) {
-                vm.validationErrors.phases[toPhaseKey] = vm.validationErrors.phases[fromPhaseKey];
-                delete vm.validationErrors.phases[fromPhaseKey];
-                // console.debug(`[handlePhaseMove] Moved validation errors from ${fromPhaseKey} to ${toPhaseKey}.`);
-            }
-            // Case 3: Only the "to" phase exists in validationErrors
-            else if (!vm.validationErrors.phases[fromPhaseKey] && vm.validationErrors.phases[toPhaseKey]) {
-                vm.validationErrors.phases[fromPhaseKey] = vm.validationErrors.phases[toPhaseKey];
-                delete vm.validationErrors.phases[toPhaseKey];
-                // console.debug(`[handlePhaseMove] Moved validation errors from ${toPhaseKey} to ${fromPhaseKey}.`);
-            }
-            // Case 4: Neither phase exists in validationErrors
-            else {
-                // console.debug("[handlePhaseMove] Neither phase has validation errors. No updates needed.");
-            }
-        });
-    };
-
-    vm.handleItemMove = function ({ phaseNumber, fromIndex, toIndex }) {
-        const phaseKey = `phase_${phaseNumber}`;
-        const fromItemKey = `item_${fromIndex + 1}`;
-        const toItemKey = `item_${toIndex + 1}`;
-
-        $scope.$applyAsync(function() {
-            // Case 1: Both items exist in validationErrors
-            const phaseErrors = vm.validationErrors.phases[phaseKey];
-            if (phaseErrors && phaseErrors.items[fromItemKey] && phaseErrors.items[toItemKey]) {
-                const temp = phaseErrors.items[fromItemKey];
-                phaseErrors.items[fromItemKey] = phaseErrors.items[toItemKey];
-                phaseErrors.items[toItemKey] = temp;
-                // console.debug(
-                //     `[handleItemMove] Swapped validation errors for items ${fromItemKey} and ${toItemKey} in phase ${phaseNumber}.`);
-            }
-            // Case 2: Only the "from" item exists in validationErrors
-            else if (phaseErrors && !phaseErrors.items[toItemKey]) {
-                phaseErrors.items[toItemKey] = phaseErrors.items[fromItemKey];
-                delete phaseErrors.items[fromItemKey];
-                // console.debug(`[handleItemMove] Moved validation errors from ${fromItemKey} to ${toItemKey} in phase ${phaseNumber}.`);
-            }
-            // Case 3: Only the "to" item exists in validationErrors
-            else if (!phaseErrors.items[fromItemKey] && phaseErrors.items[toItemKey]) {
-                phaseErrors.items[fromItemKey] = phaseErrors.items[toItemKey];
-                delete phaseErrors.items[toItemKey];
-                // console.debug(`[handleItemMove] Moved validation errors from ${toItemKey} to ${fromItemKey}.`);
-            }
-
-            // Case 4: Neither phase exists in validationErrors
-            else {
-                // console.debug("[handleItemMove] Neither phase has validation errors. No updates needed.");
-            }
-        });
-    };
-
-    vm.handleItemDeletion = function ({ phaseNumber, deletedIndex, index }) {
-        const normalizedDeletedIndex = Number.isInteger(deletedIndex) ? deletedIndex : index;
-        // console.debug(
-        //    `[handleItemDeletion] Deleted item at index: ${normalizedDeletedIndex}, phase ${phaseNumber}`);
-    
-        const phaseKeyPrefix = "phase_";
-        const phaseKey = `${phaseKeyPrefix}${phaseNumber}`;
-        const itemKey = `item_${normalizedDeletedIndex + 1}`;
-
-        $scope.$applyAsync(function() {
-            // Removes errors associated with the deleted phase
-            const phaseErrors = vm.validationErrors.phases[phaseKey];
-            if (!phaseErrors || !Number.isInteger(normalizedDeletedIndex)) {
-                vm.runValidations({ showToast: false });
-                return;
-            }
-
-            if (phaseErrors && phaseErrors.items[itemKey]) {
-                delete phaseErrors.items[itemKey];
-
-                if (Object.keys(phaseErrors.items).length == 0) {
-                    delete phaseErrors.items;
-                }
-
-                const phaseValid = phaseValidationHelpers.isPhaseValid(phaseErrors);
-                
-                if (phaseValid) {
-                    delete vm.validationErrors.phases[phaseKey];
-
-                    // console.debug(`[handleItemDeletion] Removed validation errors for ${phaseKey}`);
-                    // console.debug(
-                    //     `[handleItemDeletion] No further operations are required for ${phaseKey}, deleting it from validation errors.`);
-                    
-                    // No further updates are required
-                    vm.runValidations({ showToast: false });
-                    return;
-                }
-    
-                // console.debug(`[handleItemDeletion] validation errors ${JSON.stringify(vm.validationErrors.phases)}`);
-            }
-        
-            // Updates the keys of the remaining items
-            if (phaseErrors.items) {
-                const updatedItems = {};
-                Object.keys(phaseErrors.items).forEach((key) => {
-                    const itemNumber = parseInt(key.split("_")[1], 10);
-                    if (itemNumber > normalizedDeletedIndex + 1) {
-                        const newItemKey = `${phaseKeyPrefix}${itemNumber - 1}`;
-                        updatedItems[newItemKey] = phaseErrors.items[key];
-                        // console.debug(`[handleItemDeletion] Updated phase key: ${key} -> ${newItemKey}`);
-                    } else {
-                        updatedItems[key] = phaseErrors.items[key];
-                    }
-                });
-                console.debug(`[handleItemDeletion] validation errors post update ${JSON.stringify(phaseErrors.items)}`);
-                phaseErrors.items = updatedItems;
-            }
-
-            vm.runValidations({ showToast: false });
-        });
-    };
-
-    vm.getSortedPhaseErrorKeys = function () {
-        return Object.keys(vm.validationErrors.phases).sort((a, b) => {
-            const phaseNumberA = parseInt(a.split('_')[1], 10);
-            const phaseNumberB = parseInt(b.split('_')[1], 10);
-            return phaseNumberA - phaseNumberB;
-        });
-    };    
-   
-    vm.scrollToPhase = function (phaseKey) {
-        const elementId = phaseKey;
-        const element = document.getElementById(elementId);
+    vm.scrollToPhase = function(phaseKey) {
+        const element = document.getElementById(`phase-${phaseKey}`);
         if (element) {
-            element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            element.scrollIntoView({ behavior: "smooth", block: "start" });
         }
-    };    
-    
-    vm.init();
+    };
+
+    vm.ready = vm.init();
 }

@@ -7,10 +7,11 @@ import { getCaseAnalysis } from "./case-analyses-helper.js";
  *
  * A design's claim typology is its `case-analyst-claim-typology` analysis
  * (#849): a claim-typology/v1 document with one typology per selected
- * question, keyed by positional id (`p<phase>-q<question>`, see
- * design-analysis-units.js) and annotated with `questionTextHash`, the hash
- * of the question text it answers. A question's typology is usable only when
- * it answers the current question text (findQuestionTypology()); it is then
+ * question, whose `questionId` is the question's item key (#1330, see
+ * design-analysis-units.js), annotated with `questionTextHash`, the hash of
+ * the question text it answers. A question's typology is usable only when it
+ * answers the question with that key and its current text
+ * (findQuestionTypology()), wherever the item sits in the design; it is then
  * mapped to the tutor's tutor-claim-typology/v1 (toTutorClaimTypology()).
  * Whether a tutor session gets it is decided in tutor-mode.js.
  */
@@ -80,11 +81,17 @@ export async function loadEvidenceInventory(caseId, { getAnalysis = getCaseAnaly
 
 /**
  * The typology of one question in a claim-typology/v1 document, when it
- * answers the given question text.
+ * answers the given question text: the typology whose `questionId` is the
+ * question's item key, and whose `questionTextHash` is the hash of its
+ * current text. A document generated before #1330 names questions by
+ * position (`p<phase>-q<question>`), which no item key matches; the design
+ * cutover rewrites those ids to item keys (#1350), and a typology it could
+ * not rewrite holds nothing for its question until the analysis is
+ * generated again.
  *
  * @param {Object|null} document - The stored claim-typology/v1 document.
  * @param {{id: string, textHash: string}} question - A question unit
- *     (design-analysis-units.js).
+ *     (design-analysis-units.js), identified by its item key.
  * @returns {{typology: Object|null, reason: string|null}} `reason` is one of
  *     TYPOLOGY_ABSENT_REASONS when there is no usable typology.
  */

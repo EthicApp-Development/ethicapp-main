@@ -17,7 +17,6 @@ import {
 } from "../helpers/design-analyses-lifecycle-helper.js";
 import { DESIGN_HOOK_TRIGGERS } from "../helpers/design-analysis-hooks.js";
 import { describeDesignAnalysisUnits } from "../helpers/design-analysis-view.js";
-import { designLockedRefusal } from "../helpers/design-update.js";
 import externalServicesRegistry from "../services/external-services.service.js";
 
 /**
@@ -26,8 +25,9 @@ import externalServicesRegistry from "../services/external-services.service.js";
  *
  * Only the design creator can read or change them, as for case analyses:
  * students get 403 from requireRole and other teachers get 404, also for
- * public designs. A locked design (used by a launched activity) keeps its
- * analyses as they are: it can be neither regenerated nor edited.
+ * public designs. A launched design's analyses are regenerated and edited
+ * like any other design's (#1368, epic #1364, decision D): each activity
+ * keeps the copy it was launched with (`activity_design_analyses`, #1369).
  */
 
 function parseDesignId(id) {
@@ -39,7 +39,7 @@ async function getOwnedDesign(designId, userId) {
     const rows = await rpg2.execSQL({
         dbcon: config.dbconnString,
         sql:   `
-            SELECT d.id, d.creator, d.locked, d.case_id, d.design,
+            SELECT d.id, d.creator, d.case_id, d.design,
                    ${designFingerprintSql("d")} AS design_fingerprint,
                    c.language_code AS case_language_code
             FROM designs AS d
@@ -234,10 +234,6 @@ export async function saveDesignAnalysisForOwner({
         );
     }
 
-    if (designRow.locked === true) {
-        return designLockedRefusal();
-    }
-
     const validation = await validate(document, {
         designId,
         caseId:       designRow.case_id ?? null,
@@ -288,11 +284,6 @@ export async function generateDesignAnalysisForOwner({
 
     if (!await dependencies.isDesignService(serviceId)) {
         return serviceNotFound();
-    }
-
-    // Launched activities use the analyses of a locked design.
-    if (designRow.locked === true) {
-        return designLockedRefusal();
     }
 
     if (!await dependencies.isServiceUsable(serviceId)) {

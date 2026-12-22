@@ -146,9 +146,7 @@
                     </p>
                     <phase-state
                         phase-data="dc.displayPhase(phase)"
-                        design-type="dc.designObj.type"
                         participant-query="dc.participantQuery"
-                        question-texts="dc.questionTexts(phase.descriptor)"
                         detail-selection="dc.detail"
                         on-select-response="dc.openResponseDetail(response, phaseData)"
                         on-select-group="dc.openResponseDetail(group, phaseData)">
@@ -167,9 +165,9 @@
             <!-- Design -->
             <div role="tabpanel" class="activity-dashboard-panel" ng-show="dc.isMainTabSelected('design')">
                 <design-item
-                    design="dc.designObj"
+                    design="dc.designEntry"
                     associated-case="dc.associatedCase"
-                    is-owner="dc.designObj.userOwned">
+                    is-owner="dc.designEntry.userOwned">
                 </design-item>
                 <h4 class="activity-dashboard-design-explanation">
                     {{ 'design_explanation_text' | translate }}

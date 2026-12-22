@@ -62,9 +62,9 @@ test("createJob: inserts the caller's id, or lets the database generate one", as
     await svc.createJob({ id: JOB_UUID, serviceId: "svc", hookName: "hook" });
     await svc.createJob({ serviceId: "svc", hookName: "hook" });
 
-    assert.ok(db.calls[0].sql.includes("COALESCE($10::uuid, gen_random_uuid())"));
-    assert.equal(db.calls[0].params[9], JOB_UUID);
-    assert.equal(db.calls[1].params[9], null);
+    assert.ok(db.calls[0].sql.includes("COALESCE($9::uuid, gen_random_uuid())"));
+    assert.equal(db.calls[0].params[8], JOB_UUID);
+    assert.equal(db.calls[1].params[8], null);
 });
 
 test("createJob: records the response or chat message the job processed (#946)", async () => {
@@ -82,9 +82,43 @@ test("createJob: records the response or chat message the job processed (#946)",
         source:    { kind: JOB_SOURCE_KIND.CHAT_MESSAGE, id: "42" },
     });
 
-    assert.match(db.calls[0].sql, /outbound_payload, source_kind, source_id\)/u);
-    assert.deepEqual(db.calls[0].params.slice(10), ["response", 41]);
-    assert.deepEqual(db.calls[1].params.slice(10), ["chat_message", 42]);
+    assert.doesNotMatch(db.calls[0].sql, /source_kind|source_id/u);
+    // item_instance_id, response_id, chat_message_id and chat_room_id (V56,
+    // #1376): a source names the response or message.
+    assert.deepEqual(db.calls[0].params.slice(9), [null, 41, null, null]);
+    assert.deepEqual(db.calls[1].params.slice(9), [null, null, 42, null]);
+});
+
+test("createJob: records the item instance, response, message and room of a v2 context (#1376)", async () => {
+    const db  = makeDbQueue([{ id: JOB_UUID }], [{ id: JOB_UUID }]);
+    const svc = new ExternalServiceJobsService({ dbQuery: db });
+
+    await svc.createJob({
+        serviceId:      "svc",
+        hookName:       "student-response-submitted",
+        sessionId:      10,
+        phaseId:        20,
+        groupId:        30,
+        userId:         40,
+        itemInstanceId: 501,
+        responseId:     "9001",
+        source:         { kind: JOB_SOURCE_KIND.RESPONSE, id: 9001 },
+    });
+    await svc.createJob({
+        serviceId:     "svc",
+        hookName:      "chat-message-received",
+        chatRoomId:    88,
+        chatMessageId: 4242,
+        questionId:    7,
+    });
+
+    const [response, message] = db.calls;
+    assert.match(response.sql, /item_instance_id, response_id, chat_message_id, chat_room_id\)/u);
+    assert.doesNotMatch(response.sql, /question_id/u, "question_id is no longer written");
+    assert.deepEqual(response.params.slice(3, 7), [10, 20, 30, 40]);
+    assert.deepEqual(response.params.slice(9), [501, 9001, null, null]);
+    assert.deepEqual(message.params.slice(9), [null, null, 4242, 88]);
+    assert.equal(message.params.includes(7), false);
 });
 
 test("createJob: records no source for other hooks or an invalid one (#946)", async () => {
@@ -108,7 +142,7 @@ test("createJob: records no source for other hooks or an invalid one (#946)", as
 
     assert.equal(db.calls.length, invalidSources.length);
     for (const { params } of db.calls) {
-        assert.deepEqual(params.slice(10), [null, null]);
+        assert.deepEqual(params.slice(9), [null, null, null, null]);
     }
 });
 
@@ -190,7 +224,6 @@ test("createResult: matching correlationId — resolves job, records it pending,
         id:          JOB_UUID,
         session_id:  null,
         phase_id:    null,
-        question_id: null,
         group_id:    null,
         user_id:     null,
     };
@@ -230,10 +263,13 @@ test("createResult: returns the matched job's context as the trusted destination
         id:          JOB_UUID,
         status:      JOB_STATUS.DISPATCHED,
         session_id:  1,
-        phase_id:    2,
-        question_id: 3,
-        group_id:    4,
-        user_id:     5,
+        phase_id:         2,
+        group_id:         4,
+        user_id:          5,
+        item_instance_id: 6,
+        response_id:      7,
+        chat_message_id:  null,
+        chat_room_id:     null,
     };
     const db  = makeDbQueue([jobRow], [{ id: RESULT_UUID, job_id: JOB_UUID }], []);
     const svc = new ExternalServiceJobsService({ dbQuery: db });
@@ -246,9 +282,18 @@ test("createResult: returns the matched job's context as the trusted destination
     });
 
     assert.deepEqual({ ...result.job }, {
-        id:         JOB_UUID, sessionId:  1, phaseId:    2, questionId: 3, groupId:    4, userId:     5,
-        kind:       "hook", status:     JOB_STATUS.DISPATCHED,
-        source:     null,
+        id:             JOB_UUID,
+        sessionId:      1,
+        phaseId:        2,
+        groupId:        4,
+        userId:         5,
+        itemInstanceId: 6,
+        responseId:     7,
+        chatMessageId:  null,
+        chatRoomId:     null,
+        kind:           "hook",
+        status:         JOB_STATUS.DISPATCHED,
+        source:         { kind: JOB_SOURCE_KIND.RESPONSE, id: 7 },
     });
 });
 
@@ -257,12 +302,10 @@ test("createResult: the job context carries the source the job processed (#946)"
         id:          JOB_UUID,
         status:      JOB_STATUS.DISPATCHED,
         session_id:  1,
-        phase_id:    2,
-        question_id: 3,
-        group_id:    4,
-        user_id:     5,
-        source_kind: "chat_message",
-        source_id:   "77",
+        phase_id:        2,
+        group_id:        4,
+        user_id:         5,
+        chat_message_id: "77",
     };
     const db  = makeDbQueue([jobRow], [{ id: RESULT_UUID, job_id: JOB_UUID }], []);
     const svc = new ExternalServiceJobsService({ dbQuery: db });
@@ -273,7 +316,7 @@ test("createResult: the job context carries the source the job processed (#946)"
         rawPayload:    {},
     });
 
-    assert.match(db.calls[0].sql, /source_kind, source_id/u);
+    assert.doesNotMatch(db.calls[0].sql, /source_kind|source_id/u);
     assert.deepEqual(result.job.source, { kind: JOB_SOURCE_KIND.CHAT_MESSAGE, id: 77 });
 });
 
@@ -293,12 +336,15 @@ test("createResult: no job context without a matching job", async () => {
 
 test("createResult: propagates job context to result when caller omits it", async () => {
     const jobRow    = {
-        id:          JOB_UUID,
-        session_id:  10,
-        phase_id:    20,
-        question_id: 30,
-        group_id:    40,
-        user_id:     99,
+        id:               JOB_UUID,
+        session_id:       10,
+        phase_id:         20,
+        group_id:         40,
+        user_id:          99,
+        item_instance_id: 501,
+        response_id:      9001,
+        chat_message_id:  null,
+        chat_room_id:     88,
     };
     const resultRow = {
         id:     RESULT_UUID,
@@ -314,13 +360,15 @@ test("createResult: propagates job context to result when caller omits it", asyn
         rawPayload:    {},
     });
 
-    // INSERT params: $6=sessionId, $7=phaseId, $8=questionId, $9=groupId, $10=userId
-    const insertParams = db.calls[1].params;
+    // INSERT params: $6=sessionId, $7=phaseId, $8=groupId, $9=userId, and
+    // the references the result reads from its job (#1376): $12 to $15.
+    const { sql, params: insertParams } = db.calls[1];
+    assert.doesNotMatch(sql, /question_id/u);
     assert.equal(insertParams[5],  10);
     assert.equal(insertParams[6],  20);
-    assert.equal(insertParams[7],  30);
-    assert.equal(insertParams[8],  40);
-    assert.equal(insertParams[9],  99);
+    assert.equal(insertParams[7],  40);
+    assert.equal(insertParams[8],  99);
+    assert.deepEqual(insertParams.slice(11), [501, 9001, null, 88]);
 });
 
 test("createResult: caller-provided context takes precedence over job context", async () => {
@@ -328,7 +376,6 @@ test("createResult: caller-provided context takes precedence over job context", 
         id:          JOB_UUID,
         session_id:  10,
         phase_id:    20,
-        question_id: null,
         group_id:    null,
         user_id:     null,
     };
@@ -424,7 +471,6 @@ test("createResult: terminal job without eventId — is_duplicate true (backward
         status:      JOB_STATUS.COMPLETED,
         session_id:  null,
         phase_id:    null,
-        question_id: null,
         group_id:    null,
         user_id:     null,
     };
@@ -450,7 +496,6 @@ test("createResult: non-terminal job without eventId — is_duplicate false, job
         status:      JOB_STATUS.DISPATCHED,
         session_id:  null,
         phase_id:    null,
-        question_id: null,
         group_id:    null,
         user_id:     null,
     };
@@ -486,7 +531,9 @@ test("createResult: with eventId, first delivery — inserts row and is_duplicat
     assert.equal(db.calls.length, 1);
     assert.ok(db.calls[0].sql.includes("INSERT INTO external_service_results"));
     assert.ok(db.calls[0].sql.includes("ON CONFLICT"), "INSERT must include ON CONFLICT clause");
-    assert.equal(db.calls[0].params[11], EVENT_UUID, "event_id passed as $12");
+    assert.equal(db.calls[0].params[10], EVENT_UUID, "event_id passed as $11");
+    assert.deepEqual(db.calls[0].params.slice(11), [null, null, null, null],
+        "a result without a job references nothing");
     assert.equal(result?.is_duplicate, undefined);
 });
 

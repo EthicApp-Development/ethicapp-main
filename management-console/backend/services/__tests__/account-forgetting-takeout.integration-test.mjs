@@ -1,13 +1,14 @@
 // Integration tests for the takeout packages that forgetting an account
 // deletes or invalidates (V52, #1304), against a real PostgreSQL database
-// with migrations V1-V52 applied: a forgotten teacher's own requests deleted
+// with migrations V1-V57 applied: a forgotten teacher's own requests deleted
 // and their files queued; the packages of other teachers that may hold the
 // forgotten account (their activities, their cases and designs that carried
 // an erased author email, copies included, also as a case author's email
 // stored in a design) expired and their files queued; a recipient's and an
 // unrelated teacher's packages kept; the same from the scheduled job's
-// per-account step; and a build in progress, or a request recorded, while
-// the forgetting runs.
+// per-account step; participation found through the responses and chat
+// messages of the generic model (V56, #1370); and a build in progress, or a
+// request recorded, while the forgetting runs.
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. ethicapp's processor is not run: its markDone and
@@ -26,6 +27,7 @@ import {
   createAnonymizationRun,
   parseStudentAnonymizationOptions
 } from '../../helpers/student-anonymization-helper.js';
+import { insertChatMessage, insertGenericActivity, insertResponse } from './fixtures/generic-model-fixtures.mjs';
 
 const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
 const SKIP_REASON = DATABASE_URL
@@ -228,10 +230,13 @@ test('V52: forgetting a teacher deletes their packages and expires the other pac
   // A design of the teacher with the teacher's email, transferred to the
   // recipient and erased there: the recipient's package does not hold it.
   await insertDesign(teacher.id, { email: teacher.mail });
-  await query('INSERT INTO activity (design, session) VALUES ($1, $2)', [
-    await insertDesign(teacher.id, { email: teacher.mail }),
-    ownSession.sessionId
-  ]);
+  await query(
+    `
+      INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+      VALUES ($1, $2, '{"schemaVersion": "ethicapp-design/v2"}'::jsonb, 'ethicapp-design/v2')
+    `,
+    [await insertDesign(teacher.id, { email: teacher.mail }), ownSession.sessionId]
+  );
 
   // A colleague whose activity the teacher took part in.
   const host = await insertUser();
@@ -329,10 +334,8 @@ test('V52: forgetting a student expires the packages of the teachers whose activ
 
   // Wrote a chat message in another's, whose package is being asked for.
   const chatTeacher = await insertUser();
-  const chatted = await insertSession(chatTeacher.id);
-  await query('INSERT INTO chat (uid, content, stageid) VALUES ($1, $2, $3)', [
-    student.id, 'A message', chatted.stageId
-  ]);
+  const chatted = await insertGenericActivity(query, chatTeacher.id);
+  await insertChatMessage(query, { roomId: chatted.roomIds[0], userId: student.id, content: 'A message' });
   const chatRequested = await insertTakeout(chatTeacher.id, 'requested');
 
   // Was placed in a group of a third one's.
@@ -403,6 +406,72 @@ test('V52: the scheduled job\'s per-account step expires the same packages', { s
   assert.equal(step.counts.takeoutRequestsInvalidated, 1);
   assert.deepEqual(await takeoutOf(ready.id), { status: 'expired', file_path: null });
   assert.deepEqual(await uploadDeletionsOf(student.id), expectedDeletions([ready.filePath], runId));
+});
+
+// A teacher whose activity of the generic model holds a response of the
+// student, and one whose activity holds a chat message of the student, with
+// a ready package each; the student joined neither session nor group.
+async function genericParticipation(studentId) {
+  const responseTeacher = await insertUser();
+  const responded = await insertGenericActivity(query, responseTeacher.id);
+  await insertResponse(query, {
+    itemInstanceId: responded.itemInstanceId,
+    userId: studentId,
+    body: { value: 4, justification: 'A justification' }
+  });
+  const messageTeacher = await insertUser();
+  const chatted = await insertGenericActivity(query, messageTeacher.id);
+  await insertChatMessage(query, { roomId: chatted.roomIds[0], userId: studentId, content: 'A message' });
+  return {
+    responseReady: await insertTakeout(responseTeacher.id, 'ready'),
+    messageReady: await insertTakeout(messageTeacher.id, 'ready')
+  };
+}
+
+test('V56: forgetting a student expires the packages of the activities holding their responses or messages', {
+  skip: SKIP_REASON
+}, async () => {
+  const student = await insertUser({ role: 'A' });
+  const { responseReady, messageReady } = await genericParticipation(student.id);
+  const otherTeacher = await insertUser();
+  await insertGenericActivity(query, otherTeacher.id);
+  const otherReady = await insertTakeout(otherTeacher.id, 'ready');
+
+  const result = await service().forgetStudent({
+    adminUserId: ADMIN_USER_ID,
+    userId: student.id,
+    expectedEmail: student.mail
+  });
+
+  for (const request of [responseReady, messageReady]) {
+    assert.deepEqual(await takeoutOf(request.id), { status: 'expired', file_path: null }, request.filePath);
+  }
+  assert.deepEqual(await takeoutOf(otherReady.id), { status: 'ready', file_path: otherReady.filePath });
+  assert.deepEqual(await uploadDeletionsOf(student.id), expectedDeletions([
+    responseReady.filePath,
+    messageReady.filePath
+  ], result.runId));
+});
+
+test('V56: the scheduled job\'s per-account step finds the same participation', { skip: SKIP_REASON }, async () => {
+  const student = await insertUser({ role: 'A' });
+  const { responseReady, messageReady } = await genericParticipation(student.id);
+
+  const options = { ...parseStudentAnonymizationOptions([], {}), dryRun: false };
+  const client = await getPool().connect();
+  let runId;
+  try {
+    runId = await createAnonymizationRun(client, options, 1);
+  } finally {
+    client.release();
+  }
+  const step = await anonymizeStudentAccount(getPool(), runId, { id: student.id }, options);
+
+  assert.equal(step.status, 'succeeded');
+  assert.equal(step.counts.takeoutRequestsInvalidated, 2);
+  for (const request of [responseReady, messageReady]) {
+    assert.deepEqual(await takeoutOf(request.id), { status: 'expired', file_path: null }, request.filePath);
+  }
 });
 
 test('V52: a build that completes, or a request recorded, while the forgetting runs waits and serves nothing of it', {

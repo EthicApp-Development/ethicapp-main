@@ -10,7 +10,7 @@ import {
     parseChatComposingPayload,
 } from "../helpers/composing-signal-intake.js";
 import { composingSignalCounters } from "../helpers/composing-signal-counters.js";
-import { resolveOpenGroupChatContext } from "../helpers/group-chat-access.js";
+import { resolveOpenChatRoomContext } from "../helpers/chat-rooms.js";
 import { describeError } from "../helpers/log-safety.js";
 
 // Receives the composing signal (`chatComposing`, epic #601) on one socket.
@@ -20,21 +20,18 @@ import { describeError } from "../helpers/log-safety.js";
 // 2. the payload check, which drops a payload with any field beyond the
 //    contract;
 // 3. the access check, read on every signal: the writer may post in the
-//    group's chat right now;
+//    room right now. A signal names its room (`chatRoomId`, #1373);
 // 4. the writer's label, and the `onChatComposing` notice to the group;
 // 5. for participants, the coalesced dispatch to AI services, after the
 //    notice.
 //
 // Signals of one socket are handled one after another, so the notices keep
 // the order the writer sent them in. On disconnect, the group is told
-// `stopped` for every chat the writer was still composing in.
+// `stopped` for every room the writer was still composing in.
 //
 // Nothing beyond the contract's fields is read, logged or forwarded. Each
 // outcome is counted in `counters` (helpers/composing-signal-counters.js).
 
-function chatKey({ groupId, questionId }) {
-    return `${groupId}:${questionId}`;
-}
 
 /**
  * Registers the `chatComposing` handler on a socket whose user is
@@ -45,10 +42,11 @@ function chatKey({ groupId, questionId }) {
  * @param {"A"|"P"} options.role - The writer's role in the chat.
  * @param {(groupId: number, notice: Object) => void} options.emitNotice -
  *     Sends `onChatComposing` to the group's members but the writer.
- * @param {(request: { groupId: number, phaseId: number, questionId: number,
- *     userId: number, role: "A"|"P" }) => Promise<{ sessionId: number }|null>}
- *     [options.checkAccess=resolveOpenGroupChatContext] - The context of a
- *     chat the writer may post in now, or null.
+ * @param {(request: { chatRoomId: number, userId: number, role: "A"|"P" }) =>
+ *     Promise<{ chatRoomId: number, sessionId: number, phaseId: number,
+ *     groupId: number }|null>}
+ *     [options.checkAccess=resolveOpenChatRoomContext] - The room the writer
+ *     may post in now, or null.
  * @param {(author: { groupId: number, userId: number, role: "A"|"P" }) =>
  *     Promise<{ userId: number, role: string, name: string|null }|null>}
  *     [options.resolveLabel=resolveChatAuthorLabel]
@@ -68,7 +66,7 @@ function chatKey({ groupId, questionId }) {
 export function registerChatComposing(socket, {
     role,
     emitNotice,
-    checkAccess = resolveOpenGroupChatContext,
+    checkAccess = resolveOpenChatRoomContext,
     resolveLabel = resolveChatAuthorLabel,
     activity = null,
     now = () => Date.now(),
@@ -77,8 +75,8 @@ export function registerChatComposing(socket, {
     counters = composingSignalCounters,
 }) {
     const userId = socket.data.uid;
-    // Chats with a `composing` notice and no `stopped` yet, with the label
-    // the notice carried.
+    // Rooms with a `composing` notice and no `stopped` yet, by room id, with
+    // the group and label the notice carried.
     const composingChats = new Map();
     const dispatches = new Set();
     let queue = Promise.resolve();
@@ -99,8 +97,12 @@ export function registerChatComposing(socket, {
     }
 
     async function handle(signal, receivedAt) {
-        const { phaseId, questionId, groupId, kind } = signal;
-        const access = await checkAccess({ groupId, phaseId, questionId, userId, role });
+        const { kind } = signal;
+        const access = await checkAccess({
+            chatRoomId: signal.chatRoomId,
+            userId,
+            role,
+        });
         if (closed) {
             return;
         }
@@ -108,6 +110,7 @@ export function registerChatComposing(socket, {
             counters.count("refused");
             return;
         }
+        const { chatRoomId, sessionId, phaseId, groupId } = access;
         const label = await resolveLabel({ groupId, userId, role });
         if (closed) {
             return;
@@ -117,21 +120,21 @@ export function registerChatComposing(socket, {
             return;
         }
 
-        emitNotice(groupId, chatComposingNotice(label, signal));
+        emitNotice(groupId, chatComposingNotice(label, { groupId, chatRoomId, kind }));
         counters.count("notices");
         if (kind === COMPOSING_KIND) {
-            composingChats.set(chatKey(signal), { groupId, questionId, label });
+            composingChats.set(chatRoomId, { groupId, chatRoomId, label });
         } else {
-            composingChats.delete(chatKey(signal));
+            composingChats.delete(chatRoomId);
         }
 
         if (activity) {
             track(activity.forward({
                 kind,
-                sessionId: access.sessionId,
+                sessionId,
                 phaseId,
-                questionId,
                 groupId,
+                chatRoomId,
                 userId,
                 receivedAt,
             }), { userId, phaseId, groupId });
@@ -168,9 +171,8 @@ export function registerChatComposing(socket, {
                 counters.count("failed");
                 logger.error("[composing] Could not handle a composing signal.", {
                     userId,
-                    phaseId: signal.phaseId,
-                    groupId: signal.groupId,
-                    error:   describeError(error),
+                    chatRoomId: signal.chatRoomId,
+                    error:      describeError(error),
                 });
             }
         });
@@ -185,11 +187,11 @@ export function registerChatComposing(socket, {
     socket.on("disconnect", () => {
         closed = true;
         enqueue(() => {
-            for (const { groupId, questionId, label } of composingChats.values()) {
+            for (const { groupId, chatRoomId, label } of composingChats.values()) {
                 try {
                     emitNotice(groupId, chatComposingNotice(label, {
                         groupId,
-                        questionId,
+                        chatRoomId,
                         kind: STOPPED_KIND,
                     }));
                     counters.count("notices");
@@ -200,7 +202,7 @@ export function registerChatComposing(socket, {
                         error: describeError(error),
                     });
                 }
-                activity?.forget({ userId, groupId, questionId });
+                activity?.forget({ userId, chatRoomId });
             }
             composingChats.clear();
         });

@@ -15,9 +15,21 @@ import groupMessagesRouter from "../group-messages.js";
 import groupsRouter from "../groups.js";
 import redisClient from "../../db/redis.js";
 import { PHASE_ACCESS_SQL, SESSION_ACCESS_SQL } from "../../helpers/activity-owner-helper.js";
-import { GROUP_CHAT_ACCESS_SQL } from "../../helpers/group-chat-access.js";
+import { CHAT_ROOM_ACCESS_SQL, LATEST_ROOM_SQL } from "../../helpers/chat-rooms.js";
+import { ROOM_TRANSCRIPT_SQL } from "../../helpers/chat-helper.js";
 import { GROUP_MASKS_SQL } from "../../helpers/peer-names.js";
 import { STUDENT_ACTIVITY_DESCRIPTOR_SQL } from "../../helpers/student-activity-descriptor.js";
+import {
+    PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL,
+    SESSION_ACTIVITY_DESIGN_DOCUMENT_SQL,
+} from "../../helpers/activity-design.js";
+import {
+    PHASES_ITEM_INSTANCES_BY_NUMBER_SQL,
+    PHASES_LATEST_RESPONSES_BY_NUMBER_SQL,
+    SESSION_PEER_LATEST_RESPONSES_SQL,
+} from "../../helpers/student-item-state.js";
+import { PHASES_BY_NUMBER_SQL } from "../../helpers/student-activity-state-helper.js";
+import { PHASE_PREVIOUS_ANSWERS_SQL } from "../../helpers/previous-responses-scope.js";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 
 const OWNER = Object.freeze({ uid: 5, role: "P" });
@@ -34,18 +46,30 @@ const PEER_NAMES = Object.freeze(["Beto", "Rojas", "Beto Rojas"]);
 const SESSION_ID = 10;
 const DESIGN_ID = 1;
 const QUESTION_ID = 11;
+const ITEM_DEFINITION = Object.freeze({
+    q_text:                                "Rate the case.",
+    l_pole:                                "No",
+    r_pole:                                "Yes",
+    points:                                7,
+    just_required:                         false,
+    justification_minimum_length_required: false,
+    min_just_length:                       0,
+});
 
-// Phase 1 shows names; phase 2 is anonymous. The student and their peer
-// share one group in each, with different masks.
+// Phases 1 and 3 show names; phase 2 is anonymous. The student and their
+// peer share one group in each, with different masks.
 const PHASES = new Map([
     [100, { number: 1, anon: false, groupId: 31 }],
     [200, { number: 2, anon: true, groupId: 30 }],
+    [300, { number: 3, anon: false, groupId: 32 }],
 ]);
 const NAMED_PHASE_ID = 100;
 const ANONYMOUS_PHASE_ID = 200;
+const LATER_NAMED_PHASE_ID = 300;
 const GROUPS = new Map([
     [31, { phaseId: NAMED_PHASE_ID, masks: new Map([[STUDENT.uid, "B"], [PEER.uid, "A"]]) }],
     [30, { phaseId: ANONYMOUS_PHASE_ID, masks: new Map([[STUDENT.uid, "A"], [PEER.uid, "B"]]) }],
+    [32, { phaseId: LATER_NAMED_PHASE_ID, masks: new Map([[STUDENT.uid, "A"], [PEER.uid, "C"]]) }],
 ]);
 
 const SD_DESIGN = Object.freeze({
@@ -53,6 +77,7 @@ const SD_DESIGN = Object.freeze({
     phases: [
         { question: "Rate the case.", chat: true, anonymous: false },
         { question: "Rate it again.", chat: true, anonymous: true },
+        { question: "Rate it once more.", chat: true, anonymous: false },
     ],
 });
 
@@ -88,7 +113,7 @@ function transcriptOf(groupId) {
 function rowsFor(sql, params = []) {
     // rpg2.param() sends a JSON string `{"name": value, "type": "plain"}`;
     // other queries send plain values.
-    const [first, second, , fourth] = params.map(value => {
+    const [first, second] = params.map(value => {
         if (typeof value === "string" && value.startsWith("{")) {
             return Number(JSON.parse(value).name);
         }
@@ -109,19 +134,28 @@ function rowsFor(sql, params = []) {
     if (sql === SESSION_ACCESS_SQL) {
         return [{ session_id: SESSION_ID, owned: second === OWNER.uid, participant: USERS.has(second) }];
     }
-    if (sql === GROUP_CHAT_ACCESS_SQL) {
-        const group = GROUPS.get(first);
+    // Each group's room is the group's id plus 1000.
+    if (sql === LATEST_ROOM_SQL) {
+        return GROUPS.has(second)
+            ? [{ id: second + 1000, session_id: SESSION_ID, phase_id: first, group_id: second,
+                opened_at: null, closed_at: null }]
+            : [];
+    }
+    if (sql === CHAT_ROOM_ACCESS_SQL) {
+        const group = GROUPS.get(first - 1000);
         return group
             ? [{
-                group_id:                  first,
-                phase_id:                  group.phaseId,
-                session_id:                SESSION_ID,
-                creator:                   OWNER.uid,
-                current_stage:             group.phaseId,
-                status:                    2,
-                chat:                      true,
-                is_group_member:           group.masks.has(fourth),
-                question_belongs_to_phase: true,
+                id:              first,
+                session_id:      SESSION_ID,
+                phase_id:        group.phaseId,
+                group_id:        first - 1000,
+                opened_at:       null,
+                closed_at:       null,
+                creator:         OWNER.uid,
+                current_stage:   group.phaseId,
+                status:          2,
+                chat:            true,
+                is_group_member: group.masks.has(second),
             }]
             : [];
     }
@@ -139,8 +173,8 @@ function rowsFor(sql, params = []) {
     }
 
     // The group chat.
-    if (/FROM differential_chat AS c/u.test(sql)) {
-        return transcriptOf(second);
+    if (sql === ROOM_TRANSCRIPT_SQL) {
+        return transcriptOf(first - 1000);
     }
     if (sql === GROUP_MASKS_SQL) {
         const group = GROUPS.get(first);
@@ -153,7 +187,17 @@ function rowsFor(sql, params = []) {
             : [];
     }
 
-    // GET /phases/:id/user_group/:user_id/previous_responses
+    // GET /phases/:id/user_group/:user_id/previous_responses. Each phase
+    // shows the responses of every earlier one.
+    if (sql === PHASE_PREVIOUS_ANSWERS_SQL) {
+        const phase = PHASES.get(first);
+        return phase
+            ? [{
+                number:   phase.number,
+                prev_ans: JSON.stringify(Array.from({ length: phase.number - 1 }, (_, index) => index + 1)),
+            }]
+            : [];
+    }
     if (/st\.sesid AS session_id,\s+st\.anon AS phase_anonymous/u.test(sql)) {
         const groupId = groupOf(first, second);
         return groupId
@@ -161,33 +205,49 @@ function rowsFor(sql, params = []) {
                 phase_anonymous: PHASES.get(first).anon }]
             : [];
     }
-    if (/SELECT id AS phase_id,\s+number AS phase_number\s+FROM stages/u.test(sql)) {
+    if (sql === PHASES_BY_NUMBER_SQL) {
         return [{ phase_id: NAMED_PHASE_ID, phase_number: 1 }];
     }
-    if (/d\.title AS task_title/u.test(sql)) {
-        return [{ phase_number: 1, task_id:      QUESTION_ID, task_title:   "Rate the case.", task_order:   1,
-            left_pole:    "No", right_pole:   "Yes", num_values:   7 }];
+    if (sql === PHASES_ITEM_INSTANCES_BY_NUMBER_SQL) {
+        return [{
+            id:                QUESTION_ID,
+            phase_id:          NAMED_PHASE_ID,
+            phase_number:      1,
+            item_key:          "0b6f0e1c-36a4-4f43-9a35-0d7e5b0b7a11",
+            position:          0,
+            item_type:         "semantic-differential",
+            definition_schema: "semantic-differential/v1",
+            definition:        ITEM_DEFINITION,
+            revision:          1,
+        }];
     }
-    if (/FROM differential_selection AS ds\s+INNER JOIN differential AS d/u.test(sql)) {
+    if (sql === PHASES_LATEST_RESPONSES_BY_NUMBER_SQL) {
         return [STUDENT.uid, PEER.uid].map((uid, index) => ({
-            phase_number:  1, user_id:       uid, task_id:       QUESTION_ID, selection:     index + 2,
-            justification: "Porque sí", timestamp:     "2026-11-13T12:00:00Z",
+            phase_number:     1,
+            user_id:          uid,
+            item_instance_id: QUESTION_ID,
+            body:             { value: index + 2, justification: "Porque sí" },
+            iteration:        1,
+            submitted_at:     "2026-11-13T12:00:00Z",
         }));
     }
 
     // GET /activities/:id/users/:user_id/full_state
-    if (/AS peer_anonymity/u.test(sql)) {
-        return [...PHASES.values()].map(phase => ({
-            phase_number:    phase.number,
-            task_id:         QUESTION_ID,
-            selection:       4,
-            justification:   "Porque sí",
-            timestamp:       "2026-11-13T12:00:00Z",
-            phase_id:        [...PHASES].find(([, value]) => value === phase)[0],
-            peer_id:         PEER.uid,
-            peer_name:       "Beto Rojas",
-            peer_anonymity:  GROUPS.get(phase.groupId).masks.get(PEER.uid),
-            phase_anonymous: phase.anon,
+    if (sql === SESSION_PEER_LATEST_RESPONSES_SQL) {
+        return [...PHASES].map(([phaseId, phase]) => ({
+            phase_number:     phase.number,
+            phase_id:         phaseId,
+            position:         0,
+            item_type:        "semantic-differential",
+            id:               500 + phase.number,
+            item_instance_id: QUESTION_ID + phase.number,
+            body:             { value: 4, justification: "Porque sí" },
+            iteration:        1,
+            submitted_at:     "2026-11-13T12:00:00Z",
+            peer_id:          PEER.uid,
+            peer_name:        "Beto Rojas",
+            peer_anonymity:   GROUPS.get(phase.groupId).masks.get(PEER.uid),
+            phase_anonymous:  phase.anon,
         }));
     }
     if (sql === STUDENT_ACTIVITY_DESCRIPTOR_SQL) {
@@ -198,8 +258,12 @@ function rowsFor(sql, params = []) {
             currentphaseid:     ANONYMOUS_PHASE_ID,
         }];
     }
-    if (/SELECT d\.design\s+FROM activity a/u.test(sql)) {
+    // The design the activity runs (helpers/activity-design.js, #1368).
+    if (sql === SESSION_ACTIVITY_DESIGN_DOCUMENT_SQL) {
         return [{ design: SD_DESIGN }];
+    }
+    if (sql === PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL) {
+        return [{ session_id: SESSION_ID, phase_number: PHASES.get(first)?.number ?? 1, design: SD_DESIGN }];
     }
     if (/FROM\s+stages st\s+WHERE\s+st\.sesid = \$1/u.test(sql)) {
         return [...PHASES].map(([id, phase]) => ({
@@ -212,15 +276,9 @@ function rowsFor(sql, params = []) {
     if (/SELECT sesid\s+FROM stages/u.test(sql)) {
         return [{ sesid: SESSION_ID }];
     }
-    if (/SELECT design\s+FROM activity\s+WHERE session = \$1/u.test(sql)) {
-        return [{ design: DESIGN_ID }];
-    }
     if (/SELECT design\s+FROM designs\s+WHERE id = \$1/u.test(sql)
         || /AS public\s+FROM designs/u.test(sql)) {
         return [{ id: DESIGN_ID, design: SD_DESIGN }];
-    }
-    if (/st\.sesid AS session_id,\s+d\.design AS design_json/u.test(sql)) {
-        return [{ session_id: SESSION_ID, design_json: SD_DESIGN }];
     }
     return [];
 }
@@ -309,21 +367,18 @@ describe("GET /phases/:id/user_group/:user_id", () => {
     });
 });
 
-// --- GET /groups/:group_id/question/:question_id/chat_messages ------------
+// --- GET /chat_rooms/:id/messages -----------------------------------------
 
-function chatMessages(session, groupId) {
-    return requestRouter(groupMessagesRouter, {
-        path: `/groups/${groupId}/question/${QUESTION_ID}/chat_messages`,
-        session,
-    });
-}
+describe("GET /chat_rooms/:id/messages", () => {
+    function roomMessages(session, groupId) {
+        return requestRouter(groupMessagesRouter, { path: `/chat_rooms/${groupId + 1000}/messages`, session });
+    }
 
-describe("GET /groups/:group_id/question/:question_id/chat_messages", () => {
     it("labels a student's peers by their masks in an anonymous phase", async () => {
-        const { status, body } = await chatMessages(STUDENT, PHASES.get(ANONYMOUS_PHASE_ID).groupId);
+        const { status, body } = await roomMessages(STUDENT, PHASES.get(ANONYMOUS_PHASE_ID).groupId);
 
         assert.equal(status, 200);
-        assert.deepEqual(body.chat_transcript.map(message => [message.uid, message.author_name]), [
+        assert.deepEqual(body.chat_messages.map(message => [message.uid, message.author_name]), [
             [STUDENT.uid, "Ana Soto"],
             [PEER.uid, "B"],
             [OWNER.uid, "Paula Vera"],
@@ -333,18 +388,19 @@ describe("GET /groups/:group_id/question/:question_id/chat_messages", () => {
     });
 
     it("names the peers in a phase that is not anonymous", async () => {
-        const { status, body } = await chatMessages(STUDENT, PHASES.get(NAMED_PHASE_ID).groupId);
+        const { status, body } = await roomMessages(STUDENT, PHASES.get(NAMED_PHASE_ID).groupId);
 
         assert.equal(status, 200);
         assertCarriesPeerName(body);
     });
 
     it("names every author for the activity's teacher, without reading the masks", async () => {
-        const { status, body } = await chatMessages(OWNER, PHASES.get(ANONYMOUS_PHASE_ID).groupId);
+        const { status, body } = await roomMessages(OWNER, PHASES.get(ANONYMOUS_PHASE_ID).groupId);
 
         assert.equal(status, 200);
-        assert.deepEqual(body.chat_transcript.map(message => message.author_name),
+        assert.deepEqual(body.chat_messages.map(message => message.author_name),
             ["Ana Soto", "Beto Rojas", "Paula Vera", "agente"]);
+        assertCarriesPeerName(body);
         assert.ok(!db.queries.some(({ sql }) => sql === GROUP_MASKS_SQL));
     });
 });
@@ -384,10 +440,18 @@ describe("GET /phases/:id/user_group/:user_id/previous_responses", () => {
     });
 
     it("names the peers in a phase that is not anonymous", async () => {
-        const { status, body } = await previousResponses(STUDENT, NAMED_PHASE_ID);
+        const { status, body } = await previousResponses(STUDENT, LATER_NAMED_PHASE_ID);
 
         assert.equal(status, 200);
         assertCarriesPeerName(body);
+    });
+
+    it("reads no responses of the phase itself (prev_ans)", async () => {
+        const { status, body } = await previousResponses(STUDENT, NAMED_PHASE_ID);
+
+        assert.equal(status, 200);
+        assert.deepEqual(body, { phaseAnonymous: false, participants: [], phases: [] });
+        assert.ok(!db.queries.some(({ sql }) => sql === PHASES_LATEST_RESPONSES_BY_NUMBER_SQL));
     });
 });
 
@@ -408,8 +472,11 @@ describe("GET /activities/:id/users/:user_id/full_state", () => {
         assert.deepEqual(peersByPhase, {
             1: [{ id: PEER.uid, name: "Beto Rojas", anonMask: "A" }],
             2: [{ id: PEER.uid, name: null, anonMask: "B" }],
+            3: [{ id: PEER.uid, name: "Beto Rojas", anonMask: "C" }],
         });
-        assert.ok(db.queries.some(({ sql }) => /AS peer_anonymity,\s+st\.anon AS phase_anonymous/u.test(sql)),
+        assert.ok(db.queries.some(({ sql }) => sql === SESSION_PEER_LATEST_RESPONSES_SQL),
+            "the peer responses are read");
+        assert.match(SESSION_PEER_LATEST_RESPONSES_SQL, /st\.anon AS phase_anonymous/u,
             "the peer responses read each phase's flag");
     });
 });

@@ -80,9 +80,12 @@ const teacherSocketInit = createTeacherSocketInit();
  *
  * - `onStudentJoined`: a participant joined the activity.
  * - `onResponseSubmitted` `{ ...response, phaseId }`.
- * - `onChatMessage` `{ phaseId, questionId, groupId, message }`.
+ * - `onChatMessage` `{ phaseId, chatRoomId, groupId, message, contentType }`:
+ *   a message of a group's room (#1373), with its `content_type`
+ *   (`text/plain` or `text/markdown`).
  * - `onExternalServiceInstantiated` `{ serviceId, sessionId, phaseId,
- *   questionId }` (#865).
+ *   itemInstanceId }` (#865, #1376): `itemInstanceId` is the item instance
+ *   whose response created the instantiation, or null.
  * - `onPhaseTransition` `{ sessionId, phaseId, phaseNumber, reason }`: the
  *   activity moved to phase `phaseId` (number `phaseNumber`, from 1). `reason`
  *   is what started it, the phase's `start_trigger`: "teacher" for a teacher's
@@ -105,17 +108,19 @@ const teacherSocketInit = createTeacherSocketInit();
  *
  * Room `teacher-group-<groupId>`, joined with `joinGroupChat`:
  *
- * - `onGroupChatMessage`: a message of the group's chat.
+ * - `onGroupChatMessage`: a message of the group's chat, with its
+ *   `chatRoomId`. The room is still the group's socket room: a group has
+ *   one chat room per phase, and its phase is the group's own.
  *
  * Client -> server events, besides joining and leaving rooms:
  *
- * - `chatComposing` `{ phaseId, questionId, groupId, kind }` (epic #601,
- *   #1200; handled by sockets/chat-composing.js): the activity's teacher
- *   started ("composing") or stopped ("stopped") writing in a group's chat.
- *   It is accepted only where the teacher could post a message: the teacher
- *   created the session, the group belongs to the phase, and the chat accepts
- *   messages. The group's participants get `onChatComposing` on /student,
- *   with `role` "P" and `name` null (see sockets/student.socket.js); the
+ * - `chatComposing` `{ chatRoomId, kind }` (epic #601, #1200, #1373;
+ *   handled by sockets/chat-composing.js): the activity's teacher started
+ *   ("composing") or stopped ("stopped") writing in a group's chat. It is
+ *   accepted only where the teacher could post a message: the teacher
+ *   created the session, the room is open and the chat accepts messages. The
+ *   group's participants get `onChatComposing` on /student, with `role`
+ *   "P" and `name` null (see sockets/student.socket.js); the
  *   teacher's interface gets nothing, and the signal never reaches AI
  *   services. A payload with any other field is dropped, the writer is
  *   always `socket.data.uid`, and the rate limit is the student socket's.
@@ -136,12 +141,15 @@ const toTeacherNotifications = (socketNamespace) => {
                 });
         },
 
-        chatMessage: (sessionId, phaseId, questionId, groupId, message) => {
-            socketNamespace.to(`session-${sessionId}`).emit("onChatMessage", { 
+        chatMessage: (sessionId, {
+            phaseId, chatRoomId, groupId, message, contentType = "text/plain",
+        }) => {
+            socketNamespace.to(`session-${sessionId}`).emit("onChatMessage", {
                 phaseId,
-                questionId,
+                chatRoomId,
                 groupId,
-                message
+                message,
+                contentType,
             });
         },
 
@@ -152,7 +160,7 @@ const toTeacherNotifications = (socketNamespace) => {
 
         // An AI service reported an instantiation for the session (#865),
         // for example the mode of a new tutor session: `{ serviceId,
-        // sessionId, phaseId, questionId }`.
+        // sessionId, phaseId, itemInstanceId }` (#1376).
         serviceInstantiated: (sessionId, payload) => {
             socketNamespace.to(`session-${sessionId}`).
                 emit("onExternalServiceInstantiated", payload);

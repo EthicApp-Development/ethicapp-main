@@ -1,7 +1,8 @@
 import { createComposingSignal } from "../helpers/composing-signal.js";
+import { rendersAsMarkdown } from "../services/teacher-group-chat.service.js";
 
 // The bindings that tell where the teacher's composing signal goes.
-const COMPOSING_TARGET_BINDINGS = ["phaseId", "questionId", "groupId", "canUseLiveChat"];
+const COMPOSING_TARGET_BINDINGS = ["chatRoomId", "canUseLiveChat"];
 
 const TeacherGroupChatController = function($timeout, $element, TeacherSocketService) {
     const $ctrl = this;
@@ -18,9 +19,7 @@ const TeacherGroupChatController = function($timeout, $element, TeacherSocketSer
     function updateComposingTarget() {
         composingSignal.update({
             channel:    composingChannel,
-            phaseId:    $ctrl.phaseId,
-            questionId: $ctrl.questionId,
-            groupId:    $ctrl.groupId,
+            chatRoomId: $ctrl.chatRoomId,
             enabled:    $ctrl.canUseLiveChat === true,
         });
     }
@@ -86,6 +85,12 @@ const TeacherGroupChatController = function($timeout, $element, TeacherSocketSer
         }
 
         return message?.authorName || "";
+    };
+
+    // An AI agent's Markdown message is rendered as the dashboard renders
+    // Markdown; every other message is plain text (decision I of #1364).
+    $ctrl.rendersAsMarkdown = function(message) {
+        return rendersAsMarkdown(message);
     };
 
     $ctrl.isOwnMessage = function(message) {
@@ -202,11 +207,9 @@ const teacherGroupChatComponent = {
         chatSending:         "<",
         chatError:           "<",
         canUseLiveChat:      "<",
-        // Where the teacher's composing signal goes: the chat's phase,
-        // question and group.
-        phaseId:             "<",
-        questionId:          "<",
-        groupId:             "<",
+        // Where the teacher's composing signal goes: the group's chat room
+        // in the phase (#1378).
+        chatRoomId:          "<",
         onSend:              "&",
         resolveAuthorName:   "&",
         resolveIsOwnMessage: "&",

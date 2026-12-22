@@ -1,39 +1,40 @@
 // One tutor session per question (#850), in the enhanced mode when the case
 // has an evidence inventory and the question an up-to-date claim typology,
 // otherwise in the basic mode (#865). The adapter runs with a fake AI
-// Additions client, a fake registry and fake database reads: differential 101
-// and 102 are the first and second questions of phase 2.
+// Additions client, a fake registry and fake database reads: item instances
+// 101 and 102 are the first and second items of phase 2. The v2 response
+// context names the item by key (#1376), as the typologies do (#1330), and
+// the tutor sessions are keyed by it.
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import { sha256Text } from "../../../helpers/analysis-input-hash.js";
 import { loadTutorModeInputs } from "../../../helpers/tutor-mode.js";
+import { designV2, itemKey, phaseKey } from "../../../helpers/__tests__/design-v2-analysis-fixtures.mjs";
 import * as atsFeedback from "../ats-feedback.adapter.js";
 
 const Q1 = "Should Sebastián tell his mother?";
 const Q2 = "What should the school do?";
 
-const DESIGN = Object.freeze({
-    type:   "semantic_differential",
-    phases: [
-        { questions: [{ q_text: "Warm-up without the tutor." }] },
-        {
-            instructions:     "Answer both questions.",
-            externalServices: { enabledServiceIds: ["argumentation-tutor-system"] },
-            questions:        [{ q_text: Q1 }, { q_text: Q2 }],
-        },
-    ],
-});
+const DESIGN = Object.freeze(designV2([
+    { questions: ["Warm-up without the tutor."] },
+    {
+        instructions:     "Answer both questions.",
+        externalServices: { enabledServiceIds: ["argumentation-tutor-system"] },
+        questions:        [Q1, Q2],
+    },
+]));
 
-const POSITIONS = Object.freeze({
-    101: { phaseNumber: 2, questionNumber: 1 },
-    102: { phaseNumber: 2, questionNumber: 2 },
+// The item key of each item instance of phase 2.
+const ITEM_KEYS = Object.freeze({
+    101: itemKey(2, 1),
+    102: itemKey(2, 2),
 });
 
 function typologyFor(questionId, text, focalAction) {
     return {
         questionId,
-        phaseId:          2,
+        phaseId:          phaseKey(2),
         focalAction,
         questionTextHash: sha256Text(text),
         types:            [{
@@ -49,9 +50,9 @@ function typologyFor(questionId, text, focalAction) {
 const TYPOLOGY_DOCUMENT = Object.freeze({
     schemaVersion: "claim-typology/v1",
     typologies:    [
-        typologyFor("p2-q1", Q1, "tell his mother"),
+        typologyFor(itemKey(2, 1), Q1, "tell his mother"),
         // Generated for an earlier text of the second question.
-        typologyFor("p2-q2", "What should the teacher do?", "act as a teacher"),
+        typologyFor(itemKey(2, 2), "What should the teacher do?", "act as a teacher"),
     ],
 });
 
@@ -66,7 +67,9 @@ const INVENTORY = Object.freeze({
 const INVENTORY_ID = "case-analyst-evidence-inventory";
 const TYPOLOGY_ID = "case-analyst-claim-typology";
 
-function fakeTutor({ rejectContext = false, ignoreContext = false, rejectLocale = false } = {}) {
+function fakeTutor({
+    rejectContext = false, ignoreContext = false, rejectLocale = false, noPreviousAnalysis = false,
+} = {}) {
     const requests = [];
     let sessions = 0;
     let tasks = 0;
@@ -131,6 +134,9 @@ function fakeTutor({ rejectContext = false, ignoreContext = false, rejectLocale 
             if (method === "DELETE") {
                 return {};
             }
+            if (noPreviousAnalysis && pathname.endsWith("/arguments/compare")) {
+                throw badRequest({ error: "No previous analysis for this user" });
+            }
 
             tasks += 1;
             return { task_id: `task-${tasks}` };
@@ -192,25 +198,39 @@ async function registerAdapter({
         publishStudentResult:    async payload => { published.push(payload); return true; },
         aiAdditionsClient:       tutor.client,
         atsFeedbackDependencies: {
-            resolveGroupId:          async () => 7,
-            resolveQuestionPosition: async context => POSITIONS[context.questionId]
-                ?? { phaseNumber: 2, questionNumber: null },
             loadSessionContext: async () => ({
                 sessionTitle:       "Activity",
                 sessionDescription: "",
                 designId:           12,
                 design:             DESIGN,
+                activityId:         77,
                 languageCode,
                 caseId:             34,
                 caseText:           "Case text.",
             }),
-            resolveQuestionText: async context => `Runtime question ${context.questionId}`,
+            resolveItemText:     async context => `Runtime question ${context.itemInstanceId}`,
             loadActivityLocale:  async () => "es_CL",
+            // The activity's copies (#1369, #1376): the launch copies a ready
+            // typology with the inventory it was generated against, so both
+            // exist or neither does; without them the case's live inventory
+            // only gives the reason.
             loadTutorModeInputs: args => loadTutorModeInputs(args, {
                 registry,
-                getDesignAnalysisRow: async () => (typologyDocument
-                    ? { status: typologyStatus, is_stale: false, document: typologyDocument }
-                    : null),
+                getActivityAnalysisRow: async ({ activityId, serviceId }) => {
+                    const copied = activityId === 77 && typologyDocument && typologyStatus === "ready"
+                        && inventoryRow?.status === "ready" && inventoryRow.document;
+                    if (!copied) {
+                        return null;
+                    }
+                    return {
+                        service_id: serviceId,
+                        document:   serviceId === TYPOLOGY_ID ? typologyDocument : inventoryRow.document,
+                        source:     "launch",
+                    };
+                },
+                getDesignAnalysisRow: async () => {
+                    throw new Error("a session never reads the design's analysis");
+                },
                 getCaseAnalysisRow: async () => inventoryRow,
             }),
             now,
@@ -232,15 +252,23 @@ async function registerAdapter({
 
 // `serviceConfiguration` is the phase's configuration of the tutor, as the
 // registry passes it to the handler (#734).
-function response(questionId, userId, comment, serviceConfiguration = {}) {
+// `itemInstanceId` is 101 or 102, items of phase 2 (#1376). `iteration`
+// counts the participant's submissions to the item from 1 (V56).
+function response(itemInstanceId, userId, comment, serviceConfiguration = {}, iteration = 1) {
     return {
-        sessionId:       5,
-        phaseId:         20,
-        questionId,
+        contextVersion: 2,
+        sessionId:      5,
+        phaseId:        20,
+        phaseNumber:    2,
+        groupId:        7,
         userId,
-        designType:      "semantic_differential",
-        correlationId:   `job-${questionId}-${userId}`,
-        responsePayload: { comment },
+        responseId:     itemInstanceId * 100 + userId,
+        itemInstanceId,
+        itemKey:        ITEM_KEYS[itemInstanceId] ?? itemKey(2, 9),
+        itemType:       "semantic-differential",
+        body:           { value: 4, justification: comment },
+        iteration,
+        correlationId:  `job-${itemInstanceId}-${userId}`,
         serviceConfiguration,
     };
 }
@@ -278,7 +306,10 @@ test("each question of a phase has its own tutor session, with its own text", as
         "/sessions/ats-2/arguments",
         "/sessions/ats-1/arguments",
     ]);
-    assert.equal(submissions[1].body.client_context.questionId, 102);
+    assert.equal(submissions[1].body.client_context.itemInstanceId, 102);
+    assert.equal(submissions[1].body.client_context.itemKey, itemKey(2, 2));
+    assert.equal(submissions[1].body.client_context.responseId, 10201);
+    assert.equal(submissions[1].body.client_context.groupId, 7);
 });
 
 test("a later answer to the same question is compared in that question's session", async () => {
@@ -287,7 +318,7 @@ test("a later answer to the same question is compared in that question's session
 
     await dispatch("student-response-submitted", response(101, 1, "Q1, first."));
     await dispatch("student-response-submitted", response(102, 1, "Q2, first."));
-    await dispatch("student-response-submitted", response(101, 1, "Q1, revised."));
+    await dispatch("student-response-submitted", response(101, 1, "Q1, revised.", {}, 2));
 
     const paths = tutor.requests.map(request => request.pathname);
     assert.deepEqual(paths, [
@@ -296,6 +327,42 @@ test("a later answer to the same question is compared in that question's session
         "/sessions",
         "/sessions/ats-2/arguments",
         "/sessions/ats-1/arguments/compare",
+    ]);
+});
+
+test("the response's iteration, not the adapter's memory, chooses analysis or comparison", async () => {
+    const tutor = fakeTutor();
+    // A resubmission reaching a new adapter instance (a restart, or another
+    // instance of the backend) is still compared.
+    const { dispatch } = await registerAdapter({ tutor, typologyDocument: null });
+    await dispatch("student-response-submitted", response(101, 1, "Q1, revised.", {}, 2));
+    // A first submission is analysed, even after other responses of the
+    // same participant to the item went through this instance.
+    await dispatch("student-response-submitted", response(101, 1, "Q1, first again.", {}, 1));
+
+    const submissions = tutor.requests.filter(request => request.method === "POST"
+        && request.pathname !== "/sessions");
+    assert.deepEqual(submissions.map(request => request.pathname), [
+        "/sessions/ats-1/arguments/compare",
+        "/sessions/ats-1/arguments",
+    ]);
+    assert.equal(atsFeedback.isResubmission({ iteration: 3 }), true);
+    assert.equal(atsFeedback.isResubmission({ iteration: 1 }), false);
+    assert.equal(atsFeedback.isResubmission({}), false);
+    assert.equal(atsFeedback.isResubmission({ iteration: "2.5" }), false);
+});
+
+test("a resubmission whose tutor session has no previous analysis is analysed instead", async () => {
+    const tutor = fakeTutor({ noPreviousAnalysis: true });
+    const { dispatch } = await registerAdapter({ tutor, typologyDocument: null });
+
+    await dispatch("student-response-submitted", response(101, 1, "Q1, revised.", {}, 2));
+
+    const submissions = tutor.requests.filter(request => request.method === "POST"
+        && request.pathname !== "/sessions");
+    assert.deepEqual(submissions.map(request => request.pathname), [
+        "/sessions/ats-1/arguments/compare",
+        "/sessions/ats-1/arguments",
     ]);
 });
 
@@ -328,11 +395,11 @@ test("an up-to-date typology and an inventory open an enhanced session with case
         "a basic session receives no context");
     assert.equal(Object.hasOwn(basic.body, "claim_typology"), false);
 
-    assert.equal(first.reports[0].questionKey, "p2-q1");
+    assert.equal(first.reports[0].questionKey, itemKey(2, 1));
     assert.equal(first.reports[0].tutorMode, "enhanced");
     assert.equal(first.reports[0].tutorModeReason, null);
     assert.equal(first.reports[0].caseContext, "used");
-    assert.equal(second.reports[0].questionKey, "p2-q2");
+    assert.equal(second.reports[0].questionKey, itemKey(2, 2));
     assert.equal(second.reports[0].tutorMode, "basic",
         "questions of one phase can differ");
     assert.equal(second.reports[0].tutorModeReason, "typology-out-of-date");
@@ -367,15 +434,11 @@ test("each missing or failed input opens a basic session with its reason", async
             reason:  "inventory-disabled",
         },
         { name: "no typology analysis", options: { typologyDocument: null }, reason: "no-typology" },
+        // A typology still in flight or failed at launch was not copied.
         {
-            name:    "pending typology",
+            name:    "typology not ready at launch",
             options: { typologyDocument: { ...TYPOLOGY_DOCUMENT, typologies: [] }, typologyStatus: "processing" },
-            reason:  "typology-pending",
-        },
-        {
-            name:    "failed typology",
-            options: { typologyDocument: { ...TYPOLOGY_DOCUMENT, typologies: [] }, typologyStatus: "failed" },
-            reason:  "typology-failed",
+            reason:  "no-typology",
         },
         {
             name:    "typology switched off",
@@ -407,7 +470,7 @@ test("a question outside the design's tutor questions uses its runtime text", as
     const [creation] = sessionCreations(tutor.requests);
     assert.equal(creation.body.question, "Runtime question 999");
     assert.equal(Object.hasOwn(creation.body, "case_context"), false);
-    assert.equal(reports[0].questionKey, "question-999");
+    assert.equal(reports[0].questionKey, itemKey(2, 9));
     assert.equal(reports[0].tutorMode, "basic");
     assert.equal(reports[0].tutorModeReason, "no-typology");
 });
@@ -420,10 +483,8 @@ test("a failure to read the inputs opens a basic session", async () => {
         publishStudentResult:    async () => true,
         aiAdditionsClient:       tutor.client,
         atsFeedbackDependencies: {
-            resolveGroupId:          async () => 7,
-            resolveQuestionPosition: async () => POSITIONS[101],
             loadSessionContext:      async () => ({ designId: 12, design: DESIGN, caseId: 34 }),
-            resolveQuestionText:     async () => "",
+            resolveItemText:     async () => "",
             loadTutorModeInputs:     async () => { throw new Error("policy unavailable"); },
         },
     });
@@ -447,8 +508,8 @@ test("a tutor that rejects the context gets the session without it, logged once"
         typologyDocument: {
             ...TYPOLOGY_DOCUMENT,
             typologies: [
-                typologyFor("p2-q1", Q1, "tell his mother"),
-                typologyFor("p2-q2", Q2, "act as a school"),
+                typologyFor(itemKey(2, 1), Q1, "tell his mother"),
+                typologyFor(itemKey(2, 2), Q2, "act as a school"),
             ],
         },
     });
@@ -479,8 +540,8 @@ test("a tutor without context support is not offered one again for a while", asy
         typologyDocument: {
             ...TYPOLOGY_DOCUMENT,
             typologies: [
-                typologyFor("p2-q1", Q1, "tell his mother"),
-                typologyFor("p2-q2", Q2, "act as a school"),
+                typologyFor(itemKey(2, 1), Q1, "tell his mother"),
+                typologyFor(itemKey(2, 2), Q2, "act as a school"),
             ],
         },
     });
@@ -529,23 +590,26 @@ test("phase-ended deletes the tutor session of every question of the phase", asy
         ["/sessions/ats-1", "/sessions/ats-2"]);
     assert.equal(callbacks[0].status, "completed");
     assert.equal(callbacks[0].payload.clearedAtsSessions, 2);
-    assert.equal(callbacks[0].payload.clearedSubmissionCounters, 2);
+    // No submission counters are kept (#1376): the iteration decides.
+    assert.equal(Object.hasOwn(callbacks[0].payload, "clearedSubmissionCounters"), false);
 
     await dispatch("student-response-submitted", response(101, 1, "Q1 after the phase."));
     assert.equal(sessionCreations(tutor.requests).length, 3, "a new session after the phase ended");
 });
 
-test("findTutorQuestion: the question unit at a position of a tutor phase (#863)", () => {
-    assert.deepEqual(atsFeedback.findTutorQuestion(DESIGN, POSITIONS[102]), {
-        id:             "p2-q2",
+test("findTutorQuestion: the question unit of an item of a tutor phase, by item key (#1376)", () => {
+    assert.deepEqual(atsFeedback.findTutorQuestion(DESIGN, itemKey(2, 2)), {
+        id:             itemKey(2, 2),
+        phaseKey:       phaseKey(2),
         phaseNumber:    2,
         questionNumber: 2,
         text:           Q2,
         textHash:       sha256Text(Q2),
     });
-    assert.equal(atsFeedback.findTutorQuestion(DESIGN, { phaseNumber: 1, questionNumber: 1 }), null,
+    assert.equal(atsFeedback.findTutorQuestion(DESIGN, itemKey(1, 1)), null,
         "a phase without the tutor has no tutor question");
-    assert.equal(atsFeedback.findTutorQuestion(null, POSITIONS[101]), null);
+    assert.equal(atsFeedback.findTutorQuestion(null, itemKey(2, 1)), null);
+    assert.equal(atsFeedback.findTutorQuestion(DESIGN, undefined), null);
 });
 
 test("the evaluation's claim type, mode and evidence are recorded with the result, not sent to the student", async () => {
@@ -648,12 +712,8 @@ test("a phase set to enhanced keeps every fallback reason of #869", async () => 
         { options: { registry: modeAwareRegistry([TYPOLOGY_ID]) }, reason: "inventory-disabled" },
         { options: { typologyDocument: null }, reason: "no-typology" },
         {
-            options: { typologyDocument: { ...TYPOLOGY_DOCUMENT, typologies: [] }, typologyStatus: "processing" },
-            reason:  "typology-pending",
-        },
-        {
             options: { typologyDocument: { ...TYPOLOGY_DOCUMENT, typologies: [] }, typologyStatus: "failed" },
-            reason:  "typology-failed",
+            reason:  "no-typology",
         },
         { options: { registry: modeAwareRegistry([INVENTORY_ID]) }, reason: "typology-disabled" },
     ];
@@ -699,10 +759,8 @@ test("a failure to read the inputs keeps the phase's requested mode", async () =
         publishStudentResult:    async () => true,
         aiAdditionsClient:       tutor.client,
         atsFeedbackDependencies: {
-            resolveGroupId:          async () => 7,
-            resolveQuestionPosition: async () => POSITIONS[101],
             loadSessionContext:      async () => ({ designId: 12, design: DESIGN, caseId: 34 }),
-            resolveQuestionText:     async () => "",
+            resolveItemText:     async () => "",
             loadTutorModeInputs:     async () => { throw new Error("policy unavailable"); },
         },
     });

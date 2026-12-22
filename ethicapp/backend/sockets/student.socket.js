@@ -96,10 +96,13 @@ const studentSocketInit = createStudentSocketInit();
  *
  * Room `group-<groupId>`, joined with `joinGroup` by the group's members:
  *
- * - `onChatMessage`, without a payload: the group's chat has a new message.
- * - `onChatComposing` `{ groupId, questionId, userId, role, name, kind }`
- *   (epic #601, #654; sent by sockets/chat-composing.js since #655, and for
- *   the teacher since #1200): a member (`role` "A") or the activity's teacher
+ * - `onChatMessage` `{ chatRoomId }`: the group's room has a new message
+ *   (#1373; before, without a payload). A group has one room per phase, so
+ *   the socket room stays the group's.
+ * - `onChatComposing` `{ groupId, chatRoomId, userId, role, name, kind }`
+ *   (epic #601, #654; sent by sockets/chat-composing.js since #655, for the
+ *   teacher since #1200, with `chatRoomId` since #1373): a member (`role`
+ *   "A") or the activity's teacher
  *   (`role` "P") started (`kind` "composing") or stopped ("stopped") writing
  *   in the group's chat. Sent to every member but the writer's socket (the
  *   teacher writes from /teacher, so every member gets theirs), and as
@@ -115,8 +118,8 @@ const studentSocketInit = createStudentSocketInit();
  *
  * Client -> server events, besides joining and leaving rooms:
  *
- * - `chatComposing` `{ phaseId, questionId, groupId, kind }` (epic #601,
- *   #654; handled by sockets/chat-composing.js since #655): the student
+ * - `chatComposing` `{ chatRoomId, kind }` (epic #601, #654, #1373;
+ *   handled by sockets/chat-composing.js since #655): the student
  *   started ("composing") or stopped ("stopped") writing in their group's
  *   chat. A payload with any other field
  *   is dropped and the writer is always `socket.data.uid`. Names, fields and
@@ -134,9 +137,11 @@ const toStudentsNotifications = (socketNamespace) => {
             socketNamespace.to(`session-${sessionId}`).emit("onPhaseClock", clock);
         },
 
-        chatMessage: (groupId) => {
+        chatMessage: (groupId, { chatRoomId } = {}) => {
             console.debug(`[student socket] Emitting chat message notification to group ${groupId}`);
-            socketNamespace.to(`group-${groupId}`).emit("onChatMessage");
+            socketNamespace.to(`group-${groupId}`).emit("onChatMessage", {
+                chatRoomId: chatRoomId ?? null,
+            });
         },
 
         shareResponse: (sessionId, content) => {

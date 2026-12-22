@@ -77,10 +77,13 @@ function createDashboard({ pseudonyms = [], failRead = false } = {}) {
         { takeLaunchNotice: () => [] }, null, null, null, $window);
 
     vm.sessionId = SESSION_ID;
-    const questions = [{ number: 1, q_text: "¿Avisar?", ans_format: { values: 4 } }];
+    const items = itemInstanceId => [{
+        itemInstanceId, itemKey: `k${itemInstanceId}`, itemType: "semantic-differential", position: 0,
+        definition: { q_text: "¿Avisar?", points: 4 },
+    }];
     vm.designObj = {
-        type:   "semantic_differential",
-        phases: [{ number: 1, chat: false, questions }, { number: 2, chat: true, questions }],
+        schemaVersion: "ethicapp-design/v2",
+        phases:        [{ key: "p1", chat: false, items: [] }, { key: "p2", chat: true, items: [] }],
     };
     vm.activityState = {
         users:      [],
@@ -89,7 +92,7 @@ function createDashboard({ pseudonyms = [], failRead = false } = {}) {
     vm.dashboardPhaseData = [
         {
             descriptor: {
-                id: 40, number: 1, mode: "individual", questions: [{ id: 80, number: 1 }],
+                id: 40, number: 1, mode: "individual", phaseKey: "p1", items: items(80),
             },
             state: [
                 { userId: 1, userName: "Ana", r1: 2 },
@@ -98,7 +101,7 @@ function createDashboard({ pseudonyms = [], failRead = false } = {}) {
             ],
         },
         {
-            descriptor: { id: 41, number: 2, mode: "team", questions: [{ id: 90, number: 1 }] },
+            descriptor: { id: 41, number: 2, mode: "team", phaseKey: "p2", items: items(90) },
             state:      [
                 { userId: 1, userName: "Ana", groupId: 7, groupNumber: 1, groupLetter: "B", r1: 2 },
                 { userId: 2, userName: "Beto", groupId: 7, groupNumber: 1, groupLetter: "A" },

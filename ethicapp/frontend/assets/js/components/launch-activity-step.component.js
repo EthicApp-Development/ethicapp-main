@@ -16,8 +16,8 @@
 //
 // The launch keeps today's flow: GET /designs/:id/valid, POST /sessions,
 // POST /activities (with `aiServices: false` when turned off, #970, and the
-// `timeMode` when the time card is shown, #1109), the design locked locally,
-// then the activity's dashboard.
+// `timeMode` when the time card is shown, #1109), the design marked in use
+// locally, then the activity's dashboard.
 
 import {
     isActivityDescriptionValid,
@@ -49,6 +49,19 @@ export const DESCRIPTION_INPUT_ID = "activity-description-input";
 export function launchErrorKey(error) {
     if (error?.code === "ACTIVITY_DESCRIPTION_REQUIRED") {
         return "launch_wizard_error_description_required";
+    }
+    // The server refuses a design that uses an item type not available yet
+    // (#1331), before its completeness.
+    if (error?.status === 409 && error.code === "ITEM_TYPE_NOT_AVAILABLE") {
+        return "launch_wizard_error_item_type_unavailable";
+    }
+    // The server refuses a design whose stored completeness is not true (#1325).
+    if (error?.status === 409 && error.code === "DESIGN_INCOMPLETE") {
+        return "launch_wizard_error_design_incomplete";
+    }
+    // The session already has an activity of another design (epic #1364).
+    if (error?.status === 409 && error.code === "SESSION_ALREADY_LAUNCHED") {
+        return "launch_wizard_error_session_launched";
     }
     if (error?.status === 404) {
         return "launch_wizard_error_design_unavailable";
@@ -214,11 +227,10 @@ function LaunchActivityStepController($scope, $rootScope, $timeout, $window,
                     timeMode:   launchTimeModeField(vm.timeModeView, vm.timeMode),
                 });
 
-            // The server locked the design; the catalog follows. Its local
-            // lock toggles, so a design already locked is left as it is.
-            if (design.locked !== true) {
-                await DesignCatalogService.lockDesign(vm.designId, true);
-            }
+            // The activity makes the design in use; the catalog follows, so
+            // the Designs page shows it in use and keeps it from being
+            // deleted. It stays editable (#1368).
+            DesignCatalogService.markDesignInUse(vm.designId);
 
             launched = true;
             $rootScope.navigateTo(`/activities/${sessionId}`);

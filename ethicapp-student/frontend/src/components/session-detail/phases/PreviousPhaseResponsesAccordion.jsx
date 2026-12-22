@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { previousPhasesForItem } from '../../../utils/phaseItems.js';
+import { savedAnswer } from '../../../utils/semanticDifferentialAnswer.js';
 
 function resolveAuthorLabel(response, useAnonymousLabels, t) {
   if (response?.isSelf === true) {
@@ -14,28 +16,22 @@ function resolveAuthorLabel(response, useAnonymousLabels, t) {
   return authorName.length > 0 ? authorName : t('sessionDetail.chatPeerAuthor');
 }
 
+// The group's answers to a semantic differential item in the same place of
+// earlier phases (#1377): each response's body read as an answer.
 export default function PreviousPhaseResponsesAccordion({
   previousResponses,
-  task,
+  item,
   useAnonymousLabels,
   loading,
   errorMessage,
   t
 }) {
   const [openPhaseNumbers, setOpenPhaseNumbers] = useState(new Set());
-  const taskOrder = Number(task?.order ?? task?.taskOrder ?? 0);
 
-  const phasesForTask = useMemo(() => {
-    const phases = Array.isArray(previousResponses?.phases) ? previousResponses.phases : [];
-
-    return phases
-      .map((phase) => {
-        const tasks = Array.isArray(phase?.tasks) ? phase.tasks : [];
-        const matchingTask = tasks.find((phaseTask) => Number(phaseTask?.order) === taskOrder);
-        return matchingTask ? { ...phase, task: matchingTask } : null;
-      })
-      .filter(Boolean);
-  }, [previousResponses, taskOrder]);
+  const phasesForItem = useMemo(
+    () => previousPhasesForItem(previousResponses, item),
+    [previousResponses, item]
+  );
 
   if (loading) {
     return (
@@ -53,7 +49,7 @@ export default function PreviousPhaseResponsesAccordion({
     );
   }
 
-  if (phasesForTask.length === 0) {
+  if (phasesForItem.length === 0) {
     return null;
   }
 
@@ -75,13 +71,13 @@ export default function PreviousPhaseResponsesAccordion({
       <p className="small text-muted mb-2">{t('sessionDetail.previousResponsesDescription')}</p>
 
       <div className="accordion">
-        {phasesForTask.map((phase) => {
+        {phasesForItem.map((phase) => {
           const phaseNumber = Number(phase.phaseNumber);
           const isOpen = openPhaseNumbers.has(phaseNumber);
           const responses = Array.isArray(phase.task?.responses) ? phase.task.responses : [];
 
           return (
-            <div key={`${phaseNumber}-${phase.task.taskId}`} className="accordion-item">
+            <div key={`${phaseNumber}-${phase.task.itemInstanceId}`} className="accordion-item">
               <h4 className="accordion-header">
                 <button
                   type="button"
@@ -98,21 +94,24 @@ export default function PreviousPhaseResponsesAccordion({
                     <p className="text-muted small mb-0">{t('sessionDetail.previousResponsesEmpty')}</p>
                   ) : (
                     <div className="d-flex flex-column gap-2">
-                      {responses.map((response) => (
-                        <div key={`${phaseNumber}-${phase.task.taskId}-${response.userId}`} className="border rounded bg-white p-2">
-                          <div className="d-flex justify-content-between align-items-start gap-2 flex-wrap">
-                            <strong className="small">{resolveAuthorLabel(response, useAnonymousLabels, t)}</strong>
-                            <small className="text-muted">
-                              {t('sessionDetail.previousResponsesSelectionLabel')}: {response.selection ?? '-'}
-                            </small>
+                      {responses.map((response) => {
+                        const answer = savedAnswer(response);
+                        return (
+                          <div key={`${phaseNumber}-${phase.task.itemInstanceId}-${response.userId}`} className="border rounded bg-white p-2">
+                            <div className="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                              <strong className="small">{resolveAuthorLabel(response, useAnonymousLabels, t)}</strong>
+                              <small className="text-muted">
+                                {t('sessionDetail.previousResponsesSelectionLabel')}: {answer.value ?? '-'}
+                              </small>
+                            </div>
+                            {answer.justification.trim().length > 0 ? (
+                              <p className="mb-0 mt-1 small">{answer.justification}</p>
+                            ) : (
+                              <p className="mb-0 mt-1 small text-muted">{t('sessionDetail.previousResponsesNoJustification')}</p>
+                            )}
                           </div>
-                          {typeof response.justification === 'string' && response.justification.trim().length > 0 ? (
-                            <p className="mb-0 mt-1 small">{response.justification}</p>
-                          ) : (
-                            <p className="mb-0 mt-1 small text-muted">{t('sessionDetail.previousResponsesNoJustification')}</p>
-                          )}
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>

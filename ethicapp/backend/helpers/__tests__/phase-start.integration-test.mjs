@@ -1,7 +1,8 @@
 // Integration tests for starting an activity's next phase (#906), against a
-// real PostgreSQL database with migrations V1-V45 applied: the transaction
-// that creates the phase, its items and its groups and moves the session to
-// it, its rollback, two concurrent starts of the same phase, the
+// real PostgreSQL database with migrations V1-V57 applied: the transaction
+// that creates the phase, its item instances, its groups and their chat rooms
+// (V56, #1371) from the activity's ethicapp-design/v2 snapshot and moves the
+// session to it, its rollback, two concurrent starts of the same phase, the
 // UNIQUE (sesid, number) constraint of V33, a start that waits for the
 // forgetting of its teacher, and the phase clock of V45 (#1110): each phase's
 // start, trigger and deadline from the database's clock, and the starts by
@@ -20,7 +21,15 @@ import pg from "pg";
 
 import { createPhaseStarter, LOCK_SESSION_SQL, LOCK_TEACHER_SQL } from "../phase-start-helper.js";
 import { INSERT_TEAM_MEMBERS_SQL } from "../groups-helper.js";
+import { OPEN_CHAT_ROOMS_SQL } from "../phase-chat-rooms.js";
 import { TRANSITION_SESSION_SQL } from "../teacher-activity-writes.js";
+import {
+    designKey,
+    designPhase,
+    designV2,
+    rankableListItem,
+    semanticDifferentialItem,
+} from "./phase-start-design-fixtures.mjs";
 
 const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
 const SKIP_REASON = DATABASE_URL
@@ -46,72 +55,46 @@ test.after(async () => {
     await pool?.end();
 });
 
-function question(text, contentType) {
-    return {
-        q_text:              text,
-        q_text_content_type: contentType,
-        ans_format:          {
-            l_pole:          "Left",
-            r_pole:          "Right",
-            values:          7,
-            just_required:   true,
-            min_just_length: 5,
-        },
-    };
-}
+const PHASE_KEYS = [designKey(1), designKey(2), designKey(3)];
+const ITEM_KEYS = [designKey(11), designKey(12), designKey(21), designKey(31)];
 
-// The three kinds of phase of the live check: individual, anonymous team, and
-// identified team with chat that keeps the groups.
-const SD_DESIGN = {
-    type:   "semantic_differential",
-    phases: [
-        {
-            mode:               "individual",
-            anonymous:          true,
-            chat:               false,
-            grouping_algorithm: "random",
-            stdntAmount:        3,
-            prevPhasesResponse: [],
-            questions:          [
-                question("One", "text/plain"),
-                question("**Two**", "text/markdown"),
-            ],
-        },
-        {
-            mode:               "team",
-            anonymous:          true,
-            chat:               false,
-            grouping_algorithm: "random",
-            stdntAmount:        2,
-            prevPhasesResponse: [1],
-            questions:          [question("Three")],
-        },
-        {
-            mode:               "team",
-            anonymous:          false,
-            chat:               true,
-            grouping_algorithm: "preserve",
-            stdntAmount:        2,
-            prevPhasesResponse: [1, 2],
-            questions:          [question("Four")],
-        },
-    ],
-};
-
-const RANKING_DESIGN = {
-    type:   "ranking",
-    phases: [{
-        mode:               "individual",
-        anonymous:          false,
-        chat:               false,
-        q_text:             "Rank them",
-        prevPhasesResponse: [],
-        roles:              [
-            { name: "First", type: "order", wc: 10 },
-            { name: "Second", type: null, wc: 0 },
+// The three kinds of phase of the live check: individual, anonymous team
+// without chat, and identified team with chat that keeps the groups.
+const SD_DESIGN = designV2([
+    designPhase(PHASE_KEYS[0], {
+        anonymous:   true,
+        stdntAmount: 3,
+        items:       [
+            semanticDifferentialItem(ITEM_KEYS[0], "One", { q_text_content_type: "text/plain" }),
+            semanticDifferentialItem(ITEM_KEYS[1], "**Two**", {
+                q_text_content_type: "text/markdown",
+                just_required:       true,
+                min_just_length:     5,
+            }),
         ],
-    }],
-};
+    }),
+    designPhase(PHASE_KEYS[1], {
+        mode:               "team",
+        anonymous:          true,
+        grouping_algorithm: "random",
+        stdntAmount:        2,
+        prevPhasesResponse: [PHASE_KEYS[0]],
+        items:              [semanticDifferentialItem(ITEM_KEYS[2], "Three")],
+    }),
+    designPhase(PHASE_KEYS[2], {
+        mode:               "team",
+        chat:               true,
+        grouping_algorithm: "preserve",
+        stdntAmount:        2,
+        prevPhasesResponse: [PHASE_KEYS[1], PHASE_KEYS[0]],
+        items:              [semanticDifferentialItem(ITEM_KEYS[3], "Four")],
+    }),
+]);
+
+// Its only phase has a rankable list, a type not available yet (#1331).
+const RANKING_DESIGN = designV2([designPhase(PHASE_KEYS[0], {
+    items: [rankableListItem(ITEM_KEYS[0])],
+})]);
 
 async function insertUser(role) {
     const suffix = randomUUID();
@@ -123,24 +106,31 @@ async function insertUser(role) {
     return Number(user.id);
 }
 
-// A launched activity of `design`, with `studentCount` students in it.
+// A launched activity of `design`, with `studentCount` students in it. Its
+// activity row holds `design` as its snapshot, as launch copies it (#1368),
+// and the design's row holds `liveDesign`, the same unless a test edits it
+// after launch.
 async function createActivity({
     design = SD_DESIGN,
+    liveDesign = design,
     studentCount = 5,
     status = INITIATED,
     timeMode = "none",
 } = {}) {
     const teacherId = await insertUser("P");
     const [{ id: designId }] = await query(
-        "INSERT INTO designs (creator, design, locked) VALUES ($1, $2, true) RETURNING id;",
-        [teacherId, design]
+        "INSERT INTO designs (creator, design) VALUES ($1, $2) RETURNING id;",
+        [teacherId, liveDesign]
     );
     const [{ id: sessionId }] = await query(`
         INSERT INTO sessions (name, descr, creator, time, status, type, time_mode)
         VALUES ('Integration session', '', $1, now(), $2, 'T', $3)
         RETURNING id;
     `, [teacherId, status, timeMode]);
-    await query("INSERT INTO activity (design, session) VALUES ($1, $2);", [designId, sessionId]);
+    await query(`
+        INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+        VALUES ($1, $2, $3, $4);
+    `, [designId, sessionId, design, design.schemaVersion]);
     await query("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2);", [sessionId, teacherId]);
 
     const studentIds = [];
@@ -238,12 +228,39 @@ async function groupsOf(phaseId) {
     }));
 }
 
+// The item instances of a phase, in order.
+async function instancesOf(phaseId) {
+    return query(`
+        SELECT session_id, item_key::text AS item_key, position, item_type, definition_schema,
+               definition, revision, superseded_at
+        FROM item_instances
+        WHERE phase_id = $1
+        ORDER BY position;
+    `, [phaseId]);
+}
+
+// The chat rooms of a phase, with their group, in the groups' order.
+async function roomsOf(phaseId) {
+    return query(`
+        SELECT r.session_id, r.group_id, t.stageid AS team_phase_id, r.closed_at
+        FROM chat_rooms AS r
+        INNER JOIN teams AS t ON t.id = r.group_id
+        WHERE r.phase_id = $1
+        ORDER BY r.group_id;
+    `, [phaseId]);
+}
+
+async function teamIdsOf(phaseId) {
+    const rows = await query("SELECT id FROM teams WHERE stageid = $1 ORDER BY id;", [phaseId]);
+    return rows.map(row => Number(row.id));
+}
+
 async function countRows(sessionId) {
     const [row] = await query(`
         SELECT (SELECT count(*) FROM stages WHERE sesid = $1)::integer AS stages,
-               (SELECT count(*) FROM differential WHERE sesid = $1)::integer AS differential,
-               (SELECT count(*) FROM actors AS a INNER JOIN stages AS st ON a.stageid = st.id
-                WHERE st.sesid = $1)::integer AS actors,
+               (SELECT count(*) FROM item_instances WHERE session_id = $1)::integer
+                   AS item_instances,
+               (SELECT count(*) FROM chat_rooms WHERE session_id = $1)::integer AS chat_rooms,
                (SELECT count(*) FROM teams WHERE sesid = $1)::integer AS teams,
                (SELECT count(*) FROM teamusers AS tu INNER JOIN teams AS t ON tu.tmid = t.id
                 WHERE t.sesid = $1)::integer AS teamusers;
@@ -273,34 +290,33 @@ function recordPid(pids) {
     };
 }
 
-test("an activity's phases start one by one from its design, with items, groups and letters", {
-    skip: SKIP_REASON,
-}, async () => {
+test("an activity's phases start one by one from its snapshot, with items, groups, rooms "
+    + "and letters", { skip: SKIP_REASON }, async () => {
     const { teacherId, sessionId, studentIds } = await createActivity();
     const { starter, effects } = makeStarter();
     const start = expectedPhaseNumber =>
         starter.startNextPhase({ sessionId, teacherId, expectedPhaseNumber });
 
-    // Phase 1: individual, with both questions in order.
+    // Phase 1: individual, with both items in order and no room.
     const first = await start(0);
     await first.hooks;
     assert.equal(first.status, "started");
     assert.equal(first.phase.number, 1);
     assert.deepEqual(await sessionOf(sessionId),
         { status: IN_PROGRESS, currentStage: first.phase.id });
-    const items = await query(`
-        SELECT title, title_content_type, tleft, tright, orden, num, justify, word_count, creator
-        FROM differential
-        WHERE stageid = $1
-        ORDER BY id;
-    `, [first.phase.id]);
-    assert.deepEqual(items.map(item => [item.title, item.title_content_type, item.orden]),
-        [["One", "text/plain", 1], ["**Two**", "text/markdown", 2]]);
-    assert.deepEqual(
-        items.map(item => [item.num, item.justify, item.word_count, Number(item.creator)]),
-        [[7, true, 5, teacherId], [7, true, 5, teacherId]]
-    );
+    assert.deepEqual(await instancesOf(first.phase.id),
+        SD_DESIGN.phases[0].items.map((item, position) => ({
+            session_id:        sessionId,
+            item_key:          item.key,
+            position,
+            item_type:         "semantic-differential",
+            definition_schema: "semantic-differential/v1",
+            definition:        item.definition,
+            revision:          1,
+            superseded_at:     null,
+        })));
     assert.deepEqual(await groupsOf(first.phase.id), []);
+    assert.deepEqual(await roomsOf(first.phase.id), []);
     assert.deepEqual(effects.splice(0), [
         ["invalidate", sessionId],
         ["notify", sessionId],
@@ -308,14 +324,23 @@ test("an activity's phases start one by one from its design, with items, groups 
         ["activity-started", first.phase.id],
     ]);
 
-    // Phase 2: anonymous team, random groups of two; the fifth student joins
-    // the first group.
+    // Phase 2: anonymous team without chat, random groups of two; the fifth
+    // student joins the first group. Each group gets a room all the same.
     const second = await start(1);
     await second.hooks;
     assert.equal(second.phase.number, 2);
     const randomGroups = await groupsOf(second.phase.id);
     assert.deepEqual(randomGroups.map(group => group.masks), [["A", "B", "C"], ["A", "B"]]);
     assert.deepEqual(randomGroups.flatMap(group => group.members).sort(), [...studentIds].sort());
+    const secondTeams = await teamIdsOf(second.phase.id);
+    assert.deepEqual(await roomsOf(second.phase.id), secondTeams.map(groupId => ({
+        session_id:    sessionId,
+        group_id:      groupId,
+        team_phase_id: second.phase.id,
+        closed_at:     null,
+    })));
+    assert.deepEqual((await instancesOf(second.phase.id)).map(row => [row.item_key, row.position]),
+        [[ITEM_KEYS[2], 0]]);
     assert.deepEqual(effects.splice(0), [
         ["invalidate", sessionId],
         ["notify", sessionId],
@@ -323,12 +348,17 @@ test("an activity's phases start one by one from its design, with items, groups 
         ["phase-started", second.phase.id],
     ]);
 
-    // Phase 3: identified team with chat, keeping phase 2's groups.
+    // Phase 3: identified team with chat, keeping phase 2's groups, in new
+    // teams with rooms of their own.
     const third = await start(2);
     assert.equal(third.phase.number, 3);
     const preserved = await groupsOf(third.phase.id);
     assert.deepEqual(preserved, randomGroups);
+    const thirdRooms = await roomsOf(third.phase.id);
+    assert.deepEqual(thirdRooms.map(room => Number(room.group_id)), await teamIdsOf(third.phase.id));
+    assert.equal(thirdRooms.length, 2);
 
+    // Previous responses by phase number, resolved from the phase keys.
     const columns = phase => [phase.number, phase.type, phase.anon, phase.chat, phase.prev_ans,
         phase.question, phase.grouping];
     assert.deepEqual((await phasesOf(sessionId)).map(columns), [
@@ -338,41 +368,83 @@ test("an activity's phases start one by one from its design, with items, groups 
     ]);
     assert.deepEqual(await sessionOf(sessionId),
         { status: IN_PROGRESS, currentStage: third.phase.id });
+    const rows = await countRows(sessionId);
+    assert.deepEqual([rows.item_instances, rows.chat_rooms], [4, 4]);
 
     // There is no fourth phase.
     assert.deepEqual(await start(3), { status: "no_next_phase", currentPhaseNumber: 3 });
 });
 
-test("a ranking phase starts with its roles", { skip: SKIP_REASON }, async () => {
+test("a phase with an item of a type that is not available is refused and writes nothing", {
+    skip: SKIP_REASON,
+}, async () => {
     const { teacherId, sessionId } = await createActivity({
         design:       RANKING_DESIGN,
         studentCount: 0,
     });
-    const { starter } = makeStarter();
+    const { starter, effects } = makeStarter();
 
     const result = await starter.startNextPhase({ sessionId, teacherId, expectedPhaseNumber: 0 });
 
-    assert.equal(result.status, "started");
-    const roles = await query(
-        "SELECT name, jorder, justified, word_count FROM actors WHERE stageid = $1 ORDER BY id;",
-        [result.phase.id]
-    );
-    assert.deepEqual(roles, [
-        { name: "First", jorder: true, justified: true, word_count: 10 },
-        { name: "Second", jorder: false, justified: false, word_count: 0 },
-    ]);
-    assert.equal((await phasesOf(sessionId))[0].question, "Rank them");
+    assert.deepEqual(result, {
+        status:  "invalid_design",
+        problem: "Item 1 of the phase has a type that is not available: \"rankable-list\"",
+    });
+    assert.deepEqual(await countRows(sessionId), {
+        stages: 0, item_instances: 0, chat_rooms: 0, teams: 0,
+        teamusers: 0,
+    });
+    assert.deepEqual(await sessionOf(sessionId), { status: INITIATED, currentStage: null });
+    assert.deepEqual(effects, []);
 });
 
-test("a failure after the items and groups leaves no phase, item or group, nor a moved session", {
+test("a team phase whose item's definition the registry refuses writes no phase, item, group "
+    + "or room", { skip: SKIP_REASON }, async () => {
+    // Launch trusts designs.complete and does not validate the snapshot, so
+    // phase start validates each item as it materializes it.
+    const design = JSON.parse(JSON.stringify(SD_DESIGN));
+    design.phases[0] = { ...design.phases[0], mode: "team", grouping_algorithm: "random" };
+    design.phases[0].items[1].definition.points = "seven";
+    const { teacherId, sessionId } = await createActivity({ design });
+    const { starter, effects } = makeStarter();
+
+    const result = await starter.startNextPhase({ sessionId, teacherId, expectedPhaseNumber: 0 });
+
+    assert.equal(result.status, "invalid_design");
+    assert.match(result.problem, /^Cannot materialize the item: schema-violation/u);
+    assert.deepEqual(await countRows(sessionId), {
+        stages: 0, item_instances: 0, chat_rooms: 0, teams: 0,
+        teamusers: 0,
+    });
+    assert.deepEqual(await sessionOf(sessionId), { status: INITIATED, currentStage: null });
+    assert.deepEqual(effects, []);
+});
+
+test("a phase starts from the activity's snapshot, not from the design edited after launch", {
     skip: SKIP_REASON,
 }, async () => {
+    const edited = JSON.parse(JSON.stringify(SD_DESIGN));
+    edited.phases[0].items[0].definition.q_text = "Edited after launch";
+    edited.phases[0].items.pop();
+    const { teacherId, sessionId } = await createActivity({ liveDesign: edited, studentCount: 0 });
+
+    const result = await makeStarter().starter.startNextPhase({
+        sessionId, teacherId, expectedPhaseNumber: 0,
+    });
+
+    assert.equal(result.status, "started");
+    assert.deepEqual((await instancesOf(result.phase.id)).map(row => row.definition.q_text),
+        ["One", "**Two**"]);
+});
+
+test("a failure after the items and groups leaves no phase, item, group or room, nor a moved "
+    + "session", { skip: SKIP_REASON }, async () => {
     const { teacherId, sessionId } = await createActivity();
     await makeStarter().starter.startNextPhase({ sessionId, teacherId, expectedPhaseNumber: 0 });
     const before = await countRows(sessionId);
     const sessionBefore = await sessionOf(sessionId);
 
-    for (const failOn of [INSERT_TEAM_MEMBERS_SQL, TRANSITION_SESSION_SQL]) {
+    for (const failOn of [INSERT_TEAM_MEMBERS_SQL, OPEN_CHAT_ROOMS_SQL, TRANSITION_SESSION_SQL]) {
         const { starter, effects } = makeStarter({ failOn });
         await assert.rejects(
             starter.startNextPhase({ sessionId, teacherId, expectedPhaseNumber: 1 }),
@@ -391,6 +463,8 @@ test("a failure after the items and groups leaves no phase, item or group, nor a
     });
     assert.equal(retry.status, "started");
     assert.deepEqual((await phasesOf(sessionId)).map(phase => phase.number), [1, 2]);
+    const rows = await countRows(sessionId);
+    assert.deepEqual([rows.item_instances, rows.chat_rooms], [3, 2]);
 });
 
 test("of two concurrent starts of a phase, one starts it, the other learns the activity moved", {
@@ -425,7 +499,7 @@ test("of two concurrent starts of a phase, one starts it, the other learns the a
 
     const phases = await phasesOf(sessionId);
     assert.deepEqual(phases.map(phase => phase.number), [1]);
-    assert.equal((await countRows(sessionId)).differential, 2);
+    assert.equal((await countRows(sessionId)).item_instances, 2);
     assert.deepEqual(await sessionOf(sessionId),
         { status: IN_PROGRESS, currentStage: Number(phases[0].id) });
 });
@@ -446,22 +520,25 @@ test("V33 refuses a second phase with a number its session already has", {
     await query(insertPhaseOne, [other.sessionId]);
 });
 
-test("a phase left by a start that failed before the transaction is replaced", {
-    skip: SKIP_REASON,
-}, async () => {
+test("a phase left by a start that failed before the transaction is replaced, with its items, "
+    + "groups and rooms", { skip: SKIP_REASON }, async () => {
     const { teacherId, sessionId } = await createActivity();
     const [{ id: leftoverId }] = await query(
         "INSERT INTO stages (number, type, sesid) VALUES (1, 'team', $1) RETURNING id;",
         [sessionId]
     );
     await query(`
-        INSERT INTO differential (tleft, tright, orden, stageid, sesid)
-        VALUES ('l', 'r', 1, $1, $2);
-    `, [leftoverId, sessionId]);
+        INSERT INTO item_instances (
+            session_id, phase_id, item_key, position, item_type, definition_schema, definition
+        )
+        VALUES ($1, $2, $3, 0, 'semantic-differential', 'semantic-differential/v1', '{}');
+    `, [sessionId, leftoverId, ITEM_KEYS[0]]);
     const [{ id: teamId }] = await query(
         "INSERT INTO teams (sesid, stageid) VALUES ($1, $2) RETURNING id;",
         [sessionId, leftoverId]
     );
+    await query("INSERT INTO chat_rooms (session_id, phase_id, group_id) VALUES ($1, $2, $3);",
+        [sessionId, leftoverId, teamId]);
     const [{ uid: studentId }] = await query(
         "SELECT uid FROM sesusers WHERE sesid = $1 AND uid <> $2 LIMIT 1;",
         [sessionId, teacherId]
@@ -480,8 +557,13 @@ test("a phase left by a start that failed before the transaction is replaced", {
     assert.equal(result.status, "started");
     const phases = await phasesOf(sessionId);
     assert.deepEqual(phases.map(phase => [Number(phase.id), phase.number]), [[result.phase.id, 1]]);
-    assert.deepEqual(await countRows(sessionId),
-        { stages: 1, differential: 2, actors: 0, teams: 0, teamusers: 0 });
+    // The new phase's two items only; the leftover's instance and room went
+    // with its phase and team (V56 cascades).
+    assert.deepEqual(await countRows(sessionId), {
+        stages: 1, item_instances: 2, chat_rooms: 0, teams: 0,
+        teamusers: 0,
+    });
+    assert.deepEqual(await instancesOf(leftoverId), []);
 });
 
 test("only the session's teacher, not anonymized, starts a phase of an open activity", {
@@ -543,8 +625,10 @@ test("a start requested while the teacher is being forgotten waits and writes no
         forgetting.release();
     }
 
-    assert.deepEqual(await countRows(sessionId),
-        { stages: 0, differential: 0, actors: 0, teams: 0, teamusers: 0 });
+    assert.deepEqual(await countRows(sessionId), {
+        stages: 0, item_instances: 0, chat_rooms: 0, teams: 0,
+        teamusers: 0,
+    });
     assert.deepEqual(await sessionOf(sessionId), { status: INITIATED, currentStage: null });
     assert.deepEqual(effects, []);
 });
@@ -582,14 +666,13 @@ test("a finish committed while a start waits for the session is seen by the star
 // --- Phase clock (V45, #1110) -------------------------------------------------
 
 // Two individual phases of 5 and 10 minutes, then one without a duration.
-const TIMED_DESIGN = {
-    type:   "semantic_differential",
-    phases: [
-        { ...SD_DESIGN.phases[0], durationMinutes: 5 },
-        { ...SD_DESIGN.phases[0], durationMinutes: 10 },
-        { ...SD_DESIGN.phases[0] },
-    ],
-};
+function timedPhase(number, durationMinutes) {
+    return designPhase(designKey(100 + number), {
+        ...(durationMinutes === undefined ? {} : { durationMinutes }),
+        items: [semanticDifferentialItem(designKey(200 + number), `Timed ${number}`)],
+    });
+}
+const TIMED_DESIGN = designV2([timedPhase(1, 5), timedPhase(2, 10), timedPhase(3)]);
 
 // The clock columns of a phase, with what the database computes from them.
 async function clockOf(phaseId) {

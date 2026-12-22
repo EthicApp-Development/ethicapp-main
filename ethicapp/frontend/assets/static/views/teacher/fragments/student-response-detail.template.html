@@ -1,0 +1,14 @@
+<!-- One student's answers in the response detail panel (#896): each item
+     through its type's detail template (#1378), such as a semantic
+     differential's scale, poles and full justification. It was the body of
+     the individual response modal. -->
+<div class="response-detail-questions" ng-if="$ctrl.items.length > 0">
+    <div class="panel panel-default response-detail-question" ng-repeat="item in $ctrl.items track by item.number">
+        <div class="panel-heading">
+            <strong>{{ 'item_label' | translate }} {{ $index + 1 }}</strong>
+        </div>
+        <div class="panel-body" ng-include="item.detailTemplate"></div>
+    </div>
+</div>
+
+<p ng-if="$ctrl.items.length === 0">{{ 'no_response' | translate }}</p>

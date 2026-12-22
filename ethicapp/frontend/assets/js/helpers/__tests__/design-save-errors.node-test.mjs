@@ -3,15 +3,29 @@ import { describe, it } from "node:test";
 
 import {
     designSaveErrorMessageKey,
+    invalidDesignDocumentErrors,
     isCaseNotAvailableError,
+    isDesignCaseLockedError,
+    isInvalidDesignDocumentError,
     isMissingCaseInputsSaveError,
 } from "../design-save-errors.js";
 
 describe("designSaveErrorMessageKey (#730)", () => {
-    it("explains a save refused because the design is locked", () => {
+    // A launched design is saved like any other (#1368): no save answers
+    // DESIGN_LOCKED, and a stray one is a generic failure.
+    it("has no message of its own for DESIGN_LOCKED", () => {
         const rejection = { status: 409, data: { status: "err", code: "DESIGN_LOCKED" } };
 
-        assert.equal(designSaveErrorMessageKey(rejection), "save_design_locked");
+        assert.equal(designSaveErrorMessageKey(rejection), "save_design_failure");
+    });
+
+    it("explains a save that would change the case or language of a design in use (epic #1364)", () => {
+        const rejection = { status: 409, data: { status: "err", code: "DESIGN_CASE_LOCKED" } };
+
+        assert.equal(designSaveErrorMessageKey(rejection), "save_design_case_locked");
+        assert.equal(isDesignCaseLockedError(rejection), true);
+        assert.equal(isDesignCaseLockedError({ status: 409, data: { code: "DESIGN_IN_USE" } }), false);
+        assert.equal(isDesignCaseLockedError({ status: 400, data: { code: "DESIGN_CASE_LOCKED" } }), false);
     });
 
     it("explains a save refused because of external service settings (#731)", () => {
@@ -23,10 +37,16 @@ describe("designSaveErrorMessageKey (#730)", () => {
         assert.equal(designSaveErrorMessageKey(rejection), "save_design_invalid_service_settings");
     });
 
-    it("explains a save refused because of a phase duration (#1107)", () => {
+    it("explains a save refused because the document is not a v2 document (#1325)", () => {
+        const rejection = { status: 400, data: { status: "err", code: "INVALID_DESIGN_DOCUMENT" } };
+
+        assert.equal(designSaveErrorMessageKey(rejection), "save_design_invalid_document");
+    });
+
+    it("no longer maps INVALID_PHASE_DURATION, which the server stopped sending (#1325)", () => {
         const rejection = { status: 400, data: { status: "err", code: "INVALID_PHASE_DURATION" } };
 
-        assert.equal(designSaveErrorMessageKey(rejection), "save_design_invalid_phase_duration");
+        assert.equal(designSaveErrorMessageKey(rejection), "save_design_failure");
     });
 
     it("explains a save refused because the case is not available (#924)", () => {
@@ -50,7 +70,7 @@ describe("designSaveErrorMessageKey (#730)", () => {
             { status: 500, data: { code: "DESIGN_LOCKED" } },
             { status: 409, data: { code: "INVALID_SERVICE_CONFIGURATION" } },
             { status: 409, data: { code: "CASE_NOT_AVAILABLE" } },
-            { status: 409, data: { code: "INVALID_PHASE_DURATION" } },
+            { status: 409, data: { code: "INVALID_DESIGN_DOCUMENT" } },
             { status: 422, data: { code: "MISSING_CASE_INPUTS" } },
             { status: 404, data: { status: "err", message: "Design not found" } },
             { status: -1, data: null },
@@ -81,5 +101,28 @@ describe("isCaseNotAvailableError (#924)", () => {
         for (const error of others) {
             assert.equal(isCaseNotAvailableError(error), false, String(error?.status));
         }
+    });
+});
+
+describe("invalidDesignDocumentErrors (#1329)", () => {
+    it("returns the shape errors of a refused save", () => {
+        const errors = [{ code: "unique-key", path: "/phases/1/key", phaseKey: null }];
+        const rejection = { status: 400, data: { code: "INVALID_DESIGN_DOCUMENT", errors } };
+
+        assert.equal(isInvalidDesignDocumentError(rejection), true);
+        assert.equal(invalidDesignDocumentErrors(rejection), errors);
+    });
+
+    it("returns no errors for any other failure", () => {
+        const others = [
+            { status: 400, data: { code: "INVALID_DESIGN_DOCUMENT" } },
+            { status: 400, data: { code: "INVALID_SERVICE_CONFIGURATION", errors: [{}] } },
+            { status: 409, data: { code: "INVALID_DESIGN_DOCUMENT", errors: [{}] } },
+            undefined,
+        ];
+        for (const error of others) {
+            assert.deepEqual(invalidDesignDocumentErrors(error), []);
+        }
+        assert.equal(isInvalidDesignDocumentError(others[2]), false);
     });
 });

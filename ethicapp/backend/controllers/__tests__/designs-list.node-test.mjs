@@ -15,7 +15,7 @@ function listRow(id, { createdAt, phases, design = {} }) {
         design:           { metainfo: { title: `Design ${id}` }, phases, ...design },
         public:           false,
         visibility:       "private",
-        locked:           false,
+        in_use:           false,
         archived:         false,
         license_code:     "CC-BY-4.0",
         language_code:    "en_US",
@@ -102,5 +102,34 @@ describe("GET /designs creation time and AI flag (#967)", () => {
 
         assert.equal(design.createdAt, null);
         assert.equal(design.usesAiServices, false);
+    });
+});
+
+describe("GET /designs stored completeness (#1325)", () => {
+    it("returns designs.complete beside the document, and null where none is stored", async () => {
+        listRows = [
+            { ...listRow(3, { createdAt: null, phases: PLAIN_PHASES }), complete: true },
+            { ...listRow(2, { createdAt: null, phases: PLAIN_PHASES }), complete: false },
+            // A v1 design the cutover has not converted; its own `valid` flag
+            // is not read.
+            listRow(1, { createdAt: null, phases: PLAIN_PHASES, design: { valid: true } }),
+        ];
+
+        const designs = await listDesigns();
+
+        assert.match(db.queries[0].sql, /\bd\.complete\b/u);
+        assert.deepEqual(designs.map(design => [design.id, design.complete]), [
+            [3, true],
+            [2, false],
+            [1, null],
+        ]);
+    });
+
+    it("does not let the design document override it", async () => {
+        listRows = [listRow(1, { createdAt: null, phases: PLAIN_PHASES, design: { complete: true } })];
+
+        const [design] = await listDesigns();
+
+        assert.equal(design.complete, null);
     });
 });

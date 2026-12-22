@@ -7,12 +7,12 @@ import {
 /**
  * Who is writing in the group chat the student has open (epic #601, #1007),
  * from the server's `onChatComposing` notices, with no React of its own: the
- * hook (hooks/useComposingNotices.js) feeds it the chat's target, the
+ * hook (hooks/useComposingNotices.js) feeds it the chat's room, the
  * notices and the transcripts it loads.
  *
- * - A `composing` notice for the target's group and question keeps its
- *   writer for `ttlMs` (COMPOSING_NOTICE_TTL_MS); a newer one extends it.
- *   A `stopped` removes the writer at once.
+ * - A `composing` notice for the chat's room (`chatRoomId`, #1377) keeps
+ *   its writer for `ttlMs` (COMPOSING_NOTICE_TTL_MS); a newer one extends
+ *   it. A `stopped` removes the writer at once.
  * - A notice about the student's own user is ignored: another tab of theirs
  *   receives it, the tab they write in does not.
  * - A message by a writer removes them. The `onChatMessage` event carries no
@@ -20,8 +20,8 @@ import {
  *   messages that are new since the previous load remove their authors,
  *   unless a `composing` of theirs arrived after that load was requested.
  *   The first load after a target change only records what is there.
- * - A target change (another group, phase or question, another socket, the
- *   chat closed or no longer accepting messages) forgets every writer.
+ * - A target change (another room, another socket, the chat closed or no
+ *   longer accepting messages) forgets every writer.
  * - Writers are kept in the order they started; `onChange` receives them as
  *   `[{ userId, role, name }]` only when that list changes, never when an
  *   expiry is merely extended, so the notice is not announced again.
@@ -44,8 +44,8 @@ export function createComposingNotices({
   ttlMs = COMPOSING_NOTICE_TTL_MS,
   onChange = () => {}
 } = {}) {
-  // `{ phaseId, groupId, questionId, selfUserId }` while the chat is shown
-  // and accepts messages, null otherwise.
+  // `{ chatRoomId, selfUserId }` while the chat is shown and accepts
+  // messages, null otherwise.
   let target = null;
   // userId -> { userId, role, name, expiresAt, updatedAt }, in start order.
   const writers = new Map();
@@ -102,28 +102,22 @@ export function createComposingNotices({
 
   return {
     /**
-     * The chat's target, on every render. Any change forgets every writer.
+     * The chat's room, on every render. Any change forgets every writer.
      * @param {object} options
-     * @param {number} options.phaseId
-     * @param {number} options.groupId
-     * @param {number} options.questionId
+     * @param {number} options.chatRoomId - The group's room in the phase.
      * @param {number} options.selfUserId - The student's own user.
      * @param {boolean} options.enabled - The chat is shown, accepts
      *     messages and has a connected socket.
      */
-    update({ phaseId, groupId, questionId, selfUserId, enabled = false } = {}) {
+    update({ chatRoomId, selfUserId, enabled = false } = {}) {
       if (disposed) return;
       const next = {
-        phaseId: positiveInteger(phaseId),
-        groupId: positiveInteger(groupId),
-        questionId: positiveInteger(questionId),
+        chatRoomId: positiveInteger(chatRoomId),
         selfUserId: positiveInteger(selfUserId)
       };
-      const usable = enabled && next.groupId && next.questionId ? next : null;
+      const usable = enabled && next.chatRoomId ? next : null;
       const same = (usable === null && target === null) || (usable && target
-        && usable.phaseId === target.phaseId
-        && usable.groupId === target.groupId
-        && usable.questionId === target.questionId
+        && usable.chatRoomId === target.chatRoomId
         && usable.selfUserId === target.selfUserId);
       if (same) return;
       target = usable;
@@ -137,16 +131,15 @@ export function createComposingNotices({
     },
 
     /**
-     * An `onChatComposing` notice: `{ groupId, questionId, userId, role,
-     * name, kind }`. Notices for another chat, about the student, or
-     * malformed, are ignored.
+     * An `onChatComposing` notice: `{ groupId, chatRoomId, userId, role,
+     * name, kind }`. Notices for another room, about the
+     * student, or malformed, are ignored.
      */
     receive(notice) {
       if (disposed || !target || !notice || typeof notice !== 'object') return;
       const userId = positiveInteger(notice.userId);
       if (!userId || userId === target.selfUserId) return;
-      if (positiveInteger(notice.groupId) !== target.groupId) return;
-      if (positiveInteger(notice.questionId) !== target.questionId) return;
+      if (positiveInteger(notice.chatRoomId) !== target.chatRoomId) return;
 
       if (notice.kind === STOPPED_KIND) {
         if (writers.delete(userId)) {
@@ -167,17 +160,16 @@ export function createComposingNotices({
     },
 
     /**
-     * A transcript was loaded. One of another group or question, such as a
-     * load that finished after the target changed, is ignored.
+     * A transcript was loaded. One of another room, such as a load that
+     * finished after the target changed, is ignored.
      * @param {Array<{ id: number, authorId: number|null }>} messages
      * @param {object} load
-     * @param {number} load.groupId
-     * @param {number} load.questionId
+     * @param {number} load.chatRoomId
      * @param {number} load.requestedAt - `now()` when the load was requested.
      */
-    transcriptLoaded(messages, { groupId, questionId, requestedAt } = {}) {
+    transcriptLoaded(messages, { chatRoomId, requestedAt } = {}) {
       if (disposed || !target || !Array.isArray(messages)) return;
-      if (positiveInteger(groupId) !== target.groupId || positiveInteger(questionId) !== target.questionId) return;
+      if (positiveInteger(chatRoomId) !== target.chatRoomId) return;
       const ids = new Set();
       const newAuthors = new Set();
       for (const message of messages) {

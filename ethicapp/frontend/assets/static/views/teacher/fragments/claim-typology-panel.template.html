@@ -110,11 +110,6 @@
             {{ 'claim_typology_producer_unavailable' | translate }}
         </p>
 
-        <p class="text-muted small" ng-if="$ctrl.isLocked()">
-            <i class="fa-solid fa-lock" aria-hidden="true"></i>
-            {{ 'claim_typology_locked_note' | translate }}
-        </p>
-
         <p class="small" ng-if="$ctrl.hasDocument() && !$ctrl.unitsReasonKey()">
             {{ 'claim_typology_where_note' | translate }}
         </p>

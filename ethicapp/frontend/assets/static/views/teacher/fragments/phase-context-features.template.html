@@ -11,8 +11,8 @@
         <li class="dashboard-chip" ng-if="ctrl.phaseMode === 'team' && ctrl.phaseDetails.stdntAmount">{{ 'dashboard_chip_group_size' | translate:{ size: ctrl.phaseDetails.stdntAmount } }}</li>
         <li class="dashboard-chip" ng-if="ctrl.phaseMode === 'team' && ctrl.groupingAlgorithmLabelKey"
             title="{{ 'grouping_algorithm_label' | translate }}">{{ ctrl.groupingAlgorithmLabelKey | translate }}</li>
-        <li class="dashboard-chip" ng-if="ctrl.phaseDetails.prevPhasesResponse && ctrl.phaseDetails.prevPhasesResponse.length > 0"
-            title="{{ 'previous_phases_label' | translate }}">{{ 'dashboard_chip_previous_phases' | translate:{ phases: ctrl.phaseDetails.prevPhasesResponse.join(', ') } }}</li>
+        <li class="dashboard-chip" ng-if="ctrl.previousPhaseNumbers.length > 0"
+            title="{{ 'previous_phases_label' | translate }}">{{ 'dashboard_chip_previous_phases' | translate:{ phases: ctrl.previousPhaseNumbers.join(', ') } }}</li>
     </ul>
 
     <div ng-if="ctrl.phaseDetails.instructions && ctrl.phaseDetails.instructions.trim().length > 0">

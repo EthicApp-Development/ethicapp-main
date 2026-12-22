@@ -1,5 +1,5 @@
 // Integration tests for the phase clock (#1111, epic #1105), against a real
-// PostgreSQL database with migrations V1-V45 applied: PHASE_CLOCK_SQL on an
+// PostgreSQL database with migrations V1-V56 applied: PHASE_CLOCK_SQL on an
 // activity before its first phase, on timed and untimed phases started by the
 // real phase starter, on its last phase, once finished, and for activities
 // without a design or a time mode; the server's time from clock_timestamp()
@@ -20,6 +20,12 @@ import pg from "pg";
 import { PHASE_CLOCK_SQL, readPhaseClock } from "../phase-clock.js";
 import { createPhaseClockNotifier } from "../phase-clock-notifier.js";
 import { createPhaseStarter } from "../phase-start-helper.js";
+import {
+    designKey,
+    designPhase,
+    designV2,
+    semanticDifferentialItem,
+} from "./phase-start-design-fixtures.mjs";
 
 const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
 const SKIP_REASON = DATABASE_URL
@@ -43,31 +49,16 @@ test.after(async () => {
     await pool?.end();
 });
 
-function phase(durationMinutes) {
-    return {
-        mode:               "individual",
-        anonymous:          false,
-        chat:               false,
-        prevPhasesResponse: [],
+// An individual phase with one item (ethicapp-design/v2, #1371).
+function phase(number, durationMinutes) {
+    return designPhase(designKey(number), {
         ...(durationMinutes === undefined ? {} : { durationMinutes }),
-        questions:          [{
-            q_text:     "Question",
-            ans_format: {
-                l_pole:          "Left",
-                r_pole:          "Right",
-                values:          7,
-                just_required:   false,
-                min_just_length: 0,
-            },
-        }],
-    };
+        items: [semanticDifferentialItem(designKey(100 + number), "Question")],
+    });
 }
 
 // Five minutes, then a phase without a duration, then ten minutes.
-const MIXED_DESIGN = {
-    type:   "semantic_differential",
-    phases: [phase(5), phase(), phase(10)],
-};
+const MIXED_DESIGN = designV2([phase(1, 5), phase(2), phase(3, 10)]);
 
 async function insertUser(role) {
     const [user] = await query(`
@@ -87,11 +78,13 @@ async function createActivity({ design = MIXED_DESIGN, timeMode = "hard", launch
     `, [teacherId, timeMode]);
     if (launched) {
         const [{ id: designId }] = await query(
-            "INSERT INTO designs (creator, design, locked) VALUES ($1, $2, true) RETURNING id;",
+            "INSERT INTO designs (creator, design) VALUES ($1, $2) RETURNING id;",
             [teacherId, design]
         );
-        await query("INSERT INTO activity (design, session) VALUES ($1, $2);",
-            [designId, sessionId]);
+        await query(`
+            INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+            VALUES ($1, $2, $3::jsonb, $3::jsonb ->> 'schemaVersion');
+        `, [designId, sessionId, JSON.stringify(design)]);
     }
     return { teacherId, sessionId: Number(sessionId) };
 }
@@ -190,7 +183,9 @@ test("a design's phase count decides the last phase, and none counts as zero", {
     assert.equal((await readClock(withoutDesign)).isLastPhase, null);
 
     // A phase forced onto a session whose design has no phases array.
-    const { sessionId } = await createActivity({ design: { type: "semantic_differential" } });
+    const { sessionId } = await createActivity({
+        design: { schemaVersion: "ethicapp-design/v2", title: "No phases" },
+    });
     const [{ id: phaseId }] = await query(`
         INSERT INTO stages (number, type, sesid, started_at, start_trigger)
         VALUES (1, 'individual', $1, now(), 'teacher')

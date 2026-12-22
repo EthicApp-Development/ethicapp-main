@@ -7,26 +7,25 @@ import assert from "node:assert/strict";
 import { after, beforeEach, describe, it } from "node:test";
 
 import designsRouter from "../designs.js";
+import { completeDesignV2 } from "./design-v2-documents.mjs";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 
 const OWNER_ID = 7;
 const OTHER_TEACHER_ID = 8;
 
 const OWN_DESIGN_ID = 12;
-const OWN_LOCKED_DESIGN_ID = 13;
 const OTHER_PRIVATE_DESIGN_ID = 14;
 const OTHER_PUBLIC_DESIGN_ID = 15;
 const OTHER_ARCHIVED_PUBLIC_DESIGN_ID = 16;
 const MISSING_DESIGN_ID = 999;
 const COPY_ID = 500;
 
-function designRow(id, { creator, visibility = "private", archived = false, locked = false }) {
+function designRow(id, { creator, visibility = "private", archived = false }) {
     return {
         id,
         creator,
         visibility,
         archived,
-        locked,
         public:           visibility === "public",
         design:           { metainfo: { title: `Design ${id}` }, phases: [] },
         license_code:     "CC-BY-4.0",
@@ -38,7 +37,6 @@ function designRow(id, { creator, visibility = "private", archived = false, lock
 
 const designs = new Map([
     [OWN_DESIGN_ID, designRow(OWN_DESIGN_ID, { creator: OWNER_ID })],
-    [OWN_LOCKED_DESIGN_ID, designRow(OWN_LOCKED_DESIGN_ID, { creator: OWNER_ID, locked: true })],
     [OTHER_PRIVATE_DESIGN_ID, designRow(OTHER_PRIVATE_DESIGN_ID, { creator: OTHER_TEACHER_ID })],
     [OTHER_PUBLIC_DESIGN_ID, designRow(OTHER_PUBLIC_DESIGN_ID, {
         creator:    OTHER_TEACHER_ID,
@@ -67,7 +65,7 @@ function rowsFor(sql, params = []) {
     }
     if (/^\s*UPDATE designs\s+SET design = \$1/u.test(sql)) {
         const design = designs.get(Number(params[2]));
-        return design && !design.locked ? [{ id: design.id }] : [];
+        return design ? [{ id: design.id }] : [];
     }
     if (/^\s*DELETE FROM designs\b/u.test(sql)) {
         return designRows(params[0]).map(design => ({ id: design.id }));
@@ -102,16 +100,12 @@ const routes = {
     "PATCH /designs/:id": designId => ({
         method: "PATCH",
         path:   `/designs/${designId}`,
-        body:   { design: { phases: [] }, visibility: "private" },
+        body:   { design: completeDesignV2(), visibility: "private" },
     }),
     "PATCH /designs/:id/toggle_public": designId => ({
         method: "PATCH",
         path:   `/designs/${designId}/toggle_public`,
         body:   {},
-    }),
-    "PATCH /designs/:id/lock": designId => ({
-        method: "PATCH",
-        path:   `/designs/${designId}/lock`,
     }),
     "PATCH /designs/:id/archive": designId => ({
         method: "PATCH",
@@ -170,27 +164,12 @@ describe("the owner's design routes", () => {
         assert.ok(writes().some(sql => /^UPDATE designs\s+SET design = \$1/u.test(sql)));
     });
 
-    it("PATCH /designs/:id keeps the 409 for the owner's locked design", async () => {
-        const { status, body } = await send("PATCH /designs/:id", OWN_LOCKED_DESIGN_ID);
-
-        assert.equal(status, 409);
-        assert.equal(body.code, "DESIGN_LOCKED");
-    });
-
     it("PATCH /designs/:id/toggle_public publishes the owner's design", async () => {
         const { status, body } = await send("PATCH /designs/:id/toggle_public", OWN_DESIGN_ID);
 
         assert.equal(status, 200);
         assert.equal(body.result.visibility, "public");
         assert.deepEqual(transactionEnds(), ["COMMIT"]);
-    });
-
-    it("PATCH /designs/:id/lock locks the owner's design", async () => {
-        const { status, body } = await send("PATCH /designs/:id/lock", OWN_DESIGN_ID);
-
-        assert.equal(status, 200);
-        assert.equal(body.status, "ok");
-        assert.ok(writes().some(sql => /^UPDATE designs\s+SET locked = true/u.test(sql)));
     });
 
     it("PATCH /designs/:id/archive archives the owner's design", async () => {

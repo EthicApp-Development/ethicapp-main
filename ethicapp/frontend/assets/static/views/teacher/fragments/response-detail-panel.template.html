@@ -55,18 +55,18 @@
 
     <div class="response-detail-body" ng-class="{ 'response-detail-body-group': $ctrl.isGroup() }">
         <div class="response-detail-content" ng-repeat="content in $ctrl.contents track by content.key">
-            <sd-student-response-detail ng-if="content.kind === 'student'"
+            <student-response-detail ng-if="content.kind === 'student'"
                 response="$ctrl.row"
                 phase-data="$ctrl.phaseData"
-                case-videos="$ctrl.caseVideos"></sd-student-response-detail>
-            <sd-group-response-detail ng-if="content.kind === 'group'"
+                case-videos="$ctrl.caseVideos"></student-response-detail>
+            <group-response-detail ng-if="content.kind === 'group'"
                 group="$ctrl.row"
                 phase-data="$ctrl.phaseData"
                 can-use-live-chat="$ctrl.canUseLiveChat"
                 hide-names="$ctrl.hideNames"
                 case-videos="$ctrl.caseVideos"
                 use-tabs="$ctrl.useTabs"
-                initial-tab="content.initialTab"></sd-group-response-detail>
+                initial-tab="content.initialTab"></group-response-detail>
         </div>
     </div>
 </aside>

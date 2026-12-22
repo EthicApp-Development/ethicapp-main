@@ -3,14 +3,31 @@
 //
 // ethicapp builds a teacher's takeout package in the background and stores it
 // under the protected uploads volume as takeouts/<user_id>/<request_id>.zip.
-// A package holds the teacher's own cases and designs as stored, except that
-// a design's metainfo.email goes out only when it is the teacher's own
-// address (ethicapp #1342). Packages built before that may hold another
-// author's metainfo.email, in a copy of another teacher's design, and older
-// ones also a case author's email at associatedCase.authorEmail, which
-// packages now drop. Packages last 7 days, so the expiry below still covers
-// them. A package also holds the teacher's activities, with their
-// participants' names, pseudonym numbers, responses and chat messages.
+// A package holds the teacher's own cases and designs, and the teacher's
+// activities, with their participants' names, pseudonym numbers, responses
+// and chat messages. What it may hold of another teacher depends on its
+// format:
+//
+// - ethicapp-takeout/v2 (ethicapp #1332), written since design documents
+//   v2: a design document holds content only, with no metainfo, and its
+//   envelope names the design's author and a copy's source author by name,
+//   never by email (ethicapp's services/takeout/content-designs.js). Case
+//   envelopes and representations name authors without their emails. Names
+//   are attribution, which forgetting keeps (decision of 2026-10-29), so a v2
+//   package holds no other teacher's email.
+// - ethicapp-takeout/v1, written before: a design's metainfo.email went out
+//   only when it was the teacher's own address (ethicapp #1342), but
+//   packages built before that may hold another author's metainfo.email, in
+//   a copy of another teacher's design, and older ones also a case author's
+//   email at associatedCase.authorEmail. Packages last 7 days, so a v1
+//   package built before the release that brings v2 stays downloadable for
+//   up to 7 days after it.
+//
+// The expiry below does not tell the formats apart: it expires every package
+// that may hold the account, through the account's participation in
+// activities or through an author email that forgetting erases
+// (helpers/teacher-materials-helper.js). For v2 packages the second reason
+// is conservative; it keeps the v1 packages still downloadable covered.
 // Forgetting an account must leave none of its data downloadable, so, inside
 // the forgetting transaction:
 //
@@ -49,8 +66,10 @@ export const LOCK_TAKEOUT_REQUESTS_SQL = 'LOCK TABLE takeout_requests IN SHARE R
 // was placed in a group of, wrote a response or a chat message in, or that
 // AI service work of the account belongs to, as the activity documents of a
 // package find their participants (ethicapp/backend/services/takeout/
-// activity-queries.js, PARTICIPANTS_SQL). The account's own sessions are
-// left out: their teacher is the account.
+// activity-queries.js, PARTICIPANTS_SQL). Responses and chat messages are
+// read from the generic model (V56, #1370): a response through its item
+// instance's session, a message through its room's. The account's own
+// sessions are left out: their teacher is the account.
 export const PARTICIPATION_TAKEOUT_OWNERS_SQL = `
   WITH account_sessions AS (
       SELECT su.sesid AS session_id
@@ -63,28 +82,15 @@ export const PARTICIPATION_TAKEOUT_OWNERS_SQL = `
       JOIN stages AS st ON st.id = t.stageid
       WHERE tu.uid = $1
       UNION
-      SELECT st.sesid
-      FROM differential_selection AS ds
-      JOIN differential AS d ON d.id = ds.did
-      JOIN stages AS st ON st.id = d.stageid
-      WHERE ds.uid = $1
+      SELECT item.session_id
+      FROM responses AS response
+      JOIN item_instances AS item ON item.id = response.item_instance_id
+      WHERE response.user_id = $1
       UNION
-      SELECT st.sesid
-      FROM differential_chat AS dc
-      JOIN differential AS d ON d.id = dc.did
-      JOIN stages AS st ON st.id = d.stageid
-      WHERE dc.uid = $1
-      UNION
-      SELECT st.sesid
-      FROM actor_selection AS sel
-      LEFT JOIN actors AS ranked_actor ON ranked_actor.id = sel.actorid
-      JOIN stages AS st ON st.id = COALESCE(sel.stageid, ranked_actor.stageid)
-      WHERE sel.uid = $1
-      UNION
-      SELECT COALESCE(st.sesid, c.sesid)
-      FROM chat AS c
-      LEFT JOIN stages AS st ON st.id = c.stageid
-      WHERE c.uid = $1
+      SELECT room.session_id
+      FROM chat_messages AS message
+      JOIN chat_rooms AS room ON room.id = message.chat_room_id
+      WHERE message.user_id = $1
       UNION
       SELECT job.session_id
       FROM external_service_jobs AS job

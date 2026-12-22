@@ -37,7 +37,8 @@ export const STUDENT_RESULTS_STATUS = Object.freeze({
 // What a handler returns for each result, as `publishStudentResult` emits it
 // plus the id of the stored result it was rebuilt from.
 export const STUDENT_RESULT_KEYS = Object.freeze([
-    "resultId", "phaseId", "questionId", "component", "payload", "message", "status", "publishedAt",
+    "resultId", "phaseId", "itemInstanceId", "component", "payload", "message", "status",
+    "publishedAt",
 ]);
 
 function isPlainObject(value) {
@@ -121,18 +122,19 @@ function validateEntry(entry, label, { readResults, seenResultIds, checkDocument
         problems.push(`${label}.resultId repeats an earlier entry`);
     }
 
-    // The stored result's phase and question are the trusted destination of
-    // its callback; an entry cannot move it elsewhere.
+    // The stored result's phase and item instance are the trusted
+    // destination of its callback; an entry cannot move it elsewhere.
     if (!isPositiveInteger(entry.phaseId)) {
         problems.push(`${label}.phaseId must be a positive integer`);
     } else if (result && result.phaseId !== null && Number(result.phaseId) !== entry.phaseId) {
         problems.push(`${label}.phaseId is not the phase of its result`);
     }
-    const questionId = entry.questionId ?? null;
-    if (questionId !== null && !isPositiveInteger(questionId)) {
-        problems.push(`${label}.questionId must be a positive integer or null`);
-    } else if (result && result.questionId !== null && Number(result.questionId) !== questionId) {
-        problems.push(`${label}.questionId is not the question of its result`);
+    const itemInstanceId = entry.itemInstanceId ?? null;
+    if (itemInstanceId !== null && !isPositiveInteger(itemInstanceId)) {
+        problems.push(`${label}.itemInstanceId must be a positive integer or null`);
+    } else if (result && (result.itemInstanceId ?? null) !== null
+        && Number(result.itemInstanceId) !== itemInstanceId) {
+        problems.push(`${label}.itemInstanceId is not the item instance of its result`);
     }
 
     const component = isPlainObject(entry.component) ? frozenCopy(entry.component) : null;
@@ -173,7 +175,7 @@ function validateEntry(entry, label, { readResults, seenResultIds, checkDocument
         entry: {
             resultId: entry.resultId,
             phaseId:  entry.phaseId,
-            questionId,
+            itemInstanceId,
             component,
             payload,
             message,
@@ -185,15 +187,15 @@ function validateEntry(entry, label, { readResults, seenResultIds, checkDocument
 
 /**
  * Validates what a `student-results-reading` handler returned: a list of
- * `{ resultId, phaseId, questionId, component, payload, message, status,
+ * `{ resultId, phaseId, itemInstanceId, component, payload, message, status,
  * publishedAt }`; `undefined` or `null` means nothing.
  *
  * Each entry is checked on its own, and an entry with any problem is dropped
  * while the others are kept:
  * - `resultId` is the id of a result the handler's reader returned
  *   (`readResults`), once at most;
- * - `phaseId` is a positive integer and `questionId` a positive integer or
- *   null; each must equal its result's when the result has one;
+ * - `phaseId` is a positive integer and `itemInstanceId` a positive integer
+ *   or null; each must equal its result's when the result has one;
  * - `component` is plain data and `payload` a plain data object; both are
  *   copied. A `component` that names a `documentSchema` holds nothing else,
  *   and its `payload` is a document that `checkDocument` accepts (#1131);
@@ -317,7 +319,7 @@ async function collectOne({ context, serviceId, handler, resultsStore, timeoutMs
  *     registry checks it against the schema copy and the service's
  *     declaration. Without it, every document is dropped.
  * @returns {Promise<ReadonlyArray<Object>>} Frozen `{ serviceId, resultId,
- *     phaseId, questionId, component, payload, message, status, publishedAt }`,
+ *     phaseId, itemInstanceId, component, payload, message, status, publishedAt }`,
  *     oldest `publishedAt` first; ties keep the subscription order, then each
  *     handler's order. A handler that fails, times out or returns something
  *     other than a list contributes nothing and never affects the others.

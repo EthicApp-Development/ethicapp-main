@@ -24,7 +24,9 @@ import {
 import { validateReportContribution } from "../../../services/external-service-report-contributions.js";
 
 const SERVICE_ID = "polyadic-devils-advocate";
-const ROOM = "ethicapp-s11-p22-g301";
+const ROOM = "ethicapp-r301";
+// The callback's trusted destination, as the registry passes it (#1376).
+const DESTINATION = Object.freeze({ sessionId: 11, phaseId: 22, groupId: 301, chatRoomId: 301 });
 const RESULT_ID = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const ROOM_JOB_ID = "8a6e0804-2bd0-4672-b79d-d97027f9071a";
 
@@ -69,11 +71,10 @@ function createHarness({ store = undefined } = {}) {
                 },
                 aiAdditionsClient:          { requestJson: async () => ({}) },
                 mediationDecisions,
-                polyadicBridgeDependencies: { getFirstQuestionIdForPhase: async () => 701 },
             });
         },
         async dispatch(context) {
-            await subscribers.get("callback-received")(context, {
+            await subscribers.get("callback-received")({ ...DESTINATION, ...context }, {
                 callback: async result => {
                     callbacks.push(result);
                     return result;
@@ -110,8 +111,8 @@ test("a callback with decisions only is stored, no longer refused as invalid", a
     assert.deepEqual(harness.recorded, [{
         sessionId:  11,
         phaseId:    22,
-        questionId: 701,
         groupId:    301,
+        chatRoomId: 301,
         jobId:      ROOM_JOB_ID,
         resultId:   RESULT_ID,
         decisions:  [{ record, interventionChatMessageId: null }],
@@ -311,7 +312,7 @@ test("storeCallbackDecisions records indexes and codes only", async () => {
     const outcome = await storeCallbackDecisions({
         decisions: [{ schemaVersion: "mediation-decision/v1", reason: "Beto dijo algo" }],
         room:      ROOM,
-        placement: { sessionId: 11, phaseId: 22, questionId: 701, groupId: 301 },
+        placement: { sessionId: 11, phaseId: 22, groupId: 301, chatRoomId: 301 },
         store:     { record: async () => assert.fail("nothing valid to store") },
         logger:    { warn: (...args) => warnings.push(args.join(" ")) },
     });
@@ -396,7 +397,7 @@ function storedDecision(name, overrides = {}) {
         id:                        name,
         decisionId:                record.decisionId,
         phaseId:                   22,
-        questionId:                701,
+        chatRoomId:                88,
         groupId:                   301,
         resultId:                  RESULT_ID,
         record,
@@ -412,8 +413,9 @@ function storedDecision(name, overrides = {}) {
 function studentRow(messageId, time) {
     return {
         messageId,
+        chatRoomId:              88,
         phaseId:                 22,
-        questionId:              701,
+        itemInstanceId:          null,
         groupId:                 301,
         userId:                  41,
         externalServiceId:       null,
@@ -534,7 +536,6 @@ test("every decision is a row next to the transcript, no_intervention included",
     const [constructive, stuck, noIntervention, unparsed, topics] = contribution.rows;
     assert.deepEqual(constructive, {
         phaseId:    22,
-        questionId: 701,
         groupId:    301,
         time:       "2026-11-18T17:05:12.000Z",
         message:    null,
@@ -576,7 +577,6 @@ test("every decision is a row next to the transcript, no_intervention included",
 
     assert.deepEqual(topics, {
         phaseId:    22,
-        questionId: 701,
         groupId:    301,
         time:       "2026-11-18T17:00:00.000Z",
         message:    null,
@@ -602,7 +602,8 @@ test("decision rows sit beside the transcript's own contributed rows", () => {
         hookName:      "phase-started",
         status:        "completed",
         phaseId:       22,
-        questionId:    701,
+        itemInstanceId: null,
+        chatRoomId:    88,
         groupId:       301,
         userId:        null,
         source:        null,

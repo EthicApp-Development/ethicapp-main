@@ -36,13 +36,14 @@ export function installFakePgPool(rowsFor) {
 /**
  * Sends one JSON request to `router` (or to each router of an array, mounted
  * in order) in an app with a fixed session. A body that is not JSON comes
- * back as text.
+ * back as text. `headers` are added to the request's.
  */
 export async function requestRouter(router, {
     method = "GET",
     path,
     body,
     session = { uid: 7, role: "P" },
+    headers = {},
 }) {
     const app = express();
     app.use(express.json());
@@ -60,7 +61,7 @@ export async function requestRouter(router, {
     try {
         const response = await fetch(`http://127.0.0.1:${port}${path}`, {
             method,
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...headers },
             body:    body === undefined ? undefined : JSON.stringify(body),
         });
         const isJson = response.headers.get("content-type")?.includes("application/json");

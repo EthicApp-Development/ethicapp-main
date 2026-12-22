@@ -7,6 +7,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { HomeActivitiesController } from "../home-activities.controller.js";
+import { listedDesign } from "../../../helpers/__tests__/fake-listed-design.mjs";
 
 const ASSETS = new URL("../../../../", import.meta.url);
 const VIEWS = new URL("static/views/teacher/", ASSETS);
@@ -25,7 +26,7 @@ function activity(sessionId, fields = {}) {
 }
 
 function design(id, fields = {}) {
-    return { id, userOwned: true, archived: false, valid: true, ...fields };
+    return listedDesign({ id, userOwned: true, archived: false, valid: true, ...fields });
 }
 
 function createHome({ activities = [], designs = [], loadDesigns, language = "es_CL" } = {}) {

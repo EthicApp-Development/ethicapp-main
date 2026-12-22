@@ -1,3 +1,14 @@
+// The teacher's designs and the designs other teachers share, as GET /designs
+// returns them (#1326, epic #1321): each one is `{ design, ...row }`, the
+// stored document under `design` and the row's fields beside it (id, case,
+// language, tags, visibility, lock, lineage). helpers/listed-design.js reads
+// a listed design's title, phases and validity. Saving sends the document as
+// `design` and the column fields (case, language, tags) on their own.
+
+function tagIdsOf(tags) {
+    return (Array.isArray(tags) ? tags : []).map(tag => tag.id);
+}
+
 let DesignCatalogService = ($rootScope, $http) => {
     const service = {
         designs: [],
@@ -55,32 +66,52 @@ let DesignCatalogService = ($rootScope, $http) => {
             return service.designs.find(design => design.id === id) || null;
         },
 
-        async createDesign(design) {
+        // One of the teacher's designs as GET /designs/:id returns it: the
+        // document under `design` and the row's fields beside it, among them
+        // the stored completeness and its errors (`complete`,
+        // `completenessErrors`, #1325), which the list does not carry. The
+        // answer has no tags. Rejects with the HTTP error (404 for a design
+        // the teacher may not read).
+        async getDesignDetail(id) {
+            const response = await $http.get(`/designs/${id}`);
+            if (response.data?.status === "ok" && response.data.result
+                && typeof response.data.result === "object") {
+                return response.data.result;
+            }
+            throw new Error("Unexpected design response format.");
+        },
+
+        // Creates a design from its document and its column fields
+        // (`caseId`, `languageCode`, `tags` as tag objects), and resolves the
+        // new id. The new design joins the local list as GET /designs would
+        // list it.
+        async createDesign(document, { caseId = null, languageCode, tags = [] } = {}) {
             try {
-                const tagIds = (design.tags || []).map(tag => tag.id);
                 // Make the POST request to the API
                 const response = await $http.post("/designs", {
-                    design,
-                    caseId: design.caseId ?? null,
-                    languageCode: design.languageCode,
-                    tagIds,
+                    design: document,
+                    caseId: caseId ?? null,
+                    languageCode,
+                    tagIds: tagIdsOf(tags),
                 });
 
                 // Check the response status
                 if (response.data.status === "ok") {
                     const newDesignId = response.data.id;
 
-                    // Add the ID to the design object
-                    design.id = newDesignId;
-                    design.public = false;
-                    design.visibility = "private";
-                    design.locked = false;
-                    design.archived = false;
-                    design.userOwned = true;
-                    design.languageCode = design.languageCode || "en_US";
-
                     // Add the new design to the service's local list
-                    service.designs.unshift(design);
+                    service.designs.unshift({
+                        design:       document,
+                        id:           newDesignId,
+                        caseId:       caseId ?? null,
+                        languageCode: languageCode || "en_US",
+                        tags:         Array.isArray(tags) ? tags : [],
+                        public:       false,
+                        visibility:   "private",
+                        inUse:        false,
+                        archived:     false,
+                        userOwned:    true,
+                    });
 
                     // Notify listeners
                     service.notifyListeners("onDesignCatalogUpdated", {
@@ -129,25 +160,16 @@ let DesignCatalogService = ($rootScope, $http) => {
             }
         },
 
-        async lockDesign(id, local = false) {
-            try {
-                // Make the API call to toggle the lock property
-                if (!local) {
-                    await $http({ url: `/designs/${id}/lock`, method: "PATCH" });
-                }
-
-                // Update the locked status of the design locally
-                const design = service.designs.find(d => d.id === id);
-                if (design) {
-                    design.locked = !design.locked; // Toggle the lock status locally
-
-                    // Notify listeners
-                    service.notifyListeners("onDesignCatalogUpdated", {
-                        response: null });
-                }
-            } catch (error) {
-                console.error(`Failed to toggle lock property of design with id: '${id}'`, error);
-                // Optional: Notify the user about the failure
+        // Marks a listed design as in use once an activity is launched from
+        // it, so the Designs page keeps it from being deleted without
+        // reading the list again. The server says the same from then on
+        // (`inUse`, from its activities).
+        markDesignInUse(id) {
+            const design = service.designs.find(d => d.id === id);
+            if (design && design.inUse !== true) {
+                design.inUse = true;
+                service.notifyListeners("onDesignCatalogUpdated", {
+                    response: null });
             }
         },
 
@@ -228,19 +250,20 @@ let DesignCatalogService = ($rootScope, $http) => {
             }
         },
 
-        async updateDesign(designId, designObj) {
+        // Saves a design's document and its column fields (`caseId`,
+        // `languageCode`, `tags` as tag objects).
+        async updateDesign(designId, document, { caseId = null, languageCode, tags = [] } = {}) {
             try {
-                const tagIds = (designObj.tags || []).map(tag => tag.id);
                 // Make the PATCH request to the API
                 const response = await $http({
                     url: `/designs/${designId}`,
                     method: "PATCH",
                     data: {
-                        design: designObj,
-                        caseId: designObj.caseId ?? null,
-                        languageCode: designObj.languageCode,
-                        tagIds,
-                    }, // Send the updated design object in the request body
+                        design: document,
+                        caseId: caseId ?? null,
+                        languageCode,
+                        tagIds: tagIdsOf(tags),
+                    },
                 });
 
                 // Check the response status
@@ -264,10 +287,10 @@ let DesignCatalogService = ($rootScope, $http) => {
         // The case inputs the design's services require as edited, and which
         // of them its case does not provide (#1220): what saving it would
         // check, without saving. Resolves to `{ inputs, missing, unchecked }`.
-        async checkCaseInputs(designId, designObj) {
+        async checkCaseInputs(designId, document, caseId = null) {
             const response = await $http.post("/designs/case-inputs", {
-                design:   designObj,
-                caseId:   designObj?.caseId ?? null,
+                design:   document,
+                caseId:   caseId ?? null,
                 designId: designId || null,
             });
             if (response.data?.status === "ok" && response.data.result) {

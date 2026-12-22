@@ -12,17 +12,16 @@
 // Client -> server, on `/student` and on `/teacher`.
 export const CHAT_COMPOSING_EVENT = "chatComposing";
 
-// The only fields a `chatComposing` payload may carry. A payload with any
-// other field is dropped; the user is always `socket.data.uid`.
-export const CHAT_COMPOSING_PAYLOAD_FIELDS = Object.freeze([
-    "phaseId",
-    "questionId",
-    "groupId",
+// A `chatComposing` payload carries exactly these fields, naming the chat
+// room (#1373); a payload with any other field is dropped, and the user is
+// always `socket.data.uid`.
+export const CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS = Object.freeze([
+    "chatRoomId",
     "kind",
 ]);
 
 // Server -> room `group-<groupId>` on `/student`, to every member but the
-// writer: `{ groupId, questionId, userId, role, name, kind }`, where
+// writer: `{ groupId, chatRoomId, userId, role, name, kind }`, where
 // `{ userId, role, name }` comes from helpers/chat-author-label.js.
 export const CHAT_COMPOSING_NOTICE_EVENT = "onChatComposing";
 

@@ -1,4 +1,4 @@
-function CaseSearchSelectorController(CasesCatalogService) {
+export function CaseSearchSelectorController(CasesCatalogService) {
     const vm = this;
 
     vm.$onInit = function() {
@@ -16,6 +16,9 @@ function CaseSearchSelectorController(CasesCatalogService) {
     };
 
     vm.selectCase = function(caseItem) {
+        if (vm.readOnly) {
+            return;
+        }
         vm.associatedCase = caseItem || null;
         vm.selectedCaseLabel = vm.formatCaseLabel(caseItem);
 
@@ -25,6 +28,9 @@ function CaseSearchSelectorController(CasesCatalogService) {
     };
 
     vm.clearCase = function() {
+        if (vm.readOnly) {
+            return;
+        }
         vm.associatedCase = null;
         vm.selectedCaseLabel = "";
 
@@ -50,6 +56,8 @@ function CaseSearchSelectorController(CasesCatalogService) {
 const caseSearchSelectorComponent = {
     bindings: {
         associatedCase: "<",
+        // The case is shown without the search and the remove button.
+        readOnly:       "<",
         onSelect:       "&",
         onClear:        "&",
     },

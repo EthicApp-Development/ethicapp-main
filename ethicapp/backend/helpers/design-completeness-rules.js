@@ -4,10 +4,13 @@
 // scales, justification) are the item type registry's
 // (services/item-types/); these rules look at the design around the items.
 //
-// From the v1 editor's `valid` flag
-// (frontend/assets/js/helpers/phase-validation-helpers.js), the rules that
-// still apply to a v2 document:
+// The rules behind the v1 editor's `valid` flag that still apply to a v2
+// document (the editor shows the server's completeness since #1329), and the
+// title, which launch needs:
 //
+// - `empty-text` at `/title`: the design has a title (not only whitespace).
+//   Launch sends it as the session's name, and POST /sessions refuses an
+//   empty one (#1355);
 // - `no-phases`: the design has at least one phase;
 // - `phase-without-items`: each phase has at least one item;
 // - `empty-text` at a phase's `instructions`: the instructions participants
@@ -17,11 +20,19 @@
 //   comes after a team phase that forms them (a team phase with a grouping
 //   algorithm), as the editor required.
 //
-// And one the registry reports apart from its errors (decision D):
+// And two that read the registry's entries:
 //
-// - `item-type-unavailable`: every item's type is available to launch. A
-//   converted ranking design holds rankable-list items, which are not
-//   available until the rankable list epic.
+// - `item-type-unavailable`: every item's type is available to launch
+//   (decision D). A converted ranking design holds rankable-list items, which
+//   are not available until the rankable list epic;
+// - `too-many-items-of-type`: no phase holds more items of a type than the
+//   type's `maxItemsPerPhase` (epic #1364, decision J; the limits are in
+//   common/modules/item-type-limits.js). Reported once per phase and type,
+//   at the phase's `items`, in the order each type first appears in the
+//   phase. A type the registry does not know has no limit here: it is left
+//   to `item-type-unavailable`. A converted v1 design with more than three
+//   questions in a phase is saved and stays incomplete until the teacher
+//   splits the phase.
 //
 // Grouping is checked on team phases only, as the v1 editor did: an
 // individual phase forms no groups, so its `grouping_algorithm` is never
@@ -30,7 +41,9 @@
 //
 // The rules assume a document that matches the design v2 schema. Errors are
 // `{ code, path }`, `path` a JSON Pointer (RFC 6901) into the document;
-// `item-type-unavailable` adds the item's `type`.
+// `item-type-unavailable` adds the item's `type`, and
+// `too-many-items-of-type` the `type` and its `limit`.
+import { countItemsByType } from "../../common/modules/item-type-limits.js";
 import { COMPLETENESS_ERROR_CODES } from "../services/item-types/index.js";
 
 export const DESIGN_COMPLETENESS_ERROR_CODES = Object.freeze({
@@ -41,6 +54,7 @@ export const DESIGN_COMPLETENESS_ERROR_CODES = Object.freeze({
     GROUPING_ALGORITHM_MISSING:          "grouping-algorithm-missing",
     PRESERVE_WITHOUT_EARLIER_TEAM_PHASE: "preserve-without-earlier-team-phase",
     ITEM_TYPE_UNAVAILABLE:               "item-type-unavailable",
+    TOO_MANY_ITEMS_OF_TYPE:              "too-many-items-of-type",
 });
 
 const CODES = DESIGN_COMPLETENESS_ERROR_CODES;
@@ -68,20 +82,46 @@ function groupingErrors(phase, phasePath, formsGroupsBefore) {
     return [];
 }
 
+// One error per item type the phase holds more of than its limit.
+function itemLimitErrors(phase, phasePath, maxItemsPerPhase) {
+    const errors = [];
+    for (const [type, count] of countItemsByType(phase)) {
+        const limit = maxItemsPerPhase(type);
+        if (Number.isInteger(limit) && count > limit) {
+            errors.push({
+                code: CODES.TOO_MANY_ITEMS_OF_TYPE,
+                path: `${phasePath}/items`,
+                type,
+                limit,
+            });
+        }
+    }
+    return errors;
+}
+
 /**
  * The design-level completeness errors of a v2 design document of the right
  * shape, in document order.
- * @param {{ phases: Array<object> }} document
- * @param {{ isAvailable: (type: string) => boolean }} options
- *   `isAvailable` says whether launch accepts items of a type.
- * @returns {Array<{ code: string, path: string, type?: string }>}
+ * @param {{ title: string, phases: Array<object> }} document
+ * @param {{
+ *   isAvailable: (type: string) => boolean,
+ *   maxItemsPerPhase: (type: string) => number|null,
+ * }} options
+ *   `isAvailable` says whether launch accepts items of a type, and
+ *   `maxItemsPerPhase` the most items of a type a phase may hold (null for a
+ *   type without a limit).
+ * @returns {Array<{ code: string, path: string, type?: string, limit?: number }>}
  */
-export function designCompletenessErrors(document, { isAvailable }) {
+export function designCompletenessErrors(document, { isAvailable, maxItemsPerPhase }) {
+    const errors = [];
+    if (isBlank(document.title)) {
+        errors.push({ code: CODES.EMPTY_TEXT, path: "/title" });
+    }
     if (document.phases.length === 0) {
-        return [{ code: CODES.NO_PHASES, path: "/phases" }];
+        errors.push({ code: CODES.NO_PHASES, path: "/phases" });
+        return errors;
     }
 
-    const errors = [];
     let formsGroupsBefore = false;
     document.phases.forEach((phase, phaseIndex) => {
         const phasePath = `/phases/${phaseIndex}`;
@@ -92,6 +132,7 @@ export function designCompletenessErrors(document, { isAvailable }) {
         if (phase.items.length === 0) {
             errors.push({ code: CODES.PHASE_WITHOUT_ITEMS, path: `${phasePath}/items` });
         }
+        errors.push(...itemLimitErrors(phase, phasePath, maxItemsPerPhase));
         phase.items.forEach((item, itemIndex) => {
             if (!isAvailable(item.type)) {
                 errors.push({

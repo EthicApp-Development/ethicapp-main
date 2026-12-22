@@ -1,30 +1,35 @@
 import fs from "fs";
 import { Validator } from "@cfworker/json-schema";
 
-import {
-    leafErrors,
-    validateDesignDocument,
-    validateRepresentation,
-} from "./content-schemas.js";
+import { leafErrors, validateRepresentation } from "./content-schemas.js";
 
 /**
  * The schemas the package assembly (#1302) validates every JSON entry
  * against before writing it: the takeout package schemas of
- * `canonical-schemas/takeout/` and the case representation schema. They are
- * read at `../../../../canonical-schemas`, the same path relative to this
- * folder in the repository and in the ethicapp image (`/canonical-schemas`,
- * see ethicapp/Dockerfile).
+ * `canonical-schemas/takeout/` (`ethicapp-takeout/v2`, #1332), the case
+ * representation schema, the design v2 schema and the schema of the
+ * activity documents. They are read at `../../../../canonical-schemas`, the
+ * same path relative to this folder in the repository and in the ethicapp
+ * image (`/canonical-schemas`, see ethicapp/Dockerfile).
  *
- * Design documents are not validated here: they are exported even when they
- * do not validate, with their result in the manifest's `designValidations`
- * (#1296, review decision 2; content-designs.js).
+ * A design document reaches the assembly only once the design builder has
+ * found it to have the v2 shape (content-designs.js); one that does not is
+ * left out of the package and listed in the manifest. The assembly checks it
+ * against the design v2 schema all the same, as it checks every document it
+ * writes.
  */
 
+/**
+ * The schema of the activity documents of ethicapp-activity-export/v2, the
+ * generic item model's (#1379, epic #1364).
+ */
+export const ACTIVITY_EXPORT_V2_SCHEMA_FILE = "takeout/ethicapp-activity-export-v2.schema.json";
+
 export const TAKEOUT_SCHEMA_FILES = Object.freeze({
-    manifest:          "takeout/takeout-manifest-v1.schema.json",
-    case_envelope:     "takeout/takeout-case-envelope-v1.schema.json",
-    design_envelope:   "takeout/takeout-design-envelope-v1.schema.json",
-    activity_document: "takeout/ethicapp-activity-export-v1.schema.json",
+    manifest:        "takeout/takeout-manifest-v2.schema.json",
+    case_envelope:   "takeout/takeout-case-envelope-v1.schema.json",
+    design_envelope: "takeout/takeout-design-envelope-v2.schema.json",
+    design_document: "design/ethicapp-design-v2.schema.json",
 });
 
 export function takeoutSchemaUrl(relativePath) {
@@ -46,26 +51,30 @@ function validateWith(relativePath, document) {
     return { valid: result.valid, errors: result.valid ? [] : leafErrors(result.errors) };
 }
 
-/** Validates a manifest against takeout-manifest-v1.schema.json. */
+/** Validates a manifest against takeout-manifest-v2.schema.json. */
 export function validateManifest(document) {
     return validateWith(TAKEOUT_SCHEMA_FILES.manifest, document);
 }
 
 /**
- * Validates a JSON entry of the package by its kind. Design documents are
- * not checked here (see above): their result is `{ valid: true }`.
+ * Validates a JSON entry of the package by its kind.
  * @param {string} kind - The entry's manifest kind.
  * @param {unknown} document
+ * @param {Object} [options]
+ * @param {string} [options.activitySchemaFile] - The schema of an activity
+ *     document, under canonical-schemas/: the activity exporter's
+ *     (activity-exporter.js), by default ethicapp-activity-export/v2's.
  * @returns {{ valid: boolean, errors: Array<object> }}
  */
-export function validateEntryDocument(kind, document) {
+export function validateEntryDocument(kind, document, {
+    activitySchemaFile = ACTIVITY_EXPORT_V2_SCHEMA_FILE,
+} = {}) {
     if (kind === "case_representation") {
         return validateRepresentation(document);
     }
-    if (kind === "design_document") {
-        return { valid: true, errors: [] };
-    }
-    const schemaFile = TAKEOUT_SCHEMA_FILES[kind];
+    const schemaFile = kind === "activity_document"
+        ? activitySchemaFile
+        : TAKEOUT_SCHEMA_FILES[kind];
     if (!schemaFile) {
         return {
             valid:  false,
@@ -82,12 +91,17 @@ export function validateEntryDocument(kind, document) {
 /**
  * Reads and compiles every schema the assembly and the builders apply, for
  * checks of an installation or an image.
+ * @param {Object} [options]
+ * @param {string[]} [options.activitySchemaFiles] - The schemas of activity
+ *     documents, as for validateEntryDocument; by default
+ *     ethicapp-activity-export/v2's.
  * @throws when a schema cannot be read or parsed.
  */
-export function loadTakeoutSchemas() {
-    for (const relativePath of Object.values(TAKEOUT_SCHEMA_FILES)) {
+export function loadTakeoutSchemas({
+    activitySchemaFiles = [ACTIVITY_EXPORT_V2_SCHEMA_FILE],
+} = {}) {
+    for (const relativePath of [...Object.values(TAKEOUT_SCHEMA_FILES), ...activitySchemaFiles]) {
         validatorFor(relativePath);
     }
     validateRepresentation({});
-    validateDesignDocument({});
 }

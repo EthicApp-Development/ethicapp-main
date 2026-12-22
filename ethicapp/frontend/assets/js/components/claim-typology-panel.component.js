@@ -203,10 +203,6 @@ function ClaimTypologyPanelController(
         return Boolean(vm.analysis?.document);
     };
 
-    vm.isLocked = function() {
-        return vm.design?.locked === true;
-    };
-
     vm.unitsReasonKey = function() {
         return vm.view?.unitsReasonKey ?? null;
     };

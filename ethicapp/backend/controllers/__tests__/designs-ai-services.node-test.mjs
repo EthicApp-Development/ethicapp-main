@@ -26,6 +26,8 @@ const designs = new Map([
     [OWN_DESIGN_ID, {
         creator:    TEACHER_ID,
         visibility: "private",
+        // Incomplete (#1325): the launch would refuse it, this read does not.
+        complete:   false,
         design:     {
             valid:  false,
             phases: [
@@ -55,7 +57,9 @@ function rowsFor(sql, params = []) {
     const [designId, uid] = params.map(Number);
     const design = designs.get(designId);
     if (sql === DESIGN_LAUNCH_SQL) {
-        return design ? [{ design_id: designId, owned: design.creator === uid }] : [];
+        return design
+            ? [{ design_id: designId, owned: design.creator === uid, complete: design.complete ?? null }]
+            : [];
     }
     if (/^\s*SELECT design\s+FROM designs\s+WHERE id = \$1\s*$/u.test(sql)) {
         return design ? [{ design: design.design }] : [];
@@ -98,7 +102,7 @@ function launchQueries() {
 }
 
 describe("GET /designs/:id/ai-services", () => {
-    it("lists the services of the teacher's design, even an invalid one, by phase", async () => {
+    it("lists the services of the teacher's design, even an incomplete one, by phase", async () => {
         const { status, body } = await checkServices(OWN_DESIGN_ID);
 
         assert.equal(status, 200);

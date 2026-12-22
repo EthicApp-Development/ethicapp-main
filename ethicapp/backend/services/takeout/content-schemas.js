@@ -2,16 +2,16 @@ import fs from "fs";
 import { Validator } from "@cfworker/json-schema";
 
 /**
- * The canonical schemas the case and design builders apply at runtime
- * (#1300): `ethicapp-v1.schema.json`, whose result for each design goes to
- * the manifest's `designValidations`, and
+ * The canonical schema the case builder applies at runtime (#1300):
  * `case-document-representation-v1.schema.json`, which the package copy of a
- * case's representation must satisfy. They are read from
- * `canonical-schemas/` at the repository root, the same path the ethicapp
- * image copies them to (`/canonical-schemas`, see ethicapp/Dockerfile).
+ * case's representation must satisfy, read from `canonical-schemas/` at the
+ * repository root, the same path the ethicapp image copies it to
+ * (`/canonical-schemas`, see ethicapp/Dockerfile). Design documents are
+ * checked with the design validation of helpers/design-validation.js
+ * (content-designs.js, #1332), and the package's own documents in
+ * takeout-schemas.js.
  */
 
-export const DESIGN_SCHEMA_FILE = "ethicapp-v1.schema.json";
 export const REPRESENTATION_SCHEMA_FILE = "case-document-representation-v1.schema.json";
 
 function schemaUrl(fileName) {
@@ -44,11 +44,11 @@ const WRAPPER_ERROR_PATTERN = new RegExp([
 
 /**
  * The leaf errors of a @cfworker/json-schema result, in the output unit
- * shape the manifest stores (`instanceLocation`, `keyword`,
- * `keywordLocation`, `error`), without the wrappers that `$ref`, `oneOf`,
- * `allOf`, `if` and `properties` add (canonical-schemas/takeout/README.md,
- * "Manifest"). When every error is a wrapper, all of them are kept, so an
- * invalid result always has errors.
+ * shape (`instanceLocation`, `keyword`, `keywordLocation`, `error`), without
+ * the wrappers that `$ref`, `oneOf`, `allOf`, `if` and `properties` add.
+ * When every error is a wrapper, all of them are kept, so an invalid result
+ * always has errors. The assembly logs their locations when a document does
+ * not validate.
  * @param {Array<object>} errors
  * @returns {Array<object>}
  */
@@ -61,15 +61,6 @@ export function leafErrors(errors) {
     }));
     const leaves = units.filter(unit => !WRAPPER_ERROR_PATTERN.test(unit.error));
     return leaves.length > 0 ? leaves : units;
-}
-
-/**
- * Validates a design document against ethicapp-v1.schema.json.
- * @returns {{ valid: boolean, errors: Array<object> }}
- */
-export function validateDesignDocument(document) {
-    const result = validatorFor(DESIGN_SCHEMA_FILE).validate(document);
-    return { valid: result.valid, errors: result.valid ? [] : leafErrors(result.errors) };
 }
 
 /**

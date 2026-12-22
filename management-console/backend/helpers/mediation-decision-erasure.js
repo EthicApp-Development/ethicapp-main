@@ -19,6 +19,23 @@
 // It must run inside the anonymization step, before the step replaces the
 // participant's messages and names: those are the redaction terms, and the
 // `user-forgotten` request that follows the commit no longer has them.
+//
+// The generic model (V56, epic #1364, #1370). The participant's messages are
+// read from chat_messages, each with its room's group. A decision is
+// redacted when any of these holds:
+//
+// - its group is one the participant wrote in, as before;
+// - its room (chat_room_id) belongs to such a group;
+// - one of the participant's messages is linked to it, in its window, as
+//   its intervention or as evidence of a topic
+//   (external_service_mediation_decision_messages, epic decision C).
+//
+// The group stays the rule. The link alone would be narrower: a reason may
+// name a participant, or recall what they wrote earlier, in a decision whose
+// window holds none of their messages. The link adds the decisions that name
+// no group and no room of the participant. A decision's terms are those of
+// its group (its own, or its room's); a decision linked to the participant's
+// messages without such a group uses all of the participant's messages.
 
 // Display names shorter than this are not redacted inside other text:
 // EthicApp's anonymous masks are a single letter, which identifies nobody and
@@ -209,9 +226,50 @@ function redactedRawPayload(rawPayload, reasons) {
     return changed ? { ...rawPayload, decisions: next } : null;
 }
 
+// The participant's messages with their group, in chat_messages through
+// their room (#1370).
+export const AUTHORED_MESSAGES_SQL = `
+    SELECT room.group_id, message.content
+    FROM chat_messages AS message
+    JOIN chat_rooms AS room ON room.id = message.chat_room_id
+    WHERE message.user_id = $1
+`;
+
+// The decisions to redact, locked: those of the groups in $1, those of their
+// rooms, and those linked to a message of the account $2. group_id is the
+// decision's group, or its room's.
+export const MATCHED_DECISIONS_SQL = `
+    WITH matched AS (
+        SELECT id
+        FROM external_service_mediation_decisions
+        WHERE group_id = ANY($1::integer[])
+        UNION
+        SELECT decision.id
+        FROM chat_rooms AS room
+        JOIN external_service_mediation_decisions AS decision
+          ON decision.chat_room_id = room.id
+        WHERE room.group_id = ANY($1::integer[])
+        UNION
+        SELECT link.decision_id
+        FROM chat_messages AS message
+        JOIN external_service_mediation_decision_messages AS link
+          ON link.chat_message_id = message.id
+        WHERE message.user_id = $2
+    )
+    SELECT decision.id, coalesce(decision.group_id, room.group_id) AS group_id,
+           decision.result_id, decision.decision_id::text AS decision_id,
+           decision.record ->> 'reason' AS reason
+    FROM external_service_mediation_decisions AS decision
+    JOIN matched ON matched.id = decision.id
+    LEFT JOIN chat_rooms AS room ON room.id = decision.chat_room_id
+    ORDER BY decision.id
+    FOR UPDATE OF decision
+`;
+
 /**
  * Redacts the reasons of the stored mediation decisions of every group the
- * user wrote in, and the same reasons in their callbacks' raw payloads.
+ * user wrote in, of those groups' rooms and of the decisions linked to the
+ * user's messages, and the same reasons in their callbacks' raw payloads.
  * Only rows that change are written.
  *
  * @param {{ query: Function }} client - A client inside the step's
@@ -221,22 +279,7 @@ function redactedRawPayload(rawPayload, reasons) {
  * @returns {Promise<{ decisions: number, results: number }>} Rows changed.
  */
 export async function redactMediationDecisionReasons(client, userId, placeholderText) {
-    const messages = await client.query(
-        `
-            SELECT tmid AS group_id, content
-            FROM differential_chat
-            WHERE uid = $1
-              AND tmid IS NOT NULL
-              AND content IS NOT NULL
-            UNION ALL
-            SELECT tmid AS group_id, content
-            FROM chat
-            WHERE uid = $1
-              AND tmid IS NOT NULL
-              AND content IS NOT NULL
-        `,
-        [userId]
-    );
+    const messages = await client.query(AUTHORED_MESSAGES_SQL, [userId]);
     const contentsByGroup = new Map();
     for (const row of messages.rows) {
         contentsByGroup.set(row.group_id, [...(contentsByGroup.get(row.group_id) ?? []), row.content]);
@@ -245,18 +288,9 @@ export async function redactMediationDecisionReasons(client, userId, placeholder
     if (groupIds.length === 0) {
         return { decisions: 0, results: 0 };
     }
+    const allContents = messages.rows.map(row => row.content);
 
-    const decisionRows = await client.query(
-        `
-            SELECT id, group_id, result_id, decision_id::text AS decision_id,
-                   record ->> 'reason' AS reason
-            FROM external_service_mediation_decisions
-            WHERE group_id = ANY($1::integer[])
-            ORDER BY id
-            FOR UPDATE
-        `,
-        [groupIds]
-    );
+    const decisionRows = await client.query(MATCHED_DECISIONS_SQL, [groupIds, userId]);
     if (decisionRows.rows.length === 0) {
         return { decisions: 0, results: 0 };
     }
@@ -275,10 +309,11 @@ export async function redactMediationDecisionReasons(client, userId, placeholder
     const names = [identity.firstname, identity.lastname, identity.name];
     const termsByGroup = new Map();
     const termsOf = groupId => {
-        if (!termsByGroup.has(groupId)) {
-            termsByGroup.set(groupId, redactionTerms(names, contentsByGroup.get(groupId) ?? []));
+        const key = contentsByGroup.has(groupId) ? groupId : null;
+        if (!termsByGroup.has(key)) {
+            termsByGroup.set(key, redactionTerms(names, key === null ? allContents : contentsByGroup.get(key)));
         }
-        return termsByGroup.get(groupId);
+        return termsByGroup.get(key);
     };
 
     let decisions = 0;

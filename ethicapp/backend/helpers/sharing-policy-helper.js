@@ -50,8 +50,11 @@ export function getCaseAuthorName(caseObj) {
     ].filter(Boolean).join(" ");
 }
 
+// A v2 design document's title, at its root (#1326, epic #1321).
 export function getDesignTitle(design) {
-    return design?.metainfo?.title || design?.title || "Untitled design";
+    return typeof design?.title === "string" && design.title !== ""
+        ? design.title
+        : "Untitled design";
 }
 
 export function getLocalizedCopyLabel(languageCode) {
@@ -75,16 +78,21 @@ export function getUserDisplayName(user) {
 /**
  * The name a design is attributed to: its creator's. When the creator's
  * account was anonymized (#877), it names no one, so the design is
- * attributed to the author name it keeps in `metainfo.author`, which
- * forgetting a teacher keeps as attribution.
+ * attributed to the name forgetting the teacher kept: the row's
+ * `author_name` (V55, #1353), or, for a v1 document the cutover has not
+ * converted yet, its `metainfo.author`. `author_name` is ignored while the
+ * creator is not anonymized.
  * @param {object} row - With creator_firstname, creator_lastname,
- *     creator_name, creator_email and creator_anonymized.
+ *     creator_name, creator_email, creator_anonymized and author_name.
  * @param {object} [designDocument] - The design's jsonb document.
  * @returns {string}
  */
 export function getDesignAuthorName(row, designDocument) {
     const anonymized = row?.creator_anonymized === true;
-    const keptAuthor = anonymized ? String(designDocument?.metainfo?.author || "").trim() : "";
+    const keptAuthor = anonymized
+        ? String(row?.author_name || "").trim()
+            || String(designDocument?.metainfo?.author || "").trim()
+        : "";
 
     return keptAuthor || getUserDisplayName({
         firstname: row?.creator_firstname,

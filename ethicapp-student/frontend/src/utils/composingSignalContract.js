@@ -3,11 +3,13 @@
 // ethicapp/backend/helpers/composing-signal.js, which this app cannot import;
 // utils/__tests__/composingSignalContract.node-test.mjs compares the two.
 
-// Client -> server on `/student`: `{ phaseId, questionId, groupId, kind }`,
-// exactly those fields. The server takes the user from the socket.
+// Client -> server on `/student`: `{ chatRoomId, kind }`, exactly those
+// fields (the room payload, #1373, #1377). The server takes the user from
+// the socket.
 export const CHAT_COMPOSING_EVENT = 'chatComposing';
 
-// Server -> the group's other members on `/student`.
+// Server -> the group's other members on `/student`: `{ groupId, chatRoomId,
+// userId, role, name, kind }`, matched by `chatRoomId`.
 export const CHAT_COMPOSING_NOTICE_EVENT = 'onChatComposing';
 
 // `composing` while the writer edits; `stopped` once they submit, blur, stay

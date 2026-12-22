@@ -1,5 +1,5 @@
 import {
-    CHAT_COMPOSING_PAYLOAD_FIELDS,
+    CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS,
     COMPOSING_RATE_WINDOW_MS,
     COMPOSING_SIGNALS_PER_WINDOW,
     isComposingKind,
@@ -9,8 +9,6 @@ import { createSlidingWindowThrottle } from "./sliding-window-throttle.js";
 // The parts of receiving a composing signal (epic #601) that do not depend on
 // who sends it: the per-socket rate limit, the payload check and the group
 // notice. The student socket (#655) and the teacher socket (#1200) share them.
-
-const ID_FIELDS = Object.freeze(["phaseId", "questionId", "groupId"]);
 
 function isPositiveId(value) {
     return Number.isSafeInteger(value) && value > 0;
@@ -44,56 +42,52 @@ export function createComposingRateLimit({ now = () => Date.now() } = {}) {
     };
 }
 
+function hasExactly(fields, expected) {
+    return fields.length === expected.length && fields.every(field => expected.includes(field));
+}
+
 /**
  * A `chatComposing` payload as the server accepts it: an object with exactly
- * CHAT_COMPOSING_PAYLOAD_FIELDS, positive integer ids and a known `kind`.
- * Anything else, such as a payload with `content`, `text` or `length`, is
- * refused whole.
+ * CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS (`{ chatRoomId, kind }`), a positive
+ * integer room id and a known `kind`. Anything else, such as a payload with
+ * `content`, `text` or `length`, or the former `{ phaseId, questionId,
+ * groupId, kind }`, is refused whole.
  *
  * @param {unknown} payload
- * @returns {Readonly<{ phaseId: number, questionId: number, groupId: number,
- *     kind: "composing"|"stopped" }> | null} null for a refused payload.
+ * @returns {Readonly<{ chatRoomId: number, kind: "composing"|"stopped" }> | null}
+ *     null for a refused payload.
  */
 export function parseChatComposingPayload(payload) {
     if (!isPlainObject(payload)) {
         return null;
     }
-
-    const fields = Object.keys(payload);
-    if (fields.length !== CHAT_COMPOSING_PAYLOAD_FIELDS.length
-        || !fields.every(field => CHAT_COMPOSING_PAYLOAD_FIELDS.includes(field))) {
+    if (!hasExactly(Object.keys(payload), CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS)
+        || !isPositiveId(payload.chatRoomId)
+        || !isComposingKind(payload.kind)) {
         return null;
     }
-    if (!ID_FIELDS.every(field => isPositiveId(payload[field]))) {
-        return null;
-    }
-    if (!isComposingKind(payload.kind)) {
-        return null;
-    }
-
     return Object.freeze({
-        phaseId:    payload.phaseId,
-        questionId: payload.questionId,
-        groupId:    payload.groupId,
+        chatRoomId: payload.chatRoomId,
         kind:       payload.kind,
     });
 }
 
 /**
- * The `onChatComposing` notice for a group: the signal's group, question and
- * kind with the writer's label (helpers/chat-author-label.js), and nothing
+ * The `onChatComposing` notice for a group: the room, the group and the
+ * kind, with the writer's label (helpers/chat-author-label.js), and nothing
  * else.
  *
  * @param {{ userId: number, role: "A"|"P", name: string|null }} label
- * @param {{ groupId: number, questionId: number,
+ * @param {{ groupId: number, chatRoomId: number,
  *     kind: "composing"|"stopped" }} signal
- * @returns {{ groupId: number, questionId: number, userId: number,
- *     role: "A"|"P", name: string|null, kind: "composing"|"stopped" }}
+ * @returns {{ groupId: number, chatRoomId: number,
+ *     userId: number, role: "A"|"P", name: string|null,
+ *     kind: "composing"|"stopped" }}
  */
-export function chatComposingNotice(label, { groupId, questionId, kind }) {
+export function chatComposingNotice(label, { groupId, chatRoomId, kind }) {
     return {
         groupId,
-        questionId,
+        chatRoomId,
         userId: label.userId,
         role:   label.role,
         name:   label.name,

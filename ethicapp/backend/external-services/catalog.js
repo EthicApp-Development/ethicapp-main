@@ -5,6 +5,7 @@
 // registry, #815).
 
 import { normalizeStudentOutput } from "../services/capability-descriptors.service.js";
+import { ITEM_TYPE_ENTRIES } from "../services/item-types/index.js";
 
 // The AI Additions services an adapter may require, by their AI Additions id
 // (the id their capability descriptor and the AI Additions catalog use). This
@@ -17,7 +18,7 @@ export const AI_ADDITIONS_SERVICE_IDS = Object.freeze([
 
 // The design elements a design analysis is about (epic #861, #863): its
 // `produces` and `consumes` declarations name one. `question` is a semantic
-// differential question, identified by position (helpers/design-analysis-units.js).
+// differential item, identified by its item key (helpers/design-analysis-units.js).
 export const DESIGN_ANALYSIS_UNITS = Object.freeze(["question"]);
 
 // The unit of a case analysis (#1220): one document per case, stored in
@@ -51,6 +52,16 @@ export const STUDENT_RESULTS_READING_HOOK = "student-results-reading";
 // writing in a group chat (epic #601, #654). An adapter that subscribes to it
 // lists it in `hooks`, like any other hook; it needs no other declaration.
 export const PARTICIPANT_ACTIVITY_HOOK = "participant-activity";
+
+// The hooks about one response to one item (epic #1364, #1367). A service
+// receives them only for the item types it declares in `supportedItemTypes`
+// (servicesForItemType()); room hooks such as `chat-message-received` and
+// `participant-activity` are per room and are not filtered by item type.
+export const RESPONSE_HOOKS = Object.freeze(["student-response-submitted"]);
+
+// The item type ids a `supportedItemTypes` entry may name: the types of the
+// item type registry (services/item-types/), such as `semantic-differential`.
+export const KNOWN_ITEM_TYPES = Object.freeze(ITEM_TYPE_ENTRIES.map(entry => entry.type));
 
 // Keys the catalog no longer accepts, with the reason given to whoever adds one.
 const REMOVED_KEYS = Object.freeze({
@@ -187,6 +198,69 @@ function validateReportDeclaration(entry) {
     return problems;
 }
 
+/**
+ * Validates `supportedItemTypes` (#1367): the item types whose responses the
+ * adapter processes, as a non-empty list of KNOWN_ITEM_TYPES without
+ * repetitions. Only an adapter that lists a RESPONSE_HOOKS hook may declare
+ * it, since only those hooks are filtered by item type. Absent is valid: the
+ * adapter then receives no response hook, since dispatch filters by item type
+ * (#1376), and the shipped catalog's test requires it on every adapter that
+ * lists one.
+ *
+ * @param {Object} entry
+ * @returns {string[]} Problems, in English.
+ */
+function validateSupportedItemTypes(entry) {
+    const declaration = entry.supportedItemTypes;
+    if (declaration === undefined) {
+        return [];
+    }
+
+    const problems = [];
+    const hooks = Array.isArray(entry.hooks) ? entry.hooks : [];
+    if (!hooks.some(hook => RESPONSE_HOOKS.includes(hook))) {
+        problems.push(
+            `\`supportedItemTypes\` is only for adapters that list ${RESPONSE_HOOKS.join(", ")}`
+        );
+    }
+    if (!Array.isArray(declaration) || declaration.length === 0) {
+        problems.push("`supportedItemTypes` must be a non-empty list of item type ids, "
+            + "such as semantic-differential");
+        return problems;
+    }
+
+    const unknown = declaration.filter(type => !KNOWN_ITEM_TYPES.includes(type));
+    if (unknown.length > 0) {
+        problems.push(
+            `\`supportedItemTypes\` names unknown item types (${unknown.map(String).join(", ")}): `
+            + `expected ${KNOWN_ITEM_TYPES.join(", ")}`
+        );
+    }
+    if (new Set(declaration).size !== declaration.length) {
+        problems.push("`supportedItemTypes` lists an item type more than once");
+    }
+    return problems;
+}
+
+/**
+ * The services a response hook about an item of `itemType` may go to: those
+ * whose `supportedItemTypes` names it, in the given order (#1367). A service
+ * without the declaration gets none. The registry's dispatchHook() applies it
+ * to RESPONSE_HOOKS (itemTypeServiceIds(), #1376).
+ *
+ * @param {Object[]} services - Catalog entries or registered services.
+ * @param {string} itemType - The item instance's type, such as
+ *     `semantic-differential`.
+ * @returns {Object[]}
+ */
+export function servicesForItemType(services, itemType) {
+    if (typeof itemType !== "string" || itemType === "" || !Array.isArray(services)) {
+        return [];
+    }
+    return services.filter(service => Array.isArray(service?.supportedItemTypes)
+        && service.supportedItemTypes.includes(itemType));
+}
+
 // The keys of a `studentOutputs` entry (#1134): the shape of a declaration
 // normalized from a capability descriptor's `student_outputs`.
 const STUDENT_OUTPUT_KEYS = Object.freeze(["id", "documentSchema", "scopes", "label", "description"]);
@@ -309,6 +383,9 @@ export function manifestStudentOutputs(entry) {
  *   services never collide.
  * - `studentOutputs` (#1134), only on a development adapter, declares the
  *   documents it publishes to students (see manifestStudentOutputs()).
+ * - `supportedItemTypes` (#1367), only on an adapter that lists a response
+ *   hook, names the item types whose responses it processes (see
+ *   validateSupportedItemTypes()).
  *
  * @param {Object} entry - One element of `manifest.services`.
  * @returns {string[]} Problems, in English, without the entry id.
@@ -344,6 +421,7 @@ export function validateCatalogEntry(entry) {
     problems.push(...validateReportDeclaration(entry));
     problems.push(...manifestStudentOutputs(entry).problems);
     problems.push(...validateProductionScopes(entry));
+    problems.push(...validateSupportedItemTypes(entry));
 
     if (!Array.isArray(entry.requires)) {
         problems.push("`requires` is missing: list the AI Additions services the adapter requires");

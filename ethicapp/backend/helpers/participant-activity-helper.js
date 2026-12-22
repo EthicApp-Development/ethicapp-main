@@ -1,4 +1,5 @@
 import { PARTICIPANT_ACTIVITY_HOOK } from "../external-services/catalog.js";
+import { buildParticipantActivityContext } from "../external-services/hook-contexts.js";
 import {
     COMPOSING_KIND,
     COMPOSING_SERVICE_INTERVAL_MS,
@@ -10,7 +11,7 @@ import { describeError } from "./log-safety.js";
 
 // Participants' composing signals on their way to AI services (epic #601,
 // #655). The group notice follows every signal; the services receive them
-// coalesced per participant, group and question:
+// coalesced per participant and chat room (#1373):
 //
 // - the first `composing`, then at most one every
 //   COMPOSING_SERVICE_INTERVAL_MS;
@@ -22,9 +23,13 @@ import { describeError } from "./log-safety.js";
 // a later `stopped` is not forwarded and a later `composing` is a first one.
 // The state lives in this process only (see EXTERNAL.md, "Single instance").
 // What happens to each signal is counted (helpers/composing-signal-counters.js).
+//
+// The context is a v2 `participant-activity` context
+// (buildParticipantActivityContext() of external-services/hook-contexts.js):
+// `contextVersion: 2` and the room's `chatRoomId`, with no `questionId`.
 
-function entryKey({ userId, groupId, questionId }) {
-    return `${userId}:${groupId}:${questionId}`;
+function entryKey({ userId, chatRoomId }) {
+    return `${userId}:${chatRoomId}`;
 }
 
 /**
@@ -36,10 +41,9 @@ function entryKey({ userId, groupId, questionId }) {
  * @param {number} [options.entryTtlMs] - COMPOSING_SERVICE_TTL_SECONDS in
  *     milliseconds by default.
  * @returns {{
- *     shouldForward: (signal: { userId: number, groupId: number,
- *         questionId: number, kind: "composing"|"stopped" }) => boolean,
- *     forget: (participant: { userId: number, groupId: number,
- *         questionId: number }) => void,
+ *     shouldForward: (signal: { userId: number, chatRoomId: number,
+ *         kind: "composing"|"stopped" }) => boolean,
+ *     forget: (participant: { userId: number, chatRoomId: number }) => void,
  *     size: () => number,
  * }} `shouldForward()` records the decision it returns.
  */
@@ -146,14 +150,15 @@ export function createParticipantActivityForwarder({
      * coalesced in the order they are passed.
      *
      * @param {{ kind: "composing"|"stopped", sessionId: number,
-     *     phaseId: number, questionId: number, groupId: number,
-     *     userId: number, receivedAt: number }} signal - `receivedAt` is the
-     *     server's receipt time in epoch milliseconds.
+     *     phaseId: number, groupId: number, chatRoomId: number,
+     *     userId: number, receivedAt: number }} signal - The room the
+     *     participant writes in, with its session, phase and group;
+     *     `receivedAt` is the server's receipt time in epoch milliseconds.
      * @returns {Promise<void>} Never rejects; a failure is logged with the
      *     ids and the error's description only.
      */
-    async function forward({ kind, sessionId, phaseId, questionId, groupId, userId, receivedAt }) {
-        if (!coalescer.shouldForward({ userId, groupId, questionId, kind })) {
+    async function forward({ kind, sessionId, phaseId, groupId, chatRoomId, userId, receivedAt }) {
+        if (!coalescer.shouldForward({ userId, chatRoomId, kind })) {
             counters.count("coalesced");
             return;
         }
@@ -164,15 +169,20 @@ export function createParticipantActivityForwarder({
                 counters.count("no_services");
                 return;
             }
-            const outcomes = await dispatchEphemeralHook(PARTICIPANT_ACTIVITY_HOOK, {
-                kind,
-                sessionId,
-                phaseId,
-                questionId,
-                groupId,
+            const context = buildParticipantActivityContext({
+                session: { id: sessionId },
+                room:    {
+                    id:         chatRoomId,
+                    session_id: sessionId,
+                    phase_id:   phaseId,
+                    group_id:   groupId,
+                },
                 userId,
+                kind,
                 receivedAt,
-            }, { enabledServiceIds });
+            });
+            const outcomes = await dispatchEphemeralHook(PARTICIPANT_ACTIVITY_HOOK, context,
+                { enabledServiceIds });
             countOutcomes(outcomes);
         } catch (error) {
             counters.count("forward_failed");

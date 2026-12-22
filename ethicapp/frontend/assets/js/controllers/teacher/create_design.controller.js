@@ -1,4 +1,6 @@
-import { designFactories } from  "../../../../../common/modules/design-types.js";
+import {
+    newSemanticDifferentialDesign,
+} from "../../../../../common/modules/design-templates/sd.template.js";
 import {
     designSaveErrorMessageKey,
     isCaseNotAvailableError,
@@ -10,6 +12,14 @@ import {
     newDesignCaseRefusalKey,
     requestedCaseFromSearch,
 } from "../../helpers/new-design-from-case.js";
+
+// The documents of new designs, by the type the create page offers: an
+// `ethicapp-design/v2` document (epic #1321, #1329). The create page makes
+// semantic differential designs only; ranking items come with the rankable
+// list epic.
+const designFactories = Object.freeze({
+    semantic_differential: newSemanticDifferentialDesign,
+});
 
 /*eslint func-style: ["error", "expression"]*/
 export function CreateDesignController($scope, $window,
@@ -117,22 +127,20 @@ export function CreateDesignController($scope, $window,
     vm.uploadDesign = async function (title, type) {
         vm.caseErrorKey = null;
         try {
-            const factory = designFactories[type];
+            const factory = Object.hasOwn(designFactories, type) ? designFactories[type] : null;
             if (!factory) {
                 throw Error("Unsupported design type!");
             }
 
-            const userInformation = await UserInformationService.getUserInformation();
-            const design = factory(title, userInformation.name);
-
-            // The server sets the installation's name as the institution (#1341).
-            design.metainfo.institution = "";
-            design.metainfo.email = userInformation.email;
-            design.caseId = vm.associatedCase?.id || null;
-            design.tags = vm.tags;
-            design.languageCode = vm.languageCode;
-
-            const designId = await DesignCatalogService.createDesign(design);
+            // An ethicapp-design/v2 document (#1329), with content only. The
+            // case, the tags and the language are the design's columns, sent
+            // beside it (#1326).
+            const design = factory(title);
+            const designId = await DesignCatalogService.createDesign(design, {
+                caseId:       vm.associatedCase?.id || null,
+                tags:         vm.tags,
+                languageCode: vm.languageCode,
+            });
 
             if (!designId) {
                 throw Error("Could not create the new design.");

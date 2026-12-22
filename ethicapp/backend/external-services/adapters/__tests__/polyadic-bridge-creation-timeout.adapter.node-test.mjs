@@ -23,7 +23,7 @@ import {
 
 const SESSION_ID = 11;
 const PHASE_ID = 22;
-const ROOM = "ethicapp-s11-p22-g301";
+const ROOM = "ethicapp-r301";
 const SESSIONS_PATH = `/rooms/${ROOM}/sessions`;
 const MESSAGES_PATH = `/rooms/${ROOM}/messages`;
 const CONFIGURED = Object.freeze({ llm_tier: "advanced" });
@@ -164,9 +164,8 @@ function createHarness({ creations, teamIds = [301] }) {
                     },
                 },
                 polyadicBridgeDependencies: {
-                    getTeamIdsForPhase:         async () => teamIds,
-                    getFirstQuestionIdForPhase: async () => 701,
-                    getFirstQuestionForPhase:   async () => ({ id: 701, title: "Question" }),
+                    getPhaseRooms:        async () => teamIds.map(id => ({ chatRoomId: id, groupId: id })),
+                    getPhaseContextItems: async () => [{ type: "semantic-differential", definition: { q_text: "Question" } }],
                     getCaseIdBySessionId:       async () => 51,
                     getCaseDocumentRawText:     async () => "Case text.",
                     getParticipantIdentity:     async () => null,
@@ -203,6 +202,7 @@ function createHarness({ creations, teamIds = [301] }) {
                 sessionId:     SESSION_ID,
                 phaseId:       PHASE_ID,
                 groupId:       301,
+                chatRoomId:    301,
                 userId:        9001,
                 correlationId: "corr-1",
                 content:       "Hola",
@@ -281,7 +281,7 @@ describe("a room creation without an answer", () => {
 
             // The resend is logged with the error's class, never the body.
             assert.equal(warnings.length, 1);
-            assert.match(warnings[0][0], /did not answer the creation of ethicapp-s11-p22-g301/);
+            assert.match(warnings[0][0], /did not answer the creation of ethicapp-r301/);
             assert.equal(warnings[0][1].name, "AbortError");
             assert.doesNotMatch(JSON.stringify(warnings), /Case text/);
         }));
@@ -602,9 +602,8 @@ describe("AiAdditionsClient errors", () => {
                     },
                 },
                 polyadicBridgeDependencies: {
-                    getTeamIdsForPhase:         async () => [301],
-                    getFirstQuestionIdForPhase: async () => 701,
-                    getFirstQuestionForPhase:   async () => ({ id: 701, title: "Question" }),
+                    getPhaseRooms:        async () => [{ chatRoomId: 301, groupId: 301 }],
+                    getPhaseContextItems: async () => [{ type: "semantic-differential", definition: { q_text: "Question" } }],
                     getCaseIdBySessionId:       async () => 51,
                     getCaseDocumentRawText:     async () => "Case text.",
                     getParticipantIdentity:     async () => null,

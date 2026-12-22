@@ -199,7 +199,7 @@ describe("clampOverflow directive", () => {
 describe("dashboard templates", () => {
     it("has a compact phase description for every design type", () => {
         assert.deepEqual(Object.keys(compactPhaseDescriptionTemplatesRegistry).sort(),
-            ["ranking", "semantic_differential"]);
+            ["semantic_differential"]);
     });
 
     it("has every key of the new layout in both locales", () => {
@@ -208,17 +208,17 @@ describe("dashboard templates", () => {
             readAsset(`${FRAGMENTS}/phase-navigator.template.html`),
             readAsset(`${FRAGMENTS}/phase-pills.template.html`),
             readAsset(`${FRAGMENTS}/activity-dashboard-context.template.html`),
-            readAsset(`${FRAGMENTS}/sd-individual-results-table.template.html`),
-            readAsset(`${FRAGMENTS}/sd-group-results-table.template.html`),
+            readAsset(`${FRAGMENTS}/individual-results-table.template.html`),
+            readAsset(`${FRAGMENTS}/group-results-table.template.html`),
             readAsset(`${FRAGMENTS}/phase-context-features.template.html`),
             readAsset(`${FRAGMENTS}/sd-phase-description-compact.template.html`),
-            readAsset(`${FRAGMENTS}/ranking-phase-description-compact.template.html`),
         ].join("\n");
         // Every quoted identifier with an underscore is a translation key.
         const keys = new Set([...sources.matchAll(/'([a-z][a-z0-9]*_[a-z0-9_]+)'/g)].map(match => match[1]));
 
         assert.ok(keys.has("dashboard_participants_tab"));
         assert.ok(keys.has("dashboard_item_short"));
+        assert.ok(keys.has("dashboard_item_type_unavailable_short"));
         assert.ok(keys.has("dashboard_phase_pill"));
         assert.ok(keys.has("dashboard_ai_services_summary_other"));
         assert.ok(keys.has("dashboard_sections_label"));

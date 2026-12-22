@@ -10,7 +10,10 @@ import {
     parseChatComposingPayload,
 } from "../composing-signal-intake.js";
 
-const VALID = Object.freeze({ phaseId: 20, questionId: 30, groupId: 9, kind: "composing" });
+// The payload that names its room (#1373), the only one accepted, and the
+// former payload by phase, question and group, refused since #1380.
+const ROOM = Object.freeze({ chatRoomId: 88, kind: "composing" });
+const FORMER = Object.freeze({ phaseId: 20, questionId: 30, groupId: 9, kind: "composing" });
 
 describe("createComposingRateLimit", () => {
     it("allows 20 signals per minute and drops the 21st", () => {
@@ -41,11 +44,33 @@ describe("createComposingRateLimit", () => {
 });
 
 describe("parseChatComposingPayload", () => {
-    it("accepts the contract's four fields", () => {
-        const signal = parseChatComposingPayload({ ...VALID });
-        assert.deepEqual(signal, VALID);
+    it("accepts a payload that names its room, and nothing more", () => {
+        const signal = parseChatComposingPayload({ ...ROOM });
+        assert.deepEqual(signal, { chatRoomId: 88, kind: "composing" });
         assert.ok(Object.isFrozen(signal));
-        assert.deepEqual(parseChatComposingPayload({ ...VALID, kind: "stopped" }).kind, "stopped");
+        assert.equal(parseChatComposingPayload({ ...ROOM, kind: "stopped" }).kind, "stopped");
+    });
+
+    it("drops the former payload by phase, question and group (#1380)", () => {
+        assert.equal(parseChatComposingPayload({ ...FORMER }), null);
+        assert.equal(parseChatComposingPayload({ ...FORMER, kind: "stopped" }), null);
+    });
+
+    it("drops a payload that mixes both shapes or misses a room field", () => {
+        for (const payload of [
+            { ...ROOM, groupId: 9 },
+            { ...ROOM, phaseId: 20 },
+            { ...ROOM, questionId: 30 },
+            { ...FORMER, chatRoomId: 88 },
+            { chatRoomId: 88 },
+            { kind: "composing" },
+        ]) {
+            assert.equal(parseChatComposingPayload(payload), null, JSON.stringify(payload));
+        }
+        for (const value of [0, -1, 1.5, "88", null, Number.NaN, 2 ** 53]) {
+            assert.equal(parseChatComposingPayload({ ...ROOM, chatRoomId: value }), null,
+                `chatRoomId = ${String(value)}`);
+        }
     });
 
     it("drops a payload with draft content, its length or any other field", () => {
@@ -57,46 +82,32 @@ describe("parseChatComposingPayload", () => {
             { sentAt: 1 },
             { content: undefined },
         ]) {
-            assert.equal(parseChatComposingPayload({ ...VALID, ...extra }), null, Object.keys(extra)[0]);
+            assert.equal(parseChatComposingPayload({ ...ROOM, ...extra }), null, Object.keys(extra)[0]);
         }
     });
 
-    it("drops a payload with a missing field", () => {
-        for (const field of Object.keys(VALID)) {
-            const payload = { ...VALID };
-            delete payload[field];
-            assert.equal(parseChatComposingPayload(payload), null, field);
-        }
-    });
-
-    it("drops ids that are not positive integers and unknown kinds", () => {
-        for (const field of ["phaseId", "questionId", "groupId"]) {
-            for (const value of [0, -1, 1.5, "9", null, Number.NaN, 2 ** 53]) {
-                assert.equal(parseChatComposingPayload({ ...VALID, [field]: value }), null,
-                    `${field} = ${String(value)}`);
-            }
-        }
+    it("drops unknown kinds", () => {
         for (const kind of ["typing", "", null, "COMPOSING"]) {
-            assert.equal(parseChatComposingPayload({ ...VALID, kind }), null, String(kind));
+            assert.equal(parseChatComposingPayload({ ...ROOM, kind }), null, String(kind));
         }
     });
 
     it("drops anything that is not a plain object", () => {
-        for (const payload of [null, undefined, "composing", 9, [VALID], new Map(), Object.create({ ...VALID })]) {
+        for (const payload of [null, undefined, "composing", 9, [ROOM], new Map(), Object.create({ ...ROOM })]) {
             assert.equal(parseChatComposingPayload(payload), null);
         }
     });
 });
 
 describe("chatComposingNotice", () => {
-    it("carries the signal's group, question and kind with the writer's label, and nothing else", () => {
+    it("carries the room, group and kind with the writer's label, and nothing else", () => {
         const notice = chatComposingNotice(
             { userId: 44, role: "A", name: "Fox" },
-            { ...VALID, kind: "stopped" }
+            { groupId: 9, chatRoomId: 88, questionId: 30, phaseId: 20, kind: "stopped" }
         );
         assert.deepEqual(notice, {
             groupId:    9,
-            questionId: 30,
+            chatRoomId: 88,
             userId:     44,
             role:       "A",
             name:       "Fox",
