@@ -7,10 +7,8 @@ import { describe, it } from "node:test";
 
 import { getStatusCode } from "../../../common/modules/session-status.js";
 import { resolveChatAuthorLabel } from "../../helpers/chat-author-label.js";
-import { GROUP_CHAT_ACCESS_SQL } from "../../helpers/group-chat-access.js";
 import {
     CHAT_ROOM_ACCESS_SQL,
-    OPEN_ROOM_SQL,
     resolveOpenChatRoomContext,
 } from "../../helpers/chat-rooms.js";
 import { createTeacherSocketInit } from "../teacher.socket.js";
@@ -71,18 +69,6 @@ function createWorld() {
 
     async function query({ sql, sqlParams }) {
         statements.push(sql);
-        if (sql === GROUP_CHAT_ACCESS_SQL) {
-            const [groupId, phaseId, userId] = sqlParams;
-            const group = groups.get(groupId);
-            if (!group || (phaseId !== null && group.phase !== phaseId)) {
-                return [];
-            }
-            return [groupRow(groupId, userId)];
-        }
-        if (sql === OPEN_ROOM_SQL) {
-            const [phaseId, groupId] = sqlParams;
-            return groups.get(groupId)?.phase === phaseId ? [roomRow(groupId)] : [];
-        }
         if (sql === CHAT_ROOM_ACCESS_SQL) {
             const [roomId, userId] = sqlParams;
             const groupId = roomId - 100;
@@ -152,7 +138,10 @@ function connectTeacher({ uid = 7, world = createWorld(), clock = { now: 1762959
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-const SIGNAL = Object.freeze({ phaseId: 20, questionId: 30, groupId: 9, kind: "composing" });
+// The signal names its room: group 9's (#1373). The former payload by phase,
+// question and group is refused since #1380.
+const SIGNAL = Object.freeze({ chatRoomId: 109, kind: "composing" });
+const FORMER_SIGNAL = Object.freeze({ phaseId: 20, questionId: 30, groupId: 9, kind: "composing" });
 
 function notices(socket) {
     return socket.emitted.filter(({ event }) => event === "onChatComposing");
@@ -171,7 +160,7 @@ describe("chatComposing on the teacher socket", () => {
                 room:      "group-9",
                 event:     "onChatComposing",
                 payload:   {
-                    groupId: 9, chatRoomId: 109, questionId: 30, userId: 7, role: "P", name: null,
+                    groupId: 9, chatRoomId: 109, userId: 7, role: "P", name: null,
                     kind:    "composing",
                 },
             }]);
@@ -189,7 +178,7 @@ describe("chatComposing on the teacher socket", () => {
                 room:      "group-10",
                 event:     "onChatComposing",
                 payload:   {
-                    groupId: 10, chatRoomId: 110, questionId: null, userId: 7, role: "P", name: null,
+                    groupId: 10, chatRoomId: 110, userId: 7, role: "P", name: null,
                     kind:    "composing",
                 },
             }], "a room of another activity produces nothing");
@@ -202,14 +191,21 @@ describe("chatComposing on the teacher socket", () => {
             assert.deepEqual(socket.emitted, []);
         });
 
-        it("a group of another activity, of another phase or unknown produces no notice", async () => {
+        it("a room of another activity, of another phase or unknown produces no notice", async () => {
             const { socket } = connectTeacher();
-            socket.receive("chatComposing", { phaseId: 40, questionId: 50, groupId: 12, kind: "composing" });
-            socket.receive("chatComposing", { ...SIGNAL, groupId: 12 });
-            socket.receive("chatComposing", { ...SIGNAL, groupId: 11 });
-            socket.receive("chatComposing", { ...SIGNAL, groupId: 13 });
+            socket.receive("chatComposing", { ...SIGNAL, chatRoomId: 112 });
+            socket.receive("chatComposing", { ...SIGNAL, chatRoomId: 111 });
+            socket.receive("chatComposing", { ...SIGNAL, chatRoomId: 113 });
             await settle();
             assert.deepEqual(socket.emitted, []);
+        });
+
+        it("the former payload by phase, question and group produces nothing, before any read (#1380)", async () => {
+            const { socket, world } = connectTeacher();
+            socket.receive("chatComposing", { ...FORMER_SIGNAL });
+            await settle();
+            assert.deepEqual(socket.emitted, []);
+            assert.deepEqual(world.statements, []);
         });
 
         it("a chat that does not accept messages produces no notice, right after an automatic advance too", async () => {
@@ -243,15 +239,15 @@ describe("chatComposing on the teacher socket", () => {
             await settle();
 
             assert.deepEqual(notices(socket).map(({ payload }) => payload), [
-                { groupId: 9, chatRoomId: 109, questionId: 30, userId: 7, role: "P", name: null, kind: "composing" },
-                { groupId: 9, chatRoomId: 109, questionId: 30, userId: 7, role: "P", name: null, kind: "stopped" },
+                { groupId: 9, chatRoomId: 109, userId: 7, role: "P", name: null, kind: "composing" },
+                { groupId: 9, chatRoomId: 109, userId: 7, role: "P", name: null, kind: "stopped" },
             ]);
         });
 
         it("goes only to the participants' room of the group, never to the teacher's namespace", async () => {
             const { socket } = connectTeacher();
             socket.receive("chatComposing", { ...SIGNAL });
-            socket.receive("chatComposing", { ...SIGNAL, groupId: 10 });
+            socket.receive("chatComposing", { ...SIGNAL, chatRoomId: 110 });
             await settle();
 
             assert.deepEqual(socket.emitted.map(({ namespace, room }) => [namespace, room]), [
@@ -289,7 +285,7 @@ describe("chatComposing on the teacher socket", () => {
             socket.receive("disconnect", "transport close");
             await settle();
 
-            assert.deepEqual(world.statements, [GROUP_CHAT_ACCESS_SQL, OPEN_ROOM_SQL]);
+            assert.deepEqual(world.statements, [CHAT_ROOM_ACCESS_SQL]);
             for (const sql of world.statements) {
                 assert.doesNotMatch(sql, /\b(INSERT|UPDATE|DELETE)\b/iu);
             }
@@ -320,7 +316,7 @@ describe("chatComposing on the teacher socket", () => {
             await settle();
 
             assert.equal(notices(socket).length, 20);
-            assert.equal(world.statements.filter(sql => sql === GROUP_CHAT_ACCESS_SQL).length, 20,
+            assert.equal(world.statements.filter(sql => sql === CHAT_ROOM_ACCESS_SQL).length, 20,
                 "the 21st is not even checked");
 
             clock.now = start + 60000;

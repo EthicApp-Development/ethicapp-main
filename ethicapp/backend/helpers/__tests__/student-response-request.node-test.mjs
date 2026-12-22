@@ -1,7 +1,7 @@
 // The request of POST /activities/:id/response and the localized refusals of
-// invalid responses (#1372): the new body, the v1 body of the student app
-// (#1377 removes it), and the mapping of the item type registry's errors to
-// one message per locale, with no schema report.
+// invalid responses (#1372): the `{ itemInstanceId, body }` request, the only
+// one since #1380 removed the v1 body, and the mapping of the item type
+// registry's errors to one message per locale, with no schema report.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -41,7 +41,6 @@ describe("parseResponseRequest", () => {
             itemInstanceId: 12,
             phaseId:        undefined,
             body,
-            legacy:         false,
         });
         assert.equal(parseResponseRequest({ itemInstanceId: "12", body, phaseId: 4 }).phaseId, 4);
     });
@@ -57,33 +56,20 @@ describe("parseResponseRequest", () => {
         }
     });
 
-    it("adapts the v1 body: questionId is the item instance id", () => {
-        assert.deepEqual(parseResponseRequest({
-            phaseId: 4, questionId: 12, value: 5, justification: "Because",
-        }), {
-            ok:             true,
-            itemInstanceId: 12,
-            phaseId:        4,
-            body:           { value: 5, justification: "Because" },
-            legacy:         true,
-        });
-    });
-
-    it("drops an empty v1 justification and keeps anything else as it came", () => {
-        for (const justification of [undefined, null, ""]) {
-            assert.deepEqual(parseResponseRequest({ questionId: 1, value: 2, justification }).body,
-                { value: 2 });
-        }
-        assert.deepEqual(parseResponseRequest({ questionId: 1, value: "2", justification: "  " }).body,
-            { value: "2", justification: "  " });
-        assert.deepEqual(parseResponseRequest({ questionId: 1 }).body, {});
-    });
-
-    it("refuses a v1 body without questionId, and a body that is not an object", () => {
-        for (const payload of [{ value: 1 }, null, "x"]) {
-            const refused = parseResponseRequest(payload);
-            assert.equal(refused.ok, false);
-            assert.equal(refused.error, "Missing or invalid questionId.");
+    it("refuses a former v1 body, and a body that is not an object, as a missing item instance", () => {
+        for (const payload of [
+            { phaseId: 4, questionId: 12, value: 5, justification: "Because" },
+            { questionId: 1 },
+            { value: 1 },
+            null,
+            "x",
+        ]) {
+            assert.deepEqual(parseResponseRequest(payload), {
+                ok:     false,
+                status: 400,
+                code:   RESPONSE_REQUEST_CODES.INVALID_REQUEST,
+                error:  "Missing or invalid itemInstanceId.",
+            }, JSON.stringify(payload));
         }
     });
 });

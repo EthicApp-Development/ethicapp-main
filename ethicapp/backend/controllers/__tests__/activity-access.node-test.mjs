@@ -678,9 +678,11 @@ describe("GET /activities/:session_id/responses", () => {
         const { status, body } = await read(OWNER);
 
         assert.equal(status, 200);
-        assert.equal(body.phases[0].phase_number, 1);
+        assert.equal(body.phases[0].phaseNumber, 1);
         assert.equal(body.phases[0].responses[0].itemInstanceId, ITEM_INSTANCE_ID);
-        assert.equal(body.phases[0].responses[0].did, ITEM_INSTANCE_ID);
+        // No v1 field is left (#1380).
+        assert.equal("phase_number" in body.phases[0], false);
+        assert.equal("did" in body.phases[0].responses[0], false);
     });
 });
 
@@ -719,7 +721,8 @@ describe("GET /groups/:group_id/responses", () => {
 
         assert.equal(status, 200);
         assert.equal(body.responses[0].groupId, GROUP_ID);
-        assert.equal(body.responses[0].questionId, ITEM_INSTANCE_ID);
+        assert.equal(body.responses[0].itemInstanceId, ITEM_INSTANCE_ID);
+        assert.equal("questionId" in body.responses[0], false, "no v1 field (#1380)");
         assert.equal(body.chatRoomId, 88);
     });
 
@@ -745,7 +748,7 @@ describe("GET /phases/:id/stats", () => {
         assert.equal(status, 200);
         assert.equal(body.expectedResponsesPerQuestion, 2);
         assert.equal(body.items[0].statistics.count, 1);
-        assert.deepEqual(body.responseStats, [{ question: ITEM_INSTANCE_ID, responses: 1 }]);
+        assert.equal("responseStats" in body, false, "no v1 field (#1380)");
     });
 });
 
@@ -942,7 +945,9 @@ describe("GET /activities/:session_id/descriptor", () => {
         assert.equal(body.descriptor.designTitle, "Privacy", "the design's title, trimmed");
         assert.equal(body.descriptor.status, "in_progress");
         assert.deepEqual(body.descriptor.phases.map(({ id }) => id), [PHASE_ID]);
-        assert.deepEqual(body.descriptor.phases[0].questions.map(({ id }) => id), [ITEM_INSTANCE_ID]);
+        assert.deepEqual(body.descriptor.phases[0].items.map(({ itemInstanceId }) => itemInstanceId),
+            [ITEM_INSTANCE_ID]);
+        assert.equal("questions" in body.descriptor.phases[0], false, "no v1 questions (#1380)");
         assert.equal(body.descriptor.timeMode, "soft", "the time mode chosen at launch (#1109)");
     });
 

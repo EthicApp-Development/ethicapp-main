@@ -76,12 +76,12 @@ describe("TEACHER_ACTIVITIES_SQL (#1049)", () => {
         assert.ok(flatSql.includes("current_phase.type AS \"currentPhaseMode\""));
     });
 
-    // The design the activity runs: its snapshot, or the live design for an
-    // activity without one (#1368).
+    // The design the activity runs: its snapshot (#1368), with no live-design
+    // fallback since every activity has one (#1380).
     it("counts the phases of the activity's design, and none when phases is not an array", () => {
         assert.ok(flatSql.includes(
-            "WHEN jsonb_typeof(COALESCE(activity.design_snapshot, designs.design) -> 'phases') = 'array' "
-            + "THEN jsonb_array_length(COALESCE(activity.design_snapshot, designs.design) -> 'phases') "
+            "WHEN jsonb_typeof(activity.design_snapshot -> 'phases') = 'array' "
+            + "THEN jsonb_array_length(activity.design_snapshot -> 'phases') "
             + "ELSE 0 END AS \"phaseCount\""));
     });
 
@@ -109,7 +109,7 @@ describe("TEACHER_ACTIVITIES_SQL (#1049)", () => {
     it("selects the design's title, and not its document (#1055)", () => {
         // The v2 title, at the document's root (#1326).
         assert.ok(flatSql.includes(
-            "COALESCE(activity.design_snapshot, designs.design) ->> 'title' AS \"designTitle\""));
+            "activity.design_snapshot ->> 'title' AS \"designTitle\""));
         assert.doesNotMatch(flatSql, /metainfo/u);
         assert.doesNotMatch(flatSql, /designs\.design\s*,/u, "no design document column");
         assert.doesNotMatch(flatSql, /designs\.design AS/u, "no design document column");

@@ -1,29 +1,26 @@
 // Group chat access (epic #601, #655) and chat rooms (#1373): the rules of
-// the chat routes, shared with the composing signal handlers. Read with a
-// fake query on every call.
+// the room routes, shared with the composing signal handlers. Read with a
+// fake query on every call. Nothing opens a room on demand any more, and a
+// chat is named by its room only (#1380).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { getStatusCode } from "../../../common/modules/session-status.js";
-import {
-    chatAccessOf,
-    GROUP_CHAT_ACCESS_SQL,
-    resolveGroupChatAccessContext,
-} from "../group-chat-access.js";
-import {
+import * as groupChatAccess from "../group-chat-access.js";
+import * as chatRooms from "../chat-rooms.js";
+
+const { chatAccessOf } = groupChatAccess;
+const {
     CHAT_ROOM_ACCESS_SQL,
     getLatestRoom,
     getOpenRoom,
     getParticipantOpenRoom,
     LATEST_ROOM_SQL,
-    OPEN_ROOM_IF_NONE_SQL,
     OPEN_ROOM_SQL,
-    openRoomIfNone,
     PARTICIPANT_OPEN_ROOM_SQL,
     resolveChatRoomAccess,
-    resolveGroupPostingRoom,
     resolveOpenChatRoomContext,
-} from "../chat-rooms.js";
+} = chatRooms;
 
 const IN_PROGRESS = getStatusCode("in_progress");
 
@@ -72,35 +69,14 @@ function dependencies(answers = {}) {
     };
 }
 
-const STUDENT_REQUEST = Object.freeze({ groupId: 9, phaseId: 20, userId: 44, role: "A" });
-
-describe("resolveGroupChatAccessContext", () => {
-    it("reads the group, its phase and the membership with the request's ids", async () => {
-        const deps = dependencies({ [GROUP_CHAT_ACCESS_SQL]: [row()] });
-        const context = await resolveGroupChatAccessContext(STUDENT_REQUEST, deps);
-
-        assert.deepEqual(context, {
-            phaseId:   20,
-            sessionId: 57,
-            groupId:   9,
-            canRead:   true,
-            canPost:   true,
-        });
-        assert.equal(deps.queries.length, 1);
-        assert.deepEqual(deps.queries[0].sqlParams, [9, 20, 44]);
-        assert.match(GROUP_CHAT_ACCESS_SQL, /^\s*SELECT/u);
-        assert.doesNotMatch(GROUP_CHAT_ACCESS_SQL, /differential/u, "no question is read");
-    });
-
-    it("passes a null phase when the request names none, and ignores a question", async () => {
-        const deps = dependencies({ [GROUP_CHAT_ACCESS_SQL]: [row()] });
-        await resolveGroupChatAccessContext({ groupId: "9", questionId: "30", userId: 44, role: "A" }, deps);
-        assert.deepEqual(deps.queries[0].sqlParams, [9, null, 44]);
-    });
-
-    it("answers null for an unknown group or a group of another phase", async () => {
-        assert.equal(await resolveGroupChatAccessContext(
-            STUDENT_REQUEST, dependencies({ [GROUP_CHAT_ACCESS_SQL]: [] })), null);
+describe("legacy chat access (#1380)", () => {
+    it("is gone: no group chat access by group, no room opened on demand", () => {
+        for (const name of ["GROUP_CHAT_ACCESS_SQL", "resolveGroupChatAccessContext"]) {
+            assert.equal(Object.hasOwn(groupChatAccess, name), false, name);
+        }
+        for (const name of ["OPEN_ROOM_IF_NONE_SQL", "openRoomIfNone", "resolveGroupPostingRoom"]) {
+            assert.equal(Object.hasOwn(chatRooms, name), false, name);
+        }
     });
 });
 
@@ -170,35 +146,6 @@ describe("room lookups", () => {
     });
 });
 
-describe("openRoomIfNone", () => {
-    it("returns the open room without writing", async () => {
-        const deps = dependencies({ [OPEN_ROOM_SQL]: [roomRow()] });
-        assert.equal((await openRoomIfNone(20, 9, deps)).id, 88);
-        assert.equal(deps.queries.length, 1);
-    });
-
-    it("opens the room of a group that never had one", async () => {
-        const deps = dependencies({ [OPEN_ROOM_SQL]: [], [OPEN_ROOM_IF_NONE_SQL]: [roomRow({ id: 90 })] });
-        assert.equal((await openRoomIfNone(20, 9, deps)).id, 90);
-        assert.deepEqual(deps.queries.map(({ sql }) => sql), [OPEN_ROOM_SQL, OPEN_ROOM_IF_NONE_SQL]);
-        assert.match(OPEN_ROOM_IF_NONE_SQL, /NOT EXISTS/u, "a closed room is never reopened");
-        assert.match(OPEN_ROOM_IF_NONE_SQL, /t\.stageid = st\.id/u, "the group must be of the phase");
-    });
-
-    it("answers null when the group's room was closed, and reads a room a concurrent insert opened", async () => {
-        assert.equal(await openRoomIfNone(20, 9, dependencies({
-            [OPEN_ROOM_SQL]: [], [OPEN_ROOM_IF_NONE_SQL]: [],
-        })), null);
-
-        let reads = 0;
-        const raced = await openRoomIfNone(20, 9, dependencies({
-            [OPEN_ROOM_SQL]:         () => (reads++ === 0 ? [] : [roomRow({ id: 91 })]),
-            [OPEN_ROOM_IF_NONE_SQL]: [],
-        }));
-        assert.equal(raced.id, 91);
-    });
-});
-
 describe("resolveChatRoomAccess", () => {
     const access = overrides => ({ [CHAT_ROOM_ACCESS_SQL]: [{ ...roomRow(), ...row(), ...overrides }] });
 
@@ -250,22 +197,14 @@ describe("resolveOpenChatRoomContext", () => {
         }
     });
 
-    it("finds the open room from a legacy phase and group, and ignores the question", async () => {
-        const deps = dependencies({ [GROUP_CHAT_ACCESS_SQL]: [row()], [OPEN_ROOM_SQL]: [roomRow()] });
-        const context = await resolveOpenChatRoomContext(
-            { chatRoomId: null, groupId: 9, phaseId: 20, questionId: 999, userId: 44, role: "A" }, deps);
-        assert.equal(context.chatRoomId, 88);
-        assert.equal(context.sessionId, 57);
-        assert.deepEqual(deps.queries.map(({ sql }) => sql), [GROUP_CHAT_ACCESS_SQL, OPEN_ROOM_SQL]);
-    });
-
-    it("refuses a legacy signal without a phase, or where the writer may not post", async () => {
+    it("refuses a request that names no room, before any query", async () => {
         const deps = dependencies();
-        assert.equal(await resolveGroupPostingRoom({ ...STUDENT_REQUEST, phaseId: null }, deps), null);
+        for (const request of [
+            { groupId: 9, phaseId: 20, userId: 44, role: "A" },
+            { chatRoomId: null, groupId: 9, phaseId: 20, questionId: 999, userId: 44, role: "A" },
+        ]) {
+            assert.equal(await resolveOpenChatRoomContext(request, deps), null);
+        }
         assert.equal(deps.queries.length, 0);
-
-        const closedPhase = dependencies({ [GROUP_CHAT_ACCESS_SQL]: [row({ current_stage: 21 })] });
-        assert.equal(await resolveOpenChatRoomContext(STUDENT_REQUEST, closedPhase), null);
-        assert.equal(closedPhase.queries.length, 1, "no room is read or opened");
     });
 });

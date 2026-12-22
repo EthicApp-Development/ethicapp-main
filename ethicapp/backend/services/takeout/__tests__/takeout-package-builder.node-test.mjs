@@ -514,7 +514,10 @@ describe("takeout activity exporter (#1332)", () => {
             new URL("../../../../../canonical-schemas/takeout/takeout-manifest-v2.schema.json", import.meta.url),
             "utf8"
         ));
-        assert.deepEqual(manifestSchema.properties.activityFormat.enum, [genericActivityExporter.format]);
+        // The exporter's format, and v1, which packages already distributed
+        // name (#1380 keeps it in the enum; nothing writes it any more).
+        assert.deepEqual(manifestSchema.properties.activityFormat.enum,
+            [genericActivityExporter.format, "ethicapp-activity-export/v1"]);
         assert.doesNotThrow(() => createTakeoutPackageBuilder({ baseUrl: BASE_URL }),
             "the package builder's default exporter");
     });

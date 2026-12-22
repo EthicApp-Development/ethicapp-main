@@ -263,16 +263,8 @@ describe("POST /activities/:id/response: enrolled students", () => {
             .map(({ sql }) => sql);
         assert.deepEqual(transaction, ["BEGIN", "COMMIT"]);
 
-        // The v1 shapes, mapped from the stored row (legacy-response-signals.js).
-        const expectedNotification = {
-            type:    "semantic_differential",
-            uid:     STUDENT.uid,
-            did:     ITEM,
-            sel:     3,
-            comment: "Because it is.",
-        };
         // The teacher's notification carries the response as the teacher's
-        // APIs give it, with its phase, next to the v1 fields (#1374).
+        // APIs give it, with its phase (#1374), and no v1 field (#1380).
         assert.deepEqual(notifyTeacher.mock.calls[0].arguments, [SESSION_ID, INDIVIDUAL_PHASE, {
             itemInstanceId: ITEM,
             itemKey:        "0b6f0e1c-36a4-4f43-9a35-0d7e5b0b7a11",
@@ -282,7 +274,6 @@ describe("POST /activities/:id/response: enrolled students", () => {
             iteration:      1,
             submittedAt:    "2026-12-21T12:00:00.000Z",
             phaseId:        INDIVIDUAL_PHASE,
-            ...expectedNotification,
         }]);
         // The hook's v2 context is built from the stored row and its item
         // instance (helpers/hook-dispatch-contexts.js, #1376).
@@ -308,7 +299,7 @@ describe("POST /activities/:id/response: enrolled students", () => {
             }
 
             assert.deepEqual(writtenBodies(), [{ value: 2, justification: "a b c" }, { value: 2 }]);
-            assert.equal(notifyTeacher.mock.calls[1].arguments[2].comment, null);
+            assert.deepEqual(notifyTeacher.mock.calls[1].arguments[2].body, { value: 2 });
         });
 
     it("appends the next iteration after the latest one", async () => {
@@ -370,54 +361,22 @@ describe("POST /activities/:id/response: enrolled students", () => {
     }
 });
 
-// --- The legacy body (#1377 removes it) ------------------------------------
+// --- The former v1 body (#1380 removed it) -----------------------------------
 
-describe("POST /activities/:id/response: the v1 body of the student app", () => {
-    it("reads questionId as the item instance id, and value and justification as the body",
-        async () => {
-            const { status } = await submit(STUDENT, {
-                body: {
-                    phaseId:       INDIVIDUAL_PHASE,
-                    questionId:    ITEM,
-                    value:         4,
-                    justification: "One two three",
-                },
-            });
+describe("POST /activities/:id/response: the former v1 body", () => {
+    it("is refused before any query, as a request without an item instance", async () => {
+        for (const body of [
+            { phaseId: INDIVIDUAL_PHASE, questionId: ITEM, value: 4, justification: "One two three" },
+            { value: 3 },
+        ]) {
+            db.reset();
+            const { status, body: answer } = await submit(STUDENT, { body });
 
-            assert.equal(status, 201);
-            assert.equal(responseWrites()[0].params[0], ITEM);
-            assert.deepEqual(writtenBodies(), [{ value: 4, justification: "One two three" }]);
-        });
-
-    it("drops an empty or null justification, so the schema accepts it", async () => {
-        for (const justification of ["", null, undefined]) {
-            const { status } = await submit(STUDENT, {
-                body: { phaseId: INDIVIDUAL_PHASE, questionId: ITEM, value: 4, justification },
-            });
-            assert.equal(status, 201, String(justification));
+            assert.equal(status, 400);
+            assert.deepEqual(answer, { error: "Missing or invalid itemInstanceId.", code: "INVALID_REQUEST" });
+            assert.equal(db.queries.length, 0);
         }
-        assert.deepEqual(writtenBodies(), [{ value: 4 }, { value: 4 }, { value: 4 }]);
-    });
-
-    it("passes the value untouched: a string is refused", async () => {
-        const { status, body } = await submit(STUDENT, {
-            body: { phaseId: INDIVIDUAL_PHASE, questionId: ITEM, value: "4" },
-        });
-
-        assert.equal(status, 400);
-        assert.deepEqual(body, {
-            error: "The value must be an integer between 1 and 5.",
-            code:  "INVALID_RESPONSE",
-        });
         assertNothingSetOff();
-    });
-
-    it("refuses a missing questionId before any query", async () => {
-        const { status, body } = await submit(STUDENT, { body: { value: 3 } });
-
-        assert.equal(status, 400);
-        assert.deepEqual(body, { error: "Missing or invalid questionId.", code: "INVALID_REQUEST" });
-        assert.equal(db.queries.length, 0);
     });
 });
 
@@ -509,7 +468,7 @@ describe("POST /activities/:id/response: grace window after an automatic advance
         afterDeadlineAdvance();
 
         const { status } = await submit(STUDENT, {
-            body: { phaseId: PREVIOUS_PHASE, questionId: PREVIOUS_ITEM, value: 4 },
+            body: { phaseId: PREVIOUS_PHASE, itemInstanceId: PREVIOUS_ITEM, body: { value: 4 } },
         });
 
         assert.equal(status, 201);
@@ -517,7 +476,7 @@ describe("POST /activities/:id/response: grace window after an automatic advance
         assert.deepEqual(write.params.slice(0, 3), [PREVIOUS_ITEM, STUDENT.uid, PREVIOUS_PHASE]);
         const [notifiedSession, notifiedPhase, notified] = notifyTeacher.mock.calls[0].arguments;
         assert.deepEqual([notifiedSession, notifiedPhase], [SESSION_ID, PREVIOUS_PHASE]);
-        assert.equal(notified.did, PREVIOUS_ITEM);
+        assert.equal(notified.itemInstanceId, PREVIOUS_ITEM);
         assert.equal(dispatchHook.mock.callCount(), 0);
     });
 
@@ -552,7 +511,7 @@ describe("POST /activities/:id/response: grace window after an automatic advance
             resetSessions(overrides);
 
             const { status, body } = await submit(STUDENT, {
-                body: { phaseId: PREVIOUS_PHASE, questionId: PREVIOUS_ITEM, value: 4 },
+                body: { phaseId: PREVIOUS_PHASE, itemInstanceId: PREVIOUS_ITEM, body: { value: 4 } },
             });
 
             assert.equal(status, 409);
@@ -631,7 +590,7 @@ describe("POST /activities/:id/response: refusals", () => {
     it("refuses an item instance outside the current phase with 400 QUESTION_NOT_IN_PHASE",
         async () => {
             const { status, body } = await submit(STUDENT, {
-                body: { phaseId: INDIVIDUAL_PHASE, questionId: TEAM_ITEM, value: 3 },
+                body: { phaseId: INDIVIDUAL_PHASE, itemInstanceId: TEAM_ITEM, body: { value: 3 } },
             });
 
             assert.equal(status, 400);

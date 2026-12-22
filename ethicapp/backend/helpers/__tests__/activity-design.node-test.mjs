@@ -1,5 +1,6 @@
 // The reader of the design an activity runs (#1368, epic #1364): its
-// snapshot, or the live design for an activity without one. The queries are
+// snapshot, which every activity has since #1380 (no live-design fallback),
+// read from the session's one activity. The queries are
 // answered by a fake `query`, as rpg2.execSQL would answer them.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -41,16 +42,15 @@ function fakeQuery(rows) {
 }
 
 describe("activityDesignDocumentSql", () => {
-    it("reads the snapshot, and falls back to the live design", () => {
-        assert.equal(activityDesignDocumentSql(), "COALESCE(a.design_snapshot, d.design)");
-        assert.equal(activityDesignDocumentSql("activity", "designs"),
-            "COALESCE(activity.design_snapshot, designs.design)");
+    it("reads the snapshot only, never the live design", () => {
+        assert.equal(activityDesignDocumentSql(), "a.design_snapshot");
+        assert.equal(activityDesignDocumentSql("activity"), "activity.design_snapshot");
     });
 
-    it("is what both statements select, for the session's latest activity", () => {
+    it("is what both statements select, for the session's one activity", () => {
         for (const sql of [SESSION_ACTIVITY_DESIGN_DOCUMENT_SQL, PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL]) {
-            assert.ok(flat(sql).includes("COALESCE(a.design_snapshot, d.design) AS design"));
-            assert.match(flat(sql), /ORDER BY (?:a|latest)\.id DESC LIMIT 1/u);
+            assert.ok(flat(sql).includes("a.design_snapshot AS design"));
+            assert.doesNotMatch(flat(sql), /designs|ORDER BY|LIMIT|LATERAL/u);
         }
         assert.ok(flat(PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL)
             .includes("st.sesid AS session_id, st.number AS phase_number"));
