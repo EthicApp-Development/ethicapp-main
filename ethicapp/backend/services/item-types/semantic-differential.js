@@ -1,3 +1,4 @@
+import { itemLimitPerPhase } from "../../../common/modules/item-type-limits.js";
 import { COMPLETENESS_ERROR_CODES } from "./item-type-errors.js";
 import {
     SEMANTIC_DIFFERENTIAL_REPORT_COLUMNS,
@@ -84,6 +85,7 @@ export const semanticDifferentialEntry = Object.freeze({
     type:              SEMANTIC_DIFFERENTIAL,
     definitionSchema:  "semantic-differential/v1",
     rules:             semanticDifferentialRules,
+    maxItemsPerPhase:  itemLimitPerPhase(SEMANTIC_DIFFERENTIAL),
     available:         true,
     responseSchema:    SEMANTIC_DIFFERENTIAL_RESPONSE_SCHEMA,
     responseRules:     semanticDifferentialResponseRules,

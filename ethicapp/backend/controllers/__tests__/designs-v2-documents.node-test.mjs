@@ -12,7 +12,7 @@ import { after, beforeEach, describe, it } from "node:test";
 import { URL } from "node:url";
 
 import designsRouter from "../designs.js";
-import { completeDesignV2 } from "./design-v2-documents.mjs";
+import { PHASE_KEYS, completeDesignV2, overLimitDesignV2 } from "./design-v2-documents.mjs";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 
 const OWNER_ID = 7;
@@ -412,6 +412,26 @@ describe("POST /designs stores the sent document as it is (#1326)", () => {
 });
 
 describe("PATCH /designs/:id stores the sent document as it is (#1326)", () => {
+    // Epic #1364, decision J (#1397): a phase over an item limit is a draft,
+    // saved with its completeness, not a refused save.
+    it("stores a phase over an item limit as incomplete, with the type and the limit", async () => {
+        const sent = overLimitDesignV2();
+
+        const { status } = await send({ method: "PATCH", path: `/designs/${DESIGN_ID}`, body: { design: sent } });
+
+        assert.equal(status, 200);
+        const update = writeOf(UPDATE_DESIGN);
+        assert.deepEqual(parsedDocument(update.params[0]), sent);
+        assert.equal(update.params[8], false, "complete");
+        assert.deepEqual(JSON.parse(update.params[9]), [{
+            code:     "too-many-items-of-type",
+            path:     "/phases/0/items",
+            type:     "semantic-differential",
+            limit:    3,
+            phaseKey: PHASE_KEYS[0],
+        }]);
+    });
+
     it("stores exactly `design` and the column fields from their own fields", async () => {
         const sent = savedV2Document();
 

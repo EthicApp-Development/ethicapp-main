@@ -12,12 +12,18 @@
 //
 // Every phase keeps all its settings whatever its mode: an individual phase
 // keeps `chat`, `anonymous` and `stdntAmount`, and has no grouping algorithm.
+//
+// A phase holds at most the limit of items of each type
+// (common/modules/item-type-limits.js, #1397): adding or copying an item
+// past it is refused, as the server would find the design incomplete.
 import { newKey } from "../../../../common/modules/item-keys.js";
+import { fitsAnotherItemOfType } from "../../../../common/modules/item-type-limits.js";
 import {
     DEFAULT_TEAM_SIZE,
     newPhase,
 } from "../../../../common/modules/design-templates/design-v2.template.js";
 import {
+    SEMANTIC_DIFFERENTIAL_TYPE,
     newSemanticDifferentialItem,
 } from "../../../../common/modules/design-templates/sd.template.js";
 import { forgetContextItem, remapContextItems, selectNewContextItem } from "./context-items.js";
@@ -122,11 +128,30 @@ export function moveItem(phase, fromIndex, toIndex) {
     [items[fromIndex], items[toIndex]] = [items[toIndex], items[fromIndex]];
 }
 
+/** The type of the items addItem adds. */
+export const NEW_ITEM_TYPE = SEMANTIC_DIFFERENTIAL_TYPE;
+
+/** Whether the phase has room for the question addItem adds. */
+export function canAddItem(phase) {
+    return fitsAnotherItemOfType(phase, NEW_ITEM_TYPE);
+}
+
+/** Whether the phase has room for a copy of its item at `index`. */
+export function canDuplicateItemAt(phase, index) {
+    const source = itemsOf(phase)[index];
+    return Boolean(source) && fitsAnotherItemOfType(phase, source.type);
+}
+
 /**
  * Adds a new semantic differential question at the end of the phase, selected
  * as context for the phase's agents, and returns it.
+ * @returns {object|null} the question, or null when the phase already holds
+ *   the limit of its type
  */
 export function addItem(phase) {
+    if (!canAddItem(phase)) {
+        return null;
+    }
     const item = newSemanticDifferentialItem();
     itemsOf(phase).push(item);
     selectNewContextItem(phase, item.key);
@@ -136,14 +161,15 @@ export function addItem(phase) {
 /**
  * Copies the item at `index` right after it, with a new key, selected as
  * context for the phase's agents.
- * @returns {object|null} the copy
+ * @returns {object|null} the copy, or null when there is no such item or the
+ *   phase already holds the limit of its type
  */
 export function duplicateItemAt(phase, index) {
-    const items = itemsOf(phase);
-    const source = items[index];
-    if (!source) {
+    if (!canDuplicateItemAt(phase, index)) {
         return null;
     }
+    const items = itemsOf(phase);
+    const source = items[index];
     const copy = structuredClone(source);
     copy.key = newKey();
     items.splice(index + 1, 0, copy);

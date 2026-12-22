@@ -267,9 +267,13 @@
                             <div style="margin-top: 1em">
                                 <hr>
                                 <h4>{{ 'questions_title_text' | translate }}</h4>
-                                <button class="btn btn-default btn-sm" ng-click="dec.addItemToPhase(phase)">
+                                <button class="btn btn-default btn-sm" ng-click="dec.addItemToPhase(phase)"
+                                    ng-disabled="!dec.canAddItem(phase)">
                                     <i class="fa-solid fa-plus text-success"></i> {{ 'add_question_button_text' | translate }}
                                 </button>
+                                <p class="help-block" ng-if="!dec.canAddItem(phase)">
+                                    {{ dec.itemLimitNote.key | translate:dec.itemLimitNote.params }}
+                                </p>
                                 <div ng-repeat="item in phase.items track by item.key">
                                     <sd-item-editor
                                         definition="item.definition"
@@ -281,6 +285,7 @@
                                                     on-delete="dec.removeItem(phase, $index)">
                                                 </item-deleter>
                                                 <item-duplicator
+                                                    can-duplicate="dec.canDuplicateItem(phase, $index)"
                                                     on-duplicate="dec.duplicateItem(phase, $index)">
                                                 </item-duplicator>
                                             </div>

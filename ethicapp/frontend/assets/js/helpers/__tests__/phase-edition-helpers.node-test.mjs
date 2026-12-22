@@ -6,8 +6,11 @@ import { describe, it } from "node:test";
 
 import { newSemanticDifferentialDesign } from "../../../../../common/modules/design-templates/sd.template.js";
 import {
+    NEW_ITEM_TYPE,
     addItem,
     addPhase,
+    canAddItem,
+    canDuplicateItemAt,
     duplicateItemAt,
     duplicatePhaseAt,
     hasInvalidGroupSize,
@@ -204,6 +207,75 @@ describe("key stability (#1329)", () => {
         assert.notEqual(copy.key, phase.items[0].key);
         assert.equal(copy.definition.q_text, "Question");
         assert.equal(duplicateItemAt(phase, 9), null);
+    });
+});
+
+// Epic #1364, decision J (#1397): a phase holds at most three semantic
+// differentials and one rankable list, and the editor's actions refuse to go
+// past a limit.
+describe("items per phase by type (#1397)", () => {
+    function rankableList() {
+        return {
+            key:              "66666666-6666-4666-8666-666666666666",
+            type:             "rankable-list",
+            definitionSchema: "rankable-list/v1",
+            definition:       { elements: [] },
+        };
+    }
+
+    it("adds semantic differentials up to three, then refuses and changes nothing", () => {
+        const phase = addPhase({ phases: [] });
+        assert.equal(NEW_ITEM_TYPE, "semantic-differential");
+        for (let count = 0; count < 3; count += 1) {
+            assert.equal(canAddItem(phase), true, `with ${count}`);
+            assert.ok(addItem(phase));
+        }
+        const before = clone(phase);
+
+        assert.equal(canAddItem(phase), false);
+        assert.equal(addItem(phase), null);
+        assert.deepEqual(phase, before, "no item and no context item added");
+    });
+
+    it("copies an item while its type has room, then refuses and changes nothing", () => {
+        const phase = addPhase({ phases: [] });
+        addItem(phase);
+        addItem(phase);
+        assert.equal(canDuplicateItemAt(phase, 0), true);
+        assert.ok(duplicateItemAt(phase, 0));
+        const before = clone(phase);
+
+        assert.equal(canDuplicateItemAt(phase, 0), false);
+        assert.equal(duplicateItemAt(phase, 0), null);
+        assert.deepEqual(phase, before);
+        assert.equal(canDuplicateItemAt(phase, 9), false, "no item at that index");
+    });
+
+    it("counts each type apart in a phase that mixes them", () => {
+        const phase = addPhase({ phases: [] });
+        phase.items.push(rankableList());
+        addItem(phase);
+
+        assert.equal(canDuplicateItemAt(phase, 0), false, "one rankable list per phase");
+        assert.equal(duplicateItemAt(phase, 0), null);
+        assert.equal(canDuplicateItemAt(phase, 1), true);
+        assert.ok(duplicateItemAt(phase, 1));
+        assert.ok(addItem(phase));
+        assert.deepEqual(phase.items.map(item => item.type),
+            ["rankable-list", "semantic-differential", "semantic-differential", "semantic-differential"]);
+        assert.equal(canAddItem(phase), false);
+    });
+
+    it("refuses a phase already over the limit, as a converted design can be", () => {
+        const phase = addPhase({ phases: [] });
+        for (let count = 0; count < 3; count += 1) {
+            addItem(phase);
+        }
+        phase.items.push(clone(phase.items[0]));
+
+        assert.equal(addItem(phase), null);
+        assert.equal(duplicateItemAt(phase, 3), null);
+        assert.equal(phase.items.length, 4);
     });
 });
 

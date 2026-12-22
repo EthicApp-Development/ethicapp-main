@@ -93,7 +93,8 @@ function documentErrors(document) {
 /**
  * Validates a design document as a save receives it.
  * @param {unknown} document
- * @param {{ registry?: { validateItemDefinition: Function, isAvailable: Function } }} [options]
+ * @param {{ registry?: { validateItemDefinition: Function, isAvailable: Function,
+ *   maxItemsPerPhase: Function } }} [options]
  *   `registry` is the item type registry (default: the one over
  *   `canonical-schemas/items/`).
  * @returns {{ shapeErrors: Array<object>, completenessErrors: Array<object> }}
@@ -135,7 +136,10 @@ export function validateDesign(document, { registry = getItemTypeRegistry() } = 
                 path: itemErrorPointer(error.path, phaseIndex, itemIndex),
             }))));
     return result([], [
-        ...designCompletenessErrors(document, { isAvailable: type => registry.isAvailable(type) }),
+        ...designCompletenessErrors(document, {
+            isAvailable:      type => registry.isAvailable(type),
+            maxItemsPerPhase: type => registry.maxItemsPerPhase(type),
+        }),
         ...itemErrors,
     ]);
 }

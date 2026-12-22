@@ -72,7 +72,9 @@ Rankable-list element keys are checked by the registry, inside the item's defini
 Decision B separates two levels:
 
 - **Shape.** This schema, the item definition schemas and the key rules above. Texts may be empty and numbers incomplete, so a draft can always be saved. A design without phases, or a phase without items, has the right shape.
-- **Completeness.** The registry's rules, computed on every save and stored with the design: at least one phase, at least one item per phase, non-empty texts where participants need them, a scale of at least two points, the justification rules of v1, and the types available to launch.
+- **Completeness.** The registry's rules, computed on every save and stored with the design: at least one phase, at least one item per phase, non-empty texts where participants need them, a scale of at least two points, the justification rules of v1, the types available to launch, and no more items of a type in a phase than the type allows.
+
+A phase may mix item types, each up to its limit per phase (epic #1364, decision J): three semantic-differential items and one rankable-list item. Open response and multiple choice will allow one each when their epics add them. The limits live in `ethicapp/common/modules/item-type-limits.js`, which the item type registry and the editor both read. A phase over a limit is reported as `too-many-items-of-type` at the phase's `items`, with the item `type` and the `limit`, once per phase and type. The schema does not check the limits, so a design over one, such as a converted v1 design with four questions in a phase, is saved as a draft and cannot be launched until the teacher moves the extra items to another phase.
 
 ## Validation errors
 

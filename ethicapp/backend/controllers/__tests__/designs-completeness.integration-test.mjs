@@ -20,6 +20,7 @@ import { requestRouter } from "./fake-pg-pool.mjs";
 import {
     completeDesignV2,
     incompleteDesignV2,
+    overLimitDesignV2,
     rankingDesignV2,
 } from "./design-v2-documents.mjs";
 
@@ -320,6 +321,28 @@ describe("the readers of the stored completeness", { skip: SKIP_REASON }, () => 
                 },
             });
         }
+    });
+
+    it("a phase over an item limit is saved incomplete and refused at launch (#1397)", async () => {
+        const design = overLimitDesignV2();
+        const designId = await createDesign(design);
+
+        const stored = await storedCompleteness(designId);
+        assert.equal(stored.complete, false);
+        assert.deepEqual(stored.completeness_errors, [{
+            code:     "too-many-items-of-type",
+            path:     "/phases/0/items",
+            type:     "semantic-differential",
+            limit:    3,
+            phaseKey: design.phases[0].key,
+        }]);
+        assert.deepEqual(await launchCheck(designId), {
+            status: 409,
+            body:   {
+                error: "This design is not complete and cannot be launched.",
+                code:  "DESIGN_INCOMPLETE",
+            },
+        });
     });
 
     it("a converted ranking design is listed as not available and refused before its completeness (#1331)", async () => {

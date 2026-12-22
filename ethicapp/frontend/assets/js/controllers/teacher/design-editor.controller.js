@@ -8,8 +8,11 @@
 // its own; it keeps only the hints that help while typing (empty fields,
 // group sizes, durations, service settings).
 import {
+    NEW_ITEM_TYPE,
     addItem,
     addPhase,
+    canAddItem,
+    canDuplicateItemAt,
     duplicateItemAt,
     duplicatePhaseAt,
     hasInvalidGroupSize,
@@ -29,6 +32,7 @@ import {
     itemErrorsOf,
     phaseErrorsOf,
 } from "../../helpers/design-error-view.js";
+import { itemLimitReachedNote } from "../../helpers/item-type-limit-messages.js";
 import { normalizeExternalServicesConfig } from "../../helpers/phase-external-services.js";
 import {
     designSaveErrorMessageKey,
@@ -539,6 +543,19 @@ export function DesignEditorController($scope, $translate, $timeout,
     // come before it.
     vm.handlePhaseMove = function() {
         keepEarlierPreviousPhases(vm.design);
+    };
+
+    // Items per phase by type (#1397, epic #1364, decision J): once a phase
+    // holds the limit of a type, "Add question" and "Duplicate" are disabled
+    // with a note that names the limit, and the helpers refuse to go past it.
+    vm.itemLimitNote = itemLimitReachedNote(NEW_ITEM_TYPE);
+
+    vm.canAddItem = function(phase) {
+        return canAddItem(phase);
+    };
+
+    vm.canDuplicateItem = function(phase, itemIndex) {
+        return canDuplicateItemAt(phase, itemIndex);
     };
 
     vm.addItemToPhase = function(phase) {

@@ -16,6 +16,7 @@ import {
     createItemTypeRegistry,
 } from "../index.js";
 import { definitionSchemaFile } from "../item-type-schemas.js";
+import { ITEM_LIMITS_PER_PHASE } from "../../../../common/modules/item-type-limits.js";
 
 // Fixture schemas follow the contract of #1322 until its schemas reach main.
 // ITEM_SCHEMA_ROOT points the same tests at another copy, for example the
@@ -488,6 +489,45 @@ describe("schema loading (#1323)", () => {
             () => createItemTypeRegistry({ schemaRoot: SCHEMA_ROOT, entries: [sd, sd] }),
             /registered twice/,
         );
+    });
+});
+
+// Epic #1364, decision J (#1397): each entry declares how many items of its
+// type a phase may hold, read from the shared limits module.
+describe("item type registry: items per phase (#1397)", () => {
+    it("reads each type's limit from the shared module, the only place it is written", () => {
+        assert.equal(registry.maxItemsPerPhase(SEMANTIC_DIFFERENTIAL), 3);
+        assert.equal(registry.maxItemsPerPhase(RANKABLE_LIST), 1);
+        for (const type of registry.types) {
+            assert.equal(registry.getItemType(type).maxItemsPerPhase, ITEM_LIMITS_PER_PHASE[type], type);
+        }
+        assert.deepEqual(Object.keys(ITEM_LIMITS_PER_PHASE).sort(), [...registry.types].sort(),
+            "every registered type has a limit, and every limit a registered type");
+    });
+
+    it("has no limit for a type it does not know", () => {
+        for (const type of ["open-question", "ranking", undefined, null, 3]) {
+            assert.equal(registry.maxItemsPerPhase(type), null, String(type));
+        }
+    });
+
+    it("refuses an entry without a limit, or with one that is not a whole number of at least 1", () => {
+        const sd = registry.getItemType(SEMANTIC_DIFFERENTIAL);
+        for (const maxItemsPerPhase of [undefined, null, 0, -1, 1.5, "3", Infinity]) {
+            assert.throws(() => createItemTypeRegistry({
+                schemaRoot: SCHEMA_ROOT,
+                entries:    [{ ...sd, maxItemsPerPhase }],
+            }), /does not declare maxItemsPerPhase/, String(maxItemsPerPhase));
+        }
+    });
+
+    it("keeps the limit an entry declares", () => {
+        const sd = registry.getItemType(SEMANTIC_DIFFERENTIAL);
+        const custom = createItemTypeRegistry({
+            schemaRoot: SCHEMA_ROOT,
+            entries:    [{ ...sd, maxItemsPerPhase: 5 }],
+        });
+        assert.equal(custom.maxItemsPerPhase(SEMANTIC_DIFFERENTIAL), 5);
     });
 });
 

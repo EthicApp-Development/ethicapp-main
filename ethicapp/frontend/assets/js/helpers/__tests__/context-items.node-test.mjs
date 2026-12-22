@@ -88,7 +88,9 @@ describe("context items (#1329)", () => {
     });
 
     it("selects a new item by default", () => {
+        // One item, so a phase has room for two more (#1397).
         const listed = phase([A]);
+        listed.items = [item(A)];
         const added = addItem(listed);
         assert.deepEqual(listed.externalServices.contextItemKeys, [A, added.key]);
 
@@ -96,7 +98,8 @@ describe("context items (#1329)", () => {
         assert.deepEqual(listed.externalServices.contextItemKeys, [A, added.key, copied.key]);
 
         const everyItem = phase();
-        addItem(everyItem);
+        everyItem.items = [item(A)];
+        assert.ok(addItem(everyItem));
         assert.equal(Object.hasOwn(everyItem.externalServices, "contextItemKeys"), false);
         selectNewContextItem(everyItem, A);
         assert.equal(Object.hasOwn(everyItem.externalServices, "contextItemKeys"), false);
