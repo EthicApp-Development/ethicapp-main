@@ -22,6 +22,12 @@ import {
     PHASE_ACTIVITY_DESIGN_DOCUMENT_SQL,
     SESSION_ACTIVITY_DESIGN_DOCUMENT_SQL,
 } from "../../helpers/activity-design.js";
+import {
+    PHASES_ITEM_INSTANCES_BY_NUMBER_SQL,
+    PHASES_LATEST_RESPONSES_BY_NUMBER_SQL,
+    SESSION_PEER_LATEST_RESPONSES_SQL,
+} from "../../helpers/student-item-state.js";
+import { PHASES_BY_NUMBER_SQL } from "../../helpers/student-activity-state-helper.js";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 
 const OWNER = Object.freeze({ uid: 5, role: "P" });
@@ -38,6 +44,15 @@ const PEER_NAMES = Object.freeze(["Beto", "Rojas", "Beto Rojas"]);
 const SESSION_ID = 10;
 const DESIGN_ID = 1;
 const QUESTION_ID = 11;
+const ITEM_DEFINITION = Object.freeze({
+    q_text:                                "Rate the case.",
+    l_pole:                                "No",
+    r_pole:                                "Yes",
+    points:                                7,
+    just_required:                         false,
+    justification_minimum_length_required: false,
+    min_just_length:                       0,
+});
 
 // Phase 1 shows names; phase 2 is anonymous. The student and their peer
 // share one group in each, with different masks.
@@ -165,33 +180,49 @@ function rowsFor(sql, params = []) {
                 phase_anonymous: PHASES.get(first).anon }]
             : [];
     }
-    if (/SELECT id AS phase_id,\s+number AS phase_number\s+FROM stages/u.test(sql)) {
+    if (sql === PHASES_BY_NUMBER_SQL) {
         return [{ phase_id: NAMED_PHASE_ID, phase_number: 1 }];
     }
-    if (/d\.title AS task_title/u.test(sql)) {
-        return [{ phase_number: 1, task_id:      QUESTION_ID, task_title:   "Rate the case.", task_order:   1,
-            left_pole:    "No", right_pole:   "Yes", num_values:   7 }];
+    if (sql === PHASES_ITEM_INSTANCES_BY_NUMBER_SQL) {
+        return [{
+            id:                QUESTION_ID,
+            phase_id:          NAMED_PHASE_ID,
+            phase_number:      1,
+            item_key:          "0b6f0e1c-36a4-4f43-9a35-0d7e5b0b7a11",
+            position:          0,
+            item_type:         "semantic-differential",
+            definition_schema: "semantic-differential/v1",
+            definition:        ITEM_DEFINITION,
+            revision:          1,
+        }];
     }
-    if (/FROM differential_selection AS ds\s+INNER JOIN differential AS d/u.test(sql)) {
+    if (sql === PHASES_LATEST_RESPONSES_BY_NUMBER_SQL) {
         return [STUDENT.uid, PEER.uid].map((uid, index) => ({
-            phase_number:  1, user_id:       uid, task_id:       QUESTION_ID, selection:     index + 2,
-            justification: "Porque sí", timestamp:     "2026-11-13T12:00:00Z",
+            phase_number:     1,
+            user_id:          uid,
+            item_instance_id: QUESTION_ID,
+            body:             { value: index + 2, justification: "Porque sí" },
+            iteration:        1,
+            submitted_at:     "2026-11-13T12:00:00Z",
         }));
     }
 
     // GET /activities/:id/users/:user_id/full_state
-    if (/AS peer_anonymity/u.test(sql)) {
-        return [...PHASES.values()].map(phase => ({
-            phase_number:    phase.number,
-            task_id:         QUESTION_ID,
-            selection:       4,
-            justification:   "Porque sí",
-            timestamp:       "2026-11-13T12:00:00Z",
-            phase_id:        [...PHASES].find(([, value]) => value === phase)[0],
-            peer_id:         PEER.uid,
-            peer_name:       "Beto Rojas",
-            peer_anonymity:  GROUPS.get(phase.groupId).masks.get(PEER.uid),
-            phase_anonymous: phase.anon,
+    if (sql === SESSION_PEER_LATEST_RESPONSES_SQL) {
+        return [...PHASES].map(([phaseId, phase]) => ({
+            phase_number:     phase.number,
+            phase_id:         phaseId,
+            position:         0,
+            item_type:        "semantic-differential",
+            id:               500 + phase.number,
+            item_instance_id: QUESTION_ID + phase.number,
+            body:             { value: 4, justification: "Porque sí" },
+            iteration:        1,
+            submitted_at:     "2026-11-13T12:00:00Z",
+            peer_id:          PEER.uid,
+            peer_name:        "Beto Rojas",
+            peer_anonymity:   GROUPS.get(phase.groupId).masks.get(PEER.uid),
+            phase_anonymous:  phase.anon,
         }));
     }
     if (sql === STUDENT_ACTIVITY_DESCRIPTOR_SQL) {
@@ -411,7 +442,9 @@ describe("GET /activities/:id/users/:user_id/full_state", () => {
             1: [{ id: PEER.uid, name: "Beto Rojas", anonMask: "A" }],
             2: [{ id: PEER.uid, name: null, anonMask: "B" }],
         });
-        assert.ok(db.queries.some(({ sql }) => /AS peer_anonymity,\s+st\.anon AS phase_anonymous/u.test(sql)),
+        assert.ok(db.queries.some(({ sql }) => sql === SESSION_PEER_LATEST_RESPONSES_SQL),
+            "the peer responses are read");
+        assert.match(SESSION_PEER_LATEST_RESPONSES_SQL, /st\.anon AS phase_anonymous/u,
             "the peer responses read each phase's flag");
     });
 });

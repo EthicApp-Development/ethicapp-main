@@ -105,3 +105,23 @@ test("a session without an activity has no descriptor", { skip: SKIP_REASON }, a
 
     assert.deepEqual(await query(STUDENT_ACTIVITY_DESCRIPTOR_SQL, [session.id]), []);
 });
+
+// `activity.session` is not unique (#1372): the latest activity is the one
+// the session runs, and the descriptor is one row.
+test("the descriptor of a session launched twice reads its latest activity", {
+    skip: SKIP_REASON,
+}, async () => {
+    const { sessionId } = await createActivity();
+    const [{ creator }] = await query("SELECT creator FROM sessions WHERE id = $1;", [sessionId]);
+    const [later] = await query(`
+        INSERT INTO designs (creator, design)
+        VALUES ($1, '{"phases": [{"later": true}]}'::jsonb)
+        RETURNING id;
+    `, [creator]);
+    await query("INSERT INTO activity (design, session) VALUES ($1, $2);", [later.id, sessionId]);
+
+    const rows = await query(STUDENT_ACTIVITY_DESCRIPTOR_SQL, [sessionId]);
+
+    assert.equal(rows.length, 1);
+    assert.deepEqual(rows[0].design, { phases: [{ later: true }] });
+});

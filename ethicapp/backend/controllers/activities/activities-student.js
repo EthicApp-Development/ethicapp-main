@@ -4,13 +4,19 @@ import express from "express";
 import { requireRole } from "../../helpers/auth-helper.js";
 import { requireSessionOwnerOrParticipant } from "../../helpers/activity-owner-helper.js";
 import * as StudentActivityStatusHelper from "../../helpers/student-activity-state-helper.js";
-import * as config from "../../config/database.config.js";
-import * as rpg2 from "../../db/rest-pg-2.js";
 import { teacherNotifications } from "../../config/socket.config.js";
 import { evaluateStudentResponse } from "../../helpers/student-response-policy.js";
 import { dispatchPhaseHook } from "../../helpers/external-service-dispatch.js";
 import { describeError } from "../../helpers/log-safety.js";
-import { JOB_SOURCE_KIND } from "../../services/external-service-jobs.service.js";
+import { validateResponse } from "../../services/item-types/index.js";
+import { storeResponse } from "../../helpers/response-store.js";
+import { legacyResponseSignals } from "../../helpers/legacy-response-signals.js";
+import {
+    RESPONSE_REQUEST_CODES,
+    parseResponseRequest,
+    responseMessageLocale,
+    responseRefusal,
+} from "../../helpers/student-response-request.js";
 
 const router = express.Router();
 
@@ -92,38 +98,17 @@ router.get("/activities/:id/users/:user_id/full_state", async (req, res) => {
             return res.status(404).json({ error: "No phases found for the given session." });
         }
 
-        const designType = descriptor?.design?.type || await StudentActivityStatusHelper.
-            getDesignTypeBySessionId(sessionId);
-
-        if (!designType) {
-            return res.status(400).json({ error: "Design type could not be determined." });
-        }
-
+        // Tasks are the phases' item instances, responses the latest
+        // iteration of the student's responses to them (#1372).
         const phasesWithTasks = await StudentActivityStatusHelper.
-            getCachedStudentActivityTasks(
-                designType,
-                sessionId,
-                phases,
-                invalidate
-            );
+            getCachedStudentActivityTasks(sessionId, phases, invalidate);
 
         const phasesWithResponses = await StudentActivityStatusHelper.
-            getCachedStudentActivityResponses(
-                designType,
-                sessionId,
-                userId,
-                phasesWithTasks,
-                invalidate
-            );
+            getCachedStudentActivityResponses(sessionId, userId, phasesWithTasks, invalidate);
 
         const phasesWithPeerResponses = await StudentActivityStatusHelper.
             getCachedStudentActivityPeerResponses(
-                designType,
-                sessionId,
-                userId,
-                phasesWithResponses,
-                invalidate
-            );
+                sessionId, userId, phasesWithResponses, invalidate);
 
         const phasesWithGroups = await StudentActivityStatusHelper.getCachedStudentActivityGroups(
             sessionId,
@@ -146,11 +131,26 @@ router.get("/activities/:id/users/:user_id/full_state", async (req, res) => {
     }
 });
 
-// The student's response to the current phase. Role A is checked before any
-// lookup (403); the response policy then refuses, with a code, a session the
-// student is not enrolled in, a finished or archived activity, a phase that
-// is not the current one and a task outside it (#927). A refusal writes
-// nothing, notifies no teacher and dispatches no hook.
+// The student's response to an item instance of the current phase (#1372,
+// epic #1364). The body is `{ itemInstanceId, body }`, or, until the student
+// app renders items by type (#1377), the v1 body `{ phaseId, questionId,
+// value, justification }` with the item instance id as `questionId`
+// (helpers/student-response-request.js).
+//
+// Role A is checked before any lookup (403); the response policy then
+// refuses, with a code, a session the student is not enrolled in, a finished
+// or archived activity, a phase that is not the current one and an item
+// instance outside it (#927). The item type registry validates the body
+// against the instance's definition (validateResponse); a refusal is a 400
+// with one localized message (es_CL or en_US, from Accept-Language) and no
+// schema report. A refusal writes nothing, notifies no teacher and
+// dispatches no hook.
+//
+// An accepted response is appended to the participant's history of the item
+// instance as its next iteration (helpers/response-store.js), and answered
+// with 201 and the stored row. An identical resubmission (same normalized
+// body and item revision as the latest iteration) stores nothing, notifies
+// no teacher, dispatches no hook, and is answered with 200 and that row.
 //
 // Just after an automatic advance, the policy also accepts a response to the
 // previous phase (#1114). It is stored against that phase, and the teacher's
@@ -175,76 +175,86 @@ router.post("/activities/:id/response", async (req, res) => {
         return res.status(401).json({ error: "Unauthorized user." });
     }
 
-    const { questionId } = req.body;
-
-    if (!questionId || isNaN(Number(questionId))) {
-        return res.status(400).json({ error: "Missing or invalid questionId." });
+    const locale = responseMessageLocale(req.acceptsLanguages());
+    const request = parseResponseRequest(req.body, locale);
+    if (!request.ok) {
+        return res.status(request.status).json({ error: request.error, code: request.code });
     }
 
     try {
         const decision = await evaluateStudentResponse({
             sessionId,
             userId,
-            questionId: Number(questionId),
-            payload:    req.body,
+            itemInstanceId: request.itemInstanceId,
+            phaseId:        request.phaseId,
         });
         if (!decision.allowed) {
             return res.status(decision.status).json({ error: decision.error, code: decision.code });
         }
 
-        const { phaseId, previousPhase, designType, taskId, task } = decision;
-        const handler = responseSubmissionHandlers[designType];
-
-        if (!handler) {
-            return res.status(400).json({ error: `Unsupported design type: ${designType}` });
+        const { phaseId, previousPhase, itemInstance } = decision;
+        const validation = validateResponse({
+            itemType:   itemInstance.itemType,
+            definition: itemInstance.definition,
+            body:       request.body,
+        });
+        if (!validation.ok) {
+            const refused = responseRefusal(validation.errors, {
+                definition: itemInstance.definition,
+                locale,
+            });
+            if (refused.code === RESPONSE_REQUEST_CODES.ITEM_NOT_ANSWERABLE) {
+                // Codes and paths only: the body is the student's.
+                console.warn("[responses] An item instance refused a response for its own state.",
+                    JSON.stringify({
+                        itemInstanceId: itemInstance.id,
+                        errors:         validation.errors.map(({ code, path }) => ({ code, path })),
+                    }));
+            }
+            return res.status(refused.status).json({ error: refused.error, code: refused.code });
         }
 
-        const { responseId, notification: notificationData } = await handler({
+        const { response, created } = await responseSubmissionEffects.store({
+            itemInstance,
             userId,
-            phaseId,
-            taskId,
-            task,
-            payload: req.body,
+            responseSchema: validation.responseSchema,
+            body:           validation.response,
         });
 
-        responseSubmissionEffects.notifyTeacher(sessionId, phaseId, notificationData);
-        if (!previousPhase) {
-            responseSubmissionEffects.dispatchHook({
-                sessionId,
-                phaseId,
-                userId,
-                questionId:      Number(questionId),
-                designType,
-                requestPayload:  req.body,
-                responsePayload: notificationData,
-                // The stored response row, recorded on each hook job (#946).
-                source:          responseId
-                    ? { kind: JOB_SOURCE_KIND.RESPONSE, id: responseId }
-                    : null,
+        if (created) {
+            const { notification, hookContext } = legacyResponseSignals({
+                sessionId, phaseId, userId, itemInstance, response,
             });
+            responseSubmissionEffects.notifyTeacher(sessionId, phaseId, notification);
+            if (!previousPhase) {
+                responseSubmissionEffects.dispatchHook(hookContext);
+            }
         }
 
-        return res.status(201).json({
-            status:  "ok",
-            message: "Response submitted successfully.",
+        return res.status(created ? 201 : 200).json({
+            status:   "ok",
+            message:  "Response submitted successfully.",
+            created,
+            response: {
+                id:             response.id,
+                itemInstanceId: response.itemInstanceId,
+                iteration:      response.iteration,
+                itemRevision:   response.itemRevision,
+                responseSchema: response.responseSchema,
+                body:           response.body,
+                submittedAt:    response.submittedAt,
+            },
         });
     } catch (error) {
-        if (error.statusCode) {
-            return res.status(error.statusCode).json({ error: error.message });
-        }
-
-        console.error(`Error submitting student response for session ${sessionId}:`, error);
+        console.error(`Error submitting student response for session ${sessionId}:`,
+            describeError(error));
         return res.status(500).json({ error: "Internal server error." });
     }
 });
 
-const responseSubmissionHandlers = {
-    semantic_differential: submitSemanticDifferentialResponse,
-    ranking:               submitRankingResponse,
-};
-
 // What an accepted response sets off, in an object so tests can observe it.
 export const responseSubmissionEffects = {
+    store:         storeResponse,
     notifyTeacher: emitResponseSubmittedNotification,
     dispatchHook:  dispatchStudentResponseHook,
 };
@@ -258,157 +268,6 @@ async function dispatchStudentResponseHook(context) {
     }
 }
 
-// Each response handler stores the response and returns `responseId`, the
-// stored row's id, with `notification`, the payload sent to the teacher and
-// passed to the hook as `responsePayload`.
-
-// `task` is the phase's question that the response policy found.
-async function submitSemanticDifferentialResponse({ userId, taskId: questionId, task, payload }) {
-    const value = Number(payload.value);
-    const justification = normalizeText(payload.justification);
-
-    if (!Number.isInteger(value) || value < 1 || value > Number(task.num_values)) {
-        throw badRequest(
-            `Invalid value. It must be an integer between 1 and ${Number(task.num_values)}.`
-        );
-    }
-
-    validateJustification({
-        justification,
-        requiresJustification: task.requires_justification,
-        minWordCount:          task.min_word_count,
-    });
-
-    const rows = await rpg2.execSQL({
-        dbcon: config.dbconnString,
-        sql:   `
-            WITH updated AS (
-                UPDATE differential_selection
-                SET sel = $1,
-                    comment = $2,
-                    stime = now()
-                WHERE did = $3
-                    AND uid = $4
-                    AND iteration = 0
-                RETURNING id
-            ),
-            inserted AS (
-                INSERT INTO differential_selection (uid, did, sel, comment, iteration, stime)
-                SELECT $5, $6, $7, $8, 0, now()
-                WHERE NOT EXISTS (
-                    SELECT 1 FROM updated
-                )
-                RETURNING id
-            )
-            SELECT id FROM updated
-            UNION ALL
-            SELECT id FROM inserted
-            ORDER BY id DESC
-            LIMIT 1;
-        `,
-        sqlParams: [
-            rpg2.param("plain", value),
-            rpg2.param("plain", justification),
-            rpg2.param("plain", questionId),
-            rpg2.param("plain", userId),
-            rpg2.param("plain", userId),
-            rpg2.param("plain", questionId),
-            rpg2.param("plain", value),
-            rpg2.param("plain", justification),
-        ],
-    });
-
-    return {
-        responseId:   storedResponseId(rows),
-        notification: {
-            type:    "semantic_differential",
-            uid:     userId,
-            did:     questionId,
-            sel:     value,
-            comment: justification,
-        },
-    };
-}
-
-// `task` is the phase's ranking item that the response policy found, from
-// `itemId` or `questionId`.
-async function submitRankingResponse({ phaseId, userId, taskId: itemId, task, payload }) {
-    const order = Number(payload.order);
-    const justification = normalizeText(payload.justification);
-
-    if (!Number.isInteger(order) || order < 1) {
-        throw badRequest("Invalid order. It must be an integer greater than or equal to 1.");
-    }
-
-    validateJustification({
-        justification,
-        requiresJustification: task.requires_justification,
-        minWordCount:          task.min_word_count,
-    });
-
-    const rows = await rpg2.execSQL({
-        dbcon: config.dbconnString,
-        sql:   `
-            WITH updated AS (
-                UPDATE actor_selection
-                SET orden = $1,
-                    description = $2,
-                    stime = now()
-                WHERE actorid = $3
-                    AND uid = $4
-                    AND stageid = $5
-                RETURNING id
-            ),
-            inserted AS (
-                INSERT INTO actor_selection (uid, actorid, orden, description, stageid, stime)
-                SELECT $6, $7, $8, $9, $10, now()
-                WHERE NOT EXISTS (
-                    SELECT 1 FROM updated
-                )
-                RETURNING id
-            )
-            SELECT id FROM updated
-            UNION ALL
-            SELECT id FROM inserted
-            ORDER BY id DESC
-            LIMIT 1;
-        `,
-        sqlParams: [
-            rpg2.param("plain", order),
-            rpg2.param("plain", justification),
-            rpg2.param("plain", itemId),
-            rpg2.param("plain", userId),
-            rpg2.param("plain", phaseId),
-            rpg2.param("plain", userId),
-            rpg2.param("plain", itemId),
-            rpg2.param("plain", order),
-            rpg2.param("plain", justification),
-            rpg2.param("plain", phaseId),
-        ],
-    });
-
-    return {
-        responseId:   storedResponseId(rows),
-        notification: {
-            type:  "ranking",
-            uid:   userId,
-            items: [
-                {
-                    actorid:     itemId,
-                    orden:       order,
-                    description: justification,
-                },
-            ],
-        },
-    };
-}
-
-// The id of the response row a submission updated or inserted, or null.
-function storedResponseId(rows) {
-    const id = Number(rows?.[0]?.id);
-    return Number.isSafeInteger(id) && id > 0 ? id : null;
-}
-
 function emitResponseSubmittedNotification(sessionId, phaseId, responsePayload) {
     if (!teacherNotifications?.responseSubmitted) {
         console.warn("Teacher socket notification service is not initialized.");
@@ -420,37 +279,6 @@ function emitResponseSubmittedNotification(sessionId, phaseId, responsePayload) 
         phaseId,
         responsePayload
     );
-}
-
-function validateJustification({ justification, requiresJustification, minWordCount }) {
-    const hasJustification = Boolean(justification);
-    const minimumWordCount = Number(minWordCount) || 0;
-
-    if (requiresJustification && !hasJustification) {
-        throw badRequest("Justification is required for this item.");
-    }
-
-    if (hasJustification && minimumWordCount > 0 && countWords(justification) < minimumWordCount) {
-        throw badRequest(`Justification must contain at least ${minimumWordCount} words.`);
-    }
-}
-
-function normalizeText(value) {
-    if (value === undefined || value === null) {
-        return null;
-    }
-    const text = String(value).trim();
-    return text.length ? text : null;
-}
-
-function countWords(value) {
-    return String(value).trim().split(/\s+/u).filter(Boolean).length;
-}
-
-function badRequest(message) {
-    const error = new Error(message);
-    error.statusCode = 400;
-    return error;
 }
 
 export default router;

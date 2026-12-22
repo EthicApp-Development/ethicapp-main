@@ -1,9 +1,11 @@
 // The response submission policy (#927, epic #923): one test per refusal,
 // and the students it must let through, a student without a group in a team
 // phase among them; and the grace window for the previous phase after an
-// automatic advance (#1114, epic #1105). The database reads are replaced by
-// fakes over a small in-memory activity, so nothing here needs PostgreSQL;
-// the integration suite runs the same rules against the real SQL
+// automatic advance (#1114, epic #1105). Responses answer item instances
+// (#1372): the policy finds the instance among the session's own that are
+// not superseded. The database reads are replaced by fakes over a small
+// in-memory activity, so nothing here needs PostgreSQL; the integration
+// suite runs the same rules against the real SQL
 // (controllers/activities/__tests__/deadline-grace-window.integration-test.mjs).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -30,12 +32,15 @@ const EARLIER_PHASE = 98;
 const PREVIOUS_PHASE = 99;
 const INDIVIDUAL_PHASE = 100;
 const TEAM_PHASE = 101;
-const QUESTION = 1;
-const TEAM_QUESTION = 2;
-const PREVIOUS_QUESTION = 3;
-const EARLIER_QUESTION = 4;
-const PREVIOUS_RANKING_ITEM = 8;
-const RANKING_ITEM = 7;
+const OTHER_SESSION_PREVIOUS_PHASE = 199;
+
+// Item instances, by id: [session, phase].
+const ITEM = 1;
+const TEAM_ITEM = 2;
+const PREVIOUS_ITEM = 3;
+const EARLIER_ITEM = 4;
+const SUPERSEDED_ITEM = 5;
+const OTHER_SESSION_ITEM = 6;
 
 const IN_PROGRESS = 2;
 const FINISHED = 3;
@@ -51,7 +56,6 @@ function activity(overrides = {}) {
                 status:                            IN_PROGRESS,
                 archived:                          false,
                 current_stage:                     INDIVIDUAL_PHASE,
-                design_type:                       "semantic_differential",
                 current_phase_start_trigger:       "teacher",
                 current_phase_seconds_since_start: "60.000000",
                 previous_phase_id:                 PREVIOUS_PHASE,
@@ -62,23 +66,19 @@ function activity(overrides = {}) {
                 status:                            IN_PROGRESS,
                 archived:                          false,
                 current_stage:                     200,
-                design_type:                       "semantic_differential",
                 current_phase_start_trigger:       "deadline",
                 current_phase_seconds_since_start: "1.000000",
-                previous_phase_id:                 199,
+                previous_phase_id:                 OTHER_SESSION_PREVIOUS_PHASE,
                 participants:                      [OUTSIDER],
             }],
         ]),
-        phases: new Map([
-            [EARLIER_PHASE, { type: "individual", tasks: [EARLIER_QUESTION], groups: [] }],
-            [PREVIOUS_PHASE, {
-                type:   "individual",
-                tasks:  [PREVIOUS_QUESTION, PREVIOUS_RANKING_ITEM],
-                groups: [],
-            }],
-            [INDIVIDUAL_PHASE, { type: "individual", tasks: [QUESTION, RANKING_ITEM], groups: [] }],
-            [TEAM_PHASE, { type: "team", tasks: [TEAM_QUESTION], groups: [[STUDENT]] }],
-            [199, { type: "individual", tasks: [PREVIOUS_QUESTION], groups: [] }],
+        itemInstances: new Map([
+            [ITEM, { sessionId: SESSION_ID, phaseId: INDIVIDUAL_PHASE }],
+            [TEAM_ITEM, { sessionId: SESSION_ID, phaseId: TEAM_PHASE }],
+            [PREVIOUS_ITEM, { sessionId: SESSION_ID, phaseId: PREVIOUS_PHASE }],
+            [EARLIER_ITEM, { sessionId: SESSION_ID, phaseId: EARLIER_PHASE }],
+            [SUPERSEDED_ITEM, { sessionId: SESSION_ID, phaseId: INDIVIDUAL_PHASE, superseded: true }],
+            [OTHER_SESSION_ITEM, { sessionId: OTHER_SESSION_ID, phaseId: OTHER_SESSION_PREVIOUS_PHASE }],
         ]),
         anonymized: new Set([FORGOTTEN_STUDENT]),
     };
@@ -93,8 +93,19 @@ function afterDeadlineAdvance(seconds = "2.500000", overrides = {}) {
     });
 }
 
+function instance(id, phaseId) {
+    return {
+        id,
+        phaseId,
+        itemKey:    `key-${id}`,
+        itemType:   "semantic-differential",
+        definition: { points: 5 },
+        revision:   1,
+    };
+}
+
 function fakes(world = activity()) {
-    const calls = { readSession: 0, findTask: [], warnings: [] };
+    const calls = { readSession: 0, findItemInstance: [], warnings: [] };
     return {
         calls,
         dependencies: {
@@ -113,11 +124,13 @@ function fakes(world = activity()) {
                 delete row.participants;
                 return row;
             },
-            findTask: async (lookup) => {
-                calls.findTask.push(lookup);
-                const phase = world.phases.get(lookup.phaseId);
-                return phase?.tasks.includes(lookup.taskId)
-                    ? { id: lookup.taskId, num_values: 5 }
+            // STUDENT_RESPONSE_ITEM_INSTANCE_SQL: in the session, not
+            // superseded.
+            findItemInstance: async (lookup) => {
+                calls.findItemInstance.push(lookup);
+                const found = world.itemInstances.get(lookup.itemInstanceId);
+                return found && found.sessionId === lookup.sessionId && !found.superseded
+                    ? instance(lookup.itemInstanceId, found.phaseId)
                     : null;
             },
             warn: (message, entry) => calls.warnings.push({ message, entry }),
@@ -127,13 +140,20 @@ function fakes(world = activity()) {
 
 function evaluate(request, dependencies) {
     return evaluateStudentResponse({
-        sessionId:  SESSION_ID,
-        userId:     STUDENT,
-        questionId: QUESTION,
-        payload:    { phaseId: INDIVIDUAL_PHASE, questionId: QUESTION, value: 3 },
+        sessionId:      SESSION_ID,
+        userId:         STUDENT,
+        itemInstanceId: ITEM,
+        phaseId:        INDIVIDUAL_PHASE,
         ...request,
     }, dependencies);
 }
+
+const NOT_IN_PHASE = Object.freeze({
+    allowed: false,
+    status:  400,
+    code:    RESPONSE_REFUSAL_CODES.QUESTION_NOT_IN_PHASE,
+    error:   "Item not found in the current phase.",
+});
 
 describe("student response policy: refusals", () => {
     it("answers a student of another session as an unknown session, and logs it", async () => {
@@ -185,7 +205,7 @@ describe("student response policy: refusals", () => {
 
         assert.equal(decision.status, 409);
         assert.equal(decision.code, RESPONSE_REFUSAL_CODES.ACTIVITY_FINISHED);
-        assert.deepEqual(calls.findTask, []);
+        assert.deepEqual(calls.findItemInstance, []);
     });
 
     it("refuses an archived activity", async () => {
@@ -195,7 +215,7 @@ describe("student response policy: refusals", () => {
 
         assert.equal(decision.status, 409);
         assert.equal(decision.code, RESPONSE_REFUSAL_CODES.ACTIVITY_FINISHED);
-        assert.deepEqual(calls.findTask, []);
+        assert.deepEqual(calls.findItemInstance, []);
     });
 
     it("refuses an activity with no active phase", async () => {
@@ -218,55 +238,53 @@ describe("student response policy: refusals", () => {
 
         assert.equal(decision.status, 409);
         assert.equal(decision.code, RESPONSE_REFUSAL_CODES.PHASE_CHANGED);
-        assert.deepEqual(calls.findTask, []);
+        assert.deepEqual(calls.findItemInstance, []);
+    });
+
+    it("refuses an item instance of an old phase without phaseId as a changed phase", async () => {
+        const { calls, dependencies } = fakes(activity({ current_stage: TEAM_PHASE }));
+
+        const decision = await evaluate({ phaseId: undefined }, dependencies);
+
+        assert.equal(decision.status, 409);
+        assert.equal(decision.code, RESPONSE_REFUSAL_CODES.PHASE_CHANGED);
+        assert.deepEqual(calls.findItemInstance, [{ itemInstanceId: ITEM, sessionId: SESSION_ID }]);
     });
 
     it("treats a phaseId that is not a phase id as a changed phase", async () => {
         const { dependencies } = fakes();
 
-        const decision = await evaluate({ payload: { phaseId: "abc" } }, dependencies);
+        const decision = await evaluate({ phaseId: "abc" }, dependencies);
 
         assert.equal(decision.code, RESPONSE_REFUSAL_CODES.PHASE_CHANGED);
     });
 
-    it("refuses a design type that takes no responses", async () => {
-        const { calls, dependencies } = fakes(activity({ design_type: null }));
+    it("refuses an item instance of another phase of the session", async () => {
+        const { dependencies } = fakes();
+
+        assert.deepEqual(await evaluate({ itemInstanceId: TEAM_ITEM }, dependencies), NOT_IN_PHASE);
+    });
+
+    it("refuses an item instance of another session, a superseded one, an unknown one "
+        + "and an id that is not an id", async () => {
+        const { calls, dependencies } = fakes();
+
+        for (const itemInstanceId of [OTHER_SESSION_ITEM, SUPERSEDED_ITEM, 777, "x", null]) {
+            for (const phaseId of [INDIVIDUAL_PHASE, undefined]) {
+                assert.deepEqual(await evaluate({ itemInstanceId, phaseId }, dependencies),
+                    NOT_IN_PHASE, `${itemInstanceId} with phase ${phaseId}`);
+            }
+        }
+        // An id that is not an id reads nothing.
+        assert.equal(calls.findItemInstance.length, 6);
+    });
+
+    it("no longer refuses by design type", async () => {
+        const { dependencies } = fakes(activity({ design_type: null }));
 
         const decision = await evaluate({}, dependencies);
 
-        assert.equal(decision.status, 400);
-        assert.equal(decision.code, RESPONSE_REFUSAL_CODES.UNSUPPORTED_DESIGN_TYPE);
-        assert.deepEqual(calls.findTask, []);
-    });
-
-    it("refuses a question that is not in the current phase", async () => {
-        const { dependencies } = fakes();
-
-        const decision = await evaluate({
-            questionId: TEAM_QUESTION,
-            payload:    { phaseId: INDIVIDUAL_PHASE, questionId: TEAM_QUESTION },
-        }, dependencies);
-
-        assert.deepEqual(decision, {
-            allowed: false,
-            status:  400,
-            code:    RESPONSE_REFUSAL_CODES.QUESTION_NOT_IN_PHASE,
-            error:   "Question not found in the current phase.",
-        });
-    });
-
-    it("refuses a ranking item that is not in the current phase, or not an id", async () => {
-        const { calls, dependencies } = fakes(activity({ design_type: "ranking" }));
-
-        const missing = await evaluate({ payload: { itemId: TEAM_QUESTION } }, dependencies);
-        const invalid = await evaluate({ payload: { itemId: "x" } }, dependencies);
-
-        for (const decision of [missing, invalid]) {
-            assert.equal(decision.status, 400);
-            assert.equal(decision.code, RESPONSE_REFUSAL_CODES.QUESTION_NOT_IN_PHASE);
-            assert.equal(decision.error, "Ranking item not found in the current phase.");
-        }
-        assert.equal(calls.findTask.length, 1);
+        assert.equal(decision.allowed, true);
     });
 });
 
@@ -280,25 +298,17 @@ describe("student response policy: enrolled students", () => {
             allowed:       true,
             phaseId:       INDIVIDUAL_PHASE,
             previousPhase: false,
-            designType:    "semantic_differential",
-            taskId:        QUESTION,
-            task:          { id: QUESTION, num_values: 5 },
+            itemInstance:  instance(ITEM, INDIVIDUAL_PHASE),
         });
-        assert.deepEqual(calls.findTask, [{
-            designType: "semantic_differential",
-            phaseId:    INDIVIDUAL_PHASE,
-            taskId:     QUESTION,
-        }]);
+        assert.deepEqual(calls.findItemInstance, [{ itemInstanceId: ITEM, sessionId: SESSION_ID }]);
         assert.deepEqual(calls.warnings, []);
     });
 
     it("lets a student with a group answer a team phase", async () => {
         const { dependencies } = fakes(activity({ current_stage: TEAM_PHASE }));
 
-        const decision = await evaluate({
-            questionId: TEAM_QUESTION,
-            payload:    { phaseId: TEAM_PHASE, questionId: TEAM_QUESTION },
-        }, dependencies);
+        const decision = await evaluate({ itemInstanceId: TEAM_ITEM, phaseId: TEAM_PHASE },
+            dependencies);
 
         assert.equal(decision.allowed, true);
         assert.equal(decision.phaseId, TEAM_PHASE);
@@ -308,47 +318,37 @@ describe("student response policy: enrolled students", () => {
         const { dependencies } = fakes(activity({ current_stage: TEAM_PHASE }));
 
         const decision = await evaluate({
-            userId:     GROUPLESS_STUDENT,
-            questionId: TEAM_QUESTION,
-            payload:    { phaseId: TEAM_PHASE, questionId: TEAM_QUESTION },
+            userId:         GROUPLESS_STUDENT,
+            itemInstanceId: TEAM_ITEM,
+            phaseId:        TEAM_PHASE,
         }, dependencies);
 
         assert.equal(decision.allowed, true);
         assert.equal(decision.phaseId, TEAM_PHASE);
-        assert.equal(decision.taskId, TEAM_QUESTION);
+        assert.equal(decision.itemInstance.id, TEAM_ITEM);
     });
 
-    it("accepts a payload without phaseId, or with it as a string", async () => {
+    it("accepts a request without phaseId, or with it or the instance id as a string", async () => {
         const { dependencies } = fakes();
 
-        const withoutPhase = await evaluate({ payload: { questionId: QUESTION } }, dependencies);
-        const asString = await evaluate(
-            { payload: { phaseId: String(INDIVIDUAL_PHASE) } },
-            dependencies,
-        );
+        const withoutPhase = await evaluate({ phaseId: undefined }, dependencies);
+        const nullPhase = await evaluate({ phaseId: null }, dependencies);
+        const asString = await evaluate({
+            phaseId:        String(INDIVIDUAL_PHASE),
+            itemInstanceId: String(ITEM),
+        }, dependencies);
 
-        assert.equal(withoutPhase.allowed, true);
-        assert.equal(asString.allowed, true);
-    });
-
-    it("finds a ranking item by itemId, or by questionId", async () => {
-        const { calls, dependencies } = fakes(activity({ design_type: "ranking" }));
-
-        const byItem = await evaluate({ payload: { itemId: RANKING_ITEM } }, dependencies);
-        const byQuestion = await evaluate({ questionId: RANKING_ITEM, payload: {} }, dependencies);
-
-        assert.equal(byItem.allowed, true);
-        assert.equal(byItem.taskId, RANKING_ITEM);
-        assert.equal(byQuestion.allowed, true);
-        const designTypes = calls.findTask.map(({ designType }) => designType);
-        assert.deepEqual(designTypes, ["ranking", "ranking"]);
+        for (const decision of [withoutPhase, nullPhase, asString]) {
+            assert.equal(decision.allowed, true);
+            assert.equal(decision.phaseId, INDIVIDUAL_PHASE);
+        }
     });
 });
 
 describe("student response policy: grace window after an automatic advance (#1114)", () => {
     const previousAnswer = (overrides = {}) => ({
-        questionId: PREVIOUS_QUESTION,
-        payload:    { phaseId: PREVIOUS_PHASE, questionId: PREVIOUS_QUESTION, value: 4 },
+        itemInstanceId: PREVIOUS_ITEM,
+        phaseId:        PREVIOUS_PHASE,
         ...overrides,
     });
 
@@ -361,40 +361,37 @@ describe("student response policy: grace window after an automatic advance (#111
             allowed:       true,
             phaseId:       PREVIOUS_PHASE,
             previousPhase: true,
-            designType:    "semantic_differential",
-            taskId:        PREVIOUS_QUESTION,
-            task:          { id: PREVIOUS_QUESTION, num_values: 5 },
+            itemInstance:  instance(PREVIOUS_ITEM, PREVIOUS_PHASE),
         });
-        assert.deepEqual(calls.findTask, [{
-            designType: "semantic_differential",
-            phaseId:    PREVIOUS_PHASE,
-            taskId:     PREVIOUS_QUESTION,
-        }]);
+        assert.deepEqual(calls.findItemInstance,
+            [{ itemInstanceId: PREVIOUS_ITEM, sessionId: SESSION_ID }]);
     });
 
-    it("accepts the previous phase's id as a string, and a ranking item of it", async () => {
-        const { dependencies } = fakes(afterDeadlineAdvance("0.2", { design_type: "ranking" }));
+    it("takes the previous phase from the item instance when there is no phaseId", async () => {
+        const { dependencies } = fakes(afterDeadlineAdvance("0.2"));
 
-        const decision = await evaluate({
-            questionId: PREVIOUS_RANKING_ITEM,
-            payload:    {
-                phaseId: String(PREVIOUS_PHASE),
-                itemId:  PREVIOUS_RANKING_ITEM,
-                order:   1,
-            },
-        }, dependencies);
+        const decision = await evaluate(previousAnswer({ phaseId: undefined }), dependencies);
 
         assert.equal(decision.allowed, true);
         assert.equal(decision.phaseId, PREVIOUS_PHASE);
         assert.equal(decision.previousPhase, true);
-        assert.equal(decision.taskId, PREVIOUS_RANKING_ITEM);
+    });
+
+    it("accepts the previous phase's id as a string", async () => {
+        const { dependencies } = fakes(afterDeadlineAdvance("0.2"));
+
+        const decision = await evaluate(previousAnswer({ phaseId: String(PREVIOUS_PHASE) }),
+            dependencies);
+
+        assert.equal(decision.allowed, true);
+        assert.equal(decision.phaseId, PREVIOUS_PHASE);
     });
 
     it("keeps accepting the current phase in the window, as a current answer", async () => {
         const { dependencies } = fakes(afterDeadlineAdvance());
 
         const withPhase = await evaluate({}, dependencies);
-        const withoutPhase = await evaluate({ payload: { questionId: QUESTION } }, dependencies);
+        const withoutPhase = await evaluate({ phaseId: undefined }, dependencies);
 
         for (const decision of [withPhase, withoutPhase]) {
             assert.equal(decision.allowed, true);
@@ -405,13 +402,14 @@ describe("student response policy: grace window after an automatic advance (#111
 
     it("refuses the previous phase once the window has passed", async () => {
         for (const seconds of [String(DEADLINE_GRACE_WINDOW_SECONDS), "15.000001", "3600"]) {
-            const { calls, dependencies } = fakes(afterDeadlineAdvance(seconds));
+            for (const phaseId of [PREVIOUS_PHASE, undefined]) {
+                const { dependencies } = fakes(afterDeadlineAdvance(seconds));
 
-            const decision = await evaluate(previousAnswer(), dependencies);
+                const decision = await evaluate(previousAnswer({ phaseId }), dependencies);
 
-            assert.equal(decision.status, 409, `after ${seconds} s`);
-            assert.equal(decision.code, RESPONSE_REFUSAL_CODES.PHASE_CHANGED);
-            assert.deepEqual(calls.findTask, []);
+                assert.equal(decision.status, 409, `after ${seconds} s`);
+                assert.equal(decision.code, RESPONSE_REFUSAL_CODES.PHASE_CHANGED);
+            }
         }
     });
 
@@ -424,30 +422,30 @@ describe("student response policy: grace window after an automatic advance (#111
         const decision = await evaluate(previousAnswer(), dependencies);
 
         assert.equal(decision.code, RESPONSE_REFUSAL_CODES.PHASE_CHANGED);
-        assert.deepEqual(calls.findTask, []);
+        assert.deepEqual(calls.findItemInstance, []);
     });
 
     it("refuses an older phase in the window", async () => {
         const { calls, dependencies } = fakes(afterDeadlineAdvance());
 
-        const decision = await evaluate({
-            questionId: EARLIER_QUESTION,
-            payload:    { phaseId: EARLIER_PHASE, questionId: EARLIER_QUESTION, value: 2 },
-        }, dependencies);
+        const decision = await evaluate({ itemInstanceId: EARLIER_ITEM, phaseId: EARLIER_PHASE },
+            dependencies);
+        const withoutPhase = await evaluate({ itemInstanceId: EARLIER_ITEM, phaseId: undefined },
+            dependencies);
 
         assert.equal(decision.code, RESPONSE_REFUSAL_CODES.PHASE_CHANGED);
-        assert.deepEqual(calls.findTask, []);
+        assert.equal(withoutPhase.code, RESPONSE_REFUSAL_CODES.PHASE_CHANGED);
+        assert.equal(calls.findItemInstance.length, 1);
     });
 
     it("refuses a phase of another session, even the previous phase there", async () => {
         const { calls, dependencies } = fakes(afterDeadlineAdvance());
 
-        const decision = await evaluate(previousAnswer({
-            payload: { phaseId: 199, questionId: PREVIOUS_QUESTION, value: 4 },
-        }), dependencies);
+        const decision = await evaluate(previousAnswer({ phaseId: OTHER_SESSION_PREVIOUS_PHASE }),
+            dependencies);
 
         assert.equal(decision.code, RESPONSE_REFUSAL_CODES.PHASE_CHANGED);
-        assert.deepEqual(calls.findTask, []);
+        assert.deepEqual(calls.findItemInstance, []);
     });
 
     it("refuses any other phase while the first phase is current", async () => {
@@ -472,17 +470,14 @@ describe("student response policy: grace window after an automatic advance (#111
         assert.equal(decision.code, RESPONSE_REFUSAL_CODES.PHASE_CHANGED);
     });
 
-    it("refuses a question that is not in the previous phase", async () => {
+    it("refuses an item instance that is not in the previous phase", async () => {
         const { calls, dependencies } = fakes(afterDeadlineAdvance());
 
-        const decision = await evaluate({
-            questionId: QUESTION,
-            payload:    { phaseId: PREVIOUS_PHASE, questionId: QUESTION, value: 3 },
-        }, dependencies);
+        const decision = await evaluate({ itemInstanceId: ITEM, phaseId: PREVIOUS_PHASE },
+            dependencies);
 
-        assert.equal(decision.status, 400);
-        assert.equal(decision.code, RESPONSE_REFUSAL_CODES.QUESTION_NOT_IN_PHASE);
-        assert.deepEqual(calls.findTask.map(({ phaseId }) => phaseId), [PREVIOUS_PHASE]);
+        assert.deepEqual(decision, NOT_IN_PHASE);
+        assert.deepEqual(calls.findItemInstance, [{ itemInstanceId: ITEM, sessionId: SESSION_ID }]);
     });
 
     it("refuses a student of another session before reading anything", async () => {
