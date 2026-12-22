@@ -1,4 +1,9 @@
-import { normalizeJobSource, poolQuery, RESULT_STATUS } from "./external-service-jobs.service.js";
+import {
+    JOB_SOURCE_KIND,
+    normalizeJobSource,
+    poolQuery,
+    RESULT_STATUS,
+} from "./external-service-jobs.service.js";
 
 /**
  * What the collecting hooks read from EthicApp's database: which services
@@ -59,11 +64,16 @@ function validFilters(filters, allowedKeys = Object.keys(RESULT_FILTER_COLUMNS))
     return valid;
 }
 
-// The response or chat message the result's job processed (#946), or null
-// for a job that recorded none (other hooks, jobs older than V38) and for a
-// result with no job.
+// The response or chat message the result answers (#946), from the foreign
+// keys of V56 (#1375, epic #1364): the result's own `response_id` or
+// `chat_message_id`, else its job's. Null when neither names one (other
+// hooks, a result with no job). The polymorphic `source_kind`/`source_id` of
+// V38 are not read: report rows are keyed by `responses` and `chat_messages`
+// ids, which only the foreign keys name.
 function jobSourceFromRow(row) {
-    const source = normalizeJobSource({ kind: row.job_source_kind, id: row.job_source_id });
+    const { RESPONSE, CHAT_MESSAGE } = JOB_SOURCE_KIND;
+    const source = normalizeJobSource({ kind: RESPONSE, id: row.source_response_id })
+        ?? normalizeJobSource({ kind: CHAT_MESSAGE, id: row.source_chat_message_id });
     return source ? Object.freeze(source) : null;
 }
 
@@ -178,7 +188,8 @@ export class ExternalServiceReportResultsService {
                     r.item_instance_id, r.chat_room_id,
                     r.raw_payload, r.adapter_result, r.received_at,
                     j.hook_name AS job_hook_name,
-                    j.source_kind AS job_source_kind, j.source_id AS job_source_id
+                    COALESCE(r.response_id, j.response_id) AS source_response_id,
+                    COALESCE(r.chat_message_id, j.chat_message_id) AS source_chat_message_id
              FROM external_service_results r
              LEFT JOIN external_service_jobs j ON j.id = r.job_id
              WHERE ${clauses.join(" AND ")}
@@ -218,9 +229,11 @@ export class ExternalServiceReportResultsService {
  * to frozen `{ id, jobId, hookName, status, phaseId, itemInstanceId,
  * chatRoomId, groupId, userId,
  * source, rawPayload, adapterResult, receivedAt }`, oldest first. `source` is
- * the `{ kind, id }` the result's job recorded (#946): `kind` is `response` or
- * `chat_message`, and `id` a Number. It is null when the job recorded none or
- * the result has no job. Unknown or malformed filters reject with a TypeError.
+ * the `{ kind, id }` of the response or chat message the result answers
+ * (#946), read from the V56 foreign keys of the result or its job (#1375):
+ * `kind` is `response` (a `responses` id) or `chat_message` (a
+ * `chat_messages` id), and `id` a Number. It is null when neither names one.
+ * Unknown or malformed filters reject with a TypeError.
  *
  * `mediationDecisions()` resolves to the service's stored mediation decisions
  * of the session (#1222), oldest first, each with the job its callback

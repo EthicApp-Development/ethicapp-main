@@ -16,6 +16,43 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 /** The content types a chat message may have (#762, V56). */
 export const CHAT_CONTENT_TYPES = Object.freeze(["text/plain", "text/markdown"]);
 
+/**
+ * The only content type of a person's message (decision of 2026-12-21, epic
+ * #1364): participants and teachers write plain text. Only an external
+ * agent's message, which has no user, may be `text/markdown`.
+ */
+export const HUMAN_CHAT_CONTENT_TYPE = "text/plain";
+
+export const CHAT_REQUEST_CODES = Object.freeze({
+    UNSUPPORTED_CONTENT_TYPE: "UNSUPPORTED_CONTENT_TYPE",
+});
+
+const UNSUPPORTED_CONTENT_TYPE_MESSAGES = Object.freeze({
+    en_US: "Chat messages can only be plain text.",
+    es_CL: "Los mensajes del chat solo pueden ser texto plano.",
+});
+
+/**
+ * The refusal of the `content_type` a person sent with a chat message, or
+ * null when it is absent or `text/plain`. Pure.
+ *
+ * @param {unknown} contentType - The request's `content_type`.
+ * @param {"es_CL"|"en_US"} [locale="en_US"]
+ * @returns {{ status: 400, code: string, error: string }|null}
+ */
+export function humanContentTypeRefusal(contentType, locale = "en_US") {
+    if (contentType === undefined || contentType === null
+        || contentType === HUMAN_CHAT_CONTENT_TYPE) {
+        return null;
+    }
+    return {
+        status: 400,
+        code:   CHAT_REQUEST_CODES.UNSUPPORTED_CONTENT_TYPE,
+        error:  UNSUPPORTED_CONTENT_TYPE_MESSAGES[locale]
+            ?? UNSUPPORTED_CONTENT_TYPE_MESSAGES.en_US,
+    };
+}
+
 // The external_service_results id an agent chat message links to (#947),
 // lower-cased, or null when the value is missing or not a uuid.
 export function normalizeExternalServiceResultId(value) {
@@ -44,6 +81,10 @@ const chatMessageSchema = Yup.object({
     "result-link-for-agent-messages",
     "Only a message with externalAgentId can link a callback result.",
     value => !value?.externalServiceResultId || Boolean(value?.externalAgentId)
+).test(
+    "plain-text-for-people",
+    "A message with userId must be text/plain.",
+    value => !value?.userId || value?.contentType === HUMAN_CHAT_CONTENT_TYPE
 );
 
 function idOrNull(value) {
@@ -106,7 +147,9 @@ export const INSERT_CHAT_MESSAGE_SQL = `
  * @param {number|null} [data.parentId] - The message of the room it answers.
  * @param {string} data.content - From 1 to 2000 characters once trimmed.
  * @param {string} [data.contentType="text/plain"] - One of
- *     CHAT_CONTENT_TYPES.
+ *     CHAT_CONTENT_TYPES. A message with a user (a participant or a
+ *     teacher) is refused unless it is `text/plain`; only an agent's message
+ *     may be `text/markdown`.
  * @param {{ execSQL?: Function }} [dependencies] - Replaced in tests.
  * @returns {Promise<Object|false>} The saved `chat_messages` row, or false
  *     when the message is invalid or the room refuses it.
@@ -203,27 +246,48 @@ export async function countPhaseMessages(phaseId, { query = rpg2.execSQL } = {})
     }));
 }
 
-// $1 room id. The room's messages in order, with their authors.
-export const ROOM_TRANSCRIPT_SQL = `
-    SELECT m.id,
-           m.user_id AS uid,
-           CASE
+/**
+ * Who wrote the `chat_messages` row aliased `alias`, for the room transcript
+ * below and the activity's chat transcript report (#1375): `columns` selects
+ * `author_role` (`external_service` for an external agent's message, else
+ * the user's role), `author_name` (an agent's per-room name from its
+ * callback, #1026, else the agent row's name, else the user's stored name)
+ * and `external_service_id`; `joins` joins the message's user as `u` and its
+ * agent as `esa`.
+ *
+ * @param {string} [alias="m"]
+ * @returns {{ columns: string, joins: string }}
+ */
+export function chatMessageAuthorSql(alias = "m") {
+    return {
+        columns: `CASE
                WHEN esa.id IS NOT NULL THEN 'external_service'
                ELSE u.role
            END AS author_role,
            -- An agent's per-room name from its callback (#1026).
-           COALESCE(${externalAgentAuthorNameSql("m")}, esa.display_name, u.name) AS author_name,
-           esa.service_id AS external_service_id,
+           COALESCE(${externalAgentAuthorNameSql(alias)}, esa.display_name, u.name) AS author_name,
+           esa.service_id AS external_service_id`,
+        joins: `LEFT JOIN users AS u
+        ON u.id = ${alias}.user_id
+    LEFT JOIN external_service_agents AS esa
+        ON esa.id = ${alias}.external_agent_id`,
+    };
+}
+
+const MESSAGE_AUTHOR = chatMessageAuthorSql("m");
+
+// $1 room id. The room's messages in order, with their authors.
+export const ROOM_TRANSCRIPT_SQL = `
+    SELECT m.id,
+           m.user_id AS uid,
+           ${MESSAGE_AUTHOR.columns},
            m.content,
            m.content_type,
            m.created_at AS stime,
            m.parent_id,
            m.item_instance_id
     FROM chat_messages AS m
-    LEFT JOIN users AS u
-        ON u.id = m.user_id
-    LEFT JOIN external_service_agents AS esa
-        ON esa.id = m.external_agent_id
+    ${MESSAGE_AUTHOR.joins}
     WHERE m.chat_room_id = $1
     ORDER BY m.created_at ASC, m.id ASC
 `;

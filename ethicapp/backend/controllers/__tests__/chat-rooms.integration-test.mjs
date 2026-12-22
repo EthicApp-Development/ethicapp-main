@@ -3,16 +3,17 @@
 // phase is its room (`chat_rooms`), whose messages are `chat_messages`:
 //
 // - the room routes, GET and POST /chat_rooms/:id/messages: a participant of
-//   the room's group and the activity's teacher read and write; a
-//   participant of another group is refused; a closed room stays readable
-//   and refuses new messages;
+//   the room's group and the activity's teacher read and write, in plain
+//   text only; a participant of another group gets the 404 of an unknown
+//   room; a room of a phase that is not current, and a closed room, stay
+//   readable and refuse new messages with 403;
 // - the legacy adapters, GET /groups/:group_id/question/:question_id/
 //   chat_messages and POST /phases/:id/question/:question_id/chat_messages,
 //   which find the room from the phase and group and keep their response
 //   shapes;
 // - the message counts of GET /phases/:id/message_count;
 // - an external agent's message, stored in the room of its phase and group
-//   with the callback result it links to;
+//   with the callback result it links to, and as Markdown when it is;
 // - the composing signal, by `chatRoomId` and by the legacy `questionId`.
 //
 // The socket notifications are not configured, so the routes send none. The
@@ -247,8 +248,8 @@ describe("chat rooms", { skip: SKIP_REASON }, () => {
             assert.equal(sent.body.chat_message.content_type, "text/plain");
 
             const reply = await postRoom(fx.teacher, fx.ownRoomId, {
-                content:          "**Why?**",
-                content_type:     "text/markdown",
+                content:          "Why?",
+                content_type:     "text/plain",
                 parent_id:        sent.body.chat_message.id,
                 item_instance_id: fx.itemInstanceId,
             });
@@ -264,7 +265,7 @@ describe("chat rooms", { skip: SKIP_REASON }, () => {
                 user_id:          fx.teacher.uid,
                 parent_id:        sent.body.chat_message.id,
                 item_instance_id: fx.itemInstanceId,
-                content_type:     "text/markdown",
+                content_type:     "text/plain",
             });
 
             for (const reader of [fx.groupmate, fx.teacher]) {
@@ -278,19 +279,20 @@ describe("chat rooms", { skip: SKIP_REASON }, () => {
                     { uid: fx.student.uid, content: "Hello room", content_type: "text/plain", parent_id: null },
                     {
                         uid:          fx.teacher.uid,
-                        content:      "**Why?**",
-                        content_type: "text/markdown",
+                        content:      "Why?",
+                        content_type: "text/plain",
                         parent_id:    sent.body.chat_message.id,
                     },
                 ]);
             }
         });
 
-        it("refuse a participant of another group, and answer 404 for an unknown room", async () => {
-            assert.equal((await readRoom(fx.outsider, fx.ownRoomId)).status, 403);
-            assert.equal((await postRoom(fx.outsider, fx.ownRoomId, { content: "Intruder" })).status, 403);
-            assert.equal((await readRoom(fx.student, fx.otherRoomId)).status, 403);
-            assert.equal((await readRoom(fx.student, 2147483000)).status, 404);
+        it("answer a participant of another group as for an unknown room", async () => {
+            const unknown = await readRoom(fx.student, 2147483000);
+            assert.deepEqual(unknown, { status: 404, body: { error: "Chat room not found." } });
+            assert.deepEqual(await readRoom(fx.outsider, fx.ownRoomId), unknown);
+            assert.deepEqual(await postRoom(fx.outsider, fx.ownRoomId, { content: "Intruder" }), unknown);
+            assert.deepEqual(await readRoom(fx.student, fx.otherRoomId), unknown);
             assert.equal((await readRoom(fx.student, "abc")).status, 400);
 
             const intruders = await query(
@@ -317,6 +319,43 @@ describe("chat rooms", { skip: SKIP_REASON }, () => {
             });
             assert.equal(badType.status, 400);
         });
+
+        it("refuse Markdown from a participant and from the teacher, and store nothing", async () => {
+            const countOwn = async () => (await query(
+                "SELECT count(*)::int AS count FROM chat_messages WHERE chat_room_id = $1;",
+                [fx.ownRoomId]
+            ))[0].count;
+            const before = await countOwn();
+
+            for (const author of [fx.student, fx.teacher]) {
+                const refused = await postRoom(author, fx.ownRoomId, {
+                    content: "**Bold**", content_type: "text/markdown",
+                });
+                assert.equal(refused.status, 400);
+                assert.equal(refused.body.code, "UNSUPPORTED_CONTENT_TYPE");
+            }
+            // No other path stores a person's Markdown either.
+            assert.equal(await app.chatHelper.saveChatMessage({
+                chatRoomId: fx.ownRoomId, userId: fx.student.uid, content: "**Direct**",
+                contentType: "text/markdown",
+            }), false);
+            assert.equal(await countOwn(), before);
+        });
+
+        it("let a participant read a room of a phase that is not current, and refuse posting with 403",
+            async () => {
+                const laterGroupId = await createGroup(fx.sessionId, fx.laterPhaseId, [fx.student]);
+                const laterRoomId = await openRoom(fx.sessionId, fx.laterPhaseId, laterGroupId);
+
+                assert.equal((await readRoom(fx.student, laterRoomId)).status, 200);
+                assert.equal((await postRoom(fx.student, laterRoomId, { content: "Not yet" })).status, 403);
+                assert.equal((await readRoom(fx.outsider, laterRoomId)).status, 404);
+                const stored = await query(
+                    "SELECT count(*)::int AS count FROM chat_messages WHERE chat_room_id = $1;",
+                    [laterRoomId]
+                );
+                assert.equal(stored[0].count, 0);
+            });
     });
 
     describe("the legacy adapters", () => {
@@ -357,8 +396,9 @@ describe("chat rooms", { skip: SKIP_REASON }, () => {
             assert.equal(empty.status, 200);
             assert.deepEqual(empty.body, { chat_transcript: [], chat_room_id: null });
 
-            assert.equal((await legacyPost(fx.student, fx.roomlessGroupId)).status, 403);
-            assert.equal((await legacyRead(fx.student, fx.otherGroupId)).status, 403);
+            // Another group's chat is answered as an unknown group.
+            assert.equal((await legacyPost(fx.student, fx.roomlessGroupId)).status, 404);
+            assert.equal((await legacyRead(fx.student, fx.otherGroupId)).status, 404);
 
             const posted = await legacyPost(fx.latecomer, fx.roomlessGroupId, { content: "First message" });
             assert.equal(posted.status, 201);
@@ -482,6 +522,26 @@ describe("chat rooms", { skip: SKIP_REASON }, () => {
                 WHERE esa.service_id = $1;
             `, [serviceId]);
             assert.deepEqual(rows, [{ chat_room_id: fx.otherRoomId, user_id: null, service_id: serviceId }]);
+        });
+
+        it("keep Markdown, which only an agent may write", async () => {
+            const [agent] = await query(`
+                INSERT INTO external_service_agents (service_id, display_name)
+                VALUES ($1, 'Markdown agent')
+                RETURNING id;
+            `, [`integration-markdown-agent-${randomUUID()}`]);
+
+            const saved = await app.chatHelper.saveChatMessage({
+                chatRoomId:      fx.ownRoomId,
+                externalAgentId: agent.id,
+                content:         "**Consider** the other side.",
+                contentType:     "text/markdown",
+            });
+
+            assert.ok(saved);
+            const [stored] = await query("SELECT user_id, content_type FROM chat_messages WHERE id = $1;",
+                [saved.id]);
+            assert.deepEqual(stored, { user_id: null, content_type: "text/markdown" });
         });
     });
 

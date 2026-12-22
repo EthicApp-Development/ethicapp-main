@@ -1318,15 +1318,21 @@ own service and the report's session. No job or result row is created and no
 AI service is called. A handler that fails, times out or returns an invalid
 contribution gets its own outcome and is left out; the others are unaffected.
 
-From the cutover, the context names the report's item type: one responses
-report is built per item type, with `itemType` set, and the chat transcript
-has `itemType: null` (see "Hook contexts v2"). The v1 context names
-`designType`.
+Since #1375 the context is v2 and names the report's item type: one
+responses report is built per item type, with `itemType` set, and asks only
+the services whose `supportedItemTypes` names it; the chat transcript is by
+room, has `itemType: null` and asks every service that worked in the session
+(see "Hook contexts v2"). A stored result belongs to the report row of the
+response or chat message that the V56 foreign keys of the result or its job
+name (`response_id`, `chat_message_id`), which the reader hands to the
+adapter as `source`.
 
-Both semantic-differential reports merge the completed contributions (#945):
+Both reports merge the completed contributions (#945):
 columns after the report's own, by service in subscription order, and, in the
 chat transcript, contributed rows attributed to the service, or to the
-author a row names (`authorName`, #1228), and placed by time. Contributed rows must name a phase, question and group of the session.
+author a row names (`authorName`, #1228), and placed by time in the room of
+their phase and group. Contributed rows must name a phase, item instance and
+group of the session.
 The export's audit row records each contribution's outcome and counts, never
 its values. Without contributions the CSV is unchanged byte for byte. The dev
 mock adapters `mock-ai-response-review` and `mock-chat-agent` contribute, for

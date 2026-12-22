@@ -65,6 +65,8 @@ export const LATEST_ROOM_SQL = `
 // never had one, and returns it; no row when the group is not of the phase,
 // when it already has a room, open or closed, or when a concurrent insert
 // opened it first.
+//
+// Legacy: #1380 removes it with openRoomIfNone().
 export const OPEN_ROOM_IF_NONE_SQL = `
     INSERT INTO chat_rooms (session_id, phase_id, group_id)
     SELECT st.sesid, st.id, t.id
@@ -239,6 +241,10 @@ export async function getParticipantOpenRoom(phaseId, userId, { query = rpg2.exe
  *
  * Phase start opens rooms from #1371; this covers phases started before.
  *
+ * Legacy: #1380 removes it, with OPEN_ROOM_IF_NONE_SQL. It is also the only
+ * path that opens a room for a group created during a phase: if #930 adds
+ * groups mid-phase, it must open their rooms before this lazy path goes.
+ *
  * @param {number|string} phaseId
  * @param {number|string} groupId
  * @param {{ query?: Function }} [dependencies]
@@ -308,6 +314,9 @@ export async function resolveChatRoomAccess(
  * legacy routes and signals name it (phase and group): the group's access
  * context, with the open room, opened when the group never had one. Null
  * when the writer may not post, or the group's room is closed.
+ *
+ * Legacy: only the legacy routes and composing payload use it; #1380 removes
+ * it with them.
  *
  * @param {{ groupId: number|string, phaseId: number|string,
  *     userId: number|string, role: string }} request

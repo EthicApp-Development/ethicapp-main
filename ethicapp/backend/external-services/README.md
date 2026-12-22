@@ -722,7 +722,7 @@ carry the v2 contexts built by `hook-contexts.js` (#1376), with
 | `design-created` | After `POST /designs` answers, and after `POST /designs/:id/duplicate` (duplicate or import) commits the copy (`helpers/design-analyses-lifecycle-helper.js`) | Each design-scoped service whose generation was reserved, one dispatch per service (see "Design Analyses") | `trigger` (`"created"`), `designId`, `userId` (requester), `caseId`, `languageCode` (the case's), `design` (the design document), `analysisInput` and `inputHash` (from the service's `designAnalysisInput()`) |
 | `design-updated` | After `PATCH /designs/:id` answers (`trigger: "updated"`), and from `POST /designs/:id/analyses/:serviceId/generate` with the current design (`trigger: "generate"`) (`helpers/design-analyses-lifecycle-helper.js`) | As for `design-created` | As for `design-created`, with `trigger` `"updated"` or `"generate"` |
 | `callback-received` | `POST /external-services/callbacks` | Only the service named in the callback body | `serviceId`, `eventType`, `correlationId`, `eventId`, `requestPayload`, `rawBody`, `auth` |
-| `report-building` | `registry.collectReportContributions(reportType, context)`, while an activity report is built (#944; the reports call it from #945) | The registered services subscribed to it with at least one job in the session, whatever the policy. Not dispatched through `dispatchHook()` (see "Report building") | `reportType`, `serviceId`, `sessionId`, `designType`, `rows` |
+| `report-building` | `registry.collectReportContributions(reportType, context)`, while an activity report is built (#944; the reports call it from #945) | The registered services subscribed to it with at least one job in the session, whatever the policy; for a responses report, only those whose `supportedItemTypes` names its item type. Not dispatched through `dispatchHook()` (see "Report building") | `contextVersion` (2), `reportType`, `serviceId`, `sessionId`, `itemType`, `rows` (#1375) |
 | `student-results-reading` | `registry.collectStudentResults({ sessionId, userId })`, when a student loads an activity (#1125; the student route calls it from #1127) | The registered services subscribed to it that the session's design enables in any phase and its pinned policy version allows; the AI Additions connection is not required. Not dispatched through `dispatchHook()` (see "Student results reading") | `serviceId`, `sessionId`, `userId` |
 | `participant-activity` | `registry.dispatchEphemeralHook("participant-activity", context, { enabledServiceIds })`, from the student socket's `chatComposing` handler (#655, coalesced to one `composing` per participant and room every 12 s) | The subscribed services among the phase's enabled ones (none when the activity was launched with its AI services off) that the session's pinned policy version allows, with a usable AI Additions connection. Participants' signals only; the teacher's never reach it. Not dispatched through `dispatchHook()` (see "Ephemeral hooks") | `contextVersion` (2), `kind`, `sessionId`, `phaseId`, `groupId`, `chatRoomId`, `userId`, `receivedAt`, `ttlSeconds` (#1373) |
 | `user-forgotten` | The user erasure processor (`services/user-erasure/`), for each pending request in `user_erasure_requests`, of a forgotten student (#876) or teacher (#877) | Global (`globalHooks`), one AI Additions service at a time: the adapters that declare it and require the request's service. An erasure hook: it skips the policy (see "Erasure hooks") | `userId` (the forgotten account), `erasureRequestId` |
@@ -815,7 +815,9 @@ which ignores it. The report generator calls
 - asks the services that are registered, subscribed to `report-building` and
   have at least one `external_service_jobs` row (hook or room job) for
   `context.sessionId`. The AI service policy is not applied: the data was
-  produced while the service was allowed;
+  produced while the service was allowed. A responses report asks only those
+  whose `supportedItemTypes` names its `itemType` (`servicesForItemType()`,
+  #1375); the chat transcript, which is by room, asks all of them;
 - runs the handlers concurrently and awaits each one under its own timeout,
   `REPORT_CONTRIBUTION_TIMEOUT_MS` (5 s, no environment variable);
 - creates no job or result row, passes no `callback` and calls no remote
@@ -838,16 +840,21 @@ Every outcome but `completed` carries a short `reason` and is logged as one
 message, its stack and its contributed values are never logged: they can quote
 a student's text. Problems name paths and column ids only.
 `collectReportContributions` rejects only for an unknown report type, a context
-without a positive integer `sessionId` or without `rows`, or when the session's
-services cannot be read.
+without a positive integer `sessionId` or without `rows`, a responses context
+without `itemType`, or when the session's services cannot be read.
 
-**Context.** The handler's `context` is frozen:
-`{ reportType, serviceId, sessionId, designType, rows }`, where `reportType` is
-`responses` or `chat_transcript` and `rows` are the report's row keys:
+**Context.** The handler's `context` is the `report-building` context v2
+(`buildReportBuildingContext()`, `hook-contexts.js`; #1375), frozen, with
+its `serviceId`: `{ contextVersion: 2, reportType, serviceId, sessionId,
+itemType, rows }`. `reportType` is `responses`, built once per item type with
+that `itemType`, or `chat_transcript`, with `itemType: null`. `rows` are the
+report's row keys:
 
-- responses report: `{ responseId, phaseId, questionId, userId, groupId }`;
-- chat transcript: `{ messageId, phaseId, questionId, groupId, userId,
-  externalServiceId, externalServiceResultId, externalAgentName, time }`.
+- responses report: `{ responseId, itemInstanceId, itemKey, phaseId, userId,
+  groupId, iteration }`, one per `responses` row (every iteration);
+- chat transcript: `{ messageId, chatRoomId, phaseId, groupId, userId,
+  itemInstanceId, externalServiceId, externalServiceResultId,
+  externalAgentName, time }`, one per `chat_messages` row.
   `externalServiceResultId` is the `external_service_results` row an agent
   message was published from (#947), or `null`; `externalAgentName` is the
   name of the message's `external_service_agents` row, or `null` for a
@@ -855,8 +862,10 @@ services cannot be read.
   of a message whose callback a forgotten student's erasure redacted (#1155).
   `time` is ISO 8601.
 
-`phaseId` is the phase's `stages.id`, `questionId` the question's id
-(`differential.id`) and `groupId` the row's team.
+`phaseId` is the phase's `stages.id`, `itemInstanceId` the `item_instances`
+row the response answers or the message is about (`null` for a message about
+none), `itemKey` its key in the design, and `groupId` the response's stored
+group or the message's room's group. No row carries a v1 `questionId`.
 
 **Results reader.** The second argument is `{ results, signal }`. `signal` is an
 `AbortSignal` aborted when the handler's timeout expires. `results` is the
@@ -874,10 +883,13 @@ only; filters cannot widen that scope, and unknown or malformed filters reject
 with a `TypeError`. `hookName` is the hook of the job a result answers (for
 example `student-response-submitted`), or `null` for a result without a job.
 Unconsumed (`pending`) results are left out. `source` is the response or chat
-message the result's job processed (#946), as `{ kind: "response" |
-"chat_message", id }` with a numeric `id` (see "Jobs and `callback(result)`").
-It is `null` for a result without a job and for a job that recorded none,
-such as jobs of other hooks and jobs created before migration V38.
+message the result answers (#946), as `{ kind: "response" | "chat_message",
+id }` with a numeric `id`, read from the V56 foreign keys (#1375): the
+result's own `response_id` or `chat_message_id`, else its job's. `id` is
+therefore a `responses` or `chat_messages` id, the `rowKey` of the report row
+it belongs to. It is `null` when neither names one, such as jobs of other
+hooks and results without a job; the V38 `source_kind`/`source_id` columns
+are not read.
 `itemInstanceId` and `chatRoomId` are the item instance and chat room the
 result read from its job (V56, #1376), or `null`.
 
@@ -900,7 +912,7 @@ to add) or to:
 {
     columns: [{ id: "ats_title", label: "Title" }],         // label optional
     values:  [{ rowKey: 101, values: { ats_title: "..." } }],
-    rows:    [{ phaseId, questionId, groupId, time, message, authorName, values }], // chat transcript only
+    rows:    [{ phaseId, itemInstanceId, groupId, time, message, authorName, values }], // chat transcript only
 }
 ```
 
@@ -911,10 +923,12 @@ to add) or to:
   `messageId`) once at most, and map declared column ids to scalars: strings of
   at most 10,000 characters, finite numbers, booleans or `null`.
 - `rows` are accepted by the chat transcript only. `phaseId` is a positive
-  integer, `questionId` and `groupId` positive integers or `null`, `time` a
-  date (normalized to ISO 8601), `message` a string or `null`, and `values` as
-  above. The generator fills the identity columns itself and attributes the row
-  to the service (`author_role = external_service`, #945).
+  integer, `itemInstanceId` and `groupId` positive integers or `null`, `time`
+  a date (normalized to ISO 8601), `message` a string or `null`, and `values`
+  as above. The generator fills the identity columns itself and attributes the
+  row to the service (`author_role = external_service`, #945). A v1
+  `questionId` (a positive integer or `null`) is accepted and ignored until
+  #1376 moves the adapters to `itemInstanceId`; #1380 removes it.
 - `authorName` (optional, #1228) names who wrote a row, for a service with
   more than one agent: a string of at most 10,000 characters, or `null` for a
   row that no agent wrote, such as a record of what the service was given.
@@ -925,10 +939,12 @@ to add) or to:
   `invalid`. Long strings are not truncated.
 
 **Merging into the reports** (#945, `controllers/activities/report-contributions.js`).
-Both semantic-differential reports (`GET /activity/:session_id/full_report`
-and `GET /activity/:session_id/chat_transcript`) call the collector after
-reading their rows, with their own columns as `reservedColumnIds`. Ranking
-reports still answer 501.
+Both reports call the collector after reading their rows, with their own
+columns as `reservedColumnIds`: the responses report of one item type
+(`GET /activity/:session_id/full_report?item_type=<type>`, every iteration,
+superseded item instances only with `include_superseded=true`) and the chat
+transcript of every room (`GET /activity/:session_id/chat_transcript`), #1375.
+`GET /activity/:session_id/reports` lists the activity's item types.
 
 - Each completed contribution's columns are appended after the report's
   columns, grouped by service in subscription order (the outcomes' order). The
@@ -936,33 +952,35 @@ reports still answer 501.
   value for a column has an empty field. A service that adds no column, or
   whose contribution was left out, adds nothing to the header.
 - Contributed chat rows are checked against the session: `phaseId` must be a
-  phase of the session, `questionId` (when given) a question of that phase and
-  `groupId` (when given) a group of that phase. A row that fails makes its
+  phase of the session, `itemInstanceId` (when given) an item instance of that
+  phase and `groupId` (when given) a group of that phase. A row that fails makes its
   whole contribution `invalid`, logged and audited like the collector's
   outcomes; if the session cannot be read, the contribution is `failed`.
 - The generator fills a contributed row's transcript columns: `author_role` is
-  `external_service`, `external_service_id` the service id, `name` and
+  `external_service`, `external_service_id` the service id, `author_name` and
   `external_agent_id` come from the service's `external_service_agents` row
-  (the service id when it has none), the question columns from `questionId`,
-  `team_id` from `groupId`, and `phase_number` from `phaseId`. `id`, `user_id`,
-  `gender` and `reply_to` stay empty.
+  (the service id when it has none), `item_key` from `itemInstanceId`,
+  `team_id` from `groupId`, `chat_room_id` from the room of that phase and
+  group (the open one, else the latest), and `phase_number` from `phaseId`.
+  `id`, `user_id`, `gender` and `reply_to` stay empty.
 - A row's `authorName` (#1228) changes only its author columns. A string is
-  the row's `name`, trimmed and cut to 80 characters like the author names of
+  the row's `author_name`, trimmed and cut to 80 characters like the author names of
   published agent messages (`helpers/external-agent-author.js`); the row keeps
   the service's `external_agent_id`, which stands for every agent of the
   service, as on published messages whose `name` is the room's own name for
-  the agent (#1026). A blank string counts as absent. `null` leaves `name` and
+  the agent (#1026). A blank string counts as absent. `null` leaves `author_name` and
   `external_agent_id` empty. A contribution without `authorName` exports
   exactly as before.
-- Contributed rows are placed in the transcript's order (phase, question,
-  group, time, NULLs last). The report's own rows keep their order; a
+- Contributed rows are placed in the transcript's order (phase, group, room,
+  time, NULLs last). The report's own rows keep their order; a
   contributed row that ties one of them goes after it, and ties between
   contributed rows keep the service order.
 - Without any contributed column or row, the CSV is byte-identical to the
   report's own. The report is delivered whatever the outcomes, and its
   `row_count` counts contributed rows.
-- The export's audit row (`activity_report_exports.metadata`) records
-  `contributions`: one `{ serviceId, status, columns, values, rows }` per
+- The export's audit row (`activity_report_exports.metadata`) records the
+  responses report's `itemType` and `includeSuperseded` (#1375; `design_type`
+  is no longer written) and `contributions`: one `{ serviceId, status, columns, values, rows }` per
   service asked, with counts only, plus `reason` for an outcome other than
   `completed` and `problems` for an `invalid` one. It holds no contributed
   value. When the collector itself rejects, the report is delivered without

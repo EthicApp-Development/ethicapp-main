@@ -1,5 +1,7 @@
-// The report-building hook (epic #620, #944): its collecting dispatch, the
-// scoped results reader and the contribution contract.
+// The report-building hook (epic #620, #944): its collecting dispatch, with
+// the context v2 and the filter of responses reports by supported item types
+// (#1375, epic #1364), the scoped results reader and the contribution
+// contract.
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -18,6 +20,7 @@ import {
 import { captureWarnings } from "./capture-warnings.mjs";
 
 const SESSION_ID = 12;
+const ITEM_TYPE = "semantic-differential";
 
 // Student text that may appear in an adapter's error or data, and must never
 // reach a log.
@@ -40,19 +43,25 @@ async function captureConsole(fn) {
 }
 
 const RESPONSE_ROWS = [
-    { responseId: 101, phaseId: 1, questionId: 7, userId: 31, groupId: null },
-    { responseId: 102, phaseId: 1, questionId: 7, userId: 32, groupId: null },
+    { responseId: 101, itemInstanceId: 7, phaseId: 1, userId: 31, groupId: null, iteration: 1 },
+    { responseId: 102, itemInstanceId: 7, phaseId: 1, userId: 32, groupId: null, iteration: 1 },
 ];
 
 const CHAT_ROWS = [{
     messageId:         501,
+    chatRoomId:        9,
     phaseId:           2,
-    questionId:        7,
     groupId:           4,
     userId:            31,
+    itemInstanceId:    null,
     externalServiceId: null,
     time:              "2026-10-01T10:00:00.000Z",
 }];
+
+// A responses report's context v2, as buildReportBuildingContext() builds it.
+function responsesContext(rows = RESPONSE_ROWS, fields = {}) {
+    return { contextVersion: 2, reportType: "responses", sessionId: SESSION_ID, itemType: ITEM_TYPE, rows, ...fields };
+}
 
 // Any job or result write fails the test: the collecting dispatch creates none.
 const forbiddenJobsService = new Proxy({}, {
@@ -81,7 +90,11 @@ function fakeResultsStore({ sessionServiceIds = [], results = [] } = {}) {
     };
 }
 
-function serviceEntry(id, { prefix = `${id.replace(/[^a-z0-9]/gu, "")}_`, hooks = [REPORT_BUILDING_HOOK] } = {}) {
+function serviceEntry(id, {
+    prefix = `${id.replace(/[^a-z0-9]/gu, "")}_`,
+    hooks = [REPORT_BUILDING_HOOK],
+    supportedItemTypes = [ITEM_TYPE],
+} = {}) {
     return {
         id,
         development: false,
@@ -90,6 +103,7 @@ function serviceEntry(id, { prefix = `${id.replace(/[^a-z0-9]/gu, "")}_`, hooks 
         globalHooks: [],
         scopes:      ["response"],
         report:      prefix ? { columnPrefix: prefix } : null,
+        supportedItemTypes,
     };
 }
 
@@ -168,9 +182,7 @@ test("only registered subscribers with a job in the session are asked, whatever 
         handler:   async () => assert.fail("an unregistered service is not asked"),
     });
 
-    const outcomes = await registry.collectReportContributions("responses", {
-        sessionId: SESSION_ID, designType: "semantic_differential", rows: RESPONSE_ROWS,
-    });
+    const outcomes = await registry.collectReportContributions("responses", responsesContext());
 
     assert.deepEqual(asked.sort(), ["polyadic", "tutor"]);
     assert.deepEqual(outcomes.map(({ serviceId, status }) => [serviceId, status]), [
@@ -184,18 +196,66 @@ test("no subscriber means no database read", async () => {
     const resultsStore = fakeResultsStore();
     const registry = makeRegistry({ services: [serviceEntry("tutor")], resultsStore });
 
-    assert.deepEqual(await registry.collectReportContributions("responses", {
-        sessionId: SESSION_ID, rows: [],
-    }), []);
+    assert.deepEqual(await registry.collectReportContributions("responses", responsesContext([])), []);
     assert.deepEqual(resultsStore.calls, []);
 });
 
-test("collectReportContributions rejects an unknown report type or a missing session or rows", async () => {
+test("collectReportContributions rejects an unknown report type, a missing session or rows, and a responses report without its item type", async () => {
     const registry = makeRegistry();
 
     await assert.rejects(() => registry.collectReportContributions("ranking", { sessionId: 1, rows: [] }), TypeError);
-    await assert.rejects(() => registry.collectReportContributions("responses", { rows: [] }), TypeError);
-    await assert.rejects(() => registry.collectReportContributions("responses", { sessionId: 1 }), TypeError);
+    await assert.rejects(() => registry.collectReportContributions("responses", { itemType: ITEM_TYPE, rows: [] }),
+        TypeError);
+    await assert.rejects(() => registry.collectReportContributions("responses", { sessionId: 1, itemType: ITEM_TYPE }),
+        TypeError);
+    for (const itemType of [undefined, null, ""]) {
+        await assert.rejects(() => registry.collectReportContributions("responses", { sessionId: 1, itemType, rows: [] }),
+            /needs its itemType/u);
+    }
+});
+
+// ─── Supported item types (#1375) ───────────────────────────────────────────
+
+test("a responses report asks only the services that declare its item type; the chat transcript asks all", async () => {
+    const resultsStore = fakeResultsStore({ sessionServiceIds: ["tutor", "lists", "room", "both"] });
+    const registry = makeRegistry({
+        services: [
+            serviceEntry("tutor"),
+            serviceEntry("lists", { supportedItemTypes: ["rankable-list"] }),
+            // A room service declares none (registerService keeps []).
+            serviceEntry("room", { supportedItemTypes: [] }),
+            serviceEntry("both", { supportedItemTypes: ["rankable-list", ITEM_TYPE] }),
+        ],
+        resultsStore,
+    });
+    const asked = [];
+    for (const serviceId of ["tutor", "lists", "room", "both"]) {
+        registry.subscribe(serviceId, REPORT_BUILDING_HOOK, async context => {
+            asked.push(`${context.reportType}:${context.serviceId}:${context.itemType}`);
+            return null;
+        });
+    }
+
+    const responses = await registry.collectReportContributions("responses", responsesContext());
+    const lists = await registry.collectReportContributions("responses",
+        responsesContext(RESPONSE_ROWS, { itemType: "rankable-list" }));
+    const unknown = await registry.collectReportContributions("responses",
+        responsesContext(RESPONSE_ROWS, { itemType: "essay" }));
+    const chat = await registry.collectReportContributions("chat_transcript", {
+        contextVersion: 2, reportType: "chat_transcript", sessionId: SESSION_ID, itemType: null, rows: CHAT_ROWS,
+    });
+
+    assert.deepEqual(responses.map(({ serviceId }) => serviceId), ["tutor", "both"]);
+    assert.deepEqual(lists.map(({ serviceId }) => serviceId), ["lists", "both"]);
+    assert.deepEqual(unknown, []);
+    assert.deepEqual(chat.map(({ serviceId }) => serviceId), ["tutor", "lists", "room", "both"]);
+    assert.deepEqual(asked.sort(), [
+        "chat_transcript:both:null", "chat_transcript:lists:null", "chat_transcript:room:null",
+        "chat_transcript:tutor:null", "responses:both:rankable-list", "responses:both:semantic-differential",
+        "responses:lists:rankable-list", "responses:tutor:semantic-differential",
+    ]);
+    // A report no service may contribute to reads nothing.
+    assert.equal(resultsStore.calls.length, 3);
 });
 
 // ─── Handlers ───────────────────────────────────────────────────────────────
@@ -212,7 +272,13 @@ test("a handler receives a frozen context, a results reader and a signal, and no
     });
 
     await registry.collectReportContributions("chat_transcript", {
-        sessionId: SESSION_ID, designType: "semantic_differential", rows: CHAT_ROWS, extra: "dropped",
+        contextVersion: 2,
+        reportType:     "chat_transcript",
+        sessionId:      SESSION_ID,
+        itemType:       null,
+        rows:           CHAT_ROWS,
+        designType:     "semantic_differential",
+        extra:          "dropped",
     });
 
     const { context, tools } = received;
@@ -220,11 +286,12 @@ test("a handler receives a frozen context, a results reader and a signal, and no
     assert.equal(typeof tools.results.list, "function");
     assert.equal(tools.signal.aborted, false);
     assert.deepEqual(context, {
-        reportType: "chat_transcript",
-        serviceId:  "tutor",
-        sessionId:  SESSION_ID,
-        designType: "semantic_differential",
-        rows:       CHAT_ROWS,
+        contextVersion: 2,
+        reportType:     "chat_transcript",
+        serviceId:      "tutor",
+        sessionId:      SESSION_ID,
+        itemType:       null,
+        rows:           CHAT_ROWS,
     });
     assert.ok(Object.isFrozen(context) && Object.isFrozen(context.rows) && Object.isFrozen(context.rows[0]));
     assert.notEqual(context.rows[0], CHAT_ROWS[0], "the rows are copies");
@@ -258,7 +325,7 @@ test("a failing, slow or invalid handler yields its own outcome and the others a
 
     const { result: outcomes, output } = await captureConsole(async () => {
         const collected = await registry.collectReportContributions(
-            "responses", { sessionId: SESSION_ID, rows: RESPONSE_ROWS }
+            "responses", responsesContext()
         );
         // Let the timed-out handler settle while the console is captured.
         await new Promise(resolve => setTimeout(resolve, 30));
@@ -310,7 +377,7 @@ test("an error's name and code are logged only when they look like identifiers",
     });
 
     const { result, output } = await captureConsole(() => registry.collectReportContributions(
-        "responses", { sessionId: SESSION_ID, rows: RESPONSE_ROWS }
+        "responses", responsesContext()
     ));
 
     assert.equal(result[0].status, CONTRIBUTION_STATUS.FAILED);
@@ -334,7 +401,7 @@ test("a service registered without a prefix is invalid, not asked", async () => 
     registry.services.get("tutor").report = null;
 
     const { result } = await captureWarnings(() => registry.collectReportContributions(
-        "responses", { sessionId: SESSION_ID, rows: [] }
+        "responses", responsesContext([])
     ));
 
     assert.equal(result[0].status, CONTRIBUTION_STATUS.INVALID);
@@ -348,7 +415,7 @@ test("reserved report columns cannot be reused", async () => {
     registry.subscribe("ats", REPORT_BUILDING_HOOK, async () => ({ columns: [{ id: "ats_user" }] }));
 
     const { result } = await captureWarnings(() => registry.collectReportContributions(
-        "responses", { sessionId: SESSION_ID, rows: RESPONSE_ROWS }, { reservedColumnIds: ["ats_user"] }
+        "responses", responsesContext(), { reservedColumnIds: ["ats_user"] }
     ));
 
     assert.deepEqual(result[0].problems, ["columns[0].id ats_user is a report column"]);
@@ -387,7 +454,7 @@ test("the reader handed to a handler is bound to its service and the report's se
         return null;
     });
 
-    await registry.collectReportContributions("responses", { sessionId: SESSION_ID, rows: RESPONSE_ROWS });
+    await registry.collectReportContributions("responses", responsesContext());
 
     assert.deepEqual(resultsStore.calls[1], {
         name:      "listResults",
@@ -412,24 +479,27 @@ test("the reader handed to a handler is bound to its service and the report's se
     }]);
 });
 
-test("the reader returns the source each result's job processed, or null (#946)", async () => {
+test("the reader returns the response or chat message each result answers, from the V56 foreign keys (#946, #1375)", async () => {
     const row = { service_id: "tutor", session_id: SESSION_ID, status: "completed" };
     const reader = createReportResultsReader(fakeResultsStore({
         results: [
-            // pg returns bigint as a string.
-            { ...row, id: "r1", job_id: "j1", job_source_kind: "response", job_source_id: "41" },
-            // A historical job, created before V38 or by another hook.
-            { ...row, id: "r2", job_id: "j2", job_source_kind: null, job_source_id: null },
+            // pg returns integers as numbers and bigint as strings.
+            { ...row, id: "r1", job_id: "j1", source_response_id: 41, source_chat_message_id: null },
+            { ...row, id: "r2", job_id: "j2", source_response_id: null, source_chat_message_id: "52" },
+            // A job of another hook, or one that recorded only the V38 source.
+            { ...row, id: "r3", job_id: "j3", source_response_id: null, source_chat_message_id: null,
+                job_source_kind: "response", job_source_id: "41" },
             // A result with no job: the LEFT JOIN leaves the job columns null.
-            { ...row, id: "r3", job_id: null },
+            { ...row, id: "r4", job_id: null },
         ],
     }), { serviceId: "tutor", sessionId: SESSION_ID });
 
-    const [sourced, historical, jobless] = await reader.list();
+    const [response, message, legacy, jobless] = await reader.list();
 
-    assert.deepEqual(sourced.source, { kind: "response", id: 41 });
-    assert.ok(Object.isFrozen(sourced.source));
-    assert.equal(historical.source, null);
+    assert.deepEqual(response.source, { kind: "response", id: 41 });
+    assert.ok(Object.isFrozen(response.source));
+    assert.deepEqual(message.source, { kind: "chat_message", id: 52 });
+    assert.equal(legacy.source, null);
     assert.equal(jobless.source, null);
 });
 
@@ -459,7 +529,9 @@ test("listResults binds the service, the session and the filters, and leaves out
     const [{ sql, params }, sessionQuery] = queries;
     assert.match(sql, /WHERE r\.service_id = \$1 AND r\.session_id = \$2 AND r\.status <> \$3 AND j\.hook_name = \$4 AND r\.user_id = \$5/u);
     assert.match(sql, /ORDER BY r\.received_at ASC, r\.id ASC/u);
-    assert.match(sql, /j\.source_kind AS job_source_kind, j\.source_id AS job_source_id/u);
+    assert.match(sql, /COALESCE\(r\.response_id, j\.response_id\) AS source_response_id/u);
+    assert.match(sql, /COALESCE\(r\.chat_message_id, j\.chat_message_id\) AS source_chat_message_id/u);
+    assert.doesNotMatch(sql, /source_kind|source_id\b/u);
     assert.deepEqual(params, ["tutor", SESSION_ID, "pending", "phase-ended", 31]);
     assert.match(sessionQuery.sql, /SELECT DISTINCT service_id\s+FROM external_service_jobs\s+WHERE session_id = \$1/u);
     assert.deepEqual(sessionQuery.params, [SESSION_ID]);
@@ -540,25 +612,50 @@ test("the chat transcript accepts contributed rows and normalizes them", () => {
         columns: [{ id: "ats_visible" }],
         values:  [{ rowKey: 501, values: { ats_visible: true } }],
         rows:    [{
+            phaseId:        2,
+            itemInstanceId: 7,
+            groupId:        4,
+            time:           "2026-10-01T10:05:00Z",
+            message:        "Evaluation",
+            values:         { ats_visible: false },
+        }, {
+            // A v1 row: its questionId is accepted and dropped until #1376.
             phaseId:    2,
             questionId: 7,
-            groupId:    4,
-            time:       "2026-10-01T10:05:00Z",
-            message:    "Evaluation",
-            values:     { ats_visible: false },
+            time:       "2026-10-01T10:06:00Z",
         }],
     }, { reportType: "chat_transcript", rows: CHAT_ROWS });
 
     assert.deepEqual(problems, []);
     assert.equal(valid, true);
     assert.deepEqual(contribution.rows, [{
-        phaseId:    2,
-        questionId: 7,
-        groupId:    4,
-        time:       "2026-10-01T10:05:00.000Z",
-        message:    "Evaluation",
-        values:     { ats_visible: false },
+        phaseId:        2,
+        itemInstanceId: 7,
+        groupId:        4,
+        time:           "2026-10-01T10:05:00.000Z",
+        message:        "Evaluation",
+        values:         { ats_visible: false },
+    }, {
+        phaseId:        2,
+        itemInstanceId: null,
+        groupId:        null,
+        time:           "2026-10-01T10:06:00.000Z",
+        message:        null,
+        values:         {},
     }]);
+});
+
+test("a contributed row's itemInstanceId, groupId and questionId are positive integers or null", () => {
+    const row = { phaseId: 2, time: "2026-10-01T10:05:00Z" };
+    const { problems } = validate({
+        rows: [{ ...row, itemInstanceId: 0, groupId: "4", questionId: -1 }],
+    }, { reportType: "chat_transcript", rows: CHAT_ROWS });
+
+    assert.deepEqual(problems, [
+        "rows[0].itemInstanceId must be a positive integer or null",
+        "rows[0].groupId must be a positive integer or null",
+        "rows[0].questionId must be a positive integer or null",
+    ]);
 });
 
 test("contributed chat rows need a phase and a time, and carry only declared scalars", () => {

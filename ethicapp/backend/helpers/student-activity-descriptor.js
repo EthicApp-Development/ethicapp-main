@@ -14,6 +14,9 @@ import { activityDesignDocumentSql } from "./activity-design.js";
 // several `activity` rows; the latest one is the activity, as
 // helpers/activity-design.js reads it. No row for a session without an
 // activity.
+//
+// Legacy: the LATERAL join picks the session's latest activity; #1380 reads
+// its one activity once activity(session) is unique.
 export const STUDENT_ACTIVITY_DESCRIPTOR_SQL = `
     SELECT
         s.descr AS description,

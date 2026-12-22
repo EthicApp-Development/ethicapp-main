@@ -30,6 +30,7 @@ import {
     SESSION_PEER_LATEST_RESPONSES_SQL,
 } from "../../helpers/student-item-state.js";
 import { PHASES_BY_NUMBER_SQL } from "../../helpers/student-activity-state-helper.js";
+import { PHASE_PREVIOUS_ANSWERS_SQL } from "../../helpers/previous-responses-scope.js";
 import { installFakePgPool, requestRouter } from "./fake-pg-pool.mjs";
 
 const OWNER = Object.freeze({ uid: 5, role: "P" });
@@ -56,17 +57,20 @@ const ITEM_DEFINITION = Object.freeze({
     min_just_length:                       0,
 });
 
-// Phase 1 shows names; phase 2 is anonymous. The student and their peer
-// share one group in each, with different masks.
+// Phases 1 and 3 show names; phase 2 is anonymous. The student and their
+// peer share one group in each, with different masks.
 const PHASES = new Map([
     [100, { number: 1, anon: false, groupId: 31 }],
     [200, { number: 2, anon: true, groupId: 30 }],
+    [300, { number: 3, anon: false, groupId: 32 }],
 ]);
 const NAMED_PHASE_ID = 100;
 const ANONYMOUS_PHASE_ID = 200;
+const LATER_NAMED_PHASE_ID = 300;
 const GROUPS = new Map([
     [31, { phaseId: NAMED_PHASE_ID, masks: new Map([[STUDENT.uid, "B"], [PEER.uid, "A"]]) }],
     [30, { phaseId: ANONYMOUS_PHASE_ID, masks: new Map([[STUDENT.uid, "A"], [PEER.uid, "B"]]) }],
+    [32, { phaseId: LATER_NAMED_PHASE_ID, masks: new Map([[STUDENT.uid, "A"], [PEER.uid, "C"]]) }],
 ]);
 
 const SD_DESIGN = Object.freeze({
@@ -74,6 +78,7 @@ const SD_DESIGN = Object.freeze({
     phases: [
         { question: "Rate the case.", chat: true, anonymous: false },
         { question: "Rate it again.", chat: true, anonymous: true },
+        { question: "Rate it once more.", chat: true, anonymous: false },
     ],
 });
 
@@ -198,7 +203,17 @@ function rowsFor(sql, params = []) {
             : [];
     }
 
-    // GET /phases/:id/user_group/:user_id/previous_responses
+    // GET /phases/:id/user_group/:user_id/previous_responses. Each phase
+    // shows the responses of every earlier one.
+    if (sql === PHASE_PREVIOUS_ANSWERS_SQL) {
+        const phase = PHASES.get(first);
+        return phase
+            ? [{
+                number:   phase.number,
+                prev_ans: JSON.stringify(Array.from({ length: phase.number - 1 }, (_, index) => index + 1)),
+            }]
+            : [];
+    }
     if (/st\.sesid AS session_id,\s+st\.anon AS phase_anonymous/u.test(sql)) {
         const groupId = groupOf(first, second);
         return groupId
@@ -471,10 +486,18 @@ describe("GET /phases/:id/user_group/:user_id/previous_responses", () => {
     });
 
     it("names the peers in a phase that is not anonymous", async () => {
-        const { status, body } = await previousResponses(STUDENT, NAMED_PHASE_ID);
+        const { status, body } = await previousResponses(STUDENT, LATER_NAMED_PHASE_ID);
 
         assert.equal(status, 200);
         assertCarriesPeerName(body);
+    });
+
+    it("reads no responses of the phase itself (prev_ans)", async () => {
+        const { status, body } = await previousResponses(STUDENT, NAMED_PHASE_ID);
+
+        assert.equal(status, 200);
+        assert.deepEqual(body, { phaseAnonymous: false, participants: [], phases: [] });
+        assert.ok(!db.queries.some(({ sql }) => sql === PHASES_LATEST_RESPONSES_BY_NUMBER_SQL));
     });
 });
 
@@ -495,6 +518,7 @@ describe("GET /activities/:id/users/:user_id/full_state", () => {
         assert.deepEqual(peersByPhase, {
             1: [{ id: PEER.uid, name: "Beto Rojas", anonMask: "A" }],
             2: [{ id: PEER.uid, name: null, anonMask: "B" }],
+            3: [{ id: PEER.uid, name: "Beto Rojas", anonMask: "C" }],
         });
         assert.ok(db.queries.some(({ sql }) => sql === SESSION_PEER_LATEST_RESPONSES_SQL),
             "the peer responses are read");

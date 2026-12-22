@@ -589,8 +589,9 @@ function memoryStore(jobs) {
                 event_id:        eventId,
                 received_at:     new Date(Date.UTC(2026, 10, 5, 10, rows.length)),
                 job_hook_name:   job ? "student-response-submitted" : null,
-                job_source_kind: job ? "response" : null,
-                job_source_id:   job ? 900 + rows.length : null,
+                // The response the job processed (V56 foreign keys, #1375).
+                source_response_id:     job ? 900 + rows.length : null,
+                source_chat_message_id: null,
             };
             rows.push(row);
             return {
