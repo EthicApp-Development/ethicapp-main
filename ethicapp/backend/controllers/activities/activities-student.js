@@ -51,7 +51,9 @@ router.get("/activities/:session_id/current_phase_state", async (req, res) => {
             return res.status(404).json({ error: "No active phase found for this session." });
         }
 
-        const initialPhaseState = await StudentActivityStatusHelper.buildInitialPhaseState(currentPhaseId);
+        // With the open chat room of the student's group (#1377).
+        const initialPhaseState = await StudentActivityStatusHelper.buildInitialPhaseState(
+            currentPhaseId, { userId: Number(req.session?.uid) });
         return res.status(200).json(initialPhaseState);
     } catch (error) {
         console.error(`Error retrieving current phase state for session ${sessionId}:`, error);
@@ -118,11 +120,16 @@ router.get("/activities/:id/users/:user_id/full_state", async (req, res) => {
             invalidate
         );
 
-        // No chat message is part of the state: the student's chat reads its
-        // own group's messages through the group chat route (#1122).
+        // Each phase names the open chat room of the student's group there
+        // (`chatRoomId`, #1377). No chat message is part of the state: the
+        // student's chat reads its own group's messages through
+        // GET /chat_rooms/:id/messages (#1122).
+        const phasesWithChatRooms = await StudentActivityStatusHelper.
+            withParticipantChatRooms(phasesWithGroups, userId);
+
         const state = {
             descriptor,
-            phases: phasesWithGroups
+            phases: phasesWithChatRooms
         };
 
         return res.status(200).json({ state });

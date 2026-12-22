@@ -19,7 +19,7 @@ export function usePhaseResponseSubmission({
     }
 
     const now = Date.now();
-    const key = String(responseKey ?? responsePayload?.questionId ?? 'response');
+    const key = String(responseKey ?? responsePayload?.itemInstanceId ?? 'response');
     const lastSubmittedAt = lastSubmittedAtByResponse[key] ?? 0;
 
     if (now - lastSubmittedAt < RESPONSE_COOLDOWN_MS) {

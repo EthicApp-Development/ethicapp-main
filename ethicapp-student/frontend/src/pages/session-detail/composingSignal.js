@@ -9,19 +9,20 @@ import {
 /**
  * Tells the group, over the student socket, that the student is writing in
  * its chat (epic #601, #656), with no React of its own: the hook
- * (hooks/useComposingSignal.js) feeds it the chat's target and the composer's
+ * (hooks/useComposingSignal.js) feeds it the chat's room and the composer's
  * edits, blurs and submits.
  *
  * - `composing` goes out on the first edit, and again on an edit at least
  *   `intervalMs` after the last one sent; a keypress never sends more.
  * - `stopped` goes out once, and only after a `composing`: `idleMs` after
  *   the last edit, on `stop()` (a blur or a submit), when the target changes
- *   (another group, phase or question, a socket that is no longer usable, a
- *   chat that stops accepting messages) and on `dispose()`. It is sent to
- *   the target and socket the `composing` went to.
+ *   (another room, a socket that is no longer usable, a chat that stops
+ *   accepting messages) and on `dispose()`. It is sent to the room and
+ *   socket the `composing` went to.
  * - It knows that an edit happened, never what the draft holds: a payload
- *   carries only `{ phaseId, questionId, groupId, kind }`.
- * - Nothing goes out while the chat is disabled, its target is incomplete,
+ *   carries only `{ chatRoomId, kind }`, the room payload the server accepts
+ *   (ethicapp/backend/helpers/composing-signal.js, #1373, #1377).
+ * - Nothing goes out while the chat is disabled, it has no room,
  *   or there is no socket or it is not connected (the view polls then). An
  *   emit that throws is ignored; signals are best-effort and never affect
  *   the chat itself.
@@ -34,20 +35,13 @@ function positiveInteger(value) {
   return Number.isInteger(number) && number > 0 ? number : null;
 }
 
-function targetOf({ phaseId, questionId, groupId }) {
-  const target = {
-    phaseId: positiveInteger(phaseId),
-    questionId: positiveInteger(questionId),
-    groupId: positiveInteger(groupId)
-  };
-  return target.phaseId && target.questionId && target.groupId ? target : null;
+function targetOf({ chatRoomId }) {
+  const room = positiveInteger(chatRoomId);
+  return room ? { chatRoomId: room } : null;
 }
 
 function sameTarget(left, right) {
-  return Boolean(left && right)
-    && left.phaseId === right.phaseId
-    && left.questionId === right.questionId
-    && left.groupId === right.groupId;
+  return Boolean(left && right) && left.chatRoomId === right.chatRoomId;
 }
 
 export function createComposingSignal({
@@ -68,12 +62,7 @@ export function createComposingSignal({
   function emit({ socket, target }, kind) {
     if (!socket || socket.connected !== true) return false;
     try {
-      socket.emit(CHAT_COMPOSING_EVENT, {
-        phaseId: target.phaseId,
-        questionId: target.questionId,
-        groupId: target.groupId,
-        kind
-      });
+      socket.emit(CHAT_COMPOSING_EVENT, { chatRoomId: target.chatRoomId, kind });
       return true;
     } catch {
       return false;
@@ -108,19 +97,17 @@ export function createComposingSignal({
 
   return {
     /**
-     * The chat's socket and target, on every render. A change while
-     * composing sends `stopped` to the previous target.
+     * The chat's socket and room, on every render. A change while
+     * composing sends `stopped` to the previous room.
      * @param {object} options
      * @param {object|null} options.socket - The student socket while it is
      *     connected, null while the view polls.
-     * @param {number} options.phaseId
-     * @param {number} options.questionId
-     * @param {number} options.groupId
+     * @param {number} options.chatRoomId - The group's room in the phase.
      * @param {boolean} options.enabled - The chat accepts the student's messages.
      */
-    update({ socket = null, phaseId, questionId, groupId, enabled = false } = {}) {
+    update({ socket = null, chatRoomId, enabled = false } = {}) {
       if (disposed) return;
-      const target = enabled && socket ? targetOf({ phaseId, questionId, groupId }) : null;
+      const target = enabled && socket ? targetOf({ chatRoomId }) : null;
       current = target ? { socket, target } : null;
 
       if (composingTo && !(current && current.socket === composingTo.socket && sameTarget(current.target, composingTo.target))) {
