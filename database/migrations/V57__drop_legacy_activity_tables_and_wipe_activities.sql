@@ -28,11 +28,16 @@
 --    - external service rows of an activity. Jobs and results carry
 --      session_id, phase_id and group_id without foreign keys (V15), so the
 --      rows of an activity are those with any activity reference, and a
---      result also when its job is deleted. Jobs and results with no
---      activity reference stay: case and design analyses (design_analyses
---      and case_analyses keep their job_id), and a callback that matched no
---      job and named no activity. Every mediation decision has a session
---      (V46), so they all go, and their message links with them (V56);
+--      result also when its job is deleted. A callback that matched no job
+--      has no such column set, so a result without a job also goes when
+--      its payload names a session (a sessionId or session_id key at any
+--      depth, such as the tutor's client context): it answered an activity,
+--      and may hold a participant's text. Jobs and results of no activity
+--      stay: case and design analyses (design_analyses and case_analyses
+--      keep their job_id), an account's erasure (user-forgotten), and a
+--      callback that matched no job and names no session. Every mediation
+--      decision has a session (V46), so they all go, and their message
+--      links with them (V56);
 --    - chat rooms (their messages, replies and decision links cascade),
 --      item instances (their responses cascade) and activity rows (their
 --      design analyses cascade);
@@ -124,6 +129,13 @@ WHERE
             OR job.response_id IS NOT NULL
             OR job.chat_message_id IS NOT NULL
             OR job.chat_room_id IS NOT NULL
+    )
+    OR (
+        result.job_id IS NULL
+        AND (
+            jsonb_path_exists(result.raw_payload, 'lax $.**.sessionId')
+            OR jsonb_path_exists(result.raw_payload, 'lax $.**.session_id')
+        )
     );
 
 DELETE FROM external_service_jobs AS job
