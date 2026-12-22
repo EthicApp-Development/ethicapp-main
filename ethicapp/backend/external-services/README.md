@@ -96,9 +96,16 @@ teacher as a notice on the activity dashboard). Neither is an error.
 
 Callbacks are the one exception to the gate. `POST /external-services/callbacks`
 decides the destination of each callback in `dispatchServiceHook`, and hands it
-to the handler as trusted context (`sessionId`, `phaseId`, `questionId`,
-`groupId`, `userId`, plus `context.job` or `context.callbackDestination`),
-never the request's own values:
+to the handler as trusted context (`sessionId`, `phaseId`, `groupId`,
+`userId`, `chatRoomId`, `itemInstanceId`, `responseId`, `chatMessageId`, plus
+`context.job` or `context.callbackDestination`), never the request's own
+values. The destination a payload names (the adapter's
+`getCallbackTarget(requestPayload)`) is first completed from the database
+(`resolveCallbackTargetReferences()`, #1376): a chat room gives its session,
+phase and group, an item instance its session and phase, a response its item
+instance, author, session and phase. A field the payload names itself must
+agree with those rows (`409`, `callback_reference_mismatch`); a reference
+with no row is refused (`409`, `callback_reference_unknown`).
 
 1. **The callback matches a job of its service** (`correlationId`). It goes to
    that job's destination, whatever the current policy allows, so work started
@@ -128,10 +135,10 @@ never the request's own values:
    - the phase's design (the activity's snapshot, `getPhaseExternalServices`,
      as for phase hooks) enables the adapter;
    - the group belongs to that phase (`teams`), and the user takes part in the
-     session (`sesusers`).
+     session (`sesusers`);
+   - the chat room it names, if any, is not closed.
 
-   Otherwise `409`. The verified destination has no `questionId`; Polyadic
-   resolves it from the phase.
+   Otherwise `409`.
 3. A correlation id of **another service's job** is refused with `409`. A
    failed lookup (the result or job, the pinned version, the connection, the
    phase state, the design or the room's room jobs) answers `503`, so the
@@ -162,9 +169,13 @@ claim answers `503` and leaves it pending. Delivery is at most once from the
 claim on: a crash after the claim leaves the event consumed.
 
 Targets per adapter:
-- Polyadic: the room `ethicapp-s<session>-p<phase>-g<group>`.
-- Argumentation Tutor and the mock response review: the `sessionId`,
-  `phaseId`, `questionId` and `userId` their feedback is published to.
+- Polyadic: the chat room of its room, `ethicapp-r<chatRoomId>` (#1376).
+- Argumentation Tutor: the `sessionId`, `phaseId`, `userId`, `responseId`
+  and `itemInstanceId` of the `client_context` it echoes (epic decision E),
+  or, from a tutor before ethicapp-ai-additions#343, the `sessionId`,
+  `phaseId` and `userId` it copies to the payload.
+- The mock response review: the `sessionId`, `phaseId`, `itemInstanceId` and
+  `userId` its payload names.
 - Case Analyst (case evaluation and evidence inventory): none. Their handlers
   only record the result in the job's case analysis, so they only accept
   callbacks for their jobs.
@@ -334,7 +345,7 @@ export async function register({
     designAnalyses,          // markProcessing/complete/fail for this service's design analyses
     roomJobs,                // create/open/fail for this service's room jobs (see "Room jobs")
     sessionInputs,           // { declares(name), descriptor({ sessionId }) }; see "Capability descriptors" and "Case inputs"
-    mediationDecisions,      // { record({ sessionId, phaseId, questionId, groupId, jobId, resultId, decisions }) }; see below
+    mediationDecisions,      // { record({ sessionId, phaseId, groupId, chatRoomId, jobId, resultId, decisions }) }; see below
 }) {
     subscribe("student-response-submitted", async (context, { callback }) => {
         // Adapter logic.
@@ -350,10 +361,15 @@ service's callbacks carry (`services/external-service-mediation-decisions.servic
 table `external_service_mediation_decisions`, V46). `record()` takes records
 the adapter already validated (`services/mediation-decision-records.js`), as
 `decisions: [{ record, interventionChatMessageId? }]`, stores each once per
-service and `decisionId`, resolves each window reference's `correlationId`
-to the chat message its `chat-message-received` job forwarded, does the same
-for the evidence of a record's `topicCoverage` (#1233, V47), and resolves
-to `{ stored, duplicates }` (decision ids). Errors propagate. The Polyadic
+service and `decisionId` with its chat room (`chatRoomId`, #1376), resolves
+each window reference's `correlationId` to the chat message its
+`chat-message-received` job forwarded (the job's `chat_message_id`), does
+the same for the evidence of a record's `topicCoverage` (#1233, V47), writes
+the decision's rows of `external_service_mediation_decision_messages` (one
+per resolved window message, the intervention message and each resolved
+evidence message with its topic; epic #1364, decision C) in the same
+statement, and resolves to `{ stored, duplicates }` (decision ids). Errors
+propagate. The Polyadic
 bridge is the only user; see `EXTERNAL.md`, "Polyadic mediation decisions".
 
 `register()` may declare additional optional parameters for test-only
@@ -688,21 +704,20 @@ failures are isolated from teacher and student requests.
 
 ## Hook Catalog
 
-The context fields below are the ones the running code sends. From the
-cutover of the generic item model (epic #1364), activity hooks carry the v2
-contexts built by `hook-contexts.js`, with `contextVersion: 2` and without
-`questionId` or `designType`; `EXTERNAL.md`, "Hook contexts v2", describes
-them.
+The context fields below are the ones the running code sends. Activity hooks
+carry the v2 contexts built by `hook-contexts.js` (#1376), with
+`contextVersion: 2` and without `questionId` or `designType`; `EXTERNAL.md`,
+"Hook contexts v2", describes every field.
 
 | Hook | Fired from | Enablement scope | Context fields (before registry injection) |
 | --- | --- | --- | --- |
-| `activity-started` | `POST /activities/:id/phases/next` when the session enters `in_progress` (first phase only, see `helpers/activity-lifecycle-helper.js`) | Services enabled for the started phase | `sessionId`, `phaseId`, `startedPhaseId`, `endedPhaseId` |
-| `phase-started` | Every phase transition | Services enabled for the started phase | `sessionId`, `phaseId` (= started), `startedPhaseId`, `endedPhaseId` |
-| `phase-ended` | Phase transition, when a different phase was active before | Services enabled for the ended phase | `sessionId`, `phaseId` (= ended), `startedPhaseId`, `endedPhaseId` |
-| `phase-clock-changed` | `POST /activities/:id/phases/:phase_id/clock/extend` after "+1 min" moved the deadline (#1112, #1178), not awaited by the request | Services enabled for the phase | `sessionId`, `phaseId` (the extended phase) |
-| `activity-finished` | `POST /activities/:id/finish` | Union of services enabled in any phase of the design | `sessionId`, `phaseId` (= last active), `startedPhaseId: null`, `endedPhaseId` |
-| `student-response-submitted` | Student response endpoints in `controllers/activities/activities-student.js` | Services enabled for the phase | `sessionId`, `phaseId`, `userId`, `questionId`, `designType`, `requestPayload`, `responsePayload`, `source` (`{ kind: "response", id }`: the stored `differential_selection` row, or `actor_selection` for ranking) |
-| `chat-message-received` | `controllers/group-messages.js` after a group chat message is saved in its room | Services enabled for the phase | `sessionId`, `phaseId`, `questionId` (always `null` since #1373: a room's message has no question), `groupId`, `userId`, `parentId`, `content`, `savedMessage` (the `chat_messages` row), `notificationPayload`, `designType` (`null` for a v2 design), `source` (`{ kind: "chat_message", id }`: the saved `chat_messages` row) |
+| `activity-started` | `POST /activities/:id/phases/next` when the session enters `in_progress` (first phase only, see `helpers/activity-lifecycle-helper.js`) | Services enabled for the started phase | `contextVersion`, `sessionId`, `phaseId`, `phaseKey`, `phaseNumber`, `startedPhaseId`, `endedPhaseId`, `contextItemKeys` |
+| `phase-started` | Every phase transition | Services enabled for the started phase | `contextVersion`, `sessionId`, `phaseId` (= started), `phaseKey`, `phaseNumber`, `startedPhaseId`, `endedPhaseId`, `contextItemKeys` |
+| `phase-ended` | Phase transition, when a different phase was active before | Services enabled for the ended phase | `contextVersion`, `sessionId`, `phaseId` (= ended), `phaseKey`, `phaseNumber`, `startedPhaseId`, `endedPhaseId`, `contextItemKeys` |
+| `phase-clock-changed` | `POST /activities/:id/phases/:phase_id/clock/extend` after "+1 min" moved the deadline (#1112, #1178), not awaited by the request | Services enabled for the phase | `contextVersion`, `sessionId`, `phaseId` (the extended phase), `phaseKey`, `phaseNumber` |
+| `activity-finished` | `POST /activities/:id/finish` | Union of services enabled in any phase of the design | `contextVersion`, `sessionId`, `phaseId` (= last active), `phaseKey`, `phaseNumber`, `startedPhaseId: null`, `endedPhaseId` |
+| `student-response-submitted` | `POST /activities/:id/response` in `controllers/activities/activities-student.js` | Services enabled for the phase whose `supportedItemTypes` name the item's type | `contextVersion`, `sessionId`, `phaseId`, `phaseKey`, `phaseNumber`, `groupId`, `userId`, `responseId`, `itemInstanceId`, `itemKey`, `itemType`, `responseSchema`, `body`, `iteration`, `source` (`{ kind: "response", id }`: the stored `responses` row) |
+| `chat-message-received` | `controllers/group-messages.js` after a participant's or teacher's message is saved in its room (an agent's message dispatches none) | Services enabled for the phase | `contextVersion`, `sessionId`, `phaseId`, `phaseKey`, `phaseNumber`, `groupId`, `chatRoomId`, `chatMessageId`, `userId`, `parentId`, `itemInstanceId`, `content`, `contextItemKeys`, `source` (`{ kind: "chat_message", id }`: the saved `chat_messages` row) |
 | `case-created` | `POST /cases` after the case, authors, tags, analyses, and render job are persisted, `POST /cases/:id/analyses` after the added services are reserved, and `POST /cases/:id/analyses/:serviceId/generate` (`helpers/case-lifecycle-helper.js`) | The reserved services chosen for the case: at creation, the ones added later, or the one generate reaches | `caseId`, `caseUuid`, `userId` (creator), `title`, `pdfPath`, `languageCode`, `visibility`, `pdfRenderJobId` |
 | `design-created` | After `POST /designs` answers, and after `POST /designs/:id/duplicate` (duplicate or import) commits the copy (`helpers/design-analyses-lifecycle-helper.js`) | Each design-scoped service whose generation was reserved, one dispatch per service (see "Design Analyses") | `trigger` (`"created"`), `designId`, `userId` (requester), `caseId`, `languageCode` (the case's), `design` (the design document), `analysisInput` and `inputHash` (from the service's `designAnalysisInput()`) |
 | `design-updated` | After `PATCH /designs/:id` answers (`trigger: "updated"`), and from `POST /designs/:id/analyses/:serviceId/generate` with the current design (`trigger: "generate"`) (`helpers/design-analyses-lifecycle-helper.js`) | As for `design-created` | As for `design-created`, with `trigger` `"updated"` or `"generate"` |
@@ -777,8 +792,8 @@ hook such as `phase-started` there has no effect, because the activity dispatch
 sites never read it.
 
 Jobs created by case and global hooks have `session_id`, `phase_id`,
-`question_id`, and `group_id` set to `NULL`; their `hook_name` tells them
-apart.
+`group_id` and the generic model's ids set to `NULL`; their `hook_name` tells
+them apart.
 
 ### Report building
 
@@ -849,9 +864,9 @@ only data access the handler gets
 (`services/external-service-report-results.service.js`):
 
 ```js
-const stored = await results.list({ hookName, phaseId, questionId, userId, groupId }); // all optional
-// [{ id, jobId, hookName, status, phaseId, questionId, groupId, userId,
-//    source, rawPayload, adapterResult, receivedAt }], oldest first
+const stored = await results.list({ hookName, phaseId, itemInstanceId, userId, groupId }); // all optional
+// [{ id, jobId, hookName, status, phaseId, itemInstanceId, chatRoomId, groupId,
+//    userId, source, rawPayload, adapterResult, receivedAt }], oldest first
 ```
 
 It returns this service's `external_service_results` for the report's session
@@ -863,6 +878,8 @@ message the result's job processed (#946), as `{ kind: "response" |
 "chat_message", id }` with a numeric `id` (see "Jobs and `callback(result)`").
 It is `null` for a result without a job and for a job that recorded none,
 such as jobs of other hooks and jobs created before migration V38.
+`itemInstanceId` and `chatRoomId` are the item instance and chat room the
+result read from its job (V56, #1376), or `null`.
 
 `results.mediationDecisions()` (#1222) resolves to the service's stored
 mediation decisions of the session, oldest `decidedAt` first, as frozen
@@ -1019,9 +1036,9 @@ is the only data access the handler gets
 `services/external-service-report-results.service.js`):
 
 ```js
-const stored = await results.list({ hookName, phaseId, questionId }); // all optional
-// [{ id, jobId, hookName, status, phaseId, questionId, groupId, userId,
-//    source, rawPayload, adapterResult, receivedAt }], oldest first
+const stored = await results.list({ hookName, phaseId, itemInstanceId }); // all optional
+// [{ id, jobId, hookName, status, phaseId, itemInstanceId, chatRoomId, groupId,
+//    userId, source, rawPayload, adapterResult, receivedAt }], oldest first
 ```
 
 It returns this service's `external_service_results` for the session whose
@@ -1041,7 +1058,7 @@ emits plus the id of the stored result each one was rebuilt from:
 [{
     resultId:    "<external_service_results.id>",
     phaseId:     20,
-    questionId:  30,              // or null
+    itemInstanceId: 30,           // or null (#1376)
     component:   { documentSchema: "student-result/v1" },
     payload:     { schemaVersion: "student-result/v1", locale: "en-US", /* ... */ },
     message:     "Feedback on your argument is now available.", // or null
@@ -1056,10 +1073,10 @@ the others are kept:
 - `resultId` is the id of a result this handler's own reader returned during
   this call, once at most. An entry that cites another service's result, or a
   result the reader never returned, is dropped.
-- `phaseId` is a positive integer and `questionId` a positive integer or
-  `null`; each must equal its result's `phaseId` or `questionId` when the
-  result has one. The stored result keeps its callback's trusted destination,
-  and an entry cannot move it to another phase or question.
+- `phaseId` is a positive integer and `itemInstanceId` a positive integer or
+  `null`; each must equal its result's `phaseId` or `itemInstanceId` when
+  the result has one. The stored result keeps its callback's trusted
+  destination, and an entry cannot move it to another phase or item.
 - `component` is plain data and `payload` a plain data object. Both are
   copied and frozen, and are returned unchanged.
 - A document (#1131) is `component: { documentSchema }`, with no other key in
@@ -1121,7 +1138,7 @@ the session and `:user_id` the student.
   outside the session.` with `sessionId`, `userId` and the `dropped` count.
 - Response. `200` with `{ "results": [...] }`, the entries of
   `collectStudentResults()` as they come (`serviceId`, `resultId`, `phaseId`,
-  `questionId`, `component`, `payload`, `message`, `status`, `publishedAt`),
+  `itemInstanceId`, `component`, `payload`, `message`, `status`, `publishedAt`),
   oldest `publishedAt` first. An activity whose design enables no subscribed
   service, or whose services published nothing for the student, answers
   `{ "results": [] }`. When the session's services or phases cannot be read
@@ -1206,7 +1223,7 @@ without `contextVersion: 2` is refused.
   receives it.
 
 **Polyadic bridge.** The `polyadic-devils-advocate` adapter (#657) forwards
-each signal to the running room of its group, `ethicapp-s<session>-p<phase>-g<group>`
+each signal to the running room of its chat room, `ethicapp-r<chatRoomId>`
 (`getRoomName()`), through the room-activity route of
 ethicapp-ai-additions#177:
 
@@ -1332,8 +1349,10 @@ a Socket.IO Redis adapter first (see `EXTERNAL.md`, "Composing signal",
    `externalServicesRegistry.dispatchGlobalHook(hookName, context)`.
 3. Wrap the dispatch in a `try/catch` that logs and swallows errors, so adapter
    failures never break the user request.
-4. Populate the correlating ids the jobs table understands (`sessionId`,
-   `phaseId`, `questionId`, `groupId`, `userId`). All are nullable.
+4. Build the context with a builder of `hook-contexts.js`, so it carries the
+   ids the jobs table records (`sessionId`, `phaseId`, `groupId`, `userId`,
+   and `itemInstanceId`, `responseId`, `chatMessageId`, `chatRoomId` as
+   foreign keys, #1376). All are nullable.
 5. Add the hook to the `hooks` list of every manifest entry that subscribes to
    it, and to `globalHooks` as well when the hook is global.
 6. Cover the dispatch logic with a `*.node-test.mjs` test using an injected or
@@ -1348,17 +1367,20 @@ work under a job id beforehand passes `jobIds` (service id to job id) in the
 dispatch options: the job is created under that id, and the handler receives
 it even when the row cannot be created.
 
-A job also records what its hook processed (#946), from the context's
-`source: { kind, id }`, in `source_kind` and `source_id`:
-`student-response-submitted` names the stored response (`response`), and
-`chat-message-received` the saved message (`chat_message`). The activity's
-design type says which table the id belongs to, so there is no foreign key.
-Other hooks, room jobs and jobs created before migration V38 leave both
-columns `NULL`, as does a `source` that is not a known kind with a positive
-integer id. A callback correlated with the job gets it back as
-`context.job.source` (`null` when there is none), so a result can be tied to
-the exact response or message it came from, for example a reactive reply to
-the student message it answered.
+A job also records what its hook processed, as the foreign keys of the
+generic model (V56, #1376): `item_instance_id`, `response_id`,
+`chat_message_id` and `chat_room_id`, from the context's `itemInstanceId`,
+`responseId`, `chatMessageId` and `chatRoomId` (the v2 `source` names the
+response or message too). `student-response-submitted` names the stored
+`responses` row and its item instance, `chat-message-received` the saved
+`chat_messages` row and its room, and a room job its chat room. The v2
+`source` is also kept in `source_kind` and `source_id` (#946, V38) until
+#1380 drops them; `question_id` is no longer written. A callback correlated
+with the job gets the ids back on `context.job` and as the destination's
+fields, and its source as `context.job.source` (`null` when there is none),
+so a result can be tied to the exact response or message it came from, for
+example a reactive reply to the student message it answered. The result
+row copies the four ids from its job.
 
 Adapters report outcomes by calling the `callback(result)` function passed to
 the handler. `result.status` drives the job status:
@@ -1393,11 +1415,11 @@ change the job status, so asynchronous jobs can report before they complete.
   "warnings": [
     { "field": "model", "verdict": "deprecated", "suggested_field": "llm_tier",
       "suggested_value": "basic", "message": "model is deprecated; use llm_tier instead",
-      "room": "ethicapp-s12-p34-g5" }
+      "room": "ethicapp-r88" }
   ],
   "degraded": false,
   "configurationRejected": false,
-  "rooms": [{ "room": "ethicapp-s12-p34-g5", "degraded": false, "configurationRejected": false }]
+  "rooms": [{ "room": "ethicapp-r88", "degraded": false, "configurationRejected": false }]
 }
 ```
 
@@ -1411,7 +1433,7 @@ change the job status, so asynchronous jobs can report before they complete.
 - A report with warnings, degraded mode or rejected settings is also logged as
   one `[external-services] Instantiation report.` line with its job id.
 - Once a report is stored, the registry emits `onExternalServiceInstantiated`
-  (`{ serviceId, sessionId, phaseId, questionId }`, the ids only) to the
+  (`{ serviceId, sessionId, phaseId, itemInstanceId }`, the ids only) to the
   session's room on the `/teacher` socket namespace (#865), so a teacher view
   can read what it needs again.
 - `NULL` means the job instantiated nothing. Teachers see the tutor's modes
@@ -1470,13 +1492,15 @@ The registry provides two helper publishers to adapters:
   `student-results-reading` (see "Student results reading") to rebuild what it
   published from the stored callback when the student loads the activity.
 - `publishGroupChatMessage(payload)`: saves a message authored by the external
-  service in the room of its phase and group (`chat_messages`, #1373; the
-  room is opened if the group never had one, and a closed room refuses the
-  message) and publishes chat notifications to the group and the teacher.
-  The payload must include `content`, `phaseId` and `groupId`; `questionId`
-  is optional and addresses nothing (the teacher's notices echo it until
-  #1378); `sessionId`, when given, must be the room's; `parentId` must be a
-  message of the room; `agentDisplayName` should be provided when
+  service in a chat room (`chat_messages`, #1373) and publishes chat
+  notifications to the group and the teacher. The payload must include
+  `content` and `chatRoomId` (#1376), the room a v2 context or a callback's
+  trusted destination names; without `chatRoomId`, `phaseId` and `groupId`
+  name the room of that phase and group, opened if the group never had one.
+  A closed room refuses the message. `sessionId`, `phaseId` and `groupId`,
+  when given with `chatRoomId`, must be the room's. `questionId` is not read
+  (the teacher's notices carry `questionId: null` until #1378); `parentId`
+  must be a message of the room; `agentDisplayName` should be provided when
   available. The agent identity is upserted in
   `external_service_agents` by `serviceId`, with `agentDisplayName` as its
   name: pass the agent's canonical name there. The optional `authorName` is
@@ -1488,8 +1512,8 @@ The registry provides two helper publishers to adapters:
   incomplete or the message could not be saved.
 
   A handler of `callback-received` that publishes a message passes
-  `resultId: context.resultId` (#947). The message row (`chat` or
-  `differential_chat`) then stores it in `external_service_result_id`
+  `resultId: context.resultId` (#947). The `chat_messages` row then stores it
+  in `external_service_result_id`
   (`database/migrations/V39__chat_external_service_result_link.sql`), so the
   activity reports can read from that callback's result what the message row
   does not keep: which agent wrote it and which job the callback answered.
@@ -1520,7 +1544,7 @@ await publishStudentResult({
     userId,
     sessionId,                          // optional, like every key below
     phaseId,
-    questionId,
+    itemInstanceId,                     // the item the result is about (#1376)
     resultId:       context.resultId,   // the stored callback it came from
     message:        "Your feedback is ready.",
     status:         "completed",
@@ -2110,6 +2134,19 @@ design snapshot. The copy never changes afterwards, so editing or
 regenerating the design does not reach the activity. See
 `helpers/activity-design-analyses.js` for the readiness rule. Activities
 launched before the snapshot existed read the design's analysis until #1380.
+An activity whose session is finished adopts nothing (#1376).
+
+An analysis whose input carried the case's evidence inventory (the claim
+typology's `input.evidenceInventory`) brings it along (#1376): when the
+analysis is copied or adopted, the inventory its hash was computed with is
+copied too, as the activity's `case-analyst-evidence-inventory` row of
+`activity_design_analyses` (`evidence-inventory/v1`, the inventory's content
+hash as `input_hash`, the same `source`). A typology names inventory facts by
+id, and a regenerated inventory numbers its facts again (`E1`, `E2`, ...;
+only an edit keeps them), so the tutor reads the activity's inventory copy
+with its typology copy, never the case's live inventory. Without a typology
+copy the activity has no typology (`no-typology`): the design's live
+analysis, whose generation may answer an edited design, is not consulted.
 
 Design analyses follow the case analyses lifecycle: the same statuses, the same
 15-minute stale window, and completion and failure conditional on the job id of
@@ -2260,9 +2297,8 @@ above); `findQuestionUnitByKey()` returns the unit of the item with that key.
 The tutor finds its own question in the activity's design snapshot with
 `findTutorQuestionUnit(snapshot, itemKey)` (`helpers/tutor-mode.js`, #1369),
 and `mock-design-analysis` selects the tutor's questions with
-`selectQuestionUnits()`. Until #1376 passes item keys from hook contexts,
-`findTutorQuestion()` in `adapters/ats-feedback.adapter.js` turns the runtime
-position (`stages.number`, `differential.orden`) into the item key first.
+`selectQuestionUnits()`. The tutor adapter passes the `itemKey` of the v2
+`student-response-submitted` context (#1376); no runtime position is read.
 
 ### Analyses on creation and save
 
@@ -2480,21 +2516,19 @@ does not upgrade a running session.
 
 - **Session key.** The first response to a question creates its session. The
   key is `<sessionId>:<phaseId>:<question key>`, where the question key is the
-  runtime position `p<stages.number>-q<differential.orden>`
-  (`tutorQuestionKey()`), or `question-<runtime id>` when the runtime question
-  does not map to a position (for example a ranking item). It names the
-  session of a started phase's question and is recorded as `questionKey`;
-  design analyses identify the same question by its item key instead. The submission
+  `itemKey` of the v2 response context (`tutorQuestionKey()`, #1376), the
+  item's key in the design, as design analyses identify it. It is recorded
+  as `questionKey`; the job also records the item instance, whose position
+  gives the activity view the question's number. The submission
   counters that choose between a first analysis and a comparison are kept per
   question and student, so a student's second answer to a question is
   compared with their first answer to the same question. `phase-ended`
   deletes the sessions of every question of the phase.
-- **Question text.** The session's `question` is the design's question at that
-  position as plain text (`findTutorQuestion()`, a question unit of
-  `helpers/design-analysis-units.js`, identified by its item key), the same
-  text the typology answers.
-  Without one it is the runtime question's text, then the phase's first
-  question, then its instructions, as before #850.
+- **Question text.** The session's `question` is the design's question of
+  the context's item key as plain text (`findTutorQuestion()`, a question
+  unit of `helpers/design-analysis-units.js`), the same text the typology
+  answers. Without one it is the item instance's `q_text`, then the phase's
+  first item's question, then its instructions, as before #850.
 - **The rule.** `decideTutorMode(inputs, question, { requestedMode })` in
   `helpers/tutor-mode.js` is the one place that decides the mode, for session
   creation and for the design view alike. A phase that requests `basic` is
@@ -2627,7 +2661,10 @@ does not upgrade a running session.
 `helpers/tutor-mode-records.js`) is for the activity's creator only: students
 get `403` and other teachers `404 SESSION_NOT_FOUND`. It returns the latest
 report of each phase and question, with the evaluations recorded for that
-question by the mode the tutor reported:
+question by the mode the tutor reported. A question is its item instance
+(`itemInstanceId`, the job's and results' `item_instance_id`, #1376);
+`questionKey` is its item key and `questionNumber` its position in the phase,
+from 1:
 
 ```json
 {
@@ -2636,16 +2673,16 @@ question by the mode the tutor reported:
     "sessionId": 7,
     "questions": [
       {
-        "phaseId": 31, "phaseNumber": 1, "questionId": 88,
-        "questionKey": "p1-q2", "questionNumber": 2,
+        "phaseId": 31, "phaseNumber": 1, "itemInstanceId": 88,
+        "questionKey": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "questionNumber": 2,
         "requestedMode": "enhanced",
         "tutorMode": "basic", "tutorModeReason": "no-inventory",
         "createdAt": "2026-10-27T14:00:00.000Z",
         "evaluations": { "enhanced": 0, "basic": 3, "unreported": 0 }
       },
       {
-        "phaseId": 32, "phaseNumber": 2, "questionId": 91,
-        "questionKey": "p2-q1", "questionNumber": 1,
+        "phaseId": 32, "phaseNumber": 2, "itemInstanceId": 91,
+        "questionKey": "6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f", "questionNumber": 1,
         "requestedMode": "basic",
         "tutorMode": "basic", "tutorModeReason": "basic-selected",
         "createdAt": "2026-10-27T14:05:00.000Z",
@@ -3084,7 +3121,7 @@ callbacks as `correlationId`:
   "eventType":     "result",
   "correlationId": "<most-recent ethicapp_correlation_id for the room>",
   "payload": {
-    "room":        "ethicapp-s<N>-p<N>-g<N>",
+    "room":        "ethicapp-r<chatRoomId>",
     "evaluations": [ ... ]
   }
 }
@@ -3107,18 +3144,27 @@ Argument submissions (`POST /sessions/{id}/arguments` and
 {
   "client_context": {
     "service": "ethicapp",
+    "contextVersion": 2,
     "correlationId": "<correlationId>",
     "sessionId": ...,
     "phaseId": ...,
-    "questionId": ...,
-    "groupId": ...
+    "groupId": ...,
+    "userId": ...,
+    "responseId": ...,
+    "itemInstanceId": ...,
+    "itemKey": "<the item's key>"
   }
 }
 ```
 
-ATS already stores and returns `client_context` in the task status response,
-so the correlation ID is preserved for audit without further changes to the
-ATS provider.
+The ids are those of the v2 `student-response-submitted` context (#1376); no
+`questionId`. ATS stores `client_context`, returns it in the task status
+response and, from ethicapp-ai-additions#343, echoes it unchanged in its
+callback (epic #1364, decision E), where `callbackIdsOf()`
+(`adapters/ats-feedback.utils.js`) reads the ids back. A tutor before #343
+copies `sessionId`, `phaseId`, `questionId` and `groupId` to the callback's
+top level: the adapter reads those, ignores `questionId`, and the job the
+callback correlates with gives the item instance and response.
 
 ## Adapter Guidelines
 
