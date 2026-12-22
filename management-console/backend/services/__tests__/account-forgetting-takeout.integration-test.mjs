@@ -1,6 +1,6 @@
 // Integration tests for the takeout packages that forgetting an account
 // deletes or invalidates (V52, #1304), against a real PostgreSQL database
-// with migrations V1-V52 applied: a forgotten teacher's own requests deleted
+// with migrations V1-V57 applied: a forgotten teacher's own requests deleted
 // and their files queued; the packages of other teachers that may hold the
 // forgotten account (their activities, their cases and designs that carried
 // an erased author email, copies included, also as a case author's email
@@ -230,10 +230,13 @@ test('V52: forgetting a teacher deletes their packages and expires the other pac
   // A design of the teacher with the teacher's email, transferred to the
   // recipient and erased there: the recipient's package does not hold it.
   await insertDesign(teacher.id, { email: teacher.mail });
-  await query('INSERT INTO activity (design, session) VALUES ($1, $2)', [
-    await insertDesign(teacher.id, { email: teacher.mail }),
-    ownSession.sessionId
-  ]);
+  await query(
+    `
+      INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+      VALUES ($1, $2, '{"schemaVersion": "ethicapp-design/v2"}'::jsonb, 'ethicapp-design/v2')
+    `,
+    [await insertDesign(teacher.id, { email: teacher.mail }), ownSession.sessionId]
+  );
 
   // A colleague whose activity the teacher took part in.
   const host = await insertUser();
@@ -331,10 +334,8 @@ test('V52: forgetting a student expires the packages of the teachers whose activ
 
   // Wrote a chat message in another's, whose package is being asked for.
   const chatTeacher = await insertUser();
-  const chatted = await insertSession(chatTeacher.id);
-  await query('INSERT INTO chat (uid, content, stageid) VALUES ($1, $2, $3)', [
-    student.id, 'A message', chatted.stageId
-  ]);
+  const chatted = await insertGenericActivity(query, chatTeacher.id);
+  await insertChatMessage(query, { roomId: chatted.roomIds[0], userId: student.id, content: 'A message' });
   const chatRequested = await insertTakeout(chatTeacher.id, 'requested');
 
   // Was placed in a group of a third one's.

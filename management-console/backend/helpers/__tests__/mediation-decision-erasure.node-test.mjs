@@ -110,7 +110,7 @@ function createFakeClient({
     async query(sql, params = []) {
       const text = String(sql).replace(/\s+/g, ' ').trim();
       calls.push({ sql: text, params });
-      if (text.startsWith('SELECT tmid AS group_id, content FROM differential_chat')) {
+      if (text.startsWith('SELECT room.group_id, message.content FROM chat_messages')) {
         return { rows: messages };
       }
       if (text.startsWith('WITH matched AS')) {
@@ -173,11 +173,11 @@ test('reasons in the groups the user wrote in lose the user\'s names and quotes'
     ]
   });
 
-  // Only the groups the user wrote in, from both legacy chat tables and the
-  // generic model's rooms (#1370).
+  // Only the groups the user wrote in, from the rooms of their chat
+  // messages (#1370).
   const messagesQuery = client.calls[0];
   assert.match(messagesQuery.sql,
-    /FROM differential_chat .* UNION ALL .* FROM chat .* UNION ALL SELECT room\.group_id, message\.content FROM chat_messages AS message JOIN chat_rooms AS room ON room\.id = message\.chat_room_id WHERE message\.user_id = \$1$/);
+    /^SELECT room\.group_id, message\.content FROM chat_messages AS message JOIN chat_rooms AS room ON room\.id = message\.chat_room_id WHERE message\.user_id = \$1$/);
   assert.deepEqual(messagesQuery.params, [41]);
   const decisionsQuery = client.calls.find(call => call.sql.startsWith('WITH matched AS'));
   assert.deepEqual(decisionsQuery.params, [[301], 41]);

@@ -1,8 +1,9 @@
 // Integration tests for the redaction of stored mediation decisions when a
 // participant is forgotten (#1222, ethicapp V46), against a real PostgreSQL
-// database with migrations V1-V56 applied: the legacy chat tables, and the
-// rooms, messages and decision message links of the generic model (V56,
-// #1370).
+// database with migrations V1-V57 applied: the rooms, messages and decision
+// message links of the generic model (V56, #1370), without the legacy chat
+// tables and the decisions' positional message id columns that V57 dropped
+// (#1380).
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. The tests insert accounts, teams, chat messages,
@@ -53,15 +54,10 @@ async function insertUser(firstname, lastname) {
   return row;
 }
 
-async function insertTeam() {
-  const [team] = await query('INSERT INTO teams DEFAULT VALUES RETURNING id');
-  return team.id;
-}
-
 // A room-level callback carrying one decision, and its stored record; with
-// a topic coverage (#1233, V47) and its resolved evidence when given, and
-// the decision's room of the generic model (V56) when given.
-async function insertDecision(groupId, reason, { topicCoverage, coverageEvidence, chatRoomId = null } = {}) {
+// a topic coverage (#1233) when given, and the decision's room of the
+// generic model (V56) when given.
+async function insertDecision(groupId, reason, { topicCoverage, chatRoomId = null } = {}) {
   const decisionId = randomUUID();
   const record = {
     schemaVersion: 'mediation-decision/v1',
@@ -89,15 +85,11 @@ async function insertDecision(groupId, reason, { topicCoverage, coverageEvidence
   const [decision] = await query(
     `
       INSERT INTO external_service_mediation_decisions
-        (service_id, decision_id, session_id, phase_id, group_id, result_id, decided_at, record,
-         coverage_evidence_chat_message_ids, chat_room_id)
-      VALUES ($1, $2, 1, 2, $3, $4, $5, $6::jsonb, $7::jsonb, $8)
+        (service_id, decision_id, session_id, phase_id, group_id, result_id, decided_at, record, chat_room_id)
+      VALUES ($1, $2, 1, 2, $3, $4, $5, $6::jsonb, $7)
       RETURNING id
     `,
-    [
-      SERVICE_ID, decisionId, groupId, result.id, record.decidedAt, JSON.stringify(record),
-      coverageEvidence ? JSON.stringify(coverageEvidence) : null, chatRoomId
-    ]
+    [SERVICE_ID, decisionId, groupId, result.id, record.decidedAt, JSON.stringify(record), chatRoomId]
   );
   return { decisionId, resultId: result.id, id: decision.id };
 }
@@ -119,12 +111,13 @@ test('forgetting a student redacts the decisions of the groups they wrote in, in
 }, async () => {
   const student = await insertUser('Valentina', 'Rojas');
   const classmate = await insertUser('Tomás', 'Díaz');
-  const team = await insertTeam();
-  const otherTeam = await insertTeam();
+  const teacher = await insertUser('Pía', 'Profesora');
+  const activity = await insertGenericActivity(query, teacher.id, { groups: 2 });
+  const [team, otherTeam] = activity.groupIds;
+  const [room] = activity.roomIds;
   const message = 'Creo que firmar el registro sin revisarlo pone en riesgo a los pacientes.';
-  await query('INSERT INTO differential_chat (uid, tmid, content) VALUES ($1, $2, $3), ($4, $2, $5)', [
-    student.id, team, message, classmate.id, 'Yo no estoy seguro.'
-  ]);
+  const ownMessage = await insertChatMessage(query, { roomId: room, userId: student.id, content: message });
+  await insertChatMessage(query, { roomId: room, userId: classmate.id, content: 'Yo no estoy seguro.' });
 
   const quoting = await insertDecision(team,
     'Valentina dice que firmar el registro sin revisarlo pone en riesgo; Tomás duda.');
@@ -144,7 +137,7 @@ test('forgetting a student redacts the decisions of the groups they wrote in, in
     { decision: 'Valentina no participa aquí.', payload: 'Valentina no participa aquí.' });
 
   // The student's own message is replaced afterwards, as before.
-  const [own] = await query('SELECT content FROM differential_chat WHERE uid = $1', [student.id]);
+  const [own] = await query('SELECT content FROM chat_messages WHERE id = $1', [ownMessage]);
   assert.equal(own.content, P);
 
   const [event] = await query(
@@ -159,10 +152,12 @@ test('forgetting a student redacts the reason of a decision with a topic coverag
   skip: SKIP_REASON
 }, async () => {
   const student = await insertUser('Ignacia', 'Fuentes');
-  const team = await insertTeam();
-  await query('INSERT INTO differential_chat (uid, tmid, content) VALUES ($1, $2, $3)', [
-    student.id, team, 'La supervisora no puede pedirnos firmar algo que no revisamos.'
-  ]);
+  const teacher = await insertUser('Pía', 'Profesora');
+  const activity = await insertGenericActivity(query, teacher.id);
+  const [team] = activity.groupIds;
+  await insertChatMessage(query, {
+    roomId: activity.roomIds[0], userId: student.id, content: 'La supervisora no puede pedirnos firmar algo que no revisamos.'
+  });
   const topicCoverage = {
     status: 'unchanged',
     updatedTopicIds: [],
@@ -171,9 +166,7 @@ test('forgetting a student redacts the reason of a decision with a topic coverag
       { id: 'T2', status: 'pending', evidence: [] }
     ]
   };
-  const coverageEvidence = [[null], []];
-  const decision = await insertDecision(team, 'Ignacia habla de la supervisora.',
-    { topicCoverage, coverageEvidence });
+  const decision = await insertDecision(team, 'Ignacia habla de la supervisora.', { topicCoverage });
 
   const result = await createAccountForgettingService({ pool: getPool(), env: {}, logger: silentLogger })
     .forgetStudent({ adminUserId: ADMIN_USER_ID, userId: student.id, expectedEmail: student.mail });
@@ -181,13 +174,13 @@ test('forgetting a student redacts the reason of a decision with a topic coverag
 
   const expected = `${P} habla de la supervisora.`;
   assert.deepEqual(await storedReasons(decision), { decision: expected, payload: expected });
-  // The coverage holds ids only: the erasure leaves it and its evidence as stored.
+  // The coverage holds ids only: the erasure leaves it as stored.
   const [row] = await query(
-    `SELECT record -> 'topicCoverage' AS coverage, coverage_evidence_chat_message_ids AS evidence
+    `SELECT record -> 'topicCoverage' AS coverage
      FROM external_service_mediation_decisions WHERE decision_id = $1`,
     [decision.decisionId]
   );
-  assert.deepEqual(row, { coverage: topicCoverage, evidence: coverageEvidence });
+  assert.deepEqual(row, { coverage: topicCoverage });
   const [payload] = await query(
     'SELECT raw_payload -> \'decisions\' -> 0 -> \'topicCoverage\' AS coverage FROM external_service_results WHERE id = $1',
     [decision.resultId]
@@ -212,7 +205,7 @@ test('V56: forgetting a student redacts the decisions of their groups, rooms and
     roomId: linkedRoom, userId: student.id, content: linkedMessage
   });
 
-  // By the student's group, as for the legacy tables.
+  // By the student's group.
   const byGroup = await insertDecision(team,
     'Valentina dice que firmar el registro sin revisarlo pone en riesgo; Tomás duda.', { chatRoomId: room });
   // By the room of the student's group, with no group stored.

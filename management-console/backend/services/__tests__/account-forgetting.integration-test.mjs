@@ -1,5 +1,5 @@
 // Integration tests for forgetting a student (V31, #876), against a real
-// PostgreSQL database with migrations V1-V56 applied: the on-demand
+// PostgreSQL database with migrations V1-V57 applied: the on-demand
 // transaction, the per-account step of the scheduled job, the
 // user_erasure_requests table, the indexes the anonymization uses, and the
 // text of the generic item, response and chat model (V56, #1370).
@@ -72,15 +72,21 @@ async function insertUser({ role = 'A', anonymized = false } = {}) {
   return row;
 }
 
-// Written responses and AI service work of `userId`, plus a classmate's
-// chat message that must stay as it is.
+// A written response, a chat message and AI service work of `userId`, plus
+// a classmate's chat message that must stay as it is. Returns the response
+// and message ids.
 async function insertStudentData(userId, classmateId) {
-  await query('INSERT INTO chat (uid, content) VALUES ($1, $2), ($3, $4)', [
-    userId, 'My chat message', classmateId, 'Classmate message'
-  ]);
-  await query('INSERT INTO differential_chat (uid, content) VALUES ($1, $2)', [userId, 'Differential chat']);
-  await query('INSERT INTO differential_selection (uid, sel, comment) VALUES ($1, 3, $2)', [userId, 'Justification']);
-  await query('INSERT INTO actor_selection (uid, description) VALUES ($1, $2)', [userId, 'Actor justification']);
+  const teacher = await insertUser({ role: 'P' });
+  const activity = await insertGenericActivity(query, teacher.id);
+  const [roomId] = activity.roomIds;
+  const ids = {
+    response: await insertResponse(query, {
+      itemInstanceId: activity.itemInstanceId, userId, groupId: activity.groupIds[0],
+      body: { value: 3, justification: 'Justification' }
+    }),
+    message: await insertChatMessage(query, { roomId, userId, content: 'My chat message' }),
+    classmateMessage: await insertChatMessage(query, { roomId, userId: classmateId, content: 'Classmate message' })
+  };
 
   const [job] = await query(
     `
@@ -104,6 +110,7 @@ async function insertStudentData(userId, classmateId) {
       JSON.stringify({ status: 'completed', payload: { claimTypeRationale: 'Quotes the student', claimTypeId: 2 } })
     ]
   );
+  return ids;
 }
 
 async function erasureRequestsOf(userId) {
@@ -123,7 +130,7 @@ test('V31: forgetting a student anonymizes the account and its text and records 
 }, async () => {
   const student = await insertUser();
   const classmate = await insertUser();
-  await insertStudentData(student.id, classmate.id);
+  const ids = await insertStudentData(student.id, classmate.id);
 
   const result = await service().forgetStudent({
     adminUserId: ADMIN_USER_ID,
@@ -149,19 +156,13 @@ test('V31: forgetting a student anonymizes the account and its text and records 
   assert.ok(user.anonymized_at);
   assert.equal(Number(user.anonymization_run_id), result.runId);
 
-  const texts = await query(
-    `
-      SELECT 'chat' AS source, uid, content AS text FROM chat WHERE uid = ANY($1)
-      UNION ALL SELECT 'differential_chat', uid, content FROM differential_chat WHERE uid = $2
-      UNION ALL SELECT 'differential_selection', uid, comment FROM differential_selection WHERE uid = $2
-      UNION ALL SELECT 'actor_selection', uid, description FROM actor_selection WHERE uid = $2
-    `,
-    [[student.id, classmate.id], student.id]
-  );
-  for (const row of texts) {
-    assert.equal(row.text, row.uid === classmate.id ? 'Classmate message' : PLACEHOLDER, row.source);
-  }
-  assert.equal(texts.length, 5);
+  assert.deepEqual(await messagesOf({ own: ids.message, classmate: ids.classmateMessage }), {
+    own: { content: PLACEHOLDER, contentType: 'text/plain' },
+    classmate: { content: 'Classmate message', contentType: 'text/plain' }
+  });
+  assert.deepEqual(await bodiesOf({ response: ids.response }), {
+    response: { value: 3, justification: PLACEHOLDER }
+  });
 
   const [stored] = await query(
     'SELECT raw_payload, sanitized_payload, adapter_result FROM external_service_results WHERE user_id = $1',
@@ -360,10 +361,6 @@ test('V31: the anonymization statements use the user indexes (EXPLAIN)', {
   skip: SKIP_REASON
 }, async () => {
   const statements = [
-    ['UPDATE differential_selection SET comment = $1 WHERE uid = $2 AND comment IS NOT NULL', 'idx_differential_selection_uid'],
-    ['UPDATE differential_chat SET content = $1 WHERE uid = $2 AND content IS NOT NULL', 'idx_differential_chat_uid'],
-    ['UPDATE chat SET content = $1 WHERE uid = $2 AND content IS NOT NULL', 'idx_chat_uid'],
-    ['UPDATE actor_selection SET description = $1 WHERE uid = $2 AND description IS NOT NULL', 'idx_actor_selection_uid'],
     [
       'SELECT id, raw_payload, sanitized_payload, adapter_result FROM external_service_results WHERE user_id = $2 AND $1::text IS NOT NULL FOR UPDATE',
       'idx_external_service_results_user_id'
@@ -480,8 +477,6 @@ test('V56: forgetting a student replaces their response justifications and chat 
   const student = await insertUser();
   const classmate = await insertUser();
   const { responses, messages } = await insertGenericStudentData(student.id, classmate.id);
-  // The legacy tables are still handled (#1380 drops them).
-  await query('INSERT INTO differential_selection (uid, sel, comment) VALUES ($1, 3, $2)', [student.id, 'Legacy']);
 
   const result = await service().forgetStudent({
     adminUserId: ADMIN_USER_ID,
@@ -494,14 +489,13 @@ test('V56: forgetting a student replaces their response justifications and chat 
   // schema; a response without a justification is not written.
   assert.deepEqual(await bodiesOf(responses), REDACTED_GENERIC_BODIES);
   assert.deepEqual(await messagesOf(messages), REDACTED_GENERIC_MESSAGES);
-  const [legacy] = await query('SELECT comment FROM differential_selection WHERE uid = $1', [student.id]);
-  assert.equal(legacy.comment, PLACEHOLDER);
 
   const [event] = await query(
     'SELECT message FROM student_anonymization_events WHERE run_id = $1 AND user_id = $2',
     [result.runId, student.id]
   );
-  assert.match(event.message, /differential_selection comments updated: 1\./);
+  // The per-type tables V57 dropped are not named any more (#1380).
+  assert.doesNotMatch(event.message, /differential|actor_selection/);
   assert.match(event.message, /responses bodies redacted: 2\. chat_messages contents updated: 2\./);
 });
 
@@ -545,7 +539,7 @@ test('V56: the generic model statements of forgetting use the V56 indexes (EXPLA
     ['redact_messages', REDACT_CHAT_MESSAGES_SQL, '(text, integer)', `('${PLACEHOLDER}', 1)`,
       ['idx_chat_messages_user']],
     ['authored_messages', AUTHORED_MESSAGES_SQL, '(integer)', '(1)',
-      ['idx_chat_messages_user', 'idx_differential_chat_uid', 'idx_chat_uid']],
+      ['idx_chat_messages_user']],
     ['matched_decisions', MATCHED_DECISIONS_SQL, '(integer[], integer)', "('{1}', 1)",
       [
         'idx_external_service_mediation_decisions_group',

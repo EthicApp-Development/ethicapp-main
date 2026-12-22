@@ -213,7 +213,7 @@ describe('account deletion service: delete a never-activated account', () => {
 
   it('refuses an account that a blocking table references, naming the first one', async () => {
     const sesusersPosition = BLOCKING_USER_REFERENCES.findIndex((entry) => entry.table === 'sesusers');
-    const chatPosition = BLOCKING_USER_REFERENCES.findIndex((entry) => entry.table === 'chat');
+    const chatPosition = BLOCKING_USER_REFERENCES.findIndex((entry) => entry.table === 'chat_messages');
     const pool = createFakePool({ referencePositions: [sesusersPosition, chatPosition] });
     const service = createAccountDeletionService({ pool, logger: silentLogger });
 

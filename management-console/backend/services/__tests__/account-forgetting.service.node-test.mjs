@@ -26,11 +26,7 @@ function summarize(text) {
     [/^INSERT INTO student_anonymization_runs/, 'INSERT run'],
     [/^INSERT INTO student_anonymization_events/, 'INSERT event'],
     [/^SELECT id, mail, profile_image_path, profile_image_topbar_path, is_test_account FROM users WHERE id = \$1 AND role = \$2/, 'SELECT student FOR UPDATE'],
-    [/^SELECT tmid AS group_id, content FROM differential_chat/, 'SELECT authored messages'],
-    [/^UPDATE differential_selection/, 'UPDATE differential_selection'],
-    [/^UPDATE differential_chat/, 'UPDATE differential_chat'],
-    [/^UPDATE chat SET/, 'UPDATE chat'],
-    [/^UPDATE actor_selection/, 'UPDATE actor_selection'],
+    [/^SELECT room\.group_id, message\.content FROM chat_messages/, 'SELECT authored messages'],
     [/^WITH redacted AS .* UPDATE responses AS response SET body/, 'UPDATE responses'],
     [/^UPDATE chat_messages SET/, 'UPDATE chat_messages'],
     [/^SELECT id, raw_payload/, 'SELECT external results'],
@@ -167,10 +163,6 @@ describe('forgetStudent', () => {
       'INSERT event',
       'SELECT student FOR UPDATE',
       'SELECT authored messages',
-      'UPDATE differential_selection',
-      'UPDATE differential_chat',
-      'UPDATE chat',
-      'UPDATE actor_selection',
       // The generic model's responses and chat messages (#1370).
       'UPDATE responses',
       'UPDATE chat_messages',
@@ -210,8 +202,6 @@ describe('forgetStudent', () => {
 
     await service.forgetStudent({ adminUserId: 7, userId: 22, expectedEmail: STORED_EMAIL });
 
-    const chat = pool.clientCalls.find((call) => call.step === 'UPDATE chat');
-    assert.deepEqual(chat.params, ['[erased]', 22]);
     const messages = pool.clientCalls.find((call) => call.step === 'UPDATE chat_messages');
     assert.deepEqual(messages.params, ['[erased]', 22]);
     const responses = pool.clientCalls.find((call) => call.step === 'UPDATE responses');

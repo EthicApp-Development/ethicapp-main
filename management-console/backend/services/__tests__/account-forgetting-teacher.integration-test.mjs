@@ -1,12 +1,12 @@
 // Integration tests for forgetting a teacher (V32, #877), against a real
-// PostgreSQL database with migrations V1-V32 applied: the transaction and the
+// PostgreSQL database with migrations V1-V57 applied: the transaction and the
 // materials (deleted, transferred or kept), the author emails erased in the
 // teacher's materials and in other teachers' copies, the teacher's name
 // kept in `designs.author_name` (V55, #1353), the refusals, the race with an
 // activity opened while the teacher is being forgotten, concurrent
 // forgettings and edits, the preview, and the indexes V32 adds. A design
-// used by an activity launched with a design snapshot is kept, and the
-// teacher's chat messages of the generic model are replaced (V56, #1370).
+// used by an activity is kept, and the teacher's chat messages of the
+// generic model are replaced (V56, #1370).
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. ethicapp's finishing of the activities (#881) is
@@ -145,12 +145,20 @@ async function insertDesign(creatorId, {
   return Number(row.id);
 }
 
+// An activity launched with a copy of the design, which every activity has
+// since V57 (#1368, #1380).
 async function insertActivity(creatorId, designId, { status = FINISHED } = {}) {
   const session = await one(
     "INSERT INTO sessions (name, creator, status, type) VALUES ('Activity', $1, $2, 'T') RETURNING id",
     [creatorId, status]
   );
-  await query('INSERT INTO activity (design, session) VALUES ($1, $2)', [designId, session.id]);
+  await query(
+    `
+      INSERT INTO activity (design, session, design_snapshot, design_schema_version)
+      VALUES ($1, $2, '{"schemaVersion": "ethicapp-design/v2"}'::jsonb, 'ethicapp-design/v2')
+    `,
+    [designId, session.id]
+  );
   return Number(session.id);
 }
 
@@ -196,13 +204,10 @@ async function teacherWithMaterials() {
     pdfPath: `/uploads/cases/${copiedCase}/case.pdf`
   });
 
-  // Private, used in a finished activity: kept.
+  // Private, used in a finished activity: kept, although the activity reads
+  // its own copy of the design (epic #1364, decision D).
   const usedDesign = await insertDesign(teacher.id);
   const finishedActivity = await insertActivity(teacher.id, usedDesign);
-  await query(
-    "INSERT INTO differential (tleft, tright, orden, creator, sesid) VALUES ('a', 'b', 1, $1, $2)",
-    [teacher.id, finishedActivity]
-  );
   // Private, copied by the other teacher: kept; the copy keeps the author's
   // name and loses the email.
   const copiedDesign = await insertDesign(teacher.id, { email: teacher.mail });
@@ -225,24 +230,9 @@ async function teacherWithMaterials() {
     associatedCase: { id: unrelatedCase, authorFirstname: 'Olga', authorLastname: 'Other', authorEmail: other.mail }
   });
 
-  // The activity was launched with a copy of the design (V56, #1368); the
-  // design stays used, and kept, all the same (epic #1364, decision D).
-  await query(
-    `
-      UPDATE activity
-      SET design_snapshot = '{"schemaVersion": "ethicapp-design/v2"}'::jsonb,
-          design_schema_version = 'ethicapp-design/v2'
-      WHERE session = $1
-    `,
-    [finishedActivity]
-  );
-
-  // A chat message the teacher posted, and a classmate's.
+  // A chat message the teacher posted in a room of the generic model, and a
+  // student's (V56, #1370).
   const student = await insertUser({ role: 'A' });
-  await query('INSERT INTO chat (uid, content, sesid) VALUES ($1, $2, $4), ($3, $5, $4)', [
-    teacher.id, 'Teacher message', student.id, finishedActivity, 'Student message'
-  ]);
-  // The same in a room of the generic model (V56, #1370).
   const stage = await one("INSERT INTO stages (number, type, sesid) VALUES (1, 'team', $1) RETURNING id", [finishedActivity]);
   const team = await one('INSERT INTO teams (sesid, stageid) VALUES ($1, $2) RETURNING id', [finishedActivity, stage.id]);
   const room = await one(
@@ -431,8 +421,6 @@ test('V32: forgetting a teacher deletes, keeps and erases as decided, in one tra
   assert.equal(user.profile_image_path, null);
   assert.ok(user.anonymized_at);
   assert.equal(Number(user.anonymization_run_id), result.runId);
-  const chat = await query('SELECT uid, content FROM chat WHERE sesid = $1 ORDER BY id', [m.finishedActivity]);
-  assert.deepEqual(chat.map((row) => row.content), [PLACEHOLDER, 'Student message']);
   const roomMessages = await query(
     `
       SELECT message.content, message.content_type
@@ -497,16 +485,14 @@ test('V32: a recipient receives the remaining cases, designs and activities', { 
       SELECT
           (SELECT array_agg(DISTINCT creator) FROM ethical_cases WHERE id = ANY($1)) AS cases,
           (SELECT array_agg(DISTINCT creator) FROM designs WHERE id = ANY($2)) AS designs,
-          (SELECT array_agg(DISTINCT creator) FROM sessions WHERE id = $3) AS sessions,
-          (SELECT array_agg(DISTINCT creator) FROM differential WHERE sesid = $3) AS differential
+          (SELECT array_agg(DISTINCT creator) FROM sessions WHERE id = $3) AS sessions
     `,
     [[m.publicCase, m.copiedCase], [m.usedDesign, m.copiedDesign], m.finishedActivity]
   );
   assert.deepEqual(owners, {
     cases: [recipient.id],
     designs: [recipient.id],
-    sessions: [recipient.id],
-    differential: [recipient.id]
+    sessions: [recipient.id]
   });
   // The private, unused and uncopied materials are still deleted, and the
   // copies stay with the teacher who made them.

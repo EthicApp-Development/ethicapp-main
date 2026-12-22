@@ -21,9 +21,8 @@
 // `user-forgotten` request that follows the commit no longer has them.
 //
 // The generic model (V56, epic #1364, #1370). The participant's messages are
-// read from chat_messages too, each with its room's group, and from the
-// legacy tables until #1380 drops them. A decision is redacted when any of
-// these holds:
+// read from chat_messages, each with its room's group. A decision is
+// redacted when any of these holds:
 //
 // - its group is one the participant wrote in, as before;
 // - its room (chat_room_id) belongs to such a group;
@@ -227,21 +226,9 @@ function redactedRawPayload(rawPayload, reasons) {
     return changed ? { ...rawPayload, decisions: next } : null;
 }
 
-// The participant's messages with their group: in the legacy tables, and
-// in chat_messages through their room (#1370).
+// The participant's messages with their group, in chat_messages through
+// their room (#1370).
 export const AUTHORED_MESSAGES_SQL = `
-    SELECT tmid AS group_id, content
-    FROM differential_chat
-    WHERE uid = $1
-      AND tmid IS NOT NULL
-      AND content IS NOT NULL
-    UNION ALL
-    SELECT tmid AS group_id, content
-    FROM chat
-    WHERE uid = $1
-      AND tmid IS NOT NULL
-      AND content IS NOT NULL
-    UNION ALL
     SELECT room.group_id, message.content
     FROM chat_messages AS message
     JOIN chat_rooms AS room ON room.id = message.chat_room_id
