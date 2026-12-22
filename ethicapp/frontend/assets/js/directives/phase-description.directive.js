@@ -83,7 +83,9 @@ const phaseDescriptionDirective = function() {
                 const registry = ctrl.compact
                     ? compactPhaseDescriptionTemplatesRegistry
                     : phaseDescriptionTemplatesRegistry;
-                const templateUrl = Object.hasOwn(registry, designType) ? registry[designType] : null;
+                const templateUrl = Object.hasOwn(registry, designType)
+                    ? registry[designType]
+                    : null;
                 if (!templateUrl) {
                     console.error(`[phaseDescription] No template found for design type: ${designType}`);
                     return '/assets/static/views/teacher/fragments/default-phase-description.html';

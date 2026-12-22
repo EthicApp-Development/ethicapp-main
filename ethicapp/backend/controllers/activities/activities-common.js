@@ -144,9 +144,9 @@ async function getDescriptorPhases(sessionId, design) {
     return stages.map((stage) => {
         const view = genericPhaseView(stage, design, model);
         return {
-            id:        Number(stage.id),
-            number:    Number(stage.number),
-            mode:      stage.type,
+            id:     Number(stage.id),
+            number: Number(stage.number),
+            mode:   stage.type,
             ...view,
         };
     });

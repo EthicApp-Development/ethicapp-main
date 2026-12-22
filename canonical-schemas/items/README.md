@@ -90,6 +90,13 @@ Each registry entry declares `maxItemsPerPhase`, the most items of its type one 
 
 A phase may mix types. A phase over a limit leaves the design incomplete (`too-many-items-of-type`, `../design/README.md`, "Shape and completeness"); the item schemas do not check it.
 
+## Adding a response schema
+
+A new response schema, for a new item type or a new version, also needs:
+
+- its examples under `<type>/examples/response-v<n>/` and the cases of `__tests__/item-schemas.node-test.mjs`;
+- its free-text fields listed in `RESPONSE_TEXT_FIELDS` of `management-console/backend/helpers/activity-text-redaction.js`, which the anonymization and the forgetting of a participant replace with the placeholder. `activity-text-redaction.node-test.mjs` fails when a response schema of this directory is missing from that list, but it reads this directory, which the `management-console` image build does not copy, so the Docker test stage skips it and the repository has no CI: run `cd management-console/backend && npm test` on the host (#1380).
+
 ## Examples
 
 Each schema has `<type>/examples/<kind>-v1/valid/` and `invalid/`. The valid definitions include an empty draft, which has the right shape and is incomplete. The invalid ones include the v1 names that v2 replaces (`values`, `ans_format`, `roles`, `wc`, `sel`), so an unconverted document cannot pass as v2.

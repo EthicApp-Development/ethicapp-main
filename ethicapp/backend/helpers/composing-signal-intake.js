@@ -88,9 +88,9 @@ export function chatComposingNotice(label, { groupId, chatRoomId, kind }) {
     return {
         groupId,
         chatRoomId,
-        userId:     label.userId,
-        role:       label.role,
-        name:       label.name,
+        userId: label.userId,
+        role:   label.role,
+        name:   label.name,
         kind,
     };
 }

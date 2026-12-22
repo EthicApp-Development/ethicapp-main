@@ -1,5 +1,6 @@
-// The phase description over v2 and v1 documents (#1329): the design view
-// page renders v2 items; the activity dashboard may still pass v1.
+// The phase description over v2 documents (#1329): the design view page and
+// the activity dashboard render v2 items; a v1 document is not described
+// (#1380).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -57,7 +58,7 @@ describe("phase description view (#1329)", () => {
         assert.deepEqual(previousPhaseNumbers(V2, V2.phases[0]), []);
     });
 
-    it("still describes a v1 phase", () => {
+    it("describes no v1 phase (#1380)", () => {
         const v1 = {
             type:   "semantic_differential",
             phases: [{ prevPhasesResponse: [1], questions: [{
@@ -66,19 +67,11 @@ describe("phase description view (#1329)", () => {
             }] }],
         };
 
-        assert.equal(phaseDescriptionType(v1), "semantic_differential");
-        assert.deepEqual(phaseQuestions(v1, v1.phases[0]), [{
-            text:                   "Fair?",
-            contentType:            undefined,
-            leftPole:               "No",
-            rightPole:              "Yes",
-            range:                  7,
-            justificationRequired:  false,
-            minJustificationLength: 0,
-        }]);
-        assert.deepEqual(previousPhaseNumbers(v1, v1.phases[0]), [1]);
+        assert.equal(phaseDescriptionType(v1), null);
+        assert.deepEqual(phaseQuestions(v1, v1.phases[0]), []);
+        assert.deepEqual(previousPhaseNumbers(v1, v1.phases[0]), []);
         assert.equal(unavailableItemCount(v1, v1.phases[0]), 0);
-        assert.equal(phaseDescriptionType({ type: "ranking" }), "ranking");
-        assert.equal(phaseDescriptionType(null), undefined);
+        assert.equal(phaseDescriptionType({ type: "ranking" }), null);
+        assert.equal(phaseDescriptionType(null), null);
     });
 });

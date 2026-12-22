@@ -139,7 +139,7 @@ export function teacherResponsesByPhase(rows) {
         const phaseNumber = Number(row.phase_number);
         if (!phases.has(phaseNumber)) {
             phases.set(phaseNumber, {
-                phaseId:      Number(row.phase_id),
+                phaseId:   Number(row.phase_id),
                 phaseNumber,
                 responses: [],
             });
