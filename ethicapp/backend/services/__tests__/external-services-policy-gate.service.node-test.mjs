@@ -5,6 +5,7 @@ import {
     ExternalServicesRegistry,
 } from "../external-services.service.js";
 import { getCallbackTarget } from "../../external-services/adapters/polyadic-bridge.adapter.js";
+import { testReferenceLoader } from "./fixtures/chat-room-references.mjs";
 import { AiAdditionsClient } from "../ai-additions-client.service.js";
 import {
     dispatchCaseCreatedHook,
@@ -40,10 +41,10 @@ const SESSION_PINS = new Map([[10, 2], [11, 1]]);
 // phase 2, question 4, group 3, user 5.
 const JOBS = new Map([
     [JOB_UUID, {
-        serviceId: "svc-production", sessionId: 10, phaseId: 2, questionId: 4, groupId: 3, userId: 5,
+        serviceId: "svc-production", sessionId: 10, phaseId: 2, chatRoomId: 1023, groupId: 3, userId: 5,
     }],
     [OTHER_JOB_UUID, {
-        serviceId: "svc-development", sessionId: 10, phaseId: 2, questionId: null, groupId: 3, userId: null,
+        serviceId: "svc-development", sessionId: 10, phaseId: 2, chatRoomId: null, groupId: 3, userId: null,
     }],
 ]);
 
@@ -109,6 +110,8 @@ function makeDestinationLookups({
     const reads = [];
     return {
         reads,
+        // The rows of the chat rooms the payloads name (#1376).
+        loadReferences: testReferenceLoader(),
         async loadPhaseState({ sessionId, phaseId, groupId, userId }) {
             reads.push(["state", sessionId, phaseId]);
             if (failPhaseState) {
@@ -175,11 +178,12 @@ function makeRegistry({
         id:           "svc-production",
         development:  false,
         requires:     ["polyadic-agent"],
-        hooks:        HOOKS,
-        globalHooks:  ["case-created"],
-        scopes:       ["case", "chat"],
-        descriptor:   { serviceId: "polyadic-agent", path: "/polyadic-agent/api/capabilities" },
-        callbackAuth: null,
+        hooks:              HOOKS,
+        globalHooks:        ["case-created"],
+        scopes:             ["case", "chat"],
+        supportedItemTypes: ["semantic-differential"],
+        descriptor:         { serviceId: "polyadic-agent", path: "/polyadic-agent/api/capabilities" },
+        callbackAuth:       null,
     });
     // Requires two services: allowed only when the version allows both.
     registry.services.set("svc-both", {
@@ -301,7 +305,9 @@ test("session hooks: a session pinned to an allowing version keeps the service a
     const { registry, policy, called } = makeRegistry({ policy: makePolicy({ currentVersionId: 3 }) });
 
     for (const hookName of ["phase-started", "student-response-submitted"]) {
-        await registry.dispatchHook(hookName, { sessionId: 10, phaseId: 2 }, {
+        await registry.dispatchHook(hookName, {
+            sessionId: 10, phaseId: 2, itemType: "semantic-differential",
+        }, {
             enabledServiceIds: ["svc-production"],
         });
     }
@@ -614,7 +620,7 @@ function withPublishingHandler(registry) {
 
 const FRESH_UUID = "c1d2e3f4-0000-4000-8000-0000000000ff";
 
-function proactive(room = "ethicapp-s10-p2-g3") {
+function proactive(room = "ethicapp-r1023") {
     return { correlationId: FRESH_UUID, requestPayload: { room, evaluations: [{}] } };
 }
 
@@ -633,7 +639,7 @@ test("callbacks: a proactive callback into an allowed, active destination is del
     );
 
     assert.deepEqual(outcomes.map(outcome => outcome.status), ["fulfilled"]);
-    assert.deepEqual(published.map(({ room }) => room), ["ethicapp-s10-p2-g3"]);
+    assert.deepEqual(published.map(({ room }) => room), ["ethicapp-r1023"]);
     assert.deepEqual(
         { sessionId: seen.sessionId, phaseId: seen.phaseId, groupId: seen.groupId, job: seen.job },
         { sessionId: 10, phaseId: 2, groupId: 3, job: null },
@@ -649,7 +655,7 @@ test("callbacks: a running activity keeps its policy for proactive callbacks aft
 
     await registry.dispatchServiceHook("callback-received", "svc-production", proactive());
 
-    assert.deepEqual(published.map(({ room }) => room), ["ethicapp-s10-p2-g3"]);
+    assert.deepEqual(published.map(({ room }) => room), ["ethicapp-r1023"]);
 });
 
 test("callbacks: a session pinned to version 1 gets nothing without a job, even when the current version allows the service", async () => {
@@ -660,7 +666,7 @@ test("callbacks: a session pinned to version 1 gets nothing without a job, even 
         await assert.rejects(
             () => registry.dispatchServiceHook("callback-received", "svc-production", {
                 correlationId,
-                requestPayload: { room: "ethicapp-s11-p2-g3", evaluations: [{}] },
+                requestPayload: { room: "ethicapp-r1123", evaluations: [{}] },
             }),
             { statusCode: 409 }
         );
@@ -679,13 +685,13 @@ const REFUSED_DESTINATIONS = {
     "a session that was not launched": {
         lookups: makeDestinationLookups({ state: { launched: false } }),
     },
-    "a phase outside the session":                      { room: "ethicapp-s10-p9-g3" },
+    "a phase outside the session":                      { room: "ethicapp-r1093" },
     "a phase whose design does not enable the adapter": {
         lookups: makeDestinationLookups({ enabledServiceIds: ["svc-development"] }),
     },
-    "a group that does not exist in the phase": { room: "ethicapp-s10-p2-g8" },
+    "a group that does not exist in the phase": { room: "ethicapp-r1028" },
     "a payload that names no destination":      { room: "not-a-room" },
-    "a session with no pinned version":         { room: "ethicapp-s77-p2-g3" },
+    "a session with no pinned version":         { room: "ethicapp-r7723" },
 };
 
 for (const [label, { lookups, room }] of Object.entries(REFUSED_DESTINATIONS)) {
@@ -765,7 +771,7 @@ test("callbacks: a correlation id of another service's job is rejected", async (
     await assert.rejects(
         () => registry.dispatchServiceHook("callback-received", "svc-production", {
             correlationId:  OTHER_JOB_UUID,
-            requestPayload: { room: "ethicapp-s10-p2-g3" },
+            requestPayload: { room: "ethicapp-r1023" },
         }),
         { statusCode: 409 }
     );
@@ -773,9 +779,9 @@ test("callbacks: a correlation id of another service's job is rejected", async (
 });
 
 const OTHER_TARGETS = {
-    "another session": "ethicapp-s11-p2-g3",
-    "another phase":   "ethicapp-s10-p9-g3",
-    "another group":   "ethicapp-s10-p2-g8",
+    "another session": "ethicapp-r1123",
+    "another phase":   "ethicapp-r1093",
+    "another group":   "ethicapp-r1028",
 };
 
 for (const [label, room] of Object.entries(OTHER_TARGETS)) {
@@ -827,10 +833,16 @@ test("callbacks: the handler gets the job's destination, not the request's", asy
     });
 
     assert.deepEqual(
-        { sessionId:  seen.sessionId, phaseId:    seen.phaseId, questionId: seen.questionId,
-            groupId:    seen.groupId, userId:     seen.userId },
-        { sessionId: 10, phaseId: 2, questionId: 4, groupId: 3, userId: 5 }
+        {
+            sessionId:  seen.sessionId,
+            phaseId:    seen.phaseId,
+            chatRoomId: seen.chatRoomId,
+            groupId:    seen.groupId,
+            userId:     seen.userId,
+        },
+        { sessionId: 10, phaseId: 2, chatRoomId: 1023, groupId: 3, userId: 5 }
     );
+    assert.equal(Object.hasOwn(seen, "questionId"), false);
     assert.equal(seen.job.id, JOB_UUID);
 });
 
@@ -844,13 +856,13 @@ test("callbacks: a genuine job still completes after the current version removes
     const { resultRecord, outcomes } = await registry.dispatchServiceHook(
         "callback-received",
         "svc-production",
-        { correlationId: JOB_UUID, requestPayload: { room: "ethicapp-s10-p2-g3" } }
+        { correlationId: JOB_UUID, requestPayload: { room: "ethicapp-r1023" } }
     );
 
     assert.equal(resultRecord.job_id, JOB_UUID);
     assert.deepEqual(outcomes.map(outcome => outcome.status), ["fulfilled"]);
     assert.deepEqual(published.map(({ room, job }) => ({ room, sessionId: job.sessionId })), [
-        { room: "ethicapp-s10-p2-g3", sessionId: 10 },
+        { room: "ethicapp-r1023", sessionId: 10 },
     ]);
     assert.equal(createdResults[0].serviceId, "svc-production");
     assert.deepEqual(jobStatuses.map(({ jobId, status }) => ({ jobId, status })), [
@@ -869,7 +881,7 @@ test("callbacks: a failed job lookup publishes nothing (503)", async () => {
         await assert.rejects(
             () => registry.dispatchServiceHook("callback-received", "svc-production", {
                 correlationId:  JOB_UUID,
-                requestPayload: { room: "ethicapp-s10-p2-g3" },
+                requestPayload: { room: "ethicapp-r1023" },
             }),
             { statusCode: 503 }
         );
@@ -946,18 +958,29 @@ test("adapters name their callback target from the payload", async () => {
     const ats = await import("../../external-services/adapters/ats-feedback.adapter.js");
     const mock = await import("../../external-services/adapters/mock-ai-response-review.adapter.js");
 
-    assert.deepEqual(getCallbackTarget({ room: "ethicapp-s1-p2-g3" }), {
-        sessionId: 1, phaseId: 2, groupId: 3,
-    });
+    // Polyadic names only the chat room; the registry reads the rest (#1376).
+    assert.deepEqual(getCallbackTarget({ room: "ethicapp-r1023" }), { chatRoomId: 1023 });
     assert.deepEqual(getCallbackTarget({ room: "elsewhere" }), {});
+    // The tutor's echoed client context (epic decision E).
+    assert.deepEqual(
+        ats.getCallbackTarget({
+            client_context: {
+                sessionId: 1, phaseId: 2, groupId: 9, userId: 4, itemInstanceId: 30, responseId: 31,
+            },
+            questionId: 3,
+        }),
+        { sessionId: 1, phaseId: 2, userId: 4, itemInstanceId: 30, responseId: 31 }
+    );
+    // A tutor before ethicapp-ai-additions#343 copies the ids to the top
+    // level; its `questionId` is ignored.
     assert.deepEqual(
         ats.getCallbackTarget({ sessionId: "1", phaseId: 2, questionId: 3, userId: 4, groupId: 9 }),
-        { sessionId: 1, phaseId: 2, questionId: 3, userId: 4 }
+        { sessionId: 1, phaseId: 2, userId: 4, itemInstanceId: null, responseId: null }
     );
     assert.deepEqual(ats.getCallbackTarget({}), {
-        sessionId: null, phaseId: null, questionId: null, userId: null,
+        sessionId: null, phaseId: null, userId: null, itemInstanceId: null, responseId: null,
     });
     assert.deepEqual(mock.getCallbackTarget({ userId: 4 }), {
-        sessionId: null, phaseId: null, questionId: null, userId: 4,
+        sessionId: null, phaseId: null, itemInstanceId: null, userId: 4,
     });
 });

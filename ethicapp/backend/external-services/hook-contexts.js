@@ -12,8 +12,8 @@
 // `enabledServiceIds`, `serviceConfiguration` and `locale`. EXTERNAL.md,
 // "Hook contexts v2", documents every field.
 //
-// The running code still builds v1 contexts inline; #1376 replaces them with
-// these builders.
+// The running code builds every activity hook's context with these builders
+// (#1376): helpers/hook-dispatch-contexts.js reads what they need.
 
 import {
     COMPOSING_KINDS,

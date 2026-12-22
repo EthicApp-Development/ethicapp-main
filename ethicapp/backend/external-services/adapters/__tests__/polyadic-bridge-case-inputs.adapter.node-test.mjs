@@ -207,9 +207,8 @@ function createHarness({
                     },
                 },
                 polyadicBridgeDependencies: {
-                    getTeamIdsForPhase:         async () => teamIds,
-                    getFirstQuestionIdForPhase: async () => 701,
-                    getFirstQuestionForPhase:   async () => ({ id: 701, title: "Question" }),
+                    getPhaseRooms:        async () => teamIds.map(id => ({ chatRoomId: id, groupId: id })),
+                    getPhaseContextItems: async () => [{ type: "semantic-differential", definition: { q_text: "Question" } }],
                     getCaseIdBySessionId:       async () => CASE_ID,
                     getCaseDocumentRawText:     async () => "Case text.",
                     getParticipantIdentity:     async () => null,
@@ -252,6 +251,7 @@ function createHarness({
                 sessionId:     SESSION_ID,
                 phaseId:       PHASE_ID,
                 groupId,
+                chatRoomId:    groupId,
                 userId:        9001,
                 correlationId: "corr-1",
                 content:       "Hola",
@@ -333,7 +333,7 @@ describe("a configuration that requires the case's topics", () => {
         await harness.phaseStarted({ ...COVERAGE, llm_tier: "advanced" });
 
         assert.deepEqual(harness.roomJobCalls, [
-            ["create", "room-job-1", "ethicapp-s11-p22-g301", "phase-started"],
+            ["create", "room-job-1", "ethicapp-r301", "phase-started"],
             ["open", "room-job-1", {
                 bound:  true,
                 report: {
@@ -386,7 +386,7 @@ describe("a configuration that requires the case's topics", () => {
         const callback = harness.callbacks.at(-1);
         assert.equal(callback.status, "completed");
         assert.deepEqual(callback.payload.roomCreated.caseInputs, [SENT_LISTING]);
-        assert.equal(harness.requests.at(-1).pathname, "/rooms/ethicapp-s11-p22-g301/messages");
+        assert.equal(harness.requests.at(-1).pathname, "/rooms/ethicapp-r301/messages");
     }));
 });
 
@@ -507,8 +507,8 @@ describe("no room in another mode", () => {
             assert.equal(callback.status, "failed");
             assert.equal(callback.payload.roomsCreated, 0);
             assert.deepEqual(callback.payload.roomsFailed, [
-                { room: "ethicapp-s11-p22-g301", ...failure },
-                { room: "ethicapp-s11-p22-g302", ...failure },
+                { room: "ethicapp-r301", ...failure },
+                { room: "ethicapp-r302", ...failure },
             ]);
             assert.deepEqual(harness.reports, []);
         }));
@@ -609,7 +609,7 @@ describe("no room in another mode", () => {
         } }]);
         const callback = harness.callbacks.at(-1);
         assert.equal(callback.status, "failed");
-        assert.deepEqual(callback.payload.roomsFailed, [{ room: "ethicapp-s11-p22-g301", ...failure }]);
+        assert.deepEqual(callback.payload.roomsFailed, [{ room: "ethicapp-r301", ...failure }]);
         // Polyadic's message quotes a description; it is not recorded.
         assert.equal(JSON.stringify(harness.roomJobCalls).includes(TOPICS[1].description), false);
     }));
@@ -645,7 +645,7 @@ describe("no room in another mode", () => {
 
         assert.equal(harness.sessionBodies().length, 1);
         assert.deepEqual(harness.callbacks.at(-1).payload.roomsFailed, [{
-            room:   "ethicapp-s11-p22-g301",
+            room:   "ethicapp-r301",
             reason: ROOM_FAILURE_REASONS.CONFIGURATION_REJECTED,
             rejection,
         }]);
@@ -725,7 +725,7 @@ describe("no room in another mode", () => {
         const callback = harness.callbacks.at(-1);
         assert.equal(callback.status, "completed");
         assert.deepEqual(callback.payload.roomsFailed, [{
-            room:       "ethicapp-s11-p22-g301",
+            room:       "ethicapp-r301",
             reason:     ROOM_FAILURE_REASONS.SESSION_CREATION_FAILED,
             statusCode: 503,
         }]);

@@ -37,7 +37,7 @@ const TUTOR_EXAMPLES = Object.freeze([
     "tutor-comparison.en_US",
 ]);
 
-const DESTINATION = Object.freeze({ sessionId: 5, phaseId: 20, questionId: 101, userId: 31 });
+const DESTINATION = Object.freeze({ sessionId: 5, phaseId: 20, itemInstanceId: 101, userId: 31 });
 
 // The keys the tutor sends for teachers only (#850, #865, #870).
 const TEACHER_KEYS = Object.freeze([
@@ -254,10 +254,10 @@ test("the tutor's document is forwarded unchanged, without reading the locale", 
         assert.equal(built.studentResult.document, document, `${name}: the same object`);
         assert.deepEqual(built.studentResult.document, await example(name), `${name}: unchanged`);
         assert.deepEqual(Object.keys(built.studentResult).sort(),
-            ["document", "documentSchema", "message", "phaseId", "questionId", "status"]);
+            ["document", "documentSchema", "itemInstanceId", "message", "phaseId", "status"]);
         assert.equal(built.studentResult.documentSchema, "student-result/v1");
         assert.equal(built.studentResult.phaseId, DESTINATION.phaseId);
-        assert.equal(built.studentResult.questionId, DESTINATION.questionId);
+        assert.equal(built.studentResult.itemInstanceId, DESTINATION.itemInstanceId);
         assert.equal(built.studentResult.status, "completed");
         assert.match(built.studentResult.message,
             document.locale === "es-CL" ? /retroalimentación/u : /Feedback/u, name);

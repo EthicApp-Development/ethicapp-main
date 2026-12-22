@@ -7,6 +7,7 @@ import * as StudentActivityStatusHelper from "../../helpers/student-activity-sta
 import { teacherNotifications } from "../../config/socket.config.js";
 import { evaluateStudentResponse } from "../../helpers/student-response-policy.js";
 import { dispatchPhaseHook } from "../../helpers/external-service-dispatch.js";
+import { studentResponseHookContext } from "../../helpers/hook-dispatch-contexts.js";
 import { describeError } from "../../helpers/log-safety.js";
 import { validateResponse } from "../../services/item-types/index.js";
 import { storeResponse } from "../../helpers/response-store.js";
@@ -222,12 +223,10 @@ router.post("/activities/:id/response", async (req, res) => {
         });
 
         if (created) {
-            const { notification, hookContext } = legacyResponseSignals({
-                sessionId, phaseId, userId, itemInstance, response,
-            });
+            const { notification } = legacyResponseSignals({ userId, itemInstance, response });
             responseSubmissionEffects.notifyTeacher(sessionId, phaseId, notification);
             if (!previousPhase) {
-                responseSubmissionEffects.dispatchHook(hookContext);
+                responseSubmissionEffects.dispatchHook({ phaseId, itemInstance, response });
             }
         }
 
@@ -259,8 +258,12 @@ export const responseSubmissionEffects = {
     dispatchHook:  dispatchStudentResponseHook,
 };
 
-async function dispatchStudentResponseHook(context) {
+// The v2 context of the stored response (helpers/hook-dispatch-contexts.js,
+// #1376), dispatched to the phase's services whose `supportedItemTypes` name
+// the item's type.
+async function dispatchStudentResponseHook({ phaseId, itemInstance, response }) {
     try {
+        const context = await studentResponseHookContext({ phaseId, itemInstance, response });
         await dispatchPhaseHook("student-response-submitted", context);
     } catch (error) {
         console.error("[external-services] Error dispatching student response hook.",

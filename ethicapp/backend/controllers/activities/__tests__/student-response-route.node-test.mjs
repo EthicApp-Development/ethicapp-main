@@ -273,22 +273,19 @@ describe("POST /activities/:id/response: enrolled students", () => {
         };
         assert.deepEqual(notifyTeacher.mock.calls[0].arguments,
             [SESSION_ID, INDIVIDUAL_PHASE, expectedNotification]);
+        // The hook's v2 context is built from the stored row and its item
+        // instance (helpers/hook-dispatch-contexts.js, #1376).
         assert.equal(dispatchHook.mock.callCount(), 1);
-        assert.deepEqual(dispatchHook.mock.calls[0].arguments[0], {
-            sessionId:       SESSION_ID,
-            phaseId:         INDIVIDUAL_PHASE,
-            userId:          STUDENT.uid,
-            questionId:      ITEM,
-            designType:      "semantic_differential",
-            requestPayload:  {
-                phaseId:       INDIVIDUAL_PHASE,
-                questionId:    ITEM,
-                value:         3,
-                justification: "Because it is.",
-            },
-            responsePayload: expectedNotification,
-            source:          { kind: "response", id: RESPONSE_ID },
-        });
+        const [{ phaseId, itemInstance, response }] = dispatchHook.mock.calls[0].arguments;
+        assert.equal(phaseId, INDIVIDUAL_PHASE);
+        assert.equal(itemInstance.id, ITEM);
+        assert.equal(itemInstance.itemType, "semantic-differential");
+        assert.deepEqual(
+            [response.id, response.itemInstanceId, response.userId, response.iteration,
+                response.responseSchema],
+            [RESPONSE_ID, ITEM, STUDENT.uid, 1, SCHEMA]
+        );
+        assert.deepEqual(response.body, { value: 3, justification: "Because it is." });
     });
 
     it("stores the normalized body: the justification trimmed, or left out when blank",

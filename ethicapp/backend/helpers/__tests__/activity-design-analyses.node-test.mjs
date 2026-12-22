@@ -116,6 +116,7 @@ test("prepareDesignAnalysesCopy: hashes the design for every service of its anal
         designFingerprint: "f1",
         caseId:            3,
         hashes:            { "match": "sha256:m", "stale": "sha256:new", "in-flight": "sha256:f" },
+        inventories:       {},
     });
     assert.deepEqual(cases, [3]);
     assert.deepEqual(registry.built.map(call => call.serviceId), ["match", "stale", "in-flight"],
@@ -308,7 +309,10 @@ test("adoptDesignAnalysis: activities whose snapshot has the same hash adopt it"
 
     assert.deepEqual(adopted, [11, 13]);
     assert.equal(built.length, 2, "one hash per distinct snapshot");
-    assert.deepEqual(log[0].params, [4, "svc"]);
+    // Only activities whose session is not finished (review of wave 2, #1376).
+    assert.deepEqual(log[0].params, [4, "svc", 3]);
+    assert.match(log[0].statement, /INNER JOIN sessions AS s ON s\.id = a\.session/);
+    assert.match(log[0].statement, /AND s\.status IS DISTINCT FROM \$3/);
     const inserts = log.slice(1);
     assert.deepEqual(inserts.map(entry => entry.params), [
         [11, 4, "svc", "sha256:h", "adopted"],
@@ -353,4 +357,73 @@ test("adoptDesignAnalysis: a failed read never throws", async () => {
     }));
     assert.deepEqual(result, []);
     assert.equal(warnings.length, 1);
+});
+
+// ─── The evidence inventory goes with the typology (#1376) ──────────────────
+
+const INVENTORY = Object.freeze({
+    schemaVersion: "evidence-inventory/v1",
+    kind:          "case_evidence_inventory",
+    language:      "en_US",
+    facts:         [{ id: "E1", statement: "A fact." }],
+    exclusions:    [],
+});
+
+// A registry whose `typology` adapter's input carries the case's inventory,
+// as case-analyst-claim-typology's does.
+function inventoryRegistry(hash = "sha256:t") {
+    return {
+        async initialize() {},
+        getDesignAnalysisInputBuilder: serviceId => (serviceId === "typology"
+            ? async () => ({ input: { evidenceInventory: INVENTORY }, hash })
+            : null),
+    };
+}
+
+test("prepareDesignAnalysesCopy: keeps the inventory each input carried", async () => {
+    const { query } = preparingQuery({ ...PREPARED_ROW, service_ids: ["typology"] });
+
+    const prepared = await prepareDesignAnalysesCopy({ designId: 4 },
+        { registry: inventoryRegistry(), query, loadCase: async () => DESIGN_CASE });
+
+    assert.deepEqual(prepared.hashes, { typology: "sha256:t" });
+    assert.deepEqual(prepared.inventories, { typology: INVENTORY });
+});
+
+test("copyDesignAnalysesAtLaunch: a copied typology brings the inventory its hash was computed with", async () => {
+    const client = fakeClient([lockedRow("typology", "sha256:t"), lockedRow("other", "sha256:o")]);
+    const prepared = {
+        designFingerprint: "f1",
+        caseId:            3,
+        hashes:            { typology: "sha256:t", other: "sha256:o" },
+        inventories:       { typology: INVENTORY },
+    };
+
+    const result = await copyDesignAnalysesAtLaunch(client,
+        { activityId: 9, designId: 4, snapshot: SNAPSHOT, prepared });
+
+    assert.deepEqual(result, { copied: ["typology", "other"], deferred: [] });
+    const inventoryInserts = client.log.filter(entry => entry.statement.startsWith("INSERT")
+        && entry.params[1] === "case-analyst-evidence-inventory");
+    assert.equal(inventoryInserts.length, 1, "only the typology's input carried one");
+    const [activityId, serviceId, schema, document, inputHash, source] = inventoryInserts[0].params;
+    assert.deepEqual([activityId, serviceId, schema, source],
+        [9, "case-analyst-evidence-inventory", "evidence-inventory/v1", "launch"]);
+    assert.deepEqual(JSON.parse(document), INVENTORY);
+    assert.match(inputHash, /^sha256:/);
+    assert.match(inventoryInserts[0].statement, /ON CONFLICT \(activity_id, service_id\) DO NOTHING/);
+});
+
+test("adoptDesignAnalysis: an adopted typology brings its inventory; a refused one brings none", async () => {
+    const { query, log } = fakeQuery([
+        { activity_id: 11, design_snapshot: SNAPSHOT, snapshot_fingerprint: "f1", case_id: 3 },
+        { activity_id: 12, design_snapshot: SNAPSHOT, snapshot_fingerprint: "f1", case_id: 3 },
+    ], [{ activity_id: 11 }, { activity_id: 11 }, null]);
+
+    const adopted = await adoptDesignAnalysis({ ...STORED, service_id: "typology", input_hash: "sha256:t" },
+        { registry: inventoryRegistry(), query, loadCase: async () => DESIGN_CASE });
+
+    assert.deepEqual(adopted, [11]);
+    const inventoryInserts = log.filter(entry => entry.params?.[1] === "case-analyst-evidence-inventory");
+    assert.deepEqual(inventoryInserts.map(entry => [entry.params[0], entry.params[5]]), [[11, "adopted"]]);
 });

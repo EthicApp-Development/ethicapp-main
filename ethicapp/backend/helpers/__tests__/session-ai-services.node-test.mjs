@@ -156,7 +156,11 @@ describe("dispatchPhaseHook through the session's switch", () => {
     it("dispatches the phase's services when the session keeps them", async () => {
         const registry = fakeRegistry();
 
-        await dispatchPhaseHook("phase-started", { sessionId: SESSION_ON, phaseId: PHASE_ON }, { registry });
+        // The v2 context's own read is covered by hook-dispatch-contexts tests.
+        await dispatchPhaseHook("phase-started", { sessionId: SESSION_ON, phaseId: PHASE_ON }, {
+            registry,
+            buildPhaseHookContext: async (hookName, context) => context,
+        });
 
         assert.equal(registry.calls.length, 1);
         assert.deepEqual(registry.calls[0].options.enabledServiceIds, ["reviewer"]);

@@ -1,8 +1,8 @@
 "use strict";
 
 import express from "express";
-import { getActivityDesignByPhaseId } from "../helpers/activity-design.js";
 import { dispatchPhaseHook } from "../helpers/external-service-dispatch.js";
+import { chatMessageHookContext } from "../helpers/hook-dispatch-contexts.js";
 import { resolveGroupChatAccessContext } from "../helpers/group-chat-access.js";
 import {
     getLatestRoom,
@@ -10,7 +10,6 @@ import {
     resolveChatRoomAccess,
 } from "../helpers/chat-rooms.js";
 import { describeError } from "../helpers/log-safety.js";
-import { JOB_SOURCE_KIND } from "../services/external-service-jobs.service.js";
 import {
     countPhaseMessages,
     getRoomTranscript,
@@ -332,44 +331,24 @@ async function postRoomMessage({
     });
     teacherNotifications?.groupChatMessage(access.groupId, notificationPayload);
     studentNotifications?.chatMessage(access.groupId, { chatRoomId: access.chatRoomId });
-    dispatchIncomingChatMessageHook({
-        sessionId:  access.sessionId,
-        phaseId:    access.phaseId,
-        // The hook keeps its v1 shape until #1376, which builds it with
-        // buildChatMessageReceivedContext(); no legacy question addresses a
-        // room's message, so `questionId` is null.
-        questionId: null,
-        groupId:    access.groupId,
-        userId:     Number(userId),
-        parentId:   savedMessage.parent_id ?? null,
-        content:    savedMessage.content,
-        savedMessage,
-        notificationPayload,
-        // The saved message, recorded on each hook job (#946).
-        source:     chatMessageSource(savedMessage),
-    });
+    chatMessageEffects.dispatchHook({ room: access, message: savedMessage });
     return notificationPayload;
 }
 
-// The hook's `source` for a saved message: its `chat_messages` row.
-export function chatMessageSource(savedMessage) {
-    const id = Number(savedMessage?.id);
-    return Number.isSafeInteger(id) && id > 0
-        ? { kind: JOB_SOURCE_KIND.CHAT_MESSAGE, id }
-        : null;
-}
+// What a saved message sets off besides the sockets, in an object so tests
+// can observe it.
+export const chatMessageEffects = {
+    dispatchHook: dispatchIncomingChatMessageHook,
+};
 
-// The v1 `designType` the hook still carries until #1376: the activity
-// design's `type`, which an `ethicapp-design/v2` document does not have.
-async function designTypeOfPhase(phaseId) {
-    const located = await getActivityDesignByPhaseId(phaseId);
-    return typeof located?.design?.type === "string" ? located.design.type : null;
-}
-
-async function dispatchIncomingChatMessageHook(context) {
+// The v2 context of the saved message (helpers/hook-dispatch-contexts.js,
+// #1376): its room, its `chat_messages` row as `source` (#946) and the
+// phase's `contextItemKeys`. Only participants' and teachers' messages come
+// here; an agent's message dispatches no hook.
+async function dispatchIncomingChatMessageHook({ room, message }) {
     try {
-        const designType = await designTypeOfPhase(context.phaseId);
-        await dispatchPhaseHook("chat-message-received", { ...context, designType });
+        const context = await chatMessageHookContext({ room, message });
+        await dispatchPhaseHook("chat-message-received", context);
     } catch (error) {
         console.error("[external-services] Error dispatching incoming chat message hook.",
             describeError(error));

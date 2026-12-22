@@ -203,7 +203,7 @@ function validateReportDeclaration(entry) {
  * adapter processes, as a non-empty list of KNOWN_ITEM_TYPES without
  * repetitions. Only an adapter that lists a RESPONSE_HOOKS hook may declare
  * it, since only those hooks are filtered by item type. Absent is valid: the
- * adapter then receives no response hook once dispatch filters by item type
+ * adapter then receives no response hook, since dispatch filters by item type
  * (#1376), and the shipped catalog's test requires it on every adapter that
  * lists one.
  *
@@ -245,7 +245,8 @@ function validateSupportedItemTypes(entry) {
 /**
  * The services a response hook about an item of `itemType` may go to: those
  * whose `supportedItemTypes` names it, in the given order (#1367). A service
- * without the declaration gets none. Dispatch applies it from #1376.
+ * without the declaration gets none. The registry's dispatchHook() applies it
+ * to RESPONSE_HOOKS (itemTypeServiceIds(), #1376).
  *
  * @param {Object[]} services - Catalog entries or registered services.
  * @param {string} itemType - The item instance's type, such as

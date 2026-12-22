@@ -72,9 +72,54 @@ export function normalizeJobSource(source) {
     return { kind, id };
 }
 
-// The source of a job row, or null.
-function jobSourceOfRow(row) {
+// The source of a job row, or null: its `response_id` or `chat_message_id`
+// (V56, #1376), else what its `source_kind` and `source_id` recorded (V38).
+export function jobSourceOfRow(row) {
+    const responseId = Number(row?.response_id);
+    if (Number.isSafeInteger(responseId) && responseId > 0) {
+        return { kind: JOB_SOURCE_KIND.RESPONSE, id: responseId };
+    }
+    const chatMessageId = Number(row?.chat_message_id);
+    if (Number.isSafeInteger(chatMessageId) && chatMessageId > 0) {
+        return { kind: JOB_SOURCE_KIND.CHAT_MESSAGE, id: chatMessageId };
+    }
     return normalizeJobSource({ kind: row?.source_kind, id: row?.source_id });
+}
+
+function positiveIdOrNull(value) {
+    const id = Number(value);
+    return value !== null && value !== undefined && Number.isSafeInteger(id) && id > 0
+        ? id
+        : null;
+}
+
+/**
+ * The references of the generic model a job records (V56, epic #1364, #1376):
+ * the item instance, response, chat message and chat room a hook context
+ * names, each a foreign key, or null. A v2 `source` names the response or
+ * the message too, so either gives `response_id` or `chat_message_id`.
+ *
+ * @param {Object} references - `{ itemInstanceId, responseId,
+ *     chatMessageId, chatRoomId, source }`, as a hook context carries them.
+ * @returns {{ itemInstanceId: number|null, responseId: number|null,
+ *     chatMessageId: number|null, chatRoomId: number|null }}
+ */
+export function jobReferences({
+    itemInstanceId = null,
+    responseId = null,
+    chatMessageId = null,
+    chatRoomId = null,
+    source = null,
+} = {}) {
+    const jobSource = normalizeJobSource(source);
+    return {
+        itemInstanceId: positiveIdOrNull(itemInstanceId),
+        responseId:     positiveIdOrNull(responseId)
+            ?? (jobSource?.kind === JOB_SOURCE_KIND.RESPONSE ? jobSource.id : null),
+        chatMessageId: positiveIdOrNull(chatMessageId)
+            ?? (jobSource?.kind === JOB_SOURCE_KIND.CHAT_MESSAGE ? jobSource.id : null),
+        chatRoomId: positiveIdOrNull(chatRoomId),
+    };
 }
 
 export function isRoomJob(job) {
@@ -102,34 +147,51 @@ export class ExternalServiceJobsService {
 
     // `id` lets the caller choose the job id in advance, for work it has
     // already reserved under that id; without it the database generates one.
+    //
+    // The job records where the hook happened (session, phase, group, user)
+    // and what it processed, as the foreign keys of the generic model
+    // (jobReferences(), V56, #1376). `question_id` (V15) is no longer
+    // written; #1380 drops it. A v2 `source` is also kept in `source_kind`
+    // and `source_id` (V38) until #1380 drops them.
     async createJob({
         id              = null,
         serviceId,
         hookName,
         sessionId       = null,
         phaseId         = null,
-        questionId      = null,
         groupId         = null,
         userId          = null,
+        itemInstanceId  = null,
+        responseId      = null,
+        chatMessageId   = null,
+        chatRoomId      = null,
         source          = null,
         outboundPayload = null,
     }) {
         const jobSource = normalizeJobSource(source);
+        const references = jobReferences({
+            itemInstanceId, responseId, chatMessageId, chatRoomId, source,
+        });
         const rows = await this._db(
             `INSERT INTO external_service_jobs
                  (id, service_id, hook_name, status,
-                  session_id, phase_id, question_id, group_id, user_id,
-                  outbound_payload, source_kind, source_id)
-             VALUES (COALESCE($10::uuid, gen_random_uuid()),
-                     $1, $2, $3, $4, $5, $6, $7, $8, $9, $11, $12)
+                  session_id, phase_id, group_id, user_id,
+                  outbound_payload, source_kind, source_id,
+                  item_instance_id, response_id, chat_message_id, chat_room_id)
+             VALUES (COALESCE($9::uuid, gen_random_uuid()),
+                     $1, $2, $3, $4, $5, $6, $7, $8, $10, $11, $12, $13, $14, $15)
              RETURNING id, service_id, hook_name, status,
-                       session_id, phase_id, question_id, group_id, user_id,
-                       source_kind, source_id, created_at`,
+                       session_id, phase_id, group_id, user_id,
+                       source_kind, source_id,
+                       item_instance_id, response_id, chat_message_id, chat_room_id,
+                       created_at`,
             [
                 serviceId, hookName, JOB_STATUS.PENDING,
-                sessionId, phaseId, questionId, groupId, userId,
+                sessionId, phaseId, groupId, userId,
                 outboundPayload, id,
                 jobSource?.kind ?? null, jobSource?.id ?? null,
+                references.itemInstanceId, references.responseId,
+                references.chatMessageId, references.chatRoomId,
             ]
         );
         return rows[0] || null;
@@ -183,7 +245,6 @@ export class ExternalServiceJobsService {
         eventId       = null,
         sessionId     = null,
         phaseId       = null,
-        questionId    = null,
         groupId       = null,
         userId        = null,
     }) {
@@ -191,12 +252,14 @@ export class ExternalServiceJobsService {
         let jobStatus    = null;
         let jobContext   = null;
         let correlatesOtherService = false;
+        let references   = jobReferences();
         let resultStatus = RESULT_STATUS.UNKNOWN_CORRELATION;
 
         if (correlationId) {
             const matchRows = await this._db(
-                `SELECT id, status, session_id, phase_id, question_id, group_id, user_id, kind,
-                        source_kind, source_id
+                `SELECT id, status, session_id, phase_id, group_id, user_id, kind,
+                        source_kind, source_id,
+                        item_instance_id, response_id, chat_message_id, chat_room_id
                  FROM external_service_jobs
                  WHERE id::text = $1 AND service_id = $2`,
                 [correlationId, serviceId]
@@ -218,43 +281,55 @@ export class ExternalServiceJobsService {
                 resultStatus = RESULT_STATUS.CALLBACK_RECEIVED;
                 // The trusted destination of the callback: what the job was
                 // dispatched for, never what the payload claims (#815).
+                // The references of the generic model (V56, #1376) the
+                // result copies from its job.
+                references   = jobReferences({
+                    itemInstanceId: job.item_instance_id,
+                    responseId:     job.response_id,
+                    chatMessageId:  job.chat_message_id,
+                    chatRoomId:     job.chat_room_id,
+                });
                 jobContext   = Object.freeze({
-                    id:         job.id,
-                    sessionId:  job.session_id  ?? null,
-                    phaseId:    job.phase_id    ?? null,
-                    questionId: job.question_id ?? null,
-                    groupId:    job.group_id    ?? null,
-                    userId:     job.user_id     ?? null,
-                    kind:       job.kind        ?? JOB_KIND.HOOK,
-                    status:     job.status,
+                    id:        job.id,
+                    sessionId: job.session_id  ?? null,
+                    phaseId:   job.phase_id    ?? null,
+                    groupId:   job.group_id    ?? null,
+                    userId:    job.user_id     ?? null,
+                    ...references,
+                    kind:      job.kind        ?? JOB_KIND.HOOK,
+                    status:    job.status,
                     // What the job processed (#946), or null.
-                    source:     jobSourceOfRow(job),
+                    source:    jobSourceOfRow(job),
                 });
                 // Propagate job context to result when caller did not provide it.
                 sessionId    = sessionId  ?? job.session_id;
                 phaseId      = phaseId    ?? job.phase_id;
-                questionId   = questionId ?? job.question_id;
                 groupId      = groupId    ?? job.group_id;
                 userId       = userId     ?? job.user_id;
             }
         }
 
         // Every callback is recorded unconsumed (#815). Receipt writes nothing
-        // else: the job is only advanced when the result is claimed.
+        // else: the job is only advanced when the result is claimed. The
+        // result reads its references from its job (#1376); `question_id`
+        // is no longer written.
         const rows = await this._db(
             `INSERT INTO external_service_results
                  (job_id, correlation_id, service_id, hook_name, status,
-                  session_id, phase_id, question_id, group_id, user_id,
-                  raw_payload, event_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                  session_id, phase_id, group_id, user_id,
+                  raw_payload, event_id,
+                  item_instance_id, response_id, chat_message_id, chat_room_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
              ON CONFLICT (service_id, event_id) WHERE event_id IS NOT NULL
              DO NOTHING
              RETURNING id, job_id, correlation_id, service_id, hook_name,
                        status, received_at`,
             [
                 jobId, correlationId, serviceId, hookName, RESULT_STATUS.PENDING,
-                sessionId, phaseId, questionId, groupId, userId,
+                sessionId, phaseId, groupId, userId,
                 rawPayload ?? {}, eventId,
+                references.itemInstanceId, references.responseId,
+                references.chatMessageId, references.chatRoomId,
             ]
         );
 

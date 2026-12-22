@@ -5,10 +5,12 @@ import {
     buildAtsSessionPayload,
     buildFeedbackPayloadFromAtsStatus,
     buildFeedbackPayloadFromExternalResult,
+    buildStudentFeedback,
+    callbackIdsOf,
     claimTypeFromExternalResult,
     createAtsSession,
-    differentialQuestionText,
     getUiTranslations,
+    itemQuestionText,
     phaseInstructionsText,
     questionTextFromPhaseDesign,
     tutorEvaluationFromExternalResult,
@@ -29,18 +31,68 @@ test("getUiTranslations: the description says participants (#1055)", async () =>
 
 // ─── buildArgumentClientContext ───────────────────────────────────────────────
 
-test("buildArgumentClientContext includes correlationId from context", () => {
-    const ctx = buildArgumentClientContext(
-        { correlationId: "job-uuid-001", sessionId: 1, phaseId: 2, questionId: 3 },
-        42
-    );
+test("buildArgumentClientContext carries the ids of the v2 response context (#1376)", () => {
+    const ctx = buildArgumentClientContext({
+        contextVersion: 2,
+        correlationId:  "job-uuid-001",
+        sessionId:      1,
+        phaseId:        2,
+        userId:         7,
+        responseId:     9001,
+        itemInstanceId: 501,
+        itemKey:        "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+        body:           { justification: "The student's text." },
+    }, 42);
 
-    assert.equal(ctx.service,       "ethicapp");
-    assert.equal(ctx.correlationId, "job-uuid-001");
-    assert.equal(ctx.sessionId,     1);
-    assert.equal(ctx.phaseId,       2);
-    assert.equal(ctx.questionId,    3);
-    assert.equal(ctx.groupId,       42);
+    assert.deepEqual(ctx, {
+        service:        "ethicapp",
+        contextVersion: 2,
+        correlationId:  "job-uuid-001",
+        sessionId:      1,
+        phaseId:        2,
+        groupId:        42,
+        userId:         7,
+        responseId:     9001,
+        itemInstanceId: 501,
+        itemKey:        "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+    });
+    assert.equal(Object.hasOwn(ctx, "questionId"), false);
+});
+
+test("callbackIdsOf: reads the echoed client_context, else an older tutor's top-level ids", () => {
+    const echoed = {
+        sessionId: 1, phaseId: 2, groupId: 3, userId: 4, responseId: 9001, itemInstanceId: 501,
+    };
+    // ethicapp-ai-additions#343: the context comes back unchanged (decision E).
+    assert.deepEqual(callbackIdsOf({ client_context: echoed, sessionId: 99, userId: "4" }), echoed);
+    // An older tutor copies the ids by name; its `questionId` is ignored.
+    assert.deepEqual(
+        callbackIdsOf({ sessionId: "1", phaseId: 2, questionId: 501, groupId: 3, userId: "4" }),
+        { sessionId: 1, phaseId: 2, groupId: 3, userId: 4, itemInstanceId: null, responseId: null }
+    );
+    // The echoed context without a user: the tutor's top-level user_id.
+    assert.equal(callbackIdsOf({ client_context: { sessionId: 1 }, userId: "4" }).userId, 4);
+    assert.deepEqual(callbackIdsOf(null), {
+        sessionId: null, phaseId: null, groupId: null, userId: null, itemInstanceId: null, responseId: null,
+    });
+});
+
+test("buildStudentFeedback: the student result names the item instance (#1376)", async () => {
+    const destination = { sessionId: 1, phaseId: 2, itemInstanceId: 501, userId: 4 };
+
+    const echoed = await buildStudentFeedback({
+        client_context: { sessionId: 1, phaseId: 2, itemInstanceId: 501, userId: 4 },
+        summary:        "Good.",
+    }, destination);
+    const legacy = await buildStudentFeedback({ sessionId: 1, phaseId: 2, questionId: 77, summary: "Good." },
+        destination);
+
+    for (const { studentResult, fallbackContext } of [echoed, legacy]) {
+        assert.equal(studentResult.itemInstanceId, 501);
+        assert.equal(studentResult.phaseId, 2);
+        assert.equal(Object.hasOwn(studentResult, "questionId"), false);
+        assert.equal(fallbackContext.userId, 4);
+    }
 });
 
 test("buildArgumentClientContext uses null when correlationId absent", () => {
@@ -67,7 +119,7 @@ test("buildFeedbackPayloadFromAtsStatus prefers submitted argument text for firs
                 qualifier:         0,
             }),
         },
-        { sessionId: 10, phaseId: 20, questionId: 30, userId: 40 },
+        { sessionId: 10, phaseId: 20, itemInstanceId: 30, userId: 40 },
         {
             mode:                   "arguments",
             revisedArgumentPreview: "Exact text typed by the student.",
@@ -90,7 +142,7 @@ test("buildFeedbackPayloadFromAtsStatus prefers stored previous argument for com
                 improvements:      { claim: 1 },
             }),
         },
-        { sessionId: 10, phaseId: 20, questionId: 30, userId: 40 },
+        { sessionId: 10, phaseId: 20, itemInstanceId: 30, userId: 40 },
         {
             mode:                   "compare",
             initialArgumentPreview: "Exact previous argument.",
@@ -109,7 +161,6 @@ test("buildFeedbackPayloadFromExternalResult maps submitted_argument into argume
         {
             sessionId:  "10",
             phaseId:    "20",
-            questionId: "30",
             userId:     "40",
             payload:    {
                 feedback: {
@@ -519,28 +570,26 @@ test("the tutor receives Markdown instructions and questions as plain text", () 
     const phaseDesign = {
         instructions:            "**Lee** el caso:\n\n- responde\n- justifica",
         instructionsContentType: "text/markdown",
-        questions:               [
-            { q_text: "  " },
-            { q_text: "*¿Qué harías?*", q_text_content_type: "text/markdown" },
+        items:                   [
+            { definition: { q_text: "  " } },
+            { definition: { q_text: "*¿Qué harías?*", q_text_content_type: "text/markdown" } },
         ],
     };
 
     assert.equal(phaseInstructionsText(phaseDesign), "Lee el caso:\n\n- responde\n- justifica");
     assert.equal(questionTextFromPhaseDesign(phaseDesign), "¿Qué harías?");
     assert.equal(
-        differentialQuestionText({ title: "**Uno**", title_content_type: "text/markdown" }), "Uno"
+        itemQuestionText({ q_text: "**Uno**", q_text_content_type: "text/markdown" }), "Uno"
     );
 });
 
 test("texts without a Markdown content type reach the tutor as before", () => {
-    const phaseDesign = { instructions: "  **Lee**  ", questions: [{ q_text: " *uno* " }] };
+    const phaseDesign = { instructions: "  **Lee**  ", items: [{ definition: { q_text: " *uno* " } }] };
 
     assert.equal(phaseInstructionsText(phaseDesign), "**Lee**");
     assert.equal(questionTextFromPhaseDesign(phaseDesign), "*uno*");
-    assert.equal(
-        differentialQuestionText({ title: "**Uno**", title_content_type: null }), "**Uno**"
-    );
+    assert.equal(itemQuestionText({ q_text: "**Uno**", q_text_content_type: null }), "**Uno**");
     assert.equal(phaseInstructionsText(null), "");
-    assert.equal(questionTextFromPhaseDesign({ questions: "invalid" }), "");
-    assert.equal(differentialQuestionText(undefined), "");
+    assert.equal(questionTextFromPhaseDesign({ items: "invalid" }), "");
+    assert.equal(itemQuestionText(undefined), "");
 });

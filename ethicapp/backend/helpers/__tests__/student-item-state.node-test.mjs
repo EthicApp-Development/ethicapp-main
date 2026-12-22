@@ -195,27 +195,17 @@ describe("previousResponsePhaseNumbers", () => {
 });
 
 describe("legacyResponseSignals", () => {
-    it("maps a stored response to the v1 socket payload and hook context", () => {
-        const { notification, hookContext } = legacyResponseSignals({
-            sessionId:    10,
-            phaseId:      70,
+    // The hook context is v2 since #1376 (helpers/hook-dispatch-contexts.js);
+    // only the dashboard's socket payload keeps its v1 shape.
+    it("maps a stored response to the v1 socket payload only", () => {
+        const signals = legacyResponseSignals({
             userId:       9,
             itemInstance: { id: 21, itemType: "semantic-differential" },
             response:     { id: 300, body: { value: 4 } },
         });
 
-        assert.deepEqual(notification, {
-            type: "semantic_differential", uid: 9, did: 21, sel: 4, comment: null,
-        });
-        assert.deepEqual(hookContext, {
-            sessionId:       10,
-            phaseId:         70,
-            userId:          9,
-            questionId:      21,
-            designType:      "semantic_differential",
-            requestPayload:  { phaseId: 70, questionId: 21, value: 4, justification: "" },
-            responsePayload: notification,
-            source:          { kind: "response", id: 300 },
+        assert.deepEqual(signals, {
+            notification: { type: "semantic_differential", uid: 9, did: 21, sel: 4, comment: null },
         });
     });
 });

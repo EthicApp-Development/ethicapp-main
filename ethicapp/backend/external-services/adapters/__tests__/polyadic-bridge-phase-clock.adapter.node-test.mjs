@@ -126,9 +126,8 @@ function createHarness({
                     },
                 },
                 polyadicBridgeDependencies: {
-                    getTeamIdsForPhase:         async () => teamIds,
-                    getFirstQuestionIdForPhase: async () => 701,
-                    getFirstQuestionForPhase:   async () => ({ id: 701, title: "Question" }),
+                    getPhaseRooms:        async () => teamIds.map(id => ({ chatRoomId: id, groupId: id })),
+                    getPhaseContextItems: async () => [{ type: "semantic-differential", definition: { q_text: "Question" } }],
                     getCaseIdBySessionId:       async () => 51,
                     getCaseDocumentRawText:     async () => "Case text.",
                     getParticipantIdentity:     async () => null,
@@ -321,12 +320,12 @@ describe("room creation", () => {
         await harness.initialize();
 
         await quietly(() => harness.dispatch("chat-message-received", {
-            sessionId:  SESSION_ID, phaseId:    PHASE_ID, groupId:    303, questionId: 701,
+            sessionId:  SESSION_ID, phaseId:    PHASE_ID, groupId:    303, chatRoomId: 303,
             userId:     9, content:    "First message",
         }));
 
         const [creation] = harness.creations();
-        assert.equal(creation.pathname, "/rooms/ethicapp-s11-p22-g303/sessions");
+        assert.equal(creation.pathname, "/rooms/ethicapp-r303/sessions");
         assert.deepEqual(creation.body.phase_clock,
             { duration_seconds: 900, remaining_seconds: 180 });
     });
@@ -399,9 +398,9 @@ describe("phase-clock-changed", () => {
         await quietly(() => harness.dispatch("phase-clock-changed"));
 
         assert.deepEqual(harness.clockUpdates().map(update => update.pathname), [
-            "/rooms/ethicapp-s11-p22-g301/sessions/active/clock",
-            "/rooms/ethicapp-s11-p22-g302/sessions/active/clock",
-            "/rooms/ethicapp-s11-p22-g303/sessions/active/clock",
+            "/rooms/ethicapp-r301/sessions/active/clock",
+            "/rooms/ethicapp-r302/sessions/active/clock",
+            "/rooms/ethicapp-r303/sessions/active/clock",
         ]);
         for (const update of harness.clockUpdates()) {
             assert.deepEqual(update.body,
@@ -422,7 +421,7 @@ describe("phase-clock-changed", () => {
             teamIds: [301, 302, 303],
             clocks:  [EXTENDED],
             respond: (pathname) => {
-                if (pathname.includes("-g302/")) {
+                if (pathname.includes("-r302/")) {
                     throw httpError(502);
                 }
                 return { status: "updated" };
@@ -439,7 +438,7 @@ describe("phase-clock-changed", () => {
         assert.equal(result.payload.roomsFailed, 1);
         assert.deepEqual(result.payload.rooms.map(room => room.outcome),
             ["updated", "failed", "updated"]);
-        assert.ok(output.warnings.some(([message]) => message.includes("ethicapp-s11-p22-g302")));
+        assert.ok(output.warnings.some(([message]) => message.includes("ethicapp-r302")));
     });
 
     it("counts the rooms without a running session, which answer 404", async () => {

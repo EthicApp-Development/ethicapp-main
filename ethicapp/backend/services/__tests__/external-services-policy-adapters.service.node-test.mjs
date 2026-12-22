@@ -150,10 +150,14 @@ test("listings and descriptor lookups leave switched-off adapters out", async ()
 test("session hooks follow the pinned version: a later switch-off spares running activities", async () => {
     const { registry, called } = await makeRegistry(4);
 
-    await registry.dispatchHook("student-response-submitted", { sessionId: 20, phaseId: 1 }, {
+    await registry.dispatchHook("student-response-submitted", {
+        sessionId: 20, phaseId: 1, itemType: "semantic-differential",
+    }, {
         enabledServiceIds: [TUTOR],
     });
-    await registry.dispatchHook("student-response-submitted", { sessionId: 21, phaseId: 1 }, {
+    await registry.dispatchHook("student-response-submitted", {
+        sessionId: 21, phaseId: 1, itemType: "semantic-differential",
+    }, {
         enabledServiceIds: [TUTOR],
     });
 

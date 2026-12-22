@@ -496,3 +496,96 @@ test("a design saved between the hashes and the lock defers its analysis to the 
     assert.equal(copy?.source, "adopted", "not copied with the stale fingerprint, offered after commit");
     assert.deepEqual(copy.document, document);
 });
+
+// ─── Review of wave 2 (#1376) ───────────────────────────────────────────────
+
+test("a finished activity adopts nothing", { skip: SKIP_REASON }, async () => {
+    const design = designWith("Should Ana report it?");
+    const { userId, designId } = await createDesign(design);
+    const running = await insertActivity({ userId, designId, snapshot: design });
+    const finished = await insertActivity({ userId, designId, snapshot: design });
+    await dbQuery(`
+        UPDATE sessions SET status = 3
+        WHERE id = (SELECT session FROM activity WHERE id = $1);
+    `, [finished]);
+
+    const stored = await generate({
+        designId, inputHash: await hashOf(design), document: typologyDocumentFor(design),
+    });
+
+    assert.deepEqual(await adoptDesignAnalysis(stored, { ...dependencies, query }), [running]);
+    assert.equal(await copyOf(finished), null);
+});
+
+const INVENTORY_SERVICE = "case-analyst-evidence-inventory";
+const INVENTORY = Object.freeze({
+    schemaVersion: "evidence-inventory/v1",
+    kind:          "case_evidence_inventory",
+    language:      "es_CL",
+    facts:         [{ id: "E1", statement: "Ana saw the report." }],
+    exclusions:    [],
+});
+
+// The typology's input with the case's evidence inventory, as the adapter
+// computes it when the case has one.
+function typologyInputWithInventory(args) {
+    return claimTypologyInput(args, {
+        registry: {
+            getDesignAnalysisConsumerIds: producerId => (
+                producerId === TYPOLOGY_SERVICE ? [TUTOR_SERVICE] : []
+            ),
+            usableServiceIds: async serviceIds => serviceIds,
+        },
+        getAnalysis: async ({ serviceId }) => (serviceId === INVENTORY_SERVICE
+            ? { document: INVENTORY }
+            : null),
+    });
+}
+
+const inventoryDependencies = {
+    registry: {
+        async initialize() {},
+        getDesignAnalysisInputBuilder: serviceId => (
+            serviceId === TYPOLOGY_SERVICE ? typologyInputWithInventory : null
+        ),
+    },
+    loadCase: async () => DESIGN_CASE,
+};
+
+async function inventoryCopyOf(activityId) {
+    return getActivityDesignAnalysis({ activityId, serviceId: INVENTORY_SERVICE }, query);
+}
+
+test("the typology copied at launch or adopted brings the inventory its hash was computed with", {
+    skip: SKIP_REASON,
+}, async () => {
+    const design = designWith("Should Ana report it?");
+    const { userId, designId } = await createDesign(design);
+    const inputHash = (await typologyInputWithInventory({ design, designCase: DESIGN_CASE })).hash;
+    assert.notEqual(inputHash, await hashOf(design), "the inventory is part of the hash");
+    await storeAnalysis({ designId, inputHash, document: typologyDocumentFor(design) });
+
+    const sessionId = await createSession(userId);
+    await launchActivity({ sessionId, designId, sessionCode: "IT1376" }, {
+        connect,
+        prepareDesignAnalyses: args => prepareDesignAnalysesCopy(args, { ...inventoryDependencies, query }),
+        offerDesignAnalyses:   args => offerDesignAnalysesAfterLaunch(args, { ...inventoryDependencies, query }),
+    });
+    const [{ id: launched }] = await dbQuery("SELECT id FROM activity WHERE session = $1;", [sessionId]);
+
+    assert.equal((await copyOf(launched)).source, "launch");
+    const launchInventory = await inventoryCopyOf(launched);
+    assert.equal(launchInventory.source, "launch");
+    assert.equal(launchInventory.document_schema, "evidence-inventory/v1");
+    assert.deepEqual(launchInventory.document, INVENTORY);
+    assert.match(launchInventory.input_hash, /^sha256:/u);
+
+    // A later activity adopts a regenerated typology, with the inventory.
+    const later = await insertActivity({ userId, designId, snapshot: design });
+    const stored = await generate({ designId, inputHash, document: typologyDocumentFor(design, "tell") });
+    assert.deepEqual(await adoptDesignAnalysis(stored, { ...inventoryDependencies, query }), [later]);
+    const adoptedInventory = await inventoryCopyOf(later);
+    assert.equal(adoptedInventory.source, "adopted");
+    assert.deepEqual(adoptedInventory.document, INVENTORY);
+    assert.equal(adoptedInventory.input_hash, launchInventory.input_hash);
+});

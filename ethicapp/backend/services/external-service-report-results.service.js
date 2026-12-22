@@ -15,11 +15,11 @@ import { normalizeJobSource, poolQuery, RESULT_STATUS } from "./external-service
 // `hookName` is the hook of the job a result answers (a result's own
 // `hook_name` is always `callback-received`).
 const RESULT_FILTER_COLUMNS = Object.freeze({
-    hookName:   "j.hook_name",
-    phaseId:    "r.phase_id",
-    questionId: "r.question_id",
-    userId:     "r.user_id",
-    groupId:    "r.group_id",
+    hookName:       "j.hook_name",
+    phaseId:        "r.phase_id",
+    itemInstanceId: "r.item_instance_id",
+    userId:         "r.user_id",
+    groupId:        "r.group_id",
 });
 
 function isPositiveInteger(value) {
@@ -27,7 +27,7 @@ function isPositiveInteger(value) {
 }
 
 // The filters of a student results reader: its user is part of its scope.
-const STUDENT_RESULT_FILTERS = Object.freeze(["hookName", "phaseId", "questionId"]);
+const STUDENT_RESULT_FILTERS = Object.freeze(["hookName", "phaseId", "itemInstanceId"]);
 
 function validFilters(filters, allowedKeys = Object.keys(RESULT_FILTER_COLUMNS)) {
     if (filters === undefined || filters === null) {
@@ -120,18 +120,20 @@ function mediationDecisionFromRow(row) {
 
 function resultFromRow(row) {
     return Object.freeze({
-        id:            row.id,
-        jobId:         row.job_id ?? null,
-        hookName:      row.job_hook_name ?? null,
-        status:        row.status,
-        phaseId:       row.phase_id ?? null,
-        questionId:    row.question_id ?? null,
-        groupId:       row.group_id ?? null,
-        userId:        row.user_id ?? null,
-        source:        jobSourceFromRow(row),
-        rawPayload:    row.raw_payload ?? null,
-        adapterResult: row.adapter_result ?? null,
-        receivedAt:    row.received_at instanceof Date
+        id:             row.id,
+        jobId:          row.job_id ?? null,
+        hookName:       row.job_hook_name ?? null,
+        status:         row.status,
+        phaseId:        row.phase_id ?? null,
+        // The references the result copied from its job (V56, #1376).
+        itemInstanceId: row.item_instance_id ?? null,
+        chatRoomId:     row.chat_room_id ?? null,
+        groupId:        row.group_id ?? null,
+        userId:         row.user_id ?? null,
+        source:         jobSourceFromRow(row),
+        rawPayload:     row.raw_payload ?? null,
+        adapterResult:  row.adapter_result ?? null,
+        receivedAt:     row.received_at instanceof Date
             ? row.received_at.toISOString()
             : row.received_at ?? null,
     });
@@ -172,7 +174,8 @@ export class ExternalServiceReportResultsService {
 
         return this._db(
             `SELECT r.id, r.job_id, r.service_id, r.session_id, r.status,
-                    r.phase_id, r.question_id, r.group_id, r.user_id,
+                    r.phase_id, r.group_id, r.user_id,
+                    r.item_instance_id, r.chat_room_id,
                     r.raw_payload, r.adapter_result, r.received_at,
                     j.hook_name AS job_hook_name,
                     j.source_kind AS job_source_kind, j.source_id AS job_source_id
@@ -211,8 +214,9 @@ export class ExternalServiceReportResultsService {
  * The results reader a `report-building` handler receives: the only data
  * access it gets, bound to its own service and the report's session.
  *
- * `list({ hookName?, phaseId?, questionId?, userId?, groupId? })` resolves to
- * frozen `{ id, jobId, hookName, status, phaseId, questionId, groupId, userId,
+ * `list({ hookName?, phaseId?, itemInstanceId?, userId?, groupId? })` resolves
+ * to frozen `{ id, jobId, hookName, status, phaseId, itemInstanceId,
+ * chatRoomId, groupId, userId,
  * source, rawPayload, adapterResult, receivedAt }`, oldest first. `source` is
  * the `{ kind, id }` the result's job recorded (#946): `kind` is `response` or
  * `chat_message`, and `id` a Number. It is null when the job recorded none or
@@ -256,7 +260,7 @@ export function createReportResultsReader(store, { serviceId, sessionId }) {
  * the only data access it gets, bound to its own service, the session and
  * one student, the user the results' jobs were dispatched for.
  *
- * `list({ hookName?, phaseId?, questionId? })` resolves to the same frozen
+ * `list({ hookName?, phaseId?, itemInstanceId? })` resolves to the same frozen
  * results as createReportResultsReader(), oldest first, `pending` ones left
  * out. `userId` and `groupId` are not filters: the user is fixed and a
  * group's results are not the student's. Unknown or malformed filters reject

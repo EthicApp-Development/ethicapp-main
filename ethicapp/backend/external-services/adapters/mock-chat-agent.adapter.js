@@ -1,7 +1,8 @@
 const groupTranscripts = new Map();
 
+// A v2 chat context names its room (#1376): one per phase and group.
 function getTranscriptKey(context) {
-    return `${context.phaseId}:${context.groupId}`;
+    return String(context.chatRoomId);
 }
 
 function rememberMessage(context) {
@@ -10,8 +11,8 @@ function rememberMessage(context) {
     const content = typeof context.content === "string" ? context.content.trim() : "";
 
     transcript.push({
-        userId: context.userId,
-        messageId: context.savedMessage?.id,
+        userId:     context.userId,
+        messageId:  context.chatMessageId,
         content,
         receivedAt: new Date().toISOString(),
     });
@@ -53,13 +54,13 @@ async function postExternalMock(path, payload) {
 async function buildExternalAgentReply(context, transcript) {
     try {
         const result = await postExternalMock("/chat-agent/respond", {
-            sessionId: context.sessionId,
-            phaseId: context.phaseId,
-            questionId: context.questionId,
-            groupId: context.groupId,
-            userId: context.userId,
-            messageId: context.savedMessage?.id,
-            content: context.content,
+            sessionId:  context.sessionId,
+            phaseId:    context.phaseId,
+            chatRoomId: context.chatRoomId,
+            groupId:    context.groupId,
+            userId:     context.userId,
+            messageId:  context.chatMessageId,
+            content:    context.content,
             transcript,
         });
 
@@ -118,7 +119,7 @@ export function buildReportContribution(context, serviceId) {
                 time:       new Date(group.lastOwnTime + REPORT_SUMMARY_OFFSET_MS).toISOString(),
                 message:    `Mock chat agent summary: ${group.total} message(s) in this group, `
                     + `${group.own} from the agent.`,
-                values:     { [REPORT_SHOWN_COLUMN]: false },
+                values: { [REPORT_SHOWN_COLUMN]: false },
             })),
     };
 }
@@ -130,14 +131,15 @@ export async function register({ service, subscribe, publishGroupChatMessage }) 
         const transcript = rememberMessage(context);
         const agentReply = await buildExternalAgentReply(context, transcript);
 
+        // The reply goes to the message's room and answers it (#1376).
         const publishedMessage = await publishGroupChatMessage({
-            sessionId: context.sessionId,
-            phaseId: context.phaseId,
-            questionId: context.questionId,
-            groupId: context.groupId,
-            parentId: context.savedMessage?.id,
+            chatRoomId:       context.chatRoomId,
+            sessionId:        context.sessionId,
+            phaseId:          context.phaseId,
+            groupId:          context.groupId,
+            parentId:         context.chatMessageId,
             agentDisplayName: "Mock chat agent",
-            content: agentReply.content,
+            content:          agentReply.content,
         });
 
         await callback({
@@ -145,16 +147,16 @@ export async function register({ service, subscribe, publishGroupChatMessage }) 
             hook:      "chat-message-received",
             status:    publishedMessage ? "completed" : "skipped",
             payload:   {
-                sessionId:    context.sessionId,
-                phaseId:      context.phaseId,
-                questionId:   context.questionId,
-                groupId:      context.groupId,
-                sourceUserId: context.userId,
-                messageId:    context.savedMessage?.id,
+                sessionId:      context.sessionId,
+                phaseId:        context.phaseId,
+                chatRoomId:     context.chatRoomId,
+                groupId:        context.groupId,
+                sourceUserId:   context.userId,
+                messageId:      context.chatMessageId,
                 agentMessageId: publishedMessage?.savedMessage?.id,
                 transcriptSize: transcript.length,
-                response:     agentReply.content,
-                externalMock: agentReply.payload,
+                response:       agentReply.content,
+                externalMock:   agentReply.payload,
             },
         });
     });

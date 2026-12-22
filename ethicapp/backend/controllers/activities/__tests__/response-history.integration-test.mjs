@@ -48,6 +48,7 @@ async function loadApplication() {
 
     const [
         { default: studentRouter, responseSubmissionEffects },
+        { studentResponseHookContext },
         { default: historyRouter },
         { default: groupsRouter },
         { storeResponse },
@@ -56,6 +57,7 @@ async function loadApplication() {
         rpg2,
     ] = await Promise.all([
         import("../activities-student.js"),
+        import("../../../helpers/hook-dispatch-contexts.js"),
         import("../response-history.js"),
         import("../../groups.js"),
         import("../../../helpers/response-store.js"),
@@ -76,6 +78,7 @@ async function loadApplication() {
         historyRouter,
         groupsRouter,
         responseSubmissionEffects,
+        studentResponseHookContext,
         storeResponse,
         async close() {
             delete redisClient.get;
@@ -171,8 +174,19 @@ describe("responses with their history (#1372)", { skip: SKIP_REASON }, () => {
         // The identical resubmission set nothing off.
         assert.equal(notifyTeacher.mock.callCount(), 2);
         assert.equal(dispatchHook.mock.callCount(), 2);
-        assert.deepEqual(dispatchHook.mock.calls[1].arguments[0].source,
-            { kind: "response", id: two.body.response.id });
+        // The hook's v2 context, built from the activity's snapshot (#1376).
+        const context = await app.studentResponseHookContext(dispatchHook.mock.calls[1].arguments[0]);
+        assert.equal(context.contextVersion, 2);
+        assert.deepEqual(context.source, { kind: "response", id: two.body.response.id });
+        assert.deepEqual(
+            [context.sessionId, context.phaseId, context.phaseNumber, context.itemInstanceId,
+                context.responseId, context.iteration, context.userId, context.groupId],
+            [activity.sessionId, first.id, 1, first.itemInstanceId, two.body.response.id, 2,
+                student.uid, null]
+        );
+        assert.match(context.phaseKey, /^[0-9a-f-]{36}$/u);
+        assert.equal(context.itemType, "semantic-differential");
+        assert.deepEqual(context.body, { value: 5 });
     });
 
     it("stores the same body again once the item's revision rose", async () => {

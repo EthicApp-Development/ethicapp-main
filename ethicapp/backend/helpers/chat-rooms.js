@@ -35,6 +35,22 @@ export const OPEN_ROOM_SQL = `
       AND r.closed_at IS NULL
 `;
 
+// $1 chat room id. The room, open or closed.
+export const ROOM_BY_ID_SQL = `
+    SELECT ${ROOM_COLUMNS}
+    FROM chat_rooms AS r
+    WHERE r.id = $1
+`;
+
+// $1 phase id. The phase's open rooms, one per group, by group.
+export const PHASE_OPEN_ROOMS_SQL = `
+    SELECT ${ROOM_COLUMNS}
+    FROM chat_rooms AS r
+    WHERE r.phase_id = $1
+      AND r.closed_at IS NULL
+    ORDER BY r.group_id, r.id
+`;
+
 // $1 phase id, $2 group id. The open room, or else the latest closed one.
 export const LATEST_ROOM_SQL = `
     SELECT ${ROOM_COLUMNS}
@@ -147,6 +163,37 @@ export async function getOpenRoom(phaseId, groupId, { query = rpg2.execSQL } = {
         return null;
     }
     return oneRoom(OPEN_ROOM_SQL, [phase, group], query);
+}
+
+/**
+ * A room by its id, open or closed, or null. External services name rooms
+ * by id (#1376): a Polyadic room is named after its chat room, and an
+ * agent's message goes to the room its callback names.
+ *
+ * @param {number|string} chatRoomId
+ * @param {{ query?: Function }} [dependencies]
+ * @returns {Promise<ReturnType<typeof chatRoomOf>|null>}
+ */
+export async function getChatRoomById(chatRoomId, { query = rpg2.execSQL } = {}) {
+    const id = positiveIdOrNull(chatRoomId);
+    return id === null ? null : oneRoom(ROOM_BY_ID_SQL, [id], query);
+}
+
+/**
+ * The open rooms of a phase, one per group, ordered by group: the rooms the
+ * phase's room services work in (#1376), such as Polyadic's.
+ *
+ * @param {number|string} phaseId
+ * @param {{ query?: Function }} [dependencies]
+ * @returns {Promise<Array<ReturnType<typeof chatRoomOf>>>}
+ */
+export async function getPhaseOpenRooms(phaseId, { query = rpg2.execSQL } = {}) {
+    const id = positiveIdOrNull(phaseId);
+    if (id === null) {
+        return [];
+    }
+    const rows = await query({ sql: PHASE_OPEN_ROOMS_SQL, dbcon: config.dbconnString, sqlParams: [id] });
+    return rows.map(chatRoomOf);
 }
 
 /**
