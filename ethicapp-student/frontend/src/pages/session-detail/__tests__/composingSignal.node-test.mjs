@@ -8,7 +8,8 @@ import {
 } from '../../../utils/composingSignalContract.js';
 
 const SECOND = 1000;
-const TARGET = Object.freeze({ phaseId: 31, questionId: 501, groupId: 12 });
+// The group's room in the phase (#1377): the payload names it alone.
+const TARGET = Object.freeze({ chatRoomId: 701 });
 
 // A manual clock with timers that fire when time advances.
 function createClock(start = 0) {
@@ -76,7 +77,7 @@ function type(clock, signal, { forMs, everyMs }) {
   }
 }
 
-test('the first edit sends composing with the target and nothing else', () => {
+test('the first edit sends composing with the room and nothing else', () => {
   const { socket, signal } = setup();
 
   signal.edited();
@@ -88,8 +89,8 @@ test('the first edit sends composing with the target and nothing else', () => {
   }]);
 });
 
-test('ids given as strings are sent as numbers', () => {
-  const { socket, signal } = setup({ phaseId: '31', questionId: '501', groupId: '12' });
+test('a room id given as a string is sent as a number', () => {
+  const { socket, signal } = setup({ chatRoomId: '701' });
 
   signal.edited();
 
@@ -196,8 +197,8 @@ test('stop sends nothing without a composing before it', () => {
   assert.deepEqual(socket.kinds(), ['composing', 'stopped']);
 });
 
-for (const [change, value] of [['group', { groupId: 13 }], ['phase', { phaseId: 32 }], ['question', { questionId: 502 }]]) {
-  test(`a ${change} change sends stopped to the previous target`, () => {
+for (const [change, value] of [['room', { chatRoomId: 702 }]]) {
+  test(`a ${change} change sends stopped to the previous room`, () => {
     const { clock, socket, signal } = setup();
 
     signal.edited();
@@ -299,8 +300,8 @@ test('a socket that is not connected emits nothing', () => {
   assert.equal(clock.pendingCount(), 0);
 });
 
-test('an incomplete target emits nothing', () => {
-  for (const missing of [{ groupId: null }, { phaseId: 0 }, { questionId: Number.NaN }, { groupId: 'abc' }]) {
+test('a chat without a room emits nothing', () => {
+  for (const missing of [{ chatRoomId: null }, { chatRoomId: 0 }, { chatRoomId: Number.NaN }, { chatRoomId: 'abc' }]) {
     const { clock, socket, signal } = setup(missing);
 
     signal.edited();
@@ -364,20 +365,21 @@ test('an emit that throws is ignored, and the next edit tries again', () => {
   assert.equal(clock.pendingCount(), 0);
 });
 
-test('no payload carries anything but the target and the kind', () => {
+test('no payload carries anything but the room and the kind', () => {
   const { clock, socket, signal } = setup();
 
   type(clock, signal, { forMs: 30 * SECOND, everyMs: 50 });
   signal.stop();
   signal.edited();
-  signal.update({ socket, ...TARGET, groupId: 99, enabled: true });
+  signal.update({ socket, chatRoomId: 799, enabled: true });
   signal.edited();
   signal.dispose();
 
   assert.ok(socket.sent.length > 0);
   for (const { event, payload } of socket.sent) {
     assert.equal(event, CHAT_COMPOSING_EVENT);
-    assert.deepEqual(Object.keys(payload).sort(), ['groupId', 'kind', 'phaseId', 'questionId']);
+    // The room payload the server accepts (helpers/composing-signal.js).
+    assert.deepEqual(Object.keys(payload).sort(), ['chatRoomId', 'kind']);
     assert.ok(['composing', 'stopped'].includes(payload.kind));
   }
 });

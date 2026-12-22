@@ -6,6 +6,7 @@ import {
   PHASE_DRAFTS_KEY_PREFIX,
   createDraftOutcomeStore,
   createPhaseDraftStore,
+  draftAnswersOf,
   draftNoteFor,
   keepUnsavedDrafts,
   phaseDraftKey,
@@ -175,14 +176,36 @@ test('keeps nothing and throws nothing when storage is unavailable', () => {
   assert.doesNotThrow(() => failing.clearAll());
 });
 
+// A phase as full_state carries it (#1377): item instances in any order,
+// one of a type that keeps no drafts, and the latest response's body.
+function sdItem(itemInstanceId, order, definition) {
+  return {
+    itemInstanceId,
+    itemType: 'semantic-differential',
+    definitionSchema: 'semantic-differential/v1',
+    order,
+    definition: {
+      q_text: `Item ${itemInstanceId}`,
+      l_pole: 'L',
+      r_pole: 'R',
+      points: 5,
+      just_required: false,
+      justification_minimum_length_required: false,
+      min_just_length: 0,
+      ...definition
+    }
+  };
+}
+
 const PHASE = {
   id: 31,
   tasks: [
-    { id: 2, order: 2, numValues: 5, requiresJustification: true, minWordCount: 3 },
-    { id: 1, order: 1, numValues: 5, requiresJustification: false },
-    { id: 3, order: 3, numValues: 5, requiresJustification: true }
+    sdItem(2, 2, { just_required: true, justification_minimum_length_required: true, min_just_length: 3 }),
+    sdItem(1, 1),
+    { itemInstanceId: 4, itemType: 'rankable-list', definitionSchema: 'rankable-list/v1', order: 4, definition: {} },
+    sdItem(3, 3, { just_required: true })
   ],
-  responses: [{ taskId: 1, selection: 4, justification: '' }]
+  responses: [{ itemInstanceId: 1, iteration: 1, body: { value: 4 } }]
 };
 
 test('keeps only the drafts that differ from the stored answers', () => {
@@ -190,26 +213,45 @@ test('keeps only the drafts that differ from the stored answers', () => {
     1: { value: 4 },
     2: { justification: '   ' },
     3: { value: 2 },
+    4: { value: 1 },
     99: { value: 1 }
   }), { 3: { value: 2 } });
 });
 
-test('lists unsent answers in task order, with what the server would refuse', () => {
+test('a phase that lists no items yet keeps its drafts as they are', () => {
+  assert.deepEqual(keepUnsavedDrafts({ id: 31, tasks: [] }, { 3: { value: 2 } }), { 3: { value: 2 } });
+});
+
+test('reads stored answers from the response body, not from v1 names', () => {
+  const legacy = { ...PHASE, responses: [{ itemInstanceId: 1, taskId: 1, selection: 4, body: { value: 2 } }] };
+  assert.deepEqual(keepUnsavedDrafts(legacy, { 1: { value: 4 } }), { 1: { value: 4 } });
+  assert.deepEqual(keepUnsavedDrafts(legacy, { 1: { value: 2 } }), {});
+});
+
+test('lists unsent answers in item order, with the body to send and what the server would refuse', () => {
   assert.deepEqual(unsentDrafts(PHASE, {
     1: { value: 5 },
     2: { value: 3, justification: ' dos palabras ' },
-    3: { value: 2, justification: 'Porque es justo' }
+    3: { value: 2, justification: 'Porque es justo' },
+    4: { value: 1 }
   }), [
-    { taskId: 1, answer: { value: 5, justification: '' }, problem: null },
-    { taskId: 2, answer: { value: 3, justification: 'dos palabras' }, problem: ANSWER_PROBLEMS.JUSTIFICATION_TOO_SHORT },
-    { taskId: 3, answer: { value: 2, justification: 'Porque es justo' }, problem: null }
+    { itemInstanceId: 1, answer: { value: 5, justification: '' }, body: { value: 5 }, problem: null },
+    { itemInstanceId: 2, answer: { value: 3, justification: 'dos palabras' }, body: null, problem: ANSWER_PROBLEMS.JUSTIFICATION_TOO_SHORT },
+    { itemInstanceId: 3, answer: { value: 2, justification: 'Porque es justo' }, body: { value: 2, justification: 'Porque es justo' }, problem: null }
   ]);
 
   assert.deepEqual(unsentDrafts(PHASE, { 3: { justification: 'Sin valor' } }), [
-    { taskId: 3, answer: { value: null, justification: 'Sin valor' }, problem: ANSWER_PROBLEMS.MISSING_VALUE }
+    { itemInstanceId: 3, answer: { value: null, justification: 'Sin valor' }, body: null, problem: ANSWER_PROBLEMS.MISSING_VALUE }
   ]);
   assert.deepEqual(unsentDrafts(PHASE, undefined), []);
   assert.deepEqual(unsentDrafts(null, { 1: { value: 2 } }), []);
+});
+
+test('only item types with answer rules keep drafts', () => {
+  assert.notEqual(draftAnswersOf({ itemType: 'semantic-differential' }), null);
+  assert.equal(draftAnswersOf({ itemType: 'rankable-list' }), null);
+  assert.equal(draftAnswersOf({ itemType: 'toString' }), null);
+  assert.equal(draftAnswersOf(null), null);
 });
 
 test('keeps the settled outcomes of a phase, apart from the drafts', () => {

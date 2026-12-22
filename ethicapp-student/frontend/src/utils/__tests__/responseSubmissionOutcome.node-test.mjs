@@ -22,8 +22,11 @@ const REFUSALS = [
   [409, 'ACTIVITY_FINISHED', 'sessionDetail.responseRefusals.activityFinished', true],
   [409, 'NO_ACTIVE_PHASE', 'sessionDetail.responseRefusals.noActivePhase', true],
   [409, 'PHASE_CHANGED', 'sessionDetail.responseRefusals.phaseChanged', true],
-  [400, 'UNSUPPORTED_DESIGN_TYPE', 'sessionDetail.responseRefusals.unsupportedDesignType', false],
-  [400, 'QUESTION_NOT_IN_PHASE', 'sessionDetail.responseRefusals.questionNotInPhase', false]
+  [400, 'QUESTION_NOT_IN_PHASE', 'sessionDetail.responseRefusals.questionNotInPhase', false],
+  // The request's and the item type registry's refusals (#1372, #1377).
+  [400, 'INVALID_REQUEST', 'sessionDetail.responseRefusals.invalidRequest', false],
+  [400, 'INVALID_RESPONSE', 'sessionDetail.responseRefusals.invalidResponse', false],
+  [400, 'ITEM_NOT_ANSWERABLE', 'sessionDetail.responseRefusals.itemNotAnswerable', false]
 ];
 
 test('each refusal code maps to its own message', () => {

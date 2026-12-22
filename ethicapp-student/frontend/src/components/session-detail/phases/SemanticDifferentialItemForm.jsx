@@ -1,5 +1,5 @@
 import RichText from '../../common/RichText.jsx';
-import { countWords, minimumJustificationWords } from '../../../utils/semanticDifferentialAnswer.js';
+import { countWords, minimumJustificationWords, scalePoints } from '../../../utils/semanticDifferentialAnswer.js';
 
 const DRAFT_NOTE_STYLES = {
   sending: { className: 'text-secondary', iconClass: 'fa-solid fa-paper-plane' },
@@ -8,51 +8,55 @@ const DRAFT_NOTE_STYLES = {
   open: { className: 'text-info-emphasis', iconClass: 'fa-solid fa-pen-to-square' }
 };
 
-export default function SemanticDifferentialTaskView({
-  task,
+// The form of a semantic differential item (#1377): its question, the scale
+// between its poles, the justification when the definition asks for one,
+// and the submit button. `definition` is the item instance's
+// `semantic-differential/v1` definition.
+export default function SemanticDifferentialItemForm({
+  itemInstanceId,
+  definition,
   disabled,
   selectedValue,
   justification,
-  taskFeedback,
+  feedback,
   draftNote,
   submitting,
   externalResponseProcessing,
   previousResponsesContent,
-  onTaskValueChange,
-  onTaskJustificationChange,
-  onTaskSubmit,
-  onOpenChat,
-  showChatButton,
+  onValueChange,
+  onJustificationChange,
+  onSubmit,
+  chatAction,
   t
 }) {
-  const taskId = Number(task?.id);
-  const numValues = Number(task?.numValues);
+  const fieldId = `item-${itemInstanceId}`;
+  const points = scalePoints(definition);
   const wordCount = countWords(justification);
-  const minimumWords = minimumJustificationWords(task);
+  const minimumWords = minimumJustificationWords(definition);
   const draftNoteStyle = draftNote ? DRAFT_NOTE_STYLES[draftNote.kind] ?? DRAFT_NOTE_STYLES.kept : null;
   const isBelowMinimumWords = Number.isInteger(minimumWords) && wordCount < minimumWords;
 
   return (
     <article>
-      <RichText className="fw-semibold mb-2" text={task.title} contentType={task.titleContentType} />
+      <RichText className="fw-semibold mb-2" text={definition?.q_text ?? ''} contentType={definition?.q_text_content_type} />
       <div className="row align-items-center g-2 mb-3">
         <div className="col-3 text-start">
-          <small className="text-muted">{task.leftPole}</small>
+          <small className="text-muted">{definition?.l_pole ?? ''}</small>
         </div>
         <div className="col-6 d-flex justify-content-center flex-nowrap gap-2">
-          {Array.from({ length: numValues }, (_, idx) => idx + 1).map((scaleValue) => {
-            const radioId = `task-${taskId}-value-${scaleValue}`;
+          {Array.from({ length: points }, (_, idx) => idx + 1).map((scaleValue) => {
+            const radioId = `${fieldId}-value-${scaleValue}`;
 
             return (
               <div key={radioId} className="form-check form-check-inline m-0 d-inline-flex align-items-center">
                 <input
                   id={radioId}
                   type="radio"
-                  name={`task-${taskId}-scale`}
+                  name={`${fieldId}-scale`}
                   className="form-check-input"
                   checked={selectedValue === scaleValue}
                   disabled={disabled}
-                  onChange={() => onTaskValueChange(scaleValue)}
+                  onChange={() => onValueChange(scaleValue)}
                 />
                 <label htmlFor={radioId} className="form-check-label ms-1">
                   {scaleValue}
@@ -62,22 +66,22 @@ export default function SemanticDifferentialTaskView({
           })}
         </div>
         <div className="col-3 text-end">
-          <small className="text-muted">{task.rightPole}</small>
+          <small className="text-muted">{definition?.r_pole ?? ''}</small>
         </div>
       </div>
 
-      {task.requiresJustification ? (
+      {definition?.just_required === true ? (
         <div className="mb-3">
-          <label htmlFor={`task-${taskId}-justification`} className="form-label small text-muted mb-1">
+          <label htmlFor={`${fieldId}-justification`} className="form-label small text-muted mb-1">
             {t('sessionDetail.justificationLabel')}
           </label>
           <textarea
-            id={`task-${taskId}-justification`}
+            id={`${fieldId}-justification`}
             className="form-control"
             rows={3}
             value={justification}
             readOnly={disabled}
-            onChange={(event) => onTaskJustificationChange(event.target.value)}
+            onChange={(event) => onJustificationChange(event.target.value)}
             placeholder={t('sessionDetail.justificationPlaceholder')}
           />
           <div className="d-flex justify-content-between align-items-center mt-2 gap-2 flex-wrap">
@@ -101,33 +105,22 @@ export default function SemanticDifferentialTaskView({
       ) : null}
 
       <div className="d-flex justify-content-end align-items-center gap-2">
-        {showChatButton ? (
-        <button
-          type="button"
-          className="btn btn-danger btn-sm"
-          onClick={onOpenChat}
-        >
-          <span className="d-inline-flex align-items-center gap-2">
-            <i className="fa-solid fa-cloud" aria-hidden="true" />
-            <span>{t('sessionDetail.openChat')}</span>
-          </span>
-        </button>
-      ) : null}
+        {chatAction}
 
-        {taskFeedback ? (
+        {feedback ? (
           <div
-            className={`alert alert-${taskFeedback.type} py-1 px-2 mb-0`}
+            className={`alert alert-${feedback.type} py-1 px-2 mb-0`}
             role="status"
             aria-live="polite"
           >
-            {taskFeedback.message}
+            {feedback.message}
           </div>
         ) : null}
         <button
           type="button"
           className="btn btn-primary btn-sm"
           disabled={disabled || submitting || externalResponseProcessing}
-          onClick={onTaskSubmit}
+          onClick={onSubmit}
         >
           <span className="d-inline-flex align-items-center gap-2">
             {externalResponseProcessing && !submitting ? (

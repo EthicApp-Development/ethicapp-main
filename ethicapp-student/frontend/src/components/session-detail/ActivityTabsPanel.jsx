@@ -2,8 +2,7 @@ import { useMemo } from 'react';
 import CaseDocumentViewer from './CaseDocumentViewer.jsx';
 import CaseMaterial from './CaseMaterial.jsx';
 import ExternalServiceResultPanel from './external-services/ExternalServiceResultPanel.jsx';
-import RankingPhaseView from './phases/RankingPhaseView.jsx';
-import SemanticDifferentialPhaseView from './phases/SemanticDifferentialPhaseView.jsx';
+import PhaseView from './phases/PhaseView.jsx';
 
 export default function ActivityTabsPanel({
   tabEntries,
@@ -14,13 +13,12 @@ export default function ActivityTabsPanel({
   caseDocumentUrl,
   phases,
   currentPhaseId,
-  designType,
   isSessionFinished,
   onSubmitPhaseResponse,
   draftsByPhaseId,
-  onTaskDraftChange,
+  onItemDraftChange,
   autoSendOutcomesByPhaseId,
-  chatRefreshTokenByPhaseId,
+  chatRefreshTokenByRoomId,
   chatSocket,
   externalResponseProcessingByPhaseId,
   externalResultsByPhaseId,
@@ -79,33 +77,26 @@ export default function ActivityTabsPanel({
           </>
         ) : null}
 
-        {activeTab !== 'case' && activePhase && designType === 'semantic_differential' ? (
-          <SemanticDifferentialPhaseView
+        {/* A phase renders its items by type (#1377): no branch on the
+            design's type. */}
+        {activeTab !== 'case' && activePhase ? (
+          <PhaseView
             phase={activePhase}
-            draftByTaskId={draftsByPhaseId?.[activePhaseId] ?? {}}
-            onTaskDraftChange={(taskId, partialUpdate) => onTaskDraftChange?.(activePhaseId, taskId, partialUpdate)}
-            autoSendOutcomeByTaskId={autoSendOutcomesByPhaseId?.[activePhaseId] ?? {}}
+            draftByItemInstanceId={draftsByPhaseId?.[activePhaseId] ?? {}}
+            onItemDraftChange={(itemInstanceId, partialUpdate) => onItemDraftChange?.(activePhaseId, itemInstanceId, partialUpdate)}
+            autoSendOutcomeByItemInstanceId={autoSendOutcomesByPhaseId?.[activePhaseId] ?? {}}
             isReadOnly={isSessionFinished}
             isActivePhase={isActivePhase}
             onSubmitPhaseResponse={onSubmitPhaseResponse}
             isExternalResponseProcessing={Boolean(externalResponseProcessingByPhaseId?.[activePhaseId])}
-            onRequestOpenChatRefreshToken={chatRefreshTokenByPhaseId[activePhaseId] ?? 0}
+            chatRefreshToken={chatRefreshTokenByRoomId?.[activePhase.chatRoomId] ?? 0}
             chatSocket={chatSocket}
             userId={userId}
             t={t}
           />
         ) : null}
 
-        {activeTab !== 'case' && activePhase && designType === 'ranking' ? (
-          <RankingPhaseView
-            phase={activePhase}
-            isReadOnly={isSessionFinished}
-            isActivePhase={isActivePhase}
-            t={t}
-          />
-        ) : null}
-
-        {activeTab !== 'case' && (!activePhase || !['semantic_differential', 'ranking'].includes(designType)) ? (
+        {activeTab !== 'case' && !activePhase ? (
           <p className="mb-0 text-secondary">{t('sessionDetail.phaseTabPlaceholder')}</p>
         ) : null}
 

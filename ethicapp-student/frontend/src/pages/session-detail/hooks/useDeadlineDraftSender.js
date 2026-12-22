@@ -28,13 +28,13 @@ function positiveInteger(value) {
  *
  * What became of each phase's drafts is kept on the device next to the
  * drafts (utils/phaseDrafts.js, `createDraftOutcomeStore`), so the notes
- * under the tasks and the page notice outlive a reload, and a sender
+ * under the items and the page notice outlive a reload, and a sender
  * created again starts from them.
  *
  * @param {object} options
  * @param {number} options.sessionId
  * @param {number} options.userId
- * @param {boolean} options.canRestore - The design keeps drafts and the activity started (or finished).
+ * @param {boolean} options.canRestore - The activity started (or finished).
  * @param {boolean} options.enabled - Also in progress: the sender runs.
  * @param {object} options.timer - useActivityPhaseTimer()'s snapshot.
  * @param {Array<object>} options.phases - full_state's phases.

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState } from 'react
 import { describeApiError } from '../api/apiErrors.js';
 import { useI18n } from '../app/providers.jsx';
 import { legacyUserApi } from '../api/studentApi.js';
+import { responseRequest } from '../utils/responseRequest.js';
 
 const defaultStudentActivityStateContext = {
   stateBySession: {},
@@ -121,16 +122,14 @@ export function StudentActivityStateProvider({ children }) {
       throw new Error(t('errors.invalidResponsePayload'));
     }
 
-    const parsedQuestionId = Number(responsePayload.questionId);
+    // The response to an item instance (#1377): `{ itemInstanceId, body }`.
+    const request = responseRequest(responsePayload);
 
-    if (!Number.isInteger(parsedQuestionId) || parsedQuestionId <= 0) {
-      throw new Error(t('errors.invalidQuestionId'));
+    if (!request) {
+      throw new Error(t('errors.invalidItemInstanceId'));
     }
 
-    const { data } = await legacyUserApi.post(`/activities/${parsedSessionId}/response`, {
-      ...responsePayload,
-      questionId: parsedQuestionId
-    });
+    const { data } = await legacyUserApi.post(`/activities/${parsedSessionId}/response`, request);
 
     return data;
   }, [t]);
