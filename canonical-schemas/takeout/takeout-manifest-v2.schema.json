@@ -61,8 +61,8 @@
     },
     "activityFormat": {
       "type": "string",
-      "enum": ["ethicapp-activity-export/v2"],
-      "description": "The format of the package's activity_document entries: ethicapp-activity-export/v2, the generic item, response and chat model's (takeout/ethicapp-activity-export-v2.schema.json, epic #1364, decision G). Every activity document has this format and names it in schemaVersion. An enum, so that a later activity format is a new value."
+      "enum": ["ethicapp-activity-export/v2", "ethicapp-activity-export/v1"],
+      "description": "The format of the package's activity_document entries. ethicapp-activity-export/v2 is the generic item, response and chat model's (takeout/ethicapp-activity-export-v2.schema.json, epic #1364, decision G), and the only one the takeout writes since the legacy activity tables were removed (#1380). ethicapp-activity-export/v1 is the activity model of ethicapp-takeout/v1 (takeout/ethicapp-activity-export-v1.schema.json); it stays a valid value because packages with v1 activity documents were already distributed. Each activity document also names its format in schemaVersion, which is the manifest's activityFormat."
     },
     "entries": {
       "type": "array",

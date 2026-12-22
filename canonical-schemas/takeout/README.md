@@ -55,7 +55,7 @@ Left out of the package: visibility (roadmap decision 12; an import makes everyt
 - `generatedAt`;
 - `source.baseUrl`, the public base URL of the installation that made the package;
 - `teacher.name`, the teacher's name, with no email and no account id;
-- `activityFormat`, the format of the package's activity documents: `ethicapp-activity-export/v2`, the generic item model's (epic #1364, decision G; see Activity documents). Every activity document has this format and also names it in `schemaVersion`. The value is an enum, so that a later activity format is a new value. The builder behind it is an interface (`ethicapp/backend/services/takeout/activity-exporter.js`);
+- `activityFormat`, the format of the package's activity documents: `ethicapp-activity-export/v2`, the generic item model's (epic #1364, decision G; see Activity documents). It is the only format the takeout writes since the legacy activity tables were removed (#1380), and every activity document also names it in `schemaVersion`. The enum still accepts `ethicapp-activity-export/v1`, the activity model of `ethicapp-takeout/v1`, because packages with v1 activity documents were already distributed. The builder behind it is an interface (`ethicapp/backend/services/takeout/activity-exporter.js`);
 - `entries`, described above;
 - `designs`, one result per design whose creator is the teacher, in the order of their database ids.
 

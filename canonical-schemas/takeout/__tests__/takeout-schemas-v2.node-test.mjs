@@ -115,13 +115,13 @@ test("the v2 manifest names the package format and the activity format", () => {
         "a teacher with an email");
 });
 
-test("the v2 manifest names the generic model's activity format only", () => {
+test("the v2 manifest names either activity format, the generic model's by default", () => {
     const manifest = manifestExample();
     assert.equal(manifest.activityFormat, "ethicapp-activity-export/v2");
-    assertInvalid(manifestValidator, { ...manifest, activityFormat: "ethicapp-activity-export/v1" },
-        "the activity format of ethicapp-takeout/v1");
+    assertValid(manifestValidator, { ...manifest, activityFormat: "ethicapp-activity-export/v1" },
+        "the activity format of packages already distributed");
     assert.deepEqual(readSchema("takeout-manifest-v2").properties.activityFormat.enum,
-        ["ethicapp-activity-export/v2"]);
+        ["ethicapp-activity-export/v2", "ethicapp-activity-export/v1"]);
 });
 
 test("the v2 manifest keeps the entries, kinds and paths of v1", () => {
