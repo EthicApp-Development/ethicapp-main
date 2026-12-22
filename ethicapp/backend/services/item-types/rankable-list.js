@@ -1,4 +1,5 @@
 import { isKey } from "../../../common/modules/item-keys.js";
+import { plainTextOf } from "../../helpers/rich-text-helper.js";
 import { COMPLETENESS_ERROR_CODES } from "./item-type-errors.js";
 
 export const RANKABLE_LIST = "rankable-list";
@@ -53,6 +54,20 @@ export function rankableListRules(definition) {
 }
 
 /**
+ * The item's text as the reports show it (#1375): the prompt above the list
+ * as plain text (Markdown rendered, #768), or "" when the definition has
+ * none. The registry's itemText() refuses the type while it is unavailable;
+ * the rankable list epic reports its responses with it.
+ * @param {object} definition
+ * @returns {string}
+ */
+export function rankableListItemText(definition) {
+    return typeof definition.q_text === "string"
+        ? plainTextOf(definition.q_text, definition.q_text_content_type)
+        : "";
+}
+
+/**
  * The registry entry, before its schema is loaded (see registry.js). Not
  * available until the rankable list epic (decision D): converted ranking
  * designs are saved and kept, but the editor and launch refuse them. It has
@@ -65,4 +80,5 @@ export const rankableListEntry = Object.freeze({
     rules:            rankableListRules,
     available:        false,
     responseSchema:   null,
+    itemText:         rankableListItemText,
 });
