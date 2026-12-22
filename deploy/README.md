@@ -809,16 +809,17 @@ confirm against the merged #1380 (its branch queues nothing in
 
 After the migrations, the design conversion of "Design Documents v2
 Cutover" turns every stored design into `ethicapp-design/v2` before the web
-service takes traffic. The AI Additions release of
-ethicapp-ai-additions#343 follows on the targets that use AI.
+service takes traffic. On the targets that use AI, the AI Additions release
+of ethicapp-ai-additions#343 is deployed before the cutover day, and its
+cleanup commands run in step 5.
 
 V57 cannot be undone. Teachers keep their activities through the reports and
 the takeout, and the full database dump of step 4 keeps everything for
 research and as the only way back (step 8).
 
 The runbook runs on staging first, then on production. Production uandes
-and production UVa may share a day; UVa has no AI Additions, so steps 5
-and 6.8 and the AI checks of step 7 do not apply to it. A target that holds
+and production UVa may share a day; UVa has no AI Additions, so step 5 and
+the AI checks of step 7 do not apply to it. A target that holds
 only test data, such as staging after the reset of ethicapp-deployment#62,
 needs no announcement, report or takeout deadline and no research dump; it
 still needs the dump of step 4 as its rollback point.
@@ -840,11 +841,12 @@ still needs the dump of step 4 as its rollback point.
 | Project | Release | Images |
 | --- | --- | --- |
 | ethicapp-main | `<release-tag>`, the cutover release | `ethicapp` (and `ethicapp-pdf-worker`, which uses it), `ethicapp-student`, `management-console`, `db-migrations`. PLACEHOLDER(#1380-c): the final list once #1380 is merged; on `integration-1294-item-model` today, `nginx`, `auth-backend` and `external-mock-service` have not changed since `v2026.12.20.1`. |
-| ethicapp-ai-additions | PLACEHOLDER(#343-a): the AI Additions release with #343 | The images #343 changes (the tutor's). Only on targets with AI Additions. |
+| ethicapp-ai-additions | `<ai-additions-release-tag>`, the AI Additions release that contains ethicapp-ai-additions#344 (#343); its tag is set when that release is cut | `ats-flask-app`, `ats-celery-worker`, `poly-backend`, `case-analyst`. No migration. Only on targets with AI Additions, and deployed before the cutover day (step 5). |
 
 No environment variable is added, renamed or removed: the contract copy of
 the deployment repository stays byte-identical to `deploy/env.contract.yml`
-at `<release-tag>`. If #1380 or #343 adds one, the pin pull request in
+at `<release-tag>`, and the AI Additions release adds none either. If #1380
+adds one, the pin pull request in
 `ethicapp-deployment` adds it, as AGENTS.md section 7 requires.
 
 ### Command conventions
@@ -1261,13 +1263,25 @@ tag `v2026.12.20.1`, with semantic differential data in `differential`,
 On targets with AI Additions (staging uandes and production uandes), AI
 Additions holds data of the wiped activities that V57 does not reach:
 
-- Polyadic's rows in `ai-db`: room sessions named
-  `ethicapp-s<session>-p<phase>-g<group>`, their messages, with EthicApp user
-  ids as participant ids, and what depends on them;
-- the tutor's (ATS) contexts in Redis, which expire 24 hours after they are
-  written;
+- Polyadic's rows in `ai-db`, with no expiry: room sessions named
+  `ethicapp-s<session>-p<phase>-g<group>`, their messages, with the
+  participants' texts and EthicApp user ids in `participant_id`, and their
+  room participants;
+- the tutor's (ATS) sessions in Redis, with the participants' arguments and
+  `client_context`, which expire 24 hours after they are written;
 - Case Analyst's results in Redis, which expire after an hour; they concern
-  cases and designs.
+  cases and designs, which the wipe keeps.
+
+The procedure is ethicapp-ai-additions `deploy/README.md`, "Cleanup after
+EthicApp's generic model cutover" (ethicapp-ai-additions#343, PR #344). Its
+commands ship in the `poly-backend` and `ats-flask-app` images of
+`<ai-additions-release-tag>`, so that release is deployed first, before the
+cutover day, with `Deploy EthicApp AI Additions`, `action=deploy`, for the
+matching AI Additions target. It is compatible with the EthicApp release
+running before the cutover: the tutor echoes `client_context` and, for one
+more release, still sends the top-level `sessionId`, `phaseId`, `groupId`
+and `userId`; it drops only `questionId`, which the earlier EthicApp
+tolerates. It rolls back on its own pin, independently of EthicApp.
 
 Run this step after the reports deadline, since the AI columns of the
 reports come from the services when a report is built, and after the dump of
@@ -1275,18 +1289,49 @@ step 4. Targets without AI services (production UVa) skip it.
 
 ```bash
 AI_PROJECT=<ai-additions-compose-project>   # ai-additions-stg-uandes or ai-additions-prod-uandes
+AI_DIR=<ai-additions-deploy-dir>            # holds apps/ethicapp-ai-additions/generated/compose.env
 AI_DB=<ai-db-container>                     # normally "$AI_PROJECT-ai-db-1"; check with docker ps
+CLIENT_ID=<ethicapp-platform-client-id>     # ETHICAPP_PLATFORM_CLIENT_ID of the target, default ethicapp-platform
+
+# Docker Compose for the AI Additions target, as dc does for EthicApp.
+dcai() {
+  (
+    cd "$AI_DIR" || exit 1
+    set -a
+    . apps/ethicapp-ai-additions/generated/compose.env || exit 1
+    set +a
+    if [ "$COMPOSE_PROJECT_NAME" != "$AI_PROJECT" ]; then
+      echo "compose.env in $AI_DIR is for '$COMPOSE_PROJECT_NAME', expected '$AI_PROJECT'" >&2
+      exit 1
+    fi
+    docker compose --project-name "$COMPOSE_PROJECT_NAME" \
+      --env-file apps/ethicapp-ai-additions/generated/compose.env "$@"
+  )
+}
+
+# psql in ai-db, as its superuser, with the container's own user and database.
 ai_sql() { docker exec -i "$AI_DB" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 "$@"' sh "$@"; }
 ```
 
 `ai-db` is the AI Additions stack's PostgreSQL 17 (`postgres:17`). Its
 database is `AI_ADDITIONS_DB_NAME` (`ai_additions` on both uandes targets)
 and its superuser `AI_ADDITIONS_DB_ADMIN_USER` (`ai_additions_admin`);
-Polyadic's tables are in the schema `polyadic_agents`. The commands read the
-user and database from the container's own `POSTGRES_USER` and
-`POSTGRES_DB`, so no name or password is typed.
+Polyadic's tables are in the schema `polyadic_agents`. The service names are
+those of the deployment's AI Additions Compose files (`poly-backend`,
+`ats-flask-app`, `ai-db`); ethicapp-ai-additions' root development stack
+calls the first two `pa-backend` and `at-backend`.
 
-1. The Polyadic counts before the dump:
+1. Check the release and stop Polyadic, so that no room writes while the
+   dump and the cleanup run and no room of a wiped activity stays in memory:
+
+   ```bash
+   dcai images poly-backend ats-flask-app
+   dcai stop poly-backend
+   ```
+
+   Check: both images carry `<ai-additions-release-tag>`.
+
+2. The Polyadic counts before the dump:
 
    ```bash
    ai_sql -At -F ' ' <<'SQL' | tee "$ARCHIVE/polyadic-counts-before.txt"
@@ -1301,11 +1346,10 @@ user and database from the container's own `POSTGRES_USER` and
    SQL
    ```
 
-2. The `ai-db` research dump. Polyadic writes messages on its own initiative,
-   outside the calls EthicApp makes, so EthicApp's tables of external service
-   calls cannot be assumed to hold the whole content of its rooms; this dump
-   keeps it. Polyadic may still write to the rooms of the wiped activities
-   until the cleanup, so take the dump right before it:
+3. The `ai-db` research dump, before the cleanup (decision K). Polyadic writes
+   messages on its own initiative, outside the calls EthicApp makes, so
+   EthicApp's tables of external service calls cannot be assumed to hold the
+   whole content of its rooms; this dump keeps it:
 
    ```bash
    cd "$ARCHIVE"
@@ -1324,22 +1368,48 @@ user and database from the container's own `POSTGRES_USER` and
    messages: the storage, retention and access rules of step 4 apply to it
    unchanged.
 
-3. The cleanup. PLACEHOLDER(#343-b): the cleanup procedure of
-   ethicapp-ai-additions#343 (where it is documented and its exact command).
-   It deletes the room sessions whose names have the old form and what
-   depends on them, and keeps the names of the form `ethicapp-r<chatRoomId>`,
-   which the cutover release gives every room it opens (#1376), the
-   verification activity of step 7 included. The cleanup can therefore run
-   before or after step 6.
+4. The Polyadic cleanup, a dry run first, then the deletion, then Polyadic
+   started again:
 
-   Check: run the counts of item 1 again into
-   `$ARCHIVE/polyadic-counts-after.txt`. Rooms with old names are 0; rooms
-   with `ethicapp-r` names are unchanged, or more if step 7 ran first.
+   ```bash
+   FREEZE=$(cat "$ARCHIVE/freeze-start.txt")
+   dcai run --rm --no-deps poly-backend \
+     python -m app.ethicapp_room_cleanup --client-id "$CLIENT_ID" --name-form positional \
+     --created-before "$FREEZE" | tee "$ARCHIVE/polyadic-cleanup-dry-run.txt"
+   dcai run --rm --no-deps poly-backend \
+     python -m app.ethicapp_room_cleanup --client-id "$CLIENT_ID" --name-form positional \
+     --created-before "$FREEZE" --execute | tee "$ARCHIVE/polyadic-cleanup.txt"
+   dcai start poly-backend
+   ```
 
-4. Redis needs nothing: the tutor's contexts expire at most 24 hours after the
-   time in `$ARCHIVE/freeze-start.txt`, and Case Analyst's results within an
-   hour. PLACEHOLDER(#343-d): change this item if #343's procedure handles
-   Redis differently.
+   The command prints counts only: room sessions removed per name form, how
+   many of them were active, messages, room participants, and the client's
+   room sessions it kept. `--name-form positional` deletes the room sessions
+   of EthicApp's client named `ethicapp-s<session>-p<phase>-g<group>`, with
+   their messages and participants, in one transaction, and keeps the names
+   of the form `ethicapp-r<chatRoomId>`, which the cutover release gives every
+   room it opens (#1376). `--created-before` keeps anything created after the
+   freeze. A second run finds nothing to remove.
+
+   Check: the dry run's counts match `polyadic-counts-before.txt` for the old
+   names, and the `--execute` run reports the same numbers as removed. Run
+   the counts of item 2 again into `$ARCHIVE/polyadic-counts-after.txt`:
+   rooms with old names are 0, and rooms with `ethicapp-r` names are
+   unchanged.
+
+5. The tutor's sessions in Redis, optional. Without it, the 24 hour TTL
+   removes them by the time in `$ARCHIVE/freeze-start.txt` plus a day. To
+   remove them now (sessions, history entries, per-task keys and Celery
+   results of EthicApp's client; the tutor keeps running):
+
+   ```bash
+   dcai exec ats-flask-app \
+     python -m modules.sessions.client_session_cleanup --client-id "$CLIENT_ID"
+   dcai exec ats-flask-app \
+     python -m modules.sessions.client_session_cleanup --client-id "$CLIENT_ID" --execute
+   ```
+
+   Case Analyst needs nothing.
 
 #### Local restore of the `ai-db` dump
 
@@ -1367,8 +1437,8 @@ EthicApp user ids. Remove the container with `docker rm -f -v ai-db-archive`.
 ### 6. Deployment
 
 1. Pin. Merge the `ethicapp-deployment` pull request that pins the target to
-   `<release-tag>` (`/ethicapp-release:pin-deployment`), with the AI Additions
-   release for the matching AI Additions target. It needs the deployment's
+   `<release-tag>` (`/ethicapp-release:pin-deployment`); the AI Additions
+   target was pinned and deployed earlier (step 5). It needs the deployment's
    checks: `scripts/validate-env.sh`, `scripts/render-env.sh`,
    `scripts/check-images.sh`.
 
@@ -1460,25 +1530,22 @@ EthicApp user ids. Remove the container with `docker rm -f -v ai-db-archive`.
    Redis needs no flush: the student state cache keeps its entries for 5
    minutes, and the services were stopped for longer.
 
-8. AI Additions, on targets that use it: deploy the AI Additions release
-   (`Deploy EthicApp AI Additions`, the matching target) after step 6.7, so
-   that the ethicapp running when it arrives is the cutover release. The
-   cutover release reads a tutor callback's ids from its echoed
-   `client_context` and, until #343 is deployed, from the top-level ids the
-   current tutor copies (`callbackIdsOf` in
-   `ethicapp/backend/external-services/adapters/ats-feedback.utils.js`), so
-   it accepts callbacks from both tutors. The release before the cutover
-   reads only the top-level ids. PLACEHOLDER(#343-c): whether #343's tutor
-   still sends the top-level `sessionId`, `phaseId` and `groupId`; if it does,
-   the AI Additions release may also go first.
+8. AI Additions needs no step here: its release was deployed before the
+   cutover (step 5). The cutover release reads a tutor callback's ids from
+   its echoed `client_context` and falls back to the top-level ids
+   (`callbackIdsOf` in
+   `ethicapp/backend/external-services/adapters/ats-feedback.utils.js`); the
+   tutor of `<ai-additions-release-tag>` sends both.
 
-   The top-level fallback stays in the cutover release. A later ethicapp
-   release removes it, PLACEHOLDER(followup-issue), and only after #343 is
-   deployed on every AI Additions target that serves an ethicapp target
-   (staging uandes and production uandes) and step 7's check finds
-   `client_context` in every tutor callback since then. That release must
-   not reach a target whose tutor does not echo the context: ethicapp would
-   read no ids from its callbacks.
+   The two copies go in two later releases, in this order:
+   - an ethicapp release removes the top-level fallback,
+     PLACEHOLDER(followup-issue), once `<ai-additions-release-tag>` or later
+     runs on every AI Additions target that serves an ethicapp target
+     (staging uandes and production uandes) and step 7's check finds
+     `client_context` in every tutor callback since then;
+   - after it, an AI Additions release stops sending the top-level copies.
+     That one deploys after the ethicapp release on each target and rolls
+     back with it.
 
 ### 7. Verification on a fresh activity
 
@@ -1529,9 +1596,8 @@ agent.
    SQL
    ```
 
-   Check: tutor callbacks were received, all with `client_context` once the
-   AI Additions release of step 6.8 is deployed; every room job carries a
-   `chat_room_id`. On the AI Additions side, Polyadic names the room
+   Check: tutor callbacks were received, all with `client_context`; every
+   room job carries a `chat_room_id`. On the AI Additions side, Polyadic names the room
    `ethicapp-r<chatRoomId>`, with the `chat_room_id` of its room job:
 
    ```bash
@@ -1597,19 +1663,17 @@ depend on it. With `poly-backend` stopped, the dump replaces the
 `polyadic_agents` schema in place, with its owner and grants:
 
 ```bash
-POLY=$(docker ps -q --filter "label=com.docker.compose.project=$AI_PROJECT" \
-  --filter "label=com.docker.compose.service=poly-backend")
-docker stop $POLY
+dcai stop poly-backend
 docker exec -i "$AI_DB" sh -c \
   'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --exit-on-error' \
   < "$ARCHIVE/$AI_SET.dump"
-docker start $POLY
+dcai start poly-backend
 ```
 
 Rooms Polyadic opened after the cutover (`ethicapp-r` names) go with the
-schema, as their activities go with the EthicApp restore. If the AI
-Additions release of step 6.8 no longer sends the top-level ids
-(PLACEHOLDER(#343-c)), roll AI Additions back to its earlier pin as well.
+schema, as their activities go with the EthicApp restore. AI Additions
+itself needs no rollback: `<ai-additions-release-tag>` still sends the
+top-level ids the earlier EthicApp reads.
 
 A problem found after the target opens is fixed forward with a `.N`
 release whenever possible; the restore is for a release that cannot run.
@@ -1637,8 +1701,9 @@ record holds:
   `ai-db` set of step 5, with their file names, sizes, SHA-256, the location
   of every copy and their deletion date (the dump date plus 24 months,
   decision K), never their contents; the `counts` of the dry run and the
-  apply reports, compared with step 2's rehearsal; `polyadic-counts-before.txt`
-  and `polyadic-counts-after.txt`; how long the migration job and the
+  apply reports, compared with step 2's rehearsal; `polyadic-counts-before.txt`,
+  `polyadic-counts-after.txt` and the outputs of the Polyadic cleanup, and
+  whether the tutor's Redis cleanup ran; how long the migration job and the
   conversion took; the Flyway log lines.
 - Validation: each check of step 7 in each language, and what was not
   checked.
