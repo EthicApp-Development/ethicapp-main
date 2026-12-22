@@ -81,7 +81,9 @@ export function normalizeChatMessage(row) {
     externalServiceId: typeof row.external_service_id === 'string' ? row.external_service_id : '',
     content,
     contentType: PLAIN_TEXT,
-    atsFeedback: parseAtsFeedbackPayload(content),
+    // Only an external service's message may carry the tutor's feedback; a
+    // person who types the prefix gets a plain message.
+    atsFeedback: authorRole === 'external_service' ? parseAtsFeedbackPayload(content) : null,
     createdAt: typeof row.stime === 'string' ? row.stime : '',
     parentId: positiveId(row.parent_id)
   };

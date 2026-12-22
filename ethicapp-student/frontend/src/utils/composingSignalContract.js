@@ -9,8 +9,7 @@
 export const CHAT_COMPOSING_EVENT = 'chatComposing';
 
 // Server -> the group's other members on `/student`: `{ groupId, chatRoomId,
-// questionId, userId, role, name, kind }`, matched by `chatRoomId`;
-// `questionId` is null for a signal that names its room.
+// userId, role, name, kind }`, matched by `chatRoomId`.
 export const CHAT_COMPOSING_NOTICE_EVENT = 'onChatComposing';
 
 // `composing` while the writer edits; `stopped` once they submit, blur, stay
