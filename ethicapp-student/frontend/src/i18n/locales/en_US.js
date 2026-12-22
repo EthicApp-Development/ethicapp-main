@@ -158,8 +158,10 @@ const enUS = {
       activityFinished: 'This activity has finished and no longer accepts responses.',
       noActivePhase: 'The activity has no phase in progress. Wait for your teacher to start it.',
       phaseChanged: 'The activity moved to another phase. We updated the view so you can answer the current phase.',
-      unsupportedDesignType: 'This activity does not accept responses here.',
-      questionNotInPhase: 'This question is no longer part of the current phase. Reload the page and try again.'
+      questionNotInPhase: 'This item is no longer part of the current phase. Reload the page and try again.',
+      invalidRequest: 'Your response could not be sent. Reload the page and try again.',
+      invalidResponse: 'Your response does not meet what this item asks for. Check it and try again.',
+      itemNotAnswerable: 'This item does not accept responses. Let your teacher know.'
     },
     externalResponseProcessing: 'An external service is processing your response...',
     externalResponseProcessingButton: 'Waiting for external feedback...',
@@ -198,8 +200,8 @@ const enUS = {
     argumentTutorTitle: 'Argument tutor',
     argumentTutorStrengths: 'Strengths',
     argumentTutorSuggestions: 'Suggestions',
-    rankingTabPlaceholder: 'Ranking phase view is under implementation.',
-    phaseTabPlaceholder: 'Phase content is under implementation.',
+    itemUnavailable: 'This item cannot be shown in this version of the app.',
+    phaseTabPlaceholder: 'This phase could not be found in the activity.',
     notFoundInAvailable: 'We could not find the requested session in your available sessions.',
     developerInfoTitle: 'Developer information',
     showDeveloperInfo: 'Show information',
@@ -257,7 +259,7 @@ const enUS = {
   errors: {
     invalidSessionId: 'Invalid sessionId',
     invalidUserId: 'Invalid userId',
-    invalidQuestionId: 'Invalid questionId',
+    invalidItemInstanceId: 'Invalid itemInstanceId',
     invalidResponsePayload: 'Invalid response payload',
     fullStateFallback: 'Unable to load full activity state',
     currentPhaseStateFallback: 'Unable to load the initial state of the current phase'

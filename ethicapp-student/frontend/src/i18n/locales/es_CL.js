@@ -159,8 +159,10 @@ const esCL = {
       activityFinished: 'Esta actividad ya terminó y no recibe más respuestas.',
       noActivePhase: 'La actividad no tiene una fase en curso. Espera a que el profesor la inicie.',
       phaseChanged: 'La actividad pasó a otra fase. Actualizamos la vista para que respondas la fase actual.',
-      unsupportedDesignType: 'Esta actividad no recibe respuestas desde aquí.',
-      questionNotInPhase: 'Esta pregunta ya no es parte de la fase actual. Actualiza la página e inténtalo de nuevo.'
+      questionNotInPhase: 'Este ítem ya no es parte de la fase actual. Actualiza la página e inténtalo de nuevo.',
+      invalidRequest: 'No fue posible enviar tu respuesta. Actualiza la página e inténtalo de nuevo.',
+      invalidResponse: 'Tu respuesta no cumple lo que pide este ítem. Revísala e inténtalo de nuevo.',
+      itemNotAnswerable: 'Este ítem no recibe respuestas. Avísale al docente.'
     },
     externalResponseProcessing: 'Un servicio externo está procesando tu respuesta...',
     externalResponseProcessingButton: 'Esperando retroalimentación externa...',
@@ -199,8 +201,8 @@ const esCL = {
     argumentTutorTitle: 'Tutor de argumentación',
     argumentTutorStrengths: 'Fortalezas',
     argumentTutorSuggestions: 'Sugerencias',
-    rankingTabPlaceholder: 'Vista de fase de ranking en implementación.',
-    phaseTabPlaceholder: 'Contenido de la fase en implementación.',
+    itemUnavailable: 'Este ítem no se puede mostrar en esta versión de la aplicación.',
+    phaseTabPlaceholder: 'No encontramos esta fase en la actividad.',
     notFoundInAvailable: 'No encontramos la sesión solicitada dentro de tus sesiones disponibles.',
     developerInfoTitle: 'Información para desarrolladores',
     showDeveloperInfo: 'Mostrar información',
@@ -258,7 +260,7 @@ const esCL = {
   errors: {
     invalidSessionId: 'sessionId inválido',
     invalidUserId: 'userId inválido',
-    invalidQuestionId: 'questionId inválido',
+    invalidItemInstanceId: 'itemInstanceId inválido',
     invalidResponsePayload: 'payload de respuesta inválido',
     fullStateFallback: 'No se pudo cargar el estado completo de la actividad',
     currentPhaseStateFallback: 'No se pudo cargar el estado inicial de la fase actual'

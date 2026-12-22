@@ -9,6 +9,7 @@ import {
     getActivityDesignByPhaseId,
 } from "./activity-design.js";
 import externalServicesRegistry from "../services/external-services.service.js";
+import { getParticipantOpenRoom } from "./chat-rooms.js";
 import {
     STUDENT_ACTIVITY_DESCRIPTOR_SQL,
     getCachedStudentActivityDescriptorWith,
@@ -50,13 +51,53 @@ import {
 const STATE_PART_TTL_SECONDS = 300;
 
 /**
+ * The id of the open chat room of the participant's group in a phase with
+ * chat (#1377), or null: a phase without chat, a participant without a group
+ * there, or a group whose room is not open. The student app reads and posts
+ * the group's chat through GET and POST /chat_rooms/:id/messages with it.
+ * Not cached: phase start opens the rooms, and a restart closes them.
+ *
+ * @param {{ id: number, features?: { chat?: boolean } }} phase
+ * @param {number} userId
+ * @param {{ getRoom?: typeof getParticipantOpenRoom }} [dependencies]
+ * @returns {Promise<number|null>}
+ */
+export async function participantChatRoomId(phase, userId,
+    { getRoom = getParticipantOpenRoom } = {}) {
+    if (phase?.features?.chat !== true) {
+        return null;
+    }
+    const room = await getRoom(phase.id, userId);
+    return room?.id ?? null;
+}
+
+/**
+ * Sets `chatRoomId` on each phase (participantChatRoomId()). Phases are
+ * changed in place, as the other parts of full_state are set.
+ *
+ * @param {Array<Object>} phases
+ * @param {number} userId
+ * @param {{ getRoom?: typeof getParticipantOpenRoom }} [dependencies]
+ * @returns {Promise<Array<Object>>} The same phases.
+ */
+export async function withParticipantChatRooms(phases, userId, dependencies = {}) {
+    await Promise.all(phases.map(async (phase) => {
+        phase.chatRoomId = await participantChatRoomId(phase, userId, dependencies);
+    }));
+    return phases;
+}
+
+/**
  * The state of the phase `phaseId` for current_phase_state: its features,
- * its tasks, and a blank response per task (no participant is known here).
+ * its tasks, a blank response per task, and the open chat room of the
+ * participant's group (`chatRoomId`, #1377).
  * @param {number} phaseId
+ * @param {{ userId?: number }} [participant] - The student asking.
+ * @param {{ getRoom?: typeof getParticipantOpenRoom }} [dependencies]
  * @returns {Promise<{phase: Object}|null>} null when the phase or its
  *          activity's design cannot be read.
  */
-export const buildInitialPhaseState = async function (phaseId) {
+export const buildInitialPhaseState = async function (phaseId, { userId } = {}, dependencies = {}) {
     try {
         const located = await getActivityDesignByPhaseId(phaseId);
         const phaseDesign = designPhaseByNumber(located?.design, located?.number);
@@ -66,22 +107,26 @@ export const buildInitialPhaseState = async function (phaseId) {
         }
 
         const { tasks } = await getCachedPhaseTasks(phaseId);
+        const features = {
+            chat:              phaseDesign.chat,
+            anonymity:         phaseDesign.anonymous,
+            previousResponses: previousResponsePhaseNumbers(located.design, phaseDesign),
+        };
 
         return {
             phase: {
-                id:       phaseId,
-                number:   located.number,
+                id:            phaseId,
+                number:        located.number,
                 ...phaseInstructions(phaseDesign, phaseDesign?.question),
-                features: {
-                    chat:              phaseDesign.chat,
-                    anonymity:         phaseDesign.anonymous,
-                    previousResponses: previousResponsePhaseNumbers(located.design, phaseDesign),
-                },
+                features,
                 tasks,
-                // Legacy blanks (#1377 removes them).
+                // Legacy blanks; the student app no longer reads them (#1377),
+                // #1380 removes them.
                 responses:     tasks.map(task => blankStudentResponse(task)),
                 peerResponses: [],
-                group:         []
+                group:         [],
+                chatRoomId:    await participantChatRoomId({ id: phaseId, features }, userId,
+                    dependencies),
             }
         };
     } catch (error) {

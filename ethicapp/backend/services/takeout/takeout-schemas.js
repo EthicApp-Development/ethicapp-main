@@ -22,6 +22,12 @@ import { leafErrors, validateRepresentation } from "./content-schemas.js";
 /** The schema of the activity documents of ethicapp-activity-export/v1. */
 export const ACTIVITY_EXPORT_V1_SCHEMA_FILE = "takeout/ethicapp-activity-export-v1.schema.json";
 
+/**
+ * The schema of the activity documents of ethicapp-activity-export/v2, the
+ * generic item model's (#1379, epic #1364).
+ */
+export const ACTIVITY_EXPORT_V2_SCHEMA_FILE = "takeout/ethicapp-activity-export-v2.schema.json";
+
 export const TAKEOUT_SCHEMA_FILES = Object.freeze({
     manifest:        "takeout/takeout-manifest-v2.schema.json",
     case_envelope:   "takeout/takeout-case-envelope-v1.schema.json",
@@ -58,9 +64,9 @@ export function validateManifest(document) {
  * @param {string} kind - The entry's manifest kind.
  * @param {unknown} document
  * @param {Object} [options]
- * @param {string} [options.activitySchemaFile] - The schema of activity
- *     documents, under canonical-schemas/: the activity exporter's
- *     (activity-exporter.js).
+ * @param {string} [options.activitySchemaFile] - The schema of an activity
+ *     document, under canonical-schemas/: the one the activity exporter
+ *     gives for the document's format (activity-exporter.js).
  * @returns {{ valid: boolean, errors: Array<object> }}
  */
 export function validateEntryDocument(kind, document, {
@@ -89,11 +95,14 @@ export function validateEntryDocument(kind, document, {
  * Reads and compiles every schema the assembly and the builders apply, for
  * checks of an installation or an image.
  * @param {Object} [options]
- * @param {string} [options.activitySchemaFile] - As for validateEntryDocument.
+ * @param {string[]} [options.activitySchemaFiles] - The schemas of activity
+ *     documents, as for validateEntryDocument; by default both formats'.
  * @throws when a schema cannot be read or parsed.
  */
-export function loadTakeoutSchemas({ activitySchemaFile = ACTIVITY_EXPORT_V1_SCHEMA_FILE } = {}) {
-    for (const relativePath of [...Object.values(TAKEOUT_SCHEMA_FILES), activitySchemaFile]) {
+export function loadTakeoutSchemas({
+    activitySchemaFiles = [ACTIVITY_EXPORT_V1_SCHEMA_FILE, ACTIVITY_EXPORT_V2_SCHEMA_FILE],
+} = {}) {
+    for (const relativePath of [...Object.values(TAKEOUT_SCHEMA_FILES), ...activitySchemaFiles]) {
         validatorFor(relativePath);
     }
     validateRepresentation({});

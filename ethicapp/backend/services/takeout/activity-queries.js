@@ -2,7 +2,11 @@ import { externalAgentAuthorNameSql } from "../../helpers/external-agent-author.
 
 /**
  * The statements that read a teacher's activities for the activity documents
- * of a takeout package (#1301, epic #1296). See activity-entries.js.
+ * of a takeout package (#1301, epic #1296). See activity-entries.js. The
+ * session, phase, group and participant statements serve both activity
+ * formats; the item, response, chat and AI service statements here are those
+ * of `ethicapp-activity-export/v1`, and those of the generic item model are
+ * in generic-activity-queries.js (#1379, epic #1364).
  *
  * ACTIVITY_SESSIONS_SQL takes the teacher's id. Every other statement takes
  * `$1`, the ids of the sessions it returned, and reads the rows of those
@@ -36,7 +40,14 @@ import { externalAgentAuthorNameSql } from "../../helpers/external-agent-author.
 // as the library reads it (#1332). A v2 document has no design-level `type`,
 // so `design_type` is null for it and the session's own type decides
 // (designTypeOf in activity-document.js); a v1 document left by the cutover
-// still names its type.
+// still names its type. Those three columns read the live design, which only
+// the v1 format uses.
+//
+// The activity's design snapshot (#1368) and `uses_generic_model` serve the
+// v2 format (generic-activity-entries.js): an activity uses the generic item
+// model when its latest activity row has a snapshot or the session has item
+// instances or chat rooms (V56). Until #1380 wipes the others, an activity
+// that does not is exported as v1.
 export const ACTIVITY_SESSIONS_SQL = `
     SELECT
         s.id,
@@ -55,11 +66,22 @@ export const ACTIVITY_SESSIONS_SQL = `
         d.design_uuid,
         d.design ->> 'type' AS design_type,
         d.design ->> 'title' AS "designTitle",
+        latest_activity.design_snapshot,
+        latest_activity.design_schema_version,
+        (
+            latest_activity.design_snapshot IS NOT NULL
+            OR EXISTS (
+                SELECT 1 FROM item_instances AS ii WHERE ii.session_id = s.id
+            )
+            OR EXISTS (
+                SELECT 1 FROM chat_rooms AS cr WHERE cr.session_id = s.id
+            )
+        ) AS uses_generic_model,
         af.ended_phase_id AS pending_ended_phase_id,
         af.requested_at AS pending_requested_at
     FROM sessions AS s
     INNER JOIN LATERAL (
-        SELECT a.design AS design_id
+        SELECT a.design AS design_id, a.design_snapshot, a.design_schema_version
         FROM activity AS a
         WHERE a.session = s.id
         ORDER BY a.id DESC
@@ -159,9 +181,15 @@ const RANKING_RESPONSE_PHASE = "COALESCE(sel.stageid, ranked_actor.stageid)";
 const RANKING_CHAT_SESSION = "COALESCE(st.sesid, c.sesid)";
 
 // The participants of each session: the accounts that joined it (sesusers),
-// were placed in one of its groups, or wrote a response or a chat message
-// in it, except its teacher. Name, gender, pseudonym number and whether the
-// account was anonymized; nothing else of the account.
+// were placed in one of its groups, wrote a response or a chat message in it,
+// or that AI service work of it belongs to, except its teacher. Name, gender,
+// pseudonym number and whether the account was anonymized; nothing else of
+// the account. Responses and chat messages are read from the legacy tables
+// and from the generic model (V56): a response through its item instance's
+// session, a message through its room's (#1379). The accounts are the ones
+// management-console's PARTICIPATION_TAKEOUT_OWNERS_SQL finds for an account
+// (helpers/takeout-package-helper.js, #1387), so that forgetting a
+// participant expires every package that names them: keep the two in step.
 export const PARTICIPANTS_SQL = `
     WITH session_accounts AS (
         SELECT su.sesid AS session_id, su.uid AS user_id
@@ -205,6 +233,29 @@ export const PARTICIPANTS_SQL = `
         LEFT JOIN stages AS st
             ON st.id = c.stageid
         WHERE ${RANKING_CHAT_SESSION} = ANY($1::integer[])
+        UNION
+        SELECT ii.session_id, r.user_id
+        FROM responses AS r
+        INNER JOIN item_instances AS ii
+            ON ii.id = r.item_instance_id
+        WHERE ii.session_id = ANY($1::integer[])
+        UNION
+        SELECT cr.session_id, cm.user_id
+        FROM chat_messages AS cm
+        INNER JOIN chat_rooms AS cr
+            ON cr.id = cm.chat_room_id
+        WHERE cr.session_id = ANY($1::integer[])
+          AND cm.user_id IS NOT NULL
+        UNION
+        SELECT j.session_id, j.user_id
+        FROM external_service_jobs AS j
+        WHERE j.session_id = ANY($1::integer[])
+          AND j.user_id IS NOT NULL
+        UNION
+        SELECT er.session_id, er.user_id
+        FROM external_service_results AS er
+        WHERE er.session_id = ANY($1::integer[])
+          AND er.user_id IS NOT NULL
     )
     SELECT
         sa.session_id,
@@ -332,7 +383,10 @@ export const RANKING_CHAT_SQL = `
 // out. A result takes its job's session when it arrives
 // (services/external-service-jobs.service.js, createResult), so its own
 // session_id places it. adapter_result is read; raw_payload and
-// sanitized_payload are not.
+// sanitized_payload are not. This statement and the next one serve the v1
+// format only: they read question_id, the job's polymorphic source and the
+// V46/V47 message id columns, which #1399 no longer fills. The v2 format
+// reads the V56 references instead (generic-activity-queries.js).
 export const AI_SERVICE_RESULTS_SQL = `
     SELECT
         r.session_id,

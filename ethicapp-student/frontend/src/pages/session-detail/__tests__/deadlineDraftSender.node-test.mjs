@@ -79,16 +79,42 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
+// A phase of full_state (#1377): two semantic differential item instances,
+// the first with a required justification of at least two words.
+function sdItem(itemInstanceId, order, definition) {
+  return {
+    itemInstanceId,
+    itemType: 'semantic-differential',
+    definitionSchema: 'semantic-differential/v1',
+    order,
+    definition: {
+      q_text: 'Item',
+      l_pole: 'L',
+      r_pole: 'R',
+      points: 5,
+      just_required: false,
+      justification_minimum_length_required: false,
+      min_just_length: 0,
+      ...definition
+    }
+  };
+}
+
 function phaseFixture(id, number, responses = []) {
   return {
     id,
     number,
     tasks: [
-      { id: id * 10 + 1, order: 1, numValues: 5, requiresJustification: true, minWordCount: 2 },
-      { id: id * 10 + 2, order: 2, numValues: 5, requiresJustification: false }
+      sdItem(id * 10 + 1, 1, { just_required: true, justification_minimum_length_required: true, min_just_length: 2 }),
+      sdItem(id * 10 + 2, 2)
     ],
     responses
   };
+}
+
+// The latest response the server stored for an item instance.
+function storedResponse(itemInstanceId, body) {
+  return { itemInstanceId, iteration: 1, body };
 }
 
 // The sender with the page's drafts and phases, a fake server and a manual
@@ -169,11 +195,15 @@ test('sends a hard phase\'s unsent answers shortly before its deadline, to that 
   assert.equal(submits.length, 0);
 
   await clock.advance(1);
-  assert.deepEqual(submits.map(({ phaseId, questionId, value, justification }) => ({ phaseId, questionId, value, justification })), [
-    { phaseId: 31, questionId: 311, value: 3, justification: 'Porque corresponde' }
+  // The request of POST /activities/:id/response (#1377): the item instance
+  // and the response body, nothing else.
+  assert.deepEqual(submits.map(({ phaseId, itemInstanceId, body }) => ({ phaseId, itemInstanceId, body })), [
+    { phaseId: 31, itemInstanceId: 311, body: { value: 3, justification: 'Porque corresponde' } }
   ]);
+  // `at` is the harness's own record of when it was sent.
+  assert.deepEqual(Object.keys(submits[0]).sort(), ['at', 'body', 'itemInstanceId', 'phaseId']);
   assert.equal(submits[0].at, T0 + 2 * MINUTE - LEAD);
-  assert.deepEqual(reloads, [{ phaseId: 31, taskIds: [311] }]);
+  assert.deepEqual(reloads, [{ phaseId: 31, itemInstanceIds: [311] }]);
   assert.equal(reports.at(-1).trigger, DRAFT_SEND_TRIGGERS.BEFORE_DEADLINE);
   assert.equal(reports.at(-1).final, false, 'nothing is said before 00:00');
   assert.deepEqual(reports.at(-1).outcomes, { 311: { status: DRAFT_OUTCOMES.SENT, reason: null } });
@@ -191,7 +221,7 @@ test('sends at 00:00 only what changed since, and reports the phase\'s outcome',
   page.drafts[31] = { 311: VALID, 312: { value: 5 } };
   await clock.advance(LEAD);
 
-  assert.deepEqual(submits.map(({ questionId }) => questionId), [311, 312]);
+  assert.deepEqual(submits.map(({ itemInstanceId }) => itemInstanceId), [311, 312]);
   assert.equal(finalReports().length, 1);
   assert.equal(finalReports()[0].trigger, DRAFT_SEND_TRIGGERS.DEADLINE);
   assert.deepEqual(finalReports()[0].outcomes, {
@@ -212,7 +242,7 @@ test('after an advance at the deadline, sends to the previous phase', async () =
   sender.timerChanged(HIDDEN_TIMER_SNAPSHOT);
   await sender.phaseTransition({ sessionId: 7, phaseId: 32, phaseNumber: 2, reason: 'deadline' }, 31);
 
-  assert.deepEqual(submits.map(({ phaseId, questionId }) => [phaseId, questionId]), [[31, 311]]);
+  assert.deepEqual(submits.map(({ phaseId, itemInstanceId }) => [phaseId, itemInstanceId]), [[31, 311]]);
   assert.equal(finalReports().at(-1).trigger, DRAFT_SEND_TRIGGERS.TRANSITION);
   assert.equal(finalReports().at(-1).phaseId, 31);
 });
@@ -250,7 +280,7 @@ test('does not send again an answer sent with the same content, before the reloa
 
 test('does not send an answer the student already submitted', async () => {
   const { clock, page, sender, submits } = createHarness({
-    phases: [phaseFixture(31, 1, [{ taskId: 311, selection: 3, justification: 'Porque corresponde' }])]
+    phases: [phaseFixture(31, 1, [storedResponse(311, { value: 3, justification: 'Porque corresponde' })])]
   });
   // The draft equals the stored answer.
   page.drafts[31] = { 311: { ...VALID, justification: ' Porque corresponde ' } };
@@ -267,7 +297,7 @@ test('the student\'s own submit holds the automatic one back, and counts as sent
   page.drafts[31] = { 311: VALID };
 
   sender.timerChanged(hardSnapshot(clock, { untilDeadline: 20 * SECOND }));
-  const own = sender.trackManual({ phaseId: 31, questionId: 311, ...VALID }, () => manual.promise);
+  const own = sender.trackManual({ phaseId: 31, itemInstanceId: 311, body: VALID }, () => manual.promise);
 
   await clock.advance(20 * SECOND - LEAD);
   assert.equal(submits.length, 0, 'the task has a submit in flight');
@@ -409,7 +439,7 @@ test('added time re-arms the sends for the new deadline', async () => {
   assert.equal(submits.length, 1);
   await clock.advance(1);
   assert.equal(submits.length, 2, `${LEAD} ms before the new deadline`);
-  assert.equal(submits[1].value, 1);
+  assert.equal(submits[1].body.value, 1);
 });
 
 test('on the last phase, sends before and at 00:00 and reports, with no transition', async () => {
@@ -522,12 +552,12 @@ function createPageRecords(store, base = { userId: 5, sessionId: 7 }) {
   };
 }
 
-// The note a phase's tab shows under a task (SemanticDifferentialPhaseView).
-function noteOnTab(page, records, phaseId, taskId, phaseOver) {
+// The note a phase's tab shows under an item (SemanticDifferentialItemView).
+function noteOnTab(page, records, phaseId, itemInstanceId, phaseOver) {
   const phase = page.phases.find((candidate) => candidate.id === phaseId);
   return draftNoteFor({
-    outcome: records[phaseId]?.tasks?.[taskId],
-    unsent: unsentDrafts(phase, page.drafts[phaseId]).find((draft) => draft.taskId === taskId),
+    outcome: records[phaseId]?.tasks?.[itemInstanceId],
+    unsent: unsentDrafts(phase, page.drafts[phaseId]).find((draft) => draft.itemInstanceId === itemInstanceId),
     phaseOver
   });
 }
@@ -550,13 +580,13 @@ test('after a send 10 s before the deadline and the advance, the previous phase\
     loadOutcomes: view.loadOutcomes,
     onReport: (report) => view.apply(report),
     // The page reloads the activity: the answer is stored.
-    onReload: () => storeAnswer(page, 31, { taskId: 311, selection: 3, justification: 'Porque corresponde' })
+    onReload: () => storeAnswer(page, 31, storedResponse(311, { value: 3, justification: 'Porque corresponde' }))
   });
 
   // The page was reloaded 16 s before 00:00, with the draft restored.
   sender.timerChanged(hardSnapshot(clock, { untilDeadline: 16 * SECOND }));
   await clock.advance(6 * SECOND);
-  assert.deepEqual(submits.map(({ phaseId, questionId }) => [phaseId, questionId]), [[31, 311]]);
+  assert.deepEqual(submits.map(({ phaseId, itemInstanceId }) => [phaseId, itemInstanceId]), [[31, 311]]);
   assert.equal(noticeFromRecords(view.records, page.phases), null, 'nothing is said before 00:00');
 
   await clock.advance(10 * SECOND);
@@ -619,8 +649,8 @@ test('on the last phase, an incomplete draft is reported once time ran out, with
 
   // The student completes and submits it while the activity is open.
   page.drafts[31] = { 311: VALID };
-  const result = await sender.trackManual({ phaseId: 31, questionId: 311, ...VALID }, () => {
-    storeAnswer(page, 31, { taskId: 311, selection: 3, justification: 'Porque corresponde' });
+  const result = await sender.trackManual({ phaseId: 31, itemInstanceId: 311, body: VALID }, () => {
+    storeAnswer(page, 31, storedResponse(311, { value: 3, justification: 'Porque corresponde' }));
     return { ok: true };
   });
 

@@ -1,5 +1,25 @@
-import { getNameByCode } from "../../../common/modules/session-status.js";
 import { designTitleOf } from "../../helpers/teacher-activity-list.js";
+import {
+    ACTIVITY_EXPORT_KIND,
+    RESULT_STATUSES,
+    chatAuthorOf,
+    groupBy,
+    hasRequired,
+    isPlainObject,
+    mapFinalization,
+    mapGroups,
+    mapParticipants,
+    mapPhaseColumns,
+    mapSession,
+    oneOf,
+    teacherOf,
+    toBoolean,
+    toInteger,
+    toIsoDateTime,
+    toLocalId,
+    toText,
+    toUuid,
+} from "./activity-document-common.js";
 
 /**
  * The activity document of a takeout package, `ethicapp-activity-export/v1`
@@ -7,13 +27,15 @@ import { designTitleOf } from "../../helpers/teacher-activity-list.js";
  * from the rows of activity-queries.js (#1301, epic #1296). Pure functions:
  * no database, no file, no call to a service.
  *
- * Values are mapped defensively, so that the document validates whatever
- * the legacy columns hold: a local id that is not a positive integer becomes
- * null, an unknown enum value becomes null, and an invalid time becomes null.
+ * Values are mapped defensively (activity-document-common.js), so that the
+ * document validates whatever the legacy columns hold. The generic item
+ * model's activities are exported as `ethicapp-activity-export/v2`
+ * (generic-activity-document.js); #1380 removes this format with the legacy
+ * tables.
  */
 
 export const ACTIVITY_EXPORT_SCHEMA_VERSION = "ethicapp-activity-export/v1";
-export const ACTIVITY_EXPORT_KIND = "ethicapp_activity_export";
+export { ACTIVITY_EXPORT_KIND, groupBy, toIsoDateTime, toLocalId };
 
 export const DESIGN_TYPE = Object.freeze({
     SEMANTIC_DIFFERENTIAL: "semantic_differential",
@@ -30,67 +52,8 @@ const SESSION_TYPE_DESIGN_TYPES = Object.freeze({
     R: DESIGN_TYPE.RANKING,
 });
 
-const TIME_MODES = new Set(["none", "soft", "hard"]);
-const START_TRIGGERS = new Set(["teacher", "deadline"]);
 const TEXT_CONTENT_TYPES = new Set(["text/plain", "text/markdown"]);
-const RESULT_STATUSES = new Set([
-    "callback-received", "completed", "failed", "unknown-correlation",
-]);
 const SOURCE_KINDS = new Set(["response", "chat_message"]);
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-/**
- * A database id as a positive safe integer, or null. bigint columns arrive
- * as strings.
- * @param {unknown} value
- * @returns {number|null}
- */
-export function toLocalId(value) {
-    if (value === null || value === undefined || value === "") {
-        return null;
-    }
-    const id = Number(value);
-    return Number.isSafeInteger(id) && id > 0 ? id : null;
-}
-
-/**
- * A stored time (a Date, or a string PostgreSQL or a fake gives) as an ISO
- * 8601 instant, or null when it is missing or invalid.
- * @param {unknown} value
- * @returns {string|null}
- */
-export function toIsoDateTime(value) {
-    if (value === null || value === undefined || value === "") {
-        return null;
-    }
-    const date = value instanceof Date ? value : new Date(value);
-    return Number.isFinite(date.getTime()) ? date.toISOString() : null;
-}
-
-function toUuid(value) {
-    const text = typeof value === "string" ? value.toLowerCase() : "";
-    return UUID_PATTERN.test(text) ? text : null;
-}
-
-function toText(value) {
-    return typeof value === "string" ? value : null;
-}
-
-function toInteger(value) {
-    if (value === null || value === undefined || value === "") {
-        return null;
-    }
-    const number = Number(value);
-    return Number.isSafeInteger(number) ? number : null;
-}
-
-function toBoolean(value) {
-    return typeof value === "boolean" ? value : null;
-}
-
-function oneOf(allowed, value) {
-    return allowed.has(value) ? value : null;
-}
 
 /**
  * The design type of a session row: the design document's `type`, else the
@@ -108,35 +71,11 @@ export function designTypeOf(sessionRow) {
     return SESSION_TYPE_DESIGN_TYPES[sessionType] ?? null;
 }
 
-function mapSession(row) {
-    return {
-        id:                toLocalId(row.id),
-        name:              typeof row.name === "string" ? row.name : "",
-        description:       toText(row.description),
-        status:            getNameByCode(toInteger(row.status)),
-        createdAt:         toIsoDateTime(row.created_at),
-        timeMode:          TIME_MODES.has(row.time_mode) ? row.time_mode : "none",
-        aiServicesEnabled: row.ai_services_enabled !== false,
-        archived:          row.archived === true,
-        currentPhaseId:    toLocalId(row.current_stage),
-    };
-}
-
 function mapDesign(row, designType) {
     return {
         designUuid: toUuid(row.design_uuid),
         designType,
         title:      designTitleOf(row),
-    };
-}
-
-function mapParticipant(row) {
-    return {
-        id:              toLocalId(row.id),
-        name:            typeof row.name === "string" ? row.name : "",
-        gender:          typeof row.sex === "string" && row.sex.length <= 1 ? row.sex : null,
-        pseudonymNumber: toLocalId(row.pseudonym_number),
-        anonymized:      row.anonymized === true,
     };
 }
 
@@ -169,49 +108,9 @@ const ITEM_MAPPERS = Object.freeze({
     [DESIGN_TYPE.RANKING]:               mapRankingItem,
 });
 
-function anonymousLetterOf(value) {
-    const letter = typeof value === "string" ? value.trim() : "";
-    return letter.length === 1 ? letter : null;
-}
-
-// GROUPS_SQL rows (one per group and member) as groups with their members.
-function mapGroups(rows) {
-    const groups = new Map();
-    for (const row of rows) {
-        const id = toLocalId(row.id);
-        if (id === null) {
-            continue;
-        }
-        if (!groups.has(id)) {
-            groups.set(id, { id, leaderId: toLocalId(row.leader), members: [] });
-        }
-        const participantId = toLocalId(row.member_id);
-        if (participantId !== null) {
-            groups.get(id).members.push({
-                participantId,
-                anonymousLetter: anonymousLetterOf(row.anon_mask),
-            });
-        }
-    }
-    return [...groups.values()];
-}
-
 function mapPhase(row, { items, groups }, designType) {
     return {
-        id:              toLocalId(row.id),
-        number:          toInteger(row.number) ?? 0,
-        mode:            typeof row.type === "string" ? row.type : "",
-        anonymous:       toBoolean(row.anon),
-        chat:            toBoolean(row.chat),
-        previousAnswers: toText(row.prev_ans),
-        instructions:    toText(row.question),
-        grouping:        toText(row.grouping),
-        clock:           {
-            startedAt:       toIsoDateTime(row.started_at),
-            startTrigger:    oneOf(START_TRIGGERS, row.start_trigger),
-            durationSeconds: toLocalId(row.duration_seconds),
-            endsAt:          toIsoDateTime(row.ends_at),
-        },
+        ...mapPhaseColumns(row),
         items:  items.map(ITEM_MAPPERS[designType]),
         groups: mapGroups(groups),
     };
@@ -245,28 +144,6 @@ const RESPONSE_MAPPERS = Object.freeze({
     [DESIGN_TYPE.SEMANTIC_DIFFERENTIAL]: mapSemanticDifferentialResponse,
     [DESIGN_TYPE.RANKING]:               mapRankingResponse,
 });
-
-/**
- * Who wrote a chat message: the session's teacher, a participant, an AI
- * service's agent (no user, an agent row), or unknown.
- */
-function chatAuthorOf(row, teacher) {
-    const userId = toLocalId(row.uid);
-    if (userId !== null && userId === teacher.id) {
-        return { kind: "teacher", name: teacher.name };
-    }
-    if (userId !== null) {
-        return { kind: "participant", participantId: userId };
-    }
-    if (toLocalId(row.external_agent_id) !== null && typeof row.agent_service_id === "string") {
-        return {
-            kind:      "external_agent",
-            serviceId: row.agent_service_id,
-            name:      typeof row.agent_name === "string" ? row.agent_name : "",
-        };
-    }
-    return { kind: "unknown" };
-}
 
 function mapChatMessageBase(row, teacher) {
     return {
@@ -343,22 +220,6 @@ function mapMediationDecision(row) {
     };
 }
 
-// Rows whose required ids or times are not usable cannot be described by
-// the schema; they are left out rather than invented.
-function hasRequired(document, keys) {
-    return keys.every(key => document[key] !== null && document[key] !== undefined);
-}
-
-function mapFinalization(row) {
-    const requestedAt = toIsoDateTime(row.pending_requested_at);
-    return {
-        finishedAt: toIsoDateTime(row.finished_at),
-        pending:    requestedAt === null
-            ? null
-            : { endedPhaseId: toLocalId(row.pending_ended_phase_id), requestedAt },
-    };
-}
-
 /**
  * Builds one activity document.
  *
@@ -390,10 +251,7 @@ export function buildActivityDocument({
     aiServiceResults = [],
     mediationDecisions = [],
 }, exportedAt) {
-    const teacher = {
-        id:   toLocalId(session.creator),
-        name: typeof session.teacher_name === "string" ? session.teacher_name : "",
-    };
+    const teacher = teacherOf(session);
     const itemsByPhase = groupBy(items, row => toLocalId(row.phase_id));
     const groupsByPhase = groupBy(groups, row => toLocalId(row.phase_id));
 
@@ -403,10 +261,8 @@ export function buildActivityDocument({
         exportedAt,
         session:       mapSession(session),
         design:        mapDesign(session, designType),
-        participants:  participants
-            .map(mapParticipant)
-            .filter(participant => participant.id !== null),
-        phases: phases
+        participants:  mapParticipants(participants),
+        phases:        phases
             .filter(row => toLocalId(row.id) !== null)
             .map(row => mapPhase(row, {
                 items: (itemsByPhase.get(toLocalId(row.id)) ?? [])
@@ -432,27 +288,4 @@ export function buildActivityDocument({
         },
         finalization: mapFinalization(session),
     };
-}
-
-function isPlainObject(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-/**
- * Groups rows by a key, keeping their order.
- * @template T
- * @param {T[]} rows
- * @param {(row: T) => unknown} keyOf
- * @returns {Map<unknown, T[]>}
- */
-export function groupBy(rows, keyOf) {
-    const groups = new Map();
-    for (const row of rows) {
-        const key = keyOf(row);
-        if (!groups.has(key)) {
-            groups.set(key, []);
-        }
-        groups.get(key).push(row);
-    }
-    return groups;
 }

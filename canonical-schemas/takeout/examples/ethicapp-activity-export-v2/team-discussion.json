@@ -1,0 +1,590 @@
+{
+  "schemaVersion": "ethicapp-activity-export/v2",
+  "kind": "ethicapp_activity_export",
+  "exportedAt": "2026-12-20T10:15:02.000Z",
+  "session": {
+    "id": 412,
+    "name": "Ética profesional, sección 2",
+    "description": "Actividad sobre el caso del puente.",
+    "status": "finished",
+    "createdAt": "2026-11-18T13:40:00.000Z",
+    "timeMode": "soft",
+    "aiServicesEnabled": true,
+    "archived": false,
+    "currentPhaseId": null
+  },
+  "design": {
+    "designUuid": "8d0f6a2c-1b3e-4f5a-8c7d-9e0f1a2b3c4d",
+    "title": "Diferencial semántico: el caso del puente",
+    "schemaVersion": "ethicapp-design/v2",
+    "snapshot": {
+      "schemaVersion": "ethicapp-design/v2",
+      "title": "Diferencial semántico: el caso del puente",
+      "description": "Una fase individual y una discusión en grupo.",
+      "phases": [
+        {
+          "key": "2f6b1c84-3d5e-4a7f-8b9c-0d1e2f3a4b51",
+          "mode": "individual",
+          "chat": false,
+          "anonymous": false,
+          "stdntAmount": 1,
+          "grouping_algorithm": null,
+          "instructions": "Lee el caso y responde de forma individual.",
+          "instructionsContentType": "text/plain",
+          "durationMinutes": 10,
+          "prevPhasesResponse": [],
+          "items": [
+            {
+              "key": "4b3c2d1e-0f9a-4b8c-9d7e-6f5a4b3c2d61",
+              "type": "semantic-differential",
+              "definitionSchema": "semantic-differential/v1",
+              "definition": {
+                "q_text": "¿Debe la ingeniera informar la falla?",
+                "q_text_content_type": "text/plain",
+                "l_pole": "Debe informar",
+                "r_pole": "No debe informar",
+                "points": 7,
+                "just_required": true,
+                "justification_minimum_length_required": true,
+                "min_just_length": 20
+              }
+            },
+            {
+              "key": "5c4d3e2f-1a0b-4c9d-8e8f-7a6b5c4d3e62",
+              "type": "semantic-differential",
+              "definitionSchema": "semantic-differential/v1",
+              "definition": {
+                "q_text": "¿Qué tan grave es el error del colega?",
+                "q_text_content_type": "text/plain",
+                "l_pole": "Leve",
+                "r_pole": "Muy grave",
+                "points": 5,
+                "just_required": false,
+                "justification_minimum_length_required": false,
+                "min_just_length": 0
+              }
+            }
+          ]
+        },
+        {
+          "key": "9a8b7c6d-5e4f-4321-8fed-cba987654352",
+          "mode": "team",
+          "chat": true,
+          "anonymous": true,
+          "stdntAmount": 2,
+          "grouping_algorithm": "random",
+          "instructions": "Discute con tu grupo y responde de nuevo.",
+          "instructionsContentType": "text/plain",
+          "prevPhasesResponse": [
+            "2f6b1c84-3d5e-4a7f-8b9c-0d1e2f3a4b51"
+          ],
+          "externalServices": {
+            "enabledServiceIds": [
+              "polyadic"
+            ],
+            "configurations": {
+              "polyadic": {
+                "mode": "contentCoverage",
+                "interventionsEnabled": true,
+                "maxInterventions": 3,
+                "topicHint": null
+              }
+            },
+            "contextItemKeys": [
+              "4b3c2d1e-0f9a-4b8c-9d7e-6f5a4b3c2d61"
+            ]
+          },
+          "items": [
+            {
+              "key": "6d5e4f3a-2b1c-4d0e-9f9a-8b7c6d5e4f63",
+              "type": "semantic-differential",
+              "definitionSchema": "semantic-differential/v1",
+              "definition": {
+                "q_text": "¿Quién debe asumir la responsabilidad?",
+                "q_text_content_type": "text/plain",
+                "l_pole": "La ingeniera",
+                "r_pole": "La empresa",
+                "points": 7,
+                "just_required": true,
+                "justification_minimum_length_required": true,
+                "min_just_length": 10
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "participants": [
+    {
+      "id": 9001,
+      "name": "Camila Fuentes",
+      "gender": "F",
+      "pseudonymNumber": 17,
+      "anonymized": false
+    },
+    {
+      "id": 9002,
+      "name": "Estudiante anonimizado",
+      "gender": null,
+      "pseudonymNumber": null,
+      "anonymized": true
+    }
+  ],
+  "phases": [
+    {
+      "id": 1501,
+      "number": 1,
+      "designPhaseKey": "2f6b1c84-3d5e-4a7f-8b9c-0d1e2f3a4b51",
+      "mode": "individual",
+      "anonymous": false,
+      "chat": false,
+      "previousAnswers": "[]",
+      "instructions": "Lee el caso y responde de forma individual.",
+      "grouping": null,
+      "clock": {
+        "startedAt": "2026-11-18T13:45:00.000Z",
+        "startTrigger": "teacher",
+        "durationSeconds": 600,
+        "endsAt": "2026-11-18T13:56:00.000Z"
+      },
+      "groups": [],
+      "itemInstances": [
+        {
+          "id": 7301,
+          "itemKey": "4b3c2d1e-0f9a-4b8c-9d7e-6f5a4b3c2d61",
+          "position": 0,
+          "itemType": "semantic-differential",
+          "definitionSchema": "semantic-differential/v1",
+          "definition": {
+            "q_text": "¿Debe la ingeniera informar la falla?",
+            "q_text_content_type": "text/plain",
+            "l_pole": "Debe informar",
+            "r_pole": "No debe informar",
+            "points": 7,
+            "just_required": true,
+            "justification_minimum_length_required": true,
+            "min_just_length": 20
+          },
+          "revision": 1,
+          "createdAt": "2026-11-18T13:45:00.000Z",
+          "superseded": false,
+          "supersededAt": null
+        },
+        {
+          "id": 7302,
+          "itemKey": "5c4d3e2f-1a0b-4c9d-8e8f-7a6b5c4d3e62",
+          "position": 1,
+          "itemType": "semantic-differential",
+          "definitionSchema": "semantic-differential/v1",
+          "definition": {
+            "q_text": "¿Qué tan grave es el error del colega?",
+            "q_text_content_type": "text/plain",
+            "l_pole": "Leve",
+            "r_pole": "Muy grave",
+            "points": 5,
+            "just_required": false,
+            "justification_minimum_length_required": false,
+            "min_just_length": 0
+          },
+          "revision": 1,
+          "createdAt": "2026-11-18T13:45:00.000Z",
+          "superseded": false,
+          "supersededAt": null
+        }
+      ],
+      "chatRooms": []
+    },
+    {
+      "id": 1502,
+      "number": 2,
+      "designPhaseKey": "9a8b7c6d-5e4f-4321-8fed-cba987654352",
+      "mode": "team",
+      "anonymous": true,
+      "chat": true,
+      "previousAnswers": "[\"2f6b1c84-3d5e-4a7f-8b9c-0d1e2f3a4b51\"]",
+      "instructions": "Discute con tu grupo y responde de nuevo.",
+      "grouping": "2:random",
+      "clock": {
+        "startedAt": "2026-11-18T13:58:00.000Z",
+        "startTrigger": "teacher",
+        "durationSeconds": null,
+        "endsAt": null
+      },
+      "groups": [
+        {
+          "id": 880,
+          "leaderId": 9001,
+          "members": [
+            {
+              "participantId": 9001,
+              "anonymousLetter": "A"
+            },
+            {
+              "participantId": 9002,
+              "anonymousLetter": "B"
+            }
+          ]
+        }
+      ],
+      "itemInstances": [
+        {
+          "id": 7303,
+          "itemKey": "6d5e4f3a-2b1c-4d0e-9f9a-8b7c6d5e4f63",
+          "position": 0,
+          "itemType": "semantic-differential",
+          "definitionSchema": "semantic-differential/v1",
+          "definition": {
+            "q_text": "¿Quién debe asumir la responsabilidad?",
+            "q_text_content_type": "text/plain",
+            "l_pole": "La ingeniera",
+            "r_pole": "La empresa",
+            "points": 7,
+            "just_required": true,
+            "justification_minimum_length_required": true,
+            "min_just_length": 10
+          },
+          "revision": 1,
+          "createdAt": "2026-11-18T13:58:00.000Z",
+          "superseded": true,
+          "supersededAt": "2026-11-18T14:01:30.000Z"
+        },
+        {
+          "id": 7304,
+          "itemKey": "6d5e4f3a-2b1c-4d0e-9f9a-8b7c6d5e4f63",
+          "position": 0,
+          "itemType": "semantic-differential",
+          "definitionSchema": "semantic-differential/v1",
+          "definition": {
+            "q_text": "¿Quién debe asumir la responsabilidad por la falla?",
+            "q_text_content_type": "text/plain",
+            "l_pole": "La ingeniera",
+            "r_pole": "La empresa",
+            "points": 7,
+            "just_required": true,
+            "justification_minimum_length_required": true,
+            "min_just_length": 10
+          },
+          "revision": 2,
+          "createdAt": "2026-11-18T14:01:30.000Z",
+          "superseded": false,
+          "supersededAt": null
+        }
+      ],
+      "chatRooms": [
+        {
+          "id": 2101,
+          "groupId": 880,
+          "openedAt": "2026-11-18T13:58:00.000Z",
+          "closedAt": "2026-11-18T14:01:30.000Z"
+        },
+        {
+          "id": 2102,
+          "groupId": 880,
+          "openedAt": "2026-11-18T14:01:30.000Z",
+          "closedAt": null
+        }
+      ]
+    }
+  ],
+  "responses": [
+    {
+      "id": 5101,
+      "itemInstanceId": 7301,
+      "participantId": 9001,
+      "groupId": null,
+      "responseSchema": "semantic-differential-response/v1",
+      "body": {
+        "value": 2,
+        "justification": "Informar protege a quienes usan el puente."
+      },
+      "itemRevision": 1,
+      "iteration": 1,
+      "submittedAt": "2026-11-18T13:50:10.000Z"
+    },
+    {
+      "id": 5102,
+      "itemInstanceId": 7301,
+      "participantId": 9001,
+      "groupId": null,
+      "responseSchema": "semantic-differential-response/v1",
+      "body": {
+        "value": 1,
+        "justification": "Informar protege a quienes usan el puente, y es su deber."
+      },
+      "itemRevision": 1,
+      "iteration": 2,
+      "submittedAt": "2026-11-18T13:53:40.000Z"
+    },
+    {
+      "id": 5103,
+      "itemInstanceId": 7302,
+      "participantId": 9001,
+      "groupId": null,
+      "responseSchema": "semantic-differential-response/v1",
+      "body": {
+        "value": 4
+      },
+      "itemRevision": 1,
+      "iteration": 1,
+      "submittedAt": "2026-11-18T13:54:05.000Z"
+    },
+    {
+      "id": 5104,
+      "itemInstanceId": 7303,
+      "participantId": 9002,
+      "groupId": 880,
+      "responseSchema": "semantic-differential-response/v1",
+      "body": {
+        "value": 6,
+        "justification": "******"
+      },
+      "itemRevision": 1,
+      "iteration": 1,
+      "submittedAt": "2026-11-18T14:00:20.000Z"
+    },
+    {
+      "id": 5105,
+      "itemInstanceId": 7304,
+      "participantId": 9001,
+      "groupId": 880,
+      "responseSchema": "semantic-differential-response/v1",
+      "body": {
+        "value": 3,
+        "justification": "Ambas comparten la responsabilidad."
+      },
+      "itemRevision": 2,
+      "iteration": 1,
+      "submittedAt": "2026-11-18T14:06:45.000Z"
+    }
+  ],
+  "chatMessages": [
+    {
+      "id": 6101,
+      "chatRoomId": 2101,
+      "itemInstanceId": 7303,
+      "author": {
+        "kind": "participant",
+        "participantId": 9001
+      },
+      "content": "¿Empezamos por la responsabilidad de la empresa?",
+      "contentType": "text/plain",
+      "sentAt": "2026-11-18T13:59:00.000Z",
+      "replyToId": null,
+      "externalServiceResultId": null
+    },
+    {
+      "id": 6102,
+      "chatRoomId": 2102,
+      "itemInstanceId": 7304,
+      "author": {
+        "kind": "participant",
+        "participantId": 9001
+      },
+      "content": "La empresa sabía de la falla.",
+      "contentType": "text/plain",
+      "sentAt": "2026-11-18T14:02:10.000Z",
+      "replyToId": null,
+      "externalServiceResultId": null
+    },
+    {
+      "id": 6103,
+      "chatRoomId": 2102,
+      "itemInstanceId": 7304,
+      "author": {
+        "kind": "participant",
+        "participantId": 9002
+      },
+      "content": "******",
+      "contentType": "text/plain",
+      "sentAt": "2026-11-18T14:02:55.000Z",
+      "replyToId": 6102,
+      "externalServiceResultId": null
+    },
+    {
+      "id": 6104,
+      "chatRoomId": 2102,
+      "itemInstanceId": null,
+      "author": {
+        "kind": "external_agent",
+        "serviceId": "polyadic",
+        "name": "agente"
+      },
+      "content": "¿Qué dice el informe del supervisor sobre la **falla**?",
+      "contentType": "text/markdown",
+      "sentAt": "2026-11-18T14:04:00.000Z",
+      "replyToId": null,
+      "externalServiceResultId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+    },
+    {
+      "id": 6105,
+      "chatRoomId": 2102,
+      "itemInstanceId": null,
+      "author": {
+        "kind": "teacher",
+        "name": "Ana Rojas"
+      },
+      "content": "Recuerden justificar su respuesta final.",
+      "contentType": "text/plain",
+      "sentAt": "2026-11-18T14:05:30.000Z",
+      "replyToId": null,
+      "externalServiceResultId": null
+    }
+  ],
+  "aiServices": {
+    "results": [
+      {
+        "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+        "serviceId": "polyadic",
+        "hookName": "callback-received",
+        "status": "completed",
+        "jobId": "f0e1d2c3-b4a5-4968-8776-655443322110",
+        "jobHookName": "phase-started",
+        "phaseId": 1502,
+        "groupId": 880,
+        "participantId": null,
+        "itemInstanceId": null,
+        "responseId": null,
+        "chatMessageId": null,
+        "chatRoomId": 2102,
+        "receivedAt": "2026-11-18T14:03:59.500Z",
+        "processedAt": "2026-11-18T14:04:00.100Z",
+        "adapterResult": {
+          "hook": "callback-received",
+          "status": "completed",
+          "payload": {
+            "publishedMessages": [
+              {
+                "messageId": 6104,
+                "displayName": "agente"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+        "serviceId": "ats",
+        "hookName": "callback-received",
+        "status": "completed",
+        "jobId": "c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f",
+        "jobHookName": "student-response-submitted",
+        "phaseId": 1501,
+        "groupId": null,
+        "participantId": 9001,
+        "itemInstanceId": 7301,
+        "responseId": 5102,
+        "chatMessageId": null,
+        "chatRoomId": null,
+        "receivedAt": "2026-11-18T13:53:50.000Z",
+        "processedAt": "2026-11-18T13:53:51.000Z",
+        "adapterResult": {
+          "hook": "callback-received",
+          "status": "completed",
+          "payload": {
+            "feedbackDelivered": true
+          }
+        }
+      }
+    ],
+    "mediationDecisions": [
+      {
+        "serviceId": "polyadic",
+        "decisionId": "0b9e8a52-7a1f-4f7e-9d43-5c1e2f3a4b01",
+        "phaseId": 1502,
+        "groupId": 880,
+        "chatRoomId": 2102,
+        "itemInstanceId": null,
+        "jobId": "f0e1d2c3-b4a5-4968-8776-655443322110",
+        "resultId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+        "decidedAt": "2026-11-18T14:03:58.000Z",
+        "receivedAt": "2026-11-18T14:03:59.500Z",
+        "record": {
+          "schemaVersion": "mediation-decision/v1",
+          "agent": "Validator",
+          "pipelineType": "contentCoverage",
+          "decisionId": "0b9e8a52-7a1f-4f7e-9d43-5c1e2f3a4b01",
+          "decidedAt": "2026-11-18T11:03:58-03:00",
+          "trigger": {
+            "kind": "adaptive_window",
+            "reason": "quiet_timeout"
+          },
+          "window": {
+            "messages": [
+              {
+                "messageId": 101,
+                "correlationId": "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a6102"
+              },
+              {
+                "messageId": 102,
+                "correlationId": "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a6103"
+              }
+            ]
+          },
+          "decision": "intervene",
+          "category": "CONSTRUCTIVE",
+          "topic": {
+            "id": "T2",
+            "name": "Informe del supervisor"
+          },
+          "reason": "El grupo aún no considera el informe del supervisor.",
+          "intervention": {
+            "status": "intervened",
+            "agent": "ConversationGuide",
+            "messageId": 103,
+            "suppressedBy": null
+          },
+          "topicCoverage": {
+            "status": "updated",
+            "updatedTopicIds": [
+              "T1"
+            ],
+            "topics": [
+              {
+                "id": "T1",
+                "status": "partial",
+                "evidence": [
+                  {
+                    "messageId": 101,
+                    "correlationId": "6f1c2a4e-0b7d-4c55-9a0e-3d2b1c0a6102"
+                  }
+                ]
+              },
+              {
+                "id": "T2",
+                "status": "pending",
+                "evidence": []
+              }
+            ]
+          }
+        },
+        "messages": [
+          {
+            "chatMessageId": 6102,
+            "role": "window",
+            "topicId": null
+          },
+          {
+            "chatMessageId": 6103,
+            "role": "window",
+            "topicId": null
+          },
+          {
+            "chatMessageId": 6104,
+            "role": "intervention",
+            "topicId": null
+          },
+          {
+            "chatMessageId": 6102,
+            "role": "evidence",
+            "topicId": "T1"
+          }
+        ]
+      }
+    ]
+  },
+  "finalization": {
+    "finishedAt": "2026-11-18T14:20:00.000Z",
+    "pending": null
+  }
+}

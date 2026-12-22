@@ -9,7 +9,8 @@
 // must not reach the student's peer responses. The student's chat reads its
 // own group's messages through the legacy adapter
 // GET /groups/:group_id/question/:question_id/chat_messages and through
-// GET /chat_rooms/:id/messages, checked here too, with the read-only chat of
+// GET /chat_rooms/:id/messages, with the room each phase of full_state names
+// (`chatRoomId`, #1377), checked here too, with the read-only chat of
 // an earlier phase and of a finished activity (#1168): the routes read it and
 // refuse a new message. The other group's chat is answered 404, as an
 // unknown one (wave 3 review of epic #1364).
@@ -384,6 +385,19 @@ for (const designType of Object.keys(designTypes)) {
                         [groupmate.uid],
                         `phase ${phase.number}`
                     );
+                }
+            }
+        });
+
+        // The room the student's chat reads and posts through (#1377), on
+        // both calls: it is read on every request, never cached.
+        it("names the own group's open room in each phase, never the other group's", () => {
+            const roomsByPhaseId = new Map(activity.phases.map(phase => [phase.phaseId, phase]));
+            for (const { body } of responses) {
+                for (const phase of body.state.phases) {
+                    const expected = roomsByPhaseId.get(phase.id);
+                    assert.equal(phase.chatRoomId, expected.ownRoomId, `phase ${phase.number}`);
+                    assert.notEqual(phase.chatRoomId, expected.otherRoomId);
                 }
             }
         });

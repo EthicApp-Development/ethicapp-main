@@ -22,10 +22,24 @@ const VALIDATORS = {
     manifest:            validatorOf("takeout/takeout-manifest-v2.schema.json"),
     case_envelope:       validatorOf("takeout/takeout-case-envelope-v1.schema.json"),
     design_envelope:     validatorOf("takeout/takeout-design-envelope-v2.schema.json"),
-    activity_document:   validatorOf("takeout/ethicapp-activity-export-v1.schema.json"),
     case_representation: validatorOf("case-document-representation-v1.schema.json"),
     design_document:     validatorOf("design/ethicapp-design-v2.schema.json"),
 };
+
+// Activity documents by format (#1379): v2, and v1 until #1380.
+const ACTIVITY_VALIDATORS = {
+    "ethicapp-activity-export/v1": validatorOf("takeout/ethicapp-activity-export-v1.schema.json"),
+    "ethicapp-activity-export/v2": validatorOf("takeout/ethicapp-activity-export-v2.schema.json"),
+};
+
+function validatorFor(entry, document) {
+    if (entry.kind === "activity_document") {
+        const validator = ACTIVITY_VALIDATORS[document?.schemaVersion];
+        assert.ok(validator, `${entry.path} has a known activity format`);
+        return validator;
+    }
+    return VALIDATORS[entry.kind];
+}
 
 const findings = errors => errors.map(({ code, path }) => ({ code, path }));
 
@@ -106,7 +120,7 @@ export function readTakeoutPackage(bytes) {
             continue;
         }
         const document = json(entry.path);
-        const result = VALIDATORS[entry.kind].validate(document);
+        const result = validatorFor(entry, document).validate(document);
         assert.equal(result.valid, true, `${entry.path}:\n${describeErrors(result)}`);
 
         if (entry.kind === "design_document") {
@@ -119,8 +133,11 @@ export function readTakeoutPackage(bytes) {
                 `${entry.path} completeness errors`);
             assert.equal(design.title, document.title);
         }
-        if (entry.kind === "activity_document") {
-            assert.equal(document.schemaVersion, manifest.activityFormat);
+        if (entry.kind === "activity_document" && document.schemaVersion !== manifest.activityFormat) {
+            // Only a package of activities of both models, before #1380,
+            // names v2 and holds v1 documents.
+            assert.equal(manifest.activityFormat, "ethicapp-activity-export/v2", entry.path);
+            assert.equal(document.schemaVersion, "ethicapp-activity-export/v1", entry.path);
         }
 
         if (entry.kind === "case_envelope") {
