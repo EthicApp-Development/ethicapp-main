@@ -6,6 +6,7 @@ import * as rpg2 from "../db/rest-pg-2.js";
 import * as StudentActivityStatusHelper from "../helpers/student-activity-state-helper.js";
 import { requireRole } from "../helpers/auth-helper.js";
 import { groupParticipantsForStudent } from "../helpers/peer-names.js";
+import { loadAllowedPreviousPhaseNumbers } from "../helpers/previous-responses-scope.js";
 import {
     requirePhaseOwner,
     requirePhaseOwnerOrParticipant,
@@ -219,6 +220,15 @@ router.get("/phases/:id/user_group/:user_id", async (req, res) => {
     }
 });
 
+/**
+ * @route GET /phases/:id/user_group/:user_id/previous_responses
+ * @description The student's group's responses to earlier phases, for the
+ *     student. `phase_numbers` (or `phases`) lists the phases asked for; only
+ *     those the phase was configured to show (`stages.prev_ans`) and that
+ *     come before it are read (helpers/previous-responses-scope.js), so the
+ *     current phase and later ones never are. A request left with none of
+ *     them is answered with no phases.
+ */
 router.get("/phases/:id/user_group/:user_id/previous_responses", async (req, res) => {
     const { id: phaseId, user_id: userId } = req.params;
     const rawPhaseNumbers = req.query.phase_numbers || req.query.phases || "";
@@ -248,10 +258,16 @@ router.get("/phases/:id/user_group/:user_id/previous_responses", async (req, res
             return;
         }
 
+        const allowedPhaseNumbers = await loadAllowedPreviousPhaseNumbers(
+            Number(phaseId), phaseNumbers);
+        if (allowedPhaseNumbers.length === 0) {
+            return res.status(200).json({ phaseAnonymous: false, participants: [], phases: [] });
+        }
+
         const previousResponses = await StudentActivityStatusHelper.getCachedPreviousGroupResponses(
             Number(phaseId),
             Number(userId),
-            phaseNumbers,
+            allowedPhaseNumbers,
             invalidate
         );
 

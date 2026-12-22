@@ -103,6 +103,9 @@ export const PHASE_NUMBER_SQL = `
 // $1 session id. The design of the activity launched in the session (its
 // snapshot, #1368, read through helpers/activity-design.js's rule), and the
 // design's case, a column of its row.
+//
+// Legacy: ORDER BY and LIMIT pick the session's latest activity; #1380 drops
+// them once activity(session) is unique.
 export const ACTIVITY_DESIGN_SQL = `
     SELECT ${activityDesignDocumentSql("a", "d")} AS design, d.case_id
     FROM activity AS a

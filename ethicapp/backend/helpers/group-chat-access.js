@@ -11,6 +11,10 @@ import { getStatusCode } from "../../common/modules/session-status.js";
 // A group's chat is its phase's room (helpers/chat-rooms.js, #1373); the
 // question a legacy route or signal names plays no part in it.
 
+// Legacy: only the legacy chat routes and composing payload read a group's
+// chat by group; #1380 removes this statement and
+// resolveGroupChatAccessContext() with them. chatAccessOf() stays for the
+// room routes.
 export const GROUP_CHAT_ACCESS_SQL = `
     SELECT t.id AS group_id,
            t.stageid AS phase_id,
@@ -61,6 +65,8 @@ export function chatAccessOf(row, { userId, role }) {
 
 /**
  * The access of a user to a group's chat.
+ *
+ * Legacy: #1380 removes it with the legacy chat routes and composing payload.
  *
  * @param {Object} request
  * @param {number|string} request.groupId
