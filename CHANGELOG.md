@@ -43,6 +43,41 @@ than this file; see their GitHub Releases.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v2026.12.22] - 2026-12-22
+
+Design documents v2 (epic #1321) and the generic item, response and chat model (epic #1364).
+
+Partial release: only the `ethicapp`, `ethicapp-student`, `management-console` and `db-migrations` images.
+
+### Added
+
+- Designs are stored as `ethicapp-design/v2` documents, validated on save with their completeness stored, and read and saved by the design library and the AngularJS editor. A phase mixes item types within a limit per type: up to three semantic differential items and one rankable list (#1322, #1323, #1325, #1326, #1329, #1397, epic #1321).
+- Activities run on generic tables: item instances materialized at phase start, responses kept with every iteration, and one chat room per phase and group. The activity reads the design snapshot taken at launch, so a launched design stays editable while its case and language stay fixed (#1365, #1366, #1368, #1371, #1372, #1373, epic #1364).
+- The student app renders items by type, with a notice for an item type it cannot show, and sends responses by item instance and chat messages by chat room (#1377).
+- Takeout packages are `ethicapp-takeout/v2`, with v2 designs and `ethicapp-activity-export/v2` activity documents built from the design snapshot and the generic tables (#1332, #1379).
+- `upgrade-designs-to-v2.js` converts the stored designs at the cutover. Its dry run reports shape errors, completeness, author names and claim typology rewrites (#1324, #1327, #1350).
+
+### Changed
+
+- The teacher's activity APIs and statistics, the AngularJS dashboard and the reports read the generic model. Reports are built per item type, and the chat transcript per room (#1374, #1375, #1378).
+- AI service hooks send context version 2, with item instance, response and chat room ids. Polyadic rooms are named `ethicapp-r<chatRoomId>`, and the tutor's echoed `client_context` is read when a callback carries it (#1367, #1376, ethicapp-ai-additions#343).
+- Participants and teachers send plain-text chat messages; only AI agents send Markdown (#1373).
+- Design analyses are identified by item key and copied to the activity at launch (#1330, #1369).
+- Converted ranking designs stay in the library, marked as not available until the rankable list item type ships (#1331).
+- The management console's anonymization, forgetting and takeout participation read the generic tables (#1370).
+
+### Removed
+
+- The per-type activity tables and their code paths: `differential*`, `actor*`, `chat` and `jigsaw_*`, the v1 response body, the legacy chat routes and the v1 activity exporter of the takeout (#1380).
+
+### Deployment
+
+- Migrations: V54, V55, V56, V57 and V58. V57 deletes every activity, finished or not, with its phases, groups, participants, responses, chat messages, report audit rows and the AI service jobs, results and mediation decisions tied to it, and drops the legacy activity tables and `designs.locked`. V58 deletes the AI service results without a job that name an activity. Users, cases, designs, design and case analyses and takeout requests are kept.
+- Environment contract: unchanged.
+- Follow `deploy/README.md`, "Generic Model Cutover": announcement with the takeout and reports deadlines, research dump, `ai-db` dump, migrations, the design conversion (`--dry-run`, then `--apply --cutover`) before the web service takes traffic, and the AI Additions cleanup after V57 and V58.
+- Deploy together with ethicapp-ai-additions `v2026.12.22-ai-additions` (ethicapp-ai-additions#344 and #345), which goes first. It still sends the tutor's top-level ids, so it can roll back on its own; #1406 removes them after the cutover.
+- Every deployment of this release or a later one runs the wipe. A fix for a target that has not cut over is released from `v2026.12.20.1`.
+
 ## [v2026.12.20.1] - 2026-12-20
 
 Design institutions and colleagues' email addresses in takeout packages.
@@ -1078,6 +1113,7 @@ Earliest published image set of ethicapp-main in the registry, built from 32b294
 - A GitHub workflow publishes the service images to GHCR, and a canonical environment contract (`config/env.contract.yml`) describes the deployment variables.
 - Production Compose runs separate Redis instances for sessions and for cache, configured with `REDIS_SESSION_*` and `REDIS_CACHE_*` and falling back to `REDIS_*`.
 
+[v2026.12.22]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.22
 [v2026.12.20.1]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.20.1
 [v2026.12.20]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.20
 [v2026.12.06.1]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.06.1
