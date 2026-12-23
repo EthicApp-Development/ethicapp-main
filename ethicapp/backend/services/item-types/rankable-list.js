@@ -74,6 +74,9 @@ export function rankableListItemText(definition) {
  * designs are saved and kept, but the editor and launch refuse them. It has
  * no response schema and no runtime yet, so the registry's runtime functions
  * refuse it as `unavailable-type` (#1366).
+ *
+ * It accepts no corrections (`corrections: null`, epic #1414) until the
+ * rankable list epic decides which of its fields are text.
  */
 export const rankableListEntry = Object.freeze({
     type:             RANKABLE_LIST,
@@ -81,6 +84,7 @@ export const rankableListEntry = Object.freeze({
     rules:            rankableListRules,
     maxItemsPerPhase: itemLimitPerPhase(RANKABLE_LIST),
     available:        false,
+    corrections:      null,
     responseSchema:   null,
     itemText:         rankableListItemText,
 });
