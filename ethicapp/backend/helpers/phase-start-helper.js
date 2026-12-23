@@ -60,6 +60,7 @@ import {
     unavailableItemTypeProblem,
 } from "./phase-items-helper.js";
 import { openChatRooms } from "./phase-chat-rooms.js";
+import { enqueuePhaseHooks as defaultEnqueuePhaseHooks } from "./phase-hook-queue.js";
 import { groupingAlgorithms, insertGroups } from "./groups-helper.js";
 import { isValidPhaseDuration } from "./phase-duration.js";
 import { phaseExternalServices } from "./phase-external-services.js";
@@ -367,6 +368,10 @@ export function notifyPhaseStartedToClients(sessionId, transition) {
  * @param {{ isAvailable: Function, materializeItem: Function }} [dependencies.itemTypes]
  *        The item type registry (services/item-types/); the default one,
  *        built on first use, when omitted.
+ * @param {(sessionId: number, run: () => Promise<unknown>) => Promise<void>}
+ *        [dependencies.enqueuePhaseHooks] Runs the session's hooks after its
+ *        previous ones (helpers/phase-hook-queue.js); the process's queue,
+ *        shared with phase restarts, by default.
  */
 export function createPhaseStarter({
     connect = connectTransactionClient,
@@ -377,6 +382,7 @@ export function createPhaseStarter({
     random = Math.random,
     logger = console,
     itemTypes = null,
+    enqueuePhaseHooks = defaultEnqueuePhaseHooks,
 } = {}) {
     const registry = () => itemTypes ?? getItemTypeRegistry();
 
@@ -565,7 +571,8 @@ export function createPhaseStarter({
     // both get the new clock (#1111).
     // The hooks are not awaited, as before: they call external services, and
     // the teacher's request does not wait for them. `hooks` settles once they
-    // are dispatched, and never rejects.
+    // are dispatched, and never rejects. They run after the session's
+    // previous hooks, a restart's included (helpers/phase-hook-queue.js).
     async function announce(sessionId, { phase, trigger, previousPhaseId, previousStatus }) {
         try {
             await invalidateStudentPhaseState(sessionId);
@@ -586,12 +593,16 @@ export function createPhaseStarter({
         }
 
         const context = { sessionId, startedPhaseId: phase.id, endedPhaseId: previousPhaseId };
-        const hooks = [dispatchPhaseHooks(context, previousPhaseId, phase.id)];
-        // Only when the activity enters in_progress, with its first phase.
-        if (shouldDispatchActivityStarted(previousStatus)) {
-            hooks.push(dispatchHook("activity-started", { ...context, phaseId: phase.id }));
-        }
-        return { hooks: Promise.all(hooks).then(() => undefined) };
+        const hooks = enqueuePhaseHooks(sessionId, () => {
+            const dispatched = [dispatchPhaseHooks(context, previousPhaseId, phase.id)];
+            // Only when the activity enters in_progress, with its first phase.
+            if (shouldDispatchActivityStarted(previousStatus)) {
+                dispatched.push(dispatchHook("activity-started",
+                    { ...context, phaseId: phase.id }));
+            }
+            return Promise.all(dispatched);
+        });
+        return { hooks };
     }
 
     /**

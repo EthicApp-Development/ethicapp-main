@@ -11,6 +11,7 @@ import {
     studentActivityGroupsCacheKey,
     studentActivityPhasesCacheKey,
     studentPhaseContentCachePatterns,
+    studentPhaseKeyedContentCachePatterns,
     studentPhaseTasksCacheKey,
 } from "../student-phase-state-cache.js";
 
@@ -121,6 +122,8 @@ describe("student phase content cache (#1417)", () => {
         "responses:7:43:1,2:v3",
         "session:7:user:42:peer_responses:v3",
         studentPhaseTasksCacheKey(70),
+        "phase:70:group:5:previous_group_responses:v3:1",
+        "phase:70:group:6:previous_group_responses:v3:1,2",
     ];
     const kept = [
         studentActivityGroupsCacheKey(7, 42, [1, 2]),
@@ -129,7 +132,8 @@ describe("student phase content cache (#1417)", () => {
         "session:77:user:42:peer_responses:v3",
         studentActivityDescriptorCacheKey(8),
         studentPhaseTasksCacheKey(71),
-        "phase:70:group:5:previous_group_responses:v3:1",
+        "phase:71:group:5:previous_group_responses:v3:1",
+        "phase:700:group:5:previous_group_responses:v3:1",
     ];
 
     it("drops every cached part of the session that holds items or responses", async () => {
@@ -138,7 +142,7 @@ describe("student phase content cache (#1417)", () => {
         const found = await invalidatePhaseContentCachesWith(redis, "7",
             { phaseIds: [70], scanCount: 2 });
 
-        assert.equal(found, 5);
+        assert.equal(found, 7);
         assert.deepEqual([...redis.store].sort(), kept.map(key => `ethicapp${key}`).sort(),
             "groups, other sessions and other phases keep their cache");
         assert.deepEqual(redis.calls[0],
@@ -147,8 +151,24 @@ describe("student phase content cache (#1417)", () => {
         assert.ok(unlinked.every(key => !key.startsWith("ethicapp")),
             "UNLINK gets the keys without the client's prefix, which it adds");
         const patterns = new Set(redis.calls.filter(call => call[0] === "scan").map(call => call[2]));
-        assert.deepEqual([...patterns],
-            studentPhaseContentCachePatterns(7).map(pattern => `ethicapp${pattern}`));
+        assert.deepEqual([...patterns], [
+            ...studentPhaseContentCachePatterns(7),
+            ...studentPhaseKeyedContentCachePatterns(70),
+        ].map(pattern => `ethicapp${pattern}`));
+        assert.deepEqual(studentPhaseKeyedContentCachePatterns("70"),
+            ["phase:70:group:*:previous_group_responses:*"]);
+    });
+
+    it("drops the previous group responses of every phase it is given", async () => {
+        const redis = prefixedRedis([
+            "phase:70:group:5:previous_group_responses:v3:1",
+            "phase:71:group:5:previous_group_responses:v3:1,2",
+            "phase:72:group:5:previous_group_responses:v3:1,2,3",
+        ]);
+
+        assert.equal(await invalidatePhaseContentCachesWith(redis, 7, { phaseIds: [70, 71] }), 2);
+        assert.deepEqual([...redis.store],
+            ["ethicappphase:72:group:5:previous_group_responses:v3:1,2,3"]);
     });
 
     it("pages through SCAN until the cursor comes back to 0", async () => {

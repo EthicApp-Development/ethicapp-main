@@ -71,6 +71,17 @@ export function studentPhaseContentCachePatterns(sessionId) {
 }
 
 /**
+ * The keys of a phase's cached parts that hold item instances or responses,
+ * as MATCH patterns for SCAN: the previous responses of each group of the
+ * phase (getCachedPreviousGroupResponses(), with the items they answered).
+ * @param {number|string} phaseId
+ * @returns {string[]}
+ */
+export function studentPhaseKeyedContentCachePatterns(phaseId) {
+    return [`phase:${Number(phaseId)}:group:*:previous_group_responses:*`];
+}
+
+/**
  * The cached tasks of one phase (getCachedPhaseTasks(), read by
  * current_phase_state).
  * @param {number|string} phaseId
@@ -82,9 +93,14 @@ export function studentPhaseTasksCacheKey(phaseId) {
 /**
  * Drops what a phase start drops (invalidatePhaseStartCachesWith()) and every
  * cached part of the session that holds item instances or responses: the
- * keys of studentPhaseContentCachePatterns(), found with SCAN, and the tasks
- * of each phase of `phaseIds`. Keys are removed with UNLINK, a page of SCAN
+ * keys of studentPhaseContentCachePatterns(), and for each phase of
+ * `phaseIds` its tasks and the keys of studentPhaseKeyedContentCachePatterns(),
+ * the patterns found with SCAN. Keys are removed with UNLINK, a page of SCAN
  * at a time.
+ *
+ * A phase's cached previous group responses hold the items of earlier
+ * phases, so a caller that corrects an earlier phase passes every started
+ * phase of the session.
  *
  * The client's `keyPrefix` (ioredis, db/redis.js) is added to the patterns,
  * since SCAN does not add it, and taken off the keys SCAN returns, since
@@ -94,8 +110,8 @@ export function studentPhaseTasksCacheKey(phaseId) {
  *     options?: { keyPrefix?: string } }} redis
  * @param {number|string} sessionId
  * @param {{ phaseIds?: Array<number|string>, scanCount?: number }} [options]
- * @returns {Promise<number>} How many keys it found to remove, besides the
- *     descriptor, the phase list and the phases' tasks.
+ * @returns {Promise<number>} How many keys it found with SCAN and removed,
+ *     besides the descriptor, the phase list and the phases' tasks.
  */
 export async function invalidatePhaseContentCachesWith(
     redis, sessionId, { phaseIds = [], scanCount = 100 } = {}
@@ -108,7 +124,11 @@ export async function invalidatePhaseContentCachesWith(
 
     const prefix = redis.options?.keyPrefix ?? "";
     let found = 0;
-    for (const pattern of studentPhaseContentCachePatterns(sessionId)) {
+    const patterns = [
+        ...studentPhaseContentCachePatterns(sessionId),
+        ...phaseIds.flatMap(studentPhaseKeyedContentCachePatterns),
+    ];
+    for (const pattern of patterns) {
         let cursor = "0";
         do {
             const [next, keys] = await redis.scan(cursor, "MATCH",

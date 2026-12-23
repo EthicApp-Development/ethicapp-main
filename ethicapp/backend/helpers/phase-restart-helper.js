@@ -41,8 +41,9 @@
  *   endedPhaseId, reason: "restart" }`, all three ids the phase's (epic
  *   decision 2, contract 1). The request does not wait for them, as at a
  *   phase start, but `phase-started` waits until `phase-ended` finished,
- *   and the pair of a later restart of the same phase waits for the pair of
- *   the earlier one, within this process.
+ *   and the pair waits for the session's previous hooks, those of a phase
+ *   start or of an earlier restart, within this process
+ *   (helpers/phase-hook-queue.js).
  *
  * Two restarts of the same phase at once give one restart. `restartPhase()`
  * reads the phase's `started_at` before it waits for the session's lock, and
@@ -77,6 +78,7 @@ import {
     tryMaterializePhaseItems,
 } from "./phase-items-helper.js";
 import { reopenChatRooms } from "./phase-chat-rooms.js";
+import { enqueuePhaseHooks as defaultEnqueuePhaseHooks } from "./phase-hook-queue.js";
 import { getStatusCode } from "../../common/modules/session-status.js";
 import { getItemTypeRegistry } from "../services/item-types/index.js";
 
@@ -360,6 +362,9 @@ export function restartHookContext(sessionId, phaseId) {
  * @param {(hookName: string, context: Object) => Promise<unknown>} [dependencies.dispatchPhaseHook]
  * @param {{ error: Function }} [dependencies.logger]
  * @param {{ isAvailable: Function, materializeItem: Function }} [dependencies.itemTypes]
+ * @param {(sessionId: number, run: () => Promise<unknown>) => Promise<void>}
+ *        [dependencies.enqueuePhaseHooks] The process's queue of phase hooks
+ *        by session (helpers/phase-hook-queue.js), shared with phase start.
  */
 export function createPhaseRestarter({
     connect = connectTransactionClient,
@@ -368,6 +373,7 @@ export function createPhaseRestarter({
     dispatchPhaseHook = defaultDispatchPhaseHook,
     logger = console,
     itemTypes = null,
+    enqueuePhaseHooks = defaultEnqueuePhaseHooks,
 } = {}) {
     async function restartInTransaction(client, request) {
         const teacher = await client.query(LOCK_TEACHER_SQL, [request.userId]);
@@ -377,30 +383,17 @@ export function createPhaseRestarter({
         return restartPhaseInTransaction(client, request, { itemTypes });
     }
 
-    // The hook pairs of each phase's restarts, in this process: a pair waits
-    // for the previous restart's pair of the same phase to settle.
-    const hookChains = new Map();
-
     // `phase-ended` must finish before `phase-started` starts: the room jobs
     // are closed by phase id only, and Polyadic closes the rooms it holds by
     // session and phase, so a concurrent `phase-ended` would close the new
-    // run's rooms. Pairs of the same phase run one after the other for the
-    // same reason.
+    // run's rooms. The pair runs after the session's previous hooks, those
+    // of a phase start or of another restart (helpers/phase-hook-queue.js).
     function dispatchRestartHooks(sessionId, phaseId) {
         const context = restartHookContext(sessionId, phaseId);
-        const key = `${sessionId}:${phaseId}`;
-        const previous = hookChains.get(key) ?? Promise.resolve();
-        const pair = previous.then(async () => {
+        return enqueuePhaseHooks(sessionId, async () => {
             await dispatchHookLoggingErrors(dispatchPhaseHook, logger, "phase-ended", context);
             await dispatchHookLoggingErrors(dispatchPhaseHook, logger, "phase-started", context);
         });
-        hookChains.set(key, pair);
-        pair.then(() => {
-            if (hookChains.get(key) === pair) {
-                hookChains.delete(key);
-            }
-        });
-        return pair;
     }
 
     // After the commit. The hooks are not awaited: they call external

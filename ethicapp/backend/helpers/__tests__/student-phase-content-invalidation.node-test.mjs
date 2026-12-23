@@ -44,7 +44,8 @@ describe("invalidateCachedStudentPhaseContent (#1417)", () => {
 
         assert.deepEqual(redis.calls[0],
             ["del", "descriptor:7:v2", "session:7:phases:v2", "phase:70:tasks:v3"]);
-        assert.equal(redis.calls.filter(call => call[0] === "scan").length, 3);
+        assert.equal(redis.calls.filter(call => call[0] === "scan").length, 4,
+            "three patterns of the session and one of the phase");
     });
 
     it("drops the tasks of every phase of the session when it is given none", async () => {
