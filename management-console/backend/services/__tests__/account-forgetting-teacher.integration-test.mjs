@@ -6,7 +6,9 @@
 // activity opened while the teacher is being forgotten, concurrent
 // forgettings and edits, the preview, and the indexes V32 adds. A design
 // used by an activity is kept, and the teacher's chat messages of the
-// generic model are replaced (V56, #1370).
+// generic model are replaced (V56, #1370). The teacher's item corrections
+// and phase restarts are kept, append-only, under the anonymized account
+// (V59, #1415), which needs V59 applied for that test.
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. ethicapp's finishing of the activities (#881) is
@@ -501,6 +503,59 @@ test('V32: a recipient receives the remaining cases, designs and activities', { 
   // Nothing of the recipient's account changed.
   const recipientRow = await one('SELECT mail, active, anonymized_at FROM users WHERE id = $1', [recipient.id]);
   assert.deepEqual(recipientRow, { mail: recipient.mail, active: true, anonymized_at: null });
+});
+
+test('V59: the corrections and restarts the teacher made stay, naming the anonymized account', {
+  skip: SKIP_REASON
+}, async () => {
+  const teacher = await insertUser();
+  const recipient = await insertUser({ firstname: 'Rita', lastname: 'Recipient' });
+  const design = await insertDesign(teacher.id);
+  const activity = await insertActivity(teacher.id, design);
+  const stage = await one("INSERT INTO stages (number, type, sesid) VALUES (1, 'team', $1) RETURNING id", [activity]);
+  const item = await one(
+    `
+      INSERT INTO item_instances (session_id, phase_id, item_key, position, item_type, definition_schema, definition)
+      VALUES ($1, $2, $3, 0, 'semantic-differential', 'semantic-differential/v1', '{"q_text": "Fair?"}'::jsonb)
+      RETURNING id
+    `,
+    [activity, stage.id, randomUUID()]
+  );
+  await query(
+    `
+      INSERT INTO item_instance_revisions (item_instance_id, revision, definition, corrected_by, reason)
+      VALUES ($1, 1, '{"q_text": "Fair?"}'::jsonb, NULL, NULL),
+             ($1, 2, '{"q_text": "Is it fair?"}'::jsonb, $2, 'Clearer wording.')
+    `,
+    [item.id, teacher.id]
+  );
+  await query(
+    `
+      INSERT INTO phase_restarts (session_id, phase_id, restarted_by, reason, structural_correction,
+                                  superseded_instances, closed_rooms, cancelled_jobs)
+      VALUES ($1, $2, $3, 'Wrong scale.', true, 1, 0, 0)
+    `,
+    [activity, stage.id, teacher.id]
+  );
+
+  const result = await forget(teacher, { recipientId: recipient.id, expectedRecipientEmail: recipient.mail });
+
+  assert.equal(result.status, 'anonymized');
+  assert.equal((await one('SELECT creator FROM sessions WHERE id = $1', [activity])).creator, recipient.id);
+  assert.deepEqual(
+    await query(
+      'SELECT revision, corrected_by, reason FROM item_instance_revisions WHERE item_instance_id = $1 ORDER BY revision',
+      [item.id]
+    ),
+    [
+      { revision: 1, corrected_by: null, reason: null },
+      { revision: 2, corrected_by: teacher.id, reason: 'Clearer wording.' }
+    ]
+  );
+  assert.deepEqual(
+    await query('SELECT restarted_by, reason FROM phase_restarts WHERE session_id = $1', [activity]),
+    [{ restarted_by: teacher.id, reason: 'Wrong scale.' }]
+  );
 });
 
 test('V55: the kept designs take the account\'s name, and keep the name of a teacher forgotten before', { skip: SKIP_REASON }, async () => {
