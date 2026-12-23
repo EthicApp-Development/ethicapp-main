@@ -42,6 +42,10 @@
  * Times come from the database's now(), the start of the transaction, so a
  * phase's start, its deadline and the handling of the deadline it leaves
  * share one instant, and no Node clock is involved.
+ *
+ * Restarting the phase in progress (helpers/phase-restart-helper.js, epic
+ * #1414) reuses the locks, the design's phase check, the materialization of
+ * items and the notifications defined here.
  */
 import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
@@ -52,7 +56,7 @@ import { shouldDispatchActivityStarted } from "./activity-lifecycle-helper.js";
 import { TRANSITION_SESSION_SQL } from "./teacher-activity-writes.js";
 import {
     insertItemInstances,
-    materializePhaseItems,
+    tryMaterializePhaseItems,
     unavailableItemTypeProblem,
 } from "./phase-items-helper.js";
 import { openChatRooms } from "./phase-chat-rooms.js";
@@ -62,7 +66,7 @@ import { phaseExternalServices } from "./phase-external-services.js";
 import { activityDesignDocumentSql } from "./activity-design.js";
 import externalServicesRegistry from "../services/external-services.service.js";
 import { checkCaseInputsWithRegistry } from "../services/case-input-validation.service.js";
-import { getItemTypeRegistry, ItemTypeRuntimeError } from "../services/item-types/index.js";
+import { getItemTypeRegistry } from "../services/item-types/index.js";
 
 const IN_PROGRESS = getStatusCode("in_progress");
 const FINISHED = getStatusCode("finished");
@@ -295,9 +299,33 @@ export async function checkPhaseCaseInputs(
     });
 }
 
-async function defaultConnect() {
+/**
+ * Checks out a `pg` client of the application's pool, for a transaction.
+ * The phase restart (helpers/phase-restart-helper.js) uses it too.
+ *
+ * @returns {Promise<{ query: Function, release: Function }>}
+ */
+export async function connectTransactionClient() {
     const db = await rpg2.getDBInstance(config.dbconnString);
     return db.connect();
+}
+
+/**
+ * Dispatches one phase hook and logs its failure, which never reaches the
+ * caller: the change the hook reports is already committed.
+ *
+ * @param {(hookName: string, context: Object) => Promise<unknown>} dispatchPhaseHook
+ * @param {{ error: Function }} logger
+ * @param {string} hookName
+ * @param {Object} context
+ * @returns {Promise<void>}
+ */
+export async function dispatchHookLoggingErrors(dispatchPhaseHook, logger, hookName, context) {
+    try {
+        await dispatchPhaseHook(hookName, context);
+    } catch (error) {
+        logger.error(`[external-services] Error dispatching ${hookName} hook.`, error);
+    }
 }
 
 // Loaded on first use: the student state module opens a Redis connection
@@ -307,7 +335,15 @@ async function defaultInvalidateStudentPhaseState(sessionId) {
     await studentState.invalidateCachedStudentPhaseState(sessionId);
 }
 
-function defaultNotifyPhaseStarted(sessionId, transition) {
+/**
+ * Tells the students and the teacher that a phase started, or restarted
+ * (helpers/phase-clock-notifier.js).
+ *
+ * @param {number} sessionId
+ * @param {{ phaseId: number, phaseNumber: number,
+ *     reason: "teacher" | "deadline" | "restart" }} transition
+ */
+export function notifyPhaseStartedToClients(sessionId, transition) {
     return defaultPhaseClockNotifier.phaseStarted(sessionId, transition);
 }
 
@@ -333,9 +369,9 @@ function defaultNotifyPhaseStarted(sessionId, transition) {
  *        built on first use, when omitted.
  */
 export function createPhaseStarter({
-    connect = defaultConnect,
+    connect = connectTransactionClient,
     invalidateStudentPhaseState = defaultInvalidateStudentPhaseState,
-    notifyPhaseStarted = defaultNotifyPhaseStarted,
+    notifyPhaseStarted = notifyPhaseStartedToClients,
     dispatchPhaseHook = defaultDispatchPhaseHook,
     checkCaseInputs = checkPhaseCaseInputs,
     random = Math.random,
@@ -372,14 +408,7 @@ export function createPhaseStarter({
     // Launch refused an incomplete design, so a refusal here means a snapshot
     // that no longer passes the registry.
     function materialize(phase) {
-        try {
-            return { instances: materializePhaseItems(phase, registry()) };
-        } catch (error) {
-            if (error instanceof ItemTypeRuntimeError) {
-                return { problem: error.message };
-            }
-            throw error;
-        }
+        return tryMaterializePhaseItems(phase, registry());
     }
 
     // Rolled back: nothing was written.
@@ -519,12 +548,8 @@ export function createPhaseStarter({
         };
     }
 
-    async function dispatchHook(hookName, context) {
-        try {
-            await dispatchPhaseHook(hookName, context);
-        } catch (error) {
-            logger.error(`[external-services] Error dispatching ${hookName} hook.`, error);
-        }
+    function dispatchHook(hookName, context) {
+        return dispatchHookLoggingErrors(dispatchPhaseHook, logger, hookName, context);
     }
 
     async function dispatchPhaseHooks(context, previousPhaseId, phaseId) {

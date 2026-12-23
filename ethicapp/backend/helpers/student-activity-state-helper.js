@@ -20,6 +20,7 @@ import { previousPhaseTakesAnswers } from "./student-response-policy.js";
 import {
     STUDENT_ACTIVITY_GROUPS_TTL_SECONDS,
     STUDENT_ACTIVITY_PHASES_TTL_SECONDS,
+    invalidatePhaseContentCachesWith,
     invalidatePhaseStartCachesWith,
     studentActivityGroupsCacheKey,
     studentActivityPhasesCacheKey,
@@ -151,6 +152,38 @@ export async function invalidateCachedStudentActivityDescriptor(sessionId) {
 // A phase start changes the current phase and the list of phases (#1176).
 export async function invalidateCachedStudentPhaseState(sessionId) {
     await invalidatePhaseStartCachesWith(redisClient, sessionId);
+}
+
+// $1 session id. The ids of its phases.
+export const SESSION_PHASE_IDS_SQL = `
+    SELECT id
+    FROM stages
+    WHERE sesid = $1
+    ORDER BY id
+`;
+
+/**
+ * A phase restart and an item correction (epic #1414) change the item
+ * instances of a phase that keeps its id and number: drops every cached part
+ * of the session that holds item instances or responses, with the descriptor
+ * and the phase list (helpers/student-phase-state-cache.js,
+ * invalidatePhaseContentCachesWith()).
+ *
+ * @param {number} sessionId
+ * @param {{ phaseIds?: number[] }} [options] The phases whose cached tasks
+ *     are dropped; every phase of the session when omitted, read from the
+ *     database.
+ * @param {{ redis?: Object, query?: (sql: string, params: unknown[]) =>
+ *     Promise<Object[]> }} [dependencies]
+ * @returns {Promise<void>}
+ */
+export async function invalidateCachedStudentPhaseContent(
+    sessionId, { phaseIds } = {}, { redis = redisClient, query = queryRows } = {}
+) {
+    const ids = Array.isArray(phaseIds)
+        ? phaseIds
+        : (await query(SESSION_PHASE_IDS_SQL, [Number(sessionId)])).map(row => Number(row.id));
+    await invalidatePhaseContentCachesWith(redis, sessionId, { phaseIds: ids });
 }
 
 export async function getStudentActivityDescriptor(sessionId) {

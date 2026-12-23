@@ -5,8 +5,9 @@
  * sockets/teacher.socket.js document every payload.
  *
  * - `phaseStarted`: after a phase start commits (helpers/phase-start-helper.js),
- *   `onPhaseTransition` to both namespaces, then `onPhaseClock` with the clock
- *   read after the commit;
+ *   or a restart of the current phase (helpers/phase-restart-helper.js, with
+ *   `reason: "restart"`), `onPhaseTransition` to both namespaces, then
+ *   `onPhaseClock` with the clock read after the commit;
  * - `clockChanged`: after a deadline change, such as "+1 min" (#1112),
  *   `onPhaseClock` to both namespaces;
  * - `deadlineReached`: when the deadline runner (#1113) handles a hard
@@ -73,7 +74,7 @@ export function createPhaseClockNotifier({
      *
      * @param {number} sessionId
      * @param {{ phaseId: number, phaseNumber: number,
-     *           reason: "teacher" | "deadline" }} transition
+     *           reason: "teacher" | "deadline" | "restart" }} transition
      */
     async function phaseStarted(sessionId, { phaseId, phaseNumber, reason }) {
         const id = Number(sessionId);
