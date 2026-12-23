@@ -280,7 +280,9 @@ hook jobs in one transaction, then dispatches `phase-ended` and
   close.
 - Polyadic's `phase-ended` closes, on a restart, the rooms whose chat room
   is no longer among the phase's open rooms. The tutor's session key is
-  `<sessionId>:<phaseId>:<itemInstanceId>` (`tutorSessionKey()`).
+  `<sessionId>:<phaseId>:<itemInstanceId>` (`tutorSessionKey()`), and the
+  restart's `phase-ended` deletes only the sessions of instances that are no
+  longer current (`loadCurrentItemInstanceIds()`).
 
 Residual risk: a callback without a job that names an **unbound** room is still
 accepted under the verified-destination rule, so a Polyadic client that holds
@@ -2594,9 +2596,12 @@ does not upgrade a running session.
   ATS with "no previous analysis" and is sent again as a first analysis
   (`arguments-fallback`). Iterations count per item instance, so the first
   response after a restart (iteration 1) is analysed in the new instance's
-  session. `phase-ended` deletes the sessions of every item instance of the
-  phase, by the `<sessionId>:<phaseId>:` prefix, on a restart too; its
-  result lists each with its `questionKey` and `itemInstanceId`.
+  session. An ordinary `phase-ended` deletes the sessions of every item
+  instance of the phase, by the `<sessionId>:<phaseId>:` prefix. A
+  restart's deletes only those of superseded instances (all of them when the
+  current instances cannot be read), so a new instance answered before it
+  ran keeps its session. The result lists each deleted session with its
+  `questionKey` and `itemInstanceId`.
 - **Question text.** The session's `question` is the design's question of
   the context's item key as plain text (`findTutorQuestion()`, a question
   unit of `helpers/design-analysis-units.js`), the same text the typology

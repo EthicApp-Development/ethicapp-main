@@ -1721,8 +1721,12 @@ old run may reach the new one:
 - **Tutor.** The tutor's session key is
   `<sessionId>:<phaseId>:<itemInstanceId>`, so a new instance always gets a
   new tutor session, and its first response, iteration 1, is analysed in it.
-  `phase-ended` deletes the phase's tutor sessions by the
-  `<sessionId>:<phaseId>:` prefix, on a restart too.
+  An ordinary `phase-ended` deletes the phase's tutor sessions by the
+  `<sessionId>:<phaseId>:` prefix. A restart's `phase-ended` deletes only
+  the sessions of item instances that are no longer current
+  (`superseded_at` set), so a participant who answered a new instance
+  before it ran keeps that session; when the current instances cannot be
+  read, it deletes them all.
 
 ethicapp-ai-additions needs no change: the services see new room names and
 new item instance ids, and the callbacks they send for the old ones are

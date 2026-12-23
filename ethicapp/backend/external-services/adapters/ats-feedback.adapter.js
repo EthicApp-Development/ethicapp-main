@@ -164,8 +164,9 @@ export function tutorQuestionKey(context) {
  * supersedes the phase's item instances, so the new instance of an item gets
  * a new tutor session, and nothing of the old run reaches it. A context
  * without an item instance falls back to its question key
- * (tutorQuestionKey()). `phase-ended` clears a phase's sessions by the
- * `<sessionId>:<phaseId>:` prefix (tutorPhaseKeyPrefix()).
+ * (tutorQuestionKey()). An ordinary `phase-ended` clears a phase's sessions
+ * by the `<sessionId>:<phaseId>:` prefix (tutorPhaseKeyPrefix()); a
+ * restart's clears only those of instances that are no longer current.
  */
 export function tutorSessionKey(context) {
     const itemPart = positiveIdOrNull(context?.itemInstanceId) ?? tutorQuestionKey(context);
@@ -325,12 +326,29 @@ async function resolveItemText(context) {
     return itemQuestionText(definition);
 }
 
+// The ids of a phase's current item instances (not superseded by a phase
+// restart, epic #1414).
+async function loadCurrentItemInstanceIds(phaseId) {
+    const rows = await rpg2.execSQL({
+        dbcon: config.dbconnString,
+        sql:   `
+            SELECT id
+            FROM item_instances
+            WHERE phase_id = $1
+              AND superseded_at IS NULL
+        `,
+        sqlParams: [rpg2.param("plain", Number(phaseId))],
+    });
+    return rows.map(row => Number(row.id));
+}
+
 function createDependencies(overrides = {}) {
     return {
         loadSessionContext,
         loadActivityLocale: loadSessionActivityLocale,
         resolveItemText,
         loadTutorModeInputs,
+        loadCurrentItemInstanceIds,
         now:                () => Date.now(),
         ...overrides,
     };
@@ -382,8 +400,9 @@ async function publishFeedbackToStudent({
  * that item's text and, in the enhanced mode (#865), the case context. Keys
  * are `<sessionId>:<phaseId>:<itemInstanceId>` (tutorSessionKey()); the
  * session records its question key, the item key (tutorQuestionKey()).
- * `phase-ended` deletes the phase's tutor sessions, including on a phase
- * restart.
+ * `phase-ended` deletes the phase's tutor sessions; a phase restart's
+ * `phase-ended` deletes only those of superseded item instances, so a new
+ * instance answered before it ran keeps its session.
  *
  * Whether a response is a first analysis or a comparison comes from the
  * response's `iteration` in the v2 context (V56), not from memory, so a
@@ -665,24 +684,48 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
         }
     }
 
-    function clearPhaseKeys(map, prefix) {
-        const removed = [];
-        for (const key of [...map.keys()]) {
-            if (key.startsWith(prefix)) {
-                map.delete(key);
-                removed.push(key);
-            }
-        }
-        return removed;
+    // Whether the item part of a key (tutorSessionKey()) names one of
+    // `currentIds`.
+    function namesCurrentInstance(key, prefix, currentIds) {
+        const itemPart = key.slice(prefix.length);
+        return /^[1-9][0-9]*$/u.test(itemPart) && currentIds.has(Number(itemPart));
     }
 
-    // Deletes the phase's tutor sessions, by the `<sessionId>:<phaseId>:`
-    // prefix, whether the phase ends or restarts (epic #1414): a restart's
-    // new item instances get new sessions anyway.
+    // The keys of the phase's tutor sessions that phase-ended ends: every key
+    // under the `<sessionId>:<phaseId>:` prefix for an ordinary end, and for
+    // a phase restart (epic #1414) only those that do not name a current
+    // item instance, so a participant who already answered a new instance
+    // keeps its new session. When the current instances cannot be read, the
+    // restart ends every session of the phase, as an ordinary end does.
+    async function endedSessionKeys(context, prefix) {
+        const phaseKeys = [...new Set([
+            ...atsSessionByQuestion.keys(),
+            ...atsSessionCreationByQuestion.keys(),
+        ])].filter(key => key.startsWith(prefix));
+        if (context.reason !== "restart") {
+            return phaseKeys;
+        }
+        let currentIds;
+        try {
+            currentIds = new Set(await dependencies.loadCurrentItemInstanceIds(context.phaseId));
+        } catch (error) {
+            console.warn("[external-services][ats] Unable to read the current item instances of "
+                + "a restarted phase; all of its tutor sessions are deleted.", {
+                phaseId: Number(context.phaseId) || null,
+                error:   normalizeText(error?.message) || "Unknown error",
+            });
+            return phaseKeys;
+        }
+        return phaseKeys.filter(key => !namesCurrentInstance(key, prefix, currentIds));
+    }
+
+    // Deletes the tutor sessions phase-ended ends (endedSessionKeys()).
     async function processPhaseEnded({ context, callback }) {
         const prefix = tutorPhaseKeyPrefix(context);
-        const phaseSessions = [...atsSessionByQuestion.entries()]
-            .filter(([key]) => key.startsWith(prefix));
+        const endedKeys = await endedSessionKeys(context, prefix);
+        const phaseSessions = endedKeys
+            .filter(key => atsSessionByQuestion.has(key))
+            .map(key => [key, atsSessionByQuestion.get(key)]);
 
         const atsSessions = [];
         let deleteError = null;
@@ -698,10 +741,12 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
             }
         }
 
-        clearPhaseKeys(atsSessionByQuestion, prefix);
-        clearPhaseKeys(atsSessionCreationByQuestion, prefix);
+        for (const key of endedKeys) {
+            atsSessionByQuestion.delete(key);
+            atsSessionCreationByQuestion.delete(key);
+        }
 
-        // The phase's sessions are forgotten either way; a failed deletion
+        // The ended sessions are forgotten either way; a failed deletion
         // fails the job, as before #850.
         if (deleteError) {
             throw deleteError;
