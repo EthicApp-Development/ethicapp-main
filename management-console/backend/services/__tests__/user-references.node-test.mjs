@@ -54,6 +54,8 @@ describe('user references', () => {
         'external_service_jobs.user_id',
         'external_service_results.user_id',
         'institution_text_versions.published_by',
+        'item_instance_revisions.corrected_by',
+        'phase_restarts.restarted_by',
         'responses.user_id',
         'sessions.creator',
         'sesusers.uid',
@@ -93,6 +95,37 @@ describe('user references', () => {
     assert.deepEqual(byTreatment(FORGETTING_TREATMENTS.deleted), [
       'takeout_requests.user_id',
       'user_passkeys.user_id'
+    ]);
+  });
+
+  it('keeps who corrected an item or restarted a phase under the forgotten account (V59, #1415)', () => {
+    const entries = USER_REFERENCES
+      .filter((entry) => ['item_instance_revisions', 'phase_restarts'].includes(entry.table))
+      .map(({ table, column, onDelete, blocksDeletion, category, onForget }) => (
+        { table, column, onDelete, blocksDeletion, category, onForget }
+      ));
+
+    assert.deepEqual(entries, [
+      {
+        table: 'item_instance_revisions',
+        column: 'corrected_by',
+        onDelete: USER_REFERENCE_RULES.noAction,
+        blocksDeletion: true,
+        category: USER_REFERENCE_CATEGORIES.activities,
+        onForget: FORGETTING_TREATMENTS.kept
+      },
+      {
+        table: 'phase_restarts',
+        column: 'restarted_by',
+        onDelete: USER_REFERENCE_RULES.noAction,
+        blocksDeletion: true,
+        category: USER_REFERENCE_CATEGORIES.activities,
+        onForget: FORGETTING_TREATMENTS.kept
+      }
+    ]);
+    assert.deepEqual(entries.map(userReferenceReasonCode), [
+      'REFERENCED_BY_ITEM_INSTANCE_REVISIONS',
+      'REFERENCED_BY_PHASE_RESTARTS'
     ]);
   });
 
