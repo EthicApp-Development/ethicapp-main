@@ -934,6 +934,10 @@ Current event hooks:
 - `phase-started`: dispatched when the teacher transitions a session into a phase.
 - `phase-ended`: dispatched when the teacher transitions a session away from the
   previously active phase.
+- A phase restart (epic #1414) dispatches `phase-ended` and then
+  `phase-started` for the restarted phase, the second once the first has
+  finished, both with `reason: "restart"` (see "Phase hooks" in "Hook
+  contexts v2" and "Phase restarts" below). There is no restart hook.
 - `phase-clock-changed`: dispatched after the teacher adds a minute to the
   current phase's deadline (#1112), so services can follow the new clock
   (#1178, see "Polyadic phase clock").
@@ -1212,8 +1216,8 @@ attaching to rows by response or message id (#945, #948).
 
 **Phase hooks.** `phase-started`, `phase-ended` and `activity-started` carry
 the phase they are about (the started phase, or the ended one for
-`phase-ended`), the transition's `startedPhaseId` and `endedPhaseId`, and the
-phase's `contextItemKeys`:
+`phase-ended`), the transition's `startedPhaseId` and `endedPhaseId`, why it
+happens (`reason`), and the phase's `contextItemKeys`:
 
 ```json
 {
@@ -1224,12 +1228,35 @@ phase's `contextItemKeys`:
   "phaseNumber": 2,
   "startedPhaseId": 22,
   "endedPhaseId": 21,
+  "reason": "start",
+  "contextItemKeys": ["0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"]
+}
+```
+
+`reason` (epic #1414, `PHASE_TRANSITION_REASON` in `hook-contexts.js`) is
+`"start"` for every ordinary start, by the teacher or by a deadline, and
+`"restart"` for a phase restart. It was added within `contextVersion: 2`: a
+handler that ignores it behaves as before. A restart's `phase-ended` and
+`phase-started` both name the restarted phase as `phaseId`,
+`startedPhaseId` and `endedPhaseId`; the builder refuses a restart context
+that names two phases, and an `activity-started` restart:
+
+```json
+{
+  "contextVersion": 2,
+  "sessionId": 11,
+  "phaseId": 22,
+  "phaseKey": "6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f",
+  "phaseNumber": 2,
+  "startedPhaseId": 22,
+  "endedPhaseId": 22,
+  "reason": "restart",
   "contextItemKeys": ["0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"]
 }
 ```
 
 `phase-clock-changed` carries `contextVersion`, `sessionId`, `phaseId`,
-`phaseKey` and `phaseNumber`. `activity-finished` carries the same fields for
+`phaseKey` and `phaseNumber`, and no `reason`. `activity-finished` carries the same fields for
 the last active phase, with `startedPhaseId: null` and `endedPhaseId`; when
 no phase had started, every phase field is `null`.
 
@@ -1609,10 +1636,14 @@ service id, and decides where the callback may publish (#815):
   of another session, is refused.
   A room job (#833) accepts repeated callbacks until its phase ends or its
   activity finishes, and is never completed by one; once closed, or once its
-  phase is no longer the session's active phase, its callbacks answer `409`.
+  phase is no longer the session's active phase, its callbacks answer `409`,
+  unless a phase restart closed its chat room (see "Phase restarts" below).
   The registry closes room jobs itself when it dispatches `phase-ended` or
   `activity-finished`, before the policy and connection gate, so they close
   even when no adapter receives the hook.
+- A callback whose job a phase restart cancelled, or whose job's item
+  instance it superseded or chat room it closed, is accepted (`202`) and
+  stored, and no handler runs (see "Phase restarts" below).
 - A callback that matches no job (an older Polyadic's proactive interventions
   carry a fresh correlation id each time) is refused (`409`) when the room it
   names is bound to an open room job. Otherwise it is accepted only for the
@@ -1632,6 +1663,70 @@ service id, and decides where the callback may publish (#815):
 
 The handler receives that destination, not the request's values. See
 `ethicapp/backend/external-services/README.md`, "Usability".
+
+### Phase restarts
+
+A teacher can restart the phase in progress (epic #1414). In its
+transaction the restart supersedes the phase's item instances
+(`item_instances.superseded_at`), closes its chat rooms
+(`chat_rooms.closed_at`), opens new ones, and sets the status `cancelled`
+on the `pending` and `dispatched` hook jobs of those instances and rooms
+(`external_service_jobs`, V59). After it commits, it dispatches
+`phase-ended` and then `phase-started` for the phase with
+`reason: "restart"`, awaiting the first before the second. Nothing of the
+old run may reach the new one:
+
+- **Cancelled jobs.** `cancelled` is terminal (`TERMINAL_JOB_STATUSES` in
+  `services/external-service-jobs.service.js`). A cancelled job is never
+  dispatched, retried, expired or advanced: `updateJobStatus()` changes
+  only a job that is not cancelled and resolves to `false` otherwise. A job
+  cancelled right after its creation is not dispatched, and the outcome of a
+  handler that was already running is stored as discarded (below).
+- **Late callbacks.** A callback correlated with a job that is `cancelled`,
+  whose item instance is superseded, or whose chat room is closed (a room
+  job included, whatever its own status) is answered `202` with the shape of
+  any accepted callback (`dispatched: 0`). Its target must still be the
+  job's (`409` otherwise). It is stored with its payload, and no handler
+  runs: no feedback reaches the student, no chat message is inserted, no
+  mediation decision is stored, and the job keeps its status. A retry with
+  the same `eventId` is a duplicate; a callback without `eventId` for a
+  cancelled job is stored again, never dropped. The stored result
+  (`external_service_results`) is `completed`, the only fitting status its
+  check allows, and its `adapter_result` says why:
+
+  ```json
+  { "hook": "callback-received", "status": "discarded", "discarded": "room-closed" }
+  ```
+
+  `discarded` is `job-cancelled`, `item-superseded` or `room-closed`
+  (`CALLBACK_DISCARD_REASON` in
+  `services/external-service-callback-discards.js`); a cancelled job wins
+  over a superseded item, which wins over a closed room. A handler already
+  running when its job was cancelled stores the same record with its own
+  result as `outcome`. Reports and research read `adapter_result.discarded`;
+  the student results, the tutor's report columns and modes, and Polyadic's
+  transcript leave discarded results out. The activity takeout lists them as
+  any `completed` result, with their `adapterResult`.
+- **Room jobs.** The restart's `phase-ended` closes only the live room jobs
+  of the chat rooms the restart closed, and those that record no room
+  (`closeRoomJobs({ closedRoomsOnly: true })`). A room job that a message
+  opened for one of the new rooms before the hooks ran stays open. An
+  ordinary `phase-ended` closes every room job of the phase, as before; its
+  rooms stay open, so a closed room job's callbacks keep answering `409`.
+- **Polyadic.** Rooms are named `ethicapp-r<chatRoomId>`, so the new rooms
+  are new Polyadic rooms. The restart's `phase-ended` closes, among the
+  rooms the adapter created for the phase in its process, those whose chat
+  room is no longer open (all of them if the open rooms cannot be read), and
+  `phase-started` creates a room for each new chat room.
+- **Tutor.** The tutor's session key is
+  `<sessionId>:<phaseId>:<itemInstanceId>`, so a new instance always gets a
+  new tutor session, and its first response, iteration 1, is analysed in it.
+  `phase-ended` deletes the phase's tutor sessions by the
+  `<sessionId>:<phaseId>:` prefix, on a restart too.
+
+ethicapp-ai-additions needs no change: the services see new room names and
+new item instance ids, and the callbacks they send for the old ones are
+kept.
 
 Current callback controller:
 

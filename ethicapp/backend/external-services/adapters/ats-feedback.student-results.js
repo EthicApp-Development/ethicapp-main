@@ -1,3 +1,4 @@
+import { isDiscardedAdapterResult } from "../../services/external-service-callback-discards.js";
 import { buildStudentFeedback, documentLocaleOf } from "./ats-feedback.utils.js";
 
 /**
@@ -12,6 +13,9 @@ import { buildStudentFeedback, documentLocaleOf } from "./ats-feedback.utils.js"
  *   publishing, `callback-received` ones were never finished and
  *   `unknown-correlation` ones were never processed (the reader already
  *   leaves `pending` ones out);
+ * - it was not discarded after a phase restart (epic #1414,
+ *   `adapter_result.discarded`): such a result is `completed` too, and was
+ *   never published, or was published to the old run;
  * - its `adapter_result` records the student as `publishedToUserId`, which
  *   the adapter has written with every result it processed since before the
  *   results table existed (V15).
@@ -64,6 +68,7 @@ export async function readStudentResults(context, { results }) {
     const stored = await results.list();
 
     const published = stored.filter(result => result.status === PUBLISHED_STATUS
+        && !isDiscardedAdapterResult(result.adapterResult)
         && publishedToUserId(result) === context.userId);
     return Promise.all(published.map(async result => {
         const { studentResult } = await buildStudentFeedback(result.rawPayload, {

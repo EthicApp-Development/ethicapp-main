@@ -69,6 +69,11 @@ import {
 } from "./external-service-mediation-decisions.service.js";
 import { errorClassification } from "./external-service-handler-run.js";
 import {
+    CALLBACK_DISCARD_REASON,
+    callbackDiscardReason,
+    discardedAdapterResult,
+} from "./external-service-callback-discards.js";
+import {
     normalizeEphemeralContext,
     PARTICIPANT_ACTIVITY_HOOK,
     runEphemeralHandlers,
@@ -1459,9 +1464,17 @@ export class ExternalServicesRegistry {
         };
 
         if (jobId) {
-            await this._jobsService
+            const dispatched = await this._jobsService
                 .updateJobStatus(jobId, JOB_STATUS.DISPATCHED, { dispatchedAt: new Date().toISOString() })
                 .catch(() => null);
+            // A phase restart cancelled the job it just created (epic #1414):
+            // its work is not started. A preset id without a row also updates
+            // nothing, so only a created job counts.
+            if (job?.id && dispatched === false) {
+                console.info(`[external-services] Did not dispatch a cancelled ${serviceId} job `
+                    + `for ${hookName}.`, JSON.stringify({ jobId }));
+                return { discarded: CALLBACK_DISCARD_REASON.JOB_CANCELLED, jobId };
+            }
         }
 
         try {
@@ -1657,9 +1670,14 @@ export class ExternalServicesRegistry {
      * finalization: it runs before the policy and connection gate and whether
      * or not any adapter receives the hook, so a room job never outlives its
      * phase because its adapter was not usable at that moment. It reads only
-     * the database, so it also closes jobs opened before a restart. It is
+     * the database, so it also closes jobs opened before a backend restart. It is
      * idempotent; a failure is logged, and callbacks still meet the phase
      * check of dispatchServiceHook().
+     *
+     * The phase-ended of a phase restart (`reason: "restart"`, epic #1414)
+     * closes only the room jobs of the chat rooms the restart closed (and
+     * those that record no room): the phase goes on, and a room job a
+     * message already opened for one of its new rooms stays open.
      * @returns {Promise<number>} How many room jobs were closed.
      */
     async closeRoomJobsForHook(hookName, context = {}) {
@@ -1677,7 +1695,8 @@ export class ExternalServicesRegistry {
         try {
             return await this._roomJobsService.closeRoomJobs({
                 sessionId,
-                phaseId: phaseId === null ? null : positiveId(phaseId),
+                phaseId:         phaseId === null ? null : positiveId(phaseId),
+                closedRoomsOnly: hookName === "phase-ended" && context?.reason === "restart",
             });
         } catch (error) {
             console.error(`[external-services] Could not close the room jobs ended by ${hookName}.`, error);
@@ -1874,6 +1893,11 @@ export class ExternalServicesRegistry {
     //   callbacks must carry their job.
     // - A room job (#833) accepts repeated callbacks while it is live, and
     //   none once closed (409). A callback outcome never completes it.
+    // - A callback whose job a phase restart cancelled, or whose item
+    //   instance it superseded or chat room it closed, is accepted and
+    //   stored with the reason, and no handler runs (epic #1414,
+    //   _discardCallback()). A closed room job whose chat room is closed is
+    //   one of them.
     // - A correlation id of another service's job is refused (409), and so is
     //   a destination that fails a check; a failed lookup answers 503. No
     //   handler runs in either case.
@@ -1911,6 +1935,9 @@ export class ExternalServicesRegistry {
         // that write fails, a retry is simply refused again.
         let job = null;
         let destination;
+        // Why the callback is stored without running its handlers (epic
+        // #1414), or null.
+        let discardReason = null;
         try {
             assertCallbackCorrelation(resultRecord, serviceId);
 
@@ -1924,9 +1951,15 @@ export class ExternalServicesRegistry {
 
             if (resultRecord.job_id) {
                 job = resultRecord.job ?? { id: resultRecord.job_id };
-                assertRoomJobLive(job, serviceId);
+                // A job a phase restart cancelled, or whose item or room it
+                // replaced, takes the callback and discards it, whatever its
+                // room job's status; its target must still be the job's.
+                discardReason = callbackDiscardReason(job, target);
+                if (discardReason === null) {
+                    assertRoomJobLive(job, serviceId);
+                }
                 assertCallbackTargetWithinJob(job, target, serviceId);
-                if (isRoomJob(job)) {
+                if (discardReason === null && isRoomJob(job)) {
                     await this._assertRoomJobPhaseActive(job, serviceId);
                 }
                 destination = job;
@@ -1947,6 +1980,10 @@ export class ExternalServicesRegistry {
                     .catch(() => null);
             }
             throw error.statusCode ? error : Object.assign(error, { statusCode });
+        }
+
+        if (discardReason !== null) {
+            return this._discardCallback({ hookName, serviceId, resultRecord, reason: discardReason });
         }
 
         // Claimed right before any side effect: only one attempt at an event
@@ -2021,6 +2058,42 @@ export class ExternalServicesRegistry {
         }));
 
         return { resultRecord, outcomes };
+    }
+
+    // Consumes a callback whose job a phase restart cancelled, or whose item
+    // instance or chat room it replaced (epic #1414,
+    // external-service-callback-discards.js): the result is stored with the
+    // reason, no handler runs and the job keeps its status. The answer is an
+    // accepted callback's, with nothing dispatched; an attempt that loses the
+    // consumption gets the duplicate answer, and a failed write answers 503
+    // and leaves the result pending.
+    async _discardCallback({ hookName, serviceId, resultRecord, reason }) {
+        let discarded;
+        try {
+            discarded = await this._jobsService.discardResult(
+                resultRecord,
+                discardedAdapterResult(hookName, reason)
+            );
+        } catch (error) {
+            console.error(`[external-services] Could not record a discarded ${serviceId} callback.`,
+                describeError(error));
+            throw Object.assign(
+                new Error(`The callback for ${serviceId} could not be recorded; try again later.`),
+                { statusCode: 503 }
+            );
+        }
+        if (!discarded) {
+            return { resultRecord: { ...resultRecord, is_duplicate: true }, outcomes: [] };
+        }
+
+        // Ids and the reason only.
+        console.info(`[external-services] Discarded a ${serviceId} callback for ${hookName}.`,
+            JSON.stringify({
+                resultId: resultRecord.id ?? null,
+                jobId:    resultRecord.job_id ?? null,
+                reason,
+            }));
+        return { resultRecord: { ...resultRecord, discarded: reason }, outcomes: [] };
     }
 
     // Stores on the job what an AI service reported when an adapter created a
@@ -2103,43 +2176,49 @@ export class ExternalServicesRegistry {
             },
         };
 
-        if (context.resultId) {
-            const resultStatus = result?.status === "failed"
-                ? RESULT_STATUS.FAILED
-                : RESULT_STATUS.COMPLETED;
-            await this._jobsService
-                .updateResult(context.resultId, {
-                    status:        resultStatus,
-                    adapterResult: result,
-                })
-                .catch(err => console.error(
-                    "[external-services] Failed to persist callback result.", describeError(err)));
-
-            // A room job stays open for the room's next callbacks (#833).
-            if (context.jobId && !isRoomJob(context.job)) {
-                const jobStatus = result?.status === "failed"
-                    ? JOB_STATUS.FAILED
-                    : result?.status === "skipped"
-                        ? JOB_STATUS.SKIPPED
-                        : JOB_STATUS.COMPLETED;
-                const completedAt = jobStatus === JOB_STATUS.COMPLETED ? new Date().toISOString() : undefined;
-                await this._jobsService
-                    .updateJobStatus(context.jobId, jobStatus, { completedAt })
-                    .catch(err => console.error(
-                        "[external-services] Failed to update job status after callback result.",
-                        describeError(err)));
-            }
-        } else if (context.jobId) {
+        // The job's status from the outcome. A cancelled job keeps its
+        // status (epic #1414): updateJobStatus() then resolves to false, and
+        // the outcome is recorded as discarded. A room job stays open for the
+        // room's next callbacks (#833).
+        let jobCancelled = false;
+        if (context.jobId && !(context.resultId && isRoomJob(context.job))) {
             const jobStatus = result?.status === "failed"
                 ? JOB_STATUS.FAILED
                 : result?.status === "skipped"
                     ? JOB_STATUS.SKIPPED
                     : JOB_STATUS.COMPLETED;
             const completedAt = jobStatus === JOB_STATUS.COMPLETED ? new Date().toISOString() : undefined;
-            await this._jobsService
+            const updated = await this._jobsService
                 .updateJobStatus(context.jobId, jobStatus, { completedAt })
-                .catch(err => console.error("[external-services] Failed to update job status.",
-                    describeError(err)));
+                .catch((err) => {
+                    console.error(context.resultId
+                        ? "[external-services] Failed to update job status after callback result."
+                        : "[external-services] Failed to update job status.", describeError(err));
+                    return null;
+                });
+            jobCancelled = updated === false;
+        }
+
+        if (context.resultId) {
+            const discarded = jobCancelled
+                ? discardedAdapterResult(hookName, CALLBACK_DISCARD_REASON.JOB_CANCELLED, result)
+                : null;
+            const resultStatus = !discarded && result?.status === "failed"
+                ? RESULT_STATUS.FAILED
+                : RESULT_STATUS.COMPLETED;
+            await this._jobsService
+                .updateResult(context.resultId, {
+                    status:        resultStatus,
+                    adapterResult: discarded ?? result,
+                })
+                .catch(err => console.error(
+                    "[external-services] Failed to persist callback result.", describeError(err)));
+        }
+        if (jobCancelled) {
+            // A preset job id without a row updates nothing either.
+            console.info(`[external-services] The ${serviceId} job of an outcome for ${hookName} `
+                + "is cancelled or missing; its status is kept.",
+            JSON.stringify({ jobId: context.jobId, resultId: context.resultId ?? null }));
         }
 
         // Ids, status and sizes only: the result can carry a student's text

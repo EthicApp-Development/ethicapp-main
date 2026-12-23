@@ -1,3 +1,4 @@
+import { isDiscardedAdapterResult } from "../../services/external-service-callback-discards.js";
 import {
     MAX_CONTRIBUTION_STRING_LENGTH,
 } from "../../services/external-service-report-contributions.js";
@@ -24,7 +25,9 @@ import {
  * Which results reach a row:
  * - only `completed` and `callback-received` results of
  *   `student-response-submitted` jobs; `failed` ones were refused or not
- *   processed, and their payload is not trusted;
+ *   processed, and their payload is not trusted; a result discarded after a
+ *   phase restart (epic #1414, `adapter_result.discarded`) is left out too:
+ *   the student never received it;
  * - a result whose job recorded a source (#946) goes to the row of that
  *   response, and is ignored when the response is not in the report or
  *   belongs to another user;
@@ -234,7 +237,8 @@ export async function buildReportContribution(context, { results }) {
 
     const byRow = new Map();
     for (const result of stored) {
-        if (!REPORTED_STATUSES.has(result.status)) {
+        if (!REPORTED_STATUSES.has(result.status)
+            || isDiscardedAdapterResult(result.adapterResult)) {
             continue;
         }
         const row = rowOf(result);

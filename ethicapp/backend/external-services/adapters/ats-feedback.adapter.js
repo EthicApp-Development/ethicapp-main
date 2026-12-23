@@ -159,6 +159,25 @@ export function tutorQuestionKey(context) {
 }
 
 /**
+ * The key of a response's tutor session in the adapter's memory (epic #1414,
+ * decision 2): `<sessionId>:<phaseId>:<itemInstanceId>`. A phase restart
+ * supersedes the phase's item instances, so the new instance of an item gets
+ * a new tutor session, and nothing of the old run reaches it. A context
+ * without an item instance falls back to its question key
+ * (tutorQuestionKey()). `phase-ended` clears a phase's sessions by the
+ * `<sessionId>:<phaseId>:` prefix (tutorPhaseKeyPrefix()).
+ */
+export function tutorSessionKey(context) {
+    const itemPart = positiveIdOrNull(context?.itemInstanceId) ?? tutorQuestionKey(context);
+    return `${tutorPhaseKeyPrefix(context)}${itemPart}`;
+}
+
+/** The prefix of the tutor session keys of a phase (tutorSessionKey()). */
+export function tutorPhaseKeyPrefix(context) {
+    return `${context?.sessionId}:${context?.phaseId}:`;
+}
+
+/**
  * The design's question of an item (#850), when its phase enables the tutor:
  * a question unit (helpers/design-analysis-units.js), identified by its item
  * key, whose text is the one the question's claim typology answers
@@ -358,20 +377,26 @@ async function publishFeedbackToStudent({
 /**
  * The adapter's handlers and the tutor sessions they keep in memory.
  *
- * Each EthicApp session, phase and item has its own tutor session (#850),
- * created lazily by the first response to the item, with that item's
- * text and, in the enhanced mode (#865), the case context. Keys are
- * `<sessionId>:<phaseId>:<item key>` (tutorQuestionKey()). `phase-ended`
- * deletes the phase's tutor sessions.
+ * Each EthicApp session, phase and item instance has its own tutor session
+ * (#850, epic #1414), created lazily by the first response to the item, with
+ * that item's text and, in the enhanced mode (#865), the case context. Keys
+ * are `<sessionId>:<phaseId>:<itemInstanceId>` (tutorSessionKey()); the
+ * session records its question key, the item key (tutorQuestionKey()).
+ * `phase-ended` deletes the phase's tutor sessions, including on a phase
+ * restart.
  *
  * Whether a response is a first analysis or a comparison comes from the
  * response's `iteration` in the v2 context (V56), not from memory, so a
- * restart or a second instance does not turn a revision into a first
- * analysis. The previous analysis a comparison needs is the tutor's: ATS keeps
- * it in its session, by `user_id`. A comparison that reaches a session
- * without one (a session created after a restart, or whose first response
- * was never analysed) gets ATS's "no previous analysis" and is sent as a
- * first analysis instead (`arguments-fallback`).
+ * backend restart or a second backend instance does not turn a revision into
+ * a first analysis. Iterations count per item instance, so the first
+ * response to the new instance of a restarted phase has iteration 1, and its
+ * key, which names the new instance, gets a new tutor session: the first
+ * analysis never lands in the old run's session. The previous analysis a
+ * comparison needs is the tutor's: ATS keeps it in its session, by
+ * `user_id`. A comparison that reaches a session without one (a session
+ * created after a backend restart, or whose first response was never
+ * analysed) gets ATS's "no previous analysis" and is sent as a first
+ * analysis instead (`arguments-fallback`).
  */
 function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
     const atsSessionByQuestion = new Map();
@@ -477,13 +502,14 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
     }
 
     // Returns `{ sessionId, creation }`; `creation` is set only for the call
-    // that created the question's session, and null when it already existed.
+    // that created the item instance's session, and null when it already
+    // existed.
     async function getOrCreateAtsSession(context, { questionKey }) {
-        const cacheKey = `${context.sessionId}:${context.phaseId}:${questionKey}`;
+        const cacheKey = tutorSessionKey(context);
 
-        const cachedSessionId = atsSessionByQuestion.get(cacheKey);
-        if (cachedSessionId) {
-            return { sessionId: cachedSessionId, creation: null };
+        const cached = atsSessionByQuestion.get(cacheKey);
+        if (cached) {
+            return { sessionId: cached.atsSessionId, creation: null };
         }
 
         const inflightCreation = atsSessionCreationByQuestion.get(cacheKey);
@@ -493,7 +519,11 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
 
         const creationPromise = (async () => {
             const created = await createQuestionSession(context, questionKey);
-            atsSessionByQuestion.set(cacheKey, created.sessionId);
+            atsSessionByQuestion.set(cacheKey, {
+                atsSessionId:   created.sessionId,
+                questionKey,
+                itemInstanceId: positiveIdOrNull(context.itemInstanceId),
+            });
             return created;
         })();
 
@@ -646,21 +676,25 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
         return removed;
     }
 
+    // Deletes the phase's tutor sessions, by the `<sessionId>:<phaseId>:`
+    // prefix, whether the phase ends or restarts (epic #1414): a restart's
+    // new item instances get new sessions anyway.
     async function processPhaseEnded({ context, callback }) {
-        const prefix = `${context.sessionId}:${context.phaseId}:`;
+        const prefix = tutorPhaseKeyPrefix(context);
         const phaseSessions = [...atsSessionByQuestion.entries()]
             .filter(([key]) => key.startsWith(prefix));
 
         const atsSessions = [];
         let deleteError = null;
-        for (const [key, atsSessionId] of phaseSessions) {
-            const questionKey = key.slice(prefix.length);
+        for (const [, { atsSessionId, questionKey, itemInstanceId }] of phaseSessions) {
             try {
                 const result = await deleteAtsSession(atsSessionId);
-                atsSessions.push({ questionKey, atsSessionId, ...result });
+                atsSessions.push({ questionKey, itemInstanceId, atsSessionId, ...result });
             } catch (error) {
                 deleteError = deleteError ?? error;
-                atsSessions.push({ questionKey, atsSessionId, deleted: false, reason: "error" });
+                atsSessions.push({
+                    questionKey, itemInstanceId, atsSessionId, deleted: false, reason: "error",
+                });
             }
         }
 
@@ -681,6 +715,8 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
                 atsSessions,
                 sessionId:          Number(context.sessionId) || null,
                 phaseId:            Number(context.phaseId) || null,
+                // `restart` when a phase restart ended the phase (epic #1414).
+                ...(context.reason ? { reason: context.reason } : {}),
             },
         });
     }
