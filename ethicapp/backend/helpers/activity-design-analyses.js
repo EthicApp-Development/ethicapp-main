@@ -48,8 +48,10 @@ import {
  *
  * A copy never changes afterwards: a later save or regeneration of the design
  * changes `design_analyses` only, and an activity with a copy adopts nothing.
- * A text correction of the activity (roadmap step 10) will make its copy
- * stale; that operation does not exist yet.
+ * A text correction of a question (helpers/activity-corrections-helper.js,
+ * #1418) changes the snapshot's text, so the copy no longer matches it and the
+ * tutor treats it as out of date; adopting a regenerated analysis is
+ * sub-issue 06 of epic #1414.
  *
  * The case's evidence inventory goes with an analysis whose input carried it
  * (the claim typology's, #1376): when such an analysis is copied, the

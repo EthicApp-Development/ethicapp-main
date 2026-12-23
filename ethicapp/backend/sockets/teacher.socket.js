@@ -100,6 +100,15 @@ const teacherSocketInit = createTeacherSocketInit();
  *   (#1112). It is read after the change, so it always describes the
  *   activity's current phase. Times are ISO 8601 strings; `serverNow` is the
  *   database's time, for the client's clock offset.
+ * - `onItemsCorrected` `{ sessionId, phaseId, phaseNumber, items:
+ *   [{ itemInstanceId, revision }], instructionsCorrected }` (epic #1414,
+ *   #1418): the text of items or of the instructions of phase `phaseId`
+ *   (number `phaseNumber`, from 1) was corrected, from this dashboard or
+ *   another one of the same activity. `items` lists each corrected item
+ *   instance with its new revision, and is empty for an instructions
+ *   correction, which sets `instructionsCorrected`. A correction of a phase
+ *   not started yet changes only the design snapshot: `phaseId` is null and
+ *   `items` empty. The same payload as the students' event.
  * - `onPhaseDeadlineReached` `{ sessionId, phaseId, isLastPhase }`: the
  *   deadline of phase `phaseId` passed in a hard-mode activity and the
  *   deadline runner (#1113) started no phase, which happens on the last phase
@@ -176,6 +185,10 @@ const toTeacherNotifications = (socketNamespace) => {
 
         phaseDeadlineReached: (sessionId, deadline) => {
             socketNamespace.to(`session-${sessionId}`).emit("onPhaseDeadlineReached", deadline);
+        },
+
+        itemsCorrected: (sessionId, correction) => {
+            socketNamespace.to(`session-${sessionId}`).emit("onItemsCorrected", correction);
         },
     };
 };

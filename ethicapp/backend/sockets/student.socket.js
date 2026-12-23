@@ -91,6 +91,17 @@ const studentSocketInit = createStudentSocketInit();
  *   activity's current phase, which may already be a later one than the
  *   transition it follows. Times are ISO 8601 strings; `serverNow` is the
  *   database's time, for the client's clock offset.
+ * - `onItemsCorrected` `{ sessionId, phaseId, phaseNumber, items:
+ *   [{ itemInstanceId, revision }], instructionsCorrected }` (epic #1414,
+ *   #1418): the activity's teacher corrected the text of items or of the
+ *   instructions of phase `phaseId` (number `phaseNumber`, from 1). `items`
+ *   lists each corrected item instance with its new revision, and is empty
+ *   for an instructions correction, which sets `instructionsCorrected`. A
+ *   correction of a phase not started yet changes only the activity's design
+ *   snapshot: `phaseId` is null and `items` empty. Sent after the commit,
+ *   once the cached student state of the session was dropped, so a reload
+ *   shows the new text; earlier responses keep the revision they answered,
+ *   and participants are not asked to answer again (epic decision 5).
  * - `onShareResponse` `{ content }`.
  * - `onEndSession` `{ content }`: the activity was finished.
  *
@@ -135,6 +146,10 @@ const toStudentsNotifications = (socketNamespace) => {
 
         phaseClock: (sessionId, clock) => {
             socketNamespace.to(`session-${sessionId}`).emit("onPhaseClock", clock);
+        },
+
+        itemsCorrected: (sessionId, correction) => {
+            socketNamespace.to(`session-${sessionId}`).emit("onItemsCorrected", correction);
         },
 
         chatMessage: (groupId, { chatRoomId } = {}) => {
