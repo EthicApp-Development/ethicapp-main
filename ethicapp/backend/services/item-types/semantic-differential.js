@@ -79,8 +79,23 @@ export function semanticDifferentialRules(definition) {
 }
 
 /**
+ * What a teacher may correct in a running activity without restarting the
+ * phase (epic #1414): the wording of the question and of both poles. Every
+ * other field is structural: the scale's points, the justification rules
+ * (decision 3 of 2026-12-23, since earlier responses could break the new
+ * rule) and `q_text_content_type`, since the same text reads differently as
+ * Markdown. A missing content type means text/plain, so writing it out is no
+ * change.
+ */
+export const SEMANTIC_DIFFERENTIAL_CORRECTIONS = Object.freeze({
+    textFields: Object.freeze(["q_text", "l_pole", "r_pole"]),
+    defaults:   Object.freeze({ q_text_content_type: "text/plain" }),
+});
+
+/**
  * The registry entry, before its schemas are loaded (see registry.js), with
- * the runtime of semantic-differential-responses.js (#1366).
+ * the runtime of semantic-differential-responses.js (#1366) and its
+ * corrections (epic #1414).
  */
 export const semanticDifferentialEntry = Object.freeze({
     type:              SEMANTIC_DIFFERENTIAL,
@@ -88,6 +103,7 @@ export const semanticDifferentialEntry = Object.freeze({
     rules:             semanticDifferentialRules,
     maxItemsPerPhase:  itemLimitPerPhase(SEMANTIC_DIFFERENTIAL),
     available:         true,
+    corrections:       SEMANTIC_DIFFERENTIAL_CORRECTIONS,
     responseSchema:    SEMANTIC_DIFFERENTIAL_RESPONSE_SCHEMA,
     responseRules:     semanticDifferentialResponseRules,
     normalizeResponse: normalizeSemanticDifferentialResponse,

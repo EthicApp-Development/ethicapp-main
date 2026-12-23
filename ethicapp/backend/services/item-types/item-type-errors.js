@@ -83,16 +83,52 @@ export const RESPONSE_ERROR_CODES = Object.freeze({
  * `reportColumns` and `reportRow` throw an `ItemTypeRuntimeError` with one of
  * these codes, or with a shape error code (see SHAPE_ERROR_CODES) when the
  * item to materialize does not match its definition schema.
+ * `classifyDefinitionChange` (epic #1414) throws one too.
  */
 export const RUNTIME_ERROR_CODES = Object.freeze({
     // The type names no registered item type.
-    UNKNOWN_TYPE:       "unknown-type",
+    UNKNOWN_TYPE:             "unknown-type",
     // The item type is registered but not available.
-    UNAVAILABLE_TYPE:   "unavailable-type",
-    // The definition does not match the type's definition schema.
-    INVALID_DEFINITION: "invalid-definition",
+    UNAVAILABLE_TYPE:         "unavailable-type",
+    // The definition does not match the type's definition schema; for
+    // `classifyDefinitionChange`, a definition that is not an object.
+    INVALID_DEFINITION:       "invalid-definition",
     // The item's key is not a key (see item-keys.js).
-    INVALID_KEY:        "invalid-key",
+    INVALID_KEY:              "invalid-key",
+    // `classifyDefinitionChange`: the type accepts no corrections and the
+    // definition changed.
+    CORRECTIONS_NOT_ACCEPTED: "corrections-not-accepted",
+});
+
+/**
+ * Correction errors (epic #1414): `validateCorrectedDefinition` refuses a
+ * corrected item with these codes. Paths name the value in the corrected
+ * item, as for shape errors; a `before` that is not an item is reported at
+ * `before`. A corrected definition that does not match its schema, or is
+ * incomplete, is refused with the shape and completeness codes above, at
+ * their paths, since a running activity only holds complete items.
+ *
+ * `classifyDefinitionChange` throws an `ItemTypeRuntimeError` with a runtime
+ * code instead (see RUNTIME_ERROR_CODES).
+ */
+export const CORRECTION_ERROR_CODES = Object.freeze({
+    // `before` or the corrected item is not an object, or `before` has no
+    // definition.
+    INVALID_ITEM:              "invalid-item",
+    // The type names no registered item type.
+    UNKNOWN_TYPE:              "unknown-type",
+    // The item type is registered but not available.
+    UNAVAILABLE_TYPE:          "unavailable-type",
+    // The item or its correction has another type than the one corrected
+    // (detail: `expected`).
+    ITEM_TYPE_CHANGED:         "item-type-changed",
+    // The correction names another definition schema (detail: `expected`).
+    DEFINITION_SCHEMA_CHANGED: "definition-schema-changed",
+    // The correction has another key (detail: `expected`).
+    ITEM_KEY_CHANGED:          "item-key-changed",
+    // The item type declares that it accepts no corrections, and the
+    // definition changed.
+    CORRECTIONS_NOT_ACCEPTED:  "corrections-not-accepted",
 });
 
 /**
