@@ -19,6 +19,12 @@
                 </span>
                 <abbr ng-if="!item.plainText" title="{{ 'item_label' | translate }} {{ item.number }}">{{ 'dashboard_item_short' | translate:{ number: item.number } }}</abbr><span ng-if="item.range > 0"> (1-{{ item.range }})</span>
                 <span ng-if="item.justify" class="text-danger">*</span>
+                <!-- Corrected by the teacher (epic #1414, #1423) -->
+                <span class="dashboard-item-revision" ng-if="item.revision > 1"
+                    title="{{ 'dashboard_item_corrected_hint' | translate:{ revision: item.revision } }}">
+                    <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                    <span class="sr-only">{{ 'dashboard_item_corrected_hint' | translate:{ revision: item.revision } }}</span>
+                </span>
             </th>
         </tr>
     </thead>

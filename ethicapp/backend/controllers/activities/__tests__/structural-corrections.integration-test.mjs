@@ -7,7 +7,9 @@
 // Covered: a structural correction of a later phase, which only changes the
 // snapshot and which the phase start then materializes; the phase in
 // progress, refused without `restart` and restarted with it from the
-// corrected items, logged with `structural_correction`; a finished phase
+// corrected items, logged with `structural_correction`; a restart refused
+// with PHASE_RESTARTED, writing nothing, when the phase started again since
+// the `expectedStartedAt` the request gives (#1423); a finished phase
 // refused; a case input the phase's service requires and the case lacks,
 // refused with nothing written; and the carry to the design: matching items
 // applied and saved through the design save path (completeness stored, the
@@ -410,6 +412,42 @@ describe("structural corrections of a running activity (#1420)", { skip: SKIP_RE
         assert.equal((await restartsOf(activity)).length, 1, "a single phase_restarts row");
         assert.equal((await instancesOf(first.id)).length, instances.length);
     });
+
+    it("refuses a restart when the phase restarted since the start the teacher saw (#1423)",
+        async () => {
+            const activity = await fixtures.createActivity(teacher, [student], [{}, {}]);
+            const first = await fixtures.startPhase(activity);
+            const firstKey = activity.snapshot.phases[0].items[0].key;
+            const [{ started_at: seenStart }] = await query(
+                "SELECT started_at FROM stages WHERE id = $1;", [first.id]);
+            // Another dashboard restarted the phase a few seconds later.
+            await fixtures.startedSecondsAgo(first.id, 10);
+            const [{ started_at: otherStart }] = await query(
+                "SELECT started_at FROM stages WHERE id = $1;", [first.id]);
+            const items = [sdItem(firstKey, { points: 5 })];
+
+            const stale = await putItems(activity, first.id, { items, restart: true,
+                expectedStartedAt: seenStart.toISOString() }, teacher);
+
+            assert.deepEqual([stale.status, stale.body.code], [409, "PHASE_RESTARTED"]);
+            assert.equal(stale.body.startedAt ? new Date(stale.body.startedAt).toISOString() : null,
+                otherStart.toISOString());
+            assert.deepEqual(await snapshotOf(activity), activity.snapshot, "nothing is written");
+            assert.deepEqual(await restartsOf(activity), []);
+            assert.equal((await instancesOf(first.id)).filter(row => row.superseded_at).length, 0);
+            assert.deepEqual(events, []);
+
+            const invalid = await putItems(activity, first.id,
+                { items, restart: true, expectedStartedAt: "soon" }, teacher);
+            assert.deepEqual([invalid.status, invalid.body.code], [400, "INVALID_REQUEST"]);
+
+            const current = await putItems(activity, first.id, { items, restart: true,
+                expectedStartedAt: otherStart.toISOString() }, teacher);
+            assert.equal(current.status, 200, JSON.stringify(current.body));
+            assert.equal(current.body.restarted, true);
+            assert.equal((await restartsOf(activity)).length, 1);
+            await new Promise(resolve => setTimeout(resolve, 50));
+        });
 
     it("refuses a finished phase", async () => {
         const activity = await fixtures.createActivity(teacher, [student], [{}, {}]);

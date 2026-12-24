@@ -52,12 +52,14 @@ const GROUP_ROWS = [
 describe("dashboardTab", () => {
     it("opens on the responses", () => {
         assert.equal(DEFAULT_DASHBOARD_TAB, "responses");
-        assert.deepEqual(DASHBOARD_TABS, ["responses", "case", "design", "participants"]);
+        assert.deepEqual(DASHBOARD_TABS,
+            ["responses", "case", "design", "corrections", "participants"]);
     });
 
     it("takes a known tab and falls back to the responses", () => {
         assert.equal(dashboardTab("case"), "case");
         assert.equal(dashboardTab("participants"), "participants");
+        assert.equal(dashboardTab("corrections"), "corrections");
         assert.equal(dashboardTab("info"), "responses");
         assert.equal(dashboardTab(undefined), "responses");
     });

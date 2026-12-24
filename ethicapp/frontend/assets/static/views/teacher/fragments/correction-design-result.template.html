@@ -1,0 +1,40 @@
+<!-- What a correction carried to the library design (epic #1414, #1423,
+     wave 4 contract 26): helpers/correction-outcomes.js designCarryView() in
+     $ctrl.designView, after the correction was saved ($ctrl.result). -->
+<div class="correction-design-result">
+    <p class="alert alert-success" role="status">
+        <i class="fa-solid fa-check" aria-hidden="true"></i>
+        {{ $ctrl.result.savedKey | translate:{ number: $ctrl.result.phaseNumber } }}
+    </p>
+
+    <div class="alert alert-warning" role="status" ng-if="$ctrl.designView.status === 'error'">
+        <p>{{ $ctrl.designView.errorKey | translate }}</p>
+        <p ng-if="$ctrl.designView.editUrl">
+            <a ng-href="{{ $ctrl.designView.editUrl }}" target="_blank" rel="noopener">
+                <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                {{ 'corrections_design_open_editor' | translate }}
+            </a>
+        </p>
+    </div>
+
+    <p ng-if="$ctrl.designView.status === 'applied'">
+        <i class="fa-solid fa-check text-success" aria-hidden="true"></i>
+        {{ 'corrections_design_applied' | translate }}
+    </p>
+    <p ng-if="$ctrl.designView.status === 'partial'">
+        {{ 'corrections_design_partial' | translate }}
+    </p>
+    <p ng-if="$ctrl.designView.status === 'skipped'">
+        {{ 'corrections_design_skipped' | translate }}
+    </p>
+    <p ng-if="$ctrl.designView.status === 'nothing'" class="text-muted">
+        {{ 'corrections_design_nothing' | translate }}
+    </p>
+
+    <div class="correction-design-skipped" ng-repeat="group in $ctrl.designView.skipped track by group.reason">
+        <p class="correction-design-skipped-reason">{{ group.key | translate }}</p>
+        <ul>
+            <li ng-repeat="target in group.targets track by $index">{{ target.key | translate:target.params }}<span ng-if="target.text">: {{ target.text }}</span></li>
+        </ul>
+    </div>
+</div>

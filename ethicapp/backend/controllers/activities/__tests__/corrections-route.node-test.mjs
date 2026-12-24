@@ -333,11 +333,39 @@ describe("PUT /activities/:session_id/phases/:phase_id/items (#1420)", () => {
             phase:         { phaseId: 102 },
             teacherId:     OWNER.uid,
             items:         ITEMS,
-            restart:       true,
-            reason:        "Wrong scale",
-            applyToDesign: false,
+            restart:           true,
+            reason:            "Wrong scale",
+            applyToDesign:     false,
+            expectedStartedAt: undefined,
         }]]);
     });
+
+    it("passes the start the teacher saw, as the restart route reads it (#1423)", async () => {
+        await put(PHASE_ITEMS_PATH,
+            { items: ITEMS, restart: true, expectedStartedAt: "2026-12-24T10:00:00-03:00" });
+        await put(PHASE_ITEMS_PATH, { items: ITEMS, restart: true, expectedStartedAt: null });
+        assert.deepEqual(calls.map(([, request]) => request.expectedStartedAt),
+            ["2026-12-24T13:00:00.000Z", null]);
+    });
+
+    it("refuses an expectedStartedAt that is not a time with 400 (#1423)", async () => {
+        for (const expectedStartedAt of ["yesterday", 5, {}]) {
+            const response = await put(PHASE_ITEMS_PATH,
+                { items: ITEMS, restart: true, expectedStartedAt });
+            assert.deepEqual([response.status, response.body.code], [400, "INVALID_REQUEST"]);
+        }
+        assert.deepEqual(calls, []);
+    });
+
+    it("answers a restart made since the start the teacher saw with 409 PHASE_RESTARTED and the new start (#1423)",
+        async () => {
+            outcome = { status: "restart_refused",
+                restart: { status: "changed", startedAt: "2026-12-24T13:05:00.000Z" } };
+            const response = await put(PHASE_ITEMS_PATH,
+                { items: ITEMS, restart: true, expectedStartedAt: "2026-12-24T13:00:00.000Z" });
+            assert.deepEqual([response.status, response.body.code, response.body.startedAt],
+                [409, "PHASE_RESTARTED", "2026-12-24T13:05:00.000Z"]);
+        });
 
     it("defaults restart to false and the reason to none", async () => {
         await put(PHASE_ITEMS_PATH, { items: ITEMS });

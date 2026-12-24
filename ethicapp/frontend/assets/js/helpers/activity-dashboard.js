@@ -7,7 +7,9 @@
 
 import { phaseModeKey } from "./activity-bar.js";
 
-export const DASHBOARD_TABS = Object.freeze(["responses", "case", "design", "participants"]);
+export const DASHBOARD_TABS = Object.freeze([
+    "responses", "case", "design", "corrections", "participants",
+]);
 export const DEFAULT_DASHBOARD_TAB = "responses";
 
 // From this viewport width the rail is wide enough to open the "This phase"

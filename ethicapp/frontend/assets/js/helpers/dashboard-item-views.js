@@ -108,15 +108,24 @@ export function itemView(itemType) {
         : UNAVAILABLE_ITEM_VIEW;
 }
 
+// An instance's revision, 1 when it has none.
+function revisionOf(item) {
+    const revision = Number(item?.revision);
+    return Number.isInteger(revision) && revision > 0 ? revision : 1;
+}
+
 /**
  * A phase's items as the response tables and the detail show them, in their
  * order: the descriptor's item instances by position, numbered from 1 as the
  * tables' columns. Each is
  *
  *     { number, itemInstanceId, itemKey, itemType, available, detailTemplate,
- *       text, contentType, plainText, leftPole, rightPole, range, justify }
+ *       text, contentType, plainText, leftPole, rightPole, range, justify,
+ *       revision }
  *
- * where `plainText` is the text on one line, for the column header's tip.
+ * where `plainText` is the text on one line, for the column header's tip,
+ * and `revision` the instance's revision, above 1 once the teacher corrected
+ * its text (epic #1414): the column header marks it.
  *
  * @param {{ items?: Array<Object> }} phaseDescriptor
  * @returns {Array<Object>}
@@ -142,6 +151,7 @@ export function phaseItems(phaseDescriptor) {
                 plainText:      toPlainText(described.text, described.contentType)
                     .replace(/\s+/gu, " ")
                     .trim(),
+                revision: revisionOf(item),
             };
         });
 }

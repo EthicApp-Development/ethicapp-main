@@ -61,6 +61,7 @@ describe("phaseItems", () => {
                 { itemInstanceId: 20, itemKey: "a", itemType: "semantic-differential", position: 0,
                     definition: SD_DEFINITION },
                 { itemInstanceId: "22", itemKey: "c", itemType: "semantic-differential", position: 2,
+                    revision: 3,
                     definition: { ...SD_DEFINITION, q_text: "", q_text_content_type: undefined,
                         l_pole: "", points: 0, just_required: false } },
             ],
@@ -82,7 +83,9 @@ describe("phaseItems", () => {
             rightPole:      "Muy justo",
             range:          7,
             justify:        true,
+            revision:       1,
         });
+        assert.equal(items[2].revision, 3, "a corrected item keeps its revision (#1423)");
         assert.equal(items[1].plainText, "", "an unavailable item shows no text");
         assert.equal(items[1].range, 0);
         assert.deepEqual([items[2].leftPole, items[2].range, items[2].justify], [null, 0, false]);

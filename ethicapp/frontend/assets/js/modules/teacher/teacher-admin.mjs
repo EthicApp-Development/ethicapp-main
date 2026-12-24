@@ -28,6 +28,14 @@ import { TeacherGroupChatService } from "../../services/teacher-group-chat.servi
 import { TeacherToastService } from "../../services/teacher-toast.service.js";
 import { TutorModesService } from "../../services/tutor-modes.service.js";
 import { ActivityReportsService } from "../../services/activity-reports.service.js";
+// Corrections and restarts of a running activity, from the dashboard (epic #1414, #1423).
+import { ActivityCorrectionsService } from "../../services/activity-corrections.service.js";
+import { ItemCorrectionDialogService } from "../../services/item-correction-dialog.service.js";
+import {
+    PhaseInstructionsDialogService,
+} from "../../services/phase-instructions-dialog.service.js";
+import { PhaseItemsDialogService } from "../../services/phase-items-dialog.service.js";
+import { PhaseRestartDialogService } from "../../services/phase-restart-dialog.service.js";
 import UserProfileService from "../../services/user-profile.service.js";
 import SocketService from '../../services/socket.service.js';
 import { guardTranslationInstant } from "../../helpers/translation-id-guard.js";
@@ -74,6 +82,15 @@ app.factory("ActivityStateService", ["$http", "TeacherSocketService", ActivitySt
     .factory("DesignAnalysesService", ["$http", DesignAnalysesService])
     .factory("TutorModesService", ["$http", TutorModesService])
     .factory("ActivityReportsService", ["$http", ActivityReportsService])
+    .factory("ActivityCorrectionsService", ["$http", ActivityCorrectionsService])
+    .factory("ItemCorrectionDialogService",
+        ["$uibModal", "ActivityCorrectionsService", ItemCorrectionDialogService])
+    .factory("PhaseInstructionsDialogService",
+        ["$uibModal", "ActivityCorrectionsService", PhaseInstructionsDialogService])
+    .factory("PhaseItemsDialogService",
+        ["$uibModal", "ActivityCorrectionsService", PhaseItemsDialogService])
+    .factory("PhaseRestartDialogService",
+        ["$uibModal", "ActivityStateService", PhaseRestartDialogService])
     .factory("LanguageCatalogService", ["$http", "$translate", LanguageCatalogService])
     .factory("TagCatalogService", ["$http", "$translate", TagCatalogService])
     .factory("TakeoutService", ["$http", TakeoutService]);
@@ -355,6 +372,8 @@ import activityActionNoticeComponent from "../../components/activity-action-noti
 import activitiesEmptyPageComponent from "../../components/activities-empty-page.component.js";
 // "Download my data" on the profile page (#1303).
 import takeoutSectionComponent from "../../components/takeout-section.component.js";
+// The activity dashboard's Corrections tab (epic #1414, #1423).
+import activityCorrectionsComponent from "../../components/activity-corrections.component.js";
 
 app.component('activityDescription', activityDescriptionComponent);
 app.component("activitiesTable", activitiesTableComponent);
@@ -410,6 +429,7 @@ app.component("toast", teacherToastComponent);
 app.component("activityActionNotice", activityActionNoticeComponent);
 app.component("activitiesEmptyPage", activitiesEmptyPageComponent);
 app.component("takeoutSection", takeoutSectionComponent);
+app.component("activityCorrections", activityCorrectionsComponent);
 
 import { userRolesFilter } from '../../filters/user-roles.filter.js';
 app.filter("roleTranslate", ["$translate", userRolesFilter]);

@@ -1,0 +1,61 @@
+<!-- The dashboard's "Edit instructions" dialog for a phase (epic #1414,
+     #1423). services/phase-instructions-dialog.service.js. -->
+<div class="modal-header">
+    <button type="button" class="close" ng-click="$ctrl.cancel()" ng-disabled="$ctrl.submitting"
+        ng-if="$ctrl.step !== 'result'" aria-label="{{ 'cancel' | translate }}">
+        <span aria-hidden="true">&times;</span>
+    </button>
+    <h4 id="phaseInstructionsTitle" class="modal-title">
+        {{ 'corrections_instructions_dialog_title' | translate:{ number: $ctrl.phase.number } }}
+    </h4>
+</div>
+
+<div id="phaseInstructionsBody" class="modal-body correction-dialog-body"
+    aria-busy="{{ $ctrl.submitting ? 'true' : 'false' }}">
+    <div ng-if="$ctrl.step === 'edit'">
+        <p class="help-block">{{ 'corrections_instructions_help' | translate }}</p>
+        <div class="form-group">
+            <label for="phase-instructions-text" ng-if="$ctrl.editor === 'plain'">{{ 'phase_instructions_title' | translate }}</label>
+            <textarea id="phase-instructions-text" class="form-control" rows="5"
+                ng-if="$ctrl.editor === 'plain'"
+                ng-class="{ 'input-warning': $ctrl.isBlank() }"
+                ng-model="$ctrl.form.instructions"></textarea>
+            <rich-text-editor ng-if="$ctrl.editor === 'markdown'"
+                text="$ctrl.form.instructions"
+                content-type="$ctrl.contentType"
+                label="{{ 'phase_instructions_title' | translate }}"
+                invalid="$ctrl.isBlank()"
+                on-change="$ctrl.setInstructions(text)">
+            </rich-text-editor>
+        </div>
+
+        <div class="checkbox">
+            <label>
+                <input type="checkbox" ng-model="$ctrl.form.applyToDesign">
+                {{ 'corrections_apply_to_design' | translate }}
+            </label>
+            <p class="help-block">{{ 'corrections_apply_to_design_help' | translate }}</p>
+        </div>
+
+        <div ng-include="'/assets/static/views/teacher/fragments/correction-error.template.html'"></div>
+    </div>
+
+    <div ng-if="$ctrl.step === 'result'"
+        ng-include="'/assets/static/views/teacher/fragments/correction-design-result.template.html'"></div>
+</div>
+
+<div class="modal-footer">
+    <div ng-if="$ctrl.step === 'edit'">
+        <button type="button" class="btn btn-default" ng-disabled="$ctrl.submitting"
+            ng-click="$ctrl.cancel()">{{ 'cancel' | translate }}</button>
+        <button type="button" class="btn btn-primary phase-instructions-save"
+            ng-disabled="!$ctrl.canSave()" ng-click="$ctrl.save()">
+            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true" ng-if="$ctrl.submitting"></i>
+            {{ ($ctrl.submitting ? 'corrections_saving' : 'corrections_save') | translate }}
+        </button>
+    </div>
+    <div ng-if="$ctrl.step === 'result'">
+        <button type="button" class="btn btn-primary" autofocus
+            ng-click="$ctrl.close()">{{ 'corrections_close' | translate }}</button>
+    </div>
+</div>

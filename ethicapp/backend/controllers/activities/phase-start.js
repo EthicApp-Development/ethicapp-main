@@ -94,8 +94,9 @@ export function restartRefusal(result) {
 }
 
 // undefined when absent, null when null, a valid time's ISO string, or false
-// when it is not a time.
-function expectedStartedAtOf(body) {
+// when it is not a time. The structural correction route reads it too
+// (controllers/activities/corrections.js).
+export function expectedStartedAtOf(body) {
     if (!body || !Object.hasOwn(body, "expectedStartedAt")) {
         return undefined;
     }

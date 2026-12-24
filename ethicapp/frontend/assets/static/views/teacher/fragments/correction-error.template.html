@@ -1,0 +1,9 @@
+<!-- Why the server refused a correction or a restart (epic #1414, #1423):
+     helpers/correction-outcomes.js correctionErrorView() in $ctrl.error,
+     with the item-level details of an invalid correction. -->
+<div class="alert alert-danger correction-error" role="alert" ng-if="$ctrl.error">
+    <p>{{ $ctrl.error.key | translate:$ctrl.error.params }}</p>
+    <ul ng-if="$ctrl.error.details.length > 0">
+        <li ng-repeat="detail in $ctrl.error.details track by $index">{{ detail.key | translate:detail.params }}</li>
+    </ul>
+</div>

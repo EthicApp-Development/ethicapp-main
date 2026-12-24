@@ -1,6 +1,12 @@
 // The downloads of the activity reports page (#1375, epic #1364): one
 // responses report per item type present in the activity, and the chat
 // transcript by room. Plain functions with no AngularJS dependency.
+//
+// Both leave out what corrections replaced (epic #1414): the answers to item
+// instances a phase restart superseded and the chat rooms it closed. With
+// `includeSuperseded` they are included (`include_superseded=true`, #1421),
+// the responses report with a `superseded` column and the transcript with
+// `room_closed_at`.
 
 // The translation key of each item type's name; another type gets the
 // generic one.
@@ -23,14 +29,16 @@ export function reportsUrl(sessionId) {
 }
 
 /** The responses CSV of one item type, every iteration of each response. */
-export function responsesReportUrl(sessionId, itemType) {
+export function responsesReportUrl(sessionId, itemType, { includeSuperseded = false } = {}) {
     return `/activity/${encodeURIComponent(sessionId)}/full_report`
-        + `?item_type=${encodeURIComponent(itemType)}`;
+        + `?item_type=${encodeURIComponent(itemType)}`
+        + (includeSuperseded === true ? "&include_superseded=true" : "");
 }
 
-/** The chat transcript CSV of every room of the activity. */
-export function chatTranscriptUrl(sessionId) {
-    return `/activity/${encodeURIComponent(sessionId)}/chat_transcript`;
+/** The chat transcript CSV of the activity's rooms. */
+export function chatTranscriptUrl(sessionId, { includeSuperseded = false } = {}) {
+    return `/activity/${encodeURIComponent(sessionId)}/chat_transcript`
+        + (includeSuperseded === true ? "?include_superseded=true" : "");
 }
 
 /**
