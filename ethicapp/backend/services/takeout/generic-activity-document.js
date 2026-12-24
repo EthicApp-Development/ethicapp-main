@@ -29,10 +29,14 @@ import {
  *
  * The document holds the design the activity ran, as its snapshot (#1368),
  * never the live design; each phase with its groups, item instances
- * (superseded ones included) and chat rooms; every response iteration; every
- * chat message; and the AI service results and mediation decisions, which
- * refer to item instances, responses, messages and rooms by id. Values are
- * mapped defensively (activity-document-common.js).
+ * (superseded ones included, each with its stored text revisions) and chat
+ * rooms; every response iteration; every chat message; the AI service
+ * results and mediation decisions, which refer to item instances, responses,
+ * messages and rooms by id; and the activity's phase restarts (epic #1414,
+ * #1421). Values are mapped defensively (activity-document-common.js).
+ *
+ * No one is named as the author of a correction or a restart: only the
+ * activity's teacher, who makes the package, can correct or restart it.
  */
 
 export const GENERIC_ACTIVITY_EXPORT_SCHEMA_VERSION = "ethicapp-activity-export/v2";
@@ -75,7 +79,21 @@ function designPhaseKeyOf(snapshot, number) {
     return index !== null && index <= phases.length ? toUuid(phases[index - 1]?.key) : null;
 }
 
-function mapItemInstance(row) {
+/**
+ * A stored revision of an item instance (`item_instance_revisions`, V59):
+ * its number, its definition, when it took effect and the teacher's reason.
+ * Revision 1 is dated when the instance was materialized and has no reason.
+ */
+function mapItemRevision(row) {
+    return {
+        revision:    toLocalId(row.revision),
+        definition:  toJsonObject(row.definition),
+        correctedAt: toIsoDateTime(row.corrected_at),
+        reason:      toText(row.reason),
+    };
+}
+
+function mapItemInstance(row, revisionRows = []) {
     const supersededAt = toIsoDateTime(row.superseded_at);
     return {
         id:               toLocalId(row.id),
@@ -88,6 +106,9 @@ function mapItemInstance(row) {
         createdAt:        toIsoDateTime(row.created_at),
         superseded:       supersededAt !== null,
         supersededAt,
+        revisions:        revisionRows
+            .map(mapItemRevision)
+            .filter(revision => hasRequired(revision, ["revision", "definition", "correctedAt"])),
     };
 }
 
@@ -106,14 +127,45 @@ function mapChatRoom(row) {
     };
 }
 
-function mapPhase(row, { snapshot, groups, itemInstances, chatRooms }) {
+function mapPhase(row, { snapshot, groups, itemInstances, revisionsByInstance, chatRooms }) {
+    const revisionsOf = instance => revisionsByInstance.get(toLocalId(instance.id)) ?? [];
+    const instances = itemInstances
+        .map(instance => mapItemInstance(instance, revisionsOf(instance)))
+        .filter(isUsableItemInstance);
     return {
         ...mapPhaseColumns(row),
         designPhaseKey: designPhaseKeyOf(snapshot, row.number),
         groups:         mapGroups(groups),
-        itemInstances:  itemInstances.map(mapItemInstance).filter(isUsableItemInstance),
+        itemInstances:  instances,
         chatRooms:      chatRooms.map(mapChatRoom).filter(room => room.id !== null),
     };
+}
+
+/**
+ * A restart of a phase in progress (`phase_restarts`, V59, #1417): its phase,
+ * when it happened, the teacher's reason, whether a structural correction
+ * caused it, and how many item instances it superseded, chat rooms it
+ * closed and AI service jobs it cancelled. Those instances' `supersededAt`
+ * and rooms' `closedAt` are its `restartedAt`: one transaction wrote them
+ * all with the same time (epic #1414, wave 2 contract 11).
+ */
+function mapPhaseRestart(row) {
+    return {
+        id:                   toLocalId(row.id),
+        phaseId:              toLocalId(row.phase_id),
+        phaseNumber:          toInteger(row.phase_number),
+        restartedAt:          toIsoDateTime(row.restarted_at),
+        reason:               toText(row.reason),
+        structuralCorrection: row.structural_correction === true,
+        supersededInstances:  toCount(row.superseded_instances),
+        closedRooms:          toCount(row.closed_rooms),
+        cancelledJobs:        toCount(row.cancelled_jobs),
+    };
+}
+
+function toCount(value) {
+    const count = toInteger(value);
+    return count !== null && count >= 0 ? count : null;
 }
 
 function mapResponse(row) {
@@ -207,6 +259,9 @@ function mapMediationDecision(row, messageRows) {
  * @param {Object[]} activity.groups - GROUPS_SQL rows.
  * @param {Object[]} activity.participants - PARTICIPANTS_SQL rows.
  * @param {Object[]} activity.itemInstances - ITEM_INSTANCES_SQL rows.
+ * @param {Object[]} activity.itemInstanceRevisions - ITEM_INSTANCE_REVISIONS_SQL
+ *     rows.
+ * @param {Object[]} activity.phaseRestarts - PHASE_RESTARTS_SQL rows.
  * @param {Object[]} activity.chatRooms - CHAT_ROOMS_SQL rows.
  * @param {Object[]} activity.responses - RESPONSES_SQL rows.
  * @param {Object[]} activity.chatMessages - CHAT_MESSAGES_SQL rows.
@@ -225,6 +280,8 @@ export function buildGenericActivityDocument({
     groups = [],
     participants = [],
     itemInstances = [],
+    itemInstanceRevisions = [],
+    phaseRestarts = [],
     chatRooms = [],
     responses = [],
     chatMessages = [],
@@ -237,6 +294,8 @@ export function buildGenericActivityDocument({
     const byPhase = rows => groupBy(rows, row => toLocalId(row.phase_id));
     const groupsByPhase = byPhase(groups);
     const itemsByPhase = byPhase(itemInstances);
+    const revisionsByInstance = groupBy(itemInstanceRevisions,
+        row => toLocalId(row.item_instance_id));
     const roomsByPhase = byPhase(chatRooms);
     const linksByDecision = groupBy(mediationDecisionMessages,
         row => toLocalId(row.decision_row_id));
@@ -256,9 +315,16 @@ export function buildGenericActivityDocument({
                     snapshot,
                     groups:        groupsByPhase.get(phaseId) ?? [],
                     itemInstances: itemsByPhase.get(phaseId) ?? [],
+                    revisionsByInstance,
                     chatRooms:     roomsByPhase.get(phaseId) ?? [],
                 });
             }),
+        restarts: phaseRestarts
+            .map(mapPhaseRestart)
+            .filter(restart => hasRequired(restart, [
+                "id", "phaseId", "phaseNumber", "restartedAt", "supersededInstances",
+                "closedRooms", "cancelledJobs",
+            ])),
         responses: responses
             .map(mapResponse)
             .filter(response => hasRequired(response, [

@@ -16,10 +16,17 @@ import { externalAgentAuthorNameSql } from "../../helpers/external-agent-author.
  * references (#1376, #1399): the item instance, response, chat message and
  * room, and the decision's message links.
  *
+ * The corrections of a running activity (V59, epic #1414, #1421) are read
+ * from `item_instance_revisions` and `phase_restarts`, which reach the
+ * session through the item instance and directly.
+ *
  * Privacy: no statement reads `users.mail` or
  * `external_service_results.raw_payload` into a column. The only read of
  * raw_payload is inside externalAgentAuthorNameSql, which yields the name an
- * AI service's agent had in a room, the name the reports show (#1026).
+ * AI service's agent had in a room, the name the reports show (#1026). No
+ * statement reads who corrected an item (`corrected_by`) or restarted a
+ * phase (`restarted_by`): the activity's teacher, who makes the package, is
+ * the only one who can.
  */
 
 // Every item instance, superseded ones included (a phase restart replaces
@@ -40,6 +47,46 @@ export const ITEM_INSTANCES_SQL = `
     FROM item_instances AS ii
     WHERE ii.session_id = ANY($1::integer[])
     ORDER BY ii.session_id, ii.phase_id, ii.position, ii.id
+`;
+
+// Every stored revision of the session's item instances (V59), superseded
+// instances included, in instance and revision order. An instance has rows
+// only once corrected (#1418): its first correction stores revision 1, the
+// definition it was materialized with, and every correction the next one.
+export const ITEM_INSTANCE_REVISIONS_SQL = `
+    SELECT
+        ii.session_id,
+        iir.item_instance_id,
+        iir.revision,
+        iir.definition,
+        iir.corrected_at,
+        iir.reason
+    FROM item_instance_revisions AS iir
+    INNER JOIN item_instances AS ii
+        ON ii.id = iir.item_instance_id
+    WHERE ii.session_id = ANY($1::integer[])
+    ORDER BY ii.session_id, iir.item_instance_id, iir.revision
+`;
+
+// Every restart of a phase in progress (V59, #1417), with its phase's
+// number, in the order they happened.
+export const PHASE_RESTARTS_SQL = `
+    SELECT
+        pr.session_id,
+        pr.id,
+        pr.phase_id,
+        st.number AS phase_number,
+        pr.restarted_at,
+        pr.reason,
+        pr.structural_correction,
+        pr.superseded_instances,
+        pr.closed_rooms,
+        pr.cancelled_jobs
+    FROM phase_restarts AS pr
+    INNER JOIN stages AS st
+        ON st.id = pr.phase_id
+    WHERE pr.session_id = ANY($1::integer[])
+    ORDER BY pr.session_id, pr.restarted_at, pr.id
 `;
 
 // Every room, closed ones included, in phase, group and opening order.

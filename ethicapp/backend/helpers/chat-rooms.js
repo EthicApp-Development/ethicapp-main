@@ -51,13 +51,21 @@ export const PHASE_OPEN_ROOMS_SQL = `
     ORDER BY r.group_id, r.id
 `;
 
+// The room a group of a phase reads, first among the group's rooms aliased
+// `r`: the open one, or else the latest closed one. LATEST_ROOM_SQL, the
+// rooms of the teacher's APIs (SESSION_CHAT_ROOMS_SQL,
+// helpers/teacher-activity-items.js) and the dashboard's message counts
+// (PHASE_MESSAGE_COUNT_SQL, helpers/chat-helper.js) choose with this order,
+// so the counts are those of the room the chat panel shows (#1421).
+export const SHOWN_ROOM_ORDER_SQL = "(r.closed_at IS NULL) DESC, r.opened_at DESC, r.id DESC";
+
 // $1 phase id, $2 group id. The open room, or else the latest closed one.
 export const LATEST_ROOM_SQL = `
     SELECT ${ROOM_COLUMNS}
     FROM chat_rooms AS r
     WHERE r.phase_id = $1
       AND r.group_id = $2
-    ORDER BY (r.closed_at IS NULL) DESC, r.opened_at DESC, r.id DESC
+    ORDER BY ${SHOWN_ROOM_ORDER_SQL}
     LIMIT 1
 `;
 

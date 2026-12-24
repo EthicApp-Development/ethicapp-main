@@ -205,6 +205,104 @@ test("superseded and supersededAt agree", () => {
     assertInvalid(withInstance({ ...current, definition: null }), "a missing definition");
 });
 
+// ─── Corrections and restarts (epic #1414, #1421) ────────────────────────────
+
+const correctedInstance = document => teamPhase(document).itemInstances
+    .find(instance => instance.revisions.length > 0);
+
+test("a corrected instance lists every revision from 1, the last one its definition", () => {
+    for (const { file, document } of examples) {
+        for (const instance of document.phases.flatMap(phase => phase.itemInstances)) {
+            const { revisions } = instance;
+            if (revisions.length === 0) {
+                assert.equal(instance.revision, 1, `${file} instance ${instance.id} was never corrected`);
+                continue;
+            }
+            assert.deepEqual(revisions.map(revision => revision.revision),
+                Array.from({ length: instance.revision }, (_, index) => index + 1),
+                `${file} instance ${instance.id} lists revisions 1 to ${instance.revision}`);
+            assert.deepEqual(revisions.at(-1).definition, instance.definition);
+            assert.equal(revisions[0].reason, null, "revision 1 has no reason");
+            const times = revisions.map(revision => Date.parse(revision.correctedAt));
+            assert.deepEqual([...times].sort((a, b) => a - b), times, "revisions in time order");
+            for (const revision of revisions) {
+                assertValid(revision.definition, `${file} instance ${instance.id} revision ${revision.revision}`,
+                    itemValidator(instance.definitionSchema));
+            }
+        }
+    }
+    const document = exampleDocument();
+    const corrected = correctedInstance(document);
+    assert.ok(corrected, "the example has a corrected instance");
+    assert.notEqual(corrected.revisions[0].definition.q_text, corrected.definition.q_text);
+    const answered = document.responses.filter(response => response.itemInstanceId === corrected.id);
+    assert.ok(answered.length > 0 && answered.every(response => corrected.revisions
+        .some(revision => revision.revision === response.itemRevision)),
+    "each response names a listed revision");
+});
+
+test("a revision has its number, definition and time, and no corrector", () => {
+    const document = exampleDocument();
+    const [first, second] = correctedInstance(document).revisions;
+    const withRevisions = (revisions) => {
+        const changed = structuredClone(document);
+        correctedInstance(changed).revisions = revisions;
+        return changed;
+    };
+    assertValid(withRevisions([first, second]), "the example's revisions");
+    assertInvalid(withRevisions([{ ...first, revision: 0 }, second]), "revision 0");
+    assertInvalid(withRevisions([first, { ...second, correctedAt: null }]), "a revision without its time");
+    assertInvalid(withRevisions([first, { ...second, definition: "text" }]),
+        "a definition that is not an object");
+    assertInvalid(withRevisions([first, { ...second, correctedBy: 50 }]), "a corrector");
+    const { reason, ...withoutReason } = second;
+    assert.ok(reason);
+    assertInvalid(withRevisions([first, withoutReason]), "a revision without its reason key");
+});
+
+test("restarts name a phase and match the instances and rooms they replaced by time", () => {
+    for (const { file, document } of examples) {
+        for (const restart of document.restarts ?? []) {
+            const phase = document.phases.find(candidate => candidate.id === restart.phaseId);
+            assert.ok(phase, `${file} restart ${restart.id} names a phase of the document`);
+            assert.equal(restart.phaseNumber, phase.number);
+            const superseded = phase.itemInstances
+                .filter(instance => instance.supersededAt === restart.restartedAt);
+            const closed = phase.chatRooms.filter(room => room.closedAt === restart.restartedAt);
+            assert.equal(superseded.length, restart.supersededInstances, `${file} superseded instances`);
+            assert.equal(closed.length, restart.closedRooms, `${file} closed rooms`);
+            assert.ok(phase.chatRooms.some(room => room.openedAt === restart.restartedAt),
+                `${file} the restart opened a room`);
+            assert.equal(phase.clock.startedAt, restart.restartedAt, `${file} the clock started again`);
+        }
+    }
+    assert.equal(exampleDocument().restarts.length, 1, "the example has a restart");
+});
+
+test("a restart has its counts and the teacher's reason, and no one who restarted", () => {
+    const document = exampleDocument();
+    const [restart] = document.restarts;
+    const withRestart = changed => ({ ...document, restarts: [changed] });
+    assertValid(withRestart({ ...restart, reason: null }), "a restart without a reason");
+    assertValid(withRestart({ ...restart, structuralCorrection: true }), "a structural correction");
+    assertInvalid(withRestart({ ...restart, restartedBy: 50 }), "who restarted");
+    assertInvalid(withRestart({ ...restart, cancelledJobs: -1 }), "a negative count");
+    assertInvalid(withRestart({ ...restart, restartedAt: null }), "a restart without its time");
+    assertInvalid(withRestart({ ...restart, structuralCorrection: null }), "an unknown cause");
+    const { phaseNumber, ...withoutNumber } = restart;
+    assert.ok(phaseNumber);
+    assertInvalid(withRestart(withoutNumber), "a restart without its phase number");
+});
+
+test("a document written before #1421, without revisions or restarts, stays valid", () => {
+    const document = exampleDocument();
+    delete document.restarts;
+    for (const instance of document.phases.flatMap(phase => phase.itemInstances)) {
+        delete instance.revisions;
+    }
+    assertValid(document, "a document without revisions or restarts");
+});
+
 // ─── Responses ───────────────────────────────────────────────────────────────
 
 test("responses follow their response schemas and keep every iteration", () => {

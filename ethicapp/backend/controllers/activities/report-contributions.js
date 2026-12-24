@@ -71,7 +71,7 @@ function logLeftOut(details) {
 /**
  * What a contributed chat row may name: the session's phases, their item
  * instances and their groups, with each group's room in the phase (the open
- * one, else the latest).
+ * one, else the latest) and when that room was closed (null while open).
  *
  * @param {Object[]} phaseItemRows - `buildSessionPhaseItemsSql()` rows.
  * @param {Object[]} groupRows - `buildSessionGroupsSql()` rows.
@@ -87,6 +87,7 @@ export function buildSessionChatScope(phaseItemRows, groupRows, roomRows = []) {
                 items:       new Map(),
                 groups:      new Set(),
                 rooms:       new Map(),
+                roomsClosed: new Map(),
             });
         }
         if (row.item_instance_id !== null && row.item_instance_id !== undefined) {
@@ -97,9 +98,10 @@ export function buildSessionChatScope(phaseItemRows, groupRows, roomRows = []) {
         phases.get(row.phase_id)?.groups.add(row.team_id);
     }
     for (const row of roomRows) {
-        const rooms = phases.get(row.phase_id)?.rooms;
-        if (rooms && !rooms.has(row.team_id)) {
-            rooms.set(row.team_id, row.chat_room_id);
+        const phase = phases.get(row.phase_id);
+        if (phase && !phase.rooms.has(row.team_id)) {
+            phase.rooms.set(row.team_id, row.chat_room_id);
+            phase.roomsClosed.set(row.chat_room_id, row.closed_at ?? null);
         }
     }
     return { phases };
@@ -158,14 +160,16 @@ function contributedAuthorOf(row, { serviceId, agent }) {
 // A contributed chat row in the transcript's columns. The generator, not the
 // service, fills the identity columns: the row is the service's, with no chat
 // message, user or gender. It goes to the room of its phase and group, when
-// it names a group that has one.
+// it names a group that has one; `room_closed_at` is that room's, which only
+// the transcript with closed rooms writes.
 function attributedChatRow(row, { serviceId, agent, scope }) {
     const phase = scope.phases.get(row.phaseId);
     const item = row.itemInstanceId === null ? null : phase.items.get(row.itemInstanceId);
     const author = contributedAuthorOf(row, { serviceId, agent });
+    const chatRoomId = row.groupId === null ? null : phase.rooms.get(row.groupId) ?? null;
     return {
         id:                  null,
-        chat_room_id:        row.groupId === null ? null : phase.rooms.get(row.groupId) ?? null,
+        chat_room_id:        chatRoomId,
         phase_number:        phase.phaseNumber,
         team_id:             row.groupId,
         user_id:             null,
@@ -178,6 +182,7 @@ function attributedChatRow(row, { serviceId, agent, scope }) {
         reply_to:            null,
         item_key:            item?.item_key ?? null,
         time:                row.time,
+        room_closed_at:      chatRoomId === null ? null : phase.roomsClosed.get(chatRoomId) ?? null,
         phase_id:            row.phaseId,
         item_instance_id:    row.itemInstanceId,
     };
