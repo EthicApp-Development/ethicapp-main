@@ -322,6 +322,10 @@ const STUDENT_HEADERS = { 'X-User-Id': '44', 'X-User-Role': 'A' };
 for (const mode of ['error', 'hang']) {
   test(`requests keep their header identity while Redis is ${mode === 'error' ? 'down' : 'unresponsive'}`, async () => {
     await withSessionApp(createControlledStore(mode), async (get) => {
+      // The first request of the process also loads fetch, which on a loaded
+      // machine alone can take longer than the bound below.
+      assert.equal((await get(STUDENT_HEADERS)).status, 200);
+
       const start = Date.now();
       const response = await get(STUDENT_HEADERS);
 

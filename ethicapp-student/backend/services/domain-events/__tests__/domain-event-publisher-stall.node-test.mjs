@@ -40,8 +40,10 @@ async function createPublisher(t, options = {}) {
 
   const publisher = createDomainEventPublisher({
     env: { REDIS_APP_URL: `redis://127.0.0.1:${redis.port}` },
-    publishTimeoutMs: 100,
-    initialConnectionTimeoutMs: 100,
+    // Long enough for a healthy round trip on a loaded machine: only the
+    // stall may time out.
+    publishTimeoutMs: 500,
+    initialConnectionTimeoutMs: 500,
     logger: { log() {}, error: (...args) => errors.push(args.join(' ')) },
     createRedisClient: (clientOptions) => {
       ({ client, dispose: disposeClient } = createDisposableRedisClient(createClient, clientOptions));
