@@ -310,7 +310,7 @@ test("adoptDesignAnalysis: activities whose snapshot has the same hash adopt it"
     assert.deepEqual(adopted, [11, 13]);
     assert.equal(built.length, 2, "one hash per distinct snapshot");
     // Only activities whose session is not finished (review of wave 2, #1376).
-    assert.deepEqual(log[0].params, [4, "svc", 3, "sha256:h"]);
+    assert.deepEqual(log[0].params, [4, "svc", 3, "sha256:h", null], "no activity filter");
     // A copy that already holds the generation's hash is not a candidate
     // (epic #1414, contract 14).
     assert.match(log[0].statement, /AND ada\.input_hash IS DISTINCT FROM \$4/);
@@ -318,10 +318,13 @@ test("adoptDesignAnalysis: activities whose snapshot has the same hash adopt it"
     assert.match(log[0].statement, /AND s\.status IS DISTINCT FROM \$3/);
     const inserts = log.slice(1);
     assert.deepEqual(inserts.map(entry => entry.params), [
-        [11, 4, "svc", "sha256:h", "adopted"],
-        [13, 4, "svc", "sha256:h", "adopted"],
+        [11, 4, "svc", "sha256:h", "adopted", "f1"],
+        [13, 4, "svc", "sha256:h", "adopted", "f1"],
     ]);
     assert.match(inserts[0].statement, /AND da\.input_hash = \$4/);
+    // The snapshot the hash was computed from is checked at write time
+    // (wave 3 review L1).
+    assert.match(inserts[0].statement, /AND md5\(a\.design_snapshot::text\) = \$6/);
 });
 
 test("adoptDesignAnalysis: a result that is not ready, or has no hash, is offered to nobody", async () => {
@@ -450,9 +453,10 @@ test("adoptDesignAnalysis: a stale copy is replaced in place, a missing one inse
     assert.match(readopt.statement, /^UPDATE activity_design_analyses AS ada/);
     assert.match(readopt.statement, /AND ada\.input_hash IS DISTINCT FROM \$4/);
     assert.match(readopt.statement, /source = \$5, copied_at = now\(\)/);
-    assert.deepEqual(readopt.params, [21, 4, "svc", "sha256:h", "adopted"]);
+    assert.match(readopt.statement, /AND a\.id = ada\.activity_id AND md5\(a\.design_snapshot::text\) = \$6/);
+    assert.deepEqual(readopt.params, [21, 4, "svc", "sha256:h", "adopted", "f"]);
     assert.match(insert.statement, /^INSERT INTO activity_design_analyses/);
-    assert.deepEqual(insert.params, [22, 4, "svc", "sha256:h", "adopted"]);
+    assert.deepEqual(insert.params, [22, 4, "svc", "sha256:h", "adopted", "f"]);
 });
 
 test("adoptDesignAnalysis: a stale copy whose snapshot has another hash is kept", async () => {

@@ -67,9 +67,13 @@ export function createFixtures(query) {
             "INSERT INTO designs (creator, design) VALUES ($1, $2) RETURNING id;",
             [teacher.uid, snapshot]
         );
+        // The design's content revision, as a launch copies it (V60, #1434).
         await query(`
-            INSERT INTO activity (design, session, design_snapshot, design_schema_version)
-            VALUES ($1, $2, $3, 'ethicapp-design/v2');
+            INSERT INTO activity (design, session, design_snapshot, design_schema_version,
+                                  design_revision)
+            SELECT $1::integer, $2::integer, $3::jsonb, 'ethicapp-design/v2', content_revision
+            FROM designs
+            WHERE id = $1;
         `, [designId, sessionId, snapshot]);
         for (const student of students) {
             await query("INSERT INTO sesusers (sesid, uid) VALUES ($1, $2);", [sessionId, student.uid]);

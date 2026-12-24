@@ -19,12 +19,12 @@ const normalize = sql => sql.replace(/\s+/g, " ").trim();
 
 const SESSION_LOCK = "SELECT ai_service_policy_version_id FROM sessions WHERE id = $1 FOR UPDATE;";
 const SESSION_ACTIVITIES = "SELECT id, design FROM activity WHERE session = $1;";
-const DESIGN_SELECT = "SELECT design, complete FROM designs WHERE id = $1 FOR UPDATE;";
+const DESIGN_SELECT = "SELECT design, complete, content_revision FROM designs WHERE id = $1 FOR UPDATE;";
 const SAVEPOINT = "SAVEPOINT launch_design_analyses_copy;";
 const RELEASE_SAVEPOINT = "RELEASE SAVEPOINT launch_design_analyses_copy;";
 const ROLLBACK_TO_SAVEPOINT = "ROLLBACK TO SAVEPOINT launch_design_analyses_copy;";
-const ACTIVITY_INSERT = "INSERT INTO activity (design, session, design_snapshot, design_schema_version) "
-    + "VALUES ($1, $2, $3::jsonb, $4) RETURNING id;";
+const ACTIVITY_INSERT = "INSERT INTO activity (design, session, design_snapshot, design_schema_version, "
+    + "design_revision) VALUES ($1, $2, $3::jsonb, $4, $5) RETURNING id;";
 const ACTIVITY_ID = 88;
 
 // A complete ethicapp-design/v2 document, as a save stores it.
@@ -35,12 +35,14 @@ const V2_DOCUMENT = Object.freeze({
 });
 
 // A fake `pg` client that records statements, optionally failing on one of
-// them. `design` and `complete` are the document and the stored completeness
-// the launch reads from `designs`; `missing` answers no row. `activities` are
+// them. `design`, `complete` and `contentRevision` are the document, the
+// stored completeness and the content revision (V60) the launch reads from
+// `designs`; `missing` answers no row. `activities` are
 // the session's activity once it is locked (at most one, V57), and `pinned`
 // its policy version.
 function makeClient({
     failOn = null, design = V2_DOCUMENT, complete = true, missing = false, activities = [], pinned = 5,
+    contentRevision = 1,
 } = {}) {
     const log = [];
     const params = [];
@@ -60,7 +62,9 @@ function makeClient({
                 return { rows: activities };
             }
             if (statement === DESIGN_SELECT) {
-                return { rows: missing ? [] : [{ design, complete }] };
+                return {
+                    rows: missing ? [] : [{ design, complete, content_revision: contentRevision }],
+                };
             }
             if (statement === ACTIVITY_INSERT) {
                 return { rows: [{ id: ACTIVITY_ID }] };
@@ -263,6 +267,19 @@ test("launchActivity: stores the design's snapshot from the row it locked", asyn
     assert.deepEqual(JSON.parse(snapshot), V2_DOCUMENT);
     assert.equal(schemaVersion, "ethicapp-design/v2");
     assert.equal(log.at(-1), "COMMIT");
+});
+
+// Epic #1414 decision 9 (#1434): the activity records the design's content
+// revision of the row the launch holds FOR UPDATE.
+test("launchActivity: copies the design's content revision from the row it locked", async () => {
+    const { client, log, params } = makeClient({ contentRevision: 7 });
+    const { pin } = makePin(log);
+
+    await launchActivity(LAUNCH, deps(client, pin));
+
+    const insert = log.indexOf(ACTIVITY_INSERT);
+    assert.ok(insert > log.indexOf(DESIGN_SELECT), "after the design's row is locked");
+    assert.equal(params[insert - 1][4], 7);
 });
 
 // Every activity has a snapshot (V57): a document without a design schema

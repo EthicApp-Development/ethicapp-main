@@ -60,6 +60,14 @@ import {
  * `source = 'adopted'` and a new `copied_at` (epic #1414, wave 3 contract
  * 14), and the tutor finds the corrected question's typology in it again.
  *
+ * A correction can also bring the snapshot in line with an analysis that is
+ * already ready: a second activity of the design makes the correction a
+ * first one carried, after the design's regeneration completed. No
+ * generation runs then, so every committed correction offers the design's
+ * analyses to its own activity (offerDesignAnalysesAfterCorrection(), wave 3
+ * review M1), which re-adopts one whose input hash equals the corrected
+ * snapshot's.
+ *
  * When a stale copy is replaced, the inventory the new generation's hash was
  * computed with replaces the activity's inventory too, when it differs: the
  * new typology names that inventory's facts.
@@ -455,10 +463,73 @@ export async function offerDesignAnalysesAfterLaunch(
     }
 }
 
-// $1 activity id, $2 design id, $3 service id, $4 input hash, $5 source.
-// Replaces the activity's copy in place with the stored analysis, when that
-// analysis is still ready for $4 and the copy is stale: its input hash is
-// another. A copy that already holds $4 is never replaced.
+// $1 session id. The session's activity and its design (V57: at most one).
+const SESSION_ACTIVITY_SQL = `
+    SELECT id, design
+    FROM activity
+    WHERE session = $1;
+`;
+
+/**
+ * Offers the design's analyses to the activity of a session after a
+ * committed correction (epic #1414, wave 3 review M1): the correction may
+ * have made the snapshot match an analysis that is already ready, which no
+ * generation will offer again. Only the session's activity is a candidate
+ * (adoptDesignAnalysis()'s `activityId`). Runs after the correction commits,
+ * outside any transaction. Errors are logged and never thrown: the
+ * correction is committed.
+ *
+ * @param {{ sessionId: number|string }} args
+ * @param {Object} [dependencies] - As offerDesignAnalysesAfterLaunch()'s.
+ * @returns {Promise<number[]>} The activity's id when it adopted one.
+ */
+export async function offerDesignAnalysesAfterCorrection(
+    { sessionId },
+    { registry, loadCase = loadDesignCase, query = rpg2.execSQL } = {}
+) {
+    const validSessionId = positiveId(sessionId);
+    if (!validSessionId) {
+        return [];
+    }
+
+    try {
+        const activity = await queryOne(SESSION_ACTIVITY_SQL, [validSessionId], query);
+        const activityId = positiveId(activity?.id);
+        const designId = positiveId(activity?.design);
+        if (!activityId || !designId) {
+            return [];
+        }
+        const analyses = await queryRows(DEFERRED_ANALYSES_SQL, [designId, null], query);
+        const adopted = new Set();
+        for (const analysis of analyses) {
+            for (const id of await adoptDesignAnalysis(analysis,
+                { registry, loadCase, query, activityId })) {
+                adopted.add(id);
+            }
+        }
+        return [...adopted];
+    } catch (error) {
+        console.warn("[activity-design-analyses] Could not offer the design analyses to a "
+            + "corrected activity.", {
+            sessionId: validSessionId,
+            error:     error?.message || "Unknown error",
+        });
+        return [];
+    }
+}
+
+// The snapshot guard of an adoption (wave 3 review L1): the input hash is
+// computed outside any transaction, from the snapshot whose md5 fingerprint
+// is $6, so the write happens only while the activity's snapshot is still
+// that one. A correction committed in between changes the snapshot, and its
+// own offer (offerDesignAnalysesAfterCorrection()) decides again.
+const SNAPSHOT_UNCHANGED = "md5(a.design_snapshot::text) = $6";
+
+// $1 activity id, $2 design id, $3 service id, $4 input hash, $5 source, $6
+// the snapshot's fingerprint. Replaces the activity's copy in place with the
+// stored analysis, when that analysis is still ready for $4, the copy is
+// stale (its input hash is another) and the snapshot is still the one $4 was
+// computed from. A copy that already holds $4 is never replaced.
 export const READOPT_ACTIVITY_ANALYSIS_SQL = `
             UPDATE activity_design_analyses AS ada
             SET document_schema = da.document_schema,
@@ -466,10 +537,12 @@ export const READOPT_ACTIVITY_ANALYSIS_SQL = `
                 input_hash = da.input_hash,
                 source = $5,
                 copied_at = now()
-            FROM design_analyses AS da
+            FROM design_analyses AS da, activity AS a
             WHERE ada.activity_id = $1
               AND ada.service_id = $3
               AND ada.input_hash IS DISTINCT FROM $4
+              AND a.id = ada.activity_id
+              AND ${SNAPSHOT_UNCHANGED}
               AND da.design_id = $2
               AND da.service_id = $3
               AND da.input_hash = $4
@@ -497,12 +570,13 @@ const REPLACE_EVIDENCE_INVENTORY_SQL = `
 // evidence inventory its input carried. A failure is logged and does not stop
 // the other activities.
 async function readoptForActivity({
-    activityId, designId, serviceId, inputHash, evidenceInventory = null,
+    activityId, designId, serviceId, inputHash, snapshotFingerprint, evidenceInventory = null,
 }, query) {
     try {
-        const readopted = await queryOne(READOPT_ACTIVITY_ANALYSIS_SQL,
-            [activityId, designId, serviceId, inputHash, ACTIVITY_ANALYSIS_SOURCES.ADOPTED],
-            query) !== null;
+        const readopted = await queryOne(READOPT_ACTIVITY_ANALYSIS_SQL, [
+            activityId, designId, serviceId, inputHash, ACTIVITY_ANALYSIS_SOURCES.ADOPTED,
+            snapshotFingerprint,
+        ], query) !== null;
         if (readopted && isEvidenceInventory(evidenceInventory)) {
             await queryOne(REPLACE_EVIDENCE_INVENTORY_SQL, [
                 activityId,
@@ -526,27 +600,38 @@ async function readoptForActivity({
     }
 }
 
-// One activity's adoption, conditional on the stored analysis still holding
-// `inputHash`, with the evidence inventory its input carried. A failure (the
-// activity was deleted meanwhile) is logged and does not stop the other
-// activities.
-async function adoptForActivity({
-    activityId, designId, serviceId, inputHash, evidenceInventory = null,
-}, query) {
-    try {
-        const adopted = await queryOne(`
+// $1 activity id, $2 design id, $3 service id, $4 input hash, $5 source, $6
+// the snapshot's fingerprint. The first copy of an activity without one, on
+// the conditions of READOPT_ACTIVITY_ANALYSIS_SQL.
+export const ADOPT_ACTIVITY_ANALYSIS_SQL = `
             INSERT INTO activity_design_analyses
                 (activity_id, service_id, document_schema, document, input_hash, source)
-            SELECT $1, da.service_id, da.document_schema, da.document, da.input_hash, $5
+            SELECT a.id, da.service_id, da.document_schema, da.document, da.input_hash, $5
             FROM design_analyses AS da
+            INNER JOIN activity AS a
+                ON a.id = $1
             WHERE da.design_id = $2
               AND da.service_id = $3
               AND da.input_hash = $4
               AND ${READY_FOR_INPUT_HASH}
+              AND ${SNAPSHOT_UNCHANGED}
             ON CONFLICT (activity_id, service_id) DO NOTHING
             RETURNING activity_id;
-        `, [activityId, designId, serviceId, inputHash, ACTIVITY_ANALYSIS_SOURCES.ADOPTED], query)
-            !== null;
+        `;
+
+// One activity's adoption, conditional on the stored analysis still holding
+// `inputHash` and the activity's snapshot still being the one it was computed
+// from, with the evidence inventory its input carried. A failure (the
+// activity was deleted meanwhile) is logged and does not stop the other
+// activities.
+async function adoptForActivity({
+    activityId, designId, serviceId, inputHash, snapshotFingerprint, evidenceInventory = null,
+}, query) {
+    try {
+        const adopted = await queryOne(ADOPT_ACTIVITY_ANALYSIS_SQL, [
+            activityId, designId, serviceId, inputHash, ACTIVITY_ANALYSIS_SOURCES.ADOPTED,
+            snapshotFingerprint,
+        ], query) !== null;
         if (adopted) {
             await copyEvidenceInventory(sql => queryOne(sql.text, sql.values, query), {
                 activityId,
@@ -596,13 +681,14 @@ async function adoptForActivity({
  *
  * @param {Object} analysis - The design_analyses row completeDesignAnalysis()
  *     returned: `design_id`, `service_id`, `status`, `input_hash`.
- * @param {Object} [dependencies] - Overrides for tests: `registry`,
- *     `loadCase` and `query` (rpg2.execSQL's signature).
+ * @param {Object} [options] - `activityId` limits the candidates to that
+ *     activity (offerDesignAnalysesAfterCorrection()); overrides for tests:
+ *     `registry`, `loadCase` and `query` (rpg2.execSQL's signature).
  * @returns {Promise<number[]>} The ids of the activities that adopted it.
  */
 export async function adoptDesignAnalysis(
     analysis,
-    { registry, loadCase = loadDesignCase, query = rpg2.execSQL } = {}
+    { registry, loadCase = loadDesignCase, query = rpg2.execSQL, activityId = null } = {}
 ) {
     const designId = positiveId(analysis?.design_id);
     const serviceId = analysis?.service_id;
@@ -634,8 +720,9 @@ export async function adoptDesignAnalysis(
               AND a.design_snapshot IS NOT NULL
               AND s.status IS DISTINCT FROM $3
               AND ada.input_hash IS DISTINCT FROM $4
+              AND ($5::integer IS NULL OR a.id = $5::integer)
             ORDER BY a.id;
-        `, [designId, serviceId, FINISHED, inputHash], query);
+        `, [designId, serviceId, FINISHED, inputHash, positiveId(activityId)], query);
         if (candidates.length === 0) {
             return [];
         }
@@ -669,7 +756,8 @@ export async function adoptDesignAnalysis(
             const adopt = candidate.has_copy === true ? readoptForActivity : adoptForActivity;
             if (await adopt({
                 activityId, designId, serviceId, inputHash,
-                evidenceInventory: input.evidenceInventory,
+                snapshotFingerprint: candidate.snapshot_fingerprint,
+                evidenceInventory:   input.evidenceInventory,
             }, query)) {
                 adopted.push(activityId);
             }

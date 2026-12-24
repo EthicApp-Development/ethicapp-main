@@ -195,7 +195,7 @@ function rowsFor(sql, params = []) {
             }]
             : [];
     }
-    if (/^\s*SELECT design, complete\s+FROM designs\s+WHERE id = \$1\s+FOR UPDATE;\s*$/u.test(sql)) {
+    if (/^\s*SELECT design, complete, content_revision\s+FROM designs\s+WHERE id = \$1\s+FOR UPDATE;\s*$/u.test(sql)) {
         const design = designs.get(first);
         return design
             ? [{ design: launchedDesign, complete: completeWhenLocked ?? design.complete }]
@@ -488,7 +488,8 @@ describe("POST /activities", () => {
         const insert = writes().find(({ sql }) => /INSERT INTO activity/u.test(sql));
         assert.deepEqual(insert.params.slice(0, 2).map(Number), [DESIGN_ID, SESSION_ID]);
         // The snapshot of the document the launch locked (#1368).
-        assert.deepEqual(insert.params.slice(2), [JSON.stringify(LAUNCHED_DESIGN), "ethicapp-design/v2"]);
+        assert.deepEqual(insert.params.slice(2), [JSON.stringify(LAUNCHED_DESIGN), "ethicapp-design/v2",
+            null]);
     });
 
     // A session is launched once (epic #1364, review of wave 2).

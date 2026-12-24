@@ -12,8 +12,27 @@
  * creator); otherwise the carry answers `design-not-editable`. Case and
  * language never change.
  *
- * The correction is applied by phase key and item key, only where the design
- * still holds what the activity held before the correction:
+ * The design must not have changed since the activity was launched, apart
+ * from earlier carries from the same activity (epic #1414 decision 9,
+ * #1434): the activity's `design_revision`, copied from the design's
+ * `content_revision` at launch (V60), must still be the design's. Otherwise,
+ * or when the activity has no revision (launched before V60), nothing is
+ * carried and the carry answers `design-changed`: the teacher edits the
+ * design by hand. No judgement is made about whether a manual edit is
+ * compatible with the correction. The revision is read with the design, and
+ * checked again in the transaction that saves it, which locks the design's
+ * row and then the activity's (saveDesignContent()'s `carry`): a manual save
+ * or another carry that commits in between makes the save answer
+ * `design-changed`, with nothing written. A carry that saves stores the
+ * design's new revision in the activity, so the activity's later
+ * corrections can still be carried, and another activity launched from the
+ * same design no longer carries.
+ *
+ * Within an unchanged design, the correction is applied by phase key and item
+ * key, only where the design still holds what the activity held before the
+ * correction. These item checks stay as a second layer: an earlier
+ * correction of the activity that was not carried (`applyToDesign` false)
+ * leaves the design different from the activity while the revisions match.
  *
  * - a text correction of an item: when the design item's corrected fields
  *   equal the activity's values before the correction, and then only those
@@ -37,13 +56,14 @@
  * The design is saved through helpers/design-save.js, the path of
  * `PATCH /designs/:id`, so it is validated, stored with its completeness, and
  * its analyses are regenerated as on any save. A carry that applies nothing
- * saves nothing.
+ * saves nothing, and leaves both revisions as they are.
  */
 import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
 import { sameValue } from "../services/item-types/correction-values.js";
-import { designUpdateRefusal } from "./design-update.js";
+import { carryRevisionMatches, designUpdateRefusal } from "./design-update.js";
 import { updateDesign as defaultUpdateDesign, validateDesignForSave } from "./design-save.js";
+import { offerDesignAnalysesAfterCorrection } from "./activity-design-analyses.js";
 
 /** Why part of a correction was not carried. */
 export const CARRY_SKIP_REASONS = Object.freeze({
@@ -57,14 +77,16 @@ export const CARRY_SKIP_REASONS = Object.freeze({
 export const CARRY_ERRORS = Object.freeze({
     DESIGN_NOT_FOUND:    "design-not-found",
     DESIGN_NOT_EDITABLE: "design-not-editable",
+    DESIGN_CHANGED:      "design-changed",
     DESIGN_SAVE_FAILED:  "design-save-failed",
 });
 
 const REASONS = CARRY_SKIP_REASONS;
 
-// $1 session id. The design the session's activity was launched from.
+// $1 session id. The design the session's activity was launched from, with
+// its content revision and the activity's (V60).
 export const ACTIVITY_LIBRARY_DESIGN_SQL = `
-    SELECT d.id, d.creator, d.design
+    SELECT d.id, d.creator, d.design, d.content_revision, a.design_revision
     FROM activity AS a
     INNER JOIN designs AS d
         ON d.id = a.design
@@ -360,7 +382,8 @@ async function defaultReadActivityDesign(sessionId) {
 /**
  * @param {Object} [dependencies]
  * @param {(sessionId: number) => Promise<{ id: number, creator: number,
- *     design: Object|string }|null>} [dependencies.readActivityDesign]
+ *     design: Object|string, content_revision: number,
+ *     design_revision: number|null }|null>} [dependencies.readActivityDesign]
  * @param {Function} [dependencies.updateDesign] helpers/design-save.js
  * @param {{ warn: Function, error: Function }} [dependencies.logger]
  */
@@ -376,7 +399,8 @@ export function createDesignCorrectionCarrier({
      * @param {Object} correction As applyCorrectionToDesign() takes it, with
      *     `sessionId` and `teacherId`.
      * @returns {Promise<{ applied: Object[], skipped: Object[] }
-     *     | { error: "design-not-found"|"design-not-editable"|"design-save-failed" }>}
+     *     | { error: "design-not-found"|"design-not-editable"|"design-changed"
+     *         |"design-save-failed" }>}
      */
     async function carryCorrection(correction) {
         const failed = { error: CARRY_ERRORS.DESIGN_SAVE_FAILED };
@@ -387,6 +411,11 @@ export function createDesignCorrectionCarrier({
             }
             if (designUpdateRefusal(row, correction.teacherId)) {
                 return { error: CARRY_ERRORS.DESIGN_NOT_EDITABLE };
+            }
+            // A first look; the save checks it again under the locks.
+            const expectedRevision = Number(row.content_revision);
+            if (!carryRevisionMatches(row, row, expectedRevision)) {
+                return { error: CARRY_ERRORS.DESIGN_CHANGED };
             }
 
             const { document, applied, skipped } = applyCorrectionToDesign(
@@ -404,7 +433,11 @@ export function createDesignCorrectionCarrier({
                     userId: correction.teacherId,
                     document,
                     validation,
+                    carry:  { sessionId: correction.sessionId, expectedRevision },
                 });
+            if (result.reason === "design-changed") {
+                return { error: CARRY_ERRORS.DESIGN_CHANGED };
+            }
             if (!result.saved) {
                 logger.warn("[design-correction-carry] The design refused the carried "
                     + "correction.", {
@@ -429,5 +462,49 @@ export function createDesignCorrectionCarrier({
 }
 
 const defaultDesignCorrectionCarrier = createDesignCorrectionCarrier();
+
+/**
+ * The after-commit hook of every committed correction (text, instructions or
+ * structural; helpers/activity-corrections-helper.js and
+ * helpers/activity-structural-corrections.js): it carries the correction to
+ * the library design when the teacher asked for it (`applyToDesign`), and
+ * always offers the design's analyses to the corrected activity, in the
+ * background and not awaited (offerDesignAnalysesAfterCorrection(), wave 3
+ * review M1), since the corrected snapshot may match an analysis that is
+ * already ready. A failed offer is logged.
+ *
+ * @param {Object} [dependencies]
+ * @param {{ carryCorrection: Function }} [dependencies.carrier]
+ * @param {(args: { sessionId: number }) => Promise<unknown>} [dependencies.offerAnalyses]
+ * @param {{ warn: Function }} [dependencies.logger]
+ * @returns {(correction: Object) => Promise<Object|undefined>} The carry's
+ *     answer, undefined when the correction is not carried.
+ */
+export function createAfterCorrectionCommit({
+    carrier = defaultDesignCorrectionCarrier,
+    offerAnalyses = offerDesignAnalysesAfterCorrection,
+    logger = console,
+} = {}) {
+    function offer(sessionId) {
+        Promise.resolve()
+            .then(() => offerAnalyses({ sessionId }))
+            .catch((error) => {
+                logger.warn("[design-correction-carry] Could not offer the design analyses to "
+                    + `the corrected activity of session ${sessionId}.`, error);
+            });
+    }
+
+    return async function afterCorrectionCommit(correction) {
+        const carried = correction.applyToDesign === true
+            ? await carrier.carryCorrection(correction)
+            : undefined;
+        // After the carry, so that a carry's save is in place first.
+        offer(correction.sessionId);
+        return carried;
+    };
+}
+
+/** createAfterCorrectionCommit() with the default carrier and offer. */
+export const afterCorrectionCommit = createAfterCorrectionCommit();
 
 export default defaultDesignCorrectionCarrier;

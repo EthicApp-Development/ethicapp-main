@@ -16,10 +16,16 @@ import { DEFAULT_LANGUAGE_CODE } from "./sharing-policy-helper.js";
 
 // The content update, with the document's completeness (#1325): $9 complete
 // and $10 completeness_errors. It runs whether or not activities use the
-// design; no returned row means the design no longer exists.
+// design; no returned row means the design no longer exists. The content
+// revision (V60, epic #1414 decision 9, #1434) rises only when the stored
+// document differs from the saved one: the right-hand side reads the row as
+// it was, and jsonb equality ignores key order, so a save without content
+// changes does not count. No other write to `designs` changes it.
 export const UPDATE_DESIGN_SQL = `
     UPDATE designs
-    SET design = $1,
+    SET design = $1::jsonb,
+        content_revision = content_revision
+            + CASE WHEN design IS DISTINCT FROM $1::jsonb THEN 1 ELSE 0 END,
         case_id = $2,
         visibility = $4,
         public = $5,
@@ -29,7 +35,7 @@ export const UPDATE_DESIGN_SQL = `
         complete = $9,
         completeness_errors = $10
     WHERE id = $3
-    RETURNING id
+    RETURNING id, content_revision
 `;
 
 export function designNotFoundRefusal() {
@@ -107,9 +113,9 @@ export function changesCaseOrLanguage(stored, { caseId, languageCode }) {
 }
 
 // $1 design id. Locks the design's row: a launch locks it too before it
-// inserts the activity.
+// inserts the activity, and copies its content revision.
 export const LOCK_DESIGN_COLUMNS_SQL = `
-    SELECT case_id, language_code
+    SELECT case_id, language_code, content_revision
     FROM designs
     WHERE id = $1
     FOR UPDATE
@@ -125,6 +131,52 @@ export const DESIGN_HAS_ACTIVITY_SQL = `
     ) AS launched
 `;
 
+// $1 session id, $2 design id. Locks the row of the session's activity
+// launched from the design, after the design's row (a carry, #1434).
+export const LOCK_ACTIVITY_DESIGN_REVISION_SQL = `
+    SELECT design_revision
+    FROM activity
+    WHERE session = $1
+      AND design = $2
+    FOR UPDATE
+`;
+
+// $1 session id, $2 design id, $3 the design's content revision after the
+// carry's save.
+export const SET_ACTIVITY_DESIGN_REVISION_SQL = `
+    UPDATE activity
+    SET design_revision = $3
+    WHERE session = $1
+      AND design = $2
+`;
+
+function positiveIntegerOrNull(value) {
+    const number = Number(value);
+    return value !== null && value !== undefined && Number.isSafeInteger(number) && number >= 1
+        ? number
+        : null;
+}
+
+/**
+ * Whether a carry may save the design (epic #1414 decision 9, #1434): the
+ * activity's `design_revision` is the design's `content_revision` in the
+ * locked row, and that is the revision the carry read the document at. A
+ * NULL revision (an activity launched before V60) never matches.
+ *
+ * @param {{ content_revision: number|string }} stored - The locked design row.
+ * @param {{ design_revision: number|string|null }|undefined} activity - The
+ *     locked activity row, undefined when the session has no activity of
+ *     the design.
+ * @param {number} expectedRevision
+ * @returns {boolean}
+ */
+export function carryRevisionMatches(stored, activity, expectedRevision) {
+    const designRevision = positiveIntegerOrNull(stored?.content_revision);
+    return designRevision !== null
+        && positiveIntegerOrNull(activity?.design_revision) === designRevision
+        && positiveIntegerOrNull(expectedRevision) === designRevision;
+}
+
 async function defaultConnect() {
     const db = await rpg2.getDBInstance(config.dbconnString);
     return db.connect();
@@ -133,13 +185,24 @@ async function defaultConnect() {
 /**
  * Writes a design's content and columns (UPDATE_DESIGN_SQL) in one
  * transaction, unless the design has an activity and the save changes its
- * case or its language.
+ * case or its language. The content revision rises when the document
+ * changes.
  *
  * The transaction locks the design's row first, then checks its activities in
  * a statement of its own. A launch locks the same row before it inserts its
  * activity, so either the launch commits first and the check sees its
  * activity, or it waits until the save commits. The stored case and language
  * compared are the ones of the locked row.
+ *
+ * A carry of an activity's correction (`save.carry`, #1434) is a
+ * compare-and-swap on the content revision: once the design's row is locked,
+ * the transaction locks the activity's row and saves only while
+ * carryRevisionMatches(); otherwise it writes nothing and answers
+ * `design-changed`. A save stores the design's new revision as the
+ * activity's `design_revision`, so the activity's next carry still matches
+ * and any other activity's no longer does. A manual save waiting for the
+ * same lock raises the revision after the carry commits, and a carry waiting
+ * for a manual save finds the revision raised.
  *
  * @param {Object} save
  * @param {number} save.designId
@@ -152,9 +215,13 @@ async function defaultConnect() {
  * @param {string} save.languageCode
  * @param {boolean} save.complete
  * @param {Object[]} save.completenessErrors
+ * @param {{ sessionId: number, expectedRevision: number }} [save.carry] - For
+ *     a carry: the activity's session and the design's content revision the
+ *     carried document was computed from.
  * @param {Object} [dependencies]
  * @param {() => Promise<{ query: Function, release: Function }>} [dependencies.connect]
- * @returns {Promise<{ saved: true }|{ saved: false, reason: "not-found"|"case-locked" }>}
+ * @returns {Promise<{ saved: true, contentRevision: number|null }
+ *     |{ saved: false, reason: "not-found"|"case-locked"|"design-changed" }>}
  */
 export async function saveDesignContent(save, { connect = defaultConnect } = {}) {
     const client = await connect();
@@ -163,6 +230,14 @@ export async function saveDesignContent(save, { connect = defaultConnect } = {})
         const { rows: [stored] = [] } = await client.query(LOCK_DESIGN_COLUMNS_SQL, [
             save.designId,
         ]);
+        if (stored && save.carry) {
+            const { rows: [activity] = [] } = await client.query(
+                LOCK_ACTIVITY_DESIGN_REVISION_SQL, [save.carry.sessionId, save.designId]);
+            if (!carryRevisionMatches(stored, activity, save.carry.expectedRevision)) {
+                await client.query("ROLLBACK");
+                return { saved: false, reason: "design-changed" };
+            }
+        }
         if (stored && changesCaseOrLanguage(stored, save)) {
             const { rows: [activity] = [] } = await client.query(DESIGN_HAS_ACTIVITY_SQL, [
                 save.designId,
@@ -185,8 +260,17 @@ export async function saveDesignContent(save, { connect = defaultConnect } = {})
             save.complete,
             JSON.stringify(save.completenessErrors),
         ]);
+        if (updated.length === 0) {
+            await client.query("COMMIT");
+            return { saved: false, reason: "not-found" };
+        }
+        const contentRevision = positiveIntegerOrNull(updated[0].content_revision);
+        if (save.carry) {
+            await client.query(SET_ACTIVITY_DESIGN_REVISION_SQL,
+                [save.carry.sessionId, save.designId, contentRevision]);
+        }
         await client.query("COMMIT");
-        return updated.length > 0 ? { saved: true } : { saved: false, reason: "not-found" };
+        return { saved: true, contentRevision };
     } catch (error) {
         await client.query("ROLLBACK").catch((rollbackError) => {
             console.error("Error rolling back a design save:", rollbackError);
