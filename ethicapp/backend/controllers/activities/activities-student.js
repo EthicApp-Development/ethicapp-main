@@ -5,12 +5,15 @@ import { requireRole } from "../../helpers/auth-helper.js";
 import { requireSessionOwnerOrParticipant } from "../../helpers/activity-owner-helper.js";
 import * as StudentActivityStatusHelper from "../../helpers/student-activity-state-helper.js";
 import { teacherNotifications } from "../../config/socket.config.js";
-import { evaluateStudentResponse } from "../../helpers/student-response-policy.js";
+import {
+    ITEM_SUPERSEDED_REFUSAL,
+    evaluateStudentResponse,
+} from "../../helpers/student-response-policy.js";
 import { dispatchPhaseHook } from "../../helpers/external-service-dispatch.js";
 import { studentResponseHookContext } from "../../helpers/hook-dispatch-contexts.js";
 import { describeError } from "../../helpers/log-safety.js";
 import { validateResponse } from "../../services/item-types/index.js";
-import { storeResponse } from "../../helpers/response-store.js";
+import { ItemSupersededError, storeResponse } from "../../helpers/response-store.js";
 import { responseSubmittedNotification } from "../../helpers/teacher-activity-responses.js";
 import {
     RESPONSE_REQUEST_CODES,
@@ -148,7 +151,10 @@ router.get("/activities/:id/users/:user_id/full_state", async (req, res) => {
 // Role A is checked before any lookup (403); the response policy then
 // refuses, with a code, a session the student is not enrolled in, a finished
 // or archived activity, a phase that is not the current one and an item
-// instance outside it (#927). The item type registry validates the body
+// instance outside it (#927), or superseded by a phase restart (409
+// ITEM_SUPERSEDED, epic #1414). The store answers the same 409 when a
+// restart supersedes the instance between the policy's read and the write
+// (helpers/response-store.js, #1430). The item type registry validates the body
 // against the instance's definition (validateResponse); a refusal is a 400
 // with one localized message (es_CL or en_US, from Accept-Language) and no
 // schema report. A refusal writes nothing, notifies no teacher and
@@ -252,6 +258,12 @@ router.post("/activities/:id/response", async (req, res) => {
             },
         });
     } catch (error) {
+        if (error instanceof ItemSupersededError) {
+            return res.status(ITEM_SUPERSEDED_REFUSAL.status).json({
+                error: ITEM_SUPERSEDED_REFUSAL.error,
+                code:  ITEM_SUPERSEDED_REFUSAL.code,
+            });
+        }
         console.error(`Error submitting student response for session ${sessionId}:`,
             describeError(error));
         return res.status(500).json({ error: "Internal server error." });

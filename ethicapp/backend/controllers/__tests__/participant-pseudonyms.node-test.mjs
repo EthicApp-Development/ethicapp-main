@@ -281,7 +281,7 @@ describe("GET /phases/:id/groups", () => {
             const { status, body } = await readGroups(session, phaseId);
 
             assert.equal(status, 404);
-            assert.deepEqual(body, { error: "Phase not found." });
+            assert.deepEqual(body, { error: "Phase not found.", code: "PHASE_NOT_FOUND" });
             assert.deepEqual(db.queries.map((entry) => entry.sql), [PHASE_OWNERSHIP_SQL]);
         });
     }
@@ -291,7 +291,7 @@ describe("GET /phases/:id/groups", () => {
             const { status, body } = await readGroups(OWNER, phaseId);
 
             assert.equal(status, 404);
-            assert.deepEqual(body, { error: "Phase not found." });
+            assert.deepEqual(body, { error: "Phase not found.", code: "PHASE_NOT_FOUND" });
         });
     }
 

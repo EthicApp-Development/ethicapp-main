@@ -159,6 +159,7 @@ const enUS = {
       noActivePhase: 'The activity has no phase in progress. Wait for your teacher to start it.',
       phaseChanged: 'The activity moved to another phase. We updated the view so you can answer the current phase.',
       questionNotInPhase: 'This item is no longer part of the current phase. Reload the page and try again.',
+      itemSuperseded: 'The phase started again and this item was replaced. We updated the view so you can answer it again.',
       invalidRequest: 'Your response could not be sent. Reload the page and try again.',
       invalidResponse: 'Your response does not meet what this item asks for. Check it and try again.',
       itemNotAnswerable: 'This item does not accept responses. Let your teacher know.'
@@ -215,6 +216,7 @@ const enUS = {
     extended: 'Your teacher added time',
     announceFiveMinutes: '5 minutes left.',
     announceNewPhase: 'A new phase started. Time left: {{time}}.',
+    announceRestarted: 'The phase started again. Time left: {{time}}.',
     announceExtended: 'Your teacher added time. Time left: {{time}}.',
     hour: 'hour',
     hours: 'hours',

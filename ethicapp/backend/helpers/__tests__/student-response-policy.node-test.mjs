@@ -15,6 +15,7 @@ import { describe, it } from "node:test";
 
 import {
     DEADLINE_GRACE_WINDOW_SECONDS,
+    ITEM_SUPERSEDED_REFUSAL,
     RESPONSE_REFUSAL_CODES,
     STUDENT_RESPONSE_ITEM_INSTANCE_SQL,
     STUDENT_RESPONSE_REFUSED_EVENT,
@@ -78,11 +79,13 @@ function activity(overrides = {}) {
         ]),
         // What STUDENT_RESPONSE_ITEM_INSTANCE_SQL returns for each session:
         // the phase of each instance it finds. SUPERSEDED_ITEM, of the
-        // current phase of SESSION_ID, is superseded, and OTHER_SESSION_ITEM
-        // is another session's: the query finds neither for SESSION_ID.
+        // current phase of SESSION_ID, is superseded (#1430), and
+        // OTHER_SESSION_ITEM is another session's: the query does not find it
+        // for SESSION_ID.
         itemInstanceRows: new Map([
             [SESSION_ID, new Map([
                 [ITEM, INDIVIDUAL_PHASE],
+                [SUPERSEDED_ITEM, INDIVIDUAL_PHASE],
                 [TEAM_ITEM, TEAM_PHASE],
                 [PREVIOUS_ITEM, PREVIOUS_PHASE],
                 [EARLIER_ITEM, EARLIER_PHASE],
@@ -91,6 +94,7 @@ function activity(overrides = {}) {
                 [OTHER_SESSION_ITEM, OTHER_SESSION_PREVIOUS_PHASE],
             ])],
         ]),
+        superseded: new Set([SUPERSEDED_ITEM]),
         anonymized: new Set([FORGOTTEN_STUDENT]),
     };
 }
@@ -104,7 +108,7 @@ function afterDeadlineAdvance(seconds = "2.500000", overrides = {}) {
     });
 }
 
-function instance(id, phaseId) {
+function instance(id, phaseId, superseded = false) {
     return {
         id,
         phaseId,
@@ -112,6 +116,7 @@ function instance(id, phaseId) {
         itemType:   "semantic-differential",
         definition: { points: 5 },
         revision:   1,
+        superseded,
     };
 }
 
@@ -140,7 +145,10 @@ function fakes(world = activity()) {
             findItemInstance: async (lookup) => {
                 calls.findItemInstance.push(lookup);
                 const phaseId = world.itemInstanceRows.get(lookup.sessionId)?.get(lookup.itemInstanceId);
-                return phaseId === undefined ? null : instance(lookup.itemInstanceId, phaseId);
+                return phaseId === undefined
+                    ? null
+                    : instance(lookup.itemInstanceId, phaseId,
+                        world.superseded.has(lookup.itemInstanceId));
             },
             warn: (message, entry) => calls.warnings.push({ message, entry }),
         },
@@ -162,6 +170,14 @@ const NOT_IN_PHASE = Object.freeze({
     status:  400,
     code:    RESPONSE_REFUSAL_CODES.QUESTION_NOT_IN_PHASE,
     error:   "Item not found in the current phase.",
+});
+
+// Wave 4 contract 19 (#1430).
+const SUPERSEDED = Object.freeze({
+    allowed: false,
+    status:  409,
+    code:    "ITEM_SUPERSEDED",
+    error:   "The phase was restarted and this item was replaced. Reload it to answer again.",
 });
 
 describe("student response policy: refusals", () => {
@@ -274,11 +290,35 @@ describe("student response policy: refusals", () => {
         assert.deepEqual(await evaluate({ itemInstanceId: TEAM_ITEM }, dependencies), NOT_IN_PHASE);
     });
 
-    it("finds the item instance with a query limited to the session and to instances not superseded",
+    it("finds the item instance with a query limited to the session, superseded or not",
         () => {
             assert.match(STUDENT_RESPONSE_ITEM_INSTANCE_SQL, /FROM item_instances\s+WHERE id = \$1/u);
             assert.match(STUDENT_RESPONSE_ITEM_INSTANCE_SQL, /AND session_id = \$2/u);
-            assert.match(STUDENT_RESPONSE_ITEM_INSTANCE_SQL, /AND superseded_at IS NULL/u);
+            assert.match(STUDENT_RESPONSE_ITEM_INSTANCE_SQL,
+                /superseded_at IS NOT NULL AS superseded/u);
+            assert.doesNotMatch(STUDENT_RESPONSE_ITEM_INSTANCE_SQL, /superseded_at IS NULL/u);
+        });
+
+    it("refuses a superseded item instance with 409 ITEM_SUPERSEDED, with or without phaseId",
+        async () => {
+            const { dependencies } = fakes();
+
+            for (const phaseId of [INDIVIDUAL_PHASE, undefined]) {
+                assert.deepEqual(
+                    await evaluate({ itemInstanceId: SUPERSEDED_ITEM, phaseId }, dependencies),
+                    SUPERSEDED, `with phase ${phaseId}`);
+            }
+            assert.deepEqual(RESPONSE_REFUSAL_CODES.ITEM_SUPERSEDED, "ITEM_SUPERSEDED");
+            assert.deepEqual({ allowed: false, ...ITEM_SUPERSEDED_REFUSAL }, SUPERSEDED);
+        });
+
+    it("refuses a superseded item instance of another phase than the one given as not in it",
+        async () => {
+            const { dependencies } = fakes(activity({ current_stage: TEAM_PHASE }));
+
+            assert.deepEqual(await evaluate(
+                { itemInstanceId: SUPERSEDED_ITEM, phaseId: TEAM_PHASE }, dependencies),
+            NOT_IN_PHASE);
         });
 
     it("looks the item instance up in the route's session", async () => {
@@ -293,18 +333,18 @@ describe("student response policy: refusals", () => {
         ]);
     });
 
-    it("refuses an item instance of another session, a superseded one, an unknown one "
+    it("refuses an item instance of another session, an unknown one "
         + "and an id that is not an id", async () => {
         const { calls, dependencies } = fakes();
 
-        for (const itemInstanceId of [OTHER_SESSION_ITEM, SUPERSEDED_ITEM, 777, "x", null]) {
+        for (const itemInstanceId of [OTHER_SESSION_ITEM, 777, "x", null]) {
             for (const phaseId of [INDIVIDUAL_PHASE, undefined]) {
                 assert.deepEqual(await evaluate({ itemInstanceId, phaseId }, dependencies),
                     NOT_IN_PHASE, `${itemInstanceId} with phase ${phaseId}`);
             }
         }
         // An id that is not an id reads nothing.
-        assert.equal(calls.findItemInstance.length, 6);
+        assert.equal(calls.findItemInstance.length, 4);
     });
 
     it("no longer refuses by design type", async () => {

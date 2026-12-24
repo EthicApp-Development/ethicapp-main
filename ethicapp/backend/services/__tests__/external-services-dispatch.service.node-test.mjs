@@ -11,6 +11,9 @@ function makeJobsServiceStub(overrides = {}) {
     return {
         createJob:               async () => ({ id: JOB_UUID }),
         updateJobStatus:         async () => {},
+        // A phase restart replaced neither the item instance nor the room
+        // (#1430).
+        readReplacedReferences:  async () => ({ itemInstanceSuperseded: false, chatRoomClosed: false }),
         createResult:            async () => ({ id: RESULT_UUID, job_id: JOB_UUID }),
         // Consumes the result right before handlers run (#815).
         claimResult:             async result => ({ ...result }),

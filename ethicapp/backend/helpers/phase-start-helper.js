@@ -37,7 +37,10 @@
  * cached descriptor dropped, the students and the teacher notified (the
  * phase transition and the new clock, #1111) and the phase hooks dispatched,
  * as the old phase transition endpoint did. Their failures are logged and
- * never undo the phase.
+ * never undo the phase. Right after the commit, before any other await, the
+ * start takes its place in the session's notice and hook queues
+ * (helpers/phase-hook-queue.js, #1430), so that its events and hooks follow
+ * those of a restart or a start that committed before it.
  *
  * Times come from the database's now(), the start of the transaction, so a
  * phase's start, its deadline and the handling of the deadline it leaves
@@ -60,7 +63,10 @@ import {
     unavailableItemTypeProblem,
 } from "./phase-items-helper.js";
 import { openChatRooms } from "./phase-chat-rooms.js";
-import { enqueuePhaseHooks as defaultEnqueuePhaseHooks } from "./phase-hook-queue.js";
+import {
+    enqueuePhaseHooks as defaultEnqueuePhaseHooks,
+    enqueuePhaseNotices as defaultEnqueuePhaseNotices,
+} from "./phase-hook-queue.js";
 import { groupingAlgorithms, insertGroups } from "./groups-helper.js";
 import { isValidPhaseDuration } from "./phase-duration.js";
 import { phaseExternalServices } from "./phase-external-services.js";
@@ -372,6 +378,10 @@ export function notifyPhaseStartedToClients(sessionId, transition) {
  *        [dependencies.enqueuePhaseHooks] Runs the session's hooks after its
  *        previous ones (helpers/phase-hook-queue.js); the process's queue,
  *        shared with phase restarts, by default.
+ * @param {(sessionId: number, run: () => Promise<unknown>) => Promise<void>}
+ *        [dependencies.enqueuePhaseNotices] Runs the session's cache
+ *        invalidation and socket events after its previous ones
+ *        (helpers/phase-hook-queue.js); the process's queue by default.
  */
 export function createPhaseStarter({
     connect = connectTransactionClient,
@@ -383,6 +393,7 @@ export function createPhaseStarter({
     logger = console,
     itemTypes = null,
     enqueuePhaseHooks = defaultEnqueuePhaseHooks,
+    enqueuePhaseNotices = defaultEnqueuePhaseNotices,
 } = {}) {
     const registry = () => itemTypes ?? getItemTypeRegistry();
 
@@ -569,31 +580,38 @@ export function createPhaseStarter({
     // descriptor and the phase list (#1176) are dropped before the students
     // are told to reload them; the teacher's dashboards are told too, and
     // both get the new clock (#1111).
+    // Called right after the commit: both places in the session's queues are
+    // taken before the first await (wave 4 contract 20, #1430), so the
+    // events and the hooks follow those of a restart or a start that
+    // committed before, and precede those of one that commits after.
     // The hooks are not awaited, as before: they call external services, and
     // the teacher's request does not wait for them. `hooks` settles once they
-    // are dispatched, and never rejects. They run after the session's
-    // previous hooks, a restart's included (helpers/phase-hook-queue.js).
+    // are dispatched, and never rejects.
     async function announce(sessionId, { phase, trigger, previousPhaseId, previousStatus }) {
-        try {
-            await invalidateStudentPhaseState(sessionId);
-        } catch (error) {
-            logger.error("[phase-start] Could not drop the cached student phase state of "
-                + `session ${sessionId}.`, error);
-        }
+        const told = enqueuePhaseNotices(sessionId, async () => {
+            try {
+                await invalidateStudentPhaseState(sessionId);
+            } catch (error) {
+                logger.error("[phase-start] Could not drop the cached student phase state of "
+                    + `session ${sessionId}.`, error);
+            }
 
-        try {
-            await notifyPhaseStarted(sessionId, {
-                phaseId:     phase.id,
-                phaseNumber: phase.number,
-                reason:      trigger,
-            });
-        } catch (error) {
-            logger.error("[phase-start] Could not notify the students and the teacher of "
-                + `session ${sessionId}.`, error);
-        }
+            try {
+                await notifyPhaseStarted(sessionId, {
+                    phaseId:     phase.id,
+                    phaseNumber: phase.number,
+                    reason:      trigger,
+                });
+            } catch (error) {
+                logger.error("[phase-start] Could not notify the students and the teacher of "
+                    + `session ${sessionId}.`, error);
+            }
+        });
 
+        // The hooks follow the start's own events, as before.
         const context = { sessionId, startedPhaseId: phase.id, endedPhaseId: previousPhaseId };
-        const hooks = enqueuePhaseHooks(sessionId, () => {
+        const hooks = enqueuePhaseHooks(sessionId, async () => {
+            await told;
             const dispatched = [dispatchPhaseHooks(context, previousPhaseId, phase.id)];
             // Only when the activity enters in_progress, with its first phase.
             if (shouldDispatchActivityStarted(previousStatus)) {
@@ -602,6 +620,8 @@ export function createPhaseStarter({
             }
             return Promise.all(dispatched);
         });
+
+        await told;
         return { hooks };
     }
 

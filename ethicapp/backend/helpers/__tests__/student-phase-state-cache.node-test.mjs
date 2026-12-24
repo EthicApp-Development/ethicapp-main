@@ -1,18 +1,26 @@
 // The cached parts of a student's full state that a phase start changes
 // (#1176): the descriptor and the phase list are dropped together, and the
-// groups are cached per list of phases.
+// groups are cached per list of phases. The parts that hold item instances
+// or responses are keyed by the session's content generation, which a phase
+// restart or a correction replaces (#1430).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { studentActivityDescriptorCacheKey } from "../student-activity-descriptor.js";
 import {
+    STUDENT_PHASE_CONTENT_GENERATION_TTL_SECONDS,
+    STUDENT_PHASE_CONTENT_TTL_SECONDS,
     invalidatePhaseContentCachesWith,
     invalidatePhaseStartCachesWith,
+    readPhaseContentGenerationWith,
     studentActivityGroupsCacheKey,
+    studentActivityPeerResponsesCacheKey,
     studentActivityPhasesCacheKey,
-    studentPhaseContentCachePatterns,
-    studentPhaseKeyedContentCachePatterns,
+    studentActivityResponsesCacheKey,
+    studentActivityTasksCacheKey,
+    studentPhaseContentGenerationKey,
     studentPhaseTasksCacheKey,
+    studentPreviousGroupResponsesCacheKey,
 } from "../student-phase-state-cache.js";
 
 function fakeRedis(keys) {
@@ -56,141 +64,123 @@ describe("student phase state cache (#1176)", () => {
     });
 });
 
-// A Redis client with ioredis's `keyPrefix`: del and unlink take keys without
-// the prefix and add it; scan matches the pattern as given against the
-// stored, prefixed keys and returns them prefixed, `count` keys a page.
-function prefixedRedis(keys, prefix = "ethicapp") {
-    const store = new Set(keys.map(key => `${prefix}${key}`));
+// A Redis client with ioredis's `keyPrefix`: get, set and del take keys
+// without the prefix and add it; set honours EX (kept, not enforced) and NX.
+function prefixedRedis(entries = [], prefix = "ethicapp") {
+    const store = new Map(entries.map(([key, value]) => [`${prefix}${key}`, value]));
+    const ttls = new Map();
     const calls = [];
-    const snapshots = new Map();
-    // Redis glob: `*`, `?` and a backslash that makes the next character
-    // literal.
-    const toRegExp = (pattern) => {
-        let source = "";
-        for (let index = 0; index < pattern.length; index += 1) {
-            const character = pattern[index];
-            if (character === "\\") {
-                index += 1;
-                source += RegExp.escape(pattern[index]);
-            } else if (character === "*") {
-                source += ".*";
-            } else if (character === "?") {
-                source += ".";
-            } else {
-                source += RegExp.escape(character);
-            }
-        }
-        return new RegExp(`^${source}$`, "u");
-    };
     return {
         store,
+        ttls,
         calls,
         options: { keyPrefix: prefix },
+        async get(key) {
+            calls.push(["get", key]);
+            return store.get(`${prefix}${key}`) ?? null;
+        },
+        async set(key, value, ...options) {
+            calls.push(["set", key, ...options]);
+            if (options.includes("NX") && store.has(`${prefix}${key}`)) {
+                return null;
+            }
+            store.set(`${prefix}${key}`, value);
+            const ex = options.indexOf("EX");
+            ttls.set(`${prefix}${key}`, ex === -1 ? null : options[ex + 1]);
+            return "OK";
+        },
         async del(...deleted) {
             calls.push(["del", ...deleted]);
             deleted.forEach(key => store.delete(`${prefix}${key}`));
         },
-        async unlink(...deleted) {
-            calls.push(["unlink", ...deleted]);
-            deleted.forEach(key => store.delete(`${prefix}${key}`));
-        },
-        async scan(cursor, match, pattern, countWord, count) {
-            calls.push(["scan", cursor, pattern]);
-            assert.equal(match, "MATCH");
-            assert.equal(countWord, "COUNT");
-            // Like Redis, a key present for the whole iteration is returned
-            // even when earlier pages were removed meanwhile.
-            if (cursor === "0") {
-                snapshots.set(pattern, [...store].filter(key => toRegExp(pattern).test(key)).sort());
-            }
-            const matching = snapshots.get(pattern);
-            const start = Number(cursor);
-            const page = matching.slice(start, start + count);
-            const next = start + count >= matching.length ? "0" : String(start + count);
-            return [next, page];
-        },
     };
 }
 
-describe("student phase content cache (#1417)", () => {
-    const sessionKeys = [
-        studentActivityDescriptorCacheKey(7),
-        studentActivityPhasesCacheKey(7),
-        "tasks:7:phases:1:v3",
-        "tasks:7:phases:1,2:v3",
-        "responses:7:42:1,2:v3",
-        "responses:7:43:1,2:v3",
-        "session:7:user:42:peer_responses:v3",
-        studentPhaseTasksCacheKey(70),
-        "phase:70:group:5:previous_group_responses:v3:1",
-        "phase:70:group:6:previous_group_responses:v3:1,2",
-    ];
-    const kept = [
-        studentActivityGroupsCacheKey(7, 42, [1, 2]),
-        "tasks:77:phases:1:v3",
-        "responses:77:42:1:v3",
-        "session:77:user:42:peer_responses:v3",
-        studentActivityDescriptorCacheKey(8),
-        studentPhaseTasksCacheKey(71),
-        "phase:71:group:5:previous_group_responses:v3:1",
-        "phase:700:group:5:previous_group_responses:v3:1",
-    ];
+describe("student phase content generation (#1430, wave 4 contract 22)", () => {
+    it("stores a generation with its TTL on first read, and reads it back", async () => {
+        const redis = prefixedRedis();
 
-    it("drops every cached part of the session that holds items or responses", async () => {
-        const redis = prefixedRedis([...sessionKeys, ...kept]);
+        const generation = await readPhaseContentGenerationWith(redis, "7");
 
-        const found = await invalidatePhaseContentCachesWith(redis, "7",
-            { phaseIds: [70], scanCount: 2 });
-
-        assert.equal(found, 7);
-        assert.deepEqual([...redis.store].sort(), kept.map(key => `ethicapp${key}`).sort(),
-            "groups, other sessions and other phases keep their cache");
-        assert.deepEqual(redis.calls[0],
-            ["del", "descriptor:7:v2", "session:7:phases:v2", "phase:70:tasks:v3"]);
-        const unlinked = redis.calls.filter(call => call[0] === "unlink").flatMap(call => call.slice(1));
-        assert.ok(unlinked.every(key => !key.startsWith("ethicapp")),
-            "UNLINK gets the keys without the client's prefix, which it adds");
-        const patterns = new Set(redis.calls.filter(call => call[0] === "scan").map(call => call[2]));
-        assert.deepEqual([...patterns], [
-            ...studentPhaseContentCachePatterns(7),
-            ...studentPhaseKeyedContentCachePatterns(70),
-        ].map(pattern => `ethicapp${pattern}`));
-        assert.deepEqual(studentPhaseKeyedContentCachePatterns("70"),
-            ["phase:70:group:*:previous_group_responses:*"]);
+        assert.equal(typeof generation, "string");
+        assert.ok(generation.length >= 8);
+        assert.equal(await readPhaseContentGenerationWith(redis, 7), generation);
+        const key = `ethicapp${studentPhaseContentGenerationKey(7)}`;
+        assert.equal(key, "ethicappsession:7:content_generation");
+        assert.equal(redis.store.get(key), generation);
+        assert.equal(redis.ttls.get(key), STUDENT_PHASE_CONTENT_GENERATION_TTL_SECONDS);
+        assert.ok(redis.calls.some(call => call[0] === "set" && call.includes("NX")),
+            "a first read never replaces a generation another request stored");
     });
 
-    it("drops the previous group responses of every phase it is given", async () => {
+    it("keeps the generation longer than any entry keyed by it", () => {
+        assert.ok(STUDENT_PHASE_CONTENT_GENERATION_TTL_SECONDS
+            >= STUDENT_PHASE_CONTENT_TTL_SECONDS);
+    });
+
+    it("takes the generation another request stored first", async () => {
+        const redis = prefixedRedis();
+        const original = redis.get.bind(redis);
+        let first = true;
+        // The first GET misses; meanwhile another request stores one.
+        redis.get = async (key) => {
+            if (first) {
+                first = false;
+                await redis.set(key, "theirs", "EX", 60);
+                return null;
+            }
+            return original(key);
+        };
+
+        assert.equal(await readPhaseContentGenerationWith(redis, 7), "theirs");
+    });
+
+    it("replaces the generation with a new one, with its TTL, and drops the descriptor and "
+        + "the phase list", async () => {
         const redis = prefixedRedis([
-            "phase:70:group:5:previous_group_responses:v3:1",
-            "phase:71:group:5:previous_group_responses:v3:1,2",
-            "phase:72:group:5:previous_group_responses:v3:1,2,3",
+            [studentActivityDescriptorCacheKey(7), "{}"],
+            [studentActivityPhasesCacheKey(7), "{}"],
+            [studentActivityGroupsCacheKey(7, 42, [1, 2]), "{}"],
         ]);
+        const before = await readPhaseContentGenerationWith(redis, 7);
+        const oldKeys = [
+            studentActivityTasksCacheKey(7, before, [1, 2]),
+            studentActivityResponsesCacheKey(7, before, 42, [2, 1]),
+            studentActivityPeerResponsesCacheKey(7, before, 42),
+            studentPhaseTasksCacheKey(before, 70),
+            studentPreviousGroupResponsesCacheKey(before, 70, 5, [1]),
+        ];
 
-        assert.equal(await invalidatePhaseContentCachesWith(redis, 7, { phaseIds: [70, 71] }), 2);
-        assert.deepEqual([...redis.store],
-            ["ethicappphase:72:group:5:previous_group_responses:v3:1,2,3"]);
+        await invalidatePhaseContentCachesWith(redis, "7");
+
+        const after = await readPhaseContentGenerationWith(redis, 7);
+        assert.notEqual(after, before);
+        assert.equal(redis.ttls.get("ethicappsession:7:content_generation"),
+            STUDENT_PHASE_CONTENT_GENERATION_TTL_SECONDS);
+        assert.ok(redis.calls.some(call => call[0] === "del"
+            && call[1] === "descriptor:7:v2" && call[2] === "session:7:phases:v2"));
+        assert.ok(redis.store.has(`ethicapp${studentActivityGroupsCacheKey(7, 42, [1, 2])}`),
+            "the groups are kept");
+        const newKeys = [
+            studentActivityTasksCacheKey(7, after, [1, 2]),
+            studentActivityResponsesCacheKey(7, after, 42, [2, 1]),
+            studentActivityPeerResponsesCacheKey(7, after, 42),
+            studentPhaseTasksCacheKey(after, 70),
+            studentPreviousGroupResponsesCacheKey(after, 70, 5, [1]),
+        ];
+        newKeys.forEach((key, index) => assert.notEqual(key, oldKeys[index]));
+        assert.ok(!redis.calls.some(call => call[0] === "scan" || call[0] === "unlink"),
+            "no SCAN deletion");
     });
 
-    it("pages through SCAN until the cursor comes back to 0", async () => {
-        const many = Array.from({ length: 5 }, (_, index) => `responses:7:${index}:1:v3`);
-        const redis = prefixedRedis(many);
-
-        assert.equal(await invalidatePhaseContentCachesWith(redis, 7, { scanCount: 2 }), 5);
-        assert.equal(redis.store.size, 0);
-        assert.ok(redis.calls.filter(call => call[0] === "unlink").length >= 3);
+    it("names the session, the generation and the phase numbers in the content keys", () => {
+        assert.equal(studentActivityTasksCacheKey("7", "abc", [2, "1"]), "tasks:7:g:abc:phases:1,2:v3");
+        assert.equal(studentActivityResponsesCacheKey(7, "abc", 42, [1]),
+            "responses:7:g:abc:42:1:v3");
+        assert.equal(studentActivityPeerResponsesCacheKey(7, "abc", 42),
+            "session:7:user:42:peer_responses:g:abc:v3");
+        assert.equal(studentPhaseTasksCacheKey("abc", 70), "phase:70:tasks:g:abc:v3");
+        assert.equal(studentPreviousGroupResponsesCacheKey("abc", 70, 5, [2, 1]),
+            "phase:70:group:5:previous_group_responses:g:abc:v3:1,2");
     });
-
-    it("works with a client without a key prefix, and escapes a prefix's pattern characters",
-        async () => {
-            const plain = prefixedRedis(["tasks:7:phases:1:v3"], "");
-            plain.options = {};
-            await invalidatePhaseContentCachesWith(plain, 7);
-            assert.equal(plain.store.size, 0);
-
-            const odd = prefixedRedis(["tasks:7:phases:1:v3"], "app*");
-            await invalidatePhaseContentCachesWith(odd, 7);
-            assert.ok(odd.calls.some(call => call[0] === "scan"
-                && call[2] === "app\\*tasks:7:phases:*"));
-            assert.equal(odd.store.size, 0);
-        });
 });
