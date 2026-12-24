@@ -702,6 +702,44 @@ test("a second activity corrected after the first carry's generation completed a
         { sessionId: await sessionOf(third) }, { ...dependencies, query }), []);
 });
 
+// Wave 3 review L1: the hash is computed outside a transaction, so a
+// correction that lands between the candidates' read and the write keeps the
+// copy that answers its snapshot.
+test("an adoption writes nothing when the snapshot changed after its hash was computed", {
+    skip: SKIP_REASON,
+}, async () => {
+    const design = designWith("Should Ana report it?");
+    const correctedDesign = designWith("Should Ana report it to her boss?");
+    const { userId, designId } = await createDesign(design);
+    await storeAnalysis({ designId, inputHash: await hashOf(design), document: typologyDocumentFor(design) });
+    // One activity with a copy (re-adoption), one without (adoption).
+    const withCopy = await launch({ userId, designId });
+    const withoutCopy = await insertActivity({ userId, designId, snapshot: correctedDesign });
+    await dbQuery("UPDATE activity SET design_snapshot = $2::jsonb WHERE id = $1;",
+        [withCopy, JSON.stringify(correctedDesign)]);
+    const copyBefore = await copyOf(withCopy);
+    const stored = await generate({
+        designId, inputHash: await hashOf(correctedDesign),
+        document: typologyDocumentFor(correctedDesign, "report it to her boss"),
+    });
+
+    // Once the candidates are read (with the corrected snapshot), a later
+    // correction changes both snapshots again.
+    const later = designWith("Should Ana report it to the board?");
+    const racing = async (args) => {
+        const rows = await query(args);
+        if (/SELECT a\.id AS activity_id/u.test(args.sql)) {
+            await dbQuery("UPDATE activity SET design_snapshot = $2::jsonb WHERE id = ANY($1);",
+                [[withCopy, withoutCopy], JSON.stringify(later)]);
+        }
+        return rows;
+    };
+
+    assert.deepEqual(await adoptDesignAnalysis(stored, { ...dependencies, query: racing }), []);
+    assert.deepEqual(await copyOf(withCopy), copyBefore, "the copy is not replaced");
+    assert.equal(await copyOf(withoutCopy), null, "no copy is inserted");
+});
+
 test("a re-adopted typology brings the inventory its hash was computed with", {
     skip: SKIP_REASON,
 }, async () => {
