@@ -56,9 +56,16 @@
  * After the commit, and never undoing it: the students' cached phase content
  * is dropped, `onItemsCorrected` is sent to the students and the teacher
  * (helpers/activity-correction-notifier.js), and `afterCommit` gets the
- * correction with the definitions or instructions before and after it: the
- * extension point for carrying a correction to the library design
- * (sub-issue 06, epic decision 4), which this module does not do.
+ * correction with the definitions or instructions before and after it. By
+ * default it carries a correction the teacher asked to carry
+ * (`applyToDesign`) to the library design the activity was launched from
+ * (helpers/design-correction-carry.js, epic decision 4, #1420), and its
+ * result comes back as the correction's `design`. A failure there is logged,
+ * answered as `{ error: "design-save-failed" }`, and never undoes the
+ * correction.
+ *
+ * Structural corrections (helpers/activity-structural-corrections.js, #1420)
+ * share the locks, the snapshot check and the announcement defined here.
  */
 import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
@@ -269,6 +276,196 @@ function changeOf(change) {
     return { kind: change.kind, changedFields: [...change.changedFields] };
 }
 
+// The default after-commit hook: the carry of a correction the teacher asked
+// to carry. Loaded on first use, since the design save it runs reads the AI
+// service registry.
+async function defaultAfterCommit(correction) {
+    if (correction.applyToDesign !== true) {
+        return undefined;
+    }
+    const { default: carrier } = await import("./design-correction-carry.js");
+    return carrier.carryCorrection(correction);
+}
+
+/** What a carry that failed answers (wave 3 contract 13). */
+export const DESIGN_CARRY_FAILED = Object.freeze({ error: "design-save-failed" });
+
+/** What a request that asked for a carry answers when nothing was corrected. */
+export function emptyDesignCarry() {
+    return { applied: [], skipped: [] };
+}
+
+/**
+ * Locks the teacher and the session, then the activity's row, and reads what
+ * every correction checks, in the caller's transaction. A refusal is
+ * `{ refusal }`.
+ *
+ * @param {{ query: Function }} client
+ * @param {{ sessionId: number, teacherId: number }} request
+ * @returns {Promise<{ refusal: Object }|{ design: Object, phases: Object[],
+ *     currentPhaseId: number|string|null }>}
+ */
+export async function lockCorrectionActivity(client, { sessionId, teacherId }) {
+    const teacher = await client.query(LOCK_CORRECTION_TEACHER_SQL, [teacherId]);
+    if (teacher.rows.length === 0) {
+        return { refusal: { status: "not_found" } };
+    }
+    const { rows: [session] } = await client.query(LOCK_CORRECTION_SESSION_SQL, [sessionId]);
+    if (!session || Number(session.creator) !== teacherId) {
+        return { refusal: { status: "not_found" } };
+    }
+    if (Number(session.status) === FINISHED) {
+        return { refusal: { status: "finished" } };
+    }
+    if (session.archived === true) {
+        return { refusal: { status: "archived" } };
+    }
+    const snapshot = await readSnapshotForUpdate(client, sessionId);
+    if (!snapshot) {
+        return { refusal: { status: "not_launched" } };
+    }
+    const { rows: phases } = await client.query(SESSION_PHASES_SQL, [sessionId]);
+    return {
+        design:         snapshot.design,
+        phases,
+        currentPhaseId: session.current_stage,
+    };
+}
+
+/**
+ * The errors of design validation (helpers/design-validation.js) that the
+ * corrected snapshot has and the snapshot before it did not: a launched
+ * snapshot was complete, and a correction may not make it less so, such as
+ * instructions left empty. Errors it already had, from rules added after its
+ * launch, do not block a correction.
+ *
+ * @param {Object} before
+ * @param {Object} after
+ * @param {Object} registry The item type registry.
+ * @returns {Object[]}
+ */
+export function newSnapshotErrors(before, after, registry) {
+    const options = { registry };
+    const errorsOf = design => {
+        const { shapeErrors, completenessErrors } = validateDesign(design, options);
+        return [...shapeErrors, ...completenessErrors];
+    };
+    const signature = error => `${error.code}\u0000${error.path}`;
+    const known = new Set(errorsOf(before).map(signature));
+    return errorsOf(after).filter(error => !known.has(signature(error)));
+}
+
+/**
+ * The ids of the session's started phases, whose cached content holds item
+ * text.
+ * @param {{ phases: Array<{ id: number|string, number: number|string }>,
+ *     currentPhaseId: number|string|null }} activity
+ * @returns {number[]}
+ */
+export function startedPhaseIdsOf({ phases, currentPhaseId }) {
+    const current = phases.find(phase => Number(phase.id) === Number(currentPhaseId));
+    const currentNumber = current ? Number(current.number) : 0;
+    return phases
+        .filter(phase => Number(phase.number) <= currentNumber)
+        .map(phase => Number(phase.id));
+}
+
+/**
+ * Runs `work(client)` in a transaction on a client from `connect`. `work`
+ * resolves to `{ outcome, commit }`; a refusal or an unchanged correction is
+ * rolled back, so nothing is written.
+ *
+ * @param {() => Promise<{ query: Function, release: Function }>} connect
+ * @param {(client: Object) => Promise<{ outcome: Object, commit: boolean }>} work
+ * @returns {Promise<Object>} The outcome.
+ */
+export async function inCorrectionTransaction(connect, work) {
+    const client = await connect();
+    try {
+        await client.query("BEGIN");
+        const { outcome, commit } = await work(client);
+        await client.query(commit ? "COMMIT" : "ROLLBACK");
+        return outcome;
+    } catch (error) {
+        await client.query("ROLLBACK").catch(() => {});
+        throw error;
+    } finally {
+        client.release();
+    }
+}
+
+/**
+ * The work after a correction's commit, which never undoes it: each step's
+ * failure is logged.
+ *
+ * @param {Object} dependencies As createActivityCorrector() takes them.
+ * @returns {{ invalidate: (correction: Object) => Promise<void>,
+ *     notify: (correction: Object) => Promise<void>,
+ *     carry: (correction: Object) => Promise<Object|undefined>,
+ *     announce: (correction: Object) => Promise<Object|undefined> }}
+ *     `carry` resolves to what the request answers as `design`: undefined
+ *     when it did not ask for a carry.
+ */
+export function createCorrectionAnnouncer({
+    invalidateStudentPhaseContent,
+    notifyItemsCorrected,
+    afterCommit,
+    logger,
+}) {
+    async function invalidate(correction) {
+        const { sessionId } = correction;
+        try {
+            await invalidateStudentPhaseContent(sessionId, {
+                phaseIds: correction.startedPhaseIds,
+            });
+        } catch (error) {
+            logger.error("[activity-corrections] Could not drop the cached student phase "
+                + `content of session ${sessionId}.`, error);
+        }
+    }
+
+    async function notify(correction) {
+        const { sessionId } = correction;
+        try {
+            await notifyItemsCorrected(sessionId, {
+                phaseId:               correction.phaseId,
+                phaseNumber:           correction.phaseNumber,
+                items:                 correction.items,
+                instructionsCorrected: correction.instructionsCorrected,
+            });
+        } catch (error) {
+            logger.error("[activity-corrections] Could not notify the students and the "
+                + `teacher of session ${sessionId}.`, error);
+        }
+    }
+
+    async function carry(correction) {
+        let carried;
+        try {
+            carried = await afterCommit(correction);
+        } catch (error) {
+            logger.error("[activity-corrections] The after-commit hook failed for session "
+                + `${correction.sessionId}.`, error);
+            carried = undefined;
+            if (correction.applyToDesign === true) {
+                return { ...DESIGN_CARRY_FAILED };
+            }
+        }
+        if (correction.applyToDesign !== true) {
+            return undefined;
+        }
+        return carried ?? emptyDesignCarry();
+    }
+
+    async function announce(correction) {
+        await invalidate(correction);
+        await notify(correction);
+        return carry(correction);
+    }
+
+    return { invalidate, notify, carry, announce };
+}
+
 /**
  * @param {Object} [dependencies]
  * @param {() => Promise<{ query: Function, release: Function }>} [dependencies.connect]
@@ -280,9 +477,13 @@ function changeOf(change) {
  * @param {(sessionId: number, correction: Object) => void}
  *        [dependencies.notifyItemsCorrected] Sends `onItemsCorrected`
  *        (helpers/activity-correction-notifier.js).
- * @param {(correction: Object) => Promise<void>|void} [dependencies.afterCommit]
- *        Gets each committed correction, as `correction` in the results below,
- *        with `before` and `after`; for sub-issue 06. Its failure is logged.
+ * @param {(correction: Object) => Promise<Object|undefined>|Object|undefined}
+ *        [dependencies.afterCommit] Gets each committed correction, as
+ *        `correction` in the results below, with `before` and `after` and
+ *        whether the request asked to carry it (`applyToDesign`). What it
+ *        resolves to is the answer's `design` when the request asked for a
+ *        carry. Its failure is logged. By default it carries the correction to
+ *        the library design (helpers/design-correction-carry.js, #1420).
  * @param {{ validateCorrectedDefinition: Function, classifyDefinitionChange: Function }}
  *        [dependencies.itemTypes] The item type registry; the default one when
  *        omitted.
@@ -293,40 +494,19 @@ export function createActivityCorrector({
     invalidateStudentPhaseContent = defaultInvalidateStudentPhaseContent,
     notifyItemsCorrected = (sessionId, correction) =>
         defaultCorrectionNotifier.itemsCorrected(sessionId, correction),
-    afterCommit = async () => {},
+    afterCommit = defaultAfterCommit,
     itemTypes = null,
     logger = console,
 } = {}) {
     const registry = () => itemTypes ?? getItemTypeRegistry();
+    const { announce } = createCorrectionAnnouncer({
+        invalidateStudentPhaseContent,
+        notifyItemsCorrected,
+        afterCommit,
+        logger,
+    });
 
-    // Locks the teacher and the session, and reads what every correction
-    // checks. A refusal is `{ refusal }`.
-    async function lockActivity(client, { sessionId, teacherId }) {
-        const teacher = await client.query(LOCK_CORRECTION_TEACHER_SQL, [teacherId]);
-        if (teacher.rows.length === 0) {
-            return { refusal: { status: "not_found" } };
-        }
-        const { rows: [session] } = await client.query(LOCK_CORRECTION_SESSION_SQL, [sessionId]);
-        if (!session || Number(session.creator) !== teacherId) {
-            return { refusal: { status: "not_found" } };
-        }
-        if (Number(session.status) === FINISHED) {
-            return { refusal: { status: "finished" } };
-        }
-        if (session.archived === true) {
-            return { refusal: { status: "archived" } };
-        }
-        const snapshot = await readSnapshotForUpdate(client, sessionId);
-        if (!snapshot) {
-            return { refusal: { status: "not_launched" } };
-        }
-        const { rows: phases } = await client.query(SESSION_PHASES_SQL, [sessionId]);
-        return {
-            design:         snapshot.design,
-            phases,
-            currentPhaseId: session.current_stage,
-        };
-    }
+    const lockActivity = lockCorrectionActivity;
 
     // The validation of a corrected item: a refusal, or the change.
     function checkItemCorrection(before, definition) {
@@ -345,86 +525,28 @@ export function createActivityCorrector({
         return { change: changeOf(checked.change) };
     }
 
-    // The errors of design validation (helpers/design-validation.js) that the
-    // corrected snapshot has and the snapshot before it did not: a launched
-    // snapshot was complete, and a correction may not make it less so, such
-    // as instructions left empty. Errors it already had, from rules added
-    // after its launch, do not block a correction.
-    function newDesignErrors(before, after) {
-        const options = { registry: registry() };
-        const errorsOf = design => {
-            const { shapeErrors, completenessErrors } = validateDesign(design, options);
-            return [...shapeErrors, ...completenessErrors];
-        };
-        const signature = error => `${error.code}\u0000${error.path}`;
-        const known = new Set(errorsOf(before).map(signature));
-        return errorsOf(after).filter(error => !known.has(signature(error)));
-    }
-
     // A refusal when the corrected snapshot does not validate, else null.
     function snapshotRefusal(before, after) {
-        const errors = newDesignErrors(before, after);
+        const errors = newSnapshotErrors(before, after, registry());
         return errors.length > 0 ? { status: "invalid", errors } : null;
     }
 
-    // Runs `work(client)` in a transaction. `work` resolves to
-    // `{ outcome, commit }`; a refusal or an unchanged correction is rolled
-    // back, so nothing is written.
-    async function inTransaction(work) {
-        const client = await connect();
-        try {
-            await client.query("BEGIN");
-            const { outcome, commit } = await work(client);
-            await client.query(commit ? "COMMIT" : "ROLLBACK");
-            return outcome;
-        } catch (error) {
-            await client.query("ROLLBACK").catch(() => {});
-            throw error;
-        } finally {
-            client.release();
-        }
-    }
-
-    // After the commit: caches, event, hook. Failures are logged.
-    async function announce(correction) {
-        const { sessionId } = correction;
-        try {
-            await invalidateStudentPhaseContent(sessionId, {
-                phaseIds: correction.startedPhaseIds,
-            });
-        } catch (error) {
-            logger.error("[activity-corrections] Could not drop the cached student phase "
-                + `content of session ${sessionId}.`, error);
-        }
-        try {
-            await notifyItemsCorrected(sessionId, {
-                phaseId:               correction.phaseId,
-                phaseNumber:           correction.phaseNumber,
-                items:                 correction.items,
-                instructionsCorrected: correction.instructionsCorrected,
-            });
-        } catch (error) {
-            logger.error("[activity-corrections] Could not notify the students and the "
-                + `teacher of session ${sessionId}.`, error);
-        }
-        try {
-            await afterCommit(correction);
-        } catch (error) {
-            logger.error("[activity-corrections] The after-commit hook failed for session "
-                + `${sessionId}.`, error);
-        }
-    }
+    const inTransaction = work => inCorrectionTransaction(connect, work);
 
     const refuse = outcome => ({ outcome, commit: false });
 
-    // The ids of the session's started phases, whose cached content holds
-    // item text.
-    function startedPhaseIds({ phases, currentPhaseId }) {
-        const current = phases.find(phase => Number(phase.id) === Number(currentPhaseId));
-        const currentNumber = current ? Number(current.number) : 0;
-        return phases
-            .filter(phase => Number(phase.number) <= currentNumber)
-            .map(phase => Number(phase.id));
+    const startedPhaseIds = startedPhaseIdsOf;
+
+    // The answer of a committed correction, with the carry's result when the
+    // request asked for one; `unchanged` carries nothing.
+    async function settle(outcome, correction, applyToDesign) {
+        if (correction) {
+            const design = await announce(correction);
+            return design === undefined ? outcome : { ...outcome, design };
+        }
+        return applyToDesign === true && outcome.status === "unchanged"
+            ? { ...outcome, design: emptyDesignCarry() }
+            : outcome;
     }
 
     /**
@@ -446,7 +568,7 @@ export function createActivityCorrector({
      *     replaced, null when unchanged.
      */
     async function correctItemInstance({
-        sessionId, itemInstanceId, teacherId, definition, reason = null,
+        sessionId, itemInstanceId, teacherId, definition, reason = null, applyToDesign = false,
     }) {
         const request = {
             sessionId:      Number(sessionId),
@@ -531,7 +653,9 @@ export function createActivityCorrector({
                 instructionsCorrected: false,
                 before:                before.definition,
                 after:                 definition,
+                changedFields:         [...checked.change.changedFields],
                 reason,
+                applyToDesign:         applyToDesign === true,
                 startedPhaseIds:       startedPhaseIds(activity),
             };
             return {
@@ -544,10 +668,7 @@ export function createActivityCorrector({
                 commit: true,
             };
         });
-        if (correction) {
-            await announce(correction);
-        }
-        return outcome;
+        return settle(outcome, correction, applyToDesign);
     }
 
     /**
@@ -568,7 +689,9 @@ export function createActivityCorrector({
      *   | { status: "not_found"|"phase_not_found"|"item_not_found"|"not_launched"
      *       |"finished"|"archived"|"phase_started" }>}
      */
-    async function correctSnapshotItem({ sessionId, phase, itemKey, teacherId, definition }) {
+    async function correctSnapshotItem({
+        sessionId, phase, itemKey, teacherId, definition, applyToDesign = false,
+    }) {
         const request = { sessionId: Number(sessionId), teacherId: Number(teacherId) };
         let correction = null;
         const outcome = await inTransaction(async (client) => {
@@ -630,7 +753,9 @@ export function createActivityCorrector({
                 instructionsCorrected: false,
                 before:                item.definition,
                 after:                 definition,
+                changedFields:         [...checked.change.changedFields],
                 reason:                null,
+                applyToDesign:         applyToDesign === true,
                 startedPhaseIds:       startedPhaseIds(activity),
             };
             return {
@@ -643,10 +768,7 @@ export function createActivityCorrector({
                 commit: true,
             };
         });
-        if (correction) {
-            await announce(correction);
-        }
-        return outcome;
+        return settle(outcome, correction, applyToDesign);
     }
 
     /**
@@ -669,7 +791,7 @@ export function createActivityCorrector({
      *       |"phase_finished" }>}
      */
     async function correctPhaseInstructions({
-        sessionId, phase, teacherId, instructions, instructionsContentType,
+        sessionId, phase, teacherId, instructions, instructionsContentType, applyToDesign = false,
     }) {
         if (typeof instructions !== "string" || (instructionsContentType !== undefined
             && !TEXT_CONTENT_TYPES.includes(instructionsContentType))) {
@@ -743,6 +865,7 @@ export function createActivityCorrector({
                 before:                textOf(beforePhase),
                 after:                 textOf(afterPhase),
                 reason:                null,
+                applyToDesign:         applyToDesign === true,
                 startedPhaseIds:       startedPhaseIds(activity),
             };
             return {
@@ -755,10 +878,7 @@ export function createActivityCorrector({
                 commit: true,
             };
         });
-        if (correction) {
-            await announce(correction);
-        }
-        return outcome;
+        return settle(outcome, correction, applyToDesign);
     }
 
     return { correctItemInstance, correctSnapshotItem, correctPhaseInstructions };

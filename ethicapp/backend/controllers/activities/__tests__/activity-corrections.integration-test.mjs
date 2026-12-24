@@ -277,7 +277,7 @@ describe("text corrections of a running activity (#1418)", { skip: SKIP_REASON }
             { definition: corrected("Is it just?", { points: 5 }) }, teacher);
 
         assert.equal(response.status, 422);
-        assert.equal(response.body.code, "structural-change");
+        assert.equal(response.body.code, "STRUCTURAL_CHANGE");
         assert.deepEqual(response.body.changedFields, ["points", "q_text"]);
         assert.equal((await instanceOf(first.itemInstanceId)).revision, 1);
         assert.deepEqual(await revisionsOf(first.itemInstanceId), []);
@@ -293,7 +293,7 @@ describe("text corrections of a running activity (#1418)", { skip: SKIP_REASON }
             { definition: corrected("   ") }, teacher);
 
         assert.equal(response.status, 422);
-        assert.equal(response.body.code, "invalid-correction");
+        assert.equal(response.body.code, "INVALID_CORRECTION");
         assert.ok(response.body.errors.length > 0);
         assert.deepEqual(await revisionsOf(first.itemInstanceId), []);
     });
@@ -325,7 +325,7 @@ describe("text corrections of a running activity (#1418)", { skip: SKIP_REASON }
             { definition: corrected("Too late") }, teacher);
 
         assert.equal(response.status, 409);
-        assert.equal(response.body.code, "item-superseded");
+        assert.equal(response.body.code, "ITEM_SUPERSEDED");
         assert.deepEqual(await revisionsOf(first.itemInstanceId), []);
         assert.deepEqual(await snapshotOf(activity), activity.snapshot);
     });
@@ -357,7 +357,7 @@ describe("text corrections of a running activity (#1418)", { skip: SKIP_REASON }
 
             const response = await pending;
             assert.equal(response.status, 409);
-            assert.equal(response.body.code, "item-superseded");
+            assert.equal(response.body.code, "ITEM_SUPERSEDED");
         } finally {
             restart.release();
         }
@@ -375,10 +375,10 @@ describe("text corrections of a running activity (#1418)", { skip: SKIP_REASON }
 
             const empty = await patch(path, { instructions: "   " }, teacher);
             const missing = await patch(path, { instructions: null }, teacher);
-            assert.deepEqual([empty.status, empty.body.code], [422, "invalid-correction"]);
+            assert.deepEqual([empty.status, empty.body.code], [422, "INVALID_CORRECTION"]);
             assert.deepEqual(empty.body.errors.map(({ code, path: at }) => [code, at]),
                 [["empty-text", "/phases/0/instructions"]]);
-            assert.deepEqual([missing.status, missing.body.code], [400, "invalid-request"]);
+            assert.deepEqual([missing.status, missing.body.code], [400, "INVALID_REQUEST"]);
             assert.deepEqual(await snapshotOf(activity), activity.snapshot);
 
             const markdown = await patch(path,
@@ -408,8 +408,8 @@ describe("text corrections of a running activity (#1418)", { skip: SKIP_REASON }
             `/activities/${activity.sessionId}/phases/${first.id}/instructions`,
             { instructions: "Too late" }, teacher);
 
-        assert.deepEqual([finished.status, finished.body.code], [409, "activity-finished"]);
-        assert.deepEqual([archived.status, archived.body.code], [409, "activity-archived"]);
+        assert.deepEqual([finished.status, finished.body.code], [409, "ACTIVITY_FINISHED"]);
+        assert.deepEqual([archived.status, archived.body.code], [409, "ACTIVITY_ARCHIVED"]);
         assert.deepEqual(await snapshotOf(activity), activity.snapshot);
         assert.deepEqual(await revisionsOf(first.itemInstanceId), []);
     });
@@ -460,8 +460,8 @@ describe("text corrections of a running activity (#1418)", { skip: SKIP_REASON }
                 [later.body.phaseId, later.body.phaseNumber, later.body.phaseKey,
                     later.body.instructionsContentType],
                 [null, 3, thirdKey, "text/plain"]);
-            assert.deepEqual([finished.status, finished.body.code], [409, "phase-finished"]);
-            assert.deepEqual([badType.status, badType.body.code], [422, "invalid-content-type"]);
+            assert.deepEqual([finished.status, finished.body.code], [409, "PHASE_FINISHED"]);
+            assert.deepEqual([badType.status, badType.body.code], [422, "INVALID_CONTENT_TYPE"]);
 
             const snapshot = await snapshotOf(activity);
             assert.equal(snapshot.phases[0].instructions, "Phase 1");
@@ -507,9 +507,9 @@ describe("text corrections of a running activity (#1418)", { skip: SKIP_REASON }
                 { definition, reason: "Typo" }, teacher);
 
             assert.deepEqual([startedRefusal.status, startedRefusal.body.code,
-                startedRefusal.body.phaseId], [409, "phase-started", first.id]);
+                startedRefusal.body.phaseId], [409, "PHASE_STARTED", first.id]);
             assert.deepEqual([structural.status, structural.body.code,
-                structural.body.changedFields], [422, "structural-change",
+                structural.body.changedFields], [422, "STRUCTURAL_CHANGE",
                 ["just_required", "q_text"]]);
             assert.equal(response.status, 200);
             assert.deepEqual(

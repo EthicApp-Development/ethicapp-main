@@ -58,7 +58,7 @@ function expectedPhaseNumberOf(body) {
     return Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
-const PHASE_NOT_FOUND = [404, { error: "Phase not found." }];
+const PHASE_NOT_FOUND = [404, { error: "Phase not found.", code: "PHASE_NOT_FOUND" }];
 
 // The status and body of each restart outcome other than "restarted"
 // (helpers/phase-restart-helper.js).
@@ -192,10 +192,12 @@ export function createPhaseStartRouter({
      *   requests sent at once restart the phase once either way.
      * @returns 200 `{ status: "ok", phase: { id, number }, clock: { startedAt,
      *   endsAt }, restart: { id, restartedAt, supersededInstances,
-     *   createdInstances, closedRooms, openedRooms, cancelledJobs } }`; 400 for
-     *   an invalid body; 404 for an unknown phase, another teacher's or one of
-     *   another session; 409 with `code` PHASE_NOT_CURRENT, ACTIVITY_FINISHED,
-     *   ACTIVITY_ARCHIVED or PHASE_RESTARTED (with the phase's `startedAt`)
+     *   createdInstances, closedRooms, openedRooms, cancelledJobs } }`; 400
+     *   INVALID_REQUEST for an invalid body; 404 PHASE_NOT_FOUND for an
+     *   unknown phase, another teacher's or one of another session (the
+     *   ownership check answers the first two without a code); 409 with
+     *   `code` PHASE_NOT_CURRENT, ACTIVITY_FINISHED, ACTIVITY_ARCHIVED or
+     *   PHASE_RESTARTED (with the phase's `startedAt`)
      *   when another restart came first; 422 INVALID_PHASE_DESIGN when the
      *   design's phase can no longer be materialized.
      */
@@ -208,11 +210,15 @@ export function createPhaseStartRouter({
         if (reason === undefined) {
             return res.status(400).json({
                 error: `reason must be text of at most ${RESTART_REASON_MAX_LENGTH} characters.`,
+                code:  "INVALID_REQUEST",
             });
         }
         const expectedStartedAt = expectedStartedAtOf(req.body);
         if (expectedStartedAt === false) {
-            return res.status(400).json({ error: "expectedStartedAt must be a time or null." });
+            return res.status(400).json({
+                error: "expectedStartedAt must be a time or null.",
+                code:  "INVALID_REQUEST",
+            });
         }
 
         try {
