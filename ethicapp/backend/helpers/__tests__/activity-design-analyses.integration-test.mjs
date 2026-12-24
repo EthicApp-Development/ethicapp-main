@@ -584,3 +584,95 @@ test("the typology copied at launch or adopted brings the inventory its hash was
     assert.deepEqual(adoptedInventory.document, INVENTORY);
     assert.equal(adoptedInventory.input_hash, launchInventory.input_hash);
 });
+
+// ─── Epic #1414, wave 3 contract 14 (#1420) ─────────────────────────────────
+
+test("a stale copy is replaced by a regenerated analysis of the corrected snapshot, and a "
+    + "fresh copy never is", { skip: SKIP_REASON }, async () => {
+    const design = designWith("Should Ana report it?");
+    const { userId, designId } = await createDesign(design);
+    await storeAnalysis({ designId, inputHash: await hashOf(design), document: typologyDocumentFor(design) });
+    const corrected = await launch({ userId, designId });
+    const untouched = await launch({ userId, designId });
+    for (const activityId of [corrected, untouched]) {
+        await dbQuery(`
+            UPDATE activity
+            SET design_snapshot = $2::jsonb, design_schema_version = $3
+            WHERE id = $1;
+        `, [activityId, JSON.stringify(design), design.schemaVersion]);
+    }
+    const launchCopy = await copyOf(corrected);
+    assert.equal(launchCopy.source, "launch");
+
+    // A text correction of the first question changes the snapshot of one
+    // activity: its copy is stale, and the tutor falls back to the basic mode.
+    const correctedDesign = designWith("Should Ana report it to her boss?");
+    await dbQuery("UPDATE activity SET design_snapshot = $2::jsonb WHERE id = $1;",
+        [corrected, JSON.stringify(correctedDesign)]);
+    const correctedUnit = findTutorQuestionUnit(correctedDesign, itemKey(1, 1));
+    assert.equal(findQuestionTypology(launchCopy.document, correctedUnit).reason, "out-of-date");
+
+    // The correction is carried to the design, which is regenerated.
+    await dbQuery("UPDATE designs SET design = $2::jsonb WHERE id = $1;",
+        [designId, JSON.stringify(correctedDesign)]);
+    const regenerated = typologyDocumentFor(correctedDesign, "report it to her boss");
+    const stored = await generate({
+        designId, inputHash: await hashOf(correctedDesign), document: regenerated,
+    });
+
+    assert.deepEqual(await adoptDesignAnalysis(stored, { ...dependencies, query }), [corrected]);
+
+    const replaced = await copyOf(corrected);
+    assert.equal(replaced.source, "adopted");
+    assert.equal(replaced.input_hash, stored.input_hash);
+    assert.equal(replaced.input_hash, await hashOf(correctedDesign), "the snapshot's hash");
+    assert.deepEqual(replaced.document, regenerated);
+    assert.ok(replaced.copied_at > launchCopy.copied_at, "a new copied_at");
+    // The tutor finds the corrected question's typology again: enhanced mode.
+    assert.equal(findQuestionTypology(replaced.document, correctedUnit).reason, null);
+
+    // The activity whose snapshot was not corrected keeps its copy, which
+    // still answers its snapshot.
+    const kept = await copyOf(untouched);
+    assert.equal(kept.source, "launch");
+    assert.equal(kept.input_hash, launchCopy.input_hash);
+
+    // Offered again, the fresh copy is not replaced.
+    assert.deepEqual(await adoptDesignAnalysis(stored, { ...dependencies, query }), []);
+    assert.deepEqual(await copyOf(corrected), replaced);
+
+    // A generation that answers neither snapshot replaces nothing.
+    const unrelated = designWith("Should Ana wait?");
+    const other = await generate({
+        designId, inputHash: await hashOf(unrelated), document: typologyDocumentFor(unrelated),
+    });
+    assert.deepEqual(await adoptDesignAnalysis(other, { ...dependencies, query }), []);
+    assert.deepEqual(await copyOf(corrected), replaced);
+    assert.deepEqual(await copyOf(untouched), kept);
+});
+
+test("a re-adopted typology brings the inventory its hash was computed with", {
+    skip: SKIP_REASON,
+}, async () => {
+    const design = designWith("Should Ana report it?");
+    const { userId, designId } = await createDesign(design);
+    const activityId = await insertActivity({ userId, designId, snapshot: design });
+    // A copy that answers an earlier snapshot, with an earlier inventory.
+    await dbQuery(`
+        INSERT INTO activity_design_analyses
+            (activity_id, service_id, document_schema, document, input_hash, source)
+        VALUES ($1, $2, 'claim-typology/v1', '{}'::jsonb, 'sha256:stale', 'launch'),
+               ($1, $3, 'evidence-inventory/v1', '{"facts": []}'::jsonb, 'sha256:old', 'launch');
+    `, [activityId, TYPOLOGY_SERVICE, INVENTORY_SERVICE]);
+
+    const inputHash = (await typologyInputWithInventory({ design, designCase: DESIGN_CASE })).hash;
+    const stored = await generate({ designId, inputHash, document: typologyDocumentFor(design) });
+
+    assert.deepEqual(await adoptDesignAnalysis(stored, { ...inventoryDependencies, query }),
+        [activityId]);
+    assert.equal((await copyOf(activityId)).input_hash, inputHash);
+    const inventory = await inventoryCopyOf(activityId);
+    assert.equal(inventory.source, "adopted");
+    assert.deepEqual(inventory.document, INVENTORY);
+    assert.notEqual(inventory.input_hash, "sha256:old");
+});
