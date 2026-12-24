@@ -763,31 +763,48 @@ let ActivityStateService = function($http, TeacherSocketService, now = () => Dat
         },
 
         /**
+         * The `expectedStartedAt` of a restart of phase `phaseId` (wave 4
+         * contract 26): the kept clock's `startedAt` while it describes that
+         * phase, else the clock read again; null when there is none. The
+         * restart dialog takes it when it opens, so a restart made meanwhile
+         * by another dashboard is refused with 409 PHASE_RESTARTED instead of
+         * restarting the phase again.
+         *
+         * @param {number|string} sessionId
+         * @param {number} phaseId
+         * @returns {Promise<string|null>}
+         */
+        restartExpectation: async function(sessionId, phaseId) {
+            const kept = restartExpectedStartedAt(service.getPhaseClock(sessionId), phaseId);
+            if (kept) {
+                return kept;
+            }
+            return restartExpectedStartedAt(await service.refreshPhaseClock(sessionId), phaseId);
+        },
+
+        /**
          * Restarts the activity's current phase (epic #1414, #1417, through
-         * the route of #1426). It sends the kept clock's `startedAt` as
-         * `expectedStartedAt` (wave 4 contract 26), reading the clock first
-         * when it does not describe that phase, so a double click, or two
-         * open dashboards, restart the phase once: the second request is
-         * refused with 409 PHASE_RESTARTED. After a restart, and after a
-         * refusal because the phase changed (PHASE_RESTARTED,
+         * the route of #1426), sending `expectedStartedAt` (wave 4 contract
+         * 26): the phase start the teacher saw when the restart dialog
+         * opened (restartExpectation), never one read at submit time, so a
+         * double click, or a restart from another dashboard while the dialog
+         * was open, is refused with 409 PHASE_RESTARTED. After a restart, and
+         * after a refusal because the phase changed (PHASE_RESTARTED,
          * PHASE_NOT_CURRENT), the activity is read again and followed as
          * followCorrection does. Never throws.
          *
          * @param {number|string} sessionId
          * @param {number} phaseId The current phase's id.
-         * @param {{ reason?: string|null }} [options] The teacher's note.
+         * @param {{ reason?: string|null, expectedStartedAt: string|null }} options
+         *   The teacher's note and the phase start the teacher saw.
          * @returns {Promise<{ ok: boolean, status: number, code: string|null,
          *   data: Object|null }>} `code` is the server's refusal code, or
-         *   NO_PHASE_CLOCK when the clock cannot be read.
+         *   NO_PHASE_CLOCK, with nothing sent, without `expectedStartedAt`.
          */
-        restartPhase: async function(sessionId, phaseId, { reason = null } = {}) {
-            let expectedStartedAt = restartExpectedStartedAt(service.getPhaseClock(sessionId),
-                phaseId);
-            if (!expectedStartedAt) {
-                expectedStartedAt = restartExpectedStartedAt(
-                    await service.refreshPhaseClock(sessionId), phaseId);
-            }
-            if (!expectedStartedAt) {
+        restartPhase: async function(sessionId, phaseId, { reason = null,
+            expectedStartedAt = null } = {}) {
+            if (typeof expectedStartedAt !== "string"
+                || Number.isNaN(Date.parse(expectedStartedAt))) {
                 return { ok: false, status: 0, code: "NO_PHASE_CLOCK", data: null };
             }
 

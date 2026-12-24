@@ -45,6 +45,8 @@ export const CORRECTION_ERROR_KEYS = Object.freeze({
     PHASE_RESTARTED:       "corrections_error_phase_restarted",
     INVALID_PHASE_DESIGN:  "corrections_error_invalid_phase_design",
     NO_PHASE_CLOCK:        "corrections_error_no_phase_clock",
+    // Client-side: the phase restarted while a structural dialog was open.
+    RESTARTED_MEANWHILE:   "corrections_error_restarted_meanwhile",
 });
 
 export const GENERIC_ERROR_KEY = "corrections_error_generic";

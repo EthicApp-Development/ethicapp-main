@@ -31,16 +31,24 @@ const descriptor = (overrides = {}) => ({
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 function createTab({ history = { ok: true, data: { items: [], restarts: [] } }, dialogResult = null,
-    bindings = {} } = {}) {
+    bindings = {}, language = "en_US" } = {}) {
     const calls = { history: 0, opened: [], corrected: [], impact: [] };
     const $scope = { $applyAsync: fn => fn?.() };
+    const languageListeners = [];
+    const $rootScope = { $on: (name, listener) => {
+        languageListeners.push(listener);
+        return () => {};
+    } };
+    const $translate = { use: () => language };
+    const clock = { phaseId: 41, startedAt: "2026-12-24T10:00:00.000Z" };
     const dialog = name => ({
         open: async options => {
             calls.opened.push([name, options]);
             return dialogResult;
         },
     });
-    const vm = new ActivityCorrectionsController($scope,
+    const vm = new ActivityCorrectionsController($scope, $rootScope, $translate,
+        { getPhaseClock: sessionId => (sessionId === 12 ? clock : null) },
         { readHistory: async () => {
             calls.history += 1;
             return history;
@@ -60,7 +68,7 @@ function createTab({ history = { ok: true, data: { items: [], restarts: [] } }, 
         onCorrected: ({ result }) => calls.corrected.push(result),
     }, bindings);
     vm.$onInit();
-    return { vm, calls };
+    return { vm, calls, clock, languageListeners };
 }
 
 describe("the Corrections tab", () => {
@@ -115,6 +123,9 @@ describe("the Corrections tab", () => {
         assert.equal(options.snapshotItems, DESIGN.phases[1].items);
         assert.deepEqual(options.impact, { responses: 1, participants: 1, messages: 0 });
         assert.deepEqual(calls.impact, [41]);
+        assert.equal(typeof options.phaseClock, "function");
+        assert.equal(options.phaseClock().startedAt, "2026-12-24T10:00:00.000Z",
+            "the dialog reads the activity's kept clock");
         assert.deepEqual(calls.corrected, [result]);
         assert.equal(calls.history, 2, "the history is read again after a correction");
         assert.equal(vm.dialogOpen, false);
@@ -146,6 +157,30 @@ describe("the Corrections tab", () => {
         vm.$onChanges({ version: { isFirstChange: () => false } });
         await settle();
         assert.equal(calls.history, 2);
+    });
+
+    it("dates the history in the UI language, following a change of language", async () => {
+        const history = { ok: true, data: { items: [], restarts: [{ id: 1, phaseId: 41, phaseNumber: 2,
+            restartedAt: "2025-03-05T15:04:00.000Z", reason: null, structuralCorrection: false,
+            supersededInstances: 1, closedRooms: 0, cancelledJobs: 0 }] } };
+        const spanish = createTab({ history, language: "es_CL" });
+        await settle();
+        const [entry] = spanish.vm.historyEntries;
+        assert.match(entry.date.label.text, /mar/u);
+        assert.doesNotMatch(entry.date.label.text, /AM|PM|\//u, "no en-US short date");
+        assert.match(entry.date.full, /2025/u);
+
+        const english = createTab({ history, language: "en_US" });
+        await settle();
+        assert.match(english.vm.historyEntries[0].date.label.text, /Mar/u);
+        assert.equal(english.languageListeners.length, 1);
+        english.languageListeners[0]();
+        assert.ok(english.vm.historyEntries[0].date);
+    });
+
+    it("shows the last phase of a finished activity as finished", () => {
+        const { vm } = createTab({ bindings: { descriptor: descriptor({ status: "finished" }) } });
+        assert.deepEqual(vm.rows.map(row => row.status), ["finished", "finished", "pending"]);
     });
 
     it("says when the history cannot be read", async () => {

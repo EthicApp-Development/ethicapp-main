@@ -133,11 +133,14 @@ describe("ActivityStateService corrections (#1423)", () => {
             { sessionId: SESSION_ID, phaseId: 41, phaseNumber: 2, reason: "restart" }]]);
     });
 
-    it("restarts with the clock's startedAt as expectedStartedAt and follows the restart", async () => {
+    it("sends the expectedStartedAt it is given, never one read at submit time", async () => {
         const context = createService();
-        context.service.acceptPhaseClock(SESSION_ID, clockBody());
+        // The socket already moved the clock to a later start.
+        context.service.acceptPhaseClock(SESSION_ID,
+            clockBody({ startedAt: "2026-12-24T11:59:00.000Z" }));
 
-        const outcome = await context.service.restartPhase(SESSION_ID, 41, { reason: "Wrong case" });
+        const outcome = await context.service.restartPhase(SESSION_ID, 41,
+            { reason: "Wrong case", expectedStartedAt: STARTED_AT });
 
         assert.equal(outcome.ok, true);
         assert.deepEqual(context.posts, [[`/activities/${SESSION_ID}/phases/41/restart`,
@@ -147,26 +150,35 @@ describe("ActivityStateService corrections (#1423)", () => {
             { sessionId: SESSION_ID, phaseId: 41, phaseNumber: 2, reason: "restart" }]]);
     });
 
-    it("reads the clock first when it does not describe the phase", async () => {
+    it("sends nothing without an expectedStartedAt", async () => {
         const context = createService();
-        await context.service.restartPhase(SESSION_ID, 41);
-        assert.equal(context.requests[0], `/activities/${SESSION_ID}/clock`);
-        assert.equal(context.posts[0][1].expectedStartedAt, STARTED_AT);
+        for (const expectedStartedAt of [undefined, null, "soon"]) {
+            const outcome = await context.service.restartPhase(SESSION_ID, 41, { expectedStartedAt });
+            assert.deepEqual(outcome, { ok: false, status: 0, code: "NO_PHASE_CLOCK", data: null });
+        }
+        assert.deepEqual(context.posts, []);
     });
 
-    it("sends nothing without a clock for the phase", async () => {
-        const context = createService({ clock: clockBody({ phaseId: 40 }) });
-        const outcome = await context.service.restartPhase(SESSION_ID, 41);
-        assert.deepEqual(outcome, { ok: false, status: 0, code: "NO_PHASE_CLOCK", data: null });
-        assert.deepEqual(context.posts, []);
+    it("takes the expectation from the kept clock, reading it when it describes another phase", async () => {
+        const kept = createService();
+        kept.service.acceptPhaseClock(SESSION_ID, clockBody());
+        assert.equal(await kept.service.restartExpectation(SESSION_ID, 41), STARTED_AT);
+        assert.deepEqual(kept.requests, []);
+
+        const read = createService();
+        assert.equal(await read.service.restartExpectation(SESSION_ID, 41), STARTED_AT);
+        assert.deepEqual(read.requests, [`/activities/${SESSION_ID}/clock`]);
+
+        const none = createService({ clock: clockBody({ phaseId: 40 }) });
+        assert.equal(await none.service.restartExpectation(SESSION_ID, 41), null);
     });
 
     it("reads the phase again when another restart came first (409 PHASE_RESTARTED)", async () => {
         const context = createService({ postError: { status: 409,
             data: { code: "PHASE_RESTARTED", startedAt: "2026-12-24T11:59:00.000Z" } } });
-        context.service.acceptPhaseClock(SESSION_ID, clockBody());
 
-        const outcome = await context.service.restartPhase(SESSION_ID, 41);
+        const outcome = await context.service.restartPhase(SESSION_ID, 41,
+            { expectedStartedAt: STARTED_AT });
 
         assert.deepEqual([outcome.ok, outcome.status, outcome.code], [false, 409, "PHASE_RESTARTED"]);
         assert.deepEqual(context.requests, [...READS, `/activities/${SESSION_ID}/clock`]);
@@ -175,10 +187,9 @@ describe("ActivityStateService corrections (#1423)", () => {
 
     it("follows the activity as after a reconnect when it moved on meanwhile", async () => {
         const context = createService({ postError: { status: 409, data: { code: "PHASE_NOT_CURRENT" } } });
-        context.service.acceptPhaseClock(SESSION_ID, clockBody());
         context.server.currentPhase = { id: 42, number: 3 };
 
-        await context.service.restartPhase(SESSION_ID, 41);
+        await context.service.restartPhase(SESSION_ID, 41, { expectedStartedAt: STARTED_AT });
 
         assert.deepEqual(context.notified, [["onPhaseTransition",
             { sessionId: SESSION_ID, phaseId: 42, phaseNumber: 3, reason: null }]]);

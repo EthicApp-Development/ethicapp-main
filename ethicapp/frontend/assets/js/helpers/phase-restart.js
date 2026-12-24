@@ -58,6 +58,29 @@ export function restartExpectedStartedAt(clock, phaseId) {
         : null;
 }
 
+/**
+ * Whether phase `phaseId` restarted since the teacher saw it start at
+ * `expectedStartedAt`: the kept clock, which the dashboard updates from the
+ * phase events, describes that phase with another start. False when nothing
+ * was seen or the clock describes another phase.
+ *
+ * The structural correction route takes no `expectedStartedAt` (it compares
+ * the items under the session lock), so a structural dialog checks this
+ * before it sends a correction that restarts the phase.
+ *
+ * @param {string|null} expectedStartedAt
+ * @param {Object|null} clock
+ * @param {number} phaseId
+ * @returns {boolean}
+ */
+export function restartedSince(expectedStartedAt, clock, phaseId) {
+    if (typeof expectedStartedAt !== "string") {
+        return false;
+    }
+    const current = restartExpectedStartedAt(clock, phaseId);
+    return current !== null && Date.parse(current) !== Date.parse(expectedStartedAt);
+}
+
 /** The longest reason the restart and structural correction routes store. */
 export const RESTART_REASON_MAX_LENGTH = 500;
 

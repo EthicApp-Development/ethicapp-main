@@ -160,9 +160,10 @@ export function activityTakesCorrections(descriptor) {
 
 /**
  * Where design phase `phaseNumber` stands: finished (an earlier started
- * phase), current (the phase in progress) or pending (not started yet).
+ * phase, or any started phase of a finished activity), current (the phase in
+ * progress) or pending (not started yet).
  * @param {number} phaseNumber From 1.
- * @param {{ currentPhase?: { number: number }|null }|null} descriptor
+ * @param {{ status?: string, currentPhase?: { number: number }|null }|null} descriptor
  * @returns {"finished"|"current"|"pending"}
  */
 export function phaseCorrectionStatus(phaseNumber, descriptor) {
@@ -171,7 +172,10 @@ export function phaseCorrectionStatus(phaseNumber, descriptor) {
     if (number === null || current === null || number > current) {
         return PHASE_STATUS.PENDING;
     }
-    return number === current ? PHASE_STATUS.CURRENT : PHASE_STATUS.FINISHED;
+    // A finished activity has no phase in progress.
+    return number === current && descriptor?.status !== "finished"
+        ? PHASE_STATUS.CURRENT
+        : PHASE_STATUS.FINISHED;
 }
 
 /**

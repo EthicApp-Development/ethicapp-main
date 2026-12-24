@@ -29,10 +29,14 @@ import {
     activityTakesCorrections,
     structureEditable,
 } from "../helpers/item-corrections.js";
+import { createActivityDateFormatter, uiLanguageOf } from "../helpers/activity-dates.js";
 
-function ActivityCorrectionsController($scope, ActivityCorrectionsService,
-    ItemCorrectionDialogService, PhaseInstructionsDialogService, PhaseItemsDialogService) {
+function ActivityCorrectionsController($scope, $rootScope, $translate, ActivityStateService,
+    ActivityCorrectionsService, ItemCorrectionDialogService, PhaseInstructionsDialogService,
+    PhaseItemsDialogService) {
     const vm = this;
+    let dates = null;
+    let stopFollowingLanguage = null;
 
     vm.rows = [];
     vm.phaseNumber = null;
@@ -49,6 +53,22 @@ function ActivityCorrectionsController($scope, ActivityCorrectionsService,
         return vm.descriptor?.design ?? null;
     }
 
+    // The history's dates in the UI language, as the other teacher views
+    // show them (helpers/activity-dates.js): "today, 10:01", "24 dic, 10:01",
+    // with the full date and time for the hover title.
+    function historyEntries() {
+        if (!dates) {
+            dates = createActivityDateFormatter({ uiLanguage: uiLanguageOf($translate) });
+        }
+        return correctionHistoryEntries(vm.history, design()).map(entry => ({
+            ...entry,
+            date: {
+                label: dates.label(entry.time, { withTime: true }),
+                full:  dates.full(entry.time),
+            },
+        }));
+    }
+
     function selectRow(number) {
         vm.phaseNumber = number;
         vm.selected = vm.rows.find(row => row.number === number) ?? null;
@@ -59,7 +79,7 @@ function ActivityCorrectionsController($scope, ActivityCorrectionsService,
         selectRow(vm.rows.some(row => row.number === vm.phaseNumber)
             ? vm.phaseNumber
             : defaultCorrectionPhaseNumber(vm.rows, vm.selectedPhaseId));
-        vm.historyEntries = correctionHistoryEntries(vm.history, design());
+        vm.historyEntries = historyEntries();
     }
 
     vm.loadHistory = async function() {
@@ -77,7 +97,7 @@ function ActivityCorrectionsController($scope, ActivityCorrectionsService,
             vm.historyFailed = !outcome.ok;
             if (outcome.ok) {
                 vm.history = outcome.data;
-                vm.historyEntries = correctionHistoryEntries(vm.history, design());
+                vm.historyEntries = historyEntries();
             }
         });
     };
@@ -85,6 +105,16 @@ function ActivityCorrectionsController($scope, ActivityCorrectionsService,
     vm.$onInit = function() {
         refreshRows();
         vm.loadHistory();
+        // The run block switches to the profile's language after it loads.
+        stopFollowingLanguage = $rootScope?.$on?.("$translateChangeSuccess", () => {
+            dates = null;
+            vm.historyEntries = historyEntries();
+        }) || null;
+    };
+
+    vm.$onDestroy = function() {
+        stopFollowingLanguage?.();
+        stopFollowingLanguage = null;
     };
 
     vm.$onChanges = function(changes) {
@@ -137,6 +167,13 @@ function ActivityCorrectionsController($scope, ActivityCorrectionsService,
             : null;
     }
 
+    // The activity's kept phase clock, which the phase events update.
+    function phaseClock() {
+        return typeof ActivityStateService?.getPhaseClock === "function"
+            ? ActivityStateService.getPhaseClock(vm.sessionId)
+            : null;
+    }
+
     async function openDialog(open) {
         if (vm.dialogOpen) {
             return;
@@ -167,6 +204,7 @@ function ActivityCorrectionsController($scope, ActivityCorrectionsService,
             snapshotItems: row.snapshotItems,
             designPhases:  design()?.phases ?? [],
             impact:        impactOf(row),
+            phaseClock,
         }));
     };
 
@@ -193,6 +231,7 @@ function ActivityCorrectionsController($scope, ActivityCorrectionsService,
             designPhases: design()?.phases ?? [],
             impact:       impactOf(row),
             caseVideos:   vm.caseVideos ?? [],
+            phaseClock,
         }));
     };
 
@@ -219,7 +258,8 @@ export default {
     },
     templateUrl: "/assets/static/views/teacher/fragments/activity-corrections.template.html",
     controller:  [
-        "$scope", "ActivityCorrectionsService", "ItemCorrectionDialogService",
-        "PhaseInstructionsDialogService", "PhaseItemsDialogService", ActivityCorrectionsController,
+        "$scope", "$rootScope", "$translate", "ActivityStateService", "ActivityCorrectionsService",
+        "ItemCorrectionDialogService", "PhaseInstructionsDialogService", "PhaseItemsDialogService",
+        ActivityCorrectionsController,
     ],
 };

@@ -1,7 +1,7 @@
 // The dashboard's correction and restart dialogs (epic #1414, #1423, wave 4
 // contract 26), their client service and their templates. AngularJS
 // services are fakes; the templates are read as text.
-/* global URL */
+/* global URL, setImmediate */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
@@ -58,7 +58,7 @@ function fakeService(answers = []) {
     };
 }
 
-function itemDialog({ status = "current", answers = [], item = {} } = {}) {
+function itemDialog({ status = "current", answers = [], item = {}, phaseClock = null } = {}) {
     const service = fakeService(answers);
     const m = modal();
     const dialog = {
@@ -71,6 +71,7 @@ function itemDialog({ status = "current", answers = [], item = {} } = {}) {
         snapshotItems: SNAPSHOT_ITEMS,
         designPhases:  [{ key: "p1", items: [] }, { key: "p2", items: SNAPSHOT_ITEMS }],
         impact:        IMPACT,
+        phaseClock,
         saved:         null,
     };
     const ctrl = new ItemCorrectionModalController(m.$scope, m.instance, dialog);
@@ -376,19 +377,129 @@ describe("the Restart phase dialog", () => {
         assert.equal(ctrl.error.key, "corrections_error_phase_not_current");
     });
 
-    it("restarts through ActivityStateService with the phase's ids", async () => {
+    it("takes expectedStartedAt when it opens and sends that one", async () => {
         const calls = [];
-        const $uibModal = { open: options => ({
-            result: options.resolve.dialog().restart("why").then(() => ({ restarted: true })),
-        }) };
-        const result = await PhaseRestartDialogService($uibModal, {
-            restartPhase: async (...args) => {
+        const listeners = new Map();
+        let clockStart = "2026-12-24T10:00:00.000Z";
+        const stateService = {
+            restartExpectation: async () => clockStart,
+            restartPhase:       async (...args) => {
                 calls.push(args);
-                return { ok: true };
+                return { ok: false, status: 409, code: "PHASE_RESTARTED" };
             },
-        }).open({ sessionId: 12, phaseId: 41, phaseNumber: 2, impact: IMPACT });
-        assert.deepEqual(calls, [[12, 41, { reason: "why" }]]);
-        assert.deepEqual(result, { restarted: true });
+            registerListener:   (name, callback) => listeners.set(callback, name),
+            unregisterListener: (name, callback) => listeners.delete(callback),
+        };
+        const $uibModal = { open: options => {
+            // Another dashboard restarts the phase while the dialog is open.
+            clockStart = "2026-12-24T10:05:00.000Z";
+            return { result: options.resolve.dialog().restart("why").then(() => ({ alreadyRestarted: true })) };
+        } };
+        const result = await PhaseRestartDialogService($uibModal, stateService)
+            .open({ sessionId: 12, phaseId: 41, phaseNumber: 2, impact: IMPACT });
+        assert.deepEqual(calls, [[12, 41, { reason: "why", expectedStartedAt: "2026-12-24T10:00:00.000Z" }]]);
+        assert.deepEqual(result, { alreadyRestarted: true });
+        assert.equal(listeners.size, 0, "the restart listener goes with the dialog");
+    });
+
+    it("closes saying the phase was already restarted when a restart is announced meanwhile", async () => {
+        let follow = null;
+        let closeDialog = null;
+        const stateService = {
+            restartExpectation: async () => "2026-12-24T10:00:00.000Z",
+            restartPhase:       async () => ({ ok: true }),
+            registerListener:   (name, callback) => {
+                assert.equal(name, "onPhaseTransition");
+                follow = callback;
+            },
+            unregisterListener() {},
+        };
+        const $uibModal = { open: (options) => {
+            const m = modal();
+            const result = new Promise((resolve) => {
+                closeDialog = resolve;
+            });
+            m.instance.close = value => closeDialog(value);
+            new PhaseRestartModalController(m.$scope, m.instance, options.resolve.dialog());
+            return { result };
+        } };
+        const opening = PhaseRestartDialogService($uibModal, stateService)
+            .open({ sessionId: 12, phaseId: 41, phaseNumber: 2 });
+        await new Promise(resolve => setImmediate(resolve));
+        follow({ sessionId: 12, phaseId: 40, phaseNumber: 1, reason: "restart" });
+        follow({ sessionId: 12, phaseId: 41, phaseNumber: 2, reason: "teacher" });
+        follow({ sessionId: 99, phaseId: 41, phaseNumber: 2, reason: "restart" });
+        follow({ sessionId: 12, phaseId: 41, phaseNumber: 2, reason: "restart" });
+        assert.deepEqual(await opening, { restarted: false, alreadyRestarted: true, phaseNumber: 2 });
+    });
+
+    it("does not take its own restart for another one", async () => {
+        let release;
+        const m = modal();
+        const dialog = {
+            phaseNumber: 2,
+            restart:     () => new Promise(resolve => {
+                release = () => resolve({ ok: true });
+            }),
+        };
+        const ctrl = new PhaseRestartModalController(m.$scope, m.instance, dialog);
+        const running = ctrl.confirm();
+        dialog.onRestartedElsewhere();
+        release();
+        await running;
+        assert.deepEqual(m.closed, [{ restarted: true, alreadyRestarted: false, phaseNumber: 2 }]);
+    });
+});
+
+describe("a structural restart after a restart elsewhere", () => {
+    const SEEN = "2026-12-24T10:00:00.000Z";
+    const clock = startedAt => ({ phaseId: 41, startedAt, finished: false });
+
+    it("is not sent when the phase restarted since the dialog opened (Correct)", async () => {
+        let current = clock(SEEN);
+        const { ctrl, service } = itemDialog({ phaseClock: () => current });
+        ctrl.definition.points = 4;
+        await ctrl.save();
+        assert.equal(ctrl.step, "confirm-restart");
+        current = clock("2026-12-24T10:05:00.000Z");
+        await ctrl.confirmRestart();
+        assert.deepEqual(service.calls, []);
+        assert.equal(ctrl.step, "edit");
+        assert.equal(ctrl.error.key, "corrections_error_restarted_meanwhile");
+    });
+
+    it("is sent when the phase did not restart (Edit questions)", async () => {
+        const service = fakeService();
+        const m = modal();
+        const ctrl = new PhaseItemsModalController(m.$scope, m.instance, {
+            service, sessionId: 12, designId: 7, designPhases: [], impact: IMPACT,
+            phaseClock: () => clock(SEEN),
+            phase:      { number: 2, key: "p2", status: "current", stageId: 41, snapshotItems: SNAPSHOT_ITEMS },
+        });
+        ctrl.move(0, 1);
+        await ctrl.save();
+        await ctrl.confirmRestart();
+        assert.equal(service.calls.length, 1);
+        assert.equal(service.calls[0][3].restart, true);
+    });
+
+    it("is not sent when a phase that started meanwhile restarted again (Edit questions)", async () => {
+        let current = clock(SEEN);
+        const service = fakeService([{ ok: false, status: 409, code: "RESTART_REQUIRED",
+            data: { phaseId: 41, phaseNumber: 2 } }]);
+        const m = modal();
+        const ctrl = new PhaseItemsModalController(m.$scope, m.instance, {
+            service, sessionId: 12, designId: 7, designPhases: [], impact: IMPACT,
+            phaseClock: () => current,
+            phase:      { number: 2, key: "p2", status: "pending", stageId: null, snapshotItems: SNAPSHOT_ITEMS },
+        });
+        ctrl.move(0, 1);
+        await ctrl.save();
+        assert.equal(ctrl.step, "confirm-restart", "the phase started meanwhile");
+        current = clock("2026-12-24T10:07:00.000Z");
+        await ctrl.confirmRestart();
+        assert.equal(service.calls.length, 1, "only the first request was sent");
+        assert.equal(ctrl.error.key, "corrections_error_restarted_meanwhile");
     });
 });
 

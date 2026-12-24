@@ -1570,5 +1570,6 @@
 	"corrections_error_phase_not_current": "Solo se puede reiniciar la fase en curso, y la actividad ya no está en esta fase.",
 	"corrections_error_phase_restarted": "La fase ya se había reiniciado. El panel la muestra ahora como está.",
 	"corrections_error_invalid_phase_design": "El diseño de la fase ya no se puede iniciar. Revisa sus preguntas.",
-	"corrections_error_no_phase_clock": "No se pudo leer la hora de inicio de la fase. Recarga la página e inténtalo nuevamente."
+	"corrections_error_no_phase_clock": "No se pudo leer la hora de inicio de la fase. Recarga la página e inténtalo nuevamente.",
+	"corrections_error_restarted_meanwhile": "La fase se reinició mientras esta ventana estaba abierta, así que no se envió nada. Ciérrala y revisa las preguntas de la fase antes de corregirla de nuevo."
 }

@@ -95,7 +95,7 @@
         </p>
         <ul class="correction-history-list" ng-if="$ctrl.historyEntries.length > 0">
             <li class="correction-history-entry" ng-repeat="entry in $ctrl.historyEntries track by entry.id">
-                <time class="correction-history-time text-muted" datetime="{{ entry.time }}">{{ entry.time | date:'short' }}</time>
+                <time class="correction-history-time text-muted" datetime="{{ entry.time }}" title="{{ entry.date.full }}">{{ entry.date.label.key ? (entry.date.label.key | translate:entry.date.label.params) : entry.date.label.text }}</time>
                 <span ng-if="entry.kind === 'revision'">
                     <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                     <span ng-if="entry.item">{{ 'corrections_history_revision' | translate:{ phase: entry.phaseNumber, item: entry.item.number, revision: entry.revision } }}</span>

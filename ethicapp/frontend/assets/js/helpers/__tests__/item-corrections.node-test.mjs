@@ -110,6 +110,10 @@ describe("phases and plans", () => {
         assert.equal(phaseCorrectionStatus(3, descriptor), PHASE_STATUS.PENDING);
         assert.equal(phaseCorrectionStatus(1, { currentPhase: null }), PHASE_STATUS.PENDING,
             "before the first phase every phase is pending");
+        const finished = { ...descriptor, status: "finished" };
+        assert.equal(phaseCorrectionStatus(2, finished), PHASE_STATUS.FINISHED,
+            "a finished activity has no phase in progress");
+        assert.equal(phaseCorrectionStatus(3, finished), PHASE_STATUS.PENDING);
         assert.equal(structureEditable(PHASE_STATUS.FINISHED), false);
         assert.equal(structureEditable(PHASE_STATUS.CURRENT), true);
         assert.equal(structureEditable(PHASE_STATUS.PENDING), true);

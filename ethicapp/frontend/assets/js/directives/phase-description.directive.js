@@ -40,37 +40,51 @@ const phaseDescriptionDirective = function() {
         controller: function($scope) {
             const ctrl = this;
         
-            ctrl.$onInit = function() {            
+            // Works out what the template shows from the phase's number and
+            // the design. It runs again whenever either changes: the
+            // activity dashboard passes the activity's design snapshot,
+            // which a correction or a restart replaces (epic #1414, #1423).
+            function render() {
                 const phaseNumber = ctrl.phaseNumber;
                 if (!phaseNumber) {
                     console.error(`[phaseDescription] Invalid phase number: ${phaseNumber}`);
                     return;
                 }
-    
-                ctrl.phaseDetails = ctrl.designObject.phases[phaseNumber - 1];
+
+                ctrl.phaseDetails = ctrl.designObject?.phases?.[phaseNumber - 1];
                 if (!ctrl.phaseDetails) {
                     console.error(`[phaseDescription] Missing phase details for phase number: ${phaseNumber}`);
                     return;
                 }
-    
+
                 ctrl.phaseMode = ctrl.phaseDetails.mode;
                 // The labels are translated; only known names are used as keys.
                 ctrl.phaseModeLabelKey = phaseModeLabelKey(ctrl.phaseDetails.mode);
                 ctrl.groupingAlgorithmLabelKey = groupingAlgorithmLabelKey(ctrl.phaseDetails.grouping_algorithm);
                 ctrl.previousPhaseNumbers =
                     previousPhaseNumbers(ctrl.designObject, ctrl.phaseDetails);
-    
+
                 const designType = phaseDescriptionType(ctrl.designObject);
                 const transformer = Object.hasOwn(designTransformers, designType ?? "")
                     ? designTransformers[designType]
                     : null;
-    
+
                 if (!transformer) {
                     console.warn(`[phaseDescription] Unsupported phase type: ${designType}`);
                     return;
                 }
-                
+
                 $scope.$applyAsync(() => transformer(ctrl));
+            }
+
+            ctrl.$onInit = render;
+
+            ctrl.$onChanges = function(changes) {
+                const changed = ["designObject", "phaseNumber"]
+                    .some(name => changes[name] && !changes[name].isFirstChange());
+                if (changed) {
+                    render();
+                }
             };
 
             ctrl.getTemplateUrl = function() {

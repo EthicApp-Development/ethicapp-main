@@ -30,7 +30,12 @@ import {
     correctionResult,
     designCarryView,
 } from "../helpers/correction-outcomes.js";
-import { RESTART_REASON_MAX_LENGTH, restartReason } from "../helpers/phase-restart.js";
+import {
+    RESTART_REASON_MAX_LENGTH,
+    restartExpectedStartedAt,
+    restartReason,
+    restartedSince,
+} from "../helpers/phase-restart.js";
 import {
     MIN_JUSTIFICATION_LENGTH,
 } from "../../../../common/modules/design-templates/sd.template.js";
@@ -64,6 +69,34 @@ export function ItemCorrectionModalController($scope, $uibModalInstance, dialog)
     $ctrl.error = null;
     $ctrl.result = null;
     $ctrl.designView = null;
+
+    // The start of the phase in progress as the teacher saw it: when the
+    // dialog opens, or when a phase that started meanwhile asks for a
+    // restart. A restart made since then, by another dashboard, stops the
+    // correction before it restarts the phase again.
+    let restartPhaseId = phase.status === PHASE_STATUS.CURRENT ? phase.stageId : null;
+    let seenStartedAt = restartPhaseId
+        ? restartExpectedStartedAt(dialog.phaseClock?.(), restartPhaseId)
+        : null;
+
+    // The phase restarted since the teacher saw it: nothing is sent, and the
+    // teacher is told to check the phase before correcting it again.
+    function restartedElsewhere() {
+        if (!restartedSince(seenStartedAt, dialog.phaseClock?.(), restartPhaseId)) {
+            return false;
+        }
+        $ctrl.step = DIALOG_STEPS.EDIT;
+        $ctrl.error = correctionErrorView({ status: 409, code: "RESTARTED_MEANWHILE" });
+        return true;
+    }
+
+    function confirmRestartStep(phaseId = null) {
+        if (!seenStartedAt) {
+            restartPhaseId = restartPhaseId ?? phaseId;
+            seenStartedAt = restartExpectedStartedAt(dialog.phaseClock?.(), restartPhaseId);
+        }
+        $ctrl.step = DIALOG_STEPS.CONFIRM_RESTART;
+    }
 
     $ctrl.change = function() {
         return classifyDefinitionChange(item.type, $ctrl.before, $ctrl.definition);
@@ -155,7 +188,7 @@ export function ItemCorrectionModalController($scope, $uibModalInstance, dialog)
             // The server found a structural change in a text correction.
             if (outcome.code === "STRUCTURAL_CHANGE" && action !== CORRECTION_ACTIONS.STRUCTURAL) {
                 if (phase.status === PHASE_STATUS.CURRENT) {
-                    $ctrl.step = DIALOG_STEPS.CONFIRM_RESTART;
+                    confirmRestartStep();
                     return;
                 }
                 if (structureEditable(phase.status)) {
@@ -165,7 +198,7 @@ export function ItemCorrectionModalController($scope, $uibModalInstance, dialog)
             }
             // The phase is in progress: the correction restarts it.
             if (outcome.code === "RESTART_REQUIRED" && !restart) {
-                $ctrl.step = DIALOG_STEPS.CONFIRM_RESTART;
+                confirmRestartStep(outcome.data?.phaseId ?? null);
                 return;
             }
             $ctrl.step = DIALOG_STEPS.EDIT;
@@ -183,7 +216,7 @@ export function ItemCorrectionModalController($scope, $uibModalInstance, dialog)
         const plan = $ctrl.plan();
         if (plan.action === CORRECTION_ACTIONS.STRUCTURAL && plan.restart) {
             $ctrl.error = null;
-            $ctrl.step = DIALOG_STEPS.CONFIRM_RESTART;
+            confirmRestartStep();
             return Promise.resolve();
         }
         return submit(plan.action, false);
@@ -191,6 +224,9 @@ export function ItemCorrectionModalController($scope, $uibModalInstance, dialog)
 
     $ctrl.confirmRestart = function() {
         if ($ctrl.submitting) {
+            return Promise.resolve();
+        }
+        if (restartedElsewhere()) {
             return Promise.resolve();
         }
         return submit(CORRECTION_ACTIONS.STRUCTURAL, true);
@@ -239,11 +275,14 @@ export function ItemCorrectionDialogService($uibModal, ActivityCorrectionsServic
          * @param {{ responses: number, participants: number,
          *   messages: number }|null} options.impact
          *   What a restart of the phase in progress moves to the superseded run.
+         * @param {Function} [options.phaseClock] The activity's kept phase
+         *   clock (ActivityStateService.getPhaseClock), to stop a restart of
+         *   a phase that restarted meanwhile.
          * @returns {Promise<Object|null>} correctionResult() of what was
          *   saved, or null when nothing was.
          */
         open({ sessionId, designId = null, phase, item, snapshotItems = [], designPhases = [],
-            impact = null }) {
+            impact = null, phaseClock = null }) {
             const dialog = {
                 service: ActivityCorrectionsService,
                 sessionId,
@@ -253,6 +292,7 @@ export function ItemCorrectionDialogService($uibModal, ActivityCorrectionsServic
                 snapshotItems,
                 designPhases,
                 impact,
+                phaseClock,
                 saved:   null,
             };
             return $uibModal.open({

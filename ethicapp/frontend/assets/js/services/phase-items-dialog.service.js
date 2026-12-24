@@ -29,7 +29,12 @@ import {
     correctionResult,
     designCarryView,
 } from "../helpers/correction-outcomes.js";
-import { RESTART_REASON_MAX_LENGTH, restartReason } from "../helpers/phase-restart.js";
+import {
+    RESTART_REASON_MAX_LENGTH,
+    restartExpectedStartedAt,
+    restartReason,
+    restartedSince,
+} from "../helpers/phase-restart.js";
 import { itemLimitReachedNote } from "../helpers/item-type-limit-messages.js";
 import { itemView } from "../helpers/dashboard-item-views.js";
 import { toPlainText } from "../helpers/rich-text.js";
@@ -56,6 +61,34 @@ export function PhaseItemsModalController($scope, $uibModalInstance, dialog) {
     $ctrl.error = null;
     $ctrl.result = null;
     $ctrl.designView = null;
+
+    // The start of the phase in progress as the teacher saw it: when the
+    // dialog opens, or when a phase that started meanwhile asks for a
+    // restart. A restart made since then, by another dashboard, stops the
+    // correction before it restarts the phase again.
+    let restartPhaseId = phase.status === PHASE_STATUS.CURRENT ? phase.stageId : null;
+    let seenStartedAt = restartPhaseId
+        ? restartExpectedStartedAt(dialog.phaseClock?.(), restartPhaseId)
+        : null;
+
+    // The phase restarted since the teacher saw it: nothing is sent, and the
+    // teacher is told to check the phase before correcting it again.
+    function restartedElsewhere() {
+        if (!restartedSince(seenStartedAt, dialog.phaseClock?.(), restartPhaseId)) {
+            return false;
+        }
+        $ctrl.step = DIALOG_STEPS.EDIT;
+        $ctrl.error = correctionErrorView({ status: 409, code: "RESTARTED_MEANWHILE" });
+        return true;
+    }
+
+    function confirmRestartStep(phaseId = null) {
+        if (!seenStartedAt) {
+            restartPhaseId = restartPhaseId ?? phaseId;
+            seenStartedAt = restartExpectedStartedAt(dialog.phaseClock?.(), restartPhaseId);
+        }
+        $ctrl.step = DIALOG_STEPS.CONFIRM_RESTART;
+    }
 
     $ctrl.isNew = function(item) {
         return !beforeKeys.has(item?.key);
@@ -126,7 +159,7 @@ export function PhaseItemsModalController($scope, $uibModalInstance, dialog) {
             }
             // The phase is in progress (it may have started meanwhile).
             if (outcome.code === "RESTART_REQUIRED" && !restart) {
-                $ctrl.step = DIALOG_STEPS.CONFIRM_RESTART;
+                confirmRestartStep(outcome.data?.phaseId ?? null);
                 return;
             }
             $ctrl.step = DIALOG_STEPS.EDIT;
@@ -143,14 +176,17 @@ export function PhaseItemsModalController($scope, $uibModalInstance, dialog) {
         }
         if (phase.status === PHASE_STATUS.CURRENT) {
             $ctrl.error = null;
-            $ctrl.step = DIALOG_STEPS.CONFIRM_RESTART;
+            confirmRestartStep();
             return Promise.resolve();
         }
         return submit(false);
     };
 
     $ctrl.confirmRestart = function() {
-        return $ctrl.submitting ? Promise.resolve() : submit(true);
+        if ($ctrl.submitting || restartedElsewhere()) {
+            return Promise.resolve();
+        }
+        return submit(true);
     };
 
     $ctrl.backToEdit = function() {
@@ -192,11 +228,13 @@ export function PhaseItemsDialogService($uibModal, ActivityCorrectionsService) {
          * @param {{ responses: number, participants: number,
          *   messages: number }|null} options.impact
          * @param {Array<Object>} [options.caseVideos] The case's videos, for the item editor.
+         * @param {Function} [options.phaseClock] The activity's kept phase
+         *   clock, to stop a restart of a phase that restarted meanwhile.
          * @returns {Promise<Object|null>} correctionResult() of what was
          *   saved, or null when nothing was.
          */
         open({ sessionId, designId = null, phase, designPhases = [], impact = null,
-            caseVideos = [] }) {
+            caseVideos = [], phaseClock = null }) {
             const dialog = {
                 service: ActivityCorrectionsService,
                 sessionId,
@@ -205,6 +243,7 @@ export function PhaseItemsDialogService($uibModal, ActivityCorrectionsService) {
                 designPhases,
                 impact,
                 caseVideos,
+                phaseClock,
                 saved:   null,
             };
             return $uibModal.open({
