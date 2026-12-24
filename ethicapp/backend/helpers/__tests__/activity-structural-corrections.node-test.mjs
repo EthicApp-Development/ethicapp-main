@@ -120,6 +120,7 @@ function corrector(db, overrides = {}) {
             effects.hooks.push([name, context]);
         },
         enqueuePhaseHooks: (sessionId, run) => run(),
+        isSessionFinished: async () => false,
         logger:            { error: (...args) => effects.logged.push(args) },
     });
     const instance = createStructuralCorrector({
