@@ -280,6 +280,11 @@ describe("POST /activities/:id/response after an automatic advance (#1114)", {
             return "OK";
         });
 
+        // The cached views, without the session's content generation that
+        // keys them (#1430).
+        const cachedViews = () => [...cache.keys()]
+            .filter(key => !key.endsWith(":content_generation")).length;
+
         const activity = await fixtures.createActivity(teacher, [student, peer], PHASES);
         const first = await fixtures.startPhase(activity, "teacher");
         const second = await fixtures.startPhase(activity, "deadline",
@@ -292,11 +297,11 @@ describe("POST /activities/:id/response after an automatic advance (#1114)", {
 
         // The peer opens the team phase before the student's late answer.
         assert.deepEqual(await groupAnswers(), []);
-        assert.equal(cache.size, 0);
+        assert.equal(cachedViews(), 0);
 
         assert.equal((await submit(student, activity.sessionId, answer(first))).status, 201);
         assert.deepEqual(await groupAnswers(), [[student.uid, 4]]);
-        assert.equal(cache.size, 0);
+        assert.equal(cachedViews(), 0);
 
         // A second late answer: the view shows the latest iteration.
         assert.equal((await submit(student, activity.sessionId, answer(first, 6))).status, 201);
@@ -305,6 +310,6 @@ describe("POST /activities/:id/response after an automatic advance (#1114)", {
         // Once the window closed, the view is cached again.
         await fixtures.startedSecondsAgo(second.id, app.windowSeconds + 1);
         assert.deepEqual(await groupAnswers(), [[student.uid, 6]]);
-        assert.equal(cache.size, 1);
+        assert.equal(cachedViews(), 1);
     });
 });

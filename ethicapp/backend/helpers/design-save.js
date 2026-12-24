@@ -15,7 +15,10 @@
  *    (#731), and the case inputs they require must be ready (#1220);
  * 5. a public design needs a public case with a license;
  * 6. saveDesignContent() writes it, unless the design has activities and its
- *    case or language would change (helpers/design-update.js);
+ *    case or language would change (helpers/design-update.js), and raises
+ *    its content revision when the document changes (V60, #1434); a carry
+ *    passes `carry`, and the write happens only while the activity's
+ *    revision is still the design's (`design-changed` otherwise);
  * 7. the caller's `afterSave` runs (the route replaces the tags), and the
  *    design analyses are scheduled in the background (#848), as on any save.
  *
@@ -164,11 +167,17 @@ export function validateDesignForSave(document) {
  * @param {string|null} [request.locale] - For the messages of a refusal.
  * @param {() => Promise<void>} [request.afterSave] - Runs once the design is
  *     saved, before the analyses are scheduled.
+ * @param {{ sessionId: number, expectedRevision: number }} [request.carry] -
+ *     For the carry of an activity's correction (#1434), as
+ *     saveDesignContent() takes it. The route never passes it.
  * @param {Object} [dependencies]
  * @param {Function} [dependencies.save] - saveDesignContent().
  * @param {Function} [dependencies.scheduleAnalyses] - scheduleDesignAnalyses().
- * @returns {Promise<{ saved: true, warnings: Object[], caseInputs: Object[] }
- *     | { saved: false, refusal: { status: number, body: Object } }>}
+ * @returns {Promise<{ saved: true, warnings: Object[], caseInputs: Object[],
+ *     contentRevision: number|null }
+ *     | { saved: false, refusal: { status: number, body: Object } }
+ *     | { saved: false, reason: "design-changed" }>} The last only for a
+ *     carry, with nothing written.
  */
 export async function updateDesign({
     designId,
@@ -182,6 +191,7 @@ export async function updateDesign({
     languageCode,
     locale = null,
     afterSave = async () => {},
+    carry = undefined,
 }, {
     save = saveDesignContent,
     scheduleAnalyses = scheduleDesignAnalyses,
@@ -278,7 +288,11 @@ export async function updateDesign({
             existingDesign.language_code || DEFAULT_LANGUAGE_CODE),
         complete:           validation.completenessErrors.length === 0,
         completenessErrors: validation.completenessErrors,
+        ...(carry ? { carry } : {}),
     });
+    if (saved.reason === "design-changed") {
+        return { saved: false, reason: "design-changed" };
+    }
     if (saved.reason === "case-locked") {
         return refused(designCaseLockedRefusal(locale));
     }
@@ -293,8 +307,9 @@ export async function updateDesign({
         userId,
     });
     return {
-        saved:      true,
-        warnings:   configurationCheck.warnings,
-        caseInputs: caseInputCheck.inputs,
+        saved:           true,
+        warnings:        configurationCheck.warnings,
+        caseInputs:      caseInputCheck.inputs,
+        contentRevision: saved.contentRevision ?? null,
     };
 }

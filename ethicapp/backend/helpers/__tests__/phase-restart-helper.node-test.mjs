@@ -15,6 +15,7 @@ import {
     PHASE_STARTED_AT_SQL,
     RESET_PHASE_CLOCK_SQL,
     RESTART_PHASE_SQL,
+    SESSION_FINISHED_SQL,
     RESTART_REASON_MAX_LENGTH,
     createPhaseRestarter,
     normalizeRestartReason,
@@ -61,6 +62,7 @@ const NAMES = new Map([
     [CANCEL_RESTARTED_JOBS_SQL, "CANCEL_JOBS"],
     [RESET_PHASE_CLOCK_SQL, "RESET_CLOCK"],
     [INSERT_PHASE_RESTART_SQL, "INSERT_RESTART"],
+    [SESSION_FINISHED_SQL, "SESSION_FINISHED"],
 ]);
 
 const WRITES = new Set([
@@ -103,6 +105,7 @@ function makeDatabase({
     groupIds = [8, 9],
     cancelledJobs = 3,
     failOn = null,
+    finishedAfterCommit = false,
 } = {}) {
     const log = [];
     const client = {
@@ -141,6 +144,8 @@ function makeDatabase({
                 };
             case "INSERT_RESTART":
                 return { rows: [{ id: 900, restarted_at: RESTARTED_AT }] };
+            case "SESSION_FINISHED":
+                return { rows: [{ finished: finishedAfterCommit }] };
             default:
                 return { rows: [] };
             }
@@ -380,7 +385,10 @@ describe("createPhaseRestarter().restartPhase (#1417)", () => {
 
         assert.deepEqual(db.names().slice(0, 4),
             ["BEGIN", "PHASE_STARTED_AT", "LOCK_TEACHER", "LOCK_SESSION"]);
-        assert.equal(db.names().at(-1), "COMMIT");
+        // The transaction ends with the commit; the restart's phase-started
+        // reads whether the session finished meanwhile (#1430).
+        assert.deepEqual(db.names().slice(-2), ["COMMIT", "SESSION_FINISHED"]);
+        assert.deepEqual(paramsOf(db.log, "SESSION_FINISHED"), [SESSION, 3]);
         assert.ok(db.client.released);
         assert.deepEqual(paramsOf(db.log, "PHASE_STARTED_AT"), [PHASE]);
         assert.deepEqual(paramsOf(db.log, "LOCK_TEACHER"), [TEACHER]);
@@ -503,6 +511,41 @@ describe("createPhaseRestarter().restartPhase (#1417)", () => {
         assert.ok(db.client.released);
         assert.deepEqual(effects, []);
     });
+
+    it("does not dispatch phase-started once the session finished after the restart (#1430)",
+        async () => {
+            const db = makeDatabase({ finishedAfterCommit: true });
+            const warnings = [];
+            const { restarter, effects } = makeRestarter(db, {
+                logger: { error() {}, warn: (...args) => warnings.push(args) },
+            });
+
+            const result = await restarter.restartPhase(TEACHER_REQUEST);
+            await result.hooks;
+
+            assert.deepEqual(effects.map(([name]) => name),
+                ["invalidate", "notify", "phase-ended"]);
+            assert.equal(warnings.length, 1);
+            assert.match(warnings[0][0], /phase-started is not dispatched/u);
+        });
+
+    it("does not dispatch phase-started when it cannot read whether the session finished",
+        async () => {
+            const db = makeDatabase();
+            const { restarter, effects, errors } = makeRestarter(db, {
+                isSessionFinished: async () => {
+                    throw new Error("down");
+                },
+            });
+
+            const result = await restarter.restartPhase(TEACHER_REQUEST);
+            await result.hooks;
+
+            assert.deepEqual(effects.map(([name]) => name),
+                ["invalidate", "notify", "phase-ended"]);
+            assert.equal(errors.length, 1);
+            assert.match(errors[0][0], /phase-started is not dispatched/u);
+        });
 
     it("logs failures after the commit and still restarts", async () => {
         const db = makeDatabase();

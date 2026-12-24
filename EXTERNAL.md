@@ -152,7 +152,8 @@ ethicapp/backend/external-services/adapters/ats-feedback.adapter.js
 It creates one tutor session per EthicApp session, phase and question, on the
 first student response to the question (#850). From the cutover the question
 is an item instance (`itemInstanceId` and `itemKey` in the
-`student-response-submitted` context), and the tutor echoes the
+`student-response-submitted` context), at its revision (`itemRevision`, so a
+text correction opens a new session with the corrected text, #1431), and the tutor echoes the
 `client_context` it receives in its callbacks (see "Hook contexts v2"). A session runs in the enhanced
 mode, with the case's evidence inventory and the question's claim typology as
 `case_context`, when both are available, and otherwise in the basic mode; the
@@ -1126,6 +1127,7 @@ message, item and room its job was about; a result without a job names none.
   "userId": 77,
   "responseId": 9001,
   "itemInstanceId": 501,
+  "itemRevision": 1,
   "itemKey": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
   "itemType": "semantic-differential",
   "responseSchema": "semantic-differential-response/v1",
@@ -1142,6 +1144,14 @@ message, item and room its job was about; a result without a job names none.
 - `itemInstanceId`, `itemKey` and `itemType` name the item answered. The
   item's definition stays in its `item_instances` row and in the design
   snapshot; an adapter that needs the question's text reads it there.
+- `itemRevision` is the revision of the item the participant answered, an
+  integer from 1, from the stored response (`responses.item_revision`). A
+  text correction keeps the item instance and raises its revision (epic
+  #1414, see "Phase restarts" below), so a response to the corrected item
+  names the new revision, and one stored before the correction keeps the
+  old one even if it is dispatched later. It was added within
+  `contextVersion: 2` (#1431): a handler that ignores it behaves as before.
+  The tutor keys its sessions by it.
 - `responseSchema` and `body` are the response document as stored, already
   validated by the item type registry. For a semantic differential item,
   `body` follows `semantic-differential-response/v1`: `value`, the point
@@ -1719,14 +1729,25 @@ old run may reach the new one:
   room is no longer open (all of them if the open rooms cannot be read), and
   `phase-started` creates a room for each new chat room.
 - **Tutor.** The tutor's session key is
-  `<sessionId>:<phaseId>:<itemInstanceId>`, so a new instance always gets a
-  new tutor session, and its first response, iteration 1, is analysed in it.
-  An ordinary `phase-ended` deletes the phase's tutor sessions by the
-  `<sessionId>:<phaseId>:` prefix. A restart's `phase-ended` deletes only
-  the sessions of item instances that are no longer current
-  (`superseded_at` set), so a participant who answered a new instance
-  before it ran keeps that session; when the current instances cannot be
-  read, it deletes them all.
+  `<sessionId>:<phaseId>:<itemInstanceId>:r<itemRevision>` (#1431), so a
+  new instance always gets a new tutor session, and its first response,
+  iteration 1, is analysed in it. A text correction raises the instance's
+  revision, so the next response to the corrected item opens a new session
+  with the corrected text, whose mode is decided again: a question whose
+  claim typology was generated for the old text runs in the basic mode
+  (`typology-out-of-date`). A response to the previous revision that is
+  still in flight reaches the old session. A resubmission to the new
+  revision finds no previous analysis there and is analysed as a first
+  response (`arguments-fallback`). A context without `itemRevision`, queued
+  before #1431, keeps the key without the suffix. An ordinary `phase-ended`
+  deletes the phase's tutor sessions by the `<sessionId>:<phaseId>:`
+  prefix, of every revision. A restart's `phase-ended` deletes only the
+  sessions of item instances that are no longer current (`superseded_at`
+  set), at every revision and with or without the suffix, so a participant
+  who answered a new instance before it ran keeps that session; when the
+  current instances cannot be read, it deletes them all. Each entry of its
+  result's `atsSessions` names the session's `itemInstanceId` and
+  `itemRevision` (`null` for a key without one).
 
 ethicapp-ai-additions needs no change: the services see new room names and
 new item instance ids, and the callbacks they send for the old ones are

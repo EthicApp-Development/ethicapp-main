@@ -43,14 +43,26 @@
  *   phase start, but `phase-started` waits until `phase-ended` finished,
  *   and the pair waits for the session's previous hooks, those of a phase
  *   start or of an earlier restart, within this process
- *   (helpers/phase-hook-queue.js).
+ *   (helpers/phase-hook-queue.js). `phase-started` is not dispatched when
+ *   the session is finished by the time it runs: a finish that committed
+ *   right after the restart already closed what it would open (#1430).
  *
- * Two restarts of the same phase at once give one restart. `restartPhase()`
- * reads the phase's `started_at` before it waits for the session's lock, and
- * restartPhaseInTransaction() refuses with `changed` when, under the lock, it
- * is no longer that start: another restart committed in between. A client may
- * pass the start it shows instead (`expectedStartedAt`), so that a second
- * click after the first one finished is refused too.
+ * The announcement takes its place in the session's notice and hook queues
+ * right after the commit, before any other await (wave 4 contract 20,
+ * #1430): the cache invalidation and the events, then the hooks, follow
+ * those of a change that committed before and precede those of one that
+ * commits after, such as the next phase's start or the activity's finish.
+ *
+ * A repeated restart is refused only when the request names the start it
+ * restarts. restartPhaseInTransaction() refuses with `changed` when, under
+ * the session's lock, the phase's `started_at` is no longer the expected
+ * one: another restart committed in between. The client passes the start it
+ * shows (`expectedStartedAt`), which the dashboard always does, so a second
+ * request for the same run is refused however late it arrives. Without it,
+ * `restartPhase()` reads `started_at` when the request arrives, before it
+ * waits for the lock: two such requests give one restart only when the
+ * second one read the start before the first one committed, and two
+ * restarts otherwise.
  *
  * Lock order: the teacher's account FOR SHARE, then the session FOR UPDATE,
  * as phase start; every row of the phase (stage, instances, rooms, jobs) is
@@ -78,7 +90,10 @@ import {
     tryMaterializePhaseItems,
 } from "./phase-items-helper.js";
 import { reopenChatRooms } from "./phase-chat-rooms.js";
-import { enqueuePhaseHooks as defaultEnqueuePhaseHooks } from "./phase-hook-queue.js";
+import {
+    enqueuePhaseHooks as defaultEnqueuePhaseHooks,
+    enqueuePhaseNotices as defaultEnqueuePhaseNotices,
+} from "./phase-hook-queue.js";
 import { getStatusCode } from "../../common/modules/session-status.js";
 import { getItemTypeRegistry } from "../services/item-types/index.js";
 
@@ -119,6 +134,14 @@ export const PHASE_STARTED_AT_SQL = `
     SELECT to_char(date_trunc('milliseconds', started_at) AT TIME ZONE 'UTC',
                    'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS started_at
     FROM stages
+    WHERE id = $1
+`;
+
+// $1 session id. Whether the session is finished, read when a restart's
+// `phase-started` is about to run.
+export const SESSION_FINISHED_SQL = `
+    SELECT status = $2 AS finished
+    FROM sessions
     WHERE id = $1
 `;
 
@@ -327,6 +350,18 @@ export async function restartPhaseInTransaction(client, {
     };
 }
 
+// Whether the session is finished, on a client from `connect`.
+async function readSessionFinished(connect, sessionId) {
+    const client = await connect();
+    try {
+        const { rows: [row] } = await client.query(SESSION_FINISHED_SQL,
+            [Number(sessionId), FINISHED]);
+        return row?.finished === true;
+    } finally {
+        client.release();
+    }
+}
+
 // Loaded on first use: the student state module opens a Redis connection
 // when it is imported, which tests importing this module avoid.
 async function defaultInvalidateStudentPhaseContent(sessionId, options) {
@@ -364,7 +399,14 @@ export function restartHookContext(sessionId, phaseId) {
  * @param {{ isAvailable: Function, materializeItem: Function }} [dependencies.itemTypes]
  * @param {(sessionId: number, run: () => Promise<unknown>) => Promise<void>}
  *        [dependencies.enqueuePhaseHooks] The process's queue of phase hooks
- *        by session (helpers/phase-hook-queue.js), shared with phase start.
+ *        by session (helpers/phase-hook-queue.js), shared with phase start
+ *        and finish.
+ * @param {(sessionId: number, run: () => Promise<unknown>) => Promise<void>}
+ *        [dependencies.enqueuePhaseNotices] The process's queue of cache
+ *        invalidations and socket events by session, shared likewise.
+ * @param {(sessionId: number) => Promise<boolean>} [dependencies.isSessionFinished]
+ *        Read before the restart's `phase-started` runs; by default, with
+ *        a client from `connect`.
  */
 export function createPhaseRestarter({
     connect = connectTransactionClient,
@@ -374,6 +416,8 @@ export function createPhaseRestarter({
     logger = console,
     itemTypes = null,
     enqueuePhaseHooks = defaultEnqueuePhaseHooks,
+    enqueuePhaseNotices = defaultEnqueuePhaseNotices,
+    isSessionFinished = sessionId => readSessionFinished(connect, sessionId),
 } = {}) {
     async function restartInTransaction(client, request) {
         const teacher = await client.query(LOCK_TEACHER_SQL, [request.userId]);
@@ -388,40 +432,64 @@ export function createPhaseRestarter({
     // session and phase, so a concurrent `phase-ended` would close the new
     // run's rooms. The pair runs after the session's previous hooks, those
     // of a phase start or of another restart (helpers/phase-hook-queue.js).
-    function dispatchRestartHooks(sessionId, phaseId) {
+    // A finish whose commit reached this process first ran its hooks before
+    // the pair; `phase-started` would then open rooms and room jobs that no
+    // hook closes, so it is not dispatched for a finished session (#1430).
+    // The pair also waits for `told`, the restart's own events.
+    function dispatchRestartHooks(sessionId, phaseId, told) {
         const context = restartHookContext(sessionId, phaseId);
         return enqueuePhaseHooks(sessionId, async () => {
+            await told;
             await dispatchHookLoggingErrors(dispatchPhaseHook, logger, "phase-ended", context);
+            let finished;
+            try {
+                finished = await isSessionFinished(sessionId);
+            } catch (error) {
+                logger.error("[phase-restart] Could not read whether session "
+                    + `${sessionId} is finished; phase-started is not dispatched.`, error);
+                return;
+            }
+            if (finished) {
+                logger.warn?.(`[phase-restart] Session ${sessionId} finished after the restart `
+                    + `of phase ${phaseId}; phase-started is not dispatched.`);
+                return;
+            }
             await dispatchHookLoggingErrors(dispatchPhaseHook, logger, "phase-started", context);
         });
     }
 
-    // After the commit. The hooks are not awaited: they call external
-    // services, and the teacher's request does not wait for them. `hooks`
-    // settles once both are dispatched, in order, and never rejects.
-    // Exported as `announceRestart` for the structural corrections that
-    // restart the phase in their own transaction
-    // (helpers/activity-structural-corrections.js, #1420).
+    // Called right after the commit: both places in the session's queues
+    // are taken before the first await (wave 4 contract 20, #1430). The
+    // hooks are not awaited: they call external services, and the teacher's
+    // request does not wait for them. `hooks` settles once both are
+    // dispatched, in order, and never rejects. Exported as `announceRestart`
+    // for the structural corrections that restart the phase in their own
+    // transaction (helpers/activity-structural-corrections.js, #1420), which
+    // call it right after their commit too.
     async function announce({ sessionId, phase }) {
-        try {
-            await invalidateStudentPhaseContent(sessionId, { phaseIds: [phase.id] });
-        } catch (error) {
-            logger.error("[phase-restart] Could not drop the cached student phase content of "
-                + `session ${sessionId}.`, error);
-        }
+        const told = enqueuePhaseNotices(sessionId, async () => {
+            try {
+                await invalidateStudentPhaseContent(sessionId, { phaseIds: [phase.id] });
+            } catch (error) {
+                logger.error("[phase-restart] Could not drop the cached student phase content of "
+                    + `session ${sessionId}.`, error);
+            }
 
-        try {
-            await notifyPhaseStarted(sessionId, {
-                phaseId:     phase.id,
-                phaseNumber: phase.number,
-                reason:      "restart",
-            });
-        } catch (error) {
-            logger.error("[phase-restart] Could not notify the students and the teacher of "
-                + `session ${sessionId}.`, error);
-        }
+            try {
+                await notifyPhaseStarted(sessionId, {
+                    phaseId:     phase.id,
+                    phaseNumber: phase.number,
+                    reason:      "restart",
+                });
+            } catch (error) {
+                logger.error("[phase-restart] Could not notify the students and the teacher of "
+                    + `session ${sessionId}.`, error);
+            }
+        });
+        const hooks = dispatchRestartHooks(sessionId, phase.id, told);
 
-        return { hooks: dispatchRestartHooks(sessionId, phase.id) };
+        await told;
+        return { hooks };
     }
 
     /**

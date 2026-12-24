@@ -293,3 +293,37 @@ export function spokenRemaining(seconds, t, { roundToMinutes = false } = {}) {
 
   return words.join(` ${t('phaseTimer.and')} `);
 }
+
+/**
+ * The words the phase timer's polite live region says for a tracker
+ * announcement (pages/session-detail/phaseClockTracker.js), or '' for none:
+ * the region is then emptied. A restarted phase (epic #1414) has its own
+ * words, never those of a new phase.
+ *
+ * @param {{ kind: string, remainingSeconds: number|null }|null} announcement
+ * @param {(key: string, params?: object) => string} t
+ * @returns {string}
+ */
+export function phaseTimerAnnouncement(announcement, t) {
+  if (!announcement) return '';
+
+  const time = () => spokenRemaining(announcement.remainingSeconds, t, { roundToMinutes: true });
+  switch (announcement.kind) {
+    case 'fiveMinutes':
+      return t('phaseTimer.announceFiveMinutes');
+    case 'oneMinute':
+      return t('phaseTimer.lastMinute');
+    case 'timeUp':
+      return t('phaseTimer.timeUp');
+    case 'advancing':
+      return t('phaseTimer.advancing');
+    case 'newPhase':
+      return t('phaseTimer.announceNewPhase', { time: time() });
+    case 'restarted':
+      return t('phaseTimer.announceRestarted', { time: time() });
+    case 'extended':
+      return t('phaseTimer.announceExtended', { time: time() });
+    default:
+      return '';
+  }
+}

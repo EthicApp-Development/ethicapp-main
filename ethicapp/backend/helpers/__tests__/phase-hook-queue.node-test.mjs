@@ -1,13 +1,16 @@
-// The queue of a session's phase hooks (#1417, epic #1414): a batch runs
-// after the session's previous batch settled, batches of different sessions
-// run at once, and a batch that fails neither breaks the queue nor rejects.
-// It is checked alone, and with a phase start whose hooks wait for a
-// restart's pair through the same queue.
+// The queues of a session's after-commit work (#1417, #1430, epic #1414): a
+// batch runs after the session's previous batch settled, batches of
+// different sessions run at once, and a batch that fails neither breaks the
+// queue nor rejects; the hook and notice queues are independent, and
+// runInSessionQueue() gives the batch's result back. They are checked alone,
+// and with a phase start whose events and hooks wait for a restart's through
+// the same queues, even when the restart's announcement is still dropping
+// the cache when the start commits.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
-import { createPhaseHookQueue } from "../phase-hook-queue.js";
+import { createPhaseHookQueue, runInSessionQueue } from "../phase-hook-queue.js";
 import { createPhaseRestarter } from "../phase-restart-helper.js";
 import { createPhaseStarter } from "../phase-start-helper.js";
 
@@ -81,6 +84,47 @@ describe("phase hook queue", () => {
         assert.equal(await failed, undefined);
         assert.equal(await next, undefined);
         assert.deepEqual(order, ["failing", "next"]);
+    });
+
+    it("keeps the notice queue apart from the hook queue (#1430)", async () => {
+        const queue = createPhaseHookQueue();
+        const order = [];
+        const hook = gate(order, "hook");
+
+        const hookDone = queue.enqueuePhaseHooks(7, hook.run);
+        await queue.enqueuePhaseNotices(7, async () => {
+            order.push("notice");
+        });
+        assert.deepEqual(order, ["hook:start", "notice"], "a notice never waits for a hook");
+        assert.equal(queue.pendingSessions(), 1);
+
+        hook.release();
+        await hookDone;
+        assert.equal(queue.pendingSessions(), 0);
+    });
+
+    it("gives a batch's value or error back through runInSessionQueue (#1430)", async () => {
+        const queue = createPhaseHookQueue();
+        const order = [];
+        const first = gate(order, "first");
+
+        const firstDone = queue.enqueuePhaseHooks(7, first.run);
+        const value = runInSessionQueue(queue.enqueuePhaseHooks, 7, async () => {
+            order.push("value");
+            return 42;
+        });
+        const failure = runInSessionQueue(queue.enqueuePhaseHooks, 7, () => {
+            order.push("failure");
+            throw new Error("down");
+        });
+        await nextTurn();
+        assert.deepEqual(order, ["first:start"], "the place was taken when it was called");
+
+        first.release();
+        await firstDone;
+        assert.equal(await value, 42);
+        await assert.rejects(failure, /down/u);
+        assert.deepEqual(order, ["first:start", "first:end", "value", "failure"]);
     });
 });
 
@@ -220,5 +264,92 @@ describe("phase start and restart share the session's queue (#1417)", () => {
             `start phase-ended ${PHASE}`,
             `start phase-started ${NEXT_PHASE}`,
         ]);
+    });
+
+    it("keeps a start's events and hooks after those of a restart that committed first, "
+        + "while the restart still drops the cache (#1430)", async () => {
+        const queue = createPhaseHookQueue();
+        const order = [];
+        let releaseInvalidation;
+        let invalidating;
+        const invalidationStarted = new Promise((resolve) => {
+            invalidating = resolve;
+        });
+        const commits = [];
+        const recordingClient = () => {
+            const client = fakeClient();
+            return {
+                ...client,
+                async query(sql, params) {
+                    if (sql === "COMMIT") {
+                        commits.push(sql);
+                    }
+                    return client.query(sql, params);
+                },
+            };
+        };
+        const common = {
+            connect:             async () => recordingClient(),
+            logger:              { warn() {}, error() {} },
+            enqueuePhaseHooks:   queue.enqueuePhaseHooks,
+            enqueuePhaseNotices: queue.enqueuePhaseNotices,
+        };
+        const restarter = createPhaseRestarter({
+            ...common,
+            invalidateStudentPhaseContent: async () => {
+                order.push("restart invalidate:start");
+                invalidating();
+                await new Promise((resolve) => {
+                    releaseInvalidation = resolve;
+                });
+                order.push("restart invalidate:end");
+            },
+            notifyPhaseStarted: async (sessionId, transition) => {
+                order.push(`restart notify ${transition.reason}`);
+            },
+            dispatchPhaseHook: async (hookName) => {
+                order.push(`restart ${hookName}`);
+            },
+        });
+        const starter = createPhaseStarter({
+            ...common,
+            invalidateStudentPhaseState: async () => {
+                order.push("start invalidate");
+            },
+            notifyPhaseStarted: async (sessionId, transition) => {
+                order.push(`start notify ${transition.reason}`);
+            },
+            checkCaseInputs:   async () => ({ missing: [] }),
+            dispatchPhaseHook: async (hookName) => {
+                order.push(`start ${hookName}`);
+            },
+        });
+
+        // The restart commits and its announcement waits on the cache; the
+        // start commits meanwhile.
+        const restarting = restarter.restartPhase(
+            { sessionId: SESSION, phaseId: PHASE, teacherId: TEACHER });
+        await invalidationStarted;
+        const starting = starter.startNextPhase(
+            { sessionId: SESSION, teacherId: TEACHER, expectedPhaseNumber: 1 });
+        for (let turn = 0; turn < 20 && commits.length < 2; turn += 1) {
+            await nextTurn();
+        }
+        await nextTurn();
+        assert.equal(commits.length, 2, "both committed");
+        assert.deepEqual(order, ["restart invalidate:start"],
+            "the start waits for its place behind the restart");
+
+        releaseInvalidation();
+        const [restarted, started] = await Promise.all([restarting, starting]);
+        await Promise.all([restarted.hooks, started.hooks]);
+        assert.deepEqual(order.filter(entry => entry.includes("notify")),
+            ["restart notify restart", "start notify teacher"]);
+        assert.deepEqual(order.filter(entry => entry.includes("phase-")), [
+            "restart phase-ended", "restart phase-started",
+            "start phase-ended", "start phase-started",
+        ]);
+        assert.ok(order.indexOf("restart notify restart") < order.indexOf("restart phase-ended"),
+            "a restart's hooks follow its own events");
     });
 });

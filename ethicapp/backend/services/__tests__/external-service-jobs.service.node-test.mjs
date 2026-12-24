@@ -799,3 +799,26 @@ test("recordInstantiationReport: stores the report as jsonb on the job", async (
     assert.deepEqual(db.calls[0].params, [JOB_UUID, JSON.stringify(report)]);
 });
 
+
+// ─── readReplacedReferences (#1430) ──────────────────────────────────────────
+
+test("readReplacedReferences: locks the instance and the room FOR SHARE and reads both", async () => {
+    const db  = makeDbQueue([{ item_instance_superseded: true, chat_room_closed: false }]);
+    const svc = new ExternalServiceJobsService({ dbQuery: db });
+
+    const replaced = await svc.readReplacedReferences({ itemInstanceId: 4, chatRoomId: 3 });
+
+    assert.deepEqual(replaced, { itemInstanceSuperseded: true, chatRoomClosed: false });
+    assert.deepEqual(db.calls[0].params, [4, 3]);
+    assert.match(db.calls[0].sql, /FROM item_instances\s+WHERE id = \$1::integer\s+FOR SHARE/u);
+    assert.match(db.calls[0].sql, /FROM chat_rooms\s+WHERE id = \$2::integer\s+FOR SHARE/u);
+});
+
+test("readReplacedReferences: an absent id, or no row, is neither superseded nor closed", async () => {
+    const db  = makeDbQueue([]);
+    const svc = new ExternalServiceJobsService({ dbQuery: db });
+
+    assert.deepEqual(await svc.readReplacedReferences({ chatRoomId: 3 }),
+        { itemInstanceSuperseded: false, chatRoomClosed: false });
+    assert.deepEqual(db.calls[0].params, [null, 3]);
+});

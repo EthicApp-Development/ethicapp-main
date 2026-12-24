@@ -133,11 +133,8 @@ async function defaultInvalidateStudentPhaseContent(sessionId, options) {
 }
 
 async function defaultAfterCommit(correction) {
-    if (correction.applyToDesign !== true) {
-        return undefined;
-    }
-    const { default: carrier } = await import("./design-correction-carry.js");
-    return carrier.carryCorrection(correction);
+    const { afterCorrectionCommit } = await import("./design-correction-carry.js");
+    return afterCorrectionCommit(correction);
 }
 
 function changeOf(change) {

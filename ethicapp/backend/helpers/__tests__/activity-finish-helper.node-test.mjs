@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
 
 import {
     COMPLETE_FINALIZATION_SQL,
@@ -9,6 +10,7 @@ import {
     SESSION_EXISTS_SQL,
     createActivityFinisher,
 } from "../activity-finish-helper.js";
+import { createPhaseHookQueue } from "../phase-hook-queue.js";
 
 const FINISHED = 3;
 
@@ -250,6 +252,72 @@ describe("finishActivity", () => {
 
         await assert.rejects(finisher.finishActivity(7), /phaseHook failed/);
         assert.deepEqual(world.effects.map(effect => effect[0]), ["update", "invalidate"]);
+        assert.deepEqual(world.pending.get(7), { ended_phase_id: 21 });
+    });
+
+    it("runs after the session's pending hooks and events, a restart's among them (#1430)",
+        async () => {
+            const world = fakeWorld({ 7: { status: 2, current_stage: 21, creator: 5 } });
+            const queue = createPhaseHookQueue();
+            const finisher = createActivityFinisher({
+                ...world.dependencies,
+                enqueuePhaseHooks:   queue.enqueuePhaseHooks,
+                enqueuePhaseNotices: queue.enqueuePhaseNotices,
+            });
+            // A restart's hook pair and its events, enqueued at its commit,
+            // still running when the finish commits.
+            let releaseHooks;
+            let releaseNotice;
+            queue.enqueuePhaseHooks(7, async () => {
+                world.effects.push(["restart-hooks:start"]);
+                await new Promise((resolve) => {
+                    releaseHooks = resolve;
+                });
+                world.effects.push(["restart-hooks:end"]);
+            });
+            queue.enqueuePhaseNotices(7, async () => {
+                await new Promise((resolve) => {
+                    releaseNotice = resolve;
+                });
+                world.effects.push(["restart-notice"]);
+            });
+
+            const finishing = finisher.finishActivity(7);
+            for (let turn = 0; turn < 5; turn += 1) {
+                await nextTurn();
+            }
+            assert.deepEqual(world.effects.map(effect => effect[0]).sort(),
+                ["restart-hooks:start", "update"], "only the session's update ran");
+
+            releaseHooks();
+            for (let turn = 0; turn < 5; turn += 1) {
+                await nextTurn();
+            }
+            assert.deepEqual(world.effects.map(effect => effect[0]),
+                ["update", "restart-hooks:start", "restart-hooks:end", "invalidate", "phase-hook"],
+                "students are told after the restart's events");
+
+            releaseNotice();
+            const result = await finishing;
+            assert.equal(result.status, "finished");
+            assert.deepEqual(world.effects.map(effect => effect[0]), [
+                "update", "restart-hooks:start", "restart-hooks:end", "invalidate", "phase-hook",
+                "restart-notice", "notify", "registry-hook", "complete",
+            ]);
+            assert.equal(queue.pendingSessions(), 0);
+        });
+
+    it("propagates a failure of the students' notice in the queue, and keeps the finishing "
+        + "pending", async () => {
+        const world = fakeWorld({ 7: { status: 2, current_stage: 21, creator: 5 } });
+        const finisher = createActivityFinisher({
+            ...world.dependencies,
+            notifyStudentsEnded: () => {
+                throw new Error("socket down");
+            },
+        });
+
+        await assert.rejects(finisher.finishActivity(7), /socket down/u);
         assert.deepEqual(world.pending.get(7), { ended_phase_id: 21 });
     });
 

@@ -46,7 +46,6 @@ import { missingCaseInputsResponse } from "../services/case-input-validation.ser
 import { invalidConfigurationResponse } from "../services/service-configuration-validation.service.js";
 import {
     CASE_DEFAULT_LICENSE,
-    DEFAULT_LANGUAGE_CODE,
     DESIGN_DEFAULT_LICENSE,
     PRIVATE_VISIBILITY,
     PUBLIC_VISIBILITY,

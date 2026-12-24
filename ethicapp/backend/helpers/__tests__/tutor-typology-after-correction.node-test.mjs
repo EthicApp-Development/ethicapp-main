@@ -4,7 +4,9 @@
 // the activity's design snapshot (tutor-claim-typology.js,
 // findQuestionTypology()), and the correction writes the new text into the
 // snapshot (activity-snapshot-writer.js). The tutor then runs in its basic
-// mode with the reason `typology-out-of-date` (tutor-mode.js).
+// mode with the reason `typology-out-of-date` (tutor-mode.js). A session
+// created before the correction is not reused: the tutor keys its sessions by
+// the item's revision (#1431), as ats-feedback.sessions.node-test.mjs checks.
 import assert from "node:assert/strict";
 import test from "node:test";
 

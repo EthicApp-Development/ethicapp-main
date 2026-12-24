@@ -23,6 +23,8 @@ const REFUSALS = [
   [409, 'NO_ACTIVE_PHASE', 'sessionDetail.responseRefusals.noActivePhase', true],
   [409, 'PHASE_CHANGED', 'sessionDetail.responseRefusals.phaseChanged', true],
   [400, 'QUESTION_NOT_IN_PHASE', 'sessionDetail.responseRefusals.questionNotInPhase', false],
+  // A phase restart superseded the item instance answered (epic #1414).
+  [409, 'ITEM_SUPERSEDED', 'sessionDetail.responseRefusals.itemSuperseded', true],
   // The request's and the item type registry's refusals (#1372, #1377).
   [400, 'INVALID_REQUEST', 'sessionDetail.responseRefusals.invalidRequest', false],
   [400, 'INVALID_RESPONSE', 'sessionDetail.responseRefusals.invalidResponse', false],
@@ -41,7 +43,7 @@ test('each refusal code maps to its own message', () => {
 test('only refusals that leave the activity out of date ask for a reload', () => {
   const reloading = REFUSALS.filter(([, , , reload]) => reload).map(([, code]) => code);
 
-  assert.deepEqual(reloading, ['ACTIVITY_FINISHED', 'NO_ACTIVE_PHASE', 'PHASE_CHANGED']);
+  assert.deepEqual(reloading, ['ACTIVITY_FINISHED', 'NO_ACTIVE_PHASE', 'PHASE_CHANGED', 'ITEM_SUPERSEDED']);
 });
 
 test('an error without a known code keeps the generic message', () => {

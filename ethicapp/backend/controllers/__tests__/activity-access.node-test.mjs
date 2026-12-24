@@ -195,7 +195,7 @@ function rowsFor(sql, params = []) {
             }]
             : [];
     }
-    if (/^\s*SELECT design, complete\s+FROM designs\s+WHERE id = \$1\s+FOR UPDATE;\s*$/u.test(sql)) {
+    if (/^\s*SELECT design, complete, content_revision\s+FROM designs\s+WHERE id = \$1\s+FOR UPDATE;\s*$/u.test(sql)) {
         const design = designs.get(first);
         return design
             ? [{ design: launchedDesign, complete: completeWhenLocked ?? design.complete }]
@@ -342,7 +342,10 @@ const PHASE_NOT_FOUND = { error: "Phase not found." };
  * wrong role is refused with 403 before any lookup; a resource the requester
  * may not see is answered as an unknown one (#923).
  */
-function ownerOnlyCases(send, { notFound, otherId }) {
+function ownerOnlyCases(send, { notFound, code = null, otherId }) {
+    // requirePhaseOwner's 404 carries a code (wave 4 contract 21, #1430).
+    const notFoundBody = code === null ? { error: notFound } : { error: notFound, code };
+
     it("refuses a student without querying or writing anything", async () => {
         const { status } = await send(STUDENT);
 
@@ -354,7 +357,7 @@ function ownerOnlyCases(send, { notFound, otherId }) {
         const { status, body } = await send(OTHER_TEACHER);
 
         assert.equal(status, 404);
-        assert.deepEqual(body, { error: notFound });
+        assert.deepEqual(body, notFoundBody);
         assert.deepEqual(writes(), []);
     });
 
@@ -362,7 +365,7 @@ function ownerOnlyCases(send, { notFound, otherId }) {
         const { status, body } = await send(OWNER, otherId);
 
         assert.equal(status, 404);
-        assert.deepEqual(body, { error: notFound });
+        assert.deepEqual(body, notFoundBody);
         assert.deepEqual(writes(), []);
     });
 
@@ -370,7 +373,7 @@ function ownerOnlyCases(send, { notFound, otherId }) {
         const { status, body } = await send(OWNER, UNKNOWN_ID);
 
         assert.equal(status, 404);
-        assert.deepEqual(body, { error: notFound });
+        assert.deepEqual(body, notFoundBody);
         assert.deepEqual(writes(), []);
     });
 }
@@ -485,7 +488,8 @@ describe("POST /activities", () => {
         const insert = writes().find(({ sql }) => /INSERT INTO activity/u.test(sql));
         assert.deepEqual(insert.params.slice(0, 2).map(Number), [DESIGN_ID, SESSION_ID]);
         // The snapshot of the document the launch locked (#1368).
-        assert.deepEqual(insert.params.slice(2), [JSON.stringify(LAUNCHED_DESIGN), "ethicapp-design/v2"]);
+        assert.deepEqual(insert.params.slice(2), [JSON.stringify(LAUNCHED_DESIGN), "ethicapp-design/v2",
+            null]);
     });
 
     // A session is launched once (epic #1364, review of wave 2).
@@ -714,7 +718,11 @@ describe("GET /groups/:group_id/responses", () => {
         });
     }
 
-    ownerOnlyCases(read, { notFound: "Phase not found.", otherId: OTHER_PHASE_ID });
+    ownerOnlyCases(read, {
+        notFound: "Phase not found.",
+        code:     "PHASE_NOT_FOUND",
+        otherId:  OTHER_PHASE_ID,
+    });
 
     it("returns the group's responses to the owner", async () => {
         const { status, body } = await read(OWNER);
@@ -740,7 +748,11 @@ describe("GET /phases/:id/stats", () => {
         return requestRouter(phasesRouter, { path: `/phases/${phaseId}/stats`, session });
     }
 
-    ownerOnlyCases(read, { notFound: "Phase not found.", otherId: OTHER_PHASE_ID });
+    ownerOnlyCases(read, {
+        notFound: "Phase not found.",
+        code:     "PHASE_NOT_FOUND",
+        otherId:  OTHER_PHASE_ID,
+    });
 
     it("returns the statistics to the owner", async () => {
         const { status, body } = await read(OWNER);
@@ -757,7 +769,11 @@ describe("GET /phases/:id/groups", () => {
         return requestRouter(groupsRouter, { path: `/phases/${phaseId}/groups`, session });
     }
 
-    ownerOnlyCases(read, { notFound: "Phase not found.", otherId: OTHER_PHASE_ID });
+    ownerOnlyCases(read, {
+        notFound: "Phase not found.",
+        code:     "PHASE_NOT_FOUND",
+        otherId:  OTHER_PHASE_ID,
+    });
 
     it("returns the groups to the owner", async () => {
         const { status, body } = await read(OWNER);
@@ -775,7 +791,11 @@ describe("GET /phases/:id/message_count", () => {
         });
     }
 
-    ownerOnlyCases(read, { notFound: "Phase not found.", otherId: OTHER_PHASE_ID });
+    ownerOnlyCases(read, {
+        notFound: "Phase not found.",
+        code:     "PHASE_NOT_FOUND",
+        otherId:  OTHER_PHASE_ID,
+    });
 
     it("returns the message counts to the owner", async () => {
         const { status, body } = await read(OWNER);

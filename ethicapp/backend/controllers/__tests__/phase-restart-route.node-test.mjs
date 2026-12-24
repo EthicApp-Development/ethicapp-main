@@ -158,13 +158,10 @@ describe("POST /activities/:session_id/phases/:phase_id/restart (#1417)", () => 
             const notANumber = await restart(OWNER, { sessionId: "abc" });
 
             // The ownership check (helpers/activity-owner-helper.js) answers an
-            // unknown phase and another teacher's; the route, with its code
-            // (wave 3 contract 18), a phase of another session.
-            for (const response of [unknown, others]) {
-                assert.equal(response.status, 404);
-                assert.deepEqual(response.body, { error: "Phase not found." });
-            }
-            for (const response of [mismatch, notANumber]) {
+            // unknown phase and another teacher's, and the route a phase of
+            // another session, all with the code (wave 3 contract 18, wave 4
+            // contract 21).
+            for (const response of [unknown, others, mismatch, notANumber]) {
                 assert.equal(response.status, 404);
                 assert.deepEqual(response.body,
                     { error: "Phase not found.", code: "PHASE_NOT_FOUND" });

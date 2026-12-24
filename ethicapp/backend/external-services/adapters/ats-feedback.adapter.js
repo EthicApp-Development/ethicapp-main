@@ -160,17 +160,49 @@ export function tutorQuestionKey(context) {
 
 /**
  * The key of a response's tutor session in the adapter's memory (epic #1414,
- * decision 2): `<sessionId>:<phaseId>:<itemInstanceId>`. A phase restart
- * supersedes the phase's item instances, so the new instance of an item gets
- * a new tutor session, and nothing of the old run reaches it. A context
- * without an item instance falls back to its question key
- * (tutorQuestionKey()). An ordinary `phase-ended` clears a phase's sessions
- * by the `<sessionId>:<phaseId>:` prefix (tutorPhaseKeyPrefix()); a
- * restart's clears only those of instances that are no longer current.
+ * decision 2, #1431): `<sessionId>:<phaseId>:<itemInstanceId>:r<revision>`.
+ * A phase restart supersedes the phase's item instances, so the new instance
+ * of an item gets a new tutor session, and nothing of the old run reaches it.
+ * A text correction keeps the instance and raises its revision, so the
+ * corrected item gets a new tutor session with the corrected text, and a
+ * response to the previous revision still in flight reaches the session of
+ * that revision. A context without `itemRevision` (a job queued before
+ * #1431) keeps the key without the suffix; one without an item instance
+ * falls back to its question key (tutorQuestionKey()). An ordinary
+ * `phase-ended` clears a phase's sessions by the `<sessionId>:<phaseId>:`
+ * prefix (tutorPhaseKeyPrefix()); a restart's clears only those of
+ * instances that are no longer current (keyItemInstanceId()), whatever
+ * their revision.
  */
 export function tutorSessionKey(context) {
-    const itemPart = positiveIdOrNull(context?.itemInstanceId) ?? tutorQuestionKey(context);
-    return `${tutorPhaseKeyPrefix(context)}${itemPart}`;
+    const itemInstanceId = positiveIdOrNull(context?.itemInstanceId);
+    if (itemInstanceId === null) {
+        return `${tutorPhaseKeyPrefix(context)}${tutorQuestionKey(context)}`;
+    }
+    const revision = positiveIdOrNull(context?.itemRevision);
+    const revisionPart = revision === null ? "" : `:r${revision}`;
+    return `${tutorPhaseKeyPrefix(context)}${itemInstanceId}${revisionPart}`;
+}
+
+// The item part of a tutor session key that names an item instance:
+// `<itemInstanceId>`, optionally followed by `:r<revision>` (#1431).
+const INSTANCE_KEY_PART_PATTERN = /^([1-9][0-9]*)(?::r[1-9][0-9]*)?$/u;
+
+/**
+ * The item instance a tutor session key names (tutorSessionKey()), with or
+ * without a revision suffix, or null for a key under another prefix or
+ * keyed by its question key.
+ *
+ * @param {string} key
+ * @param {string} prefix - tutorPhaseKeyPrefix() of the phase.
+ * @returns {number|null}
+ */
+export function keyItemInstanceId(key, prefix) {
+    if (typeof key !== "string" || !key.startsWith(prefix)) {
+        return null;
+    }
+    const match = INSTANCE_KEY_PART_PATTERN.exec(key.slice(prefix.length));
+    return match ? Number(match[1]) : null;
 }
 
 /** The prefix of the tutor session keys of a phase (tutorSessionKey()). */
@@ -398,11 +430,13 @@ async function publishFeedbackToStudent({
  * Each EthicApp session, phase and item instance has its own tutor session
  * (#850, epic #1414), created lazily by the first response to the item, with
  * that item's text and, in the enhanced mode (#865), the case context. Keys
- * are `<sessionId>:<phaseId>:<itemInstanceId>` (tutorSessionKey()); the
- * session records its question key, the item key (tutorQuestionKey()).
- * `phase-ended` deletes the phase's tutor sessions; a phase restart's
- * `phase-ended` deletes only those of superseded item instances, so a new
- * instance answered before it ran keeps its session.
+ * are `<sessionId>:<phaseId>:<itemInstanceId>:r<revision>`
+ * (tutorSessionKey()), so a text correction, which raises the instance's
+ * revision, opens a new session for the corrected item (#1431); the session
+ * records its question key, the item key (tutorQuestionKey()).
+ * `phase-ended` deletes the phase's tutor sessions, of every revision; a
+ * phase restart's `phase-ended` deletes only those of superseded item
+ * instances, so a new instance answered before it ran keeps its session.
  *
  * Whether a response is a first analysis or a comparison comes from the
  * response's `iteration` in the v2 context (V56), not from memory, so a
@@ -508,8 +542,11 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
         });
         noteContextOutcome(created.creation, questionKey);
 
-        // The session keeps this mode until the phase ends (#865). The
-        // instantiation report records it for teachers.
+        // The session keeps this mode while it lives (#865): until the phase
+        // ends or restarts, or a text correction raises the item's revision,
+        // whose responses then open a new session with the corrected text
+        // and its own mode (#1431). The instantiation report records it for
+        // teachers.
         return {
             sessionId: created.sessionId,
             creation:  {
@@ -542,6 +579,7 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
                 atsSessionId:   created.sessionId,
                 questionKey,
                 itemInstanceId: positiveIdOrNull(context.itemInstanceId),
+                itemRevision:   positiveIdOrNull(context.itemRevision),
             });
             return created;
         })();
@@ -684,18 +722,19 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
         }
     }
 
-    // Whether the item part of a key (tutorSessionKey()) names one of
-    // `currentIds`.
+    // Whether a key (tutorSessionKey()) names one of `currentIds`, at any
+    // revision (#1431).
     function namesCurrentInstance(key, prefix, currentIds) {
-        const itemPart = key.slice(prefix.length);
-        return /^[1-9][0-9]*$/u.test(itemPart) && currentIds.has(Number(itemPart));
+        const itemInstanceId = keyItemInstanceId(key, prefix);
+        return itemInstanceId !== null && currentIds.has(itemInstanceId);
     }
 
     // The keys of the phase's tutor sessions that phase-ended ends: every key
-    // under the `<sessionId>:<phaseId>:` prefix for an ordinary end, and for
-    // a phase restart (epic #1414) only those that do not name a current
-    // item instance, so a participant who already answered a new instance
-    // keeps its new session. When the current instances cannot be read, the
+    // under the `<sessionId>:<phaseId>:` prefix for an ordinary end, of every
+    // revision and with or without a revision suffix, and for a phase
+    // restart (epic #1414) only those that do not name a current item
+    // instance, at any revision, so a participant who already answered a new
+    // instance keeps its new session. When the current instances cannot be read, the
     // restart ends every session of the phase, as an ordinary end does.
     async function endedSessionKeys(context, prefix) {
         const phaseKeys = [...new Set([
@@ -729,14 +768,21 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
 
         const atsSessions = [];
         let deleteError = null;
-        for (const [, { atsSessionId, questionKey, itemInstanceId }] of phaseSessions) {
+        for (const [, session] of phaseSessions) {
+            const { atsSessionId, questionKey, itemInstanceId } = session;
+            // The revision of the item the session was created for (#1431),
+            // null for a session keyed without one.
+            const itemRevision = session.itemRevision ?? null;
             try {
                 const result = await deleteAtsSession(atsSessionId);
-                atsSessions.push({ questionKey, itemInstanceId, atsSessionId, ...result });
+                atsSessions.push({
+                    questionKey, itemInstanceId, itemRevision, atsSessionId, ...result,
+                });
             } catch (error) {
                 deleteError = deleteError ?? error;
                 atsSessions.push({
-                    questionKey, itemInstanceId, atsSessionId, deleted: false, reason: "error",
+                    questionKey, itemInstanceId, itemRevision, atsSessionId,
+                    deleted: false, reason: "error",
                 });
             }
         }

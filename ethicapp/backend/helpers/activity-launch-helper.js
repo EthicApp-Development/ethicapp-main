@@ -162,7 +162,9 @@ async function copyAnalysesInSavepoint(client, copyDesignAnalyses, args) {
  * snapshot, then its foreign key).
  *
  * The snapshot is the document of that same row (designSnapshotOf), written
- * by the activity insert.
+ * by the activity insert, and so is the activity's `design_revision`: the
+ * row's `content_revision` (V60, epic #1414 decision 9, #1434), which a
+ * correction's carry to the design compares with the design's later.
  *
  * The input hashes of the design analyses need queries on the shared pool
  * (the case, the AI service policy, the evidence inventory). They are
@@ -295,7 +297,7 @@ async function launchInTransaction(
     `, [aiServicesEnabled !== false, sessionId]);
 
     const { rows: designRows = [] } = await client.query(`
-        SELECT design, complete
+        SELECT design, complete, content_revision
         FROM designs
         WHERE id = $1
         FOR UPDATE;
@@ -317,14 +319,16 @@ async function launchInTransaction(
     `, [launchTimeMode(timeMode, designRows[0]?.design), sessionId]);
 
     const { rows: [activity] = [] } = await client.query(`
-        INSERT INTO activity (design, session, design_snapshot, design_schema_version)
-        VALUES ($1, $2, $3::jsonb, $4)
+        INSERT INTO activity (design, session, design_snapshot, design_schema_version,
+                              design_revision)
+        VALUES ($1, $2, $3::jsonb, $4, $5)
         RETURNING id;
     `, [
         designId,
         sessionId,
         snapshot === null ? null : JSON.stringify(snapshot),
         schemaVersion,
+        designRows[0]?.content_revision ?? null,
     ]);
     const activityId = activity ? Number(activity.id) : null;
     const offer = await copyAnalysesInSavepoint(client, copyDesignAnalyses, {

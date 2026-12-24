@@ -570,7 +570,7 @@ describe("restarting the phase in progress (#1417)", { skip: SKIP_REASON }, () =
 
         const others = await restart(otherTeacher, activity, second.id);
         assert.equal(others.status, 404);
-        assert.deepEqual(others.body, { error: "Phase not found." });
+        assert.deepEqual(others.body, { error: "Phase not found.", code: "PHASE_NOT_FOUND" });
 
         await query("UPDATE sessions SET status = $1 WHERE id = $2;",
             [FINISHED, activity.sessionId]);

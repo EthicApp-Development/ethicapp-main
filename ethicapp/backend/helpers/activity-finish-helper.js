@@ -5,6 +5,11 @@ import { studentNotifications } from "../config/socket.config.js";
 import { getEnabledExternalServiceIdsBySessionId } from "./designs-helper.js";
 import { dispatchPhaseHook as defaultDispatchPhaseHook } from "./external-service-dispatch.js";
 import { activityFinishedContext } from "./hook-dispatch-contexts.js";
+import {
+    enqueuePhaseHooks as defaultEnqueuePhaseHooks,
+    enqueuePhaseNotices as defaultEnqueuePhaseNotices,
+    runInSessionQueue,
+} from "./phase-hook-queue.js";
 import externalServicesRegistry from "../services/external-services.service.js";
 
 /**
@@ -28,6 +33,13 @@ import externalServicesRegistry from "../services/external-services.service.js";
  * resumes steps 2 to 6 for the recorded phase, and the session still counts
  * as open for the internal endpoint, so its retry finishes it. A step may run
  * twice, never zero times.
+ *
+ * Steps 2 to 6 run in the session's hook queue (helpers/phase-hook-queue.js,
+ * #1430), whose place is taken as soon as step 1 returns, and step 4 also
+ * waits for its place in the notice queue. A phase restart or a phase start
+ * that committed before the finish has its hooks and events run first, so
+ * a restart's `phase-started` cannot reopen Polyadic's rooms after
+ * `activity-finished` closed them. The finish waits for those hooks.
  */
 
 const FINISHED_STATUS = getStatusCode("finished");
@@ -140,6 +152,12 @@ function errorSummary(error) {
  *        [dependencies.buildActivityFinishedContext] The v2 context
  *        (helpers/hook-dispatch-contexts.js, #1376).
  * @param {{ error: Function }} [dependencies.logger]
+ * @param {(sessionId: number, run: () => Promise<unknown>) => Promise<void>}
+ *        [dependencies.enqueuePhaseHooks] The process's hook queue by session
+ *        (helpers/phase-hook-queue.js), shared with phase start and restart.
+ * @param {(sessionId: number, run: () => Promise<unknown>) => Promise<void>}
+ *        [dependencies.enqueuePhaseNotices] The process's notice queue by
+ *        session, shared likewise.
  */
 export function createActivityFinisher({
     query = defaultQuery,
@@ -150,6 +168,8 @@ export function createActivityFinisher({
     dispatchRegistryHook = defaultDispatchRegistryHook,
     buildActivityFinishedContext = activityFinishedContext,
     logger = console,
+    enqueuePhaseHooks = defaultEnqueuePhaseHooks,
+    enqueuePhaseNotices = defaultEnqueuePhaseNotices,
 } = {}) {
     // The registry receives activity-finished even when no service is enabled
     // or the design cannot be read, since it also closes the session's room
@@ -195,6 +215,14 @@ export function createActivityFinisher({
     async function finishActivity(sessionId, { onlyIfOpen = false } = {}) {
         const numericSessionId = Number(sessionId);
         await query(FINISH_SESSION_SQL, [FINISHED_STATUS, sessionId, onlyIfOpen]);
+        // The place in the session's hook queue is taken before any other
+        // await, right after the finish committed (#1430).
+        return runInSessionQueue(enqueuePhaseHooks, numericSessionId,
+            () => completeFinish(sessionId, numericSessionId));
+    }
+
+    // Steps 2 to 6, in the session's hook queue.
+    async function completeFinish(sessionId, numericSessionId) {
         const pending = await query(PENDING_FINALIZATION_SQL, [sessionId]);
 
         if (!pending.rows?.length) {
@@ -218,7 +246,8 @@ export function createActivityFinisher({
             });
         }
 
-        notifyStudentsEnded(sessionId);
+        await runInSessionQueue(enqueuePhaseNotices, numericSessionId,
+            () => notifyStudentsEnded(sessionId));
 
         await dispatchActivityFinished(numericSessionId, previousPhaseId);
 

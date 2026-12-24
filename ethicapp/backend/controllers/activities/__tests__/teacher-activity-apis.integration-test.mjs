@@ -238,7 +238,7 @@ describe("the teacher's activity APIs on the generic model (#1374)", { skip: SKI
 
             assert.equal(mismatch.status, 404);
             assert.equal(other.status, 404);
-            assert.deepEqual(other.body, { error: "Phase not found." });
+            assert.deepEqual(other.body, { error: "Phase not found.", code: "PHASE_NOT_FOUND" });
         });
     });
 
@@ -319,7 +319,7 @@ describe("the teacher's activity APIs on the generic model (#1374)", { skip: SKI
             const { status, body } = await get(`/phases/${first.id}/stats`, otherTeacher);
 
             assert.equal(status, 404);
-            assert.deepEqual(body, { error: "Phase not found." });
+            assert.deepEqual(body, { error: "Phase not found.", code: "PHASE_NOT_FOUND" });
         });
     });
 

@@ -277,14 +277,12 @@ function changeOf(change) {
 }
 
 // The default after-commit hook: the carry of a correction the teacher asked
-// to carry. Loaded on first use, since the design save it runs reads the AI
-// service registry.
+// to carry, and the offer of the design's analyses to the corrected activity
+// (afterCorrectionCommit()). Loaded on first use, since the design save it
+// runs reads the AI service registry.
 async function defaultAfterCommit(correction) {
-    if (correction.applyToDesign !== true) {
-        return undefined;
-    }
-    const { default: carrier } = await import("./design-correction-carry.js");
-    return carrier.carryCorrection(correction);
+    const { afterCorrectionCommit } = await import("./design-correction-carry.js");
+    return afterCorrectionCommit(correction);
 }
 
 /** What a carry that failed answers (wave 3 contract 13). */

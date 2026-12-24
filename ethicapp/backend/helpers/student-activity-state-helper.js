@@ -20,10 +20,17 @@ import { previousPhaseTakesAnswers } from "./student-response-policy.js";
 import {
     STUDENT_ACTIVITY_GROUPS_TTL_SECONDS,
     STUDENT_ACTIVITY_PHASES_TTL_SECONDS,
+    STUDENT_PHASE_CONTENT_TTL_SECONDS,
     invalidatePhaseContentCachesWith,
     invalidatePhaseStartCachesWith,
+    readPhaseContentGenerationWith,
     studentActivityGroupsCacheKey,
+    studentActivityPeerResponsesCacheKey,
     studentActivityPhasesCacheKey,
+    studentActivityResponsesCacheKey,
+    studentActivityTasksCacheKey,
+    studentPhaseTasksCacheKey,
+    studentPreviousGroupResponsesCacheKey,
 } from "./student-phase-state-cache.js";
 import {
     PHASES_ITEM_INSTANCES_BY_NUMBER_SQL,
@@ -47,8 +54,12 @@ import {
 // depends on the design's type.
 
 // The cached parts below are kept for five minutes. Their keys end in `v3`:
-// the entries cached before #1372 hold v1 tasks and responses.
-const STATE_PART_TTL_SECONDS = 300;
+// the entries cached before #1372 hold v1 tasks and responses. Those that
+// hold item instances or responses are keyed by the session's content
+// generation too, read before the database (helpers/student-phase-state-cache.js,
+// #1430), so that a phase restart or a correction leaves none of them
+// readable.
+const STATE_PART_TTL_SECONDS = STUDENT_PHASE_CONTENT_TTL_SECONDS;
 
 /**
  * The id of the open chat room of the participant's group in a phase with
@@ -106,7 +117,8 @@ export const buildInitialPhaseState = async function (phaseId, { userId } = {}, 
             return null;
         }
 
-        const { tasks } = await getCachedPhaseTasks(phaseId);
+        const { tasks } = await getCachedPhaseTasks(phaseId, false,
+            { sessionId: located.sessionId });
         const features = {
             chat:              phaseDesign.chat,
             anonymity:         phaseDesign.anonymous,
@@ -154,36 +166,26 @@ export async function invalidateCachedStudentPhaseState(sessionId) {
     await invalidatePhaseStartCachesWith(redisClient, sessionId);
 }
 
-// $1 session id. The ids of its phases.
-export const SESSION_PHASE_IDS_SQL = `
-    SELECT id
-    FROM stages
-    WHERE sesid = $1
-    ORDER BY id
-`;
-
 /**
  * A phase restart and an item correction (epic #1414) change the item
- * instances of a phase that keeps its id and number: drops every cached part
- * of the session that holds item instances or responses, with the descriptor
- * and the phase list (helpers/student-phase-state-cache.js,
- * invalidatePhaseContentCachesWith()).
+ * instances of a phase that keeps its id and number: replaces the session's
+ * content generation, so that no cached part of the session that holds item
+ * instances or responses is read any more, and drops the descriptor and the
+ * phase list (helpers/student-phase-state-cache.js,
+ * invalidatePhaseContentCachesWith(), #1430).
  *
  * @param {number} sessionId
- * @param {{ phaseIds?: number[] }} [options] The phases whose cached tasks
- *     are dropped; every phase of the session when omitted, read from the
- *     database.
- * @param {{ redis?: Object, query?: (sql: string, params: unknown[]) =>
- *     Promise<Object[]> }} [dependencies]
+ * @param {{ phaseIds?: number[] }} [options] The phases the caller changed.
+ *     Kept for the callers (wave 4 contract 22); the generation covers every
+ *     phase of the session.
+ * @param {{ redis?: Object }} [dependencies]
  * @returns {Promise<void>}
  */
 export async function invalidateCachedStudentPhaseContent(
-    sessionId, { phaseIds } = {}, { redis = redisClient, query = queryRows } = {}
+    // eslint-disable-next-line no-unused-vars -- kept for the callers (contract 22)
+    sessionId, options = {}, { redis = redisClient } = {}
 ) {
-    const ids = Array.isArray(phaseIds)
-        ? phaseIds
-        : (await query(SESSION_PHASE_IDS_SQL, [Number(sessionId)])).map(row => Number(row.id));
-    await invalidatePhaseContentCachesWith(redis, sessionId, { phaseIds: ids });
+    await invalidatePhaseContentCachesWith(redis, sessionId);
 }
 
 export async function getStudentActivityDescriptor(sessionId) {
@@ -479,8 +481,14 @@ async function queryRows(sql, params) {
     });
 }
 
-function phaseNumbersKey(phases) {
-    return phases.map(phase => Number(phase.number)).sort((left, right) => left - right).join(",");
+function phaseNumbersOf(phases) {
+    return phases.map(phase => Number(phase.number));
+}
+
+// The session's content generation (helpers/student-phase-state-cache.js),
+// read before the database.
+function contentGeneration(sessionId) {
+    return readPhaseContentGenerationWith(redisClient, sessionId);
 }
 
 // Reads `cacheKey`, or computes it with `load` and caches it. `invalidate`
@@ -523,8 +531,9 @@ export async function getCachedStudentActivityTasks(sessionId, phases, invalidat
         return phases;
     }
 
-    const cacheKey = `tasks:${sessionId}:phases:${phaseNumbersKey(phases)}:v3`;
     try {
+        const cacheKey = studentActivityTasksCacheKey(sessionId,
+            await contentGeneration(sessionId), phaseNumbersOf(phases));
         const tasksByPhase = await cachedPart(cacheKey, invalidate,
             () => getStudentActivityTasksByPhase(sessionId));
         phases.forEach(phase => {
@@ -568,8 +577,9 @@ export async function getCachedStudentActivityResponses(
         return phases;
     }
 
-    const cacheKey = `responses:${sessionId}:${userId}:${phaseNumbersKey(phases)}:v3`;
     try {
+        const cacheKey = studentActivityResponsesCacheKey(sessionId,
+            await contentGeneration(sessionId), userId, phaseNumbersOf(phases));
         const responsesByPhase = await cachedPart(cacheKey, invalidate,
             () => getStudentActivityResponsesByPhase(sessionId, userId));
         phases.forEach(phase => {
@@ -616,8 +626,9 @@ export async function getCachedStudentActivityPeerResponses(
         return phases;
     }
 
-    const cacheKey = `session:${sessionId}:user:${userId}:peer_responses:v3`;
     try {
+        const cacheKey = studentActivityPeerResponsesCacheKey(sessionId,
+            await contentGeneration(sessionId), userId);
         const peerResponsesByPhase = await cachedPart(cacheKey, invalidate,
             () => getStudentActivityPeerResponsesByPhase(sessionId, userId));
         phases.forEach(phase => {
@@ -803,8 +814,9 @@ export async function getCachedPreviousGroupResponses(phaseId, userId, phaseNumb
     }
 
     const participantIds = groupContext.participants.map(participant => Number(participant.userId));
-    const cacheKey = `phase:${phaseId}:group:${groupContext.groupId}:previous_group_responses:v3:`
-        + normalizedPhaseNumbers.join(",");
+    const cacheKey = studentPreviousGroupResponsesCacheKey(
+        await contentGeneration(groupContext.sessionId), phaseId, groupContext.groupId,
+        normalizedPhaseNumbers);
 
     if (!invalidate) {
         const cachedData = await redisClient.get(cacheKey);
@@ -840,19 +852,21 @@ export async function getCachedPreviousGroupResponses(phaseId, userId, phaseNumb
 
 /**
  * The tasks of phase `phaseId`: its item instances that are not superseded,
- * cached for five minutes.
+ * cached for five minutes under the session's content generation.
  * @param {number} phaseId
  * @param {boolean} [invalidate=false]
+ * @param {{ sessionId: number }} session The phase's session.
  * @returns {Promise<{tasks: Array<Object>}>} No tasks when they cannot be read.
  */
-export async function getCachedPhaseTasks(phaseId, invalidate = false) {
+export async function getCachedPhaseTasks(phaseId, invalidate = false, { sessionId } = {}) {
     if (!phaseId || isNaN(Number(phaseId))) {
         console.error(`Invalid phaseId: ${phaseId}`);
         return { tasks: [] };
     }
 
     try {
-        return await cachedPart(`phase:${phaseId}:tasks:v3`, invalidate, async () => {
+        const cacheKey = studentPhaseTasksCacheKey(await contentGeneration(sessionId), phaseId);
+        return await cachedPart(cacheKey, invalidate, async () => {
             const rows = await queryRows(PHASE_ITEM_INSTANCES_SQL, [Number(phaseId)]);
             return { tasks: rows.map(studentTask) };
         });
