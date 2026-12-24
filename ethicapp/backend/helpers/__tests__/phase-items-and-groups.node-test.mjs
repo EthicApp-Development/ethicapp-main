@@ -6,11 +6,20 @@ import { describe, it } from "node:test";
 
 import {
     INSERT_ITEM_INSTANCES_SQL,
+    SUPERSEDE_ITEM_INSTANCES_SQL,
     insertItemInstances,
     materializePhaseItems,
+    supersedeItemInstances,
+    tryMaterializePhaseItems,
     unavailableItemTypeProblem,
 } from "../phase-items-helper.js";
-import { OPEN_CHAT_ROOMS_SQL, openChatRooms } from "../phase-chat-rooms.js";
+import {
+    CLOSE_OPEN_CHAT_ROOMS_SQL,
+    OPEN_CHAT_ROOMS_SQL,
+    PHASE_GROUP_IDS_SQL,
+    openChatRooms,
+    reopenChatRooms,
+} from "../phase-chat-rooms.js";
 import { memberMask, shuffle, splitIntoGroups } from "../groups-helper.js";
 import { ItemTypeRuntimeError } from "../../services/item-types/index.js";
 import {
@@ -20,13 +29,13 @@ import {
     semanticDifferentialItem,
 } from "./phase-start-design-fixtures.mjs";
 
-function recordingClient() {
+function recordingClient(rowsBySql = new Map()) {
     const queries = [];
     return {
         queries,
         async query(sql, params) {
             queries.push({ sql, params });
-            return { rows: [] };
+            return { rows: rowsBySql.get(sql) ?? [] };
         },
     };
 }
@@ -143,6 +152,77 @@ describe("openChatRooms", () => {
         const client = recordingClient();
         assert.equal(await openChatRooms(client, { sessionId: 7, phaseId: 8, groupIds: [] }), 0);
         assert.deepEqual(client.queries, []);
+    });
+});
+
+describe("tryMaterializePhaseItems (#1417)", () => {
+    it("returns the instances materializePhaseItems() makes", () => {
+        const phase = designPhase(designKey(1), {
+            items: [semanticDifferentialItem(designKey(2), "Uno")],
+        });
+
+        assert.deepEqual(tryMaterializePhaseItems(phase),
+            { instances: materializePhaseItems(phase) });
+    });
+
+    it("returns the registry's refusal as a problem", () => {
+        const phase = designPhase(designKey(1), { items: [rankableListItem(designKey(2))] });
+
+        const result = tryMaterializePhaseItems(phase);
+
+        assert.deepEqual(Object.keys(result), ["problem"]);
+        assert.match(result.problem, /unavailable-type/u);
+    });
+
+    it("throws any other error", () => {
+        const registry = {
+            materializeItem() {
+                throw new RangeError("boom");
+            },
+        };
+        assert.throws(() => tryMaterializePhaseItems(
+            designPhase(designKey(1), { items: [{}] }), registry), RangeError);
+    });
+});
+
+describe("supersedeItemInstances (#1417)", () => {
+    it("supersedes the phase's current instances and returns their ids by position", async () => {
+        const client = recordingClient(new Map([[SUPERSEDE_ITEM_INSTANCES_SQL, [
+            { id: 12, position: 1 },
+            { id: 11, position: 0 },
+        ]]]));
+
+        assert.deepEqual(await supersedeItemInstances(client, 40), [11, 12]);
+        assert.deepEqual(client.queries, [{ sql: SUPERSEDE_ITEM_INSTANCES_SQL, params: [40] }]);
+        assert.match(SUPERSEDE_ITEM_INSTANCES_SQL, /superseded_at IS NULL/u,
+            "an instance superseded earlier keeps its time");
+    });
+});
+
+describe("reopenChatRooms (#1417)", () => {
+    it("closes the open rooms, then opens one per group of the phase", async () => {
+        const client = recordingClient(new Map([
+            [CLOSE_OPEN_CHAT_ROOMS_SQL, [{ id: 72, group_id: 9 }, { id: 71, group_id: 8 }]],
+            [PHASE_GROUP_IDS_SQL, [{ id: 8 }, { id: 9 }]],
+        ]));
+
+        const result = await reopenChatRooms(client, { sessionId: 3, phaseId: 40 });
+
+        assert.deepEqual(result, { closedRoomIds: [71, 72], groupIds: [8, 9] });
+        assert.deepEqual(client.queries, [
+            { sql: CLOSE_OPEN_CHAT_ROOMS_SQL, params: [40] },
+            { sql: PHASE_GROUP_IDS_SQL, params: [40] },
+            { sql: OPEN_CHAT_ROOMS_SQL, params: [3, 40, [8, 9]] },
+        ]);
+    });
+
+    it("opens nothing for a phase without groups", async () => {
+        const client = recordingClient();
+
+        assert.deepEqual(await reopenChatRooms(client, { sessionId: 3, phaseId: 40 }),
+            { closedRoomIds: [], groupIds: [] });
+        assert.deepEqual(client.queries.map(query => query.sql),
+            [CLOSE_OPEN_CHAT_ROOMS_SQL, PHASE_GROUP_IDS_SQL]);
     });
 });
 
