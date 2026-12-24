@@ -18,7 +18,10 @@
  *    case or language would change (helpers/design-update.js), and raises
  *    its content revision when the document changes (V60, #1434); a carry
  *    passes `carry`, and the write happens only while the activity's
- *    revision is still the design's (`design-changed` otherwise);
+ *    revision is still the design's (`design-changed` otherwise); an
+ *    editor's save may pass `expectedContentRevision`, and the write happens
+ *    only while it is the design's revision (409 DESIGN_CHANGED otherwise,
+ *    #1438);
  * 7. the caller's `afterSave` runs (the route replaces the tags), and the
  *    design analyses are scheduled in the background (#848), as on any save.
  *
@@ -32,6 +35,7 @@ import { DESIGN_HOOK_TRIGGERS } from "./design-analysis-hooks.js";
 import { invalidDesignDocumentRefusal, validateDesign } from "./design-validation.js";
 import {
     designCaseLockedRefusal,
+    designChangedRefusal,
     designNotFoundRefusal,
     designUpdateRefusal,
     saveDesignContent,
@@ -167,6 +171,10 @@ export function validateDesignForSave(document) {
  * @param {string|null} [request.locale] - For the messages of a refusal.
  * @param {() => Promise<void>} [request.afterSave] - Runs once the design is
  *     saved, before the analyses are scheduled.
+ * @param {number} [request.expectedContentRevision] - The content revision
+ *     the document was edited from (#1438): a save of a design whose revision
+ *     is another is refused with 409 DESIGN_CHANGED, nothing written.
+ *     Undefined saves whatever the design holds.
  * @param {{ sessionId: number, expectedRevision: number }} [request.carry] -
  *     For the carry of an activity's correction (#1434), as
  *     saveDesignContent() takes it. The route never passes it.
@@ -191,6 +199,7 @@ export async function updateDesign({
     languageCode,
     locale = null,
     afterSave = async () => {},
+    expectedContentRevision = undefined,
     carry = undefined,
 }, {
     save = saveDesignContent,
@@ -288,10 +297,13 @@ export async function updateDesign({
             existingDesign.language_code || DEFAULT_LANGUAGE_CODE),
         complete:           validation.completenessErrors.length === 0,
         completenessErrors: validation.completenessErrors,
+        ...(expectedContentRevision !== undefined ? { expectedContentRevision } : {}),
         ...(carry ? { carry } : {}),
     });
     if (saved.reason === "design-changed") {
-        return { saved: false, reason: "design-changed" };
+        return carry
+            ? { saved: false, reason: "design-changed" }
+            : refused(designChangedRefusal(locale, saved.contentRevision));
     }
     if (saved.reason === "case-locked") {
         return refused(designCaseLockedRefusal(locale));

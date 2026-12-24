@@ -6,6 +6,7 @@ import {
     invalidDesignDocumentErrors,
     isCaseNotAvailableError,
     isDesignCaseLockedError,
+    isDesignChangedError,
     isInvalidDesignDocumentError,
     isMissingCaseInputsSaveError,
 } from "../design-save-errors.js";
@@ -26,6 +27,19 @@ describe("designSaveErrorMessageKey (#730)", () => {
         assert.equal(isDesignCaseLockedError(rejection), true);
         assert.equal(isDesignCaseLockedError({ status: 409, data: { code: "DESIGN_IN_USE" } }), false);
         assert.equal(isDesignCaseLockedError({ status: 400, data: { code: "DESIGN_CASE_LOCKED" } }), false);
+    });
+
+    it("explains a save refused because the design changed since it was loaded (#1438)", () => {
+        const rejection = {
+            status: 409,
+            data:   { error: "The design changed…", code: "DESIGN_CHANGED", contentRevision: 5 },
+        };
+
+        assert.equal(designSaveErrorMessageKey(rejection), "save_design_changed");
+        assert.equal(isDesignChangedError(rejection), true);
+        assert.equal(isDesignChangedError({ status: 409, data: { code: "DESIGN_CASE_LOCKED" } }), false);
+        assert.equal(isDesignChangedError({ status: 400, data: { code: "DESIGN_CHANGED" } }), false);
+        assert.equal(isDesignChangedError(undefined), false);
     });
 
     it("explains a save refused because of external service settings (#731)", () => {

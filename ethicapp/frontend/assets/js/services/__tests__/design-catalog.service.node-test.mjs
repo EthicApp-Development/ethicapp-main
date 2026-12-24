@@ -16,14 +16,16 @@ function createService(patchOutcome) {
 }
 
 describe("DesignCatalogService.updateDesign", () => {
-    it("sends a PATCH and resolves true when the design is saved", async () => {
-        const { service, requests } = createService(async () => ({ data: { status: "ok" } }));
+    it("sends a PATCH and resolves the saved revision when the design is saved", async () => {
+        const { service, requests } = createService(async () => ({
+            data: { status: "ok", contentRevision: 6 },
+        }));
 
         const document = { schemaVersion: "ethicapp-design/v2", title: "D", phases: [] };
         const saved = await service.updateDesign(5, document,
             { caseId: 3, languageCode: "es_CL", tags: [{ id: 9 }] });
 
-        assert.equal(saved, true);
+        assert.deepEqual(saved, { saved: true, contentRevision: 6 });
         assert.equal(requests[0].url, "/designs/5");
         assert.equal(requests[0].method, "PATCH");
         // The document as `design`, the column fields beside it (#1326).
@@ -33,6 +35,19 @@ describe("DesignCatalogService.updateDesign", () => {
             languageCode: "es_CL",
             tagIds:       [9],
         });
+    });
+
+    it("sends the loaded content revision when it has one (#1438)", async () => {
+        const { service, requests } = createService(async () => ({ data: { status: "ok" } }));
+        const document = { schemaVersion: "ethicapp-design/v2", title: "D", phases: [] };
+
+        const saved = await service.updateDesign(5, document, {}, { expectedContentRevision: 4 });
+        await service.updateDesign(5, document, {}, { expectedContentRevision: null });
+
+        assert.deepEqual(saved, { saved: true, contentRevision: null }, "an answer without one");
+        assert.equal(requests[0].data.expectedContentRevision, 4);
+        assert.equal(Object.hasOwn(requests[1].data, "expectedContentRevision"), false,
+            "an unknown revision is left out");
     });
 
     it("rejects with the HTTP error when the save is refused (#730)", async () => {

@@ -11,6 +11,9 @@
 //   ready (#1220);
 // - 409 DESIGN_CASE_LOCKED: the design has activities, so its case and
 //   language cannot change (epic #1364);
+// - 409 DESIGN_CHANGED: the design changed since the editor loaded it, for
+//   instance by a change carried from an activity, and nothing was saved
+//   (#1438);
 // - anything else is a generic failure.
 export function designSaveErrorMessageKey(error) {
     const code = error?.data?.code;
@@ -29,6 +32,9 @@ export function designSaveErrorMessageKey(error) {
     if (isDesignCaseLockedError(error)) {
         return "save_design_case_locked";
     }
+    if (isDesignChangedError(error)) {
+        return "save_design_changed";
+    }
 
     return "save_design_failure";
 }
@@ -46,6 +52,14 @@ export function isCaseNotAvailableError(error) {
 // they were stored.
 export function isDesignCaseLockedError(error) {
     return error?.status === 409 && error?.data?.code === "DESIGN_CASE_LOCKED";
+}
+
+// Whether the save was refused because the design changed since the editor
+// loaded it (#1438): another tab, another teacher, or a change carried from
+// an activity raised its content revision. Nothing was saved; the editor
+// offers to reload the stored design, and never overwrites it.
+export function isDesignChangedError(error) {
+    return error?.status === 409 && error?.data?.code === "DESIGN_CHANGED";
 }
 
 // Whether the save was refused because a service of the design needs a case

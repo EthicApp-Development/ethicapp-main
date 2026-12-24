@@ -89,6 +89,20 @@
                     </design-error-summary>
                 </div>
             </div>
+            <!-- A save refused because the design changed since it was loaded (#1438): nothing was saved; reloading discards the unsaved changes. -->
+            <div class="row" ng-if="dec.designChanged">
+                <div class="col-md-12">
+                    <div class="alert alert-warning design-editor-changed" role="alert" data-testid="design-editor-changed">
+                        <p><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {{ 'design_editor_changed_text' | translate }}</p>
+                        <p>
+                            <button type="button" class="btn btn-default btn-sm" ng-click="dec.reloadStoredDesign()">
+                                <i class="fa-solid fa-rotate" aria-hidden="true"></i> {{ 'design_editor_changed_reload' | translate }}
+                            </button>
+                            <span class="help-block">{{ 'design_editor_changed_reload_help' | translate }}</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
             <div class="row">
                 <div class="col-md-12 text-center">
                     <div class="action-buttons">
