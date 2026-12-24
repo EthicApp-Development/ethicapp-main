@@ -12,7 +12,9 @@ WORKDIR /app/backend
 COPY backend/package*.json ./
 RUN npm ci
 COPY backend ./
-RUN npm test && touch /tmp/backend-tests-passed
+# The test script fails a test after 60 s (--test-timeout); this bound fails
+# the build if a test leaves a handle open that keeps the run alive (#1340).
+RUN timeout 1800 npm test && touch /tmp/backend-tests-passed
 
 FROM node:26-alpine AS backend-runtime
 

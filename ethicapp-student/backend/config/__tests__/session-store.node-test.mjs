@@ -11,7 +11,7 @@ import {
   ResilientSessionStore
 } from '../session-store.js';
 import { createConnectionResetter } from '../redis-connection.js';
-import { startFakeRedisServer } from './fake-redis-server.mjs';
+import { createDisposableRedisClient, startFakeRedisServer } from './fake-redis-server.mjs';
 
 function createLogger() {
   const entries = { log: [], error: [] };
@@ -360,7 +360,9 @@ function trackPendingCommands(client, tracker) {
   }
 }
 
-async function waitFor(condition, timeoutMs = 2000) {
+// The bound only matters when the condition is never met; under load (image
+// builds under emulation) closing sockets and reconnecting take longer.
+async function waitFor(condition, timeoutMs = 10000) {
   const deadline = Date.now() + timeoutMs;
   while (!condition()) {
     if (Date.now() > deadline) {
@@ -375,11 +377,23 @@ async function createStoreOnFakeRedis(t, options) {
   const tracker = { pending: 0 };
   const logger = createLogger();
   let client;
+  let disposeClient;
+
+  // Registered first and with both steps in finally, so a failure anywhere in
+  // the test, including in the store's construction, still releases the
+  // client and the server.
+  t.after(async () => {
+    try {
+      await disposeClient?.();
+    } finally {
+      await redis.close();
+    }
+  });
 
   const store = createStudentSessionStore({
     env: { REDIS_APP_URL: `redis://127.0.0.1:${redis.port}` },
     createRedisClient: (clientOptions) => {
-      client = createClient(clientOptions);
+      ({ client, dispose: disposeClient } = createDisposableRedisClient(createClient, clientOptions));
       trackPendingCommands(client, tracker);
       return client;
     },
@@ -387,23 +401,28 @@ async function createStoreOnFakeRedis(t, options) {
     ...options
   });
 
-  t.after(async () => {
-    await client.disconnect().catch(() => {});
-    await redis.close();
-  });
   await waitFor(() => client.isReady);
 
   return { redis, store, tracker, logger, client: () => client };
 }
 
+// Waits until the store's circuit lets its next operation through as a probe.
+async function waitForProbeWindow(store) {
+  await waitFor(() => !store.probeInFlight && Date.now() >= store.retryAt);
+}
+
 test('a connected Redis that stops answering retains bounded work and recovers', async (t) => {
+  // The timeout is long enough for a healthy round trip on a loaded machine:
+  // only the stall may time out. The test waits for the cooldown to pass
+  // instead of sleeping a fixed time.
   const { redis, store, tracker, logger, client } = await createStoreOnFakeRedis(t, {
-    timeoutMs: 20,
-    cooldownMs: 50
+    timeoutMs: 500,
+    cooldownMs: 100
   });
 
   assert.deepEqual(await call(store, 'set', 'sid-kept', { uid: 44 }), [null, null]);
   assert.deepEqual(await call(store, 'get', 'sid-kept'), [null, { uid: 44 }]);
+  assert.equal(store.degraded, false);
 
   redis.stall();
   const retained = [];
@@ -414,9 +433,10 @@ test('a connected Redis that stops answering retains bounded work and recovers',
         : call(store, 'get', `sid-${batch}-${index}`)
     )));
     assert.ok(results.every(([error]) => error === null), 'every request is served by the fallback');
+    assert.equal(store.degraded, true);
 
-    // Longer than the cooldown, so every later batch includes a probe.
-    await delay(60);
+    // Past the cooldown, so every later batch includes a probe.
+    await waitForProbeWindow(store);
     // Closing the peer socket is asynchronous, especially under Docker load.
     await waitFor(() => tracker.pending === 0 && redis.heldOnOpenConnections() <= 2);
     retained.push({ client: tracker.pending, server: redis.heldOnOpenConnections() });
@@ -436,7 +456,7 @@ test('a connected Redis that stops answering retains bounded work and recovers',
 
   redis.resume();
   await waitFor(() => client().isReady);
-  await delay(60);
+  await waitForProbeWindow(store);
 
   assert.deepEqual(await call(store, 'get', 'sid-kept'), [null, { uid: 44 }], 'the probe reaches Redis again');
   assert.equal(store.degraded, false);

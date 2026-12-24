@@ -41,7 +41,9 @@ WORKDIR /app/backend
 COPY ethicapp-student/backend/package*.json ./
 RUN npm ci
 COPY ethicapp-student/backend ./
-RUN npm test && touch /tmp/backend-tests-passed
+# The test script fails a test after 60 s (--test-timeout); this bound fails
+# the build if a test leaves a handle open that keeps the run alive (#1340).
+RUN timeout 1800 npm test && touch /tmp/backend-tests-passed
 
 # -----------------------------
 # Stage 4: build backend

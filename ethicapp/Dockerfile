@@ -27,7 +27,9 @@ COPY canonical-schemas/items /canonical-schemas/items
 # The canonical seed manifest (#1328), whose v2 designs the backend tests check
 # with design validation, as the seed does before it writes anything.
 COPY database/seeds/canonical-activities/manifest.json /database/seeds/canonical-activities/manifest.json
-RUN npm test && touch /tmp/backend-tests-passed
+# The test script fails a test after 60 s (--test-timeout); this bound fails
+# the build if a test leaves a handle open that keeps the run alive (#1340).
+RUN timeout 1800 npm test && touch /tmp/backend-tests-passed
 
 FROM node:26
 

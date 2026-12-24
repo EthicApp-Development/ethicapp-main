@@ -2,13 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createClient } from 'redis';
-import { startFakeRedisServer } from '../../../config/__tests__/fake-redis-server.mjs';
+import {
+  createDisposableRedisClient,
+  startFakeRedisServer
+} from '../../../config/__tests__/fake-redis-server.mjs';
 import { createDomainEventPublisher } from '../index.js';
 
 const PAYLOAD = { sessionId: 57, userId: 44, device: 'web' };
 
+// The bound only matters when the condition is never met; under load (image
+// builds under emulation) closing sockets and reconnecting take longer.
 async function waitFor(condition) {
-  const deadline = Date.now() + 3000;
+  const deadline = Date.now() + 10000;
   while (!condition()) {
     assert.ok(Date.now() < deadline, 'condition reached before deadline');
     await delay(5);
@@ -20,13 +25,26 @@ async function createPublisher(t, options = {}) {
   const tracker = { pending: 0, resets: 0 };
   const errors = [];
   let client;
+  let disposeClient;
+
+  // Registered first and with both steps in finally, so a failure anywhere in
+  // the test, including in the publisher's construction, still releases the
+  // client and the server.
+  t.after(async () => {
+    try {
+      await disposeClient?.();
+    } finally {
+      await redis.close();
+    }
+  });
+
   const publisher = createDomainEventPublisher({
     env: { REDIS_APP_URL: `redis://127.0.0.1:${redis.port}` },
     publishTimeoutMs: 100,
     initialConnectionTimeoutMs: 100,
     logger: { log() {}, error: (...args) => errors.push(args.join(' ')) },
     createRedisClient: (clientOptions) => {
-      client = createClient(clientOptions);
+      ({ client, dispose: disposeClient } = createDisposableRedisClient(createClient, clientOptions));
       const publish = client.publish.bind(client);
       client.publish = (...args) => {
         tracker.pending += 1;
@@ -42,10 +60,6 @@ async function createPublisher(t, options = {}) {
     ...options
   });
 
-  t.after(async () => {
-    await client.disconnect().catch(() => {});
-    await redis.close();
-  });
   await waitFor(() => client.isReady);
   return { publisher, redis, client, tracker, errors };
 }
