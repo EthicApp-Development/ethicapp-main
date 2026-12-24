@@ -352,13 +352,17 @@ describe("GET /activities/:id/users/:user_id/full_state", () => {
 
         assert.equal(status, 200);
         assert.equal(db.queries[0].sql, SESSION_ACCESS_SQL);
+        // The parts that hold items or responses are keyed by the session's
+        // content generation (#1430), which the first read stored.
+        const generation = cache.get(`session:${SESSION_ID}:content_generation`);
+        assert.ok(generation, "the session's content generation is stored");
         assert.deepEqual(flushedKeys(), [
             `descriptor:${SESSION_ID}:v2`,
-            `responses:${SESSION_ID}:${STUDENT.uid}:1:v3`,
+            `responses:${SESSION_ID}:g:${generation}:${STUDENT.uid}:1:v3`,
             `session:${SESSION_ID}:phases:v2`,
             `session:${SESSION_ID}:user:${STUDENT.uid}:groups:1`,
-            `session:${SESSION_ID}:user:${STUDENT.uid}:peer_responses:v3`,
-            `tasks:${SESSION_ID}:phases:1:v3`,
+            `session:${SESSION_ID}:user:${STUDENT.uid}:peer_responses:g:${generation}:v3`,
+            `tasks:${SESSION_ID}:g:${generation}:phases:1:v3`,
         ]);
     });
 });
