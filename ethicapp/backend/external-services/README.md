@@ -280,9 +280,11 @@ hook jobs in one transaction, then dispatches `phase-ended` and
   close.
 - Polyadic's `phase-ended` closes, on a restart, the rooms whose chat room
   is no longer among the phase's open rooms. The tutor's session key is
-  `<sessionId>:<phaseId>:<itemInstanceId>` (`tutorSessionKey()`), and the
-  restart's `phase-ended` deletes only the sessions of instances that are no
-  longer current (`loadCurrentItemInstanceIds()`).
+  `<sessionId>:<phaseId>:<itemInstanceId>:r<itemRevision>`
+  (`tutorSessionKey()`, #1431), and the restart's `phase-ended` deletes only
+  the sessions of instances that are no longer current
+  (`loadCurrentItemInstanceIds()`, `keyItemInstanceId()`), at every
+  revision.
 
 Residual risk: a callback without a job that names an **unbound** room is still
 accepted under the verified-destination rule, so a Polyadic client that holds
@@ -2561,8 +2563,10 @@ modes (#865, epic #861; ethicapp-ai-additions#209):
 
 The teacher chooses the requested mode per phase (#870), and EthicApp
 decides the effective mode from it. The effective mode is fixed when the
-session is created and kept until the phase ends; an input that arrives later
-does not upgrade a running session.
+session is created and kept while the session lives, until the phase ends or
+restarts; an input that arrives later does not upgrade a running session. A
+text correction of the item opens a new session for its new revision (#1431),
+whose mode is decided again.
 
 - **The setting.** It is the tutor's own instance configuration field
   `evaluation_mode` (`enhanced` | `basic`, default `enhanced`,
@@ -2583,10 +2587,13 @@ does not upgrade a running session.
   them (the tutor adapter's `needsDesignAnalysis()`, see "Producers,
   consumers and units").
 
-- **Session key.** The first response to an item instance creates its
-  session. The key is `<sessionId>:<phaseId>:<itemInstanceId>`
-  (`tutorSessionKey()`, epic #1414), so the new instance of an item after a
-  phase restart gets a new session. The session's question key is the
+- **Session key.** The first response to an item instance, at a revision,
+  creates its session. The key is
+  `<sessionId>:<phaseId>:<itemInstanceId>:r<itemRevision>`
+  (`tutorSessionKey()`, epic #1414, #1431), so the new instance of an item
+  after a phase restart gets a new session, and so does the corrected item
+  after a text correction, with the corrected text; a context without
+  `itemRevision`, queued before #1431, keeps the key without the suffix. The session's question key is the
   `itemKey` of the v2 response context (`tutorQuestionKey()`, #1376), the
   item's key in the design, as design analyses identify it. It is recorded
   as `questionKey`; the job also records the item instance, whose position

@@ -181,10 +181,12 @@ export function resolveContextItemKeys(designPhase) {
  *     `id`, `phase_id`, `item_key`, `item_type`.
  * @param {Object} args.response - The stored `responses` row: `id`,
  *     `item_instance_id`, `user_id`, `group_id`, `response_schema`, `body`,
- *     `iteration` (from 1).
+ *     `iteration` (from 1), `item_revision` (from 1, the revision of the
+ *     item the participant answered, #1431).
  * @returns {Readonly<Object>} `{ contextVersion, sessionId, phaseId,
  *     phaseKey, phaseNumber, groupId, userId, responseId, itemInstanceId,
- *     itemKey, itemType, responseSchema, body, iteration, source }`.
+ *     itemRevision, itemKey, itemType, responseSchema, body, iteration,
+ *     source }`.
  * @throws {TypeError} When a field is missing or invalid, or the rows do not
  *     belong together.
  */
@@ -204,6 +206,12 @@ export function buildStudentResponseSubmittedContext({ session, phase, itemInsta
     if (!Number.isSafeInteger(response.iteration) || response.iteration < 1) {
         throw new TypeError("A hook context needs a positive integer iteration.");
     }
+    // The revision of the item answered counts from 1 (V56,
+    // responses.item_revision) and rises with each text correction (epic
+    // #1414). The field is additive within contextVersion 2 (#1431).
+    if (!Number.isSafeInteger(response.item_revision) || response.item_revision < 1) {
+        throw new TypeError("A hook context needs a positive integer itemRevision.");
+    }
     if (!isPlainObject(response.body)) {
         throw new TypeError("A hook context needs the response body as an object.");
     }
@@ -217,6 +225,7 @@ export function buildStudentResponseSubmittedContext({ session, phase, itemInsta
         userId:         positiveId(response.user_id, "userId"),
         responseId,
         itemInstanceId,
+        itemRevision:   response.item_revision,
         itemKey:        designKey(itemInstance.item_key, "itemKey"),
         itemType:       matching(ITEM_TYPE_PATTERN, itemInstance.item_type, "itemType"),
         responseSchema,
