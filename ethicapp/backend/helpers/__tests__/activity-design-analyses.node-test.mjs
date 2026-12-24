@@ -310,7 +310,7 @@ test("adoptDesignAnalysis: activities whose snapshot has the same hash adopt it"
     assert.deepEqual(adopted, [11, 13]);
     assert.equal(built.length, 2, "one hash per distinct snapshot");
     // Only activities whose session is not finished (review of wave 2, #1376).
-    assert.deepEqual(log[0].params, [4, "svc", 3, "sha256:h"]);
+    assert.deepEqual(log[0].params, [4, "svc", 3, "sha256:h", null], "no activity filter");
     // A copy that already holds the generation's hash is not a candidate
     // (epic #1414, contract 14).
     assert.match(log[0].statement, /AND ada\.input_hash IS DISTINCT FROM \$4/);

@@ -24,6 +24,7 @@ import pg from "pg";
 import {
     adoptDesignAnalysis,
     getActivityDesignAnalysis,
+    offerDesignAnalysesAfterCorrection,
     offerDesignAnalysesAfterLaunch,
     prepareDesignAnalysesCopy,
 } from "../activity-design-analyses.js";
@@ -649,6 +650,56 @@ test("a stale copy is replaced by a regenerated analysis of the corrected snapsh
     assert.deepEqual(await adoptDesignAnalysis(other, { ...dependencies, query }), []);
     assert.deepEqual(await copyOf(corrected), replaced);
     assert.deepEqual(await copyOf(untouched), kept);
+});
+
+// Wave 3 review M1: a correction that makes the snapshot match an analysis
+// that is already ready adopts it, with no generation.
+test("a second activity corrected after the first carry's generation completed adopts it", {
+    skip: SKIP_REASON,
+}, async () => {
+    const design = designWith("Should Ana report it?");
+    const { userId, designId } = await createDesign(design);
+    const h1 = await hashOf(design);
+    await storeAnalysis({ designId, inputHash: h1, document: typologyDocumentFor(design) });
+    const first = await launch({ userId, designId });
+    const second = await launch({ userId, designId });
+    const sessionOf = async activityId => (await dbQuery(
+        "SELECT session FROM activity WHERE id = $1;", [activityId]))[0].session;
+
+    // The first activity corrects the question and carries it: the design is
+    // regenerated (H2), and the first activity re-adopts.
+    const correctedDesign = designWith("Should Ana report it to her boss?");
+    await dbQuery("UPDATE activity SET design_snapshot = $2::jsonb WHERE id = $1;",
+        [first, JSON.stringify(correctedDesign)]);
+    await dbQuery("UPDATE designs SET design = $2::jsonb WHERE id = $1;",
+        [designId, JSON.stringify(correctedDesign)]);
+    const h2 = await generate({
+        designId,
+        inputHash: await hashOf(correctedDesign),
+        document:  typologyDocumentFor(correctedDesign, "report it to her boss"),
+    });
+    assert.deepEqual(await adoptDesignAnalysis(h2, { ...dependencies, query }), [first]);
+
+    // The second activity makes the same correction later: no generation
+    // runs, and its copy (H1) is stale until the correction's offer.
+    await dbQuery("UPDATE activity SET design_snapshot = $2::jsonb WHERE id = $1;",
+        [second, JSON.stringify(correctedDesign)]);
+    assert.equal((await copyOf(second)).input_hash, h1);
+
+    assert.deepEqual(await offerDesignAnalysesAfterCorrection(
+        { sessionId: await sessionOf(second) }, { ...dependencies, query }), [second]);
+    const adopted = await copyOf(second);
+    assert.equal(adopted.source, "adopted");
+    assert.equal(adopted.input_hash, h2.input_hash);
+    // Offered again, nothing changes; an activity that answers nothing adopts
+    // nothing.
+    assert.deepEqual(await offerDesignAnalysesAfterCorrection(
+        { sessionId: await sessionOf(second) }, { ...dependencies, query }), []);
+    const third = await launch({ userId, designId });
+    await dbQuery("UPDATE activity SET design_snapshot = $2::jsonb WHERE id = $1;",
+        [third, JSON.stringify(designWith("Should Ana wait?"))]);
+    assert.deepEqual(await offerDesignAnalysesAfterCorrection(
+        { sessionId: await sessionOf(third) }, { ...dependencies, query }), []);
 });
 
 test("a re-adopted typology brings the inventory its hash was computed with", {

@@ -7,10 +7,12 @@
 // structural-corrections.integration-test.mjs saves a real design.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { setImmediate } from "node:timers";
 
 import {
     CARRY_SKIP_REASONS,
     applyCorrectionToDesign,
+    createAfterCorrectionCommit,
     createDesignCorrectionCarrier,
 } from "../design-correction-carry.js";
 import {
@@ -406,5 +408,64 @@ describe("createDesignCorrectionCarrier", () => {
             { error: "design-save-failed" });
         assert.deepEqual(saves, []);
         assert.equal(logged.length, 1);
+    });
+});
+
+// Wave 3 review M1: every committed correction offers the design's analyses
+// to its activity, in the background, whether or not it is carried.
+describe("createAfterCorrectionCommit", () => {
+    function hook({ offerAnalyses } = {}) {
+        const calls = [];
+        const warnings = [];
+        const afterCommit = createAfterCorrectionCommit({
+            carrier: {
+                carryCorrection: async (correction) => {
+                    calls.push(["carry", correction.sessionId]);
+                    return { applied: [], skipped: [] };
+                },
+            },
+            offerAnalyses: offerAnalyses ?? (async ({ sessionId }) => {
+                calls.push(["offer", sessionId]);
+            }),
+            logger: { warn: (...args) => warnings.push(args) },
+        });
+        return { afterCommit, calls, warnings };
+    }
+
+    const settled = () => new Promise(resolve => setImmediate(resolve));
+
+    it("carries when asked, then offers the analyses", async () => {
+        const { afterCommit, calls } = hook();
+
+        assert.deepEqual(await afterCommit({ sessionId: 10, applyToDesign: true }),
+            { applied: [], skipped: [] });
+        await settled();
+        assert.deepEqual(calls, [["carry", 10], ["offer", 10]]);
+    });
+
+    it("offers the analyses of a correction that is not carried", async () => {
+        const { afterCommit, calls } = hook();
+
+        assert.equal(await afterCommit({ sessionId: 11, applyToDesign: false }), undefined);
+        await settled();
+        assert.deepEqual(calls, [["offer", 11]]);
+    });
+
+    it("does not wait for the offer, and logs its failure", async () => {
+        let release;
+        const pending = new Promise((resolve) => {
+            release = resolve;
+        });
+        const waiting = hook({ offerAnalyses: () => pending });
+        assert.equal(await waiting.afterCommit({ sessionId: 12 }), undefined,
+            "answered while the offer runs");
+        release();
+
+        const failing = hook({ offerAnalyses: async () => {
+            throw new Error("down");
+        } });
+        await failing.afterCommit({ sessionId: 13 });
+        await settled();
+        assert.equal(failing.warnings.length, 1);
     });
 });

@@ -63,6 +63,7 @@ import * as rpg2 from "../db/rest-pg-2.js";
 import { sameValue } from "../services/item-types/correction-values.js";
 import { carryRevisionMatches, designUpdateRefusal } from "./design-update.js";
 import { updateDesign as defaultUpdateDesign, validateDesignForSave } from "./design-save.js";
+import { offerDesignAnalysesAfterCorrection } from "./activity-design-analyses.js";
 
 /** Why part of a correction was not carried. */
 export const CARRY_SKIP_REASONS = Object.freeze({
@@ -461,5 +462,49 @@ export function createDesignCorrectionCarrier({
 }
 
 const defaultDesignCorrectionCarrier = createDesignCorrectionCarrier();
+
+/**
+ * The after-commit hook of every committed correction (text, instructions or
+ * structural; helpers/activity-corrections-helper.js and
+ * helpers/activity-structural-corrections.js): it carries the correction to
+ * the library design when the teacher asked for it (`applyToDesign`), and
+ * always offers the design's analyses to the corrected activity, in the
+ * background and not awaited (offerDesignAnalysesAfterCorrection(), wave 3
+ * review M1), since the corrected snapshot may match an analysis that is
+ * already ready. A failed offer is logged.
+ *
+ * @param {Object} [dependencies]
+ * @param {{ carryCorrection: Function }} [dependencies.carrier]
+ * @param {(args: { sessionId: number }) => Promise<unknown>} [dependencies.offerAnalyses]
+ * @param {{ warn: Function }} [dependencies.logger]
+ * @returns {(correction: Object) => Promise<Object|undefined>} The carry's
+ *     answer, undefined when the correction is not carried.
+ */
+export function createAfterCorrectionCommit({
+    carrier = defaultDesignCorrectionCarrier,
+    offerAnalyses = offerDesignAnalysesAfterCorrection,
+    logger = console,
+} = {}) {
+    function offer(sessionId) {
+        Promise.resolve()
+            .then(() => offerAnalyses({ sessionId }))
+            .catch((error) => {
+                logger.warn("[design-correction-carry] Could not offer the design analyses to "
+                    + `the corrected activity of session ${sessionId}.`, error);
+            });
+    }
+
+    return async function afterCorrectionCommit(correction) {
+        const carried = correction.applyToDesign === true
+            ? await carrier.carryCorrection(correction)
+            : undefined;
+        // After the carry, so that a carry's save is in place first.
+        offer(correction.sessionId);
+        return carried;
+    };
+}
+
+/** createAfterCorrectionCommit() with the default carrier and offer. */
+export const afterCorrectionCommit = createAfterCorrectionCommit();
 
 export default defaultDesignCorrectionCarrier;

@@ -60,6 +60,14 @@ import {
  * `source = 'adopted'` and a new `copied_at` (epic #1414, wave 3 contract
  * 14), and the tutor finds the corrected question's typology in it again.
  *
+ * A correction can also bring the snapshot in line with an analysis that is
+ * already ready: a second activity of the design makes the correction a
+ * first one carried, after the design's regeneration completed. No
+ * generation runs then, so every committed correction offers the design's
+ * analyses to its own activity (offerDesignAnalysesAfterCorrection(), wave 3
+ * review M1), which re-adopts one whose input hash equals the corrected
+ * snapshot's.
+ *
  * When a stale copy is replaced, the inventory the new generation's hash was
  * computed with replaces the activity's inventory too, when it differs: the
  * new typology names that inventory's facts.
@@ -455,6 +463,61 @@ export async function offerDesignAnalysesAfterLaunch(
     }
 }
 
+// $1 session id. The session's activity and its design (V57: at most one).
+const SESSION_ACTIVITY_SQL = `
+    SELECT id, design
+    FROM activity
+    WHERE session = $1;
+`;
+
+/**
+ * Offers the design's analyses to the activity of a session after a
+ * committed correction (epic #1414, wave 3 review M1): the correction may
+ * have made the snapshot match an analysis that is already ready, which no
+ * generation will offer again. Only the session's activity is a candidate
+ * (adoptDesignAnalysis()'s `activityId`). Runs after the correction commits,
+ * outside any transaction. Errors are logged and never thrown: the
+ * correction is committed.
+ *
+ * @param {{ sessionId: number|string }} args
+ * @param {Object} [dependencies] - As offerDesignAnalysesAfterLaunch()'s.
+ * @returns {Promise<number[]>} The activity's id when it adopted one.
+ */
+export async function offerDesignAnalysesAfterCorrection(
+    { sessionId },
+    { registry, loadCase = loadDesignCase, query = rpg2.execSQL } = {}
+) {
+    const validSessionId = positiveId(sessionId);
+    if (!validSessionId) {
+        return [];
+    }
+
+    try {
+        const activity = await queryOne(SESSION_ACTIVITY_SQL, [validSessionId], query);
+        const activityId = positiveId(activity?.id);
+        const designId = positiveId(activity?.design);
+        if (!activityId || !designId) {
+            return [];
+        }
+        const analyses = await queryRows(DEFERRED_ANALYSES_SQL, [designId, null], query);
+        const adopted = new Set();
+        for (const analysis of analyses) {
+            for (const id of await adoptDesignAnalysis(analysis,
+                { registry, loadCase, query, activityId })) {
+                adopted.add(id);
+            }
+        }
+        return [...adopted];
+    } catch (error) {
+        console.warn("[activity-design-analyses] Could not offer the design analyses to a "
+            + "corrected activity.", {
+            sessionId: validSessionId,
+            error:     error?.message || "Unknown error",
+        });
+        return [];
+    }
+}
+
 // $1 activity id, $2 design id, $3 service id, $4 input hash, $5 source.
 // Replaces the activity's copy in place with the stored analysis, when that
 // analysis is still ready for $4 and the copy is stale: its input hash is
@@ -596,13 +659,14 @@ async function adoptForActivity({
  *
  * @param {Object} analysis - The design_analyses row completeDesignAnalysis()
  *     returned: `design_id`, `service_id`, `status`, `input_hash`.
- * @param {Object} [dependencies] - Overrides for tests: `registry`,
- *     `loadCase` and `query` (rpg2.execSQL's signature).
+ * @param {Object} [options] - `activityId` limits the candidates to that
+ *     activity (offerDesignAnalysesAfterCorrection()); overrides for tests:
+ *     `registry`, `loadCase` and `query` (rpg2.execSQL's signature).
  * @returns {Promise<number[]>} The ids of the activities that adopted it.
  */
 export async function adoptDesignAnalysis(
     analysis,
-    { registry, loadCase = loadDesignCase, query = rpg2.execSQL } = {}
+    { registry, loadCase = loadDesignCase, query = rpg2.execSQL, activityId = null } = {}
 ) {
     const designId = positiveId(analysis?.design_id);
     const serviceId = analysis?.service_id;
@@ -634,8 +698,9 @@ export async function adoptDesignAnalysis(
               AND a.design_snapshot IS NOT NULL
               AND s.status IS DISTINCT FROM $3
               AND ada.input_hash IS DISTINCT FROM $4
+              AND ($5::integer IS NULL OR a.id = $5::integer)
             ORDER BY a.id;
-        `, [designId, serviceId, FINISHED, inputHash], query);
+        `, [designId, serviceId, FINISHED, inputHash, positiveId(activityId)], query);
         if (candidates.length === 0) {
             return [];
         }
