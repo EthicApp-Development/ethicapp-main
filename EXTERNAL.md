@@ -1738,7 +1738,9 @@ old run may reach the new one:
   (`typology-out-of-date`). A response to the previous revision that is
   still in flight reaches the old session. A resubmission to the new
   revision finds no previous analysis there and is analysed as a first
-  response (`arguments-fallback`). A context without `itemRevision`, queued
+  response (`arguments-fallback`); when that resubmission opened the
+  session, its job carries the session's instantiation report, with the
+  mode and its reason (#1442). A context without `itemRevision`, queued
   before #1431, keeps the key without the suffix. An ordinary `phase-ended`
   deletes the phase's tutor sessions by the `<sessionId>:<phaseId>:`
   prefix, of every revision. A restart's `phase-ended` deletes only the

@@ -2606,7 +2606,9 @@ whose mode is decided again.
   comparison that reaches a session without a previous analysis (one created
   after a restart, or whose first answer was never analysed) is answered by
   ATS with "no previous analysis" and is sent again as a first analysis
-  (`arguments-fallback`). Iterations count per item instance, so the first
+  (`arguments-fallback`). When the comparison created the session, the
+  fallback's job records that session's instantiation report, once
+  (#1442). Iterations count per item instance, so the first
   response after a restart (iteration 1) is analysed in the new instance's
   session. An ordinary `phase-ended` deletes the sessions of every item
   instance of the phase, by the `<sessionId>:<phaseId>:` prefix. A
