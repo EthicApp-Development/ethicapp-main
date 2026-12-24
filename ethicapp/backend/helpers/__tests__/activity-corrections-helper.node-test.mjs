@@ -2,9 +2,9 @@
 // pg client: the statements of each correction in their order, the lock order
 // (teacher, session, activity, then the instance), every refusal rolled back
 // with nothing announced, the work after the commit and its failures, and the
-// pure helpers: phase references, where a snapshot phase stands, and the
-// prefixed SCAN and UNLINK of cache keys. The statements themselves are
-// covered by controllers/activities/__tests__/activity-corrections.integration-test.mjs.
+// pure helpers: phase references and where a snapshot phase stands. The
+// statements themselves, and the default cache invalidation, are covered by
+// controllers/activities/__tests__/activity-corrections.integration-test.mjs.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -19,7 +19,6 @@ import {
     locateSnapshotPhase,
     phaseReferenceOf,
     SESSION_PHASES_SQL,
-    unlinkMatchingKeysWith,
 } from "../activity-corrections-helper.js";
 import {
     LOCK_ACTIVITY_SNAPSHOT_SQL,
@@ -429,32 +428,5 @@ describe("pure helpers", () => {
         const before = { design: snapshot(), phases: [{ id: 105, number: 1 }], currentPhaseId: null };
         assert.equal(locateSnapshotPhase(before, { phaseId: 105 }), null);
         assert.equal(locateSnapshotPhase(before, { phaseKey: PHASE_KEYS[0] }).state, "pending");
-    });
-
-    it("unlinkMatchingKeysWith: prefixed patterns, unprefixed unlinks, every page", async () => {
-        const calls = [];
-        const pages = [["7", ["ethicapptasks:10:phases:1:v3"]], ["0", ["ethicapptasks:10:phases:1,2:v3"]]];
-        const redis = {
-            options: { keyPrefix: "ethicapp" },
-            async scan(cursor, ...args) {
-                calls.push(["scan", cursor, ...args]);
-                return args[1] === "ethicapptasks:10:phases:*" ? pages.shift() : ["0", []];
-            },
-            async unlink(...keys) {
-                calls.push(["unlink", ...keys]);
-                return keys.length;
-            },
-        };
-
-        const count = await unlinkMatchingKeysWith(redis, ["tasks:10:phases:*", "phase:101:*"]);
-
-        assert.equal(count, 2);
-        assert.deepEqual(calls, [
-            ["scan", "0", "MATCH", "ethicapptasks:10:phases:*", "COUNT", 200],
-            ["unlink", "tasks:10:phases:1:v3"],
-            ["scan", "7", "MATCH", "ethicapptasks:10:phases:*", "COUNT", 200],
-            ["unlink", "tasks:10:phases:1,2:v3"],
-            ["scan", "0", "MATCH", "ethicappphase:101:*", "COUNT", 200],
-        ]);
     });
 });

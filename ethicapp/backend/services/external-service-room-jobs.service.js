@@ -21,7 +21,9 @@ import {
  *   open     the room exists; accepts callbacks
  *   closed   the phase ended, the activity finished, a newer room job of the
  *            same room superseded it, or a callback found its phase no longer
- *            active; callbacks are refused (409)
+ *            active; callbacks are refused (409), except when a phase
+ *            restart closed its chat room: they are then stored and
+ *            discarded (epic #1414)
  *   failed   the room could not be created; callbacks are refused (409)
  *
  * `room_bound` records whether the service acknowledged the correlation id
@@ -141,9 +143,11 @@ export class ExternalServiceRoomJobsService {
      * when `phaseId` is null: of one service, or of every service when
      * `serviceId` is null. Run by the registry when a phase ends or an
      * activity finishes, whatever the adapters' usability. Idempotent.
+     * With `closedRoomsOnly` (a phase restart, epic #1414), only the room
+     * jobs whose chat room is closed, or that record none, are closed.
      * @returns {Promise<number>} How many were closed.
      */
-    async closeRoomJobs({ serviceId = null, sessionId, phaseId = null }) {
+    async closeRoomJobs({ serviceId = null, sessionId, phaseId = null, closedRoomsOnly = false }) {
         const rows = await this._db(
             `UPDATE external_service_jobs
              SET status = $4, completed_at = now(), updated_at = now()
@@ -152,8 +156,18 @@ export class ExternalServiceRoomJobsService {
                AND session_id = $2
                AND ($3::integer IS NULL OR phase_id = $3)
                AND status = ANY($6::text[])
+               AND (NOT $7::boolean
+                    OR chat_room_id IS NULL
+                    OR EXISTS (
+                        SELECT 1 FROM chat_rooms AS cr
+                        WHERE cr.id = external_service_jobs.chat_room_id
+                          AND cr.closed_at IS NOT NULL
+                    ))
              RETURNING id`,
-            [serviceId, sessionId, phaseId, JOB_STATUS.CLOSED, JOB_KIND.ROOM, LIVE_ROOM_JOB_STATUSES]
+            [
+                serviceId, sessionId, phaseId, JOB_STATUS.CLOSED, JOB_KIND.ROOM,
+                LIVE_ROOM_JOB_STATUSES, closedRoomsOnly === true,
+            ]
         );
         return rows.length;
     }

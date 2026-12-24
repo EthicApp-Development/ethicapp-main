@@ -159,6 +159,26 @@ export function tutorQuestionKey(context) {
 }
 
 /**
+ * The key of a response's tutor session in the adapter's memory (epic #1414,
+ * decision 2): `<sessionId>:<phaseId>:<itemInstanceId>`. A phase restart
+ * supersedes the phase's item instances, so the new instance of an item gets
+ * a new tutor session, and nothing of the old run reaches it. A context
+ * without an item instance falls back to its question key
+ * (tutorQuestionKey()). An ordinary `phase-ended` clears a phase's sessions
+ * by the `<sessionId>:<phaseId>:` prefix (tutorPhaseKeyPrefix()); a
+ * restart's clears only those of instances that are no longer current.
+ */
+export function tutorSessionKey(context) {
+    const itemPart = positiveIdOrNull(context?.itemInstanceId) ?? tutorQuestionKey(context);
+    return `${tutorPhaseKeyPrefix(context)}${itemPart}`;
+}
+
+/** The prefix of the tutor session keys of a phase (tutorSessionKey()). */
+export function tutorPhaseKeyPrefix(context) {
+    return `${context?.sessionId}:${context?.phaseId}:`;
+}
+
+/**
  * The design's question of an item (#850), when its phase enables the tutor:
  * a question unit (helpers/design-analysis-units.js), identified by its item
  * key, whose text is the one the question's claim typology answers
@@ -306,12 +326,29 @@ async function resolveItemText(context) {
     return itemQuestionText(definition);
 }
 
+// The ids of a phase's current item instances (not superseded by a phase
+// restart, epic #1414).
+async function loadCurrentItemInstanceIds(phaseId) {
+    const rows = await rpg2.execSQL({
+        dbcon: config.dbconnString,
+        sql:   `
+            SELECT id
+            FROM item_instances
+            WHERE phase_id = $1
+              AND superseded_at IS NULL
+        `,
+        sqlParams: [rpg2.param("plain", Number(phaseId))],
+    });
+    return rows.map(row => Number(row.id));
+}
+
 function createDependencies(overrides = {}) {
     return {
         loadSessionContext,
         loadActivityLocale: loadSessionActivityLocale,
         resolveItemText,
         loadTutorModeInputs,
+        loadCurrentItemInstanceIds,
         now:                () => Date.now(),
         ...overrides,
     };
@@ -358,20 +395,27 @@ async function publishFeedbackToStudent({
 /**
  * The adapter's handlers and the tutor sessions they keep in memory.
  *
- * Each EthicApp session, phase and item has its own tutor session (#850),
- * created lazily by the first response to the item, with that item's
- * text and, in the enhanced mode (#865), the case context. Keys are
- * `<sessionId>:<phaseId>:<item key>` (tutorQuestionKey()). `phase-ended`
- * deletes the phase's tutor sessions.
+ * Each EthicApp session, phase and item instance has its own tutor session
+ * (#850, epic #1414), created lazily by the first response to the item, with
+ * that item's text and, in the enhanced mode (#865), the case context. Keys
+ * are `<sessionId>:<phaseId>:<itemInstanceId>` (tutorSessionKey()); the
+ * session records its question key, the item key (tutorQuestionKey()).
+ * `phase-ended` deletes the phase's tutor sessions; a phase restart's
+ * `phase-ended` deletes only those of superseded item instances, so a new
+ * instance answered before it ran keeps its session.
  *
  * Whether a response is a first analysis or a comparison comes from the
  * response's `iteration` in the v2 context (V56), not from memory, so a
- * restart or a second instance does not turn a revision into a first
- * analysis. The previous analysis a comparison needs is the tutor's: ATS keeps
- * it in its session, by `user_id`. A comparison that reaches a session
- * without one (a session created after a restart, or whose first response
- * was never analysed) gets ATS's "no previous analysis" and is sent as a
- * first analysis instead (`arguments-fallback`).
+ * backend restart or a second backend instance does not turn a revision into
+ * a first analysis. Iterations count per item instance, so the first
+ * response to the new instance of a restarted phase has iteration 1, and its
+ * key, which names the new instance, gets a new tutor session: the first
+ * analysis never lands in the old run's session. The previous analysis a
+ * comparison needs is the tutor's: ATS keeps it in its session, by
+ * `user_id`. A comparison that reaches a session without one (a session
+ * created after a backend restart, or whose first response was never
+ * analysed) gets ATS's "no previous analysis" and is sent as a first
+ * analysis instead (`arguments-fallback`).
  */
 function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
     const atsSessionByQuestion = new Map();
@@ -477,13 +521,14 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
     }
 
     // Returns `{ sessionId, creation }`; `creation` is set only for the call
-    // that created the question's session, and null when it already existed.
+    // that created the item instance's session, and null when it already
+    // existed.
     async function getOrCreateAtsSession(context, { questionKey }) {
-        const cacheKey = `${context.sessionId}:${context.phaseId}:${questionKey}`;
+        const cacheKey = tutorSessionKey(context);
 
-        const cachedSessionId = atsSessionByQuestion.get(cacheKey);
-        if (cachedSessionId) {
-            return { sessionId: cachedSessionId, creation: null };
+        const cached = atsSessionByQuestion.get(cacheKey);
+        if (cached) {
+            return { sessionId: cached.atsSessionId, creation: null };
         }
 
         const inflightCreation = atsSessionCreationByQuestion.get(cacheKey);
@@ -493,7 +538,11 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
 
         const creationPromise = (async () => {
             const created = await createQuestionSession(context, questionKey);
-            atsSessionByQuestion.set(cacheKey, created.sessionId);
+            atsSessionByQuestion.set(cacheKey, {
+                atsSessionId:   created.sessionId,
+                questionKey,
+                itemInstanceId: positiveIdOrNull(context.itemInstanceId),
+            });
             return created;
         })();
 
@@ -635,39 +684,69 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
         }
     }
 
-    function clearPhaseKeys(map, prefix) {
-        const removed = [];
-        for (const key of [...map.keys()]) {
-            if (key.startsWith(prefix)) {
-                map.delete(key);
-                removed.push(key);
-            }
-        }
-        return removed;
+    // Whether the item part of a key (tutorSessionKey()) names one of
+    // `currentIds`.
+    function namesCurrentInstance(key, prefix, currentIds) {
+        const itemPart = key.slice(prefix.length);
+        return /^[1-9][0-9]*$/u.test(itemPart) && currentIds.has(Number(itemPart));
     }
 
+    // The keys of the phase's tutor sessions that phase-ended ends: every key
+    // under the `<sessionId>:<phaseId>:` prefix for an ordinary end, and for
+    // a phase restart (epic #1414) only those that do not name a current
+    // item instance, so a participant who already answered a new instance
+    // keeps its new session. When the current instances cannot be read, the
+    // restart ends every session of the phase, as an ordinary end does.
+    async function endedSessionKeys(context, prefix) {
+        const phaseKeys = [...new Set([
+            ...atsSessionByQuestion.keys(),
+            ...atsSessionCreationByQuestion.keys(),
+        ])].filter(key => key.startsWith(prefix));
+        if (context.reason !== "restart") {
+            return phaseKeys;
+        }
+        let currentIds;
+        try {
+            currentIds = new Set(await dependencies.loadCurrentItemInstanceIds(context.phaseId));
+        } catch (error) {
+            console.warn("[external-services][ats] Unable to read the current item instances of "
+                + "a restarted phase; all of its tutor sessions are deleted.", {
+                phaseId: Number(context.phaseId) || null,
+                error:   normalizeText(error?.message) || "Unknown error",
+            });
+            return phaseKeys;
+        }
+        return phaseKeys.filter(key => !namesCurrentInstance(key, prefix, currentIds));
+    }
+
+    // Deletes the tutor sessions phase-ended ends (endedSessionKeys()).
     async function processPhaseEnded({ context, callback }) {
-        const prefix = `${context.sessionId}:${context.phaseId}:`;
-        const phaseSessions = [...atsSessionByQuestion.entries()]
-            .filter(([key]) => key.startsWith(prefix));
+        const prefix = tutorPhaseKeyPrefix(context);
+        const endedKeys = await endedSessionKeys(context, prefix);
+        const phaseSessions = endedKeys
+            .filter(key => atsSessionByQuestion.has(key))
+            .map(key => [key, atsSessionByQuestion.get(key)]);
 
         const atsSessions = [];
         let deleteError = null;
-        for (const [key, atsSessionId] of phaseSessions) {
-            const questionKey = key.slice(prefix.length);
+        for (const [, { atsSessionId, questionKey, itemInstanceId }] of phaseSessions) {
             try {
                 const result = await deleteAtsSession(atsSessionId);
-                atsSessions.push({ questionKey, atsSessionId, ...result });
+                atsSessions.push({ questionKey, itemInstanceId, atsSessionId, ...result });
             } catch (error) {
                 deleteError = deleteError ?? error;
-                atsSessions.push({ questionKey, atsSessionId, deleted: false, reason: "error" });
+                atsSessions.push({
+                    questionKey, itemInstanceId, atsSessionId, deleted: false, reason: "error",
+                });
             }
         }
 
-        clearPhaseKeys(atsSessionByQuestion, prefix);
-        clearPhaseKeys(atsSessionCreationByQuestion, prefix);
+        for (const key of endedKeys) {
+            atsSessionByQuestion.delete(key);
+            atsSessionCreationByQuestion.delete(key);
+        }
 
-        // The phase's sessions are forgotten either way; a failed deletion
+        // The ended sessions are forgotten either way; a failed deletion
         // fails the job, as before #850.
         if (deleteError) {
             throw deleteError;
@@ -681,6 +760,8 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
                 atsSessions,
                 sessionId:          Number(context.sessionId) || null,
                 phaseId:            Number(context.phaseId) || null,
+                // `restart` when a phase restart ended the phase (epic #1414).
+                ...(context.reason ? { reason: context.reason } : {}),
             },
         });
     }

@@ -1774,6 +1774,30 @@ export async function register({
         });
     });
 
+    // The rooms a phase-ended closes, among those this process created for
+    // the phase: all of them, or, for a phase restart (epic #1414), those
+    // whose chat room the restart closed. The restart opened new chat rooms
+    // for the phase, which are new Polyadic rooms (`ethicapp-r<chatRoomId>`):
+    // one a message already created stays running. When the phase's open
+    // rooms cannot be read, every room is closed, as for an ordinary end.
+    async function roomsEndedBy(context, rooms) {
+        if (context.reason !== "restart") {
+            return [...rooms];
+        }
+        let openRooms;
+        try {
+            openRooms = new Set((await dependencies.getPhaseRooms(context.phaseId))
+                .map(({ chatRoomId }) => getRoomName(chatRoomId)));
+        } catch (error) {
+            console.warn("[polyadic-bridge] Could not read the open rooms of restarted phase "
+                + `${context.phaseId}; closing all of its rooms.`, describeError(error));
+            return [...rooms];
+        }
+        return [...rooms].filter(roomName => !openRooms.has(roomName));
+    }
+
+    // The phase's rooms close in Polyadic; on a restart, the old run's rooms
+    // (roomsEndedBy()).
     subscribe("phase-ended", async (context, { callback }) => {
         const { sessionId, phaseId } = context;
         const phaseRoomsKey = getPhaseRoomsKey(sessionId, phaseId);
@@ -1783,7 +1807,7 @@ export async function register({
         // before dispatching phase-ended, even when this handler does not run
         // (#833).
 
-        for (const roomName of rooms) {
+        for (const roomName of await roomsEndedBy(context, rooms)) {
             try {
                 await closePolyadicSession(roomName);
                 roomsClosed++;
@@ -1792,15 +1816,25 @@ export async function register({
                     describeError(error));
             }
             roomContext.delete(roomName);
+            rooms.delete(roomName);
         }
 
-        phaseRooms.delete(phaseRoomsKey);
+        // A phase-started for the phase may have replaced its set meanwhile.
+        if (rooms.size === 0 && phaseRooms.get(phaseRoomsKey) === rooms) {
+            phaseRooms.delete(phaseRoomsKey);
+        }
 
         await callback({
             serviceId: service.id,
             hook:      "phase-ended",
             status:    "completed",
-            payload:   { sessionId, phaseId, roomsClosed },
+            payload:   {
+                sessionId,
+                phaseId,
+                roomsClosed,
+                // `restart` when a phase restart ended the phase (epic #1414).
+                ...(context.reason ? { reason: context.reason } : {}),
+            },
         });
     });
 

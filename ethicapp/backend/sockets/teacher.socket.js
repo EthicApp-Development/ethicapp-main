@@ -90,8 +90,11 @@ const teacherSocketInit = createTeacherSocketInit();
  *   activity moved to phase `phaseId` (number `phaseNumber`, from 1). `reason`
  *   is what started it, the phase's `start_trigger`: "teacher" for a teacher's
  *   request (from this dashboard or another one of the same activity),
- *   "deadline" for the deadline runner of a hard-mode activity (#1113). The
- *   same payload as the students' event (#1111).
+ *   "deadline" for the deadline runner of a hard-mode activity (#1113), and
+ *   "restart" when the teacher restarted the current phase (#1417): the
+ *   phase keeps its id and number, with new item instances, new chat rooms
+ *   for the same groups and a new clock. The same payload as the students'
+ *   event (#1111).
  * - `onPhaseClock` `{ sessionId, timeMode, finished, phaseId, phaseNumber,
  *   startedAt, endsAt, isLastPhase, serverNow }`: the phase clock after a
  *   change, the answer of GET /activities/:id/clock (helpers/phase-clock.js

@@ -189,6 +189,8 @@ async function registerAdapter({
     registry = fakeRegistry(),
     now = () => 0,
     languageCode = "es_CL",
+    // The phase's current item instances (epic #1414), or a failing read.
+    currentItemInstanceIds = async () => [101, 102],
 }) {
     const subscribers = new Map();
     const published = [];
@@ -234,6 +236,7 @@ async function registerAdapter({
                 getCaseAnalysisRow: async () => inventoryRow,
             }),
             now,
+            loadCurrentItemInstanceIds: currentItemInstanceIds,
         },
     });
 
@@ -595,6 +598,157 @@ test("phase-ended deletes the tutor session of every question of the phase", asy
 
     await dispatch("student-response-submitted", response(101, 1, "Q1 after the phase."));
     assert.equal(sessionCreations(tutor.requests).length, 3, "a new session after the phase ended");
+});
+
+// The response context of the instance a phase restart materialized for the
+// item of instance `oldInstanceId` (epic #1414): same item key, new id, and
+// iterations counted again from 1.
+function restartedResponse(oldInstanceId, newInstanceId, userId, comment, iteration = 1) {
+    return {
+        ...response(oldInstanceId, userId, comment, {}, iteration),
+        itemInstanceId: newInstanceId,
+        responseId:     newInstanceId * 100 + userId,
+    };
+}
+
+test("tutorSessionKey: the session, phase and item instance (epic #1414)", () => {
+    assert.equal(atsFeedback.tutorSessionKey(response(101, 1, "Q1.")), "5:20:101");
+    assert.equal(atsFeedback.tutorSessionKey(restartedResponse(101, 201, 1, "Q1.")), "5:20:201");
+    // A context without an item instance falls back to its question key.
+    assert.equal(atsFeedback.tutorSessionKey({ sessionId: 5, phaseId: 20, itemKey: ITEM_KEYS[101] }),
+        `5:20:${ITEM_KEYS[101]}`);
+    assert.equal(atsFeedback.tutorSessionKey({ sessionId: 5, phaseId: 20 }), "5:20:phase");
+    assert.equal(atsFeedback.tutorPhaseKeyPrefix({ sessionId: 5, phaseId: 20 }), "5:20:");
+});
+
+test("the tutor key changes with the item instance: a new instance of an item gets its own session (epic #1414)", async () => {
+    const tutor = fakeTutor();
+    const { dispatch } = await registerAdapter({ tutor, typologyDocument: null });
+
+    const first = await dispatch("student-response-submitted", response(101, 1, "Q1, old run."));
+    const second = await dispatch("student-response-submitted",
+        restartedResponse(101, 201, 1, "Q1, new run."));
+
+    const creations = sessionCreations(tutor.requests);
+    assert.equal(creations.length, 2);
+    // Both sessions are about the same question, the item's key.
+    assert.deepEqual(creations.map(request => request.body.question), [Q1, Q1]);
+    assert.deepEqual([first.reports[0].questionKey, second.reports[0].questionKey],
+        [ITEM_KEYS[101], ITEM_KEYS[101]]);
+    const submissions = tutor.requests.filter(request => request.pathname.endsWith("/arguments"));
+    assert.deepEqual(submissions.map(request => request.pathname),
+        ["/sessions/ats-1/arguments", "/sessions/ats-2/arguments"]);
+    assert.equal(submissions[1].body.client_context.itemInstanceId, 201);
+});
+
+test("a resubmission after a phase restart starts a new tutor session with iteration 1 (epic #1414)", async () => {
+    const tutor = fakeTutor();
+    const { dispatch } = await registerAdapter({
+        tutor, typologyDocument: null, currentItemInstanceIds: async () => [201],
+    });
+
+    // The old run: a first answer and a revision, compared in its session.
+    await dispatch("student-response-submitted", response(101, 1, "Q1, first."));
+    await dispatch("student-response-submitted", response(101, 1, "Q1, revised.", {}, 2));
+    // The restart's phase-ended: the same phase, which restarts.
+    const ended = await dispatch("phase-ended", {
+        contextVersion: 2, sessionId: 5, phaseId: 20, startedPhaseId: 20, endedPhaseId: 20,
+        reason: "restart",
+    });
+    // The participant answers the new instance of the item: iteration 1.
+    await dispatch("student-response-submitted", restartedResponse(101, 201, 1, "Q1, new run."));
+    await dispatch("student-response-submitted",
+        restartedResponse(101, 201, 1, "Q1, new run revised.", 2));
+
+    assert.equal(ended.callbacks[0].status, "completed");
+    assert.equal(ended.callbacks[0].payload.reason, "restart");
+    assert.deepEqual(ended.callbacks[0].payload.atsSessions, [{
+        questionKey: ITEM_KEYS[101], itemInstanceId: 101, atsSessionId: "ats-1",
+        deleted: true, reason: null,
+    }]);
+    const submissions = tutor.requests.filter(request => request.method !== "DELETE"
+        && request.pathname !== "/sessions");
+    assert.deepEqual(submissions.map(request => request.pathname), [
+        "/sessions/ats-1/arguments",
+        "/sessions/ats-1/arguments/compare",
+        // A new session, analysed first, then compared there.
+        "/sessions/ats-2/arguments",
+        "/sessions/ats-2/arguments/compare",
+    ]);
+    assert.equal(sessionCreations(tutor.requests).length, 2);
+});
+
+const RESTART_ENDED = Object.freeze({
+    contextVersion: 2, sessionId: 5, phaseId: 20, startedPhaseId: 20, endedPhaseId: 20,
+    reason: "restart",
+});
+
+test("a restart's phase-ended keeps the session of a new instance answered before it ran (epic #1414)", async () => {
+    const tutor = fakeTutor();
+    const loads = [];
+    const { dispatch } = await registerAdapter({
+        tutor,
+        typologyDocument:       null,
+        currentItemInstanceIds: async (phaseId) => { loads.push(phaseId); return [201, 202]; },
+    });
+
+    await dispatch("student-response-submitted", response(101, 1, "Q1, old run."));
+    await dispatch("student-response-submitted", response(102, 1, "Q2, old run."));
+    // The restart committed; a participant answers the new instance of Q1
+    // before its phase-ended runs.
+    await dispatch("student-response-submitted", restartedResponse(101, 201, 1, "Q1, new run."));
+    const ended = await dispatch("phase-ended", RESTART_ENDED);
+    await dispatch("student-response-submitted",
+        restartedResponse(101, 201, 1, "Q1, new run revised.", 2));
+
+    assert.deepEqual(loads, [20]);
+    const deletions = tutor.requests.filter(request => request.method === "DELETE");
+    assert.deepEqual(deletions.map(request => request.pathname).sort(),
+        ["/sessions/ats-1", "/sessions/ats-2"]);
+    assert.deepEqual(ended.callbacks[0].payload.atsSessions.map(entry => entry.itemInstanceId)
+        .sort(), [101, 102]);
+    assert.equal(ended.callbacks[0].payload.clearedAtsSessions, 2);
+    // The new instance's revision is compared in its kept session.
+    assert.equal(tutor.requests.at(-1).pathname, "/sessions/ats-3/arguments/compare");
+    assert.equal(sessionCreations(tutor.requests).length, 3);
+});
+
+test("an ordinary phase-ended clears every session of the phase by prefix (epic #1414)", async () => {
+    const tutor = fakeTutor();
+    const { dispatch } = await registerAdapter({
+        tutor,
+        typologyDocument:       null,
+        currentItemInstanceIds: async () => assert.fail("an ordinary end reads no instances"),
+    });
+
+    await dispatch("student-response-submitted", response(101, 1, "Q1."));
+    await dispatch("student-response-submitted", restartedResponse(101, 201, 1, "Q1, other."));
+    // Another phase's session stays.
+    await dispatch("student-response-submitted", { ...response(102, 1, "Q2."), phaseId: 21 });
+    const ended = await dispatch("phase-ended", {
+        sessionId: 5, phaseId: 20, startedPhaseId: 21, endedPhaseId: 20, reason: "start",
+    });
+
+    assert.equal(ended.callbacks[0].payload.clearedAtsSessions, 2);
+    const deletions = tutor.requests.filter(request => request.method === "DELETE");
+    assert.deepEqual(deletions.map(request => request.pathname).sort(),
+        ["/sessions/ats-1", "/sessions/ats-2"]);
+});
+
+test("a restart's phase-ended that cannot read the current instances clears by prefix (epic #1414)", async () => {
+    const tutor = fakeTutor();
+    const { dispatch } = await registerAdapter({
+        tutor,
+        typologyDocument:       null,
+        currentItemInstanceIds: async () => { throw new Error("database unavailable"); },
+    });
+
+    await dispatch("student-response-submitted", response(101, 1, "Q1, old run."));
+    await dispatch("student-response-submitted", restartedResponse(101, 201, 1, "Q1, new run."));
+    const { result: ended, warnings } = await quietly(() => dispatch("phase-ended", RESTART_ENDED));
+
+    assert.equal(ended.callbacks[0].payload.clearedAtsSessions, 2);
+    assert.equal(warnings.length, 1);
 });
 
 test("findTutorQuestion: the question unit of an item of a tutor phase, by item key (#1376)", () => {

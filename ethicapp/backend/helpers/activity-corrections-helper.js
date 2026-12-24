@@ -249,61 +249,15 @@ export function locateSnapshotPhase({ design, phases, currentPhaseId }, referenc
     };
 }
 
-/**
- * Deletes the keys that match each glob pattern, with SCAN and UNLINK. The
- * client's key prefix (db/redis.js sets one) is added to the patterns, which
- * SCAN does not prefix, and taken off the keys it returns, which UNLINK
- * prefixes again.
- * @param {{ scan: Function, unlink: Function, options?: { keyPrefix?: string } }} redis
- * @param {string[]} patterns
- * @returns {Promise<number>} How many keys were unlinked.
- */
-export async function unlinkMatchingKeysWith(redis, patterns) {
-    const prefix = redis.options?.keyPrefix ?? "";
-    let unlinked = 0;
-    for (const pattern of patterns) {
-        let cursor = "0";
-        do {
-            const [next, keys] = await redis.scan(cursor, "MATCH", `${prefix}${pattern}`,
-                "COUNT", 200);
-            cursor = String(next);
-            const names = keys.map(key => (prefix && key.startsWith(prefix)
-                ? key.slice(prefix.length)
-                : key));
-            if (names.length > 0) {
-                unlinked += Number(await redis.unlink(...names)) || 0;
-            }
-        } while (cursor !== "0");
-    }
-    return unlinked;
-}
-
-/**
- * The students' cached content of a session that holds item and instruction
- * text: the descriptor and the phase list (the instructions, from the
- * snapshot), every `tasks:<sessionId>:phases:*` key (the items of the listed
- * phases) and every `phase:<phaseId>:*` key of the given phases (a phase's
- * tasks and its groups' previous responses, which carry the earlier phases'
- * items).
- *
- * Written here until sub-issue 03 (#1417) merges its
- * `invalidateCachedStudentPhaseContent` (wave 2 contract 3); this lane then
- * switches its default to that function. Loaded on first use: the student
- * state module opens a Redis connection when it is imported.
- * @param {number} sessionId
- * @param {{ phaseIds?: number[] }} [scope] The session's started phases.
- */
-export async function invalidateStudentPhaseContentLocally(sessionId, { phaseIds = [] } = {}) {
-    const [studentState, { default: redisClient }] = await Promise.all([
-        import("./student-activity-state-helper.js"),
-        import("../db/redis.js"),
-    ]);
-    const id = Number(sessionId);
-    await studentState.invalidateCachedStudentPhaseState(id);
-    await unlinkMatchingKeysWith(redisClient, [
-        `tasks:${id}:phases:*`,
-        ...phaseIds.map(phaseId => `phase:${Number(phaseId)}:*`),
-    ]);
+// The students' cached phase content of the session (wave 2 contract 3,
+// helpers/student-activity-state-helper.js): the descriptor and the phase
+// list, which hold the instructions, and every cached part that holds item
+// instances, the given phases' tasks and their groups' previous responses
+// included. Loaded on first use: the student state module opens a Redis
+// connection when it is imported, which tests importing this module avoid.
+async function defaultInvalidateStudentPhaseContent(sessionId, options) {
+    const studentState = await import("./student-activity-state-helper.js");
+    await studentState.invalidateCachedStudentPhaseContent(sessionId, options);
 }
 
 async function defaultConnect() {
@@ -321,7 +275,8 @@ function changeOf(change) {
  *        Checks out a `pg` client for the transaction.
  * @param {(sessionId: number, scope: { phaseIds: number[] }) => Promise<void>}
  *        [dependencies.invalidateStudentPhaseContent] Drops the students'
- *        cached phase content (wave 2 contract 3).
+ *        cached phase content of the session's started phases;
+ *        `invalidateCachedStudentPhaseContent` (wave 2 contract 3) by default.
  * @param {(sessionId: number, correction: Object) => void}
  *        [dependencies.notifyItemsCorrected] Sends `onItemsCorrected`
  *        (helpers/activity-correction-notifier.js).
@@ -335,7 +290,7 @@ function changeOf(change) {
  */
 export function createActivityCorrector({
     connect = defaultConnect,
-    invalidateStudentPhaseContent = invalidateStudentPhaseContentLocally,
+    invalidateStudentPhaseContent = defaultInvalidateStudentPhaseContent,
     notifyItemsCorrected = (sessionId, correction) =>
         defaultCorrectionNotifier.itemsCorrected(sessionId, correction),
     afterCommit = async () => {},
