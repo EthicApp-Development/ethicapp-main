@@ -32,7 +32,10 @@ async function withApp({ session = { uid: 44, role: 'A' }, joinSession }, run) {
       body: JSON.stringify(body)
     }));
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    // Also ends fetch's keep-alive connections, which close() would wait for.
+    const closed = new Promise((resolve) => server.close(resolve));
+    server.closeAllConnections();
+    await closed;
   }
 }
 

@@ -56,6 +56,11 @@ function createControlledStore(mode = 'ok') {
   };
 }
 
+// For tests of the healthy path: far above any round trip on a loaded machine
+// (image builds under emulation), where the default 250 ms was exceeded by the
+// first operation of a run.
+const HEALTHY_TIMEOUT_MS = 5000;
+
 function call(store, method, ...args) {
   return new Promise((resolve) => {
     store[method](...args, (...result) => resolve(result));
@@ -64,7 +69,7 @@ function call(store, method, ...args) {
 
 test('operations pass through while the inner store is healthy', async () => {
   const inner = createControlledStore();
-  const store = new ResilientSessionStore({ store: inner, logger: createLogger() });
+  const store = new ResilientSessionStore({ store: inner, timeoutMs: HEALTHY_TIMEOUT_MS, logger: createLogger() });
 
   assert.deepEqual(await call(store, 'set', 'sid-1', { uid: 44 }), [null, undefined]);
   assert.deepEqual(await call(store, 'get', 'sid-1'), [null, { uid: 44 }]);
@@ -110,7 +115,7 @@ test('synchronous throws from the inner store are contained', async () => {
 test('degradation and recovery are logged once each', async () => {
   const inner = createControlledStore('error');
   const logger = createLogger();
-  const store = new ResilientSessionStore({ store: inner, cooldownMs: 0, logger });
+  const store = new ResilientSessionStore({ store: inner, timeoutMs: HEALTHY_TIMEOUT_MS, cooldownMs: 0, logger });
 
   await call(store, 'get', 'a');
   await call(store, 'get', 'b');
@@ -129,6 +134,7 @@ test('after a failure the inner store is skipped until the cooldown lets one pro
   let clock = 1000;
   const store = new ResilientSessionStore({
     store: inner,
+    timeoutMs: HEALTHY_TIMEOUT_MS,
     cooldownMs: 5000,
     logger: createLogger(),
     now: () => clock
@@ -187,9 +193,10 @@ test('only one probe reaches the inner store while it is in flight', async () =>
 test('timeouts ask for the stalled operations to be released; fast errors do not', async () => {
   const inner = createControlledStore('error');
   let releases = 0;
+  // Long enough that the fast error always beats it, even on a loaded machine.
   const store = new ResilientSessionStore({
     store: inner,
-    timeoutMs: 20,
+    timeoutMs: 1000,
     cooldownMs: 0,
     onTimeout: () => {
       releases += 1;
@@ -291,10 +298,10 @@ test('createStudentSessionStore uses the application Redis with a fail-fast clie
   assert.equal(defaults.store.ttl, 86400);
 });
 
-async function withSessionApp(innerStore, run) {
+async function withSessionApp(innerStore, run, { timeoutMs = 30 } = {}) {
   const app = express();
   app.use(session({
-    store: new ResilientSessionStore({ store: innerStore, timeoutMs: 30, logger: createLogger() }),
+    store: new ResilientSessionStore({ store: innerStore, timeoutMs, logger: createLogger() }),
     name: 'ethicapp.student.sid',
     secret: 'test-secret',
     resave: false,
@@ -313,7 +320,10 @@ async function withSessionApp(innerStore, run) {
   try {
     await run((headers = {}) => fetch(`http://127.0.0.1:${port}/whoami`, { headers }));
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    // Also ends fetch's keep-alive connections, which close() would wait for.
+    const closed = new Promise((resolve) => server.close(resolve));
+    server.closeAllConnections();
+    await closed;
   }
 }
 
@@ -347,7 +357,7 @@ test('sessions persist across requests while Redis is healthy', async () => {
     const second = await get({ ...STUDENT_HEADERS, cookie });
     assert.deepEqual(await second.json(), { uid: 44, role: 'A', visits: 2 });
     assert.equal(inner.data.size, 1);
-  });
+  }, { timeoutMs: HEALTHY_TIMEOUT_MS });
 });
 
 // Counts session commands issued through the real node-redis client that have
