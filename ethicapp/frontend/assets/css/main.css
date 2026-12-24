@@ -8032,6 +8032,7 @@ button.launch-wizard-step-body:focus-visible .launch-wizard-step-name {
 
 .correction-restart-effects {
     margin-bottom: 12px;
+    padding-left: 20px;
 }
 
 .correction-design-skipped-reason {

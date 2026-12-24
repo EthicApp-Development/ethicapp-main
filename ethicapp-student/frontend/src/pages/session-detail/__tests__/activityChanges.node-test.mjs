@@ -328,9 +328,9 @@ test('the notices render in a role="status" region, dismissible, in es_CL and en
   const spanish = activityNoticesView(notices, es);
   assert.equal(spanish.role, 'status');
   assert.deepEqual(spanish.notices.map(({ text }) => text), [
-    'Se corrigió una pregunta de la fase 2.',
-    'Se corrigieron las instrucciones de la fase 2.',
-    'Se corrigieron 2 preguntas de la fase 1.'
+    'Se editó una pregunta de la fase 2.',
+    'Se editaron las instrucciones de la fase 2.',
+    'Se editaron 2 preguntas de la fase 1.'
   ]);
   assert.ok(spanish.notices.every(({ dismissLabel }) => dismissLabel === 'Cerrar aviso'));
   assert.deepEqual(activityNoticesView(withRestart, es).notices.map(({ text, tone }) => ({ text, tone })), [
@@ -340,9 +340,9 @@ test('the notices render in a role="status" region, dismissible, in es_CL and en
   const english = activityNoticesView(notices, en);
   assert.equal(english.role, 'status');
   assert.deepEqual(english.notices.map(({ text }) => text), [
-    'A question in phase 2 was corrected.',
-    'The instructions of phase 2 were corrected.',
-    '2 questions in phase 1 were corrected.'
+    'A question in phase 2 was edited.',
+    'The instructions of phase 2 were edited.',
+    '2 questions in phase 1 were edited.'
   ]);
   assert.ok(english.notices.every(({ dismissLabel, tone }) => dismissLabel === 'Dismiss notice' && tone === 'info'));
   assert.deepEqual(activityNoticesView(withRestart, en).notices.map(({ text }) => text), [
