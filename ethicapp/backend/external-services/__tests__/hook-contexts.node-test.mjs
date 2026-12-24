@@ -113,6 +113,7 @@ test("student-response-submitted: the response, its item instance and the phase"
         userId:         77,
         responseId:     9001,
         itemInstanceId: 501,
+        itemRevision:   1,
         itemKey:        ITEM_KEY,
         itemType:       "semantic-differential",
         responseSchema: "semantic-differential-response/v1",
@@ -134,6 +135,20 @@ test("student-response-submitted: an individual response has no group; the body 
     assert.equal(context.body.value, 4);
 });
 
+test("student-response-submitted: carries the revision of the item answered (#1431)", () => {
+    const context = buildStudentResponseSubmittedContext({
+        session,
+        phase,
+        itemInstance: itemInstanceRow({ revision: 3 }),
+        response:     responseRow({ item_revision: 2, iteration: 4 }),
+    });
+
+    // The stored response's revision, not the instance's current one: a
+    // response to the previous revision still names it.
+    assert.equal(context.itemRevision, 2);
+    assert.equal(context.contextVersion, 2, "the field is additive");
+});
+
 test("student-response-submitted: refuses rows that do not belong together or are malformed", () => {
     const build = overrides => () => buildStudentResponseSubmittedContext({
         session,
@@ -149,6 +164,10 @@ test("student-response-submitted: refuses rows that do not belong together or ar
     assert.throws(build({ response: { iteration: -1 } }), /iteration/u);
     assert.throws(build({ response: { iteration: 0 } }), /iteration/u);
     assert.throws(build({ response: { iteration: 1.5 } }), /iteration/u);
+    assert.throws(build({ response: { item_revision: undefined } }), /itemRevision/u);
+    assert.throws(build({ response: { item_revision: 0 } }), /itemRevision/u);
+    assert.throws(build({ response: { item_revision: "2" } }), /itemRevision/u);
+    assert.throws(build({ response: { item_revision: 1.5 } }), /itemRevision/u);
     assert.throws(build({ response: { body: "4" } }), /body/u);
     assert.throws(build({ response: { response_schema: "semantic-differential/v1" } }), /responseSchema/u);
     assert.throws(build({ itemInstance: { item_key: ITEM_KEY.toUpperCase() } }), /itemKey/u);

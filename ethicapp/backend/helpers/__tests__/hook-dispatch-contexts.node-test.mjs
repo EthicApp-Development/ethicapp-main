@@ -152,7 +152,7 @@ test("studentResponseHookContext: the stored response and its item instance", as
             groupId:        null,
             responseSchema: "semantic-differential-response/v1",
             body:           { value: 4, justification: "Because." },
-            itemRevision:   1,
+            itemRevision:   2,
             iteration:      2,
         },
     }, { locatePhase: locate });
@@ -167,6 +167,8 @@ test("studentResponseHookContext: the stored response and its item instance", as
         userId:         77,
         responseId:     9001,
         itemInstanceId: 501,
+        // The stored response's revision (#1431).
+        itemRevision:   2,
         itemKey:        itemKey(2, 1),
         itemType:       "semantic-differential",
         responseSchema: "semantic-differential-response/v1",
