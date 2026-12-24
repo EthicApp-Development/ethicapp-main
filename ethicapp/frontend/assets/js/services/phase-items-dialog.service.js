@@ -83,10 +83,11 @@ export function PhaseItemsModalController($scope, $uibModalInstance, dialog) {
     }
 
     // The server found the phase restarted since the start the dialog sent
-    // (409 PHASE_RESTARTED): said as a restart made meanwhile.
+    // (409 PHASE_RESTARTED): said as a restart made meanwhile, whose request
+    // was sent and not applied (#1440).
     function restartedMeanwhile(outcome) {
         return outcome.code === "PHASE_RESTARTED"
-            ? { ...outcome, code: "RESTARTED_MEANWHILE" }
+            ? { ...outcome, code: "RESTARTED_NOT_APPLIED" }
             : outcome;
     }
 

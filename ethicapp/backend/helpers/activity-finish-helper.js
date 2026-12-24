@@ -1,7 +1,7 @@
 import * as config from "../config/database.config.js";
 import { getDBInstance } from "../db/rest-pg-2.js";
 import { getStatusCode } from "../../common/modules/session-status.js";
-import { studentNotifications } from "../config/socket.config.js";
+import { studentNotifications, teacherNotifications } from "../config/socket.config.js";
 import { getEnabledExternalServiceIdsBySessionId } from "./designs-helper.js";
 import { dispatchPhaseHook as defaultDispatchPhaseHook } from "./external-service-dispatch.js";
 import { activityFinishedContext } from "./hook-dispatch-contexts.js";
@@ -23,7 +23,9 @@ import externalServicesRegistry from "../services/external-services.service.js";
  * 2. the cached student activity descriptor is dropped, so students reload a
  *    descriptor without a current phase (#872);
  * 3. `phase-ended` is dispatched for the phase the activity was on, if any;
- * 4. students in the session are told it ended (`onEndSession`);
+ * 4. students in the session are told it ended (`onEndSession`), and the
+ *    session's teacher room is told it finished (`onActivityFinished`, #1440),
+ *    so every dashboard open on it follows;
  * 5. `activity-finished` is dispatched to every service enabled anywhere in the
  *    design, so AI services close their rooms. Its failures are logged, never
  *    thrown;
@@ -78,10 +80,13 @@ export const FINISH_SESSION_SQL = `
     ON CONFLICT (session_id) DO NOTHING
 `;
 
+// The pending finalization, with the session's end time for the teachers'
+// notice.
 export const PENDING_FINALIZATION_SQL = `
-    SELECT ended_phase_id
-    FROM activity_finalizations
-    WHERE session_id = $1
+    SELECT f.ended_phase_id, s.finished_at
+    FROM activity_finalizations f
+    JOIN sessions s ON s.id = f.session_id
+    WHERE f.session_id = $1
 `;
 
 export const SESSION_EXISTS_SQL = `
@@ -129,6 +134,22 @@ function defaultNotifyStudentsEnded(sessionId) {
     studentNotifications.endSession(sessionId);
 }
 
+// A process without Socket.IO, such as a script, has no dashboards to tell.
+function defaultNotifyTeachersFinished(sessionId, notice) {
+    teacherNotifications?.activityFinished(sessionId, notice);
+}
+
+// An end time as the teachers' notice carries it: an ISO 8601 string, or null
+// for a session finished before V41 and finished again, whose end time is
+// unknown.
+function isoTime(value) {
+    if (value === null || value === undefined) {
+        return null;
+    }
+    const time = value instanceof Date ? value : new Date(value);
+    return Number.isNaN(time.getTime()) ? null : time.toISOString();
+}
+
 function defaultDispatchRegistryHook(hookName, context, options) {
     return externalServicesRegistry.dispatchHook(hookName, context, options);
 }
@@ -144,6 +165,11 @@ function errorSummary(error) {
  * @param {(sessionId: number|string) => Promise<void>} [dependencies.invalidateStudentDescriptor]
  * @param {(hookName: string, context: Object) => Promise<unknown>} [dependencies.dispatchPhaseHook]
  * @param {(sessionId: number|string) => void} [dependencies.notifyStudentsEnded]
+ * @param {(sessionId: number, notice: { sessionId: number, finishedAt: string|null }) => void}
+ *        [dependencies.notifyTeachersFinished] `onActivityFinished` to the
+ *        session's teacher room (sockets/teacher.socket.js). Its failure is
+ *        logged, never thrown: the dashboards that miss it show the finish
+ *        on their next read.
  * @param {(sessionId: number) => Promise<string[]>} [dependencies.readEnabledServiceIds]
  *        Services enabled anywhere in the session's design.
  * @param {(hookName: string, context: Object, options: Object) => Promise<unknown>}
@@ -164,6 +190,7 @@ export function createActivityFinisher({
     invalidateStudentDescriptor = defaultInvalidateStudentDescriptor,
     dispatchPhaseHook = defaultDispatchPhaseHook,
     notifyStudentsEnded = defaultNotifyStudentsEnded,
+    notifyTeachersFinished = defaultNotifyTeachersFinished,
     readEnabledServiceIds = getEnabledExternalServiceIdsBySessionId,
     dispatchRegistryHook = defaultDispatchRegistryHook,
     buildActivityFinishedContext = activityFinishedContext,
@@ -221,6 +248,15 @@ export function createActivityFinisher({
             () => completeFinish(sessionId, numericSessionId));
     }
 
+    function tellTeachersFinished(sessionId, finishedAt) {
+        try {
+            notifyTeachersFinished(sessionId, { sessionId, finishedAt });
+        } catch (error) {
+            logger.error("[activity-finish] Could not send onActivityFinished for session "
+                + `${sessionId}: ${errorSummary(error)}`);
+        }
+    }
+
     // Steps 2 to 6, in the session's hook queue.
     async function completeFinish(sessionId, numericSessionId) {
         const pending = await query(PENDING_FINALIZATION_SQL, [sessionId]);
@@ -234,6 +270,7 @@ export function createActivityFinisher({
         }
 
         const previousPhaseId = Number(pending.rows[0].ended_phase_id) || null;
+        const finishedAt = isoTime(pending.rows[0].finished_at);
 
         await invalidateStudentDescriptor(sessionId);
 
@@ -246,8 +283,12 @@ export function createActivityFinisher({
             });
         }
 
-        await runInSessionQueue(enqueuePhaseNotices, numericSessionId,
-            () => notifyStudentsEnded(sessionId));
+        // The participants' and the teachers' notices share the place in
+        // the notice queue, so both follow any earlier phase event.
+        await runInSessionQueue(enqueuePhaseNotices, numericSessionId, () => {
+            notifyStudentsEnded(sessionId);
+            tellTeachersFinished(numericSessionId, finishedAt);
+        });
 
         await dispatchActivityFinished(numericSessionId, previousPhaseId);
 

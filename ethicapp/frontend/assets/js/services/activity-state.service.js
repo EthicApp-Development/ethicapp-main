@@ -15,14 +15,22 @@ let ActivityStateService = function($http, TeacherSocketService, now = () => Dat
     const CHAT_REFRESH_WATCHDOG_MS = 10000;
 
     // Per activity (#1116): this dashboard's requests to start the next
-    // phase still running, a phase transition that arrived meanwhile, and
-    // the queue that runs the reads after a transition or a reconnect one at
-    // a time, so each new phase is read once.
+    // phase still running, a phase transition that arrived meanwhile, this
+    // dashboard's finish still running and whether a finish notice arrived
+    // meanwhile (#1440), and the queue that runs the reads after a
+    // transition or a reconnect one at a time, so each new phase is read
+    // once.
     const phaseSyncs = new Map();
     const phaseSync = function(sessionId) {
         const key = Number(sessionId);
         if (!phaseSyncs.has(key)) {
-            phaseSyncs.set(key, { ownStarts: 0, deferred: null, queue: Promise.resolve() });
+            phaseSyncs.set(key, {
+                ownStarts:      0,
+                deferred:       null,
+                ownFinishes:    0,
+                deferredFinish: false,
+                queue:          Promise.resolve(),
+            });
         }
         return phaseSyncs.get(key);
     };
@@ -226,6 +234,16 @@ let ActivityStateService = function($http, TeacherSocketService, now = () => Dat
                     next:  data => service.handleItemsCorrected(sessionId, data),
                     error: err => console.error(
                         `Websocket error for onItemsCorrected in session ${sessionId}:`, err),
+                })
+            );
+            // The activity was finished (#1440), from another dashboard of
+            // the activity, by the internal finish of a forgotten teacher's
+            // activities, or by this dashboard.
+            subscriptions.push(
+                TeacherSocketService.fromEvent("onActivityFinished").subscribe({
+                    next:  data => service.handleActivityFinished(sessionId, data),
+                    error: err => console.error(
+                        `Websocket error for onActivityFinished in session ${sessionId}:`, err),
                 })
             );
             subscriptions.push(
@@ -763,23 +781,80 @@ let ActivityStateService = function($http, TeacherSocketService, now = () => Dat
         },
 
         /**
-         * Reads the activity again after this dashboard finished it (#1423):
-         * the phases, the descriptor (now "finished"), the responses and the
+         * Reads the activity again once it is finished (#1423, #1440): the
+         * phases, the descriptor (now "finished"), the responses and the
          * clock, then notifies `onActivityResynced { sessionId }`, as after a
-         * reconnect, so the dashboard rebuilds what it binds to them.
+         * reconnect, so the dashboard rebuilds what it binds to them. With
+         * `unlessKnown`, an activity this dashboard already reads as
+         * finished is not read again.
          *
          * @param {number|string} sessionId
+         * @param {{ unlessKnown?: boolean }} [options]
          * @returns {Promise<void>}
          */
-        followActivityFinished: function(sessionId) {
+        followActivityFinished: function(sessionId, { unlessKnown = false } = {}) {
             return enqueuePhaseSync(sessionId, async () => {
-                if (!service.activityStates[sessionId]) {
+                const state = service.activityStates[sessionId];
+                if (!state || (unlessKnown && state.descriptor?.status === "finished")) {
                     return;
                 }
                 await service.reloadPhaseState(sessionId);
                 await service.refreshPhaseClock(sessionId);
                 service.notifyListeners("onActivityResynced", { sessionId: Number(sessionId) });
             });
+        },
+
+        /**
+         * Finishes the activity on the server, then reads it again
+         * (followActivityFinished). While the request runs, the
+         * `onActivityFinished` of this very finish is held, so the activity
+         * is read once (#1440); when the request fails, a finish notice that
+         * arrived meanwhile, from another dashboard, is followed then.
+         *
+         * @param {number|string} sessionId
+         * @returns {Promise<Object|null>} The server's answer. Throws when
+         *   the request failed.
+         */
+        finishActivity: async function(sessionId) {
+            const sync = phaseSync(sessionId);
+            sync.ownFinishes += 1;
+            let finished = false;
+            try {
+                const response = await $http.post(`/activities/${sessionId}/finish`);
+                finished = true;
+                await service.followActivityFinished(sessionId);
+                return response?.data ?? null;
+            } finally {
+                sync.ownFinishes -= 1;
+                if (sync.ownFinishes === 0 && sync.deferredFinish) {
+                    sync.deferredFinish = false;
+                    if (!finished) {
+                        service.followActivityFinished(sessionId, { unlessKnown: true });
+                    }
+                }
+            }
+        },
+
+        /**
+         * Follows `onActivityFinished { sessionId, finishedAt }` (#1440): the
+         * activity is read again with followActivityFinished, unless the
+         * event is another activity's, this dashboard's own finish is still
+         * running (it reads the activity once it is done), or the activity
+         * already reads as finished, as after this dashboard's own finish or
+         * a finish notice sent again.
+         *
+         * @returns {Promise<void>}
+         */
+        handleActivityFinished: function(sessionId, event) {
+            if (!isSessionEvent(event, sessionId)) {
+                return Promise.resolve();
+            }
+            const sync = phaseSync(sessionId);
+            if (sync.ownFinishes > 0) {
+                sync.deferredFinish = true;
+                return Promise.resolve();
+            }
+            return service.followActivityFinished(sessionId, { unlessKnown: true });
         },
 
         /**

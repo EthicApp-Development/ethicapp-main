@@ -29,6 +29,17 @@ describe("restartImpact", () => {
             { responses: 3, participants: 2, messages: 6 });
     });
 
+    it("counts every iteration of the answers that move, not only the latest (#1440)", () => {
+        const responses = [{ phaseId: 41, responses: [
+            { itemInstanceId: 1, userId: 5, iteration: 3 },
+            { itemInstanceId: 2, userId: 5, iteration: 1 },
+            { itemInstanceId: 1, userId: 6, iteration: "2" },
+            { itemInstanceId: 2, userId: 6, iteration: null },
+        ] }];
+        assert.deepEqual(restartImpact({ descriptor: { id: 41 } }, responses),
+            { responses: 7, participants: 2, messages: 0 });
+    });
+
     it("counts nothing without data", () => {
         assert.deepEqual(restartImpact(null, null), { responses: 0, participants: 0, messages: 0 });
         assert.deepEqual(restartImpact({ descriptor: { id: 41 }, chatMessageCount: null }, []),

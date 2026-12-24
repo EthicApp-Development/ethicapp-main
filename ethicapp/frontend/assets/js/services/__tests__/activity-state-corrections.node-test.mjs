@@ -41,14 +41,16 @@ function clockBody(overrides = {}) {
 }
 
 function createService({ clock = clockBody(), postError = null } = {}) {
-    const server = { clock, postError, currentPhase: { id: 41, number: 2 } };
+    // `holdPost`, when set, is awaited before a POST answers.
+    const server = { clock, postError, currentPhase: { id: 41, number: 2 }, status: "in_progress",
+        holdPost: null };
     const requests = [];
     const posts = [];
     const $http = {
         get: async (url) => {
             requests.push(url);
             if (url.endsWith("/descriptor")) {
-                return { data: { descriptor: { status: "in_progress", currentPhase: server.currentPhase,
+                return { data: { descriptor: { status: server.status, currentPhase: server.currentPhase,
                     design: { phases: [] } } } };
             }
             if (url.endsWith("/phases")) {
@@ -61,8 +63,12 @@ function createService({ clock = clockBody(), postError = null } = {}) {
         },
         post: async (url, body) => {
             posts.push([url, body]);
+            await server.holdPost;
             if (server.postError) {
                 throw server.postError;
+            }
+            if (url.endsWith("/finish")) {
+                server.status = "finished";
             }
             return { status: 200, data: { status: "ok" } };
         },
@@ -212,5 +218,115 @@ describe("ActivityStateService corrections (#1423)", () => {
         assert.deepEqual(context.requests, READS);
         assert.deepEqual(context.notified, [["onItemsCorrected", { sessionId: SESSION_ID, phaseId: null,
             phaseNumber: 3, items: [], instructionsCorrected: false }]]);
+    });
+});
+
+// Another dashboard's finish reaches this one through `onActivityFinished`
+// (#1440); this dashboard's own finish reads the activity once.
+describe("ActivityStateService finish (#1440)", () => {
+    const FINISH_READS = [...READS, `/activities/${SESSION_ID}/clock`];
+
+    function withResyncs(context) {
+        const resynced = [];
+        context.service.registerListener("onActivityResynced", data => resynced.push(data));
+        return resynced;
+    }
+
+    function held(context) {
+        let release;
+        context.server.holdPost = new Promise((resolve) => {
+            release = resolve;
+        });
+        return () => release();
+    }
+
+    it("reads the activity again on onActivityFinished for its session", async () => {
+        const context = createService();
+        const resynced = withResyncs(context);
+        subscribe(context);
+        context.server.status = "finished";
+
+        await context.socket.fire("onActivityFinished",
+            { sessionId: SESSION_ID, finishedAt: "2026-12-24T12:00:00.000Z" });
+
+        assert.deepEqual(context.requests, FINISH_READS);
+        assert.deepEqual(resynced, [{ sessionId: SESSION_ID }]);
+        assert.equal(context.service.activityStates[SESSION_ID].descriptor.status, "finished");
+    });
+
+    it("ignores another activity's finish", async () => {
+        const context = createService();
+        const resynced = withResyncs(context);
+        subscribe(context);
+
+        await context.socket.fire("onActivityFinished",
+            { sessionId: 11, finishedAt: "2026-12-24T12:00:00.000Z" });
+        await context.service.handleActivityFinished(SESSION_ID, { finishedAt: null });
+
+        assert.deepEqual(context.requests, []);
+        assert.deepEqual(resynced, []);
+    });
+
+    it("reads a finish notice sent again only once", async () => {
+        const context = createService();
+        subscribe(context);
+        context.server.status = "finished";
+        const event = { sessionId: SESSION_ID, finishedAt: "2026-12-24T12:00:00.000Z" };
+
+        await context.socket.fire("onActivityFinished", event);
+        await context.socket.fire("onActivityFinished", event);
+
+        assert.deepEqual(context.requests, FINISH_READS);
+    });
+
+    it("reads the activity once after its own finish, its notice arriving before the answer",
+        async () => {
+            const context = createService();
+            const resynced = withResyncs(context);
+            subscribe(context);
+            const release = held(context);
+
+            const finishing = context.service.finishActivity(SESSION_ID);
+            await context.socket.fire("onActivityFinished",
+                { sessionId: SESSION_ID, finishedAt: "2026-12-24T12:00:00.000Z" });
+            release();
+            await finishing;
+
+            assert.deepEqual(context.posts, [[`/activities/${SESSION_ID}/finish`, undefined]]);
+            assert.deepEqual(context.requests, FINISH_READS);
+            assert.deepEqual(resynced, [{ sessionId: SESSION_ID }]);
+        });
+
+    it("reads the activity once after its own finish, its notice arriving after the read",
+        async () => {
+            const context = createService();
+            subscribe(context);
+
+            await context.service.finishActivity(SESSION_ID);
+            await context.socket.fire("onActivityFinished",
+                { sessionId: SESSION_ID, finishedAt: "2026-12-24T12:00:00.000Z" });
+
+            assert.deepEqual(context.requests, FINISH_READS);
+        });
+
+    it("follows another dashboard's finish that arrived while its own finish failed", async () => {
+        const context = createService({ postError: { status: 500 } });
+        const resynced = withResyncs(context);
+        subscribe(context);
+        const release = held(context);
+
+        const finishing = context.service.finishActivity(SESSION_ID);
+        // Another dashboard finished the activity meanwhile.
+        context.server.status = "finished";
+        await context.socket.fire("onActivityFinished",
+            { sessionId: SESSION_ID, finishedAt: "2026-12-24T12:00:00.000Z" });
+        assert.deepEqual(context.requests, [], "held while its own finish runs");
+        release();
+        await assert.rejects(finishing);
+        // Waits for the queued read; the activity already reads as finished.
+        await context.service.followActivityFinished(SESSION_ID, { unlessKnown: true });
+
+        assert.deepEqual(context.requests, FINISH_READS);
+        assert.deepEqual(resynced, [{ sessionId: SESSION_ID }]);
     });
 });
