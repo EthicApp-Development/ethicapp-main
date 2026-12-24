@@ -6,7 +6,9 @@
 // phase and service, `{ phaseNumber, serviceId, canRun }`. "Can run" means
 // what the dashboard's launch notice means (policy, AI Additions connection,
 // registered adapter); it is not a live health probe. Names come from the
-// adapters' UI texts through `serviceName(id)`, null when unknown.
+// adapters' UI texts through `serviceName(id)`, null when unknown. A service
+// the installation's listing does not return is `unlisted` (#1413): the view
+// labels it by id, as the design editor does, where its owner can remove it.
 
 export const AI_SERVICES_STATE = Object.freeze({
     // The check is running.
@@ -25,7 +27,8 @@ export const AI_SERVICES_STATE = Object.freeze({
     OFF:         "off",
 });
 
-function serviceEntries(services, serviceName) {
+function serviceEntries(services, serviceName, listedServiceIds) {
+    const listed = Array.isArray(listedServiceIds) ? new Set(listedServiceIds) : null;
     return (Array.isArray(services) ? services : [])
         .filter(entry => typeof entry?.serviceId === "string" && entry.serviceId !== "")
         .map((entry, order) => ({
@@ -35,6 +38,7 @@ function serviceEntries(services, serviceName) {
                 serviceId:   entry.serviceId,
                 name:        serviceName(entry.serviceId) || null,
                 canRun:      entry.canRun === true,
+                unlisted:    listed !== null && !listed.has(entry.serviceId),
             },
         }))
         .sort((left, right) => left.entry.phaseNumber - right.entry.phaseNumber
@@ -59,15 +63,22 @@ function summary(key, params = {}) {
  *   failed?: boolean,
  *   enabled?: boolean,
  *   serviceName?: (serviceId: string) => string|null,
+ *   listedServiceIds?: string[]|null,
  * }} input `enabled` is the switch: false turns the services off.
+ *   `listedServiceIds` are the ids of the installation's listing, null while
+ *   unknown (then no service is `unlisted`).
  * @returns {{
  *   state: string,
  *   hasSwitch: boolean,
- *   runnable: Array<{ phaseNumber: number, serviceId: string, name: string|null, canRun: true }>,
- *   blocked: Array<{ phaseNumber: number, serviceId: string, name: string|null, canRun: false }>,
+ *   runnable: Array<{ phaseNumber: number, serviceId: string, name: string|null,
+ *     canRun: true, unlisted: boolean }>,
+ *   blocked: Array<{ phaseNumber: number, serviceId: string, name: string|null,
+ *     canRun: false, unlisted: boolean }>,
+ *   hasUnlistedBlocked: boolean,
  *   summary: { key: string, params: object },
  * }} `runnable` are the services that can run, `blocked` the ones that
- *   cannot, each in phase order. `summary` is the action bar's text.
+ *   cannot, each in phase order. `hasUnlistedBlocked` says whether a blocked
+ *   service is unlisted. `summary` is the action bar's text.
  */
 export function launchAiServicesView({
     services = [],
@@ -75,29 +86,33 @@ export function launchAiServicesView({
     failed = false,
     enabled = true,
     serviceName = () => null,
+    listedServiceIds = null,
 } = {}) {
     if (loading) {
         return {
-            state:     AI_SERVICES_STATE.LOADING,
-            hasSwitch: false,
-            runnable:  [],
-            blocked:   [],
-            summary:   summary("launch_wizard_ai_summary_checking"),
+            state:              AI_SERVICES_STATE.LOADING,
+            hasSwitch:          false,
+            runnable:           [],
+            blocked:            [],
+            hasUnlistedBlocked: false,
+            summary:            summary("launch_wizard_ai_summary_checking"),
         };
     }
     if (failed) {
         return {
-            state:     AI_SERVICES_STATE.FAILED,
-            hasSwitch: false,
-            runnable:  [],
-            blocked:   [],
-            summary:   summary("launch_wizard_ai_summary_unchecked"),
+            state:              AI_SERVICES_STATE.FAILED,
+            hasSwitch:          false,
+            runnable:           [],
+            blocked:            [],
+            hasUnlistedBlocked: false,
+            summary:            summary("launch_wizard_ai_summary_unchecked"),
         };
     }
 
-    const entries = serviceEntries(services, serviceName);
+    const entries = serviceEntries(services, serviceName, listedServiceIds);
     const runnable = entries.filter(entry => entry.canRun);
     const blocked = entries.filter(entry => !entry.canRun);
+    const hasUnlistedBlocked = blocked.some(entry => entry.unlisted);
 
     if (entries.length === 0) {
         return {
@@ -105,6 +120,7 @@ export function launchAiServicesView({
             hasSwitch: false,
             runnable,
             blocked,
+            hasUnlistedBlocked,
             summary:   summary("launch_wizard_ai_summary_none"),
         };
     }
@@ -114,6 +130,7 @@ export function launchAiServicesView({
             hasSwitch: false,
             runnable,
             blocked,
+            hasUnlistedBlocked,
             summary:   summary("launch_wizard_ai_summary_unavailable"),
         };
     }
@@ -123,6 +140,7 @@ export function launchAiServicesView({
             hasSwitch: true,
             runnable,
             blocked,
+            hasUnlistedBlocked,
             summary:   summary("launch_wizard_ai_summary_none"),
         };
     }
@@ -133,6 +151,7 @@ export function launchAiServicesView({
         hasSwitch: true,
         runnable,
         blocked,
+        hasUnlistedBlocked,
         summary:   summary(
             count === 1 ? "launch_wizard_ai_summary_one" : "launch_wizard_ai_summary_other",
             { count }),
