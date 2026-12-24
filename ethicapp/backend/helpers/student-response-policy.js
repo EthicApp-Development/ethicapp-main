@@ -3,7 +3,8 @@
  * phase of an activity (`POST /activities/:id/response`, #927, epic #923), or
  * of the previous one just after an automatic advance (#1114). Responses
  * answer item instances (#1372, epic #1364): the request names one, and the
- * policy finds it among the session's instances that are not superseded.
+ * policy finds it among the session's instances, and refuses it once a
+ * phase restart superseded it (epic #1414, #1430).
  *
  * The route checks role A first. This policy then answers one request with
  * either the phase and item instance the response goes to, or one refusal
@@ -19,12 +20,14 @@
  * | or else the item instance's phase) is not the  |        |                         |
  * | current phase, nor the previous one within the |        |                         |
  * | grace window below                             |        |                         |
- * | the item instance is not in the session, is    | 400    | QUESTION_NOT_IN_PHASE   |
- * | superseded, or is not in the `phaseId` given   |        |                         |
+ * | the item instance is not in the session, or is | 400    | QUESTION_NOT_IN_PHASE   |
+ * | not in the `phaseId` given                     |        |                         |
+ * | the item instance is superseded (a phase       | 409    | ITEM_SUPERSEDED         |
+ * | restart replaced it)                           |        |                         |
  *
  * The checks run in that order, except that without `phaseId` the item
- * instance is read before the phase check, since its phase is the one
- * answered. The first check reuses the participant rule of the activity
+ * instance is read, and checked as not superseded, before the phase check,
+ * since its phase is the one answered. The first check reuses the participant rule of the activity
  * endpoints (isSessionParticipant), so a session the student is not enrolled
  * in is answered as an unknown one and its state is never read. That refusal
  * is also logged as a security event, with ids only. No check depends on
@@ -53,7 +56,9 @@
  * Validating the response body is left to the route, through the item type
  * registry, with the item instance found here. Like the other access checks,
  * this is a read, not a lock: a phase that changes between the check and the
- * write is not caught.
+ * write is not caught. A restart that supersedes the instance in between is:
+ * the store locks the instance and answers ITEM_SUPERSEDED too
+ * (helpers/response-store.js, wave 4 contract 19).
  */
 import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
@@ -74,9 +79,21 @@ export const RESPONSE_REFUSAL_CODES = Object.freeze({
     NO_ACTIVE_PHASE:       "NO_ACTIVE_PHASE",
     PHASE_CHANGED:         "PHASE_CHANGED",
     QUESTION_NOT_IN_PHASE: "QUESTION_NOT_IN_PHASE",
+    ITEM_SUPERSEDED:       "ITEM_SUPERSEDED",
 });
 
 const FINISHED_STATUS = getStatusCode("finished");
+
+/**
+ * The refusal of a response to an item instance a phase restart superseded
+ * (wave 4 contract 19): the policy's, and the route's when the store finds it
+ * superseded under its lock (helpers/response-store.js).
+ */
+export const ITEM_SUPERSEDED_REFUSAL = Object.freeze({
+    status: 409,
+    code:   RESPONSE_REFUSAL_CODES.ITEM_SUPERSEDED,
+    error:  "The phase was restarted and this item was replaced. Reload it to answer again.",
+});
 
 // $1 session id. The session's state; one row when the session exists. For
 // the grace window: what started the current phase, the seconds since it
@@ -115,13 +132,13 @@ export const PHASE_START_SQL = `
 `;
 
 // $1 item instance id, $2 session id. The item instance, when it belongs to
-// the session and is not superseded (V56).
+// the session (V56), and whether a restart superseded it.
 export const STUDENT_RESPONSE_ITEM_INSTANCE_SQL = `
-    SELECT id, phase_id, item_key, item_type, definition, revision
+    SELECT id, phase_id, item_key, item_type, definition, revision,
+           superseded_at IS NOT NULL AS superseded
     FROM item_instances
     WHERE id = $1
       AND session_id = $2
-      AND superseded_at IS NULL
     LIMIT 1
 `;
 
@@ -223,7 +240,8 @@ async function findItemInstance({ itemInstanceId, sessionId }) {
             definition: typeof row.definition === "string"
                 ? JSON.parse(row.definition)
                 : row.definition,
-            revision: Number(row.revision),
+            revision:   Number(row.revision),
+            superseded: row.superseded === true,
         }
         : null;
 }
@@ -247,7 +265,8 @@ async function findItemInstance({ itemInstanceId, sessionId }) {
  *     A row of STUDENT_RESPONSE_SESSION_SQL, or null.
  * @param {(lookup: {itemInstanceId: number, sessionId: number})
  *     => Promise<Object|null>} [dependencies.findItemInstance] The item
- *     instance `{ id, phaseId, itemKey, itemType, definition, revision }`.
+ *     instance `{ id, phaseId, itemKey, itemType, definition, revision,
+ *     superseded }`.
  * @param {(message: string, entry: Object) => void} [dependencies.warn]
  * @returns {Promise<{allowed: true, phaseId: number, previousPhase: boolean,
  *     itemInstance: Object}|{allowed: false, status: number, code: string,
@@ -299,6 +318,8 @@ export async function evaluateStudentResponse({ sessionId, userId, itemInstanceI
         "The activity moved to another phase. Reload it to answer the current phase.");
     const notInPhase = () => refusal(400, RESPONSE_REFUSAL_CODES.QUESTION_NOT_IN_PHASE,
         "Item not found in the current phase.");
+    const superseded = () => refusal(ITEM_SUPERSEDED_REFUSAL.status,
+        ITEM_SUPERSEDED_REFUSAL.code, ITEM_SUPERSEDED_REFUSAL.error);
 
     const instanceId = positiveInteger(itemInstanceId);
     const loadedPhaseGiven = phaseId !== undefined && phaseId !== null;
@@ -317,11 +338,13 @@ export async function evaluateStudentResponse({ sessionId, userId, itemInstanceI
         return notInPhase();
     }
 
-    if (loadedPhaseGiven) {
-        if (itemInstance.phaseId !== targetPhaseId) {
-            return notInPhase();
-        }
-    } else {
+    if (loadedPhaseGiven && itemInstance.phaseId !== targetPhaseId) {
+        return notInPhase();
+    }
+    if (itemInstance.superseded === true) {
+        return superseded();
+    }
+    if (!loadedPhaseGiven) {
         targetPhaseId = answerablePhase(itemInstance.phaseId);
         if (targetPhaseId === null) {
             return phaseChanged();

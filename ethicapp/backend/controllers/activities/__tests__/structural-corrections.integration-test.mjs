@@ -400,6 +400,15 @@ describe("structural corrections of a running activity (#1420)", { skip: SKIP_RE
         await new Promise(resolve => setTimeout(resolve, 50));
         assert.deepEqual(hooks.map(([name, context]) => [name, context.reason]),
             [["phase-ended", "restart"], ["phase-started", "restart"]]);
+
+        // The same request again (review of wave 3, N2): nothing changes, and
+        // the phase is not restarted a second time.
+        const repeated = await putItems(activity, first.id,
+            { items, restart: true, reason: "Justify it" }, teacher);
+        assert.equal(repeated.status, 200, JSON.stringify(repeated.body));
+        assert.deepEqual([repeated.body.status, repeated.body.restarted], ["unchanged", false]);
+        assert.equal((await restartsOf(activity)).length, 1, "a single phase_restarts row");
+        assert.equal((await instancesOf(first.id)).length, instances.length);
     });
 
     it("refuses a finished phase", async () => {

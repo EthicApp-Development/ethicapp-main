@@ -9,12 +9,14 @@ import {
   isTimedClock,
   msUntilNextSecond,
   normalizeClock,
+  phaseTimerAnnouncement,
   remainingMs,
   remainingSeconds,
   spokenRemaining,
   timerState,
   wasExtended
 } from '../phaseClock.js';
+import { createTranslator } from '../../i18n/translator.js';
 
 const T0 = Date.parse('2026-11-11T15:00:00.000Z');
 
@@ -189,4 +191,20 @@ test('spokenRemaining says the time in words', () => {
   assert.equal(spokenRemaining(7200, t), '2 horas');
   assert.equal(spokenRemaining(598, t, { roundToMinutes: true }), '10 minutos');
   assert.equal(spokenRemaining(45, t, { roundToMinutes: true }), '45 segundos');
+});
+
+// The live region's words (epic #1414): a restart has its own, never a new
+// phase's, in both locales; no announcement empties the region.
+test('phaseTimerAnnouncement says a restart as a restart, with the time left', () => {
+  const spanish = createTranslator('es_CL');
+  const english = createTranslator('en_US');
+  const restarted = { kind: 'restarted', id: 3, remainingSeconds: 30 * 60 };
+  const newPhase = { kind: 'newPhase', id: 2, remainingSeconds: 30 * 60 };
+
+  assert.equal(phaseTimerAnnouncement(restarted, spanish), 'La fase comenzó de nuevo. Tiempo restante: 30 minutos.');
+  assert.equal(phaseTimerAnnouncement(restarted, english), 'The phase started again. Time left: 30 minutes.');
+  assert.equal(phaseTimerAnnouncement(newPhase, spanish), 'Comenzó una nueva fase. Tiempo restante: 30 minutos.');
+  assert.notEqual(phaseTimerAnnouncement(restarted, spanish), phaseTimerAnnouncement(newPhase, spanish));
+  assert.equal(phaseTimerAnnouncement(null, spanish), '');
+  assert.equal(phaseTimerAnnouncement({ kind: 'unknown', id: 4, remainingSeconds: 10 }, spanish), '');
 });

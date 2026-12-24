@@ -50,6 +50,7 @@ import {
     externalServiceJobsService,
     isRoomJob,
     JOB_STATUS,
+    jobReferences,
     LIVE_ROOM_JOB_STATUSES,
     RESULT_STATUS,
 } from "./external-service-jobs.service.js";
@@ -1454,6 +1455,24 @@ export class ExternalServicesRegistry {
         // not be created.
         const jobId = job?.id ?? presetJobId;
 
+        // A job created after a phase restart for an item instance it
+        // superseded or a chat room it closed (epic #1414, #1430): the
+        // restart's transaction only cancelled the jobs that existed then.
+        // The job is cancelled and its work not started, with the reason a
+        // late callback would be discarded for.
+        const replaced = await this._replacedReferenceReason(context);
+        if (replaced) {
+            if (job?.id) {
+                await this._jobsService
+                    .updateJobStatus(job.id, JOB_STATUS.CANCELLED,
+                        { completedAt: new Date().toISOString() })
+                    .catch(() => null);
+            }
+            console.info(`[external-services] Did not dispatch a ${serviceId} job for ${hookName}: `
+                + `${replaced}.`, JSON.stringify({ jobId }));
+            return { discarded: replaced, jobId };
+        }
+
         const serviceContext = {
             ...context,
             serviceId,
@@ -1500,6 +1519,26 @@ export class ExternalServicesRegistry {
                     .catch(() => null);
             }
             throw err;
+        }
+    }
+
+    // Why a hook about `context`'s item instance or chat room must not be
+    // dispatched: CALLBACK_DISCARD_REASON.ITEM_SUPERSEDED or ROOM_CLOSED once a
+    // phase restart replaced it (#1430), or null. A context that names
+    // neither is not read; a failed read lets the dispatch go on, as before.
+    async _replacedReferenceReason(context) {
+        const { itemInstanceId, chatRoomId } = jobReferences(context ?? {});
+        if (itemInstanceId === null && chatRoomId === null) {
+            return null;
+        }
+        try {
+            const replaced = await this._jobsService
+                .readReplacedReferences({ itemInstanceId, chatRoomId });
+            return callbackDiscardReason({ status: null, ...replaced });
+        } catch (error) {
+            console.error("[external-services] Could not read whether a hook's item instance "
+                + "or chat room was replaced; it is dispatched.", describeError(error));
+            return null;
         }
     }
 

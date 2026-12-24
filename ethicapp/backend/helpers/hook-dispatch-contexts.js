@@ -127,7 +127,8 @@ export async function activityFinishedContext(
  * @param {number} args.phaseId - The phase the response went to.
  * @param {{ id: number, phaseId: number, itemKey: string, itemType: string }} args.itemInstance
  *     The item instance answered (helpers/student-response-policy.js).
- * @param {Object} args.response - storedResponse() (helpers/response-store.js).
+ * @param {Object} args.response - storedResponse() (helpers/response-store.js),
+ *     whose `itemRevision` becomes the context's (#1431).
  * @param {Object} [dependencies] - As loadHookPhase()'s.
  * @returns {Promise<Readonly<Object>>}
  */
@@ -153,6 +154,7 @@ export async function studentResponseHookContext(
             response_schema:  response.responseSchema,
             body:             response.body,
             iteration:        response.iteration,
+            item_revision:    response.itemRevision,
         },
     });
 }

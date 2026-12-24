@@ -1,6 +1,7 @@
 // The response store (#1372, epic #1364): append-only iterations, the
 // identical resubmission, and the retry of a submission that hits the unique
-// constraint of a concurrent one. A fake pg client answers the two queries,
+// constraint of a concurrent one, and the lock that refuses a superseded item
+// instance (#1430). A fake pg client answers the queries,
 // so nothing here needs PostgreSQL; the integration suite
 // (controllers/activities/__tests__/response-history.integration-test.mjs)
 // runs them, two concurrent submissions among them, against the real table.
@@ -9,7 +10,10 @@ import { describe, it } from "node:test";
 
 import {
     INSERT_RESPONSE_SQL,
+    ITEM_SUPERSEDED_CODE,
+    ItemSupersededError,
     LATEST_RESPONSE_SQL,
+    LOCK_CURRENT_ITEM_INSTANCE_SQL,
     MAX_RESPONSE_STORE_ATTEMPTS,
     RESPONSE_ITERATION_CONSTRAINT,
     responseHistoryItems,
@@ -41,7 +45,8 @@ function conflict(constraint = RESPONSE_ITERATION_CONSTRAINT) {
 }
 
 // A connection per attempt. `attempts[i]` answers attempt i: `latest` is the
-// row LATEST_RESPONSE_SQL returns, `insert` a row or an error to throw.
+// row LATEST_RESPONSE_SQL returns, `insert` a row or an error to throw, and
+// `superseded` makes the instance's lock find no row.
 function fakeConnections(attempts) {
     const log = [];
     let attempt = -1;
@@ -53,6 +58,9 @@ function fakeConnections(attempts) {
             return {
                 async query(sql, params) {
                     log.push({ attempt, sql, params });
+                    if (sql === LOCK_CURRENT_ITEM_INSTANCE_SQL) {
+                        return { rows: script.superseded ? [] : [{ id: params[0] }] };
+                    }
                     if (sql === LATEST_RESPONSE_SQL) {
                         return { rows: script.latest ? [script.latest] : [] };
                     }
@@ -83,7 +91,8 @@ function store(body, connections, options = {}) {
 
 function statements(log, attempt) {
     return log.filter(entry => entry.attempt === attempt).map(entry => (
-        entry.sql === LATEST_RESPONSE_SQL ? "LATEST"
+        entry.sql === LOCK_CURRENT_ITEM_INSTANCE_SQL ? "LOCK"
+            : entry.sql === LATEST_RESPONSE_SQL ? "LATEST"
             : entry.sql === INSERT_RESPONSE_SQL ? "INSERT"
                 : entry.sql));
 }
@@ -111,7 +120,7 @@ describe("storeResponse", () => {
             assert.deepEqual(insert.params,
                 [ITEM_INSTANCE.id, USER_ID, ITEM_INSTANCE.phaseId, SCHEMA, "{\"value\":3}", 2, 1]);
             assert.deepEqual(statements(connections.log, 0),
-                ["BEGIN", "LATEST", "INSERT", "COMMIT", "release"]);
+                ["BEGIN", "LOCK", "LATEST", "INSERT", "COMMIT", "release"]);
         });
 
     it("inserts the iteration after the latest one when the body differs", async () => {
@@ -143,7 +152,7 @@ describe("storeResponse", () => {
             assert.equal(response.iteration, 3);
             assert.deepEqual(response.body, { justification: "Yes, because", value: 3 });
             assert.deepEqual(statements(connections.log, 0),
-                ["BEGIN", "LATEST", "COMMIT", "release"]);
+                ["BEGIN", "LOCK", "LATEST", "COMMIT", "release"]);
         });
 
     it("inserts a new iteration for the same body answered at another revision", async () => {
@@ -170,9 +179,9 @@ describe("storeResponse", () => {
             assert.equal(created, true);
             assert.equal(response.iteration, 2);
             assert.deepEqual(statements(connections.log, 0),
-                ["BEGIN", "LATEST", "INSERT", "ROLLBACK", "release"]);
+                ["BEGIN", "LOCK", "LATEST", "INSERT", "ROLLBACK", "release"]);
             assert.deepEqual(statements(connections.log, 1),
-                ["BEGIN", "LATEST", "INSERT", "COMMIT", "release"]);
+                ["BEGIN", "LOCK", "LATEST", "INSERT", "COMMIT", "release"]);
         });
 
     it("returns the concurrent row when the retry finds it identical", async () => {
@@ -198,6 +207,28 @@ describe("storeResponse", () => {
             MAX_RESPONSE_STORE_ATTEMPTS);
     });
 
+    it("stores nothing once the item instance is superseded, and does not retry", async () => {
+        const connections = fakeConnections([{ superseded: true, latest: null, insert: row() }]);
+
+        await assert.rejects(store({ value: 3 }, connections), (error) => {
+            assert.ok(error instanceof ItemSupersededError);
+            assert.equal(error.code, ITEM_SUPERSEDED_CODE);
+            assert.equal(error.code, "ITEM_SUPERSEDED");
+            assert.equal(error.itemInstanceId, ITEM_INSTANCE.id);
+            return true;
+        });
+        assert.deepEqual(statements(connections.log, 0), ["BEGIN", "LOCK", "ROLLBACK", "release"]);
+        assert.deepEqual(connections.log.find(({ sql }) => sql === LOCK_CURRENT_ITEM_INSTANCE_SQL)
+            .params, [ITEM_INSTANCE.id]);
+        assert.equal(statements(connections.log, 1).length, 0, "no second attempt");
+    });
+
+    it("locks the instance FOR SHARE while it is not superseded, before reading", () => {
+        assert.match(LOCK_CURRENT_ITEM_INSTANCE_SQL, /FROM item_instances\s+WHERE id = \$1/u);
+        assert.match(LOCK_CURRENT_ITEM_INSTANCE_SQL, /AND superseded_at IS NULL/u);
+        assert.match(LOCK_CURRENT_ITEM_INSTANCE_SQL, /FOR SHARE/u);
+    });
+
     it("does not retry another error, another constraint included", async () => {
         for (const error of [new Error("connection lost"), conflict("other_key")]) {
             const connections = fakeConnections([{ latest: null, insert: error }]);
@@ -206,7 +237,7 @@ describe("storeResponse", () => {
 
             assert.equal(connections.log.filter(({ sql }) => sql === INSERT_RESPONSE_SQL).length, 1);
             assert.deepEqual(statements(connections.log, 0),
-                ["BEGIN", "LATEST", "INSERT", "ROLLBACK", "release"]);
+                ["BEGIN", "LOCK", "LATEST", "INSERT", "ROLLBACK", "release"]);
         }
     });
 });
