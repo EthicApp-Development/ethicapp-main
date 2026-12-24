@@ -103,13 +103,19 @@ function LaunchActivityStepController($scope, $rootScope, $timeout, $window,
         return serviceDisplayName(listed, LanguageCatalogService.getCurrentUiLanguageCode());
     }
 
+    // The ids of the installation's listing, null while it is unknown (#1413).
+    function listedServiceIds() {
+        return Array.isArray(serviceListing) ? serviceListing.map(service => service.id) : null;
+    }
+
     vm.refreshAiServices = function() {
         vm.aiServices = launchAiServicesView({
             services,
-            loading: checking,
-            failed:  checkFailed,
-            enabled: vm.aiServicesEnabled,
+            loading:          checking,
+            failed:           checkFailed,
+            enabled:          vm.aiServicesEnabled,
             serviceName,
+            listedServiceIds: listedServiceIds(),
         });
     };
 

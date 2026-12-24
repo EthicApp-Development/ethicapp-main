@@ -35,6 +35,11 @@ import {
 import { itemLimitReachedNote } from "../../helpers/item-type-limit-messages.js";
 import { normalizeExternalServicesConfig } from "../../helpers/phase-external-services.js";
 import {
+    removeExternalService,
+    showsExternalServicesSection,
+    unlistedServiceIds,
+} from "../../helpers/unlisted-external-services.js";
+import {
     designSaveErrorMessageKey,
     invalidDesignDocumentErrors,
     isCaseNotAvailableError,
@@ -80,6 +85,9 @@ export function DesignEditorController($scope, $translate, $timeout,
     vm.accordionState = {};
     vm.associatedCase = null;
     vm.externalServices = [];
+    // Whether `vm.externalServices` holds the installation's catalog: until it
+    // loads, and when it fails, no enabled id is called unlisted (#1413).
+    let externalServicesCatalogLoaded = false;
     vm.languages = [];
 
     // The server's completeness of the design as last saved (#1325): `complete`
@@ -286,6 +294,7 @@ export function DesignEditorController($scope, $translate, $timeout,
             vm.externalServices = await ExternalServicesCatalogService.getServices({
                 scopes: ["response", "chat"],
             });
+            externalServicesCatalogLoaded = true;
             // Case services name the analyses a case input needs (#1220).
             vm.caseServices = await ExternalServicesCatalogService.getServices({
                 scopes: ["case"],
@@ -294,6 +303,7 @@ export function DesignEditorController($scope, $translate, $timeout,
         } catch (error) {
             console.error("[DesignEditorController::loadExternalServices] Error loading external services.", error);
             vm.externalServices = [];
+            externalServicesCatalogLoaded = false;
         } finally {
             $scope.$applyAsync();
         }
@@ -500,6 +510,25 @@ export function DesignEditorController($scope, $translate, $timeout,
         if (!enabled && index !== -1) {
             enabledServiceIds.splice(index, 1);
         }
+    };
+
+    // Services the phase enables that this installation does not register
+    // (#1413), listed after the catalog's services so the teacher can remove
+    // them. The section shows for them even when the catalog is empty.
+    function knownCatalog() {
+        return externalServicesCatalogLoaded ? vm.externalServices : null;
+    }
+
+    vm.unlistedServiceIds = function(phase) {
+        return unlistedServiceIds(phase, knownCatalog());
+    };
+
+    vm.showsExternalServices = function(phase) {
+        return showsExternalServicesSection(phase, knownCatalog());
+    };
+
+    vm.removeUnlistedService = function(phase, serviceId) {
+        removeExternalService(phase, serviceId);
     };
 
     // Phase durations (#1107): the "Set duration" switch, its hint while
