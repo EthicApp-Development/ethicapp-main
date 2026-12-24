@@ -6,6 +6,7 @@ import { itemInstanceIdOf, phaseItems } from '../../../utils/phaseItems.js';
 import { isPhaseRestart } from '../activityChanges.js';
 import {
   createDeadlineDraftSender,
+  createPhaseRestartRetirement,
   nextOutcomeRecord,
   noticeFromRecords,
   previousPhaseId,
@@ -32,9 +33,13 @@ function positiveInteger(value) {
  * time (#1118): a deadlineDraftSender fed by the phase clock's snapshots
  * and the `onPhaseTransition` socket event.
  *
- * On a restart of a phase (epic #1414) the sender retires the item instances
- * the page holds for the phase, and the phase's outcomes are cleared.
- * `phaseReloaded` hands it the phase as reloaded after the restart.
+ * On a restart of a phase (epic #1414) the sender stops watching the
+ * phase's deadline at once. `phaseReloaded` hands it the phase as reloaded
+ * after the restart, while still current: only then are the item instances
+ * the page held for the phase retired and the phase's outcomes cleared, so
+ * a restart event that arrives after the activity moved on changes nothing
+ * (createPhaseRestartRetirement(), wave 3 review L2).
+
  *
  * What became of each phase's drafts is kept on the device next to the
  * drafts (utils/phaseDrafts.js, `createDraftOutcomeStore`), so the notes
@@ -69,6 +74,7 @@ export function useDeadlineDraftSender({
   const recordsRef = useRef(recordsByPhaseId);
   const loadedPhaseIdsRef = useRef(new Set());
   const senderRef = useRef(null);
+  const retirementRef = useRef(null);
   const phasesRef = useRef(phases);
   const dependenciesRef = useRef({ submitActivityResponse, loadFullState });
   const activeSessionId = positiveInteger(sessionId);
@@ -160,17 +166,19 @@ export function useDeadlineDraftSender({
       }
     });
     senderRef.current = sender;
+    const retirement = createPhaseRestartRetirement(sender);
+    retirementRef.current = retirement;
 
     const handlePhaseTransition = (payload) => {
       const payloadSessionId = Number(payload?.sessionId);
       if (Number.isInteger(payloadSessionId) && payloadSessionId > 0 && payloadSessionId !== activeSessionId) return;
       const phaseId = positiveInteger(payload?.phaseId);
+      // Applied once the reload finds the phase still current (phaseReloaded).
       if (isPhaseRestart(payload) && phaseId !== null) {
-        sender.phaseRestarted(phaseId, restartedRunItemIds(
+        retirement.restartAnnounced(phaseId, restartedRunItemIds(
           phaseById(phasesRef.current, phaseId),
           draftsRef.current?.[phaseId]
         ));
-        applyRecord(phaseId, EMPTY_OUTCOME_RECORD);
       }
       sender.phaseTransition(payload, previousPhaseId(phasesRef.current, payload?.phaseNumber));
     };
@@ -190,6 +198,7 @@ export function useDeadlineDraftSender({
       disposed = true;
       sender.dispose();
       if (senderRef.current === sender) senderRef.current = null;
+      if (retirementRef.current === retirement) retirementRef.current = null;
       if (socket) socket.off('onPhaseTransition', handlePhaseTransition);
     };
   }, [activeSessionId, activeUserId, applyRecord, draftsRef, isActive, scopeOf, store]);
@@ -202,10 +211,14 @@ export function useDeadlineDraftSender({
     senderRef.current ? senderRef.current.trackManual(payload, send) : Promise.resolve().then(send)
   ), []);
 
-  // The phase as loaded after its restart: its instances are the new run's.
+  // The phase as loaded after its restart, still current: its instances are
+  // the new run's, the old run's are retired, and its outcomes start again.
   const phaseReloaded = useCallback((phase) => {
-    senderRef.current?.phaseReloaded(phase?.id, phaseItems(phase).map(itemInstanceIdOf));
-  }, []);
+    const phaseId = positiveInteger(phase?.id);
+    if (phaseId === null) return;
+    const applied = retirementRef.current?.restartReloaded(phaseId, phaseItems(phase).map(itemInstanceIdOf));
+    if (applied) applyRecord(phaseId, EMPTY_OUTCOME_RECORD);
+  }, [applyRecord]);
 
   const outcomesByPhaseId = useMemo(() => Object.fromEntries(
     Object.entries(recordsByPhaseId).map(([phaseId, record]) => [phaseId, record?.tasks ?? {}])
