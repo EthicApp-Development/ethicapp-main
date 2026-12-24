@@ -13,6 +13,7 @@ import {
   timerState,
   wasExtended
 } from '../../utils/phaseClock.js';
+import { isPhaseRestart } from './activityChanges.js';
 
 /**
  * Follows the phase clock of one activity for the student app (epic #1105,
@@ -30,6 +31,11 @@ import {
  * - `onPhaseTransition` to a later phase hides the old phase's clock at
  *   once, and waits for the `onPhaseClock` that follows it; when none comes
  *   within `transitionFallbackMs`, the clock is read.
+ * - `onPhaseTransition` with reason "restart" for the clock's phase (epic
+ *   #1414) does the same for the phase's new run: its clock starts again
+ *   from the `onPhaseClock` that follows, with nothing announced (the page
+ *   shows its own notice) and never as added time. A read in flight when
+ *   the restart arrives is followed by another one.
  * - The count ticks with a timeout aligned to the next change of the shown
  *   second, and is computed from the server's time each time, never
  *   accumulated: a tick that comes late after a sleep shows the right time.
@@ -130,6 +136,8 @@ export function createPhaseClockTracker({
   // The deadline whose 00:00 already asked for a recheck.
   let timeUpCheckedFor = null;
   let extendedUntil = 0;
+  // The next clock starts a restarted phase's new run.
+  let restartedRun = false;
   let announcement = null;
   let announcementSeq = 0;
   let snapshot = HIDDEN_TIMER_SNAPSHOT;
@@ -241,12 +249,14 @@ export function createPhaseClockTracker({
     }
 
     const previous = clock;
+    const quiet = restartedRun;
+    restartedRun = false;
     transitionTimer = clearTimer(transitionTimer);
 
     clock = incoming;
     offset = computeOffset(incoming.serverNowMs, localTimes);
 
-    if (isTimedClock(incoming)) {
+    if (isTimedClock(incoming) && !quiet) {
       if (wasExtended(previous, incoming)) {
         extendedUntil = now() + extendedNoticeMs;
         lastSeconds = null;
@@ -264,6 +274,33 @@ export function createPhaseClockTracker({
     }
     hasClock = true;
     update();
+  }
+
+  function waitForClock() {
+    transitionTimer = clearTimer(transitionTimer);
+    transitionTimer = timers.setTimeout(() => {
+      transitionTimer = null;
+      refresh();
+    }, transitionFallbackMs);
+  }
+
+  // The phase keeps its id and number, so the old run's clock would pass
+  // for the new one's: it is dropped, with what was tracked of it.
+  function restartPhase(phaseId) {
+    if (clock && clock.phaseId !== null && phaseId !== null && clock.phaseId !== phaseId) {
+      // The clock already describes another (later) phase.
+      return;
+    }
+    clock = null;
+    trackedPhaseId = null;
+    lastSeconds = null;
+    timeUpCheckedFor = null;
+    extendedUntil = 0;
+    restartedRun = true;
+    recheckTimer = clearTimer(recheckTimer);
+    if (inFlight) queued = true;
+    update();
+    waitForClock();
   }
 
   function refresh() {
@@ -318,6 +355,11 @@ export function createPhaseClockTracker({
       const payloadSessionId = positiveInteger(payload?.sessionId);
       if (payloadSessionId !== null && payloadSessionId !== activeSessionId) return;
 
+      if (isPhaseRestart(payload)) {
+        restartPhase(positiveInteger(payload?.phaseId));
+        return;
+      }
+
       const phaseNumber = positiveInteger(payload?.phaseNumber);
       if (phaseNumber !== null && Number.isInteger(clock?.phaseNumber) && phaseNumber <= clock.phaseNumber) {
         // The clock already describes this phase or a later one.
@@ -334,11 +376,7 @@ export function createPhaseClockTracker({
         }
       }
 
-      transitionTimer = clearTimer(transitionTimer);
-      transitionTimer = timers.setTimeout(() => {
-        transitionTimer = null;
-        refresh();
-      }, transitionFallbackMs);
+      waitForClock();
     },
 
     /** The page became visible: catch up at once, then read the clock. */

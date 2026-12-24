@@ -4,6 +4,7 @@ import { describeApiError, withReference } from '../api/apiErrors.js';
 import { studentApi, legacyUserApi } from '../api/studentApi.js';
 import { fetchStudentExternalResults } from '../api/studentExternalResults.js';
 import { useI18n } from '../app/providers.jsx';
+import ActivityChangeNotices from '../components/session-detail/ActivityChangeNotices.jsx';
 import ActivityTabsPanel from '../components/session-detail/ActivityTabsPanel.jsx';
 import DeadlineDraftNotice from '../components/session-detail/DeadlineDraftNotice.jsx';
 import PhaseTimer from '../components/session-detail/PhaseTimer.jsx';
@@ -12,6 +13,7 @@ import WaitingStatePanel from '../components/session-detail/WaitingStatePanel.js
 import { CaseVideosProvider } from '../context/CaseVideosContext.jsx';
 import { useStudentActivityState } from '../context/StudentActivityStateContext.jsx';
 import { errorLogDetails } from '../utils/logDetails.js';
+import { useActivityChangeNotices } from './session-detail/hooks/useActivityChangeNotices.js';
 import { useActivityPhaseTimer } from './session-detail/hooks/useActivityPhaseTimer.js';
 import { useActivityRealtimeSync } from './session-detail/hooks/useActivityRealtimeSync.js';
 import { useChatPhaseGroups } from './session-detail/hooks/useChatPhaseGroups.js';
@@ -508,53 +510,6 @@ export default function ActivityPage() {
     return Number.isInteger(phaseId) && phaseId > 0 && phaseId !== Number(currentPhaseIdRef.current);
   }, [selectedSession, session.uid]);
 
-  const { realtimeIssue, connectionStatus, updateNow, connectedSocket } = useActivityRealtimeSync({
-    session,
-    selectedSession,
-    currentPhaseIdRef,
-    currentGroupIdRef,
-    loadCurrentPhaseState,
-    loadFullState,
-    dispatch,
-    setChatRefreshTokenByRoomId,
-    activityCurrentPhaseId: activityState?.descriptor?.currentPhaseId,
-    setGroupIdByPhaseId,
-    setGroupContextByPhaseId,
-    onExternalServiceResult: handleExternalServiceResult,
-    // Catches up with results published between the opening load and the
-    // room's join, however late the first connection is (#1143).
-    onUserRoomJoined: externalResultsLoader.subscribed,
-    // After a reconnect (after #1108, the socket has rejoined its rooms).
-    onReconnect: externalResultsLoader.reconnected,
-    refreshActivity,
-    probeActivity
-  });
-
-  // The "Update activity" action, for views where a browser reload is not
-  // at hand, such as an LMS iframe (#626). The button stays disabled while
-  // the update runs and while further updates are held, saying the activity
-  // is up to date, so repeated clicks cost nothing and the student sees that
-  // the update worked.
-  const handleUpdateActivity = useCallback(async () => {
-    window.clearTimeout(activityUpdateTimerRef.current);
-    setActivityUpdate('running');
-    const { ok, held, heldUntil } = await updateNow();
-    if (ok && !held) externalResultsLoader.reconnected();
-    setActivityUpdate(ok ? 'done' : 'failed');
-    activityUpdateTimerRef.current = window.setTimeout(
-      () => setActivityUpdate('idle'),
-      Math.max(0, heldUntil - Date.now())
-    );
-  }, [externalResultsLoader, updateNow]);
-
-  // Another activity starts without the last one's update outcome.
-  useEffect(() => {
-    window.clearTimeout(activityUpdateTimerRef.current);
-    setActivityUpdate('idle');
-  }, [selectedSessionId]);
-
-  useEffect(() => () => window.clearTimeout(activityUpdateTimerRef.current), []);
-
   // The chat of an earlier phase, or of any phase of a finished activity,
   // opens read-only once the student's group there is known (#1168).
   useChatPhaseGroups({
@@ -653,7 +608,7 @@ export default function ActivityPage() {
   // whether it keeps drafts (utils/phaseDrafts.js, #1377); the page never
   // reads the design's type.
   const canKeepDrafts = session.isAuthenticated && Boolean(selectedSession) && shouldLoadActivityData;
-  const { draftsByPhaseId, draftsRef, setItemDraft } = usePhaseDrafts({
+  const { draftsByPhaseId, draftsRef, setItemDraft, keepDraftsOfPhaseItems } = usePhaseDrafts({
     userId: session.uid,
     sessionId: selectedSession?.id,
     phases: activityState?.phases,
@@ -670,6 +625,78 @@ export default function ActivityPage() {
     submitActivityResponse,
     loadFullState
   });
+  const { phaseReloaded: deadlinePhaseReloaded } = deadlineDrafts;
+
+  // Corrections and restarts of the activity (epic #1414, #1422): their
+  // notices, and what a restart drops once the phase is reloaded.
+  // `contentRevision` makes the phases load their previous responses again,
+  // where an earlier phase's corrected text shows.
+  const {
+    notices: activityNotices,
+    showNotices,
+    clearNotices,
+    dismissNotice: dismissActivityNotice
+  } = useActivityChangeNotices(selectedSessionId);
+  const [contentRevision, setContentRevision] = useState(0);
+  const activityChanges = useMemo(() => ({
+    showNotices,
+    clearNotices,
+    phaseRestartReloaded: ({ phase }) => {
+      if (!phase) return;
+      keepDraftsOfPhaseItems(phase);
+      deadlinePhaseReloaded(phase);
+    },
+    contentChanged: () => setContentRevision((revision) => revision + 1)
+  }), [clearNotices, deadlinePhaseReloaded, keepDraftsOfPhaseItems, showNotices]);
+
+  const { realtimeIssue, connectionStatus, updateNow, connectedSocket } = useActivityRealtimeSync({
+    session,
+    selectedSession,
+    currentPhaseIdRef,
+    currentGroupIdRef,
+    loadCurrentPhaseState,
+    loadFullState,
+    dispatch,
+    setChatRefreshTokenByRoomId,
+    activityCurrentPhaseId: activityState?.descriptor?.currentPhaseId,
+    setGroupIdByPhaseId,
+    setGroupContextByPhaseId,
+    onExternalServiceResult: handleExternalServiceResult,
+    // Catches up with results published between the opening load and the
+    // room's join, however late the first connection is (#1143).
+    onUserRoomJoined: externalResultsLoader.subscribed,
+    // After a reconnect (after #1108, the socket has rejoined its rooms).
+    onReconnect: externalResultsLoader.reconnected,
+    refreshActivity,
+    probeActivity,
+    activityChanges
+  });
+
+  // The "Update activity" action, for views where a browser reload is not
+  // at hand, such as an LMS iframe (#626). The button stays disabled while
+  // the update runs and while further updates are held, saying the activity
+  // is up to date, so repeated clicks cost nothing and the student sees that
+  // the update worked.
+  const handleUpdateActivity = useCallback(async () => {
+    window.clearTimeout(activityUpdateTimerRef.current);
+    setActivityUpdate('running');
+    const { ok, held, heldUntil } = await updateNow();
+    if (ok && !held) externalResultsLoader.reconnected();
+    setActivityUpdate(ok ? 'done' : 'failed');
+    activityUpdateTimerRef.current = window.setTimeout(
+      () => setActivityUpdate('idle'),
+      Math.max(0, heldUntil - Date.now())
+    );
+  }, [externalResultsLoader, updateNow]);
+
+  // Another activity starts without the last one's update outcome.
+  useEffect(() => {
+    window.clearTimeout(activityUpdateTimerRef.current);
+    setActivityUpdate('idle');
+  }, [selectedSessionId]);
+
+  useEffect(() => () => window.clearTimeout(activityUpdateTimerRef.current), []);
+
   const hasCaseTab = localState.caseDocumentUrl.trim().length > 0 || Boolean(localState.caseDocument);
 
   const tabEntries = useMemo(() => {
@@ -866,6 +893,11 @@ export default function ActivityPage() {
                     onDismiss={deadlineDrafts.dismissNotice}
                     t={t}
                   />
+                  <ActivityChangeNotices
+                    notices={activityNotices}
+                    onDismiss={dismissActivityNotice}
+                    t={t}
+                  />
                   <ActivityTabsPanel
                     tabEntries={tabEntries}
                     activeTab={localState.activeTab}
@@ -889,6 +921,7 @@ export default function ActivityPage() {
                     onToggleExternalResult={onToggleExternalResult}
                     locale={locale}
                     userId={session.uid}
+                    contentRevision={contentRevision}
                   />
                 </CaseVideosProvider>
               ) : null}
