@@ -32,6 +32,14 @@
                 <p class="text-muted" ng-if="!arc.loading && !arc.loadFailed && arc.itemTypes.length === 0">
                     {{ 'activity_reports_no_items' | translate }}
                 </p>
+                <!-- What phase restarts replaced (epic #1414, #1423), left out by default -->
+                <div class="checkbox activity-reports-superseded">
+                    <label>
+                        <input type="checkbox" ng-model="arc.includeSuperseded">
+                        {{ 'activity_reports_include_superseded' | translate }}
+                    </label>
+                    <p class="help-block">{{ 'activity_reports_include_superseded_help' | translate }}</p>
+                </div>
                 <button type="button" class="btn btn-default btn-sm" ng-repeat="itemType in arc.itemTypes"
                         ng-click="arc.downloadResponses(itemType)">
                     <i class="fa-solid fa-file-alt text-primary" aria-hidden="true"></i>

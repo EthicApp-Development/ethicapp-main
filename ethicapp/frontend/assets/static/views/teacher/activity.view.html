@@ -90,6 +90,12 @@
                         {{ 'activity_design_tab_title' | translate }}
                     </a>
                 </li>
+                <li role="presentation" ng-class="{ active: dc.isMainTabSelected('corrections') }">
+                    <a href="" role="tab" ng-click="dc.selectMainTab('corrections')"
+                        aria-selected="{{ dc.isMainTabSelected('corrections') ? 'true' : 'false' }}">
+                        {{ 'corrections_tab_title' | translate }}
+                    </a>
+                </li>
                 <li role="presentation" ng-class="{ active: dc.isMainTabSelected('participants') }">
                     <a href="" role="tab" ng-click="dc.selectMainTab('participants')"
                         aria-selected="{{ dc.isMainTabSelected('participants') ? 'true' : 'false' }}">
@@ -173,6 +179,21 @@
                     {{ 'design_explanation_text' | translate }}
                 </h4>
                 <design-viewer design="dc.designObj" case-videos="dc.associatedCase.videos"></design-viewer>
+            </div>
+
+            <!-- Corrections (epic #1414, #1423): correct items and
+                 instructions, edit a phase's questions, and the history.
+                 Built when the tab opens. -->
+            <div role="tabpanel" class="activity-dashboard-panel" ng-if="dc.isMainTabSelected('corrections')">
+                <activity-corrections
+                    session-id="dc.sessionId"
+                    descriptor="dc.activityState.descriptor"
+                    design-id="dc.activityState.descriptor.designId"
+                    selected-phase-id="dc.selectedPhaseId"
+                    case-videos="dc.associatedCase.videos"
+                    version="dc.correctionsVersion"
+                    impact-of="dc.phaseImpact(phaseId)"
+                    on-corrected="dc.afterCorrection(result)"></activity-corrections>
             </div>
 
             <!-- Participants: read again whenever the tab opens -->

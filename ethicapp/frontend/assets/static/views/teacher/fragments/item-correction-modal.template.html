@@ -1,0 +1,154 @@
+<!-- The dashboard's "Correct" dialog for one item (epic #1414, #1423):
+     its texts, its structural fields, an optional reason and "Also correct
+     the design"; then, for the phase in progress, the restart confirmation;
+     and with "Also correct the design", what reached the design.
+     services/item-correction-dialog.service.js. -->
+<div class="modal-header">
+    <button type="button" class="close" ng-click="$ctrl.cancel()" ng-disabled="$ctrl.submitting"
+        ng-if="$ctrl.step !== 'result'" aria-label="{{ 'cancel' | translate }}">
+        <span aria-hidden="true">&times;</span>
+    </button>
+    <h4 id="itemCorrectionTitle" class="modal-title">
+        {{ 'corrections_item_dialog_title' | translate:{ item: $ctrl.item.number, phase: $ctrl.phase.number } }}
+    </h4>
+</div>
+
+<div id="itemCorrectionBody" class="modal-body correction-dialog-body"
+    aria-busy="{{ $ctrl.submitting ? 'true' : 'false' }}">
+    <!-- Editing -->
+    <div ng-if="$ctrl.step === 'edit'">
+        <p class="text-muted correction-dialog-revision" ng-if="$ctrl.item.revision > 1">
+            {{ 'corrections_item_revision' | translate:{ revision: $ctrl.item.revision } }}
+        </p>
+
+        <fieldset class="correction-fieldset">
+            <legend>{{ 'corrections_text_fields_title' | translate }}</legend>
+            <p class="help-block">{{ 'corrections_text_fields_help' | translate }}</p>
+            <div class="form-group">
+                <label for="item-correction-question" ng-if="$ctrl.questionEditor === 'plain'">{{ 'questionText' | translate }}</label>
+                <span class="control-label correction-label" ng-if="$ctrl.questionEditor === 'markdown'">{{ 'questionText' | translate }}</span>
+                <textarea id="item-correction-question" class="form-control" rows="3"
+                    ng-if="$ctrl.questionEditor === 'plain'"
+                    ng-class="{ 'input-warning': $ctrl.isBlank($ctrl.definition.q_text) }"
+                    ng-model="$ctrl.definition.q_text"></textarea>
+                <rich-text-editor ng-if="$ctrl.questionEditor === 'markdown'"
+                    text="$ctrl.definition.q_text"
+                    content-type="$ctrl.definition.q_text_content_type"
+                    label="{{ 'questionText' | translate }}"
+                    invalid="$ctrl.isBlank($ctrl.definition.q_text)"
+                    on-change="$ctrl.setQuestionText(text)">
+                </rich-text-editor>
+            </div>
+            <div class="row">
+                <div class="col-sm-6 form-group">
+                    <label for="item-correction-left-pole">{{ 'corrections_left_pole' | translate }}</label>
+                    <input type="text" id="item-correction-left-pole" class="form-control"
+                        ng-class="{ 'input-warning': $ctrl.isBlank($ctrl.definition.l_pole) }"
+                        ng-model="$ctrl.definition.l_pole">
+                </div>
+                <div class="col-sm-6 form-group">
+                    <label for="item-correction-right-pole">{{ 'corrections_right_pole' | translate }}</label>
+                    <input type="text" id="item-correction-right-pole" class="form-control"
+                        ng-class="{ 'input-warning': $ctrl.isBlank($ctrl.definition.r_pole) }"
+                        ng-model="$ctrl.definition.r_pole">
+                </div>
+            </div>
+        </fieldset>
+
+        <fieldset class="correction-fieldset" ng-disabled="!$ctrl.structureEditable">
+            <legend>{{ 'corrections_structural_fields_title' | translate }}</legend>
+            <p class="help-block" ng-if="$ctrl.phase.status === 'current'">{{ 'corrections_structural_note_current' | translate }}</p>
+            <p class="help-block" ng-if="$ctrl.phase.status === 'pending'">{{ 'corrections_structural_note_pending' | translate }}</p>
+            <p class="help-block" ng-if="$ctrl.phase.status === 'finished'">{{ 'corrections_structural_note_finished' | translate }}</p>
+            <div class="form-group correction-points">
+                <label for="item-correction-points">{{ 'corrections_points' | translate }}</label>
+                <input type="number" id="item-correction-points" class="form-control input-sm"
+                    min="{{ $ctrl.minPoints }}" max="{{ $ctrl.maxPoints }}" step="1"
+                    ng-model="$ctrl.definition.points">
+            </div>
+            <div class="checkbox">
+                <label>
+                    <input type="checkbox" ng-model="$ctrl.definition.just_required"
+                        ng-change="$ctrl.normalizeJustification()">
+                    {{ 'justification_required_label' | translate }}
+                </label>
+            </div>
+            <div class="checkbox" ng-if="$ctrl.definition.just_required">
+                <label>
+                    <input type="checkbox" ng-model="$ctrl.definition.justification_minimum_length_required"
+                        ng-change="$ctrl.normalizeJustification()">
+                    {{ 'ranking_justification_minlength_text' | translate }}
+                </label>
+            </div>
+            <div class="form-group correction-points"
+                ng-if="$ctrl.definition.just_required && $ctrl.definition.justification_minimum_length_required">
+                <label for="item-correction-min-length">{{ 'min_words_label' | translate }}</label>
+                <input type="number" id="item-correction-min-length" class="form-control input-sm"
+                    min="{{ $ctrl.minJustificationLength }}" step="1"
+                    ng-model="$ctrl.definition.min_just_length">
+            </div>
+        </fieldset>
+
+        <p class="correction-change-summary" role="status">
+            <span ng-if="$ctrl.change().kind === 'none'" class="text-muted">{{ 'corrections_change_none' | translate }}</span>
+            <span ng-if="$ctrl.change().kind === 'text'">{{ 'corrections_change_text' | translate }}</span>
+            <span ng-if="$ctrl.plan().action === 'structural' && $ctrl.plan().restart" class="text-warning">
+                <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                {{ 'corrections_change_structural_current' | translate }}
+            </span>
+            <span ng-if="$ctrl.plan().action === 'structural' && !$ctrl.plan().restart">{{ 'corrections_change_structural_pending' | translate }}</span>
+            <span ng-if="$ctrl.plan().action === 'refused'" class="text-danger">{{ 'corrections_structural_note_finished' | translate }}</span>
+        </p>
+
+        <div class="form-group" ng-if="$ctrl.takesReason">
+            <label for="item-correction-reason">{{ 'corrections_reason_label' | translate }}</label>
+            <textarea id="item-correction-reason" class="form-control" rows="2"
+                maxlength="{{ $ctrl.reasonMaxLength }}"
+                placeholder="{{ 'corrections_reason_placeholder' | translate }}"
+                ng-model="$ctrl.form.reason"></textarea>
+        </div>
+
+        <div class="checkbox">
+            <label>
+                <input type="checkbox" ng-model="$ctrl.form.applyToDesign">
+                {{ 'corrections_apply_to_design' | translate }}
+            </label>
+            <p class="help-block">{{ 'corrections_apply_to_design_help' | translate }}</p>
+        </div>
+
+        <div ng-include="'/assets/static/views/teacher/fragments/correction-error.template.html'"></div>
+    </div>
+
+    <!-- The restart of the phase in progress, confirmed before anything is sent -->
+    <div ng-if="$ctrl.step === 'confirm-restart'"
+        ng-include="'/assets/static/views/teacher/fragments/correction-restart-confirm.template.html'"></div>
+
+    <!-- What reached the library design -->
+    <div ng-if="$ctrl.step === 'result'"
+        ng-include="'/assets/static/views/teacher/fragments/correction-design-result.template.html'"></div>
+</div>
+
+<div class="modal-footer">
+    <div ng-if="$ctrl.step === 'edit'">
+        <button type="button" class="btn btn-default" ng-disabled="$ctrl.submitting"
+            ng-click="$ctrl.cancel()">{{ 'cancel' | translate }}</button>
+        <button type="button" class="btn btn-primary item-correction-save"
+            ng-disabled="!$ctrl.canSave()" ng-click="$ctrl.save()">
+            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true" ng-if="$ctrl.submitting"></i>
+            {{ ($ctrl.submitting ? 'corrections_saving' : 'corrections_save') | translate }}
+        </button>
+    </div>
+    <div ng-if="$ctrl.step === 'confirm-restart'">
+        <button type="button" class="btn btn-default" ng-disabled="$ctrl.submitting"
+            ng-click="$ctrl.backToEdit()">{{ 'corrections_back' | translate }}</button>
+        <button type="button" class="btn btn-danger item-correction-restart"
+            ng-disabled="$ctrl.submitting" ng-click="$ctrl.confirmRestart()">
+            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true" ng-if="$ctrl.submitting"></i>
+            {{ 'corrections_restart_and_correct' | translate }}
+        </button>
+    </div>
+    <div ng-if="$ctrl.step === 'result'">
+        <button type="button" class="btn btn-primary" autofocus
+            ng-click="$ctrl.close()">{{ 'corrections_close' | translate }}</button>
+    </div>
+</div>

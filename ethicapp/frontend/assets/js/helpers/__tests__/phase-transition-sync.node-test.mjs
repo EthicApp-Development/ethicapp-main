@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import {
     TRANSITION_ACTIONS,
     isDeadlineAdvance,
+    isRestart,
     phaseTransitionAction,
     phaseTransitionNotice,
 } from "../phase-transition-sync.js";
@@ -49,6 +50,17 @@ describe("phaseTransitionAction", () => {
             TRANSITION_ACTIONS.IGNORE);
         assert.equal(phaseTransitionAction(event({ phaseId: 40, phaseNumber: 1 }), context()),
             TRANSITION_ACTIONS.IGNORE);
+    });
+
+    it("applies a restart of the phase the dashboard shows as current (#1423)", () => {
+        const restart = event({ phaseId: 41, phaseNumber: 2, reason: "restart" });
+        assert.equal(phaseTransitionAction(restart, context()), TRANSITION_ACTIONS.APPLY);
+        assert.equal(isRestart(restart), true);
+        assert.equal(isRestart(event()), false);
+        assert.equal(phaseTransitionAction(event({ phaseId: 40, phaseNumber: 1, reason: "restart" }),
+            context()), TRANSITION_ACTIONS.IGNORE, "an earlier phase is never restarted");
+        assert.equal(phaseTransitionAction(restart,
+            context({ descriptor: descriptor(undefined, "finished") })), TRANSITION_ACTIONS.IGNORE);
     });
 
     it("defers while this dashboard's own start is running", () => {

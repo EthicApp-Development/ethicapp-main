@@ -28,13 +28,15 @@ import {
 } from "../../helpers/response-detail.js";
 import { hiddenNamePhase, pseudonymNumberMap } from "../../helpers/hidden-names.js";
 import { isSessionEvent } from "../../helpers/phase-clock-state.js";
-import { isDeadlineAdvance } from "../../helpers/phase-transition-sync.js";
+import { isDeadlineAdvance, isRestart } from "../../helpers/phase-transition-sync.js";
 import { lastPhaseDeadlineNotice, reachedDeadline } from "../../helpers/phase-deadline-notice.js";
 import { isMissingCaseInputsError } from "../../helpers/design-case-inputs.js";
+import { restartImpact } from "../../helpers/phase-restart.js";
 
 const TOAST_CONTAINER = "activity-dashboard-toast-container";
 const DEADLINE_TOAST_TIMEOUT_MS = 8000;
 const MISSING_CASE_INPUTS_TOAST_TIMEOUT_MS = 12000;
+const CORRECTION_TOAST_TIMEOUT_MS = 6000;
 
 /*eslint func-style: ["error", "expression"]*/
 export function DashboardController($scope, $routeParams, $http,
@@ -114,6 +116,10 @@ export function DashboardController($scope, $routeParams, $http,
 
     // Titles the browser tab by the activity once the dashboard knows it.
     let documentTitle = null;
+
+    // Grows each time the dashboard reads a correction or a restart (epic
+    // #1414, #1423), so the Corrections tab reads its history again.
+    vm.correctionsVersion = 0;
 
     // The notice for the last phase's deadline in a hard-mode activity
     // (#1116, helpers/phase-deadline-notice.js): null, or `{ key, phaseId,
@@ -499,6 +505,9 @@ export function DashboardController($scope, $routeParams, $http,
             vm.phaseDeadlineHandler);
         ActivityStateService.registerListener("onActivityResynced",
             vm.activityResyncHandler);
+        // Corrections of items or instructions (epic #1414, #1423).
+        ActivityStateService.registerListener("onItemsCorrected",
+            vm.itemsCorrectedHandler);
 
         $scope.$on("$destroy", () => {
             ActivityStateService.unregisterListener("onStudentJoined",
@@ -518,6 +527,8 @@ export function DashboardController($scope, $routeParams, $http,
                 vm.phaseDeadlineHandler);
             ActivityStateService.unregisterListener("onActivityResynced",
                 vm.activityResyncHandler);
+            ActivityStateService.unregisterListener("onItemsCorrected",
+                vm.itemsCorrectedHandler);
 
             // Stop ActivityStateService listening to events from the current session
             unsubscribeHandler();
@@ -627,21 +638,27 @@ export function DashboardController($scope, $routeParams, $http,
         }
     };
 
-    vm.updateDashboardPhaseData = async (phaseId) => {    
+    // Reads a phase's data again. `fresh` rebuilds its rows from scratch
+    // instead of updating them in place: after a correction or a restart
+    // (epic #1414) the items and their instances may have changed.
+    vm.updateDashboardPhaseData = async (phaseId, { fresh = false } = {}) => {
         const updateKey = Number(phaseId);
         const updateState = vm.dashboardPhaseUpdateState.get(updateKey) || {
             inProgress: false,
-            queued: false,
+            queued:     false,
+            fresh:      false,
         };
 
         if (updateState.inProgress) {
             updateState.queued = true;
+            updateState.fresh = updateState.fresh || fresh;
             vm.dashboardPhaseUpdateState.set(updateKey, updateState);
             return;
         }
 
         updateState.inProgress = true;
         updateState.queued = false;
+        updateState.fresh = false;
         vm.dashboardPhaseUpdateState.set(updateKey, updateState);
 
         try {
@@ -665,8 +682,10 @@ export function DashboardController($scope, $routeParams, $http,
                 }
             }
             else {
-                // Load the phase data partially, i.e., update the state, not fully recreate it.
-                const updatedData = await vm.loadDashboardPhaseData(phaseId, phaseData.state);
+                // Load the phase data partially, i.e., update the state, not
+                // fully recreate it, unless a fresh read was asked for.
+                const updatedData = await vm.loadDashboardPhaseData(phaseId,
+                    fresh ? null : phaseData.state);
                 if (updatedData) {
                     $scope.$applyAsync(() => {
                         const index = vm.dashboardPhaseData.findIndex(pd => pd.descriptor.id == phaseId);
@@ -679,10 +698,12 @@ export function DashboardController($scope, $routeParams, $http,
         } finally {
             const latestUpdateState = vm.dashboardPhaseUpdateState.get(updateKey);
             if (latestUpdateState?.queued) {
+                const queuedFresh = latestUpdateState.fresh === true;
                 latestUpdateState.inProgress = false;
                 latestUpdateState.queued = false;
+                latestUpdateState.fresh = false;
                 vm.dashboardPhaseUpdateState.set(updateKey, latestUpdateState);
-                vm.updateDashboardPhaseData(phaseId);
+                vm.updateDashboardPhaseData(phaseId, { fresh: queuedFresh });
                 return;
             }
 
@@ -724,7 +745,9 @@ export function DashboardController($scope, $routeParams, $http,
                 previousState: phaseState,
             });
 
-            return { descriptor: phaseDescriptor, items, state };
+            // The message counts stay with the phase: a restart's
+            // confirmation counts what moves to the superseded run.
+            return { descriptor: phaseDescriptor, items, state, chatMessageCount };
         } catch (error) {
             console.error(`Failed to load dashboard state for phaseId: ${phaseId}`, error);
             return null;
@@ -821,6 +844,10 @@ export function DashboardController($scope, $routeParams, $http,
         if (!isSessionEvent(notice, vm.sessionId) || !vm.activityState || !vm.designObj) {
             return;
         }
+        if (isRestart(notice)) {
+            await vm.phaseRestartHandler(notice);
+            return;
+        }
 
         vm.isActivityFinished = vm.checkActivityFinished();
         $scope.$applyAsync(() => {
@@ -833,6 +860,122 @@ export function DashboardController($scope, $routeParams, $http,
         if (isDeadlineAdvance(notice)) {
             vm.showDeadlineAdvanceToast(notice.phaseNumber);
         }
+    };
+
+    // The design the activity runs is its snapshot, which corrections change
+    // (epic #1414): the descriptor read again carries the corrected one.
+    vm.refreshDesign = function() {
+        const design = vm.activityState?.descriptor?.design;
+        if (design && typeof design === "object") {
+            vm.designObj = design;
+        }
+    };
+
+    // The phase in progress restarted (epic #1414, #1423), from this
+    // dashboard or another one: ActivityStateService has read the phases,
+    // the descriptor and the responses again. The phase's rows are rebuilt
+    // with its new item instances, chat rooms and message counts; the
+    // detail panel of that phase closes, since its chat room closed. The
+    // dashboard stays on the tab the teacher is on.
+    vm.phaseRestartHandler = async function(notice) {
+        vm.refreshDesign();
+        if (vm.detail && Number(vm.detail.phaseId) === Number(notice.phaseId)) {
+            $scope.$applyAsync(() => vm.closeResponseDetail());
+        }
+        await vm.updateDashboardPhaseData(notice.phaseId, { fresh: true });
+        $scope.$applyAsync(() => {
+            vm.correctionsVersion += 1;
+            vm.refreshDeadlineNotice();
+        });
+    };
+
+    // Items or instructions were corrected (epic #1414, #1423):
+    // ActivityStateService has read the descriptor (with the corrected
+    // snapshot) and the responses again. A started phase's rows are rebuilt
+    // with the corrected texts; a phase not started (`phaseId` null) only
+    // changed the snapshot.
+    vm.itemsCorrectedHandler = async function(notice) {
+        if (!isSessionEvent(notice, vm.sessionId) || !vm.activityState) {
+            return;
+        }
+        $scope.$applyAsync(() => vm.refreshDesign());
+        const phaseId = Number(notice.phaseId);
+        if (Number.isInteger(phaseId) && phaseId > 0) {
+            await vm.updateDashboardPhaseData(phaseId, { fresh: true });
+        }
+        $scope.$applyAsync(() => {
+            vm.correctionsVersion += 1;
+        });
+    };
+
+    // What a restart of a started phase moves to the superseded run, from
+    // the data the dashboard has (helpers/phase-restart.js).
+    vm.phaseImpact = function(phaseId) {
+        const phaseData = selectedPhaseData(vm.dashboardPhaseData, phaseId);
+        return restartImpact(phaseData, vm.activityState?.responses);
+    };
+
+    // The restart dialog's context (activity controls): the phase in
+    // progress, or null when there is none or the activity is finished.
+    vm.canRestartPhase = function() {
+        const descriptor = vm.activityState?.descriptor;
+        return Boolean(descriptor?.currentPhase?.id) && !vm.isActivityFinished
+            && descriptor.status !== "finished" && descriptor.archived !== true;
+    };
+
+    vm.restartContext = function() {
+        if (!vm.canRestartPhase()) {
+            return null;
+        }
+        const current = vm.activityState.descriptor.currentPhase;
+        return {
+            sessionId:   vm.sessionId,
+            phaseId:     Number(current.id),
+            phaseNumber: Number(current.number),
+            impact:      vm.phaseImpact(current.id),
+        };
+    };
+
+    // The restart dialog closed after a restart, or after finding the phase
+    // already restarted; either way the activity was read again.
+    vm.afterPhaseRestart = function(result) {
+        if (!result) {
+            return;
+        }
+        const key = result.alreadyRestarted
+            ? "dashboard_phase_already_restarted_toast"
+            : "dashboard_phase_restarted_toast";
+        vm.showCorrectionToast(key, { number: result.phaseNumber },
+            result.alreadyRestarted ? "warning" : "success");
+    };
+
+    // A correction dialog saved a correction (components/activity-corrections):
+    // the activity is read again now, without waiting for the socket event,
+    // and the teacher is told, "no change" included.
+    vm.afterCorrection = function(result) {
+        if (!result) {
+            return;
+        }
+        ActivityStateService.followCorrection(vm.sessionId, {
+            phaseId:          result.phaseId,
+            phaseNumber:      result.phaseNumber,
+            restartedPhaseId: result.restarted ? result.phaseId : null,
+        });
+        vm.showCorrectionToast(result.savedKey, { number: result.phaseNumber },
+            result.status === "unchanged" ? "info" : "success");
+    };
+
+    vm.showCorrectionToast = function(key, params, type) {
+        if (typeof toast?.create !== "function") {
+            return;
+        }
+        toast.create({
+            containerClass: TOAST_CONTAINER,
+            type,
+            dismissible:    true,
+            timeout:        CORRECTION_TOAST_TIMEOUT_MS,
+            message:        translateInstant(key, params),
+        });
     };
 
     vm.showMissingCaseInputsToast = function(refusal) {
@@ -894,6 +1037,7 @@ export function DashboardController($scope, $routeParams, $http,
         }
         vm.isActivityFinished = vm.checkActivityFinished();
         $scope.$applyAsync(() => {
+            vm.refreshDesign();
             vm.userList = Array.isArray(vm.activityState.users) ? vm.activityState.users : [];
             vm.reachedLastPhase = vm.lastPhaseReached();
             vm.refreshDeadlineNotice();

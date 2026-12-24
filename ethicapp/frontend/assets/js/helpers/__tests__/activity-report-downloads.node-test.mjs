@@ -20,6 +20,18 @@ describe("activity report downloads (#1375)", () => {
         assert.equal(chatTranscriptUrl(12), "/activity/12/chat_transcript");
     });
 
+    it("adds include_superseded only when asked (#1423)", () => {
+        assert.equal(responsesReportUrl(12, "semantic-differential", { includeSuperseded: true }),
+            "/activity/12/full_report?item_type=semantic-differential&include_superseded=true");
+        assert.equal(chatTranscriptUrl(12, { includeSuperseded: true }),
+            "/activity/12/chat_transcript?include_superseded=true");
+        for (const includeSuperseded of [false, "true", 1, undefined]) {
+            assert.equal(responsesReportUrl(12, "x", { includeSuperseded }),
+                "/activity/12/full_report?item_type=x");
+            assert.equal(chatTranscriptUrl(12, { includeSuperseded }), "/activity/12/chat_transcript");
+        }
+    });
+
     it("names each known item type by its key, and any other by the generic one", () => {
         assert.equal(itemTypeLabelKey("semantic-differential"),
             "activity_reports_item_type_semantic_differential");

@@ -7880,3 +7880,208 @@ button.launch-wizard-step-body:focus-visible .launch-wizard-step-name {
         flex-basis: 100%;
     }
 }
+
+/* Corrections of a running activity (epic #1414, #1423) */
+.dashboard-item-revision {
+    color: #8a6d3b;
+    margin-left: 4px;
+}
+
+.activity-restart-button {
+    margin-right: 4px;
+}
+
+.correction-phase-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.correction-phase-status {
+    color: #666;
+    font-size: 12px;
+    margin-left: 4px;
+}
+
+.correction-phase-picker .active .correction-phase-status {
+    color: inherit;
+}
+
+.correction-phase-heading {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: space-between;
+}
+
+.correction-phase-title {
+    font-size: 16px;
+    margin: 0;
+}
+
+.correction-phase-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.correction-section-title {
+    font-weight: 600;
+    margin: 14px 0 6px;
+}
+
+.correction-instructions {
+    border-left: 3px solid #ddd;
+    padding-left: 10px;
+}
+
+.correction-item-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.correction-item {
+    align-items: center;
+    border-top: 1px solid #eee;
+    display: grid;
+    gap: 2px 12px;
+    grid-template-columns: 1fr auto;
+    padding: 8px 0;
+}
+
+.correction-item-text {
+    grid-column: 1;
+}
+
+.correction-item-details {
+    font-size: 12px;
+    grid-column: 1;
+}
+
+.correction-item-action {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+}
+
+.correction-item-number,
+.correction-items-number {
+    font-weight: 600;
+    margin-right: 6px;
+}
+
+.correction-item-revision {
+    margin-left: 6px;
+}
+
+.correction-history {
+    margin-top: 20px;
+}
+
+.correction-history-heading {
+    align-items: center;
+    display: flex;
+    gap: 10px;
+    justify-content: space-between;
+}
+
+.correction-history-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.correction-history-entry {
+    border-top: 1px solid #eee;
+    padding: 6px 0;
+}
+
+.correction-history-time {
+    display: inline-block;
+    font-size: 12px;
+    min-width: 130px;
+}
+
+.correction-history-reason {
+    color: #555;
+    font-style: italic;
+    margin-left: 6px;
+}
+
+.correction-fieldset {
+    border-top: 1px solid #eee;
+    margin-bottom: 12px;
+    padding-top: 6px;
+}
+
+.correction-fieldset legend {
+    border: 0;
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.correction-points {
+    max-width: 220px;
+}
+
+.correction-label {
+    display: inline-block;
+    font-weight: 700;
+    margin-bottom: 5px;
+}
+
+.correction-change-summary {
+    margin: 8px 0 12px;
+}
+
+.correction-restart-title {
+    font-weight: 600;
+}
+
+.correction-restart-effects {
+    margin-bottom: 12px;
+}
+
+.correction-design-skipped-reason {
+    font-weight: 600;
+    margin-bottom: 2px;
+}
+
+.correction-items-list {
+    list-style: none;
+    margin: 0 0 10px;
+    padding: 0;
+}
+
+.correction-items-entry {
+    border-top: 1px solid #eee;
+    padding: 6px 0;
+}
+
+.correction-items-row {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+}
+
+.correction-items-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.correction-items-new {
+    margin-right: auto;
+}
+
+.correction-items-actions {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+}
+
+.activity-reports-superseded {
+    margin-bottom: 12px;
+}

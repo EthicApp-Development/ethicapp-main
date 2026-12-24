@@ -3,9 +3,11 @@
 //
 // The server sends it to every dashboard of the activity whenever a phase
 // starts: `{ sessionId, phaseId, phaseNumber, reason }`, `reason` being
-// "teacher" (a teacher's request, from this dashboard or another one) or
-// "deadline" (the deadline runner of a hard-mode activity). The dashboard
-// reads the phases again once per new phase:
+// "teacher" (a teacher's request, from this dashboard or another one),
+// "deadline" (the deadline runner of a hard-mode activity) or "restart" (the
+// teacher restarted the phase in progress, epic #1414: the phase keeps its id
+// and number, with new item instances and chat rooms). The dashboard reads
+// the phases again once per new phase, and after every restart:
 //
 // - "ignore": the event is for another activity, the activity is not loaded
 //   or is finished, or the dashboard already shows that phase or a later one
@@ -13,7 +15,8 @@
 // - "defer": this dashboard's own request to start the next phase is still
 //   running. That request reads the phases when it ends, after which the
 //   event is checked again, and is usually ignored;
-// - "apply": a phase the dashboard does not know yet started.
+// - "apply": a phase the dashboard does not know yet started, or the phase it
+//   shows as current restarted.
 
 import { isSessionEvent } from "./phase-clock-state.js";
 
@@ -26,6 +29,7 @@ export const TRANSITION_ACTIONS = Object.freeze({
 export const TRANSITION_REASONS = Object.freeze({
     TEACHER:  "teacher",
     DEADLINE: "deadline",
+    RESTART:  "restart",
 });
 
 /**
@@ -51,7 +55,8 @@ export function phaseTransitionAction(event, { sessionId, descriptor, ownStartPe
 
     const current = descriptor.currentPhase;
     if (current && Number(current.id) === Number(event.phaseId)) {
-        return TRANSITION_ACTIONS.IGNORE;
+        // A restart keeps the phase's id: its instances and rooms changed.
+        return isRestart(event) ? TRANSITION_ACTIONS.APPLY : TRANSITION_ACTIONS.IGNORE;
     }
     const eventNumber = Number(event.phaseNumber);
     if (current && Number.isFinite(eventNumber) && eventNumber <= Number(current.number)) {
@@ -84,6 +89,16 @@ export function phaseTransitionNotice(sessionId, descriptor, reason) {
         phaseNumber: Number(current.number),
         reason:      reason ?? null,
     };
+}
+
+/**
+ * Whether a transition event, or the notice built from it, is a restart of
+ * the phase in progress.
+ * @param {Object|null} event
+ * @returns {boolean}
+ */
+export function isRestart(event) {
+    return event?.reason === TRANSITION_REASONS.RESTART;
 }
 
 /**

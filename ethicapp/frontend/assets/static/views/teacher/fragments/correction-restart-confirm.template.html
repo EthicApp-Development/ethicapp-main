@@ -1,0 +1,12 @@
+<!-- The confirmation of a correction that restarts the phase in progress
+     (epic #1414, #1423): what moves to the superseded run, from
+     $ctrl.impact (helpers/phase-restart.js restartImpact()). Nothing is
+     sent before the teacher confirms. -->
+<div class="correction-restart-confirm">
+    <p class="correction-restart-title">
+        <i class="fa-solid fa-rotate-left text-warning" aria-hidden="true"></i>
+        {{ 'corrections_restart_confirm_title' | translate:{ number: $ctrl.phase.number } }}
+    </p>
+    <div ng-include="'/assets/static/views/teacher/fragments/phase-restart-impact.template.html'"></div>
+    <div ng-include="'/assets/static/views/teacher/fragments/correction-error.template.html'"></div>
+</div>
