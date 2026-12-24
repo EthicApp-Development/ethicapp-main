@@ -216,6 +216,7 @@ const enUS = {
     extended: 'Your teacher added time',
     announceFiveMinutes: '5 minutes left.',
     announceNewPhase: 'A new phase started. Time left: {{time}}.',
+    announceRestarted: 'The phase started again. Time left: {{time}}.',
     announceExtended: 'Your teacher added time. Time left: {{time}}.',
     hour: 'hour',
     hours: 'hours',

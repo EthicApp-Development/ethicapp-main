@@ -217,6 +217,7 @@ const esCL = {
     extended: 'El docente agregó tiempo',
     announceFiveMinutes: 'Quedan 5 minutos.',
     announceNewPhase: 'Comenzó una nueva fase. Tiempo restante: {{time}}.',
+    announceRestarted: 'La fase comenzó de nuevo. Tiempo restante: {{time}}.',
     announceExtended: 'El docente agregó tiempo. Tiempo restante: {{time}}.',
     hour: 'hora',
     hours: 'horas',

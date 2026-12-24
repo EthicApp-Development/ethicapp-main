@@ -504,11 +504,52 @@ test('a restart hides the old run\'s clock and takes the new deadline from the c
   assert.equal(snapshot.display, '10:00');
   assert.equal(snapshot.deadlineAt, clock.now() + 10 * MINUTE);
   assert.equal(snapshot.extended, false, 'a restart is not added time');
-  assert.equal(announcements(calls).length, announcedBefore, 'the page\'s notice says it, not the timer');
+  assert.deepEqual(snapshot.announcement,
+    { kind: 'restarted', id: snapshot.announcement.id, remainingSeconds: 600 },
+    'said as a restart with its time left, never as a new phase');
 
   // The new run counts down and announces its milestones as any phase.
   await clock.advance(5 * MINUTE + TICK);
-  assert.deepEqual(announcements(calls).slice(announcedBefore), ['fiveMinutes']);
+  assert.deepEqual(announcements(calls).slice(announcedBefore), ['restarted', 'fiveMinutes']);
+});
+
+test('a restart clears the words said before, and a phase restarted without a clock says none', async () => {
+  const { clock, server, calls, tracker } = setup();
+  await tracker.start();
+  // Time added earlier left words in the live region.
+  server.set({ endsAt: new Date(clock.now() + 20 * MINUTE).toISOString() });
+  tracker.handleClock(server.body());
+  assert.equal(tracker.snapshot().announcement.kind, 'extended');
+
+  tracker.handlePhaseTransition({ sessionId: 7, phaseId: 31, phaseNumber: 1, reason: 'restart' });
+  assert.equal(tracker.snapshot().announcement, null, 'cleared at once');
+
+  // The phase has no duration now: nothing is shown and nothing said.
+  server.set({ startedAt: new Date(clock.now()).toISOString(), endsAt: null });
+  tracker.handleClock(server.body());
+  assert.equal(tracker.snapshot().state, 'hidden');
+  assert.equal(tracker.snapshot().announcement, null);
+  assert.equal(calls.changes.at(-1).announcement, null);
+});
+
+test('a new phase without a clock leaves no words of the phase before', async () => {
+  const { clock, server, tracker } = setup();
+  await tracker.start();
+  tracker.handlePhaseTransition({ sessionId: 7, phaseId: 32, phaseNumber: 2, reason: 'teacher' });
+  server.set({
+    phaseId: 32,
+    phaseNumber: 2,
+    startedAt: new Date(clock.now()).toISOString(),
+    endsAt: new Date(clock.now() + 5 * MINUTE).toISOString()
+  });
+  tracker.handleClock(server.body());
+  assert.equal(tracker.snapshot().announcement.kind, 'newPhase');
+
+  tracker.handlePhaseTransition({ sessionId: 7, phaseId: 33, phaseNumber: 3, reason: 'teacher' });
+  server.set({ phaseId: 33, phaseNumber: 3, startedAt: new Date(clock.now()).toISOString(), endsAt: null });
+  tracker.handleClock(server.body());
+  assert.equal(tracker.snapshot().state, 'hidden');
+  assert.equal(tracker.snapshot().announcement, null);
 });
 
 test('a restart with no clock after it reads the clock; a read in flight is read again', async () => {
