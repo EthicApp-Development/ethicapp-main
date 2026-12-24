@@ -237,6 +237,37 @@ export class ExternalServiceJobsService {
         return Array.isArray(rows) && rows.length > 0;
     }
 
+    // Whether a phase restart superseded `itemInstanceId` or closed
+    // `chatRoomId` (epic #1414, #1430), read with both rows locked FOR SHARE:
+    // a restart that is superseding the instance or closing the room is
+    // waited for, and its commit is seen. Either id may be null; an unknown
+    // one is neither superseded nor closed.
+    async readReplacedReferences({ itemInstanceId = null, chatRoomId = null } = {}) {
+        const rows = await this._db(
+            `WITH instance AS (
+                 SELECT superseded_at IS NOT NULL AS superseded
+                 FROM item_instances
+                 WHERE id = $1::integer
+                 FOR SHARE
+             ),
+             room AS (
+                 SELECT closed_at IS NOT NULL AS closed
+                 FROM chat_rooms
+                 WHERE id = $2::integer
+                 FOR SHARE
+             )
+             SELECT COALESCE((SELECT superseded FROM instance), false)
+                        AS item_instance_superseded,
+                    COALESCE((SELECT closed FROM room), false) AS chat_room_closed`,
+            [itemInstanceId, chatRoomId]
+        );
+        const row = Array.isArray(rows) ? rows[0] : null;
+        return {
+            itemInstanceSuperseded: row?.item_instance_superseded === true,
+            chatRoomClosed:         row?.chat_room_closed === true,
+        };
+    }
+
     // Stores what the AI service reported when the job instantiated it (#737).
     async recordInstantiationReport(jobId, report) {
         await this._db(
