@@ -53,12 +53,16 @@
  * those of a change that committed before and precede those of one that
  * commits after, such as the next phase's start or the activity's finish.
  *
- * Two restarts of the same phase at once give one restart. `restartPhase()`
- * reads the phase's `started_at` before it waits for the session's lock, and
- * restartPhaseInTransaction() refuses with `changed` when, under the lock, it
- * is no longer that start: another restart committed in between. A client may
- * pass the start it shows instead (`expectedStartedAt`), so that a second
- * click after the first one finished is refused too.
+ * A repeated restart is refused only when the request names the start it
+ * restarts. restartPhaseInTransaction() refuses with `changed` when, under
+ * the session's lock, the phase's `started_at` is no longer the expected
+ * one: another restart committed in between. The client passes the start it
+ * shows (`expectedStartedAt`), which the dashboard always does, so a second
+ * request for the same run is refused however late it arrives. Without it,
+ * `restartPhase()` reads `started_at` when the request arrives, before it
+ * waits for the lock: two such requests give one restart only when the
+ * second one read the start before the first one committed, and two
+ * restarts otherwise.
  *
  * Lock order: the teacher's account FOR SHARE, then the session FOR UPDATE,
  * as phase start; every row of the phase (stage, instances, rooms, jobs) is

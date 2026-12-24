@@ -189,14 +189,16 @@ export function createPhaseStartRouter({
      *   `reason`, the teacher's note, is trimmed and stored, at most
      *   RESTART_REASON_MAX_LENGTH (500) characters. `expectedStartedAt` is
      *   the phase's start the teacher sees (the clock's `startedAt`); when
-     *   given, the restart is refused if the phase started again since. Two
-     *   requests sent at once restart the phase once either way.
+     *   given, the restart is refused if the phase started again since. Only
+     *   `expectedStartedAt` makes a repeated request safe, and the dashboard
+     *   always sends it. Without it the start is read when the request
+     *   arrives, so a second request restarts the phase once more unless it
+     *   read the start before the first one committed.
      * @returns 200 `{ status: "ok", phase: { id, number }, clock: { startedAt,
      *   endsAt }, restart: { id, restartedAt, supersededInstances,
      *   createdInstances, closedRooms, openedRooms, cancelledJobs } }`; 400
      *   INVALID_REQUEST for an invalid body; 404 PHASE_NOT_FOUND for an
-     *   unknown phase, another teacher's or one of another session (the
-     *   ownership check answers the first two without a code); 409 with
+     *   unknown phase, another teacher's or one of another session; 409 with
      *   `code` PHASE_NOT_CURRENT, ACTIVITY_FINISHED, ACTIVITY_ARCHIVED or
      *   PHASE_RESTARTED (with the phase's `startedAt`)
      *   when another restart came first; 422 INVALID_PHASE_DESIGN when the
