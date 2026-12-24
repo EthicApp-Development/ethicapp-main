@@ -10,6 +10,12 @@
  * attempt count, so the case is rendered once more after this worker has
  * stopped writing its files. Claiming a job clears the flag, since the
  * worker that claims it reads the case afterwards.
+ *
+ * Completing a job also records the SHA-256 and byte count of the PDF the
+ * worker rendered (#1317), which its manifest names, when the row has none
+ * or different ones: rows queued again by the console never had them. A row
+ * whose hash changed since the claim keeps it, since the case's PDF was
+ * queued again meanwhile and the new values describe that file.
  */
 
 export const RERENDER_REQUESTED_KEY = "rerenderRequested";
@@ -39,7 +45,9 @@ export const CLAIM_NEXT_JOB_SQL = `
 
 const FLAGGED = `metadata ? '${RERENDER_REQUESTED_KEY}'`;
 
-// $1 job id, $2 page count, $3 manifest path, $4 metadata to merge.
+// $1 job id, $2 page count, $3 manifest path, $4 metadata to merge,
+// $5 SHA-256 and $6 byte count of the PDF rendered, $7 the source_sha256 the
+// claim returned.
 export const MARK_JOB_COMPLETED_SQL = `
     UPDATE pdf_render_jobs
     SET status = CASE WHEN ${FLAGGED} THEN 'pending' ELSE 'completed' END,
@@ -50,7 +58,15 @@ export const MARK_JOB_COMPLETED_SQL = `
         page_count = $2,
         manifest_path = $3,
         error_message = NULL,
-        metadata = (metadata || $4::jsonb) - '${RERENDER_REQUESTED_KEY}'
+        metadata = (metadata || $4::jsonb) - '${RERENDER_REQUESTED_KEY}',
+        source_sha256 = CASE
+            WHEN source_sha256 IS NOT DISTINCT FROM $7::text THEN $5::text
+            ELSE source_sha256
+        END,
+        source_byte_count = CASE
+            WHEN source_sha256 IS NOT DISTINCT FROM $7::text THEN $6::bigint
+            ELSE source_byte_count
+        END
     WHERE id = $1
     RETURNING status;
 `;
