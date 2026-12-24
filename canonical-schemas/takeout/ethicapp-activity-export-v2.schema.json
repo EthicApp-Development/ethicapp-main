@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.ethicapp.local/takeout/ethicapp-activity-export-v2.schema.json",
   "title": "EthicApp Activity Export v2",
-  "description": "One activity of the generic item, response and chat model (epic #1364, decision G), for the teacher's records and for research: the design snapshot the activity ran, its phases with their groups, item instances and chat rooms, every response iteration, every chat message, and what AI services stored, by reference. It is exported and never imported. Fields named id or ending in Id hold local database ids of the source installation: they relate the parts of this document to each other and mean nothing elsewhere. UUIDs (designUuid, item and phase keys, AI service job, result and decision ids) are stable. No email anywhere. See canonical-schemas/takeout/README.md.",
+  "description": "One activity of the generic item, response and chat model (epic #1364, decision G), for the teacher's records and for research: the design snapshot the activity ran, its phases with their groups, item instances (with their text revisions) and chat rooms, its phase restarts, every response iteration, every chat message, and what AI services stored, by reference. It is exported and never imported. Fields named id or ending in Id hold local database ids of the source installation: they relate the parts of this document to each other and mean nothing elsewhere. UUIDs (designUuid, item and phase keys, AI service job, result and decision ids) are stable. No email anywhere. See canonical-schemas/takeout/README.md.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -48,6 +48,13 @@
       "description": "The phases started so far (stages), in number order. A phase never started has no row and is absent.",
       "items": {
         "$ref": "#/$defs/phase"
+      }
+    },
+    "restarts": {
+      "type": "array",
+      "description": "phase_restarts rows of the session (V59, epic #1414): every restart of a phase in progress, in the order they happened. Added in #1421 as an optional property of v2; documents written before it have none, which means no restart was exported. Who restarted is left out: only the activity's teacher can.",
+      "items": {
+        "$ref": "#/$defs/phaseRestart"
       }
     },
     "responses": {
@@ -375,6 +382,61 @@
       },
       "additionalProperties": false
     },
+    "phaseRestart": {
+      "type": "object",
+      "description": "A phase_restarts row (V59): a restart of the phase in progress (#1417), which superseded its item instances, closed its chat rooms and cancelled its pending AI service hook jobs. The instances it superseded have supersededAt equal to restartedAt, and the rooms it closed closedAt equal to restartedAt: one transaction wrote them with the same time.",
+      "required": [
+        "id",
+        "phaseId",
+        "phaseNumber",
+        "restartedAt",
+        "reason",
+        "structuralCorrection",
+        "supersededInstances",
+        "closedRooms",
+        "cancelledJobs"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/localId"
+        },
+        "phaseId": {
+          "$ref": "#/$defs/localId",
+          "description": "The restarted phase: a phase of this document."
+        },
+        "phaseNumber": {
+          "type": "integer",
+          "description": "stages.number of the restarted phase."
+        },
+        "restartedAt": {
+          "$ref": "#/$defs/dateTime"
+        },
+        "reason": {
+          "$ref": "#/$defs/nullableText",
+          "description": "The teacher's note on the restart, as entered, or null."
+        },
+        "structuralCorrection": {
+          "type": "boolean",
+          "description": "True when a structural correction of the phase's items caused the restart (#1420): the new instances follow the corrected design snapshot."
+        },
+        "supersededInstances": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many item instances the restart superseded."
+        },
+        "closedRooms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many chat rooms the restart closed."
+        },
+        "cancelledJobs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many pending or dispatched AI service hook jobs the restart cancelled."
+        }
+      },
+      "additionalProperties": false
+    },
     "phaseClock": {
       "type": "object",
       "description": "The phase clock columns of stages (V45). All null for phases started before V45.",
@@ -494,7 +556,7 @@
         },
         "definition": {
           "type": "object",
-          "description": "The item's definition as the phase holds it, copied from the snapshot when the phase started, with any text correction (revision) applied."
+          "description": "The item's definition as the phase holds it, copied from the snapshot when the phase started, with any text correction (revision) applied: the definition of the instance's latest revision."
         },
         "revision": {
           "type": "integer",
@@ -510,6 +572,13 @@
         },
         "supersededAt": {
           "$ref": "#/$defs/nullableDateTime"
+        },
+        "revisions": {
+          "type": "array",
+          "description": "The instance's revisions stored in item_instance_revisions (V59), in revision order. Empty when the instance was never corrected: its definition is then revision 1. Once corrected, every revision from 1 to revision is listed, and the last one's definition is the instance's definition. Added in #1421 as an optional property of v2; documents written before it have none. Who corrected is left out: only the activity's teacher can.",
+          "items": {
+            "$ref": "#/$defs/itemRevision"
+          }
         }
       },
       "allOf": [
@@ -537,6 +606,36 @@
           }
         }
       ],
+      "additionalProperties": false
+    },
+    "itemRevision": {
+      "type": "object",
+      "description": "An item_instance_revisions row (V59): one revision of an item instance's definition, made by a text correction of the running activity (#1418). Responses name the revision they answered (itemRevision).",
+      "required": [
+        "revision",
+        "definition",
+        "correctedAt",
+        "reason"
+      ],
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The revision's number, from 1."
+        },
+        "definition": {
+          "type": "object",
+          "description": "The instance's definition at this revision; it follows the instance's definitionSchema."
+        },
+        "correctedAt": {
+          "$ref": "#/$defs/dateTime",
+          "description": "When the revision took effect: for revision 1, when the instance was materialized; for a later one, when the teacher made the correction."
+        },
+        "reason": {
+          "$ref": "#/$defs/nullableText",
+          "description": "The teacher's note on the correction, as entered. Null for revision 1 and when none was given."
+        }
+      },
       "additionalProperties": false
     },
     "chatRoom": {

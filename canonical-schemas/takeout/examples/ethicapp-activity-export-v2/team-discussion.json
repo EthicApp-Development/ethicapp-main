@@ -100,7 +100,7 @@
               "type": "semantic-differential",
               "definitionSchema": "semantic-differential/v1",
               "definition": {
-                "q_text": "¿Quién debe asumir la responsabilidad?",
+                "q_text": "¿Quién debe asumir la responsabilidad por la falla?",
                 "q_text_content_type": "text/plain",
                 "l_pole": "La ingeniera",
                 "r_pole": "La empresa",
@@ -169,7 +169,8 @@
           "revision": 1,
           "createdAt": "2026-11-18T13:45:00.000Z",
           "superseded": false,
-          "supersededAt": null
+          "supersededAt": null,
+          "revisions": []
         },
         {
           "id": 7302,
@@ -190,7 +191,8 @@
           "revision": 1,
           "createdAt": "2026-11-18T13:45:00.000Z",
           "superseded": false,
-          "supersededAt": null
+          "supersededAt": null,
+          "revisions": []
         }
       ],
       "chatRooms": []
@@ -206,7 +208,7 @@
       "instructions": "Discute con tu grupo y responde de nuevo.",
       "grouping": "2:random",
       "clock": {
-        "startedAt": "2026-11-18T13:58:00.000Z",
+        "startedAt": "2026-11-18T14:01:30.000Z",
         "startTrigger": "teacher",
         "durationSeconds": null,
         "endsAt": null
@@ -247,7 +249,8 @@
           "revision": 1,
           "createdAt": "2026-11-18T13:58:00.000Z",
           "superseded": true,
-          "supersededAt": "2026-11-18T14:01:30.000Z"
+          "supersededAt": "2026-11-18T14:01:30.000Z",
+          "revisions": []
         },
         {
           "id": 7304,
@@ -268,7 +271,39 @@
           "revision": 2,
           "createdAt": "2026-11-18T14:01:30.000Z",
           "superseded": false,
-          "supersededAt": null
+          "supersededAt": null,
+          "revisions": [
+            {
+              "revision": 1,
+              "definition": {
+                "q_text": "¿Quién debe asumir la responsabilidad?",
+                "q_text_content_type": "text/plain",
+                "l_pole": "La ingeniera",
+                "r_pole": "La empresa",
+                "points": 7,
+                "just_required": true,
+                "justification_minimum_length_required": true,
+                "min_just_length": 10
+              },
+              "correctedAt": "2026-11-18T14:01:30.000Z",
+              "reason": null
+            },
+            {
+              "revision": 2,
+              "definition": {
+                "q_text": "¿Quién debe asumir la responsabilidad por la falla?",
+                "q_text_content_type": "text/plain",
+                "l_pole": "La ingeniera",
+                "r_pole": "La empresa",
+                "points": 7,
+                "just_required": true,
+                "justification_minimum_length_required": true,
+                "min_just_length": 10
+              },
+              "correctedAt": "2026-11-18T14:03:10.000Z",
+              "reason": "Precisar que la pregunta es sobre la falla del puente."
+            }
+          ]
         }
       ],
       "chatRooms": [
@@ -285,6 +320,19 @@
           "closedAt": null
         }
       ]
+    }
+  ],
+  "restarts": [
+    {
+      "id": 31,
+      "phaseId": 1502,
+      "phaseNumber": 2,
+      "restartedAt": "2026-11-18T14:01:30.000Z",
+      "reason": "El grupo empezó a discutir antes de leer el caso.",
+      "structuralCorrection": false,
+      "supersededInstances": 1,
+      "closedRooms": 1,
+      "cancelledJobs": 0
     }
   ],
   "responses": [
