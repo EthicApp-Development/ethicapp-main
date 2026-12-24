@@ -1466,7 +1466,7 @@
 	"corrections_edit_items_label": "Edit the questions of phase {{number}}",
 	"corrections_phase_help_current": "Phase in progress: text changes apply at once; a structural change restarts the phase.",
 	"corrections_phase_help_pending": "This phase has not started: changes apply when it starts.",
-	"corrections_phase_help_finished": "This phase is finished: it can no longer be edited.",
+	"corrections_phase_help_finished": "This phase is finished: only the texts of its questions can be edited.",
 	"corrections_items_title": "Questions",
 	"corrections_item_corrected": "Edited",
 	"corrections_item_justified": "asks for a justification",

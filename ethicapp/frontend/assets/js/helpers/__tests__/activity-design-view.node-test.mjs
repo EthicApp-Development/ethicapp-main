@@ -97,12 +97,19 @@ describe("activityDesignView", () => {
         assert.equal(pending.helpKey, "corrections_phase_help_pending");
     });
 
-    it("gives a finished phase no capability", () => {
+    it("lets a finished phase take only its items' text changes, through their instances", () => {
         const { phases: [finished] } = activityDesignView(DESIGN, descriptor());
         assert.deepEqual(finished.capabilities, { instructions: false, questions: false });
         assert.deepEqual(finished.items[0].capabilities,
-            { text: false, structure: STRUCTURE_CHANGE.REFUSED });
+            { text: true, structure: STRUCTURE_CHANGE.REFUSED });
+        assert.equal(finished.items[0].itemInstanceId, 100);
         assert.equal(finished.helpKey, "corrections_phase_help_finished");
+
+        const withoutInstance = activityDesignView(DESIGN, descriptor({
+            phases: [{ id: 40, number: 1, items: [{ ...instance(100, "a", 0, "A?"), itemInstanceId: "x" }] },
+                { id: 41, number: 2, items: [] }],
+        }));
+        assert.equal(withoutInstance.phases[0].items[0].capabilities.text, false);
     });
 
     it("gives an item of a type that takes no change no capability", () => {

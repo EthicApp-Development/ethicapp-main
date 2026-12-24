@@ -122,10 +122,20 @@ describe("the Design tab", () => {
         assert.deepEqual(calls.changed, [], "nothing saved, nothing told");
     });
 
-    it("opens nothing for an element without the capability", async () => {
+    it("opens the item dialog for a finished phase's texts, with no restart impact", async () => {
         const { vm, calls } = createTab();
         const finished = vm.view.phases[0];
         await vm.editItem(finished, finished.items[0]);
+        const [[name, options]] = calls.opened;
+        assert.equal(name, "item");
+        assert.deepEqual([options.phase.status, options.item.itemInstanceId, options.impact],
+            ["finished", 100, null]);
+        assert.deepEqual(calls.impact, []);
+    });
+
+    it("opens nothing for an element without the capability", async () => {
+        const { vm, calls } = createTab();
+        const finished = vm.view.phases[0];
         await vm.editQuestions(finished);
         await vm.editInstructions(finished);
         const closed = createTab({ bindings: { descriptor: descriptor({ archived: true }) } });

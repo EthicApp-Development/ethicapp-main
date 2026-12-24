@@ -9,16 +9,18 @@
 //
 // - a phase's `instructions` and `questions` (add, remove, reorder): the
 //   phase in progress or a later one;
-// - an item's `text`: an item of a type the dashboard can change, in the
-//   phase in progress (through its instance) or a later one (in the
-//   snapshot);
+// - an item's `text`: an item of a type the dashboard can change, in a
+//   started phase, finished or in progress (through its instance), or a
+//   later one (in the snapshot): texts take changes at any time (epic
+//   #1414);
 // - an item's `structure`: "restart" in the phase in progress (the change
 //   restarts it), "deferred" in a phase not started (it applies when the
 //   phase starts), "refused" in a finished phase.
 //
-// A finished phase, a finished or archived activity and an item type the
-// dashboard cannot change carry no capability (#1444). The server classifies
-// each change again and refuses a mismatch.
+// A finished phase takes only its items' text changes; a finished or
+// archived activity and an item type the dashboard cannot change carry no
+// capability (#1444). The server classifies each change again and refuses a
+// mismatch.
 //
 // A started phase's items are its item instances (the descriptor's
 // `phases[].items`, with their current revision); a phase not started yet has
@@ -72,7 +74,8 @@ function phaseTakesChanges(takesChanges, status, key) {
 }
 
 function itemCapabilities({ takesChanges, status, phaseKey }, item) {
-    const editable = phaseTakesChanges(takesChanges, status, phaseKey)
+    const editable = takesChanges
+        && Boolean(phaseKey)
         && isCorrectableType(item.type)
         && Boolean(item.key)
         // A started phase's item is changed through its instance.

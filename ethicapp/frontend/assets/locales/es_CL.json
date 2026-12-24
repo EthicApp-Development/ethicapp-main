@@ -1466,7 +1466,7 @@
 	"corrections_edit_items_label": "Editar las preguntas de la fase {{number}}",
 	"corrections_phase_help_current": "Fase en curso: los cambios de texto se aplican de inmediato; un cambio de estructura reinicia la fase.",
 	"corrections_phase_help_pending": "Esta fase no ha comenzado: los cambios se aplican cuando comience.",
-	"corrections_phase_help_finished": "Esta fase está finalizada: ya no se puede editar.",
+	"corrections_phase_help_finished": "Esta fase está finalizada: solo se pueden editar los textos de sus preguntas.",
 	"corrections_items_title": "Preguntas",
 	"corrections_item_corrected": "Editada",
 	"corrections_item_justified": "pide justificación",
