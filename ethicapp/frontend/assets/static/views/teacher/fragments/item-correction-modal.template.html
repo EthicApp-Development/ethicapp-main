@@ -1,7 +1,8 @@
-<!-- The dashboard's "Correct" dialog for one item (epic #1414, #1423):
-     its texts, its structural fields, an optional reason and "Also correct
-     the design"; then, for the phase in progress, the restart confirmation;
-     and with "Also correct the design", what reached the design.
+<!-- The dashboard's "Edit" dialog for one item (epic #1414, #1423, #1444):
+     its texts, its structural fields, an optional note and "Also apply to
+     the original design"; then, for the phase in progress, the restart
+     confirmation; and with "Also apply to the original design", what
+     reached the design.
      services/item-correction-dialog.service.js. -->
 <div class="modal-header">
     <button type="button" class="close" ng-click="$ctrl.cancel()" ng-disabled="$ctrl.submitting"
@@ -100,12 +101,21 @@
             <span ng-if="$ctrl.plan().action === 'refused'" class="text-danger">{{ 'corrections_structural_note_finished' | translate }}</span>
         </p>
 
-        <div class="form-group" ng-if="$ctrl.takesReason">
-            <label for="item-correction-reason">{{ 'corrections_reason_label' | translate }}</label>
-            <textarea id="item-correction-reason" class="form-control" rows="2"
-                maxlength="{{ $ctrl.reasonMaxLength }}"
-                placeholder="{{ 'corrections_reason_placeholder' | translate }}"
-                ng-model="$ctrl.form.reason"></textarea>
+        <!-- The optional note, behind "Add a note" (#1444). -->
+        <div class="form-group correction-note" ng-if="$ctrl.takesReason">
+            <button type="button" class="btn btn-link btn-sm correction-note-toggle"
+                ng-if="!$ctrl.noteOpen" ng-click="$ctrl.noteOpen = true"
+                aria-controls="item-correction-reason">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                {{ 'corrections_add_note' | translate }}
+            </button>
+            <div ng-if="$ctrl.noteOpen">
+                <label for="item-correction-reason">{{ 'corrections_reason_label' | translate }}</label>
+                <textarea id="item-correction-reason" class="form-control" rows="2"
+                    maxlength="{{ $ctrl.reasonMaxLength }}"
+                    placeholder="{{ 'corrections_reason_placeholder' | translate }}"
+                    ng-model="$ctrl.form.reason"></textarea>
+            </div>
         </div>
 
         <div class="checkbox">

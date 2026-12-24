@@ -85,7 +85,7 @@ async function createDashboard() {
 describe("DashboardController corrections and restarts (#1423)", () => {
     it("rebuilds a restarted phase, closes its detail and stays on the tab", async () => {
         const dashboard = await createDashboard();
-        dashboard.vm.selectMainTab("corrections");
+        dashboard.vm.selectMainTab("design");
         dashboard.vm.detail = { key: "group:7", phaseId: 41 };
         dashboard.state.descriptor = { ...dashboard.state.descriptor, design: CORRECTED_DESIGN };
 
@@ -94,7 +94,7 @@ describe("DashboardController corrections and restarts (#1423)", () => {
 
         assert.deepEqual(dashboard.updated, [[41, { fresh: true }]]);
         assert.equal(dashboard.vm.detail, null);
-        assert.equal(dashboard.vm.mainTab, "corrections");
+        assert.equal(dashboard.vm.mainTab, "design");
         assert.deepEqual(dashboard.advanced, [], "a restart does not move the view");
         assert.equal(dashboard.vm.correctionsVersion, 1);
         assert.equal(dashboard.vm.designObj, CORRECTED_DESIGN, "a structural restart changed the snapshot");
@@ -164,7 +164,7 @@ describe("DashboardController corrections and restarts (#1423)", () => {
         ]);
     });
 
-    it("reads the activity again once it is finished, so the Corrections tab follows", async () => {
+    it("reads the activity again once it is finished, so the Design tab follows", async () => {
         const dashboard = await createDashboard();
         await dashboard.vm.endActivity();
         assert.deepEqual(dashboard.posts, [`/activities/${SESSION_ID}/finish`]);

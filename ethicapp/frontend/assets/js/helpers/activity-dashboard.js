@@ -8,7 +8,7 @@
 import { phaseModeKey } from "./activity-bar.js";
 
 export const DASHBOARD_TABS = Object.freeze([
-    "responses", "case", "design", "corrections", "participants",
+    "responses", "case", "design", "participants",
 ]);
 export const DEFAULT_DASHBOARD_TAB = "responses";
 

@@ -1,13 +1,10 @@
-// The dashboard's Corrections tab (epic #1414, #1423): the phases with their
-// status and items, and the history of corrections.
+// The history of changes of a running activity (epic #1414, #1423), which
+// the dashboard's Design tab lists (#1444). The tab's phases are tested in
+// activity-design-view.node-test.mjs.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import {
-    correctionHistoryEntries,
-    correctionPhaseRows,
-    defaultCorrectionPhaseNumber,
-} from "../activity-corrections-view.js";
+import { correctionHistoryEntries } from "../activity-corrections-view.js";
 
 const SD = "semantic-differential";
 const definition = (text, extra = {}) => ({
@@ -26,56 +23,6 @@ const DESIGN = {
             items: [snapshotItem("d", "D?"), { key: "e", type: "rankable-list", definition: {} }] },
     ],
 };
-const DESCRIPTOR = {
-    status:       "in_progress",
-    design:       DESIGN,
-    currentPhase: { id: 41, number: 2 },
-    phases:       [
-        { id: 40, number: 1, items: [{ itemInstanceId: 100, itemKey: "a", itemType: SD, position: 0,
-            definitionSchema: "semantic-differential/v1", definition: definition("A?"), revision: 1 }] },
-        { id: 41, number: 2, items: [
-            { itemInstanceId: 102, itemKey: "c", itemType: SD, position: 1,
-                definitionSchema: "semantic-differential/v1", definition: definition("C?"), revision: 1 },
-            { itemInstanceId: 101, itemKey: "b", itemType: SD, position: 0,
-                definitionSchema: "semantic-differential/v1",
-                definition: definition("B corrected?", { just_required: true }), revision: 3 },
-        ] },
-    ],
-};
-
-describe("correctionPhaseRows", () => {
-    it("lists every design phase with its status, instances or snapshot items", () => {
-        const rows = correctionPhaseRows(DESIGN, DESCRIPTOR);
-        assert.deepEqual(rows.map(row => [row.number, row.key, row.status, row.stageId, row.mode]), [
-            [1, "p1", "finished", 40, "individual"],
-            [2, "p2", "current", 41, "team"],
-            [3, "p3", "pending", null, "individual"],
-        ]);
-        assert.deepEqual(rows[1].items.map(item => [item.number, item.key, item.itemInstanceId, item.revision,
-            item.plainText, item.justify]), [
-            [1, "b", 101, 3, "B corrected?", true],
-            [2, "c", 102, 1, "C?", false],
-        ]);
-        assert.equal(rows[1].instructionsContentType, "text/markdown");
-        assert.equal(rows[1].snapshotItems, DESIGN.phases[1].items);
-        assert.deepEqual(rows[2].items.map(item => [item.key, item.itemInstanceId, item.revision,
-            item.correctable]), [["d", null, 1, true], ["e", null, 1, false]]);
-        assert.equal(rows[1].items[0].definitionSchema, "semantic-differential/v1");
-    });
-
-    it("is empty without a design", () => {
-        assert.deepEqual(correctionPhaseRows(null, DESCRIPTOR), []);
-    });
-
-    it("opens on the dashboard's selected phase, else the current one", () => {
-        const rows = correctionPhaseRows(DESIGN, DESCRIPTOR);
-        assert.equal(defaultCorrectionPhaseNumber(rows, 40), 1);
-        assert.equal(defaultCorrectionPhaseNumber(rows, null), 2);
-        assert.equal(defaultCorrectionPhaseNumber(rows, 999), 2);
-        assert.equal(defaultCorrectionPhaseNumber(correctionPhaseRows(DESIGN, { currentPhase: null }), null), 1);
-        assert.equal(defaultCorrectionPhaseNumber([], null), null);
-    });
-});
 
 describe("correctionHistoryEntries", () => {
     it("lists revisions and restarts newest first, with the question's number and text", () => {

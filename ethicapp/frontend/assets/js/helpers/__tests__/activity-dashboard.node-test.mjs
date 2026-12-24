@@ -54,13 +54,13 @@ describe("dashboardTab", () => {
     it("opens on the responses", () => {
         assert.equal(DEFAULT_DASHBOARD_TAB, "responses");
         assert.deepEqual(DASHBOARD_TABS,
-            ["responses", "case", "design", "corrections", "participants"]);
+            ["responses", "case", "design", "participants"]);
     });
 
     it("takes a known tab and falls back to the responses", () => {
         assert.equal(dashboardTab("case"), "case");
         assert.equal(dashboardTab("participants"), "participants");
-        assert.equal(dashboardTab("corrections"), "corrections");
+        assert.equal(dashboardTab("corrections"), "responses", "the Corrections tab is gone (#1444)");
         assert.equal(dashboardTab("info"), "responses");
         assert.equal(dashboardTab(undefined), "responses");
     });

@@ -554,7 +554,7 @@ describe("the dialogs' templates", () => {
         "phase-items-modal.template.html", "phase-restart-modal.template.html",
         "correction-error.template.html", "correction-restart-confirm.template.html",
         "phase-restart-impact.template.html", "correction-design-result.template.html",
-        "activity-corrections.template.html"];
+        "activity-design.template.html"];
 
     it("have every text they use in both locales, and call people participants", () => {
         const keys = new Set(TEMPLATES.flatMap(name =>
@@ -572,10 +572,34 @@ describe("the dialogs' templates", () => {
         }
     });
 
-    it("use small default buttons for the tab's actions", () => {
-        const tab = fragment("activity-corrections.template.html");
-        for (const match of tab.matchAll(/<button[^>]*?\sclass="([^"]*)"/gu)) {
-            assert.match(match[1], /btn btn-default btn-sm/u);
+    it("use small default buttons for the Design tab's actions (#1444)", () => {
+        const tab = fragment("activity-design.template.html");
+        const classes = [...tab.matchAll(/<button[^>]*?\sclass="([^"]*)"/gu)].map(match => match[1]);
+        assert.ok(classes.length >= 4);
+        for (const buttonClass of classes) {
+            // The history's toggle is a link that expands its section.
+            assert.match(buttonClass, /btn btn-default btn-sm|btn btn-link activity-design-history-toggle/u);
+        }
+    });
+
+    it("put the optional note behind \"Add a note\" (#1444)", () => {
+        for (const name of ["item-correction-modal.template.html", "phase-items-modal.template.html"]) {
+            const template = fragment(name);
+            assert.match(template, /'corrections_add_note' \| translate/u, name);
+            assert.match(template, /ng-if="\$ctrl\.noteOpen"[\s\S]*ng-model="\$ctrl\.form\.reason"/u, name);
+        }
+    });
+
+    it("never call a change a correction in either locale (#1444)", () => {
+        for (const [name, pattern] of [["es_CL", /correcci|corregi|corrig|correg/iu], ["en_US", /correct/iu]]) {
+            const catalog = locale(name);
+            const texts = Object.entries(catalog)
+                .filter(([key]) => key.startsWith("corrections_") || key.startsWith("dashboard_"))
+                .map(([key, text]) => [key, text]);
+            assert.ok(texts.length > 100);
+            for (const [key, text] of texts) {
+                assert.doesNotMatch(text, pattern, `${name} ${key}`);
+            }
         }
     });
 });

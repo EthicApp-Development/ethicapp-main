@@ -116,7 +116,7 @@ export function PhaseInstructionsDialogService($uibModal, ActivityCorrectionsSer
          * @param {number|null} options.designId The activity's library design.
          * @param {{ number: number, key: string, status: string, stageId: number|null,
          *   instructions: string, instructionsContentType: string|null }} options.phase
-         *   A row of helpers/activity-corrections-view.js.
+         *   A phase of helpers/activity-design-view.js.
          * @param {Array<Object>} options.designPhases The snapshot's phases.
          * @returns {Promise<Object|null>} correctionResult() of what was
          *   saved, or null when nothing was.

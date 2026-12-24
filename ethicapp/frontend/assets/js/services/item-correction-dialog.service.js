@@ -278,8 +278,8 @@ export function ItemCorrectionDialogService($uibModal, ActivityCorrectionsServic
          * @param {number|null} options.designId The activity's library design.
          * @param {{ number: number, key: string, status: string,
          *   stageId: number|null }} options.phase
-         *   A row of helpers/activity-corrections-view.js.
-         * @param {Object} options.item One of the row's items.
+         *   A phase of helpers/activity-design-view.js.
+         * @param {Object} options.item One of the phase's items.
          * @param {Array<Object>} options.snapshotItems The snapshot phase's items.
          * @param {Array<Object>} options.designPhases The snapshot's phases.
          * @param {{ responses: number, participants: number,

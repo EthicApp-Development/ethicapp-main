@@ -1,0 +1,137 @@
+<!-- The dashboard's "Design" tab (#1444, epic #1414): every phase of the
+     design the activity runs, with its parameters, instructions and items.
+     An action shows only when the element carries the capability
+     (helpers/activity-design-view.js); then the history of changes,
+     collapsed. components/activity-design.component.js. -->
+<section class="activity-design" aria-labelledby="activity-design-title">
+    <h3 class="sr-only" id="activity-design-title">{{ 'activity_design_tab_title' | translate }}</h3>
+    <p class="help-block" ng-if="$ctrl.view.takesChanges">{{ 'corrections_intro' | translate }}</p>
+    <div class="alert alert-info" role="status" ng-if="!$ctrl.view.takesChanges && $ctrl.descriptor">
+        {{ 'corrections_activity_closed' | translate }}
+    </div>
+
+    <div class="panel panel-default activity-design-phase" ng-repeat="phase in $ctrl.view.phases track by phase.number">
+        <div class="panel-heading activity-design-phase-heading">
+            <h4 class="activity-design-phase-title">
+                {{ 'dashboard_phase_name' | translate:{ number: phase.number, mode: ((phase.mode === 'team' ? 'activity_bar_phase_mode_team' : 'activity_bar_phase_mode_individual') | translate) } }}
+                <!-- corrections_phase_status_finished, corrections_phase_status_current,
+                     corrections_phase_status_pending -->
+                <span class="dashboard-chip">{{ phase.statusKey | translate }}</span>
+            </h4>
+            <button type="button" class="btn btn-default btn-sm activity-design-edit-questions"
+                ng-if="phase.capabilities.questions" ng-disabled="$ctrl.dialogOpen"
+                ng-click="$ctrl.editQuestions(phase)"
+                aria-label="{{ 'corrections_edit_items_label' | translate:{ number: phase.number } }}">
+                <i class="fa-solid fa-list-ol" aria-hidden="true"></i>
+                {{ 'corrections_edit_items' | translate }}
+            </button>
+        </div>
+        <div class="panel-body">
+            <!-- corrections_phase_help_current, corrections_phase_help_pending,
+                 corrections_phase_help_finished -->
+            <p class="help-block" ng-if="phase.helpKey">{{ phase.helpKey | translate }}</p>
+
+            <h5 class="activity-design-section-title">{{ 'features_title_text' | translate }}</h5>
+            <ul class="list-with-dots activity-design-parameters">
+                <li ng-if="phase.parameters.modeLabelKey">{{ 'phase_mode_label' | translate }}: {{ phase.parameters.modeLabelKey | translate }}</li>
+                <li ng-if="phase.parameters.durationMinutes"><strong>{{ 'phase_duration_label' | translate }}:</strong> {{ 'phase_duration_minutes' | translate:{ minutes: phase.parameters.durationMinutes } }}</li>
+                <li ng-if="phase.parameters.team"><strong>{{ 'interaction_type_label' | translate }}:</strong> {{ phase.parameters.anonymous ? ('anonymous_label' | translate) : ('identified_label' | translate) }}</li>
+                <li ng-if="phase.parameters.team"><strong>{{ 'chat_enabled_label' | translate }}:</strong> {{ phase.parameters.chat ? ('yes_label' | translate) : ('no_label' | translate) }}</li>
+                <li ng-if="phase.parameters.team && phase.parameters.groupingLabelKey"><strong>{{ 'grouping_algorithm_label' | translate }}:</strong> {{ phase.parameters.groupingLabelKey | translate }}</li>
+                <li ng-if="phase.parameters.team && phase.parameters.groupSize"><strong>{{ 'group_size_label' | translate }}:</strong> {{ phase.parameters.groupSize }}</li>
+                <li ng-if="phase.parameters.previousPhaseNumbers.length > 0"><strong>{{ 'previous_phases_label' | translate }}:</strong> {{ phase.parameters.previousPhaseNumbers.join(', ') }}</li>
+            </ul>
+            <phase-external-services-summary phase="phase.designPhase"></phase-external-services-summary>
+
+            <div class="activity-design-section-heading">
+                <h5 class="activity-design-section-title">{{ 'phase_instructions_title' | translate }}</h5>
+                <button type="button" class="btn btn-default btn-sm activity-design-edit-instructions"
+                    ng-if="phase.capabilities.instructions" ng-disabled="$ctrl.dialogOpen"
+                    ng-click="$ctrl.editInstructions(phase)"
+                    aria-label="{{ 'corrections_edit_instructions_label' | translate:{ number: phase.number } }}">
+                    <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                    {{ 'corrections_edit_instructions' | translate }}
+                </button>
+            </div>
+            <div class="activity-design-instructions">
+                <rich-text text="phase.instructions" content-type="phase.instructionsContentType" videos="$ctrl.caseVideos"></rich-text>
+            </div>
+
+            <h5 class="activity-design-section-title">{{ 'corrections_items_title' | translate }}</h5>
+            <ol class="activity-design-item-list">
+                <!-- Items of a type that is not available yet are counted below. -->
+                <li class="activity-design-item" ng-repeat="item in phase.items track by item.key" ng-if="item.available">
+                    <div class="activity-design-item-text">
+                        <span class="activity-design-item-number">{{ 'dashboard_item_short' | translate:{ number: item.number } }}</span>
+                        <rich-text text="item.text" content-type="item.contentType" videos="$ctrl.caseVideos"></rich-text>
+                        <span class="dashboard-chip activity-design-item-edited" ng-if="item.edited"
+                            title="{{ 'dashboard_item_corrected_hint' | translate:{ revision: item.revision } }}">
+                            <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                            {{ 'corrections_item_corrected' | translate }}
+                        </span>
+                    </div>
+                    <div class="activity-design-item-details text-muted">
+                        {{ item.leftPole }} &ndash; {{ item.rightPole }} &middot; 1-{{ item.range }}
+                        <span ng-if="item.justify">&middot; {{ 'corrections_item_justified' | translate }}</span>
+                        <span ng-if="item.minJustificationLength > 0">({{ 'min_words_label' | translate }}: {{ item.minJustificationLength }})</span>
+                    </div>
+                    <button type="button" class="btn btn-default btn-sm activity-design-item-action"
+                        ng-if="item.capabilities.text" ng-disabled="$ctrl.dialogOpen"
+                        ng-click="$ctrl.editItem(phase, item)"
+                        aria-label="{{ 'corrections_correct_item_label' | translate:{ number: item.number, phase: phase.number } }}">
+                        <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                        {{ 'corrections_correct_item' | translate }}
+                    </button>
+                </li>
+            </ol>
+            <!-- Items of a type that is not available yet (#1329, epic #1321 decision D). -->
+            <p class="help-block phase-unavailable-items" ng-if="phase.unavailableItemCount > 0">
+                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                {{ 'design_viewer_unavailable_items' | translate:{ count: phase.unavailableItemCount } }}
+            </p>
+        </div>
+    </div>
+
+    <section class="activity-design-history">
+        <div class="activity-design-history-heading">
+            <button type="button" class="btn btn-link activity-design-history-toggle"
+                aria-controls="activity-design-history-body"
+                aria-expanded="{{ $ctrl.historyOpen ? 'true' : 'false' }}"
+                ng-click="$ctrl.toggleHistory()">
+                <i class="fa-solid" ng-class="$ctrl.historyOpen ? 'fa-chevron-down' : 'fa-chevron-right'" aria-hidden="true"></i>
+                {{ 'corrections_history_title' | translate }}
+            </button>
+            <button type="button" class="btn btn-default btn-sm" ng-if="$ctrl.historyOpen"
+                ng-click="$ctrl.loadHistory()" ng-disabled="$ctrl.historyLoading">
+                <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+                {{ 'corrections_history_refresh' | translate }}
+            </button>
+        </div>
+        <div id="activity-design-history-body" ng-if="$ctrl.historyOpen">
+            <p class="text-muted" ng-if="$ctrl.historyLoading && !$ctrl.history">{{ 'loading' | translate }}</p>
+            <div class="alert alert-danger" role="alert" ng-if="$ctrl.historyFailed">
+                {{ 'corrections_history_failed' | translate }}
+            </div>
+            <p class="text-muted" ng-if="$ctrl.history && $ctrl.historyEntries.length === 0">
+                {{ 'corrections_history_empty' | translate }}
+            </p>
+            <ul class="correction-history-list" ng-if="$ctrl.historyEntries.length > 0">
+                <li class="correction-history-entry" ng-repeat="entry in $ctrl.historyEntries track by entry.id">
+                    <time class="correction-history-time text-muted" datetime="{{ entry.time }}" title="{{ entry.date.full }}">{{ entry.date.label.key ? (entry.date.label.key | translate:entry.date.label.params) : entry.date.label.text }}</time>
+                    <span ng-if="entry.kind === 'revision'">
+                        <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                        <span ng-if="entry.item">{{ 'corrections_history_revision' | translate:{ phase: entry.phaseNumber, item: entry.item.number, revision: entry.revision } }}</span>
+                        <span ng-if="!entry.item">{{ 'corrections_history_revision_removed_item' | translate:{ phase: entry.phaseNumber, revision: entry.revision } }}</span>
+                        <span class="dashboard-chip" ng-if="entry.superseded">{{ 'corrections_history_superseded' | translate }}</span>
+                    </span>
+                    <span ng-if="entry.kind === 'restart'">
+                        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                        {{ (entry.structuralCorrection ? 'corrections_history_restart_structural' : 'corrections_history_restart') | translate:{ phase: entry.phaseNumber } }}
+                        <span class="text-muted">{{ 'corrections_history_restart_counts' | translate:{ superseded: entry.supersededInstances, rooms: entry.closedRooms, jobs: entry.cancelledJobs } }}</span>
+                    </span>
+                    <span class="correction-history-reason" ng-if="entry.reason">&ldquo;{{ entry.reason }}&rdquo;</span>
+                </li>
+            </ul>
+        </div>
+    </section>
+</section>
