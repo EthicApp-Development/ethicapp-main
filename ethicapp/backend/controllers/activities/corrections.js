@@ -6,6 +6,7 @@ import defaultActivityCorrector, {
     phaseReferenceOf,
 } from "../../helpers/activity-corrections-helper.js";
 import defaultStructuralCorrector from "../../helpers/activity-structural-corrections.js";
+import { restartRefusal } from "./phase-start.js";
 import {
     RESTART_REASON_MAX_LENGTH,
     normalizeRestartReason,
@@ -22,27 +23,25 @@ export const MAX_CORRECTION_REASON_LENGTH = 1000;
 // Machine codes of the answers of these routes (epic #1414, #1418, #1420),
 // UPPER_SNAKE as the codebase's route codes (wave 3 contract 18). A condition
 // the restart route (controllers/activities/phase-start.js) names has its
-// code there too. The codes inside `errors[]` are the item type registry's
+// code there too, and the restart a structural correction runs is refused
+// with that route's answers. The codes inside `errors[]` are the item type registry's
 // and design validation's, in kebab-case.
 export const CORRECTION_CODES = Object.freeze({
-    INVALID_REQUEST:      "INVALID_REQUEST",
-    ACTIVITY_NOT_FOUND:   "ACTIVITY_NOT_FOUND",
-    PHASE_NOT_FOUND:      "PHASE_NOT_FOUND",
-    ITEM_NOT_FOUND:       "ITEM_NOT_FOUND",
-    ACTIVITY_FINISHED:    "ACTIVITY_FINISHED",
-    ACTIVITY_ARCHIVED:    "ACTIVITY_ARCHIVED",
-    ITEM_SUPERSEDED:      "ITEM_SUPERSEDED",
-    PHASE_FINISHED:       "PHASE_FINISHED",
-    PHASE_STARTED:        "PHASE_STARTED",
-    INVALID_CORRECTION:   "INVALID_CORRECTION",
-    STRUCTURAL_CHANGE:    "STRUCTURAL_CHANGE",
-    INVALID_CONTENT_TYPE: "INVALID_CONTENT_TYPE",
-    RESTART_REQUIRED:     "RESTART_REQUIRED",
-    MISSING_CASE_INPUTS:  MISSING_CASE_INPUTS_CODE,
-    // The restart's own refusals, as the restart route answers them.
-    PHASE_NOT_CURRENT:    "PHASE_NOT_CURRENT",
-    PHASE_RESTARTED:      "PHASE_RESTARTED",
-    INVALID_PHASE_DESIGN: "INVALID_PHASE_DESIGN",
+    INVALID_REQUEST:       "INVALID_REQUEST",
+    ACTIVITY_NOT_FOUND:    "ACTIVITY_NOT_FOUND",
+    PHASE_NOT_FOUND:       "PHASE_NOT_FOUND",
+    ITEM_NOT_FOUND:        "ITEM_NOT_FOUND",
+    ACTIVITY_FINISHED:     "ACTIVITY_FINISHED",
+    ACTIVITY_ARCHIVED:     "ACTIVITY_ARCHIVED",
+    ITEM_SUPERSEDED:       "ITEM_SUPERSEDED",
+    PHASE_FINISHED:        "PHASE_FINISHED",
+    PHASE_STARTED:         "PHASE_STARTED",
+    INVALID_CORRECTION:    "INVALID_CORRECTION",
+    STRUCTURAL_CHANGE:     "STRUCTURAL_CHANGE",
+    INVALID_CONTENT_TYPE:  "INVALID_CONTENT_TYPE",
+    RESTART_REQUIRED:      "RESTART_REQUIRED",
+    MISSING_CASE_INPUTS:   MISSING_CASE_INPUTS_CODE,
+    CONTEXT_ITEMS_REMOVED: "CONTEXT_ITEMS_REMOVED",
 });
 
 const CODES = CORRECTION_CODES;
@@ -88,39 +87,6 @@ function applyToDesignOf(body) {
 }
 
 const APPLY_TO_DESIGN_ERROR = "applyToDesign must be a boolean.";
-
-// The status and body of a refusal of the restart that a structural
-// correction of the phase in progress runs (helpers/phase-restart-helper.js),
-// with the restart route's codes. The correction checked most of them under
-// the same lock, so they are not expected.
-function restartRefusal(result) {
-    switch (result.status) {
-    case "not_found":
-    case "phase_not_found":
-        return [404, { error: "Phase not found.", code: CODES.PHASE_NOT_FOUND }];
-    case "not_launched":
-        return [404, { error: "The session has no activity.", code: CODES.ACTIVITY_NOT_FOUND }];
-    case "finished":
-        return [409, { error: "The activity is finished.", code: CODES.ACTIVITY_FINISHED }];
-    case "archived":
-        return [409, { error: "The activity is archived.", code: CODES.ACTIVITY_ARCHIVED }];
-    case "not_current":
-        return [409, {
-            error: "Only the activity's current phase can be restarted.",
-            code:  CODES.PHASE_NOT_CURRENT,
-        }];
-    case "changed":
-        return [409, {
-            error:     "The phase was restarted since it was read.",
-            code:      CODES.PHASE_RESTARTED,
-            startedAt: result.startedAt,
-        }];
-    case "invalid_design":
-        return [422, { error: result.problem, code: CODES.INVALID_PHASE_DESIGN }];
-    default:
-        throw new Error(`Unknown phase restart outcome: ${result.status}`);
-    }
-}
 
 // The status and body of each outcome other than "corrected" and "unchanged"
 // (helpers/activity-corrections-helper.js,
@@ -186,6 +152,18 @@ function refusal(result) {
             phaseNumber: result.phaseNumber,
             missing:     result.missing,
         }];
+    // Removing the items would empty the list of items the phase's services
+    // receive as context, which would then mean every item.
+    case "context_items_removed":
+        return [422, {
+            error: "The correction removes every item the phase's AI services receive as "
+                + "context.",
+            code:       CODES.CONTEXT_ITEMS_REMOVED,
+            serviceIds: result.serviceIds,
+            phaseKey:   result.phaseKey,
+        }];
+    // The restart the correction runs refused, with the restart route's
+    // answer (controllers/activities/phase-start.js).
     case "restart_refused":
         return restartRefusal(result.restart);
     default:
@@ -422,10 +400,16 @@ export function createCorrectionsRouter({
      *   PHASE_FINISHED, or RESTART_REQUIRED (with `phaseId`, `phaseNumber`
      *   and `change`) for the phase in progress without `restart: true`; 422
      *   INVALID_CORRECTION with `errors` (the classifier's refusals, design
-     *   validation's errors, or `phase-design-problem`), or
-     *   MISSING_CASE_INPUTS with `phaseNumber` and `missing`. The restart's
-     *   own refusals keep the restart route's codes: 409 PHASE_NOT_CURRENT or
-     *   PHASE_RESTARTED, 422 INVALID_PHASE_DESIGN.
+     *   validation's errors, or `phase-design-problem`),
+     *   MISSING_CASE_INPUTS with `phaseNumber` and `missing`, or
+     *   CONTEXT_ITEMS_REMOVED with `serviceIds` and `phaseKey` when the
+     *   removed items are all the items the phase's AI services receive as
+     *   context (an empty list would mean every item). The restart's own
+     *   refusals are answered as the restart route answers them
+     *   (restartRefusal(), controllers/activities/phase-start.js): 404
+     *   PHASE_NOT_FOUND or ACTIVITY_NOT_FOUND, 409 PHASE_NOT_CURRENT,
+     *   ACTIVITY_FINISHED, ACTIVITY_ARCHIVED or PHASE_RESTARTED, 422
+     *   INVALID_PHASE_DESIGN.
      */
     router.put("/activities/:session_id/phases/:phase_id/items", async (req, res) => {
         if (!requireRole(req, res, "P")) {

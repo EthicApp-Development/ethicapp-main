@@ -404,6 +404,8 @@ describe("PUT /activities/:session_id/phases/:phase_id/items (#1420)", () => {
                 documentSchema: "glossary/v1", status: "absent",
             }],
         }, 422, "MISSING_CASE_INPUTS"],
+        [{ status: "context_items_removed", serviceIds: ["tutor"], phaseKey: PHASE_KEY }, 422,
+            "CONTEXT_ITEMS_REMOVED"],
         [{ status: "restart_refused", restart: { status: "not_current" } }, 409,
             "PHASE_NOT_CURRENT"],
         [{ status: "restart_refused", restart: { status: "changed", startedAt: null } }, 409,
@@ -431,6 +433,15 @@ describe("PUT /activities/:session_id/phases/:phase_id/items (#1420)", () => {
             }
             if (result.status === "invalid") {
                 assert.deepEqual(response.body.errors, result.errors);
+            }
+            if (result.status === "context_items_removed") {
+                assert.deepEqual([response.body.serviceIds, response.body.phaseKey],
+                    [["tutor"], PHASE_KEY]);
+            }
+            if (result.status === "restart_refused" && result.restart.status === "phase_not_found") {
+                assert.deepEqual(response.body,
+                    { error: "Phase not found.", code: "PHASE_NOT_FOUND" },
+                    "the restart route's answer");
             }
         });
     }

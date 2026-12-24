@@ -13,12 +13,12 @@
  *   request must confirm (`restart: true`; otherwise `restart_required`). One
  *   transaction writes the snapshot and restarts the phase from the corrected
  *   phase (restartPhaseInTransaction(), helpers/phase-restart-helper.js, with
- *   `structuralCorrection: true`). Once committed, it is announced as the
- *   restart route announces a restart: the students' cached phase content is
- *   dropped, `onPhaseTransition` with `reason: "restart"` and `onPhaseClock`
- *   are sent, and `phase-ended` then `phase-started` are dispatched with
- *   `reason: "restart"` through the session's hook queue. No
- *   `onItemsCorrected` is sent.
+ *   `structuralCorrection: true`). Once committed, the restarter's own
+ *   announcement runs (`announceRestart`), as for the restart route: the
+ *   students' cached phase content is dropped, `onPhaseTransition` with
+ *   `reason: "restart"` and `onPhaseClock` are sent, and `phase-ended` then
+ *   `phase-started` are dispatched with `reason: "restart"` through the
+ *   session's hook queue. No `onItemsCorrected` is sent.
  * - A finished phase is refused.
  *
  * Before anything is written, in both cases:
@@ -29,6 +29,9 @@
  * - classifyPhaseChange() must not refuse it
  *   (services/activity-corrections/phase-corrections.js); a change of
  *   nothing writes nothing;
+ * - the removed items may not be every item the phase's services receive as
+ *   context (`context_items_removed`): an empty `contextItemKeys` means every
+ *   item, so the services would silently see more than before;
  * - the corrected snapshot must pass design validation without new errors,
  *   the phase must be one a phase start can run (phaseDesignProblem()) and
  *   its items must materialize through the item type registry;
@@ -60,19 +63,9 @@ import {
     startedPhaseIdsOf,
 } from "./activity-corrections-helper.js";
 import { withSnapshotPhase, writeSnapshot } from "./activity-snapshot-writer.js";
-import {
-    checkPhaseCaseInputs,
-    dispatchHookLoggingErrors,
-    notifyPhaseStartedToClients,
-    phaseDesignProblem,
-} from "./phase-start-helper.js";
+import { checkPhaseCaseInputs, phaseDesignProblem } from "./phase-start-helper.js";
 import { tryMaterializePhaseItems } from "./phase-items-helper.js";
-import {
-    restartHookContext,
-    restartPhaseInTransaction,
-} from "./phase-restart-helper.js";
-import { dispatchPhaseHook as defaultDispatchPhaseHook } from "./external-service-dispatch.js";
-import { enqueuePhaseHooks as defaultEnqueuePhaseHooks } from "./phase-hook-queue.js";
+import defaultPhaseRestarter, { restartPhaseInTransaction } from "./phase-restart-helper.js";
 
 // $1 session id. The case of the design the activity was launched from, which
 // the case-input check reads (#1220).
@@ -83,6 +76,25 @@ export const ACTIVITY_CASE_SQL = `
         ON d.id = a.design
     WHERE a.session = $1
 `;
+
+/**
+ * The phase's AI services, when the corrected items would empty a
+ * `contextItemKeys` list that was not empty, else null. Pure.
+ *
+ * @param {Object} phase The snapshot phase.
+ * @param {Object} corrected correctedPhaseOf(phase, items).
+ * @returns {{ serviceIds: string[] }|null}
+ */
+export function emptiedContextItems(phase, corrected) {
+    const before = phase.externalServices?.contextItemKeys;
+    const after = corrected.externalServices?.contextItemKeys;
+    if (!Array.isArray(before) || before.length === 0 || !Array.isArray(after)
+        || after.length > 0) {
+        return null;
+    }
+    const serviceIds = phase.externalServices.enabledServiceIds;
+    return { serviceIds: Array.isArray(serviceIds) ? [...serviceIds] : [] };
+}
 
 /** The error code of a corrected phase that a phase start could not run. */
 export const PHASE_DESIGN_PROBLEM_CODE = "phase-design-problem";
@@ -150,18 +162,14 @@ function changeOf(change) {
  * @param {() => Promise<{ query: Function, release: Function }>} [dependencies.connect]
  * @param {(sessionId: number, scope: { phaseIds: number[] }) => Promise<void>}
  *        [dependencies.invalidateStudentPhaseContent] As the text corrections
- *        and the restart drop the students' cached phase content.
+ *        drop the students' cached phase content, for a phase not started; a
+ *        restart's announcement drops it itself.
  * @param {(sessionId: number, correction: Object) => void}
  *        [dependencies.notifyItemsCorrected] `onItemsCorrected`, for a phase
  *        not started.
- * @param {(sessionId: number, transition: Object) => Promise<void>}
- *        [dependencies.notifyPhaseStarted] `onPhaseTransition` and
- *        `onPhaseClock`, for a restart.
- * @param {(hookName: string, context: Object) => Promise<unknown>}
- *        [dependencies.dispatchPhaseHook]
- * @param {(sessionId: number, run: () => Promise<unknown>) => Promise<void>}
- *        [dependencies.enqueuePhaseHooks] The process's queue of phase hooks
- *        (helpers/phase-hook-queue.js), shared with phase start and restart.
+ * @param {{ announceRestart: (result: Object) => Promise<{ hooks: Promise<void> }> }}
+ *        [dependencies.phaseRestarter] The restarter whose announcement a
+ *        restart gets (helpers/phase-restart-helper.js); the default one.
  * @param {(correction: Object) => Promise<Object|undefined>} [dependencies.afterCommit]
  *        As createActivityCorrector() takes it: the carry to the design.
  * @param {(request: Object) => Promise<{ missing: Object[] }>} [dependencies.checkCaseInputs]
@@ -175,9 +183,7 @@ export function createStructuralCorrector({
     invalidateStudentPhaseContent = defaultInvalidateStudentPhaseContent,
     notifyItemsCorrected = (sessionId, correction) =>
         defaultCorrectionNotifier.itemsCorrected(sessionId, correction),
-    notifyPhaseStarted = notifyPhaseStartedToClients,
-    dispatchPhaseHook = defaultDispatchPhaseHook,
-    enqueuePhaseHooks = defaultEnqueuePhaseHooks,
+    phaseRestarter = defaultPhaseRestarter,
     afterCommit = defaultAfterCommit,
     checkCaseInputs = checkPhaseCaseInputs,
     restartInTransaction = restartPhaseInTransaction,
@@ -193,36 +199,6 @@ export function createStructuralCorrector({
     });
     const refuse = outcome => ({ outcome, commit: false });
 
-    // The restart's announcement, as the restart route makes it
-    // (helpers/phase-restart-helper.js): caches, then the transition and the
-    // clock, then the hooks, `phase-ended` before `phase-started`, after the
-    // session's earlier hooks. The hooks are not awaited: `hooks` settles
-    // once both are dispatched, and never rejects.
-    async function announceRestart({ sessionId, phase }) {
-        try {
-            await invalidateStudentPhaseContent(sessionId, { phaseIds: [phase.id] });
-        } catch (error) {
-            logger.error("[activity-corrections] Could not drop the cached student phase "
-                + `content of session ${sessionId}.`, error);
-        }
-        try {
-            await notifyPhaseStarted(sessionId, {
-                phaseId:     phase.id,
-                phaseNumber: phase.number,
-                reason:      "restart",
-            });
-        } catch (error) {
-            logger.error("[activity-corrections] Could not notify the students and the teacher "
-                + `of session ${sessionId}.`, error);
-        }
-        const context = restartHookContext(sessionId, phase.id);
-        const hooks = enqueuePhaseHooks(sessionId, async () => {
-            await dispatchHookLoggingErrors(dispatchPhaseHook, logger, "phase-ended", context);
-            await dispatchHookLoggingErrors(dispatchPhaseHook, logger, "phase-started", context);
-        });
-        return { hooks };
-    }
-
     // The checks of the corrected phase that need no write: a refusal, or
     // the corrected snapshot.
     async function checkCorrection(client, activity, located, items, sessionId) {
@@ -231,6 +207,16 @@ export function createStructuralCorrector({
         const change = classifyPhaseChange(beforePhase, afterPhase, { registry: registry() });
         if (change.kind === "refused") {
             return { refusal: { status: "invalid", errors: change.refusals } };
+        }
+        const emptied = emptiedContextItems(beforePhase, afterPhase);
+        if (emptied) {
+            return {
+                refusal: {
+                    status:     "context_items_removed",
+                    serviceIds: emptied.serviceIds,
+                    phaseKey:   located.key,
+                },
+            };
         }
         if (change.kind === "none") {
             return { unchanged: true, change };
@@ -292,6 +278,7 @@ export function createStructuralCorrector({
      *       design?: Object }
      *   | { status: "invalid", errors: Object[] }
      *   | { status: "missing_case_inputs", phaseNumber: number, missing: Object[] }
+     *   | { status: "context_items_removed", serviceIds: string[], phaseKey: string|null }
      *   | { status: "restart_required", phaseId: number, phaseNumber: number,
      *       change: Object }
      *   | { status: "restart_refused", restart: Object }
@@ -413,7 +400,7 @@ export function createStructuralCorrector({
         }
         let hooks;
         if (correction.restarted) {
-            ({ hooks } = await announceRestart(restarted));
+            ({ hooks } = await phaseRestarter.announceRestart(restarted));
         } else {
             await announcer.invalidate(correction);
             await announcer.notify(correction);

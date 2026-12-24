@@ -211,6 +211,28 @@ describe("applyCorrectionToDesign: structural corrections", () => {
         assert.equal(document.phases[0].items[0].definition.points, 5);
     });
 
+    it("skips the whole phase when its removals would empty the design's context items",
+        () => {
+            const before = [item(A), item(B), item(C)];
+            const after = [item(A), item(C, "Question 13", { points: 3 })];
+            const correction = structural(before, after, {
+                removed: [B],
+                changed: [{ key: C, kind: "structural", changedFields: ["points"] }],
+            });
+            // The library names only B as context; the activity named A and B.
+            const source = design(before,
+                { externalServices: { enabledServiceIds: ["tutor"], contextItemKeys: [B] } });
+
+            const { document, applied, skipped } = applyCorrectionToDesign(source, correction);
+
+            assert.deepEqual(applied, []);
+            assert.deepEqual(skipped, [
+                { phaseKey: PHASE, itemKey: C, reason: "phase-changed" },
+                { phaseKey: PHASE, itemKey: B, reason: "phase-changed" },
+            ]);
+            assert.equal(document, source);
+        });
+
     it("skips an item the design lost, and everything in a phase it lost", () => {
         const before = [item(A), item(B)];
         const correction = structural(before, [item(A)], { removed: [B] });

@@ -23,7 +23,10 @@
  *   item likewise, and its key leaves the phase's
  *   `externalServices.contextItemKeys` with it, as in the activity; an added
  *   item, and the new order, only when the design phase's item keys are the
- *   snapshot phase's keys before the correction, in the same order;
+ *   snapshot phase's keys before the correction, in the same order. Nothing
+ *   of it applies (`phase-changed`) when the removals would empty the design
+ *   phase's `contextItemKeys`, since an empty list means every item; the
+ *   activity's correction is refused then too (#1420);
  * - instructions: when the design phase's instructions and content type equal
  *   the activity's before the correction.
  *
@@ -113,6 +116,15 @@ function withoutContextItemKey(phase, key) {
             contextItemKeys: services.contextItemKeys.filter(candidate => candidate !== key),
         },
     };
+}
+
+// Whether the corrected phase's services' context items are empty while the
+// phase's were not: an empty list means every item.
+function emptiesContextItems(phase, corrected) {
+    const before = phase.externalServices?.contextItemKeys;
+    const after = corrected.externalServices?.contextItemKeys;
+    return Array.isArray(before) && before.length > 0
+        && Array.isArray(after) && after.length === 0;
 }
 
 // A text correction of one item: only the corrected fields.
@@ -315,6 +327,11 @@ export function applyCorrectionToDesign(document, correction) {
         break;
     case "phase-items":
         corrected = carryPhaseItems(phase, correction, outcome);
+        if (emptiesContextItems(phase, corrected)) {
+            applied.length = 0;
+            skipped.length = 0;
+            skipAll(correction, REASONS.PHASE_CHANGED, outcome);
+        }
         break;
     case "item-instance":
     case "snapshot-item":

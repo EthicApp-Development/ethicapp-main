@@ -13,7 +13,8 @@
 // applied and saved through the design save path (completeness stored, the
 // analyses scheduled), others skipped with their reasons, another teacher's
 // design not editable, and a design save that fails leaving the correction in
-// place.
+// place; a correction that would empty the services' context items refused,
+// and a design phase whose context items it would empty skipped.
 //
 // The Redis cache client is replaced by an in-memory map, the AI service
 // registry by stubs (an imaginary reviewer service whose descriptor requires
@@ -102,6 +103,7 @@ async function loadApplication() {
         { createDesignCorrectionCarrier },
         { updateDesign },
         { createPhaseStarter },
+        { createPhaseRestarter },
         { default: registry },
         { normalizeDescriptor },
         { default: redisClient },
@@ -114,6 +116,7 @@ async function loadApplication() {
         import("../../../helpers/design-correction-carry.js"),
         import("../../../helpers/design-save.js"),
         import("../../../helpers/phase-start-helper.js"),
+        import("../../../helpers/phase-restart-helper.js"),
         import("../../../services/external-services.service.js"),
         import("../../../services/capability-descriptors.service.js"),
         import("../../../db/redis.js"),
@@ -158,17 +161,23 @@ async function loadApplication() {
         afterCommit,
         logger:  { error() {} },
     });
-    const structuralCorrector = createStructuralCorrector({
-        connect:            () => pool.connect(),
-        notifyItemsCorrected,
+    // The restart's announcement is the restarter's, as for the restart
+    // route.
+    const phaseRestarter = createPhaseRestarter({
         notifyPhaseStarted: async (sessionId, transition) => {
             events.push({ event: "onPhaseTransition", sessionId, ...transition });
         },
         dispatchPhaseHook: async (name, context) => {
             hooks.push([name, context]);
         },
-        afterCommit,
         logger: { error() {} },
+    });
+    const structuralCorrector = createStructuralCorrector({
+        connect: () => pool.connect(),
+        notifyItemsCorrected,
+        phaseRestarter,
+        afterCommit,
+        logger:  { error() {} },
     });
     const phaseStarter = createPhaseStarter({
         connect:                     () => pool.connect(),
@@ -429,6 +438,29 @@ describe("structural corrections of a running activity (#1420)", { skip: SKIP_RE
         assert.deepEqual(events, []);
     });
 
+    it("refuses removing every item the services receive as context, writing nothing",
+        async () => {
+            const activity = await fixtures.createActivity(teacher, [student], [{}, {}]);
+            await fixtures.startPhase(activity);
+            const second = activity.snapshot.phases[1];
+            second.externalServices = {
+                enabledServiceIds: ["argumentation-tutor-system"],
+                contextItemKeys:   [second.items[0].key],
+            };
+            await query("UPDATE activity SET design_snapshot = $2 WHERE session = $1;",
+                [activity.sessionId, activity.snapshot]);
+
+            const response = await putItems(activity, second.key,
+                { items: [sdItem(randomUUID(), { q_text: "Replacement" })] }, teacher);
+
+            assert.equal(response.status, 422);
+            assert.deepEqual(
+                [response.body.code, response.body.serviceIds, response.body.phaseKey],
+                ["CONTEXT_ITEMS_REMOVED", ["argumentation-tutor-system"], second.key]);
+            assert.deepEqual(await snapshotOf(activity), activity.snapshot);
+            assert.deepEqual(events, []);
+        });
+
     it("drops a removed item's key from the services' context items",
         async () => {
             const activity = await fixtures.createActivity(teacher, [student], [{}, {}]);
@@ -531,6 +563,35 @@ describe("carrying corrections to the library design (#1420)", { skip: SKIP_REAS
             assert.equal(saved[1].definition.points, 3);
             assert.deepEqual((await snapshotOf(activity)).phases[1].items, items);
         });
+
+    it("skips a design phase whose context items the removal would empty", async () => {
+        const activity = await fixtures.createActivity(teacher, [student], [{}, {}]);
+        await fixtures.startPhase(activity);
+        const second = activity.snapshot.phases[1];
+        const removed = sdItem(randomUUID(), { q_text: "To remove" });
+        second.items.push(removed);
+        second.externalServices = { contextItemKeys: [second.items[0].key, removed.key] };
+        await query("UPDATE activity SET design_snapshot = $2 WHERE session = $1;",
+            [activity.sessionId, activity.snapshot]);
+        // The library names only the item the correction removes.
+        const library = structuredClone(activity.snapshot);
+        library.phases[1].externalServices = { contextItemKeys: [removed.key] };
+        const { id: designId } = await libraryDesignOf(activity);
+        await query("UPDATE designs SET design = $2 WHERE id = $1;", [designId, library]);
+
+        const response = await putItems(activity, second.key,
+            { items: [second.items[0]], applyToDesign: true }, teacher);
+
+        assert.equal(response.status, 200, JSON.stringify(response.body));
+        assert.deepEqual(response.body.design, {
+            applied: [],
+            skipped: [{ phaseKey: second.key, itemKey: removed.key, reason: "phase-changed" }],
+        });
+        assert.deepEqual((await snapshotOf(activity)).phases[1].externalServices,
+            { contextItemKeys: [second.items[0].key] });
+        assert.deepEqual((await libraryDesignOf(activity)).design, library);
+        assert.deepEqual(scheduled, []);
+    });
 
     it("answers another teacher's design as not editable, and keeps the correction", async () => {
         const activity = await fixtures.createActivity(teacher, [student], [{}]);

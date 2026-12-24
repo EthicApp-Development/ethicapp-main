@@ -399,6 +399,9 @@ export function createPhaseRestarter({
     // After the commit. The hooks are not awaited: they call external
     // services, and the teacher's request does not wait for them. `hooks`
     // settles once both are dispatched, in order, and never rejects.
+    // Exported as `announceRestart` for the structural corrections that
+    // restart the phase in their own transaction
+    // (helpers/activity-structural-corrections.js, #1420).
     async function announce({ sessionId, phase }) {
         try {
             await invalidateStudentPhaseContent(sessionId, { phaseIds: [phase.id] });
@@ -474,7 +477,7 @@ export function createPhaseRestarter({
         return result;
     }
 
-    return { restartPhase };
+    return { restartPhase, announceRestart: announce };
 }
 
 const defaultPhaseRestarter = createPhaseRestarter();

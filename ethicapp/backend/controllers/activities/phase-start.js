@@ -61,8 +61,9 @@ function expectedPhaseNumberOf(body) {
 const PHASE_NOT_FOUND = [404, { error: "Phase not found.", code: "PHASE_NOT_FOUND" }];
 
 // The status and body of each restart outcome other than "restarted"
-// (helpers/phase-restart-helper.js).
-function restartRefusal(result) {
+// (helpers/phase-restart-helper.js). The structural correction route answers
+// the restart it runs with it too (controllers/activities/corrections.js).
+export function restartRefusal(result) {
     switch (result.status) {
     // Another teacher's activity is answered as an unknown one (#923).
     case "not_found":

@@ -13,7 +13,9 @@ import {
     ACTIVITY_CASE_SQL,
     correctedPhaseOf,
     createStructuralCorrector,
+    emptiedContextItems,
 } from "../activity-structural-corrections.js";
+import { createPhaseRestarter } from "../phase-restart-helper.js";
 import {
     LOCK_CORRECTION_SESSION_SQL,
     LOCK_CORRECTION_TEACHER_SQL,
@@ -33,7 +35,7 @@ import {
 const TEACHER_ID = 5;
 const SESSION_ID = 10;
 const PHASE_KEYS = [designKey(1), designKey(2), designKey(3)];
-const [A, B, C] = [designKey(11), designKey(21), designKey(22)];
+const [A, B, C, C2] = [designKey(11), designKey(21), designKey(31), designKey(32)];
 const STAGES = [{ id: 101, number: 1 }, { id: 102, number: 2 }];
 
 function snapshot() {
@@ -43,8 +45,11 @@ function snapshot() {
             items: [semanticDifferentialItem(B, "Question 2")],
         }),
         designPhase(PHASE_KEYS[2], {
-            items:            [semanticDifferentialItem(C, "Question 3")],
-            externalServices: { enabledServiceIds: ["tutor"], contextItemKeys: [C] },
+            items:            [
+                semanticDifferentialItem(C, "Question 3"),
+                semanticDifferentialItem(C2, "Question 3b"),
+            ],
+            externalServices: { enabledServiceIds: ["tutor"], contextItemKeys: [C, C2] },
         }),
     ]);
 }
@@ -101,14 +106,13 @@ function corrector(db, overrides = {}) {
         invalidated: [], notified: [], started: [], hooks: [], committed: [], restarts: [],
         caseChecks: [], logged: [],
     };
-    const instance = createStructuralCorrector({
-        connect:                       db.connect,
-        invalidateStudentPhaseContent: async (sessionId, scope) => {
-            effects.invalidated.push([sessionId, scope]);
-        },
-        notifyItemsCorrected: (sessionId, correction) => {
-            effects.notified.push([sessionId, correction]);
-        },
+    const invalidateStudentPhaseContent = async (sessionId, scope) => {
+        effects.invalidated.push([sessionId, scope]);
+    };
+    // The real restarter's announcement (helpers/phase-restart-helper.js),
+    // over fakes.
+    const phaseRestarter = createPhaseRestarter({
+        invalidateStudentPhaseContent,
         notifyPhaseStarted: async (sessionId, transition) => {
             effects.started.push([sessionId, transition]);
         },
@@ -116,6 +120,15 @@ function corrector(db, overrides = {}) {
             effects.hooks.push([name, context]);
         },
         enqueuePhaseHooks: (sessionId, run) => run(),
+        logger:            { error: (...args) => effects.logged.push(args) },
+    });
+    const instance = createStructuralCorrector({
+        connect:              db.connect,
+        invalidateStudentPhaseContent,
+        notifyItemsCorrected: (sessionId, correction) => {
+            effects.notified.push([sessionId, correction]);
+        },
+        phaseRestarter,
         afterCommit:       async (correction) => {
             effects.committed.push(correction);
             return correction.applyToDesign ? { applied: [], skipped: [] } : undefined;
@@ -140,7 +153,11 @@ describe("correctPhaseItems: a phase not started", () => {
     it("writes only the snapshot, then announces onItemsCorrected without a phase id", async () => {
         const db = fakeDatabase();
         const { corrector: c, effects } = corrector(db);
-        const items = [semanticDifferentialItem(C, "Question 3", { points: 5 }), added];
+        const items = [
+            semanticDifferentialItem(C, "Question 3", { points: 5 }),
+            semanticDifferentialItem(C2, "Question 3b"),
+            added,
+        ];
 
         const result = await c.correctPhaseItems({
             sessionId: SESSION_ID, phase: { phaseKey: PHASE_KEYS[2] }, teacherId: TEACHER_ID,
@@ -186,12 +203,12 @@ describe("correctPhaseItems: a phase not started", () => {
 
         const result = await c.correctPhaseItems({
             sessionId: SESSION_ID, phase: { phaseKey: PHASE_KEYS[2] }, teacherId: TEACHER_ID,
-            items:     [added],
+            items:     [semanticDifferentialItem(C2, "Question 3b"), added],
         });
 
         assert.equal(result.status, "corrected");
         assert.deepEqual(db.written()[0].phases[2].externalServices,
-            { enabledServiceIds: ["tutor"], contextItemKeys: [] });
+            { enabledServiceIds: ["tutor"], contextItemKeys: [C2] });
     });
 
     it("answers a change of nothing as unchanged, rolled back, with an empty carry when asked",
@@ -355,22 +372,54 @@ describe("correctPhaseItems: refusals", () => {
         assert.ok(result.errors.length > 0);
     });
 
+    it("refuses removing every item the services receive as context, before the case inputs",
+        async () => {
+            let checked = false;
+            const result = await refusal({ phase: { phaseKey: PHASE_KEYS[2] }, items: [added] }, {
+                overrides: {
+                    checkCaseInputs: async () => {
+                        checked = true;
+                        return { missing: [] };
+                    },
+                },
+            });
+            assert.deepEqual(result, {
+                status: "context_items_removed", serviceIds: ["tutor"], phaseKey: PHASE_KEYS[2],
+            });
+            assert.equal(checked, false);
+        });
+
     it("refuses missing case inputs with the phase number", async () => {
         const missing = [{ phaseIndex: 2, serviceId: "tutor", key: "glossary", status: "absent" }];
-        const result = await refusal({ phase: { phaseKey: PHASE_KEYS[2] }, items: [added] }, {
+        const result = await refusal({
+            phase: { phaseKey: PHASE_KEYS[2] },
+            items: [...snapshot().phases[2].items, added],
+        }, {
             overrides: { checkCaseInputs: async () => ({ missing }) },
         });
         assert.deepEqual(result, { status: "missing_case_inputs", phaseNumber: 3, missing });
     });
 });
 
-describe("correctedPhaseOf", () => {
+describe("correctedPhaseOf and emptiedContextItems", () => {
     it("replaces the items and keeps only the context item keys of items it has", () => {
         const phase = snapshot().phases[2];
-        const corrected = correctedPhaseOf(phase, [added]);
-        assert.deepEqual(corrected.items, [added]);
-        assert.deepEqual(corrected.externalServices.contextItemKeys, []);
-        assert.deepEqual(phase.externalServices.contextItemKeys, [C], "pure");
+        const corrected = correctedPhaseOf(phase, [added, phase.items[1]]);
+        assert.deepEqual(corrected.items, [added, phase.items[1]]);
+        assert.deepEqual(corrected.externalServices.contextItemKeys, [C2]);
+        assert.deepEqual(phase.externalServices.contextItemKeys, [C, C2], "pure");
         assert.equal(correctedPhaseOf(snapshot().phases[0], []).externalServices, undefined);
+    });
+
+    it("names the services when the corrected items empty a list that was not empty", () => {
+        const phase = snapshot().phases[2];
+        assert.deepEqual(emptiedContextItems(phase, correctedPhaseOf(phase, [added])),
+            { serviceIds: ["tutor"] });
+        assert.equal(emptiedContextItems(phase, correctedPhaseOf(phase, [phase.items[0]])), null);
+        const empty = { ...phase, externalServices: { contextItemKeys: [] } };
+        assert.equal(emptiedContextItems(empty, correctedPhaseOf(empty, [added])), null,
+            "a list already empty stays empty");
+        assert.equal(emptiedContextItems(snapshot().phases[0],
+            correctedPhaseOf(snapshot().phases[0], [added])), null);
     });
 });
