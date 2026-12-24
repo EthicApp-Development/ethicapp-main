@@ -160,6 +160,7 @@ const esCL = {
       noActivePhase: 'La actividad no tiene una fase en curso. Espera a que el profesor la inicie.',
       phaseChanged: 'La actividad pasó a otra fase. Actualizamos la vista para que respondas la fase actual.',
       questionNotInPhase: 'Este ítem ya no es parte de la fase actual. Actualiza la página e inténtalo de nuevo.',
+      itemSuperseded: 'La fase comenzó de nuevo y este ítem fue reemplazado. Actualizamos la vista para que lo respondas otra vez.',
       invalidRequest: 'No fue posible enviar tu respuesta. Actualiza la página e inténtalo de nuevo.',
       invalidResponse: 'Tu respuesta no cumple lo que pide este ítem. Revísala e inténtalo de nuevo.',
       itemNotAnswerable: 'Este ítem no recibe respuestas. Avísale al docente.'

@@ -18,7 +18,11 @@ import {
     STUDENT_RESPONSE_ITEM_INSTANCE_SQL,
     STUDENT_RESPONSE_SESSION_SQL,
 } from "../../../helpers/student-response-policy.js";
-import { INSERT_RESPONSE_SQL, LATEST_RESPONSE_SQL } from "../../../helpers/response-store.js";
+import {
+    INSERT_RESPONSE_SQL,
+    LATEST_RESPONSE_SQL,
+    LOCK_CURRENT_ITEM_INSTANCE_SQL,
+} from "../../../helpers/response-store.js";
 import { installFakePgPool } from "../../__tests__/fake-pg-pool.mjs";
 
 const TEACHER = Object.freeze({ uid: 5, role: "P" });
@@ -37,6 +41,7 @@ const ITEM = 1;
 const TEAM_ITEM = 2;
 const PREVIOUS_ITEM = 3;
 const UNAVAILABLE_ITEM = 4;
+const SUPERSEDED_ITEM = 6;
 const RESPONSE_ID = 501;
 const SCHEMA = "semantic-differential-response/v1";
 
@@ -57,12 +62,16 @@ const ITEM_INSTANCES = new Map([
     [TEAM_ITEM, { phase_id: TEAM_PHASE, definition: { ...DEFINITION, just_required: true } }],
     [PREVIOUS_ITEM, { phase_id: PREVIOUS_PHASE }],
     [UNAVAILABLE_ITEM, { phase_id: INDIVIDUAL_PHASE, item_type: "rankable-list" }],
+    [SUPERSEDED_ITEM, { phase_id: INDIVIDUAL_PHASE, superseded: true }],
 ]);
 
 // --- Fake PostgreSQL -------------------------------------------------------
 
 let sessions;
 let latestResponse;
+// Item instances a restart superseded after the policy read them: the
+// store's lock finds no row for them (#1430).
+let supersededAfterPolicy;
 const anonymizedUserIds = new Set([FORGOTTEN_STUDENT.uid]);
 
 function resetSessions(overrides = {}) {
@@ -147,7 +156,14 @@ function rowsFor(sql, rawParams = []) {
                 item_type:  found.item_type ?? "semantic-differential",
                 definition: found.definition ?? DEFINITION,
                 revision:   1,
+                superseded: found.superseded === true,
             }]
+            : [];
+    }
+    if (sql === LOCK_CURRENT_ITEM_INSTANCE_SQL) {
+        const found = ITEM_INSTANCES.get(first);
+        return found && found.superseded !== true && !supersededAfterPolicy.has(first)
+            ? [{ id: first }]
             : [];
     }
     if (sql === LATEST_RESPONSE_SQL) {
@@ -186,6 +202,7 @@ beforeEach(() => {
     db.reset();
     resetSessions();
     latestResponse = null;
+    supersededAfterPolicy = new Set();
     notifyTeacher = mock.method(responseSubmissionEffects, "notifyTeacher", () => {});
     dispatchHook = mock.method(responseSubmissionEffects, "dispatchHook", async () => {});
 });
@@ -599,6 +616,39 @@ describe("POST /activities/:id/response: refusals", () => {
                 code:  "QUESTION_NOT_IN_PHASE",
             });
             assertNothingSetOff();
+        });
+
+    // Wave 4 contract 19 (#1430).
+    const ITEM_SUPERSEDED_BODY = {
+        error: "The phase was restarted and this item was replaced. Reload it to answer again.",
+        code:  "ITEM_SUPERSEDED",
+    };
+
+    it("refuses an item instance a restart superseded with 409 ITEM_SUPERSEDED", async () => {
+        for (const phaseId of [INDIVIDUAL_PHASE, undefined]) {
+            const { status, body } = await submit(STUDENT, {
+                body: { phaseId, itemInstanceId: SUPERSEDED_ITEM, body: { value: 3 } },
+            });
+
+            assert.equal(status, 409);
+            assert.deepEqual(body, ITEM_SUPERSEDED_BODY);
+        }
+        assertNothingSetOff();
+    });
+
+    it("answers 409 ITEM_SUPERSEDED when the store's lock finds the instance superseded",
+        async () => {
+            supersededAfterPolicy.add(ITEM);
+
+            const { status, body } = await submit(STUDENT);
+
+            assert.equal(status, 409);
+            assert.deepEqual(body, ITEM_SUPERSEDED_BODY);
+            assertNothingSetOff();
+            const statements = db.queries.map(({ sql }) => sql);
+            assert.ok(statements.includes(LOCK_CURRENT_ITEM_INSTANCE_SQL));
+            assert.ok(!statements.includes(LATEST_RESPONSE_SQL), "nothing read after the lock");
+            assert.equal(statements.at(-1), "ROLLBACK");
         });
 
     it("answers 500 without details when the store fails", async () => {

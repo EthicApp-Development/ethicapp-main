@@ -19,6 +19,14 @@ import * as rpg2 from "../db/rest-pg-2.js";
 //   stored, so it returns it when the bodies are the same, and inserts the
 //   next iteration otherwise.
 //
+// - The transaction first locks the item instance FOR SHARE while it is not
+//   superseded (LOCK_CURRENT_ITEM_INSTANCE_SQL, #1430). A phase restart
+//   supersedes the instance with an UPDATE that this lock conflicts with, so
+//   the two serialize: a response that locked first is stored before the
+//   restart supersedes its instance, and one that waits finds the instance
+//   superseded and stores nothing (ItemSupersededError). A response is never
+//   stored on an instance already superseded.
+//
 // The row stores the instance's revision as `item_revision` and, as
 // `group_id`, the participant's group in the item's phase, or NULL when they
 // have none (an individual phase, or a student who joined after the groups
@@ -26,6 +34,34 @@ import * as rpg2 from "../db/rest-pg-2.js";
 
 export const RESPONSE_ITERATION_CONSTRAINT = "responses_item_instance_user_iteration_key";
 export const MAX_RESPONSE_STORE_ATTEMPTS = 5;
+
+/** The route-level code of a response to a superseded item instance. */
+export const ITEM_SUPERSEDED_CODE = "ITEM_SUPERSEDED";
+
+/**
+ * The item instance answered was superseded by a phase restart before the
+ * response could be stored. Nothing was stored.
+ */
+export class ItemSupersededError extends Error {
+    constructor(itemInstanceId) {
+        super(`Item instance ${itemInstanceId} is superseded.`);
+        this.name = "ItemSupersededError";
+        this.code = ITEM_SUPERSEDED_CODE;
+        this.itemInstanceId = itemInstanceId;
+    }
+}
+
+// $1 item instance id. Locks the instance while it is not superseded; no row
+// once a restart superseded it, also after waiting for that restart's
+// commit, since READ COMMITTED checks the condition again on the row the
+// restart left.
+export const LOCK_CURRENT_ITEM_INSTANCE_SQL = `
+    SELECT id
+    FROM item_instances
+    WHERE id = $1
+      AND superseded_at IS NULL
+    FOR SHARE
+`;
 
 const RESPONSE_COLUMNS = `id, item_instance_id, user_id, group_id, response_schema, body,
            item_revision, iteration, submitted_at`;
@@ -178,6 +214,8 @@ async function defaultConnect() {
  * @param {number} [dependencies.maxAttempts]
  * @returns {Promise<{ response: Object, created: boolean }>} `response` is a
  *          storedResponse(); `created` is false for an identical resubmission.
+ * @throws {ItemSupersededError} When the item instance is superseded, or does
+ *         not exist; nothing is stored.
  * @throws The last unique violation once every attempt hit it, and any other
  *         database error at once.
  */
@@ -189,6 +227,11 @@ export async function storeResponse({ itemInstance, userId, responseSchema, body
         const client = await connect();
         try {
             await client.query("BEGIN");
+            const { rows: [current] } = await client.query(LOCK_CURRENT_ITEM_INSTANCE_SQL,
+                [itemInstance.id]);
+            if (!current) {
+                throw new ItemSupersededError(itemInstance.id);
+            }
             const { rows: [latest] } = await client.query(LATEST_RESPONSE_SQL,
                 [itemInstance.id, userId]);
             if (latest

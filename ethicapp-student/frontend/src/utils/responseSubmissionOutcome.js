@@ -12,6 +12,7 @@ export const RESPONSE_REFUSAL_CODES = Object.freeze({
   NO_ACTIVE_PHASE: 'NO_ACTIVE_PHASE',
   PHASE_CHANGED: 'PHASE_CHANGED',
   QUESTION_NOT_IN_PHASE: 'QUESTION_NOT_IN_PHASE',
+  ITEM_SUPERSEDED: 'ITEM_SUPERSEDED',
   INVALID_REQUEST: 'INVALID_REQUEST',
   INVALID_RESPONSE: 'INVALID_RESPONSE',
   ITEM_NOT_ANSWERABLE: 'ITEM_NOT_ANSWERABLE'
@@ -23,17 +24,20 @@ export const RESPONSE_REFUSAL_MESSAGE_KEYS = Object.freeze({
   [RESPONSE_REFUSAL_CODES.NO_ACTIVE_PHASE]: 'sessionDetail.responseRefusals.noActivePhase',
   [RESPONSE_REFUSAL_CODES.PHASE_CHANGED]: 'sessionDetail.responseRefusals.phaseChanged',
   [RESPONSE_REFUSAL_CODES.QUESTION_NOT_IN_PHASE]: 'sessionDetail.responseRefusals.questionNotInPhase',
+  [RESPONSE_REFUSAL_CODES.ITEM_SUPERSEDED]: 'sessionDetail.responseRefusals.itemSuperseded',
   [RESPONSE_REFUSAL_CODES.INVALID_REQUEST]: 'sessionDetail.responseRefusals.invalidRequest',
   [RESPONSE_REFUSAL_CODES.INVALID_RESPONSE]: 'sessionDetail.responseRefusals.invalidResponse',
   [RESPONSE_REFUSAL_CODES.ITEM_NOT_ANSWERABLE]: 'sessionDetail.responseRefusals.itemNotAnswerable'
 });
 
 // After these refusals the activity the student sees is out of date: it moved
-// to another phase, or ended.
+// to another phase, ended, or the teacher restarted the phase, which replaced
+// the item answered (ITEM_SUPERSEDED, epic #1414).
 const STALE_STATE_CODES = new Set([
   RESPONSE_REFUSAL_CODES.ACTIVITY_FINISHED,
   RESPONSE_REFUSAL_CODES.NO_ACTIVE_PHASE,
-  RESPONSE_REFUSAL_CODES.PHASE_CHANGED
+  RESPONSE_REFUSAL_CODES.PHASE_CHANGED,
+  RESPONSE_REFUSAL_CODES.ITEM_SUPERSEDED
 ]);
 
 /**
