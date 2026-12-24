@@ -243,6 +243,13 @@ const enUS = {
     taskOpenMissingJustification: 'Time ran out and this answer was not submitted because the justification is missing. You can complete it and submit it while the activity is open.',
     taskOpenJustificationTooShort: 'Time ran out and this answer was not submitted because the justification is shorter than the minimum word count. You can complete it and submit it while the activity is open.'
   },
+  activityChanges: {
+    questionCorrected: 'A question in phase {{number}} was corrected.',
+    questionsCorrected: '{{count}} questions in phase {{number}} were corrected.',
+    instructionsCorrected: 'The instructions of phase {{number}} were corrected.',
+    phaseRestarted: 'Phase {{number}} starts again. Answer its questions from the beginning.',
+    dismissNotice: 'Dismiss notice'
+  },
   notFound: {
     title: 'Page not found',
     description: 'The route you tried to open does not exist in the student module.',

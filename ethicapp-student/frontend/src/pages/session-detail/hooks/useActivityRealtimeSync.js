@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { legacyUserApi, studentApi } from '../../../api/studentApi.js';
 import { createRealtimeConnectionMonitor } from '../../../services/realtimeConnectionMonitor.js';
 import { getStudentSocket } from '../../../services/studentSocket.js';
+import { createActivityChangeSync } from '../activityChanges.js';
 import { joinActivityRooms } from '../activitySocketRooms.js';
 import { withChatRoomRefresh } from '../chatRoomEvents.js';
 import {
@@ -13,6 +14,18 @@ import { createReconnectTracker } from '../externalResultsLoading.js';
 import { REALTIME_STATUS, createRealtimeFallback } from '../realtimeFallback.js';
 import { errorLogDetails, socketEventLogDetails } from '../../../utils/logDetails.js';
 
+/**
+ * The activity view's socket: joins the session's, group's and student's
+ * rooms, reloads on a phase transition, and shows corrections and restarts
+ * (epic #1414) through `activityChanges`:
+ *
+ * - `showNotices(notices)`, `clearNotices()`: useActivityChangeNotices();
+ * - `phaseRestartReloaded({ phaseId, phase })`: the restarted phase as
+ *   reloaded, for the drafts and the deadline sender;
+ * - `contentChanged()`: a correction changed text other loads show.
+ *
+ * activityChanges.js documents when each is called.
+ */
 export function useActivityRealtimeSync({
   session,
   selectedSession,
@@ -29,7 +42,8 @@ export function useActivityRealtimeSync({
   onUserRoomJoined,
   onReconnect,
   refreshActivity,
-  probeActivity
+  probeActivity,
+  activityChanges
 }) {
   const [realtimeIssue, setRealtimeIssue] = useState(null);
   const [connectionStatus, setConnectionStatus] = useState(REALTIME_STATUS.CONNECTING);
@@ -40,7 +54,12 @@ export function useActivityRealtimeSync({
   const onUserRoomJoinedRef = useRef(onUserRoomJoined);
   const refreshActivityRef = useRef(refreshActivity);
   const probeActivityRef = useRef(probeActivity);
+  const activityChangesRef = useRef(activityChanges);
   const fallbackRef = useRef(null);
+
+  useEffect(() => {
+    activityChangesRef.current = activityChanges;
+  }, [activityChanges]);
 
   useEffect(() => {
     onReconnectRef.current = onReconnect;
@@ -124,13 +143,39 @@ export function useActivityRealtimeSync({
       fallback.connected();
     };
 
+    // A failed reload is already shown by the activity state's error.
+    const changes = createActivityChangeSync({
+      sessionId: activeSessionId,
+      reloadAfterTransition: () => {
+        loadCurrentPhaseState({ sessionId: activeSessionId }).catch(() => {});
+        return loadFullState({ sessionId: activeSessionId, userId: session.uid, invalidate: true });
+      },
+      reloadAfterCorrection: () => loadFullState({ sessionId: activeSessionId, userId: session.uid, invalidate: true }),
+      showNotices: (notices) => {
+        if (!isUnmounted) activityChangesRef.current?.showNotices?.(notices);
+      },
+      clearNotices: () => {
+        if (!isUnmounted) activityChangesRef.current?.clearNotices?.();
+      },
+      phaseRestartReloaded: (restart) => {
+        if (!isUnmounted) activityChangesRef.current?.phaseRestartReloaded?.(restart);
+      },
+      contentChanged: () => {
+        if (!isUnmounted) activityChangesRef.current?.contentChanged?.();
+      }
+    });
+
     // Socket payloads can quote students: only their ids are logged (#1139).
-    const handlePhaseTransition = () => {
+    const handlePhaseTransition = (payload) => {
       console.debug('[student socket] onPhaseTransition', socketEventLogDetails(activeSessionId));
 
       dispatch({ type: 'ACTIVITY_FORCE_IN_PROGRESS' });
-      loadCurrentPhaseState({ sessionId: activeSessionId }).catch(() => {});
-      loadFullState({ sessionId: activeSessionId, userId: session.uid, invalidate: true }).catch(() => {});
+      changes.phaseTransition(payload);
+    };
+
+    const handleItemsCorrected = (payload) => {
+      console.debug('[student socket] onItemsCorrected', socketEventLogDetails(activeSessionId, payload));
+      changes.itemsCorrected(payload);
     };
 
     const handleShareResponse = () => {
@@ -184,6 +229,7 @@ export function useActivityRealtimeSync({
           isActive: () => !isUnmounted
         });
         socket.on('onPhaseTransition', handlePhaseTransition);
+        socket.on('onItemsCorrected', handleItemsCorrected);
         socket.on('onShareResponse', handleShareResponse);
         socket.on('onEndSession', handleEndSession);
         socket.on('onChatMessage', handleChatMessage);
@@ -218,6 +264,7 @@ export function useActivityRealtimeSync({
       socket.emit('leaveSession', activeSessionId);
       socket.emit('leaveUser', session.uid);
       socket.off('onPhaseTransition', handlePhaseTransition);
+      socket.off('onItemsCorrected', handleItemsCorrected);
       socket.off('onShareResponse', handleShareResponse);
       socket.off('onEndSession', handleEndSession);
       socket.off('onChatMessage', handleChatMessage);

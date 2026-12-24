@@ -244,6 +244,13 @@ const esCL = {
     taskOpenMissingJustification: 'Se acabó el tiempo y esta respuesta no se envió porque falta la justificación. Puedes completarla y enviarla mientras la actividad siga abierta.',
     taskOpenJustificationTooShort: 'Se acabó el tiempo y esta respuesta no se envió porque la justificación tiene menos palabras que el mínimo. Puedes completarla y enviarla mientras la actividad siga abierta.'
   },
+  activityChanges: {
+    questionCorrected: 'Se corrigió una pregunta de la fase {{number}}.',
+    questionsCorrected: 'Se corrigieron {{count}} preguntas de la fase {{number}}.',
+    instructionsCorrected: 'Se corrigieron las instrucciones de la fase {{number}}.',
+    phaseRestarted: 'La fase {{number}} comienza de nuevo. Responde sus preguntas desde el principio.',
+    dismissNotice: 'Cerrar aviso'
+  },
   notFound: {
     title: 'Página no encontrada',
     description: 'La ruta que intentaste abrir no existe en el módulo de estudiante.',

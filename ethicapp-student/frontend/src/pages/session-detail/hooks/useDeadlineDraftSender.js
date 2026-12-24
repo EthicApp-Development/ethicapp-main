@@ -2,13 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getStudentSocket } from '../../../services/studentSocket.js';
 import { errorLogDetails } from '../../../utils/logDetails.js';
 import { createDraftOutcomeStore, unsentDrafts } from '../../../utils/phaseDrafts.js';
+import { itemInstanceIdOf, phaseItems } from '../../../utils/phaseItems.js';
+import { isPhaseRestart } from '../activityChanges.js';
 import {
   createDeadlineDraftSender,
   nextOutcomeRecord,
   noticeFromRecords,
   previousPhaseId,
+  restartedRunItemIds,
   storedOutcomeRecord
 } from '../deadlineDraftSender.js';
+
+// A restarted phase's outcomes start again from nothing.
+const EMPTY_OUTCOME_RECORD = Object.freeze({ tasks: {}, final: false, dismissed: false });
 
 const sharedOutcomeStore = createDraftOutcomeStore();
 
@@ -26,6 +32,10 @@ function positiveInteger(value) {
  * time (#1118): a deadlineDraftSender fed by the phase clock's snapshots
  * and the `onPhaseTransition` socket event.
  *
+ * On a restart of a phase (epic #1414) the sender retires the item instances
+ * the page holds for the phase, and the phase's outcomes are cleared.
+ * `phaseReloaded` hands it the phase as reloaded after the restart.
+ *
  * What became of each phase's drafts is kept on the device next to the
  * drafts (utils/phaseDrafts.js, `createDraftOutcomeStore`), so the notes
  * under the items and the page notice outlive a reload, and a sender
@@ -41,7 +51,7 @@ function positiveInteger(value) {
  * @param {{ current: object }} options.draftsRef - usePhaseDrafts()'s drafts by phase.
  * @param {Function} options.submitActivityResponse
  * @param {Function} options.loadFullState
- * @returns {{ trackManual: Function, outcomesByPhaseId: object, notice: object|null, dismissNotice: Function }}
+ * @returns {{ trackManual: Function, phaseReloaded: Function, outcomesByPhaseId: object, notice: object|null, dismissNotice: Function }}
  */
 export function useDeadlineDraftSender({
   sessionId,
@@ -154,6 +164,14 @@ export function useDeadlineDraftSender({
     const handlePhaseTransition = (payload) => {
       const payloadSessionId = Number(payload?.sessionId);
       if (Number.isInteger(payloadSessionId) && payloadSessionId > 0 && payloadSessionId !== activeSessionId) return;
+      const phaseId = positiveInteger(payload?.phaseId);
+      if (isPhaseRestart(payload) && phaseId !== null) {
+        sender.phaseRestarted(phaseId, restartedRunItemIds(
+          phaseById(phasesRef.current, phaseId),
+          draftsRef.current?.[phaseId]
+        ));
+        applyRecord(phaseId, EMPTY_OUTCOME_RECORD);
+      }
       sender.phaseTransition(payload, previousPhaseId(phasesRef.current, payload?.phaseNumber));
     };
 
@@ -184,6 +202,11 @@ export function useDeadlineDraftSender({
     senderRef.current ? senderRef.current.trackManual(payload, send) : Promise.resolve().then(send)
   ), []);
 
+  // The phase as loaded after its restart: its instances are the new run's.
+  const phaseReloaded = useCallback((phase) => {
+    senderRef.current?.phaseReloaded(phase?.id, phaseItems(phase).map(itemInstanceIdOf));
+  }, []);
+
   const outcomesByPhaseId = useMemo(() => Object.fromEntries(
     Object.entries(recordsByPhaseId).map(([phaseId, record]) => [phaseId, record?.tasks ?? {}])
   ), [recordsByPhaseId]);
@@ -196,5 +219,5 @@ export function useDeadlineDraftSender({
     if (record) applyRecord(notice.phaseId, { ...record, dismissed: true });
   }, [applyRecord, notice]);
 
-  return { trackManual, outcomesByPhaseId, notice, dismissNotice };
+  return { trackManual, phaseReloaded, outcomesByPhaseId, notice, dismissNotice };
 }

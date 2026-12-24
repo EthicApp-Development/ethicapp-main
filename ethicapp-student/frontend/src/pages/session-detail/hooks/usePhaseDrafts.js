@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createPhaseDraftStore, keepUnsavedDrafts } from '../../../utils/phaseDrafts.js';
+import { createPhaseDraftStore, draftsOfPhaseItems, keepUnsavedDrafts } from '../../../utils/phaseDrafts.js';
 
 const sharedStore = createPhaseDraftStore();
 
@@ -22,7 +22,11 @@ const sharedStore = createPhaseDraftStore();
  * @param {Array<object>} options.phases - full_state's phases.
  * @param {boolean} options.enabled - The activity started; each item's type
  *     says whether it keeps drafts (utils/phaseDrafts.js).
- * @returns {{ draftsByPhaseId: object, draftsRef: { current: object }, setItemDraft: Function }}
+ * - After a restart of a phase (epic #1414), `keepDraftsOfPhaseItems(phase)`
+ *   with the reloaded phase drops, on the page and on the device, the drafts
+ *   of item instances the phase no longer lists.
+ *
+ * @returns {{ draftsByPhaseId: object, draftsRef: { current: object }, setItemDraft: Function, keepDraftsOfPhaseItems: Function }}
  */
 export function usePhaseDrafts({ userId, sessionId, phases, enabled, store = sharedStore }) {
   const [draftsByPhaseId, setDraftsByPhaseId] = useState({});
@@ -105,5 +109,15 @@ export function usePhaseDrafts({ userId, sessionId, phases, enabled, store = sha
     }));
   }, []);
 
-  return { draftsByPhaseId, draftsRef, setItemDraft };
+  const keepDraftsOfPhaseItems = useCallback((phase) => {
+    const phaseId = Number(phase?.id);
+    if (!Number.isInteger(phaseId) || phaseId <= 0) return;
+
+    const kept = draftsOfPhaseItems(phase, draftsRef.current[phaseId]);
+    draftsRef.current = { ...draftsRef.current, [phaseId]: kept };
+    setDraftsByPhaseId((previous) => ({ ...previous, [phaseId]: draftsOfPhaseItems(phase, previous[phaseId]) }));
+    if (isActive) store.save({ userId, sessionId, phaseId }, keepUnsavedDrafts(phase, kept));
+  }, [isActive, sessionId, store, userId]);
+
+  return { draftsByPhaseId, draftsRef, setItemDraft, keepDraftsOfPhaseItems };
 }
