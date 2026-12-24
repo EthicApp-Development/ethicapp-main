@@ -188,9 +188,13 @@ function answer(res, result) {
 /**
  * Carrying a correction to the library design (epic #1414 decision 4, #1420):
  * every route below takes `applyToDesign: true`. After the correction
- * commits, it is applied to the design the activity was launched from, by
- * phase and item key, only where the design still holds what the activity
- * held before the correction, and the design is saved as
+ * commits, it is applied to the design the activity was launched from, only
+ * when that design has not changed since the launch, apart from earlier
+ * carries from this activity (epic #1414 decision 9, #1434: the activity's
+ * `design_revision` is still the design's `content_revision`, V60, checked
+ * again in the transaction that saves the design); then by phase and item
+ * key, only where the design still holds what the activity held before the
+ * correction, and the design is saved as
  * `PATCH /designs/:id` saves it, so its analyses regenerate
  * (helpers/design-correction-carry.js). A failure never undoes the
  * correction. The 200 answer then carries `design`:
@@ -201,7 +205,10 @@ function answer(res, result) {
  *                 reason: "item-missing"|"item-changed"|"phase-missing"
  *                         |"phase-changed" }] }
  *
- * or `{ error: "design-not-found"|"design-not-editable"|"design-save-failed" }`.
+ * or `{ error: "design-not-found"|"design-not-editable"|"design-changed"
+ *          |"design-save-failed" }`. `design-changed` means the design was
+ * edited after the launch, or the activity was launched before V60: nothing
+ * is carried, and the teacher corrects the design by hand.
  * A correction that changes nothing answers `{ applied: [], skipped: [] }`.
  * Without `applyToDesign` there is no `design`.
  *

@@ -2,7 +2,8 @@
 // #1414 decision 4, #1420, wave 3 contract 13): the matching rules by phase
 // and item key for text, instructions and structural corrections, with their
 // skip reasons, and the carrier's answers (design not found, not editable,
-// nothing to save, a refused or failed save). The save itself is a fake here;
+// nothing to save, a refused or failed save, a design changed since the
+// launch, #1434). The save itself is a fake here;
 // structural-corrections.integration-test.mjs saves a real design.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -248,7 +249,9 @@ describe("applyCorrectionToDesign: structural corrections", () => {
 });
 
 describe("createDesignCorrectionCarrier", () => {
-    const row = { id: 40, creator: TEACHER_ID, design: design() };
+    const row = {
+        id: 40, creator: TEACHER_ID, design: design(), content_revision: 3, design_revision: 3,
+    };
 
     function carrier({ read = async () => row, update } = {}) {
         const saves = [];
@@ -282,6 +285,72 @@ describe("createDesignCorrectionCarrier", () => {
         assert.deepEqual(saves[0].validation.completenessErrors, []);
         assert.equal(Object.hasOwn(saves[0], "requestedCaseId"), false,
             "the case, visibility, license and language stay the stored ones");
+        assert.deepEqual(saves[0].carry, { sessionId: 10, expectedRevision: 3 },
+            "the save checks the revision it was read at");
+    });
+
+    // Epic #1414 decision 9 (#1434).
+    it("answers design-changed and saves nothing when the design changed since the launch",
+        async () => {
+            // Edited by hand: another phase's instructions, or a parameter;
+            // the corrected item itself is untouched.
+            const edited = design();
+            edited.phases[1].instructions = "Edited by hand.";
+            for (const read of [
+                async () => ({ ...row, design: edited, content_revision: 4 }),
+                async () => ({ ...row, content_revision: 4 }),
+            ]) {
+                const { instance, saves } = carrier({ read });
+                assert.deepEqual(await instance.carryCorrection(correction),
+                    { error: "design-changed" });
+                assert.deepEqual(saves, []);
+            }
+        });
+
+    it("does not carry for an activity launched before V60", async () => {
+        const { instance, saves } = carrier({ read: async () => ({ ...row, design_revision: null }) });
+        assert.deepEqual(await instance.carryCorrection(correction), { error: "design-changed" });
+        assert.deepEqual(saves, []);
+    });
+
+    it("carries a second correction of the same activity once the first was carried",
+        async () => {
+            // The first carry stored the design's new revision in the activity.
+            let stored = { ...row };
+            const { instance, saves } = carrier({
+                read:   async () => stored,
+                update: async (save) => {
+                    saves.push(save);
+                    stored = {
+                        ...stored, design: save.document,
+                        content_revision: stored.content_revision + 1,
+                        design_revision: stored.content_revision + 1,
+                    };
+                    return { saved: true, warnings: [], caseInputs: [], contentRevision: 4 };
+                },
+            });
+            const second = {
+                ...textCorrection({
+                    before:        correction.after,
+                    after:         { ...correction.after, q_text: "Again" },
+                    changedFields: ["q_text"],
+                }),
+                sessionId: 10,
+                teacherId: TEACHER_ID,
+            };
+
+            assert.equal((await instance.carryCorrection(correction)).applied.length, 1);
+            assert.equal((await instance.carryCorrection(second)).applied.length, 1);
+            assert.deepEqual(saves.map(save => save.carry.expectedRevision), [3, 4]);
+            assert.equal(saves[1].document.phases[0].items[0].definition.q_text, "Again");
+        });
+
+    it("answers design-changed when the save finds the revision moved", async () => {
+        const { instance, logged } = carrier({
+            update: async () => ({ saved: false, reason: "design-changed" }),
+        });
+        assert.deepEqual(await instance.carryCorrection(correction), { error: "design-changed" });
+        assert.equal(logged.length, 0);
     });
 
     it("saves nothing when nothing applies", async () => {

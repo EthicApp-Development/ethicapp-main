@@ -1,6 +1,6 @@
 // Integration tests for the structural corrections of a running activity and
 // the carry of corrections to the library design (epic #1414, #1420), against
-// a real PostgreSQL database with migrations V1-V59 applied:
+// a real PostgreSQL database with migrations V1-V60 applied:
 // PUT /activities/:session_id/phases/:phase_id/items, and `applyToDesign` on
 // it and on the text correction routes of #1418.
 //
@@ -14,7 +14,11 @@
 // analyses scheduled), others skipped with their reasons, another teacher's
 // design not editable, and a design save that fails leaving the correction in
 // place; a correction that would empty the services' context items refused,
-// and a design phase whose context items it would empty skipped.
+// and a design phase whose context items it would empty skipped; and a design
+// edited since the launch answered `design-changed` with nothing carried
+// (V60, #1434; design-content-revision.integration-test.mjs covers the
+// revision itself). The fixtures launch each activity with its design's
+// content revision.
 //
 // The Redis cache client is replaced by an in-memory map, the AI service
 // registry by stubs (an imaginary reviewer service whose descriptor requires
@@ -531,7 +535,10 @@ describe("carrying corrections to the library design (#1420)", { skip: SKIP_REAS
             second.items.push(kept);
             await query("UPDATE activity SET design_snapshot = $2 WHERE session = $1;",
                 [activity.sessionId, activity.snapshot]);
-            // The library edited the first item and added one since the launch.
+            // The library differs from the activity in the first item and in
+            // one item more, while its content revision is still the launch's
+            // (as when an earlier correction was not carried): the item
+            // checks still decide (#1434).
             const library = structuredClone(activity.snapshot);
             library.phases[1].items[0].definition.q_text = "Edited in the library";
             const libraryOnly = sdItem(randomUUID(), { q_text: "Library only" });
@@ -563,6 +570,33 @@ describe("carrying corrections to the library design (#1420)", { skip: SKIP_REAS
             assert.equal(saved[1].definition.points, 3);
             assert.deepEqual((await snapshotOf(activity)).phases[1].items, items);
         });
+
+    it("carries nothing to a design edited since the launch (#1434)", async () => {
+        const activity = await fixtures.createActivity(teacher, [student], [{}, {}]);
+        const first = await fixtures.startPhase(activity);
+        // A save of the design after the launch: another phase's
+        // instructions, the corrected item untouched.
+        const library = structuredClone(activity.snapshot);
+        library.phases[1].instructions = "Edited in the library";
+        const { id: designId } = await libraryDesignOf(activity);
+        await query(`
+            UPDATE designs
+            SET design = $2, content_revision = content_revision + 1
+            WHERE id = $1;
+        `, [designId, library]);
+        const definition = { ...SD_DEFINITION, q_text: "Is it right to tell?" };
+
+        const response = await send("PATCH",
+            `/activities/${activity.sessionId}/items/${first.itemInstanceId}`,
+            { definition, applyToDesign: true }, teacher);
+
+        assert.equal(response.status, 200, JSON.stringify(response.body));
+        assert.deepEqual(response.body.design, { error: "design-changed" });
+        assert.deepEqual((await libraryDesignOf(activity)).design, library);
+        assert.deepEqual((await snapshotOf(activity)).phases[0].items[0].definition, definition,
+            "the correction stays");
+        assert.deepEqual(scheduled, []);
+    });
 
     it("skips a design phase whose context items the removal would empty", async () => {
         const activity = await fixtures.createActivity(teacher, [student], [{}, {}]);
