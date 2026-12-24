@@ -524,6 +524,26 @@ export function createPhaseRestartRetirement(sender) {
   };
 }
 
+/**
+ * A phase's outcome record without the outcomes of item instances the phase
+ * no longer lists, or null when none remains (wave 3 review L3): a restart
+ * the page never saw left the old run's outcomes on the device. A phase that
+ * lists no items yet keeps the record as it is.
+ *
+ * @param {{ tasks: object, final: boolean, dismissed: boolean }|null} record
+ * @param {object|null} phase - A phase of full_state, with `tasks`.
+ * @returns {{ tasks: object, final: boolean, dismissed: boolean }|null}
+ */
+export function outcomeRecordOfPhaseItems(record, phase) {
+  if (!record) return null;
+  const ids = new Set(phaseItems(phase).map(itemInstanceIdOf));
+  if (ids.size === 0) return record;
+  const entries = Object.entries(record.tasks ?? {});
+  const tasks = Object.fromEntries(entries.filter(([itemInstanceId]) => ids.has(Number(itemInstanceId))));
+  if (Object.keys(tasks).length === 0) return null;
+  return Object.keys(tasks).length === entries.length ? record : { ...record, tasks };
+}
+
 /** The phase the server lets answers reach after an advance to `phaseNumber`: the highest-numbered one before it. */
 export function previousPhaseId(phases, phaseNumber) {
   const number = Number(phaseNumber);

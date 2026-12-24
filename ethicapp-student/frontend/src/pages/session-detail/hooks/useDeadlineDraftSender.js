@@ -9,6 +9,7 @@ import {
   createPhaseRestartRetirement,
   nextOutcomeRecord,
   noticeFromRecords,
+  outcomeRecordOfPhaseItems,
   previousPhaseId,
   restartedRunItemIds,
   storedOutcomeRecord
@@ -39,7 +40,10 @@ function positiveInteger(value) {
  * the page held for the phase retired and the phase's outcomes cleared, so
  * a restart event that arrives after the activity moved on changes nothing
  * (createPhaseRestartRetirement(), wave 3 review L2).
-
+ *
+ * A phase's outcomes keep only the item instances the phase lists, when
+ * they come back from the device and on every load of the phases: a restart
+ * the page never saw leaves nothing of the old run (wave 3 review L3).
  *
  * What became of each phase's drafts is kept on the device next to the
  * drafts (utils/phaseDrafts.js, `createDraftOutcomeStore`), so the notes
@@ -110,22 +114,34 @@ export function useDeadlineDraftSender({
   }, [canKeep, scopeKey, store]);
 
   // Each phase's outcomes come back from the device once, when the phase
-  // first appears.
+  // first appears. On every load of the phases, a phase's outcomes keep only
+  // the item instances it lists.
   useEffect(() => {
     if (!canKeep || !Array.isArray(phases)) return;
 
-    const restored = {};
+    let records = recordsRef.current;
+    let changed = false;
     phases.forEach((phase) => {
       const phaseId = positiveInteger(phase?.id);
-      if (phaseId === null || loadedPhaseIdsRef.current.has(phaseId)) return;
-      loadedPhaseIdsRef.current.add(phaseId);
-      const record = store.load(scopeOf(phaseId));
-      if (record && !recordsRef.current[phaseId]) restored[phaseId] = record;
+      if (phaseId === null) return;
+      let record = records[phaseId] ?? null;
+      if (!loadedPhaseIdsRef.current.has(phaseId)) {
+        loadedPhaseIdsRef.current.add(phaseId);
+        record ??= store.load(scopeOf(phaseId));
+      }
+      const kept = outcomeRecordOfPhaseItems(record, phase);
+      if (kept === (records[phaseId] ?? null)) return;
+
+      records = { ...records };
+      if (kept) records[phaseId] = kept;
+      else delete records[phaseId];
+      changed = true;
+      if (record && kept !== record) store.save(scopeOf(phaseId), storedOutcomeRecord(kept ?? { tasks: {} }));
     });
 
-    if (Object.keys(restored).length > 0) {
-      recordsRef.current = { ...restored, ...recordsRef.current };
-      setRecordsByPhaseId(recordsRef.current);
+    if (changed) {
+      recordsRef.current = records;
+      setRecordsByPhaseId(records);
     }
   }, [canKeep, phases, scopeOf, store]);
 
@@ -148,9 +164,10 @@ export function useDeadlineDraftSender({
         userId: activeUserId,
         invalidate: true
       }),
-      loadOutcomes: (phaseId) => (
-        recordsRef.current[phaseId]?.tasks ?? store.load(scopeOf(phaseId))?.tasks ?? {}
-      ),
+      loadOutcomes: (phaseId) => outcomeRecordOfPhaseItems(
+        recordsRef.current[phaseId] ?? store.load(scopeOf(phaseId)),
+        phaseById(phasesRef.current, phaseId)
+      )?.tasks ?? {},
       onOutcome: (report) => {
         if (disposed) return;
         const previous = recordsRef.current[report.phaseId] ?? store.load(scopeOf(report.phaseId));
