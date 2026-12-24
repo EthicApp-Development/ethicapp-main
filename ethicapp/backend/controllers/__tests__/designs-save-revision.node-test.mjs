@@ -141,4 +141,20 @@ describe("PATCH /designs/:id with expectedContentRevision (#1438)", () => {
             assert.deepEqual(db.queries, [], JSON.stringify(expectedContentRevision));
         }
     });
+
+    it("words the 400 in the request's language", async () => {
+        const spanish = await requestRouter(designsRouter, {
+            method:  "PATCH",
+            path:    `/designs/${DESIGN_ID}`,
+            body:    { design: completeDesignV2(), expectedContentRevision: "4" },
+            session: { uid: OWNER_ID, role: "P" },
+            headers: { "Accept-Language": "es-CL" },
+        });
+        const english = await patch({ design: completeDesignV2(), expectedContentRevision: "4" });
+
+        assert.equal(spanish.status, 400);
+        assert.equal(spanish.body.message,
+            "expectedContentRevision debe ser un número entero positivo.");
+        assert.equal(english.body.message, "expectedContentRevision must be a positive integer.");
+    });
 });

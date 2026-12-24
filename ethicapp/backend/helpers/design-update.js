@@ -123,6 +123,28 @@ export function designChangedRefusal(locale, contentRevision) {
 
 export const INVALID_EXPECTED_CONTENT_REVISION_CODE = "INVALID_EXPECTED_CONTENT_REVISION";
 
+const INVALID_EXPECTED_CONTENT_REVISION_MESSAGES = Object.freeze({
+    es_CL: "expectedContentRevision debe ser un número entero positivo.",
+    en_US: "expectedContentRevision must be a positive integer.",
+});
+
+/**
+ * The 400 answer of PATCH /designs/:id when `expectedContentRevision` is not
+ * a positive integer (#1438).
+ * @param {string} [locale] - The request's locale, as for designCaseLockedRefusal().
+ * @returns {{ status: number, body: { status: string, code: string, message: string } }}
+ */
+export function invalidExpectedContentRevisionRefusal(locale) {
+    return {
+        status: 400,
+        body:   {
+            status:  "err",
+            code:    INVALID_EXPECTED_CONTENT_REVISION_CODE,
+            message: INVALID_EXPECTED_CONTENT_REVISION_MESSAGES[normalizeLocale(locale)],
+        },
+    };
+}
+
 /**
  * Reads PATCH /designs/:id's optional `expectedContentRevision` (#1438).
  * Left out, the save keeps today's behavior; given, it must be a positive

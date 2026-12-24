@@ -41,7 +41,7 @@ import {
     validateServiceConfigurations,
 } from "../helpers/design-save.js";
 import {
-    INVALID_EXPECTED_CONTENT_REVISION_CODE,
+    invalidExpectedContentRevisionRefusal,
     parseExpectedContentRevision,
     positiveIntegerOrNull,
 } from "../helpers/design-update.js";
@@ -584,11 +584,8 @@ router.patch("/designs/:id", async (req, res) => {
         }
         const expectedRevision = parseExpectedContentRevision(requestedRevision);
         if (!expectedRevision.valid) {
-            return res.status(400).json({
-                status:  "err",
-                code:    INVALID_EXPECTED_CONTENT_REVISION_CODE,
-                message: "expectedContentRevision must be a positive integer.",
-            });
+            const refusal = invalidExpectedContentRevisionRefusal(requestLocale(req));
+            return res.status(refusal.status).json(refusal.body);
         }
 
         // The document to store, exactly the sent `design` (#1326), is
@@ -609,16 +606,16 @@ router.patch("/designs/:id", async (req, res) => {
         // its design (helpers/design-save.js, #1420).
         const result = await updateDesign({
             designId,
-            userId:          sessionUid,
-            document:        design,
+            userId:                  sessionUid,
+            document:                design,
             validation,
             requestedCaseId,
             visibility,
-            licenseCode:     licenseCode ?? licenseCodeSnake,
-            attributionText: attributionText ?? attributionTextSnake,
-            languageCode:    languageCode ?? languageCodeSnake,
-            locale:          requestLocale(req),
-            afterSave:       () => replaceDesignTags(designId, parsedTagIds, sessionUid),
+            licenseCode:             licenseCode ?? licenseCodeSnake,
+            attributionText:         attributionText ?? attributionTextSnake,
+            languageCode:            languageCode ?? languageCodeSnake,
+            locale:                  requestLocale(req),
+            afterSave:               () => replaceDesignTags(designId, parsedTagIds, sessionUid),
             expectedContentRevision: expectedRevision.revision,
         });
         if (!result.saved) {
