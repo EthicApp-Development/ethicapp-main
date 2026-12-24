@@ -183,6 +183,30 @@ describe("the Corrections tab", () => {
         assert.deepEqual(vm.rows.map(row => row.status), ["finished", "finished", "pending"]);
     });
 
+    it("says what a phase takes only while the activity takes corrections", () => {
+        const open = createTab();
+        assert.deepEqual(open.vm.rows.map(row => open.vm.phaseHelpKey(row)), [
+            "corrections_phase_help_finished", "corrections_phase_help_current",
+            "corrections_phase_help_pending",
+        ]);
+        for (const overrides of [{ status: "finished" }, { archived: true }]) {
+            const closed = createTab({ bindings: { descriptor: descriptor(overrides) } });
+            assert.deepEqual(closed.vm.rows.map(row => closed.vm.phaseHelpKey(row)), [null, null, null],
+                "only the activity's banner shows");
+        }
+    });
+
+    it("follows the activity once it is finished, without a reload", () => {
+        const { vm } = createTab();
+        assert.equal(vm.canEditPhase(vm.rows[1]), true);
+        vm.descriptor = descriptor({ status: "finished" });
+        vm.$onChanges({ descriptor: { isFirstChange: () => false } });
+        assert.equal(vm.selected.status, "finished");
+        assert.equal(vm.takesCorrections(), false);
+        assert.equal(vm.canEditPhase(vm.selected), false);
+        assert.equal(vm.phaseHelpKey(vm.selected), null);
+    });
+
     it("says when the history cannot be read", async () => {
         const { vm } = createTab({ history: { ok: false, status: 500 } });
         await settle();

@@ -90,6 +90,14 @@ export function ItemCorrectionModalController($scope, $uibModalInstance, dialog)
         return true;
     }
 
+    // The server found the phase restarted since the start the dialog sent
+    // (409 PHASE_RESTARTED): said as a restart made meanwhile.
+    function restartedMeanwhile(outcome) {
+        return outcome.code === "PHASE_RESTARTED"
+            ? { ...outcome, code: "RESTARTED_MEANWHILE" }
+            : outcome;
+    }
+
     function confirmRestartStep(phaseId = null) {
         if (!seenStartedAt) {
             restartPhaseId = restartPhaseId ?? phaseId;
@@ -156,10 +164,11 @@ export function ItemCorrectionModalController($scope, $uibModalInstance, dialog)
                 { definition, applyToDesign });
         }
         return service.correctPhaseItems(sessionId, phase.key, {
-            items:  itemsWithDefinition(dialog.snapshotItems, item.key, definition),
+            items:             itemsWithDefinition(dialog.snapshotItems, item.key, definition),
             restart,
-            reason: reason(),
+            reason:            reason(),
             applyToDesign,
+            expectedStartedAt: restart ? seenStartedAt : null,
         });
     }
 
@@ -202,7 +211,7 @@ export function ItemCorrectionModalController($scope, $uibModalInstance, dialog)
                 return;
             }
             $ctrl.step = DIALOG_STEPS.EDIT;
-            $ctrl.error = correctionErrorView(outcome);
+            $ctrl.error = correctionErrorView(restart ? restartedMeanwhile(outcome) : outcome);
         } finally {
             $ctrl.submitting = false;
             $scope.$applyAsync();

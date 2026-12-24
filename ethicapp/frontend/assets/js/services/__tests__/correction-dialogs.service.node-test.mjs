@@ -96,14 +96,20 @@ describe("ActivityCorrectionsService", () => {
         const service = ActivityCorrectionsService($http);
         await service.correctItemInstance(12, 100, { definition: DEFINITION, reason: "Typo" });
         await service.correctSnapshotItem(12, "p3", "k", { definition: DEFINITION, applyToDesign: true });
-        await service.correctPhaseItems(12, "p2", { items: SNAPSHOT_ITEMS, restart: true, reason: null });
+        await service.correctPhaseItems(12, "p2", { items: SNAPSHOT_ITEMS, restart: true, reason: null,
+            expectedStartedAt: "2026-12-24T10:00:00.000Z" });
+        await service.correctPhaseItems(12, "p3", { items: SNAPSHOT_ITEMS,
+            expectedStartedAt: "2026-12-24T10:00:00.000Z" });
         await service.correctPhaseInstructions(12, "p2", { instructions: "Read" });
         const history = await service.readHistory(12);
         assert.deepEqual(calls, [
             ["patch", "/activities/12/items/100", { definition: DEFINITION, reason: "Typo", applyToDesign: false }],
             ["patch", "/activities/12/phases/p3/items/k", { definition: DEFINITION, applyToDesign: true }],
             ["put", "/activities/12/phases/p2/items",
-                { items: SNAPSHOT_ITEMS, restart: true, reason: null, applyToDesign: false }],
+                { items: SNAPSHOT_ITEMS, restart: true, reason: null, applyToDesign: false,
+                    expectedStartedAt: "2026-12-24T10:00:00.000Z" }],
+            ["put", "/activities/12/phases/p3/items",
+                { items: SNAPSHOT_ITEMS, restart: false, reason: null, applyToDesign: false }],
             ["patch", "/activities/12/phases/p2/instructions", { instructions: "Read", applyToDesign: false }],
             ["get", "/activities/12/corrections", undefined],
         ]);
@@ -468,6 +474,28 @@ describe("a structural restart after a restart elsewhere", () => {
         assert.equal(ctrl.error.key, "corrections_error_restarted_meanwhile");
     });
 
+    it("sends the start it saw, and says a 409 PHASE_RESTARTED was a restart meanwhile (Correct)",
+        async () => {
+            const { ctrl, service } = itemDialog({
+                phaseClock: () => clock(SEEN),
+                answers:    [{ ok: false, status: 409, code: "PHASE_RESTARTED",
+                    data: { startedAt: "2026-12-24T10:05:00.000Z" } }],
+            });
+            ctrl.definition.points = 4;
+            await ctrl.save();
+            await ctrl.confirmRestart();
+            assert.equal(service.calls[0][3].expectedStartedAt, SEEN);
+            assert.equal(ctrl.step, "edit");
+            assert.equal(ctrl.error.key, "corrections_error_restarted_meanwhile");
+        });
+
+    it("sends no start without a restart", async () => {
+        const { ctrl, service } = itemDialog({ status: "pending", phaseClock: () => clock(SEEN) });
+        ctrl.definition.points = 4;
+        await ctrl.save();
+        assert.equal(service.calls[0][3].expectedStartedAt, null);
+    });
+
     it("is sent when the phase did not restart (Edit questions)", async () => {
         const service = fakeService();
         const m = modal();
@@ -481,6 +509,7 @@ describe("a structural restart after a restart elsewhere", () => {
         await ctrl.confirmRestart();
         assert.equal(service.calls.length, 1);
         assert.equal(service.calls[0][3].restart, true);
+        assert.equal(service.calls[0][3].expectedStartedAt, SEEN);
     });
 
     it("is not sent when a phase that started meanwhile restarted again (Edit questions)", async () => {

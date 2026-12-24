@@ -235,6 +235,15 @@ function ActivityCorrectionsController($scope, $rootScope, $translate, ActivityS
         }));
     };
 
+    // What the chosen phase takes, said once: nothing when the activity is
+    // finished or archived, which the tab's banner says.
+    vm.phaseHelpKey = function(row) {
+        if (!row || !vm.takesCorrections()) {
+            return null;
+        }
+        return `corrections_phase_help_${row.status}`;
+    };
+
     vm.statusKey = function(row) {
         return `corrections_phase_status_${row?.status ?? PHASE_STATUS.PENDING}`;
     };

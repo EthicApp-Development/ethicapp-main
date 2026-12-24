@@ -195,6 +195,17 @@ describe("ActivityStateService corrections (#1423)", () => {
             { sessionId: SESSION_ID, phaseId: 42, phaseNumber: 3, reason: null }]]);
     });
 
+    it("reads the activity again after this dashboard finished it", async () => {
+        const context = createService();
+        const resynced = [];
+        context.service.registerListener("onActivityResynced", data => resynced.push(data));
+
+        await context.service.followActivityFinished(SESSION_ID);
+
+        assert.deepEqual(context.requests, [...READS, `/activities/${SESSION_ID}/clock`]);
+        assert.deepEqual(resynced, [{ sessionId: SESSION_ID }]);
+    });
+
     it("follows a correction this dashboard made without waiting for the socket", async () => {
         const context = createService();
         await context.service.followCorrection(SESSION_ID, { phaseId: null, phaseNumber: 3 });

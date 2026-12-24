@@ -39,9 +39,9 @@
             </span>
         </div>
         <div class="panel-body">
-            <p class="help-block" ng-if="$ctrl.selected.status === 'current'">{{ 'corrections_phase_help_current' | translate }}</p>
-            <p class="help-block" ng-if="$ctrl.selected.status === 'pending'">{{ 'corrections_phase_help_pending' | translate }}</p>
-            <p class="help-block" ng-if="$ctrl.selected.status === 'finished'">{{ 'corrections_phase_help_finished' | translate }}</p>
+            <!-- corrections_phase_help_current, corrections_phase_help_pending,
+                 corrections_phase_help_finished -->
+            <p class="help-block" ng-if="$ctrl.phaseHelpKey($ctrl.selected)">{{ $ctrl.phaseHelpKey($ctrl.selected) | translate }}</p>
 
             <h5 class="correction-section-title">{{ 'phase_instructions_title' | translate }}</h5>
             <div class="correction-instructions">

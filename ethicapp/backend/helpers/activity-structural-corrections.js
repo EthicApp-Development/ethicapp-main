@@ -271,6 +271,9 @@ export function createStructuralCorrector({
      *     progress.
      * @param {string|null} [request.reason] Stored with the restart.
      * @param {boolean} [request.applyToDesign]
+     * @param {string|null} [request.expectedStartedAt] The start of the phase
+     *     in progress the teacher saw, passed to the restart (#1423); left
+     *     out, the restart checks no start.
      * @returns {Promise<
      *     { status: "corrected"|"unchanged", sessionId: number, phaseId: number|null,
      *       phaseNumber: number, phaseKey: string|null, restarted: boolean,
@@ -288,7 +291,7 @@ export function createStructuralCorrector({
      */
     async function correctPhaseItems({
         sessionId, phase, teacherId, items, restart = false, reason = null,
-        applyToDesign = false,
+        applyToDesign = false, expectedStartedAt = undefined,
     }) {
         const request = { sessionId: Number(sessionId), teacherId: Number(teacherId) };
         let correction = null;
@@ -345,6 +348,7 @@ export function createStructuralCorrector({
                     reason,
                     correctedPhase:       checked.afterPhase,
                     structuralCorrection: true,
+                    expectedStartedAt,
                 }, { itemTypes: registry() });
                 if (restarted.status !== "restarted") {
                     return refuse({ status: "restart_refused", restart: restarted });

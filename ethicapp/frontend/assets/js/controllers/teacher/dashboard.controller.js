@@ -754,18 +754,24 @@ export function DashboardController($scope, $routeParams, $http,
         }
     };
 
-    vm.endActivity = function() {    
+    // Finishes the activity. Once the server finished it, the activity is
+    // read again (#1423), so everything bound to its descriptor follows at
+    // once: the bar's status and the Corrections tab, which takes no more
+    // corrections.
+    vm.endActivity = function() {
         vm.lastPhaseDeadlineNotice = null;
-        $http.post('/activities/' + vm.sessionId + '/finish')
+        const finishing = $http.post("/activities/" + vm.sessionId + "/finish")
             .then(response => {
-                console.log('Activity finished successfully:', response.data);
+                console.log("Activity finished successfully:", response.data);
                 vm.isActivityFinished = true;
+                return ActivityStateService.followActivityFinished?.(vm.sessionId);
             })
             .catch(error => {
-                console.error('Error ending activity:', error);
+                console.error("Error ending activity:", error);
             });
-        
+
         vm.isActivityFinished = true;
+        return finishing;
     };
 
     vm.openActivityReports = function() {

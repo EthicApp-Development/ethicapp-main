@@ -763,6 +763,26 @@ let ActivityStateService = function($http, TeacherSocketService, now = () => Dat
         },
 
         /**
+         * Reads the activity again after this dashboard finished it (#1423):
+         * the phases, the descriptor (now "finished"), the responses and the
+         * clock, then notifies `onActivityResynced { sessionId }`, as after a
+         * reconnect, so the dashboard rebuilds what it binds to them.
+         *
+         * @param {number|string} sessionId
+         * @returns {Promise<void>}
+         */
+        followActivityFinished: function(sessionId) {
+            return enqueuePhaseSync(sessionId, async () => {
+                if (!service.activityStates[sessionId]) {
+                    return;
+                }
+                await service.reloadPhaseState(sessionId);
+                await service.refreshPhaseClock(sessionId);
+                service.notifyListeners("onActivityResynced", { sessionId: Number(sessionId) });
+            });
+        },
+
+        /**
          * The `expectedStartedAt` of a restart of phase `phaseId` (wave 4
          * contract 26): the kept clock's `startedAt` while it describes that
          * phase, else the clock read again; null when there is none. The

@@ -66,21 +66,27 @@ export function ActivityCorrectionsService($http) {
         /**
          * A structural correction: the phase's whole item list
          * (PUT /activities/:sid/phases/:phase/items). `restart` is true only
-         * once the teacher confirmed the restart of the phase in progress.
+         * once the teacher confirmed the restart of the phase in progress;
+         * with it, `expectedStartedAt` is the phase's start the teacher saw,
+         * so a phase restarted meanwhile is refused with 409 PHASE_RESTARTED.
          * @param {number} sessionId
          * @param {string|number} phaseRef The snapshot phase's key.
          * @param {{ items: Array<Object>, restart?: boolean, reason?: string|null,
-         *   applyToDesign?: boolean }} body
+         *   applyToDesign?: boolean, expectedStartedAt?: string|null }} body
          */
         correctPhaseItems(sessionId, phaseRef, { items, restart = false, reason = null,
-            applyToDesign = false }) {
+            applyToDesign = false, expectedStartedAt = null }) {
+            const body = {
+                items,
+                restart:       restart === true,
+                reason,
+                applyToDesign: applyToDesign === true,
+            };
+            if (restart === true && typeof expectedStartedAt === "string") {
+                body.expectedStartedAt = expectedStartedAt;
+            }
             return send("put", `/activities/${sessionId}/phases/${phaseReference(phaseRef)}/items`,
-                {
-                    items,
-                    restart:       restart === true,
-                    reason,
-                    applyToDesign: applyToDesign === true,
-                });
+                body);
         },
 
         /**

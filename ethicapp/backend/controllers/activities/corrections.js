@@ -6,7 +6,7 @@ import defaultActivityCorrector, {
     phaseReferenceOf,
 } from "../../helpers/activity-corrections-helper.js";
 import defaultStructuralCorrector from "../../helpers/activity-structural-corrections.js";
-import { restartRefusal } from "./phase-start.js";
+import { expectedStartedAtOf, restartRefusal } from "./phase-start.js";
 import {
     RESTART_REASON_MAX_LENGTH,
     normalizeRestartReason,
@@ -378,7 +378,8 @@ export function createCorrectionsRouter({
      *   services require checked, as at a phase start (#1220). Only the
      *   activity's owner may do it.
      * @body {{ items: Object[], restart?: boolean, reason?: string|null,
-     *   applyToDesign?: boolean }} `items` is the phase's whole corrected
+     *   applyToDesign?: boolean, expectedStartedAt?: string|null }} `items`
+     *   is the phase's whole corrected
      *   item list in the snapshot's form (`{ key, type, definitionSchema,
      *   definition }`), with the keys of the items it keeps and new keys (v4
      *   UUIDs) for added ones. `reason`, stored with the restart, is at most
@@ -387,6 +388,12 @@ export function createCorrectionsRouter({
      *   changed and removed items where the design item is the activity's
      *   item before the correction, added items and the new order only where
      *   the design phase has the snapshot phase's item keys in its order.
+     *   `expectedStartedAt` (#1423), as for the restart route, is the start
+     *   of the phase in progress the teacher saw (the clock's `startedAt`):
+     *   when given, a restart refuses a phase that started again since
+     *   (409 PHASE_RESTARTED with its `startedAt`) and writes nothing. It is
+     *   read only when the correction restarts the phase; without it, the
+     *   restart is not checked against a start.
      * @returns 200 `{ status: "corrected"|"unchanged", sessionId, phaseId,
      *   phaseNumber, phaseKey, restarted, change: { kind: "text"|"structural"
      *   |"none", changedFields, items: { added, removed, reordered, changed:
@@ -432,6 +439,10 @@ export function createCorrectionsRouter({
         if (applyToDesign === undefined) {
             return badRequest(res, APPLY_TO_DESIGN_ERROR);
         }
+        const expectedStartedAt = expectedStartedAtOf(req.body);
+        if (expectedStartedAt === false) {
+            return badRequest(res, "expectedStartedAt must be a time or null.");
+        }
 
         try {
             const owner = await requireSessionOwner(req, res, req.params.session_id);
@@ -450,6 +461,7 @@ export function createCorrectionsRouter({
                 restart,
                 reason,
                 applyToDesign,
+                expectedStartedAt,
             }));
         } catch (error) {
             console.error("Error correcting the items of a phase:", error);

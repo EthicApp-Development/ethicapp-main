@@ -3,7 +3,7 @@
 // closes its detail panel without changing tab; a correction brings the
 // corrected snapshot and texts; the restart dialog gets the phase in progress
 // and what moves to the superseded run; the teacher is told what happened.
-/* global setImmediate */
+/* global console, setImmediate */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -42,13 +42,22 @@ async function createDashboard() {
         getInstancedPhases: async () => [],
         getPhaseClock:      () => null,
         followCorrection:   (sessionId, correction) => followed.push([sessionId, correction]),
+        followActivityFinished: async (sessionId) => followed.push(["finished", sessionId]),
     };
     const toasts = [];
     const $translate = Object.assign(async key => key, {
         instant: (key, params) => `${key}${params ? JSON.stringify(params) : ""}`,
     });
     const vm = {};
-    DashboardController.call(vm, $scope, { id: String(SESSION_ID) }, { post: async () => ({}) },
+    const posts = [];
+    const $http = { post: async (url) => {
+        posts.push(url);
+        if (state.finishError) {
+            throw state.finishError;
+        }
+        return { data: {} };
+    } };
+    DashboardController.call(vm, $scope, { id: String(SESSION_ID) }, $http,
         $translate, fn => fn(), ActivityStateService, { takeLaunchNotice: () => [] },
         { getDesignById: async () => ({ id: 7, design: state.descriptor.design }) },
         { getCaseByDesignId: async () => null }, null,
@@ -66,7 +75,7 @@ async function createDashboard() {
     const advanced = [];
     vm.activatePhaseTabById = phaseId => advanced.push(phaseId);
     return {
-        vm, state, toasts, updated, advanced, followed,
+        vm, state, toasts, updated, advanced, followed, posts,
         notify: (name, data) => Promise.all((listeners[name] || []).map(callback => callback(data))),
     };
 }
@@ -151,6 +160,33 @@ describe("DashboardController corrections and restarts (#1423)", () => {
             ["success", "dashboard_phase_restarted_toast{\"number\":2}"],
             ["warning", "dashboard_phase_already_restarted_toast{\"number\":2}"],
         ]);
+    });
+
+    it("reads the activity again once it is finished, so the Corrections tab follows", async () => {
+        const dashboard = await createDashboard();
+        const log = console.log;
+        console.log = () => {};
+        try {
+            await dashboard.vm.endActivity();
+        } finally {
+            console.log = log;
+        }
+        assert.deepEqual(dashboard.posts, [`/activities/${SESSION_ID}/finish`]);
+        assert.deepEqual(dashboard.followed, [["finished", SESSION_ID]]);
+        assert.equal(dashboard.vm.isActivityFinished, true);
+    });
+
+    it("reads nothing when the finish failed", async () => {
+        const dashboard = await createDashboard();
+        dashboard.state.finishError = { status: 500 };
+        const error = console.error;
+        console.error = () => {};
+        try {
+            await dashboard.vm.endActivity();
+        } finally {
+            console.error = error;
+        }
+        assert.deepEqual(dashboard.followed, []);
     });
 
     it("keeps a team phase's message counts with its data", async () => {

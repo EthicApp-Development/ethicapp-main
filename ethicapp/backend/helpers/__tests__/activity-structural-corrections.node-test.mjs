@@ -306,6 +306,44 @@ describe("correctPhaseItems: the phase in progress", () => {
         assert.equal(db.statements().at(-1), "ROLLBACK");
         assert.deepEqual([effects.started, effects.committed], [[], []]);
     });
+
+    it("passes the start the teacher saw to the restart, and leaves it out otherwise (#1423)",
+        async () => {
+            const seen = corrector(fakeDatabase());
+            await seen.corrector.correctPhaseItems({
+                sessionId: SESSION_ID, phase: { phaseId: 102 }, teacherId: TEACHER_ID, items,
+                restart: true, expectedStartedAt: "2026-12-24T13:00:00.000Z",
+            });
+            assert.equal(seen.effects.restarts[0].expectedStartedAt, "2026-12-24T13:00:00.000Z");
+
+            const unseen = corrector(fakeDatabase());
+            await unseen.corrector.correctPhaseItems({
+                sessionId: SESSION_ID, phase: { phaseId: 102 }, teacherId: TEACHER_ID, items,
+                restart: true,
+            });
+            assert.equal(unseen.effects.restarts[0].expectedStartedAt, undefined);
+        });
+
+    it("rolls everything back when the phase restarted since the start the teacher saw (#1423)",
+        async () => {
+            const db = fakeDatabase();
+            const { corrector: c, effects } = corrector(db, {
+                restartInTransaction: async (client, request) => {
+                    effects.restarts.push(request);
+                    return { status: "changed", startedAt: "2026-12-24T13:05:00.000Z" };
+                },
+            });
+
+            const result = await c.correctPhaseItems({
+                sessionId: SESSION_ID, phase: { phaseId: 102 }, teacherId: TEACHER_ID, items,
+                restart: true, expectedStartedAt: "2026-12-24T13:00:00.000Z",
+            });
+
+            assert.deepEqual(result, { status: "restart_refused",
+                restart: { status: "changed", startedAt: "2026-12-24T13:05:00.000Z" } });
+            assert.equal(db.statements().at(-1), "ROLLBACK");
+            assert.deepEqual([effects.started, effects.committed, effects.invalidated], [[], [], []]);
+        });
 });
 
 describe("correctPhaseItems: refusals", () => {
