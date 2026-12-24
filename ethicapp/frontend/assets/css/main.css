@@ -3452,6 +3452,12 @@ h2{
     margin: 0;
 }
 
+/* The services of the "will not run" notice (#1413): the global reset zeroes
+   list padding, which put the bullets on the alert's border. */
+.dashboard-services-not-running-list {
+    padding-left: 20px;
+}
+
 .dashboard-ai-services .tutor-mode-warnings,
 .dashboard-ai-services .tutor-mode-basic-selected {
     margin: 8px 0 0;

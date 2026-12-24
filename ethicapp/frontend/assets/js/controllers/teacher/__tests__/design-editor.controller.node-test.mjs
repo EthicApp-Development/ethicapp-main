@@ -58,6 +58,7 @@ function createEditor({
     update = async () => true,
     detailAfterSave,
     listedInUse = false,
+    getServices = async () => [],
 } = {}) {
     const calls = { updates: [], details: 0, toasts: [], navigations: [], caseReads: 0, listReloads: 0 };
     const listed = { design: document, id: 8, caseId: 4, languageCode: "es_CL",
@@ -116,7 +117,7 @@ function createEditor({
             getDefaultLanguageCode:    (languages, fallback) => fallback,
             getCurrentUiLanguageCode:  () => "en_US",
         },
-        { getServices: async () => [] },
+        { getServices },
         { create: toast => calls.toasts.push(toast) },
         { $on: () => () => {} });
     return { vm, calls };
@@ -484,6 +485,90 @@ describe("DesignEditorController at the limit of items per phase (#1397)", () =>
         assert.equal(itemDuplicatorComponent.bindings.canDuplicate, "<?");
         assert.match(itemDuplicatorComponent.template,
             /class="btn btn-default btn-sm"[^>]*ng-disabled="\$ctrl\.canDuplicate === false"/u);
+    });
+});
+
+describe("DesignEditorController with AI services the installation does not register (#1413)", () => {
+    const CATALOG = [{ id: "argumentation-tutor" }];
+
+    function withServices(enabledServiceIds, configurations = {}) {
+        const document = storedDocument();
+        document.phases[0].externalServices = { enabledServiceIds, configurations };
+        return document;
+    }
+
+    function catalogFor(scopes) {
+        return scopes.includes("response") ? CATALOG : [];
+    }
+
+    it("lists the unlisted ids after the catalog's services, and shows the section", async () => {
+        const { vm } = createEditor({
+            document:    withServices(["mock-chat-agent", "argumentation-tutor"]),
+            getServices: async ({ scopes }) => catalogFor(scopes),
+        });
+        await vm.ready;
+        const [first, second] = vm.design.phases;
+
+        assert.deepEqual(vm.unlistedServiceIds(first), ["mock-chat-agent"]);
+        assert.equal(vm.showsExternalServices(first), true);
+        assert.deepEqual(vm.unlistedServiceIds(second), []);
+    });
+
+    it("shows the section for unlisted ids with an empty catalog, and hides it without them", async () => {
+        const { vm } = createEditor({ document: withServices(["mock-chat-agent"]) });
+        await vm.ready;
+        const [first, second] = vm.design.phases;
+
+        assert.equal(vm.showsExternalServices(first), true);
+        assert.equal(vm.showsExternalServices(second), false);
+    });
+
+    it("removes an unlisted service with its settings, and saves the phase without it", async () => {
+        const { vm, calls } = createEditor({
+            document: withServices(["mock-chat-agent", "argumentation-tutor"], {
+                "mock-chat-agent":     { persona: "skeptic" },
+                "argumentation-tutor": { tutor_mode: "basic" },
+            }),
+            getServices: async ({ scopes }) => catalogFor(scopes),
+        });
+        await vm.ready;
+        const [first] = vm.design.phases;
+
+        vm.removeUnlistedService(first, "mock-chat-agent");
+        await vm.saveDesign();
+
+        assert.deepEqual(vm.unlistedServiceIds(first), []);
+        assert.deepEqual(calls.updates[0].document.phases[0].externalServices, {
+            enabledServiceIds: ["argumentation-tutor"],
+            configurations:    { "argumentation-tutor": { tutor_mode: "basic" } },
+        });
+    });
+
+    it("calls no id unlisted when the catalog could not be loaded", async () => {
+        const { vm } = await quietly(async () => {
+            const editor = createEditor({
+                document:    withServices(["argumentation-tutor"]),
+                getServices: async () => {
+                    throw new Error("offline");
+                },
+            });
+            await editor.vm.ready;
+            return editor;
+        });
+
+        assert.deepEqual(vm.unlistedServiceIds(vm.design.phases[0]), []);
+        assert.equal(vm.showsExternalServices(vm.design.phases[0]), false);
+    });
+
+    it("wires the section and the removal checkbox in the editor's template", () => {
+        const template = readFileSync(
+            new URL("../../../../static/views/teacher/design.edit.html", import.meta.url), "utf8");
+
+        assert.match(template, /ng-if="dec\.showsExternalServices\(phase\)"/u);
+        assert.match(template,
+            /ng-repeat="serviceId in dec\.unlistedServiceIds\(phase\) track by serviceId"/u);
+        assert.match(template, /ng-click="dec\.removeUnlistedService\(phase, serviceId\)"/u);
+        assert.match(template, /'external_services_unlisted_note' \| translate/u);
     });
 });
 

@@ -102,13 +102,16 @@
                 <div class="alert alert-warning launch-step-ai-note" role="status">
                     <p class="launch-step-ai-note-text"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> {{ 'activity_services_not_running_text' | translate }}</p>
                     <p class="launch-step-ai-note-text">{{ 'launch_wizard_ai_unavailable_contact' | translate }}</p>
+                    <p class="launch-step-ai-note-text" ng-if="$ctrl.aiServices.hasUnlistedBlocked">{{ 'launch_wizard_ai_unlisted_remove' | translate }}</p>
                 </div>
                 <ul class="launch-step-services is-unavailable">
                     <li class="launch-step-service" ng-repeat="service in $ctrl.aiServices.blocked track by $index">
                         <strong class="launch-step-service-phase">{{ 'launch_wizard_phase_label' | translate:{ number: service.phaseNumber } }}</strong>
                         <span class="launch-step-service-name">
                             <span aria-hidden="true">&#10022;</span>
-                            {{ service.name || ('service_summary_unnamed_service' | translate) }}
+                            <span ng-if="service.name">{{ service.name }}</span>
+                            <span ng-if="!service.name && service.unlisted">{{ service.serviceId }} <span class="text-muted">({{ 'external_services_unlisted_note' | translate }})</span></span>
+                            <span ng-if="!service.name && !service.unlisted">{{ 'service_summary_unnamed_service' | translate }}</span>
                         </span>
                         <span class="launch-step-service-state is-unavailable">
                             <span aria-hidden="true">&#9675;</span> {{ 'launch_wizard_ai_unavailable' | translate }}

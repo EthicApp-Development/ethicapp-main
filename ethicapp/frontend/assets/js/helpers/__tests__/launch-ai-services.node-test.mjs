@@ -112,7 +112,50 @@ describe("launchAiServicesView", () => {
             services: [{ phaseNumber: 1, serviceId: "unknown", canRun: true }, { phaseNumber: 2 }, null],
             serviceName,
         });
-        assert.deepEqual(view.runnable, [{ phaseNumber: 1, serviceId: "unknown", name: null, canRun: true }]);
+        assert.deepEqual(view.runnable,
+            [{ phaseNumber: 1, serviceId: "unknown", name: null, canRun: true, unlisted: false }]);
         assert.equal(launchAiServicesView().state, AI_SERVICES_STATE.NONE);
+    });
+
+    it("marks the services the installation's listing does not return (#1413)", () => {
+        const view = launchAiServicesView({
+            services: [
+                tutor(1),
+                { phaseNumber: 1, serviceId: "mock-chat-agent", canRun: false },
+                agent(2, false),
+            ],
+            serviceName,
+            listedServiceIds: ["tutor", "agent"],
+        });
+
+        assert.deepEqual(view.runnable.map(entry => [entry.serviceId, entry.unlisted]),
+            [["tutor", false]]);
+        assert.deepEqual(view.blocked.map(entry => [entry.serviceId, entry.name, entry.unlisted]), [
+            ["mock-chat-agent", null, true],
+            ["agent", "Agente de discusión", false],
+        ]);
+        assert.equal(view.hasUnlistedBlocked, true);
+    });
+
+    it("says no blocked service is unlisted when every one is listed (#1413)", () => {
+        const view = launchAiServicesView({
+            services: [tutor(1), agent(2, false)],
+            serviceName,
+            listedServiceIds: ["tutor", "agent"],
+        });
+
+        assert.equal(view.hasUnlistedBlocked, false);
+    });
+
+    it("calls no service unlisted while the listing is unknown (#1413)", () => {
+        const view = launchAiServicesView({
+            services: [{ phaseNumber: 1, serviceId: "mock-chat-agent", canRun: false }],
+            serviceName,
+        });
+
+        assert.equal(view.blocked[0].unlisted, false);
+        assert.equal(view.hasUnlistedBlocked, false);
+        assert.equal(launchAiServicesView({ loading: true }).hasUnlistedBlocked, false);
+        assert.equal(launchAiServicesView({ failed: true }).hasUnlistedBlocked, false);
     });
 });
