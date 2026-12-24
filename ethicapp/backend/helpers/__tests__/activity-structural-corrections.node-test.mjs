@@ -289,6 +289,38 @@ describe("correctPhaseItems: the phase in progress", () => {
         assert.equal(effects.committed[0].applyToDesign, true);
     });
 
+    // Review of wave 3 (N2): the same PUT sent again, once the first one
+    // committed its snapshot and restarted the phase.
+    it("answers a repeated correction with restart as unchanged, without restarting again",
+        async () => {
+            const first = fakeDatabase();
+            const { corrector: once } = corrector(first);
+            const request = {
+                sessionId: SESSION_ID, phase: { phaseId: 102 }, teacherId: TEACHER_ID, items,
+                restart: true, reason: "Wrong rule",
+            };
+            const corrected = await once.correctPhaseItems(request);
+            await corrected.hooks;
+            assert.equal(corrected.status, "corrected");
+            const [written] = first.written();
+
+            // The snapshot the first request wrote is the one read now.
+            const db = fakeDatabase({ design: written });
+            const { corrector: c, effects } = corrector(db);
+            const result = await c.correctPhaseItems(request);
+
+            assert.equal(result.status, "unchanged");
+            assert.equal(result.restarted, false);
+            assert.deepEqual(result.items, items);
+            assert.equal(result.hooks, undefined);
+            assert.equal(db.statements().at(-1), "ROLLBACK");
+            assert.deepEqual(db.written(), []);
+            assert.deepEqual(effects.restarts, [], "no second restart");
+            assert.deepEqual(
+                [effects.invalidated, effects.started, effects.hooks, effects.committed],
+                [[], [], [], []]);
+        });
+
     it("rolls the snapshot back when the restart refuses", async () => {
         const db = fakeDatabase();
         const { corrector: c, effects } = corrector(db, {
