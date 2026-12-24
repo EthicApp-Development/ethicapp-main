@@ -19,7 +19,14 @@
  *   identity responses and analyses follow, so a new key is not a
  *   correction), a phase key that changed, and every other phase setting
  *   (mode, team size, grouping, chat, anonymity, previous phases' responses,
- *   AI services, duration), which epic #1414 leaves out of scope.
+ *   AI services, duration), which epic #1414 leaves out of scope;
+ * - the AI services' context items (`externalServices.contextItemKeys`) are
+ *   compared on both sides with only the keys of the corrected phase's
+ *   items (#1420, wave 3 contract 12): a removed item's key may be dropped,
+ *   since design validation refuses a key that names no item of its phase,
+ *   while naming an added item, or any other change of the list, stays a
+ *   refused setting. The services' context changes only when the teacher
+ *   edits it, which is out of scope.
  *
  * The phase is `refused` when anything is refused, else `structural` when any
  * item change is structural, else `text` when any text changed, else `none`.
@@ -206,6 +213,22 @@ function compareItems(beforeItems, afterItems, registry) {
     return { refusals, items: { added, removed, reordered, changed } };
 }
 
+// The phase with its services' context item keys restricted to `itemKeys`,
+// in their order; the phase itself when it names none.
+function withContextItemKeysIn(phase, itemKeys) {
+    const services = phase.externalServices;
+    if (!isPlainObject(services) || !Array.isArray(services.contextItemKeys)) {
+        return phase;
+    }
+    return {
+        ...phase,
+        externalServices: {
+            ...services,
+            contextItemKeys: services.contextItemKeys.filter(key => itemKeys.has(key)),
+        },
+    };
+}
+
 function emptyItems() {
     return { added: [], removed: [], reordered: false, changed: [] };
 }
@@ -255,8 +278,12 @@ export function classifyPhaseChange(before, after, { registry = getItemTypeRegis
         || items.removed.length > 0
         || items.reordered
         || items.changed.length > 0;
-    const phaseFields = changedFields(before, after, PHASE_DEFAULTS)
-        .filter(field => field !== "items");
+    const correctedKeys = new Set(after.items.map(item => item.key));
+    const phaseFields = changedFields(
+        withContextItemKeysIn(before, correctedKeys),
+        withContextItemKeysIn(after, correctedKeys),
+        PHASE_DEFAULTS,
+    ).filter(field => field !== "items");
     const refusedFields = phaseFields
         .filter(field => field !== "key" && !PHASE_TEXT_FIELDS.includes(field));
     const refusals = [

@@ -12,13 +12,21 @@
  *
  * The pure functions return a new document and never change the one they
  * receive. They change only what they are asked to: an item's definition by
- * phase and item key, a phase's instructions, or a whole phase (for the
- * structural corrections of sub-issue 06). Whether the change is allowed is
- * for the caller: the item type registry and
+ * phase and item key, a phase's instructions, or a whole phase. Whether the
+ * change is allowed is for the caller: the item type registry and
  * services/activity-corrections/phase-corrections.js classify it.
  *
- * Text corrections use it (helpers/activity-corrections-helper.js, #1418);
- * structural corrections will (#1420).
+ * Its users:
+ *
+ * - text corrections of item instances, of items of a phase not started and
+ *   of a phase's instructions (helpers/activity-corrections-helper.js,
+ *   #1418), through withSnapshotItemDefinition() and
+ *   withSnapshotPhaseInstructions();
+ * - structural corrections of a phase's items
+ *   (helpers/activity-structural-corrections.js, #1420), through
+ *   withSnapshotPhase(), which for the phase in progress write the snapshot
+ *   in the transaction that restarts the phase
+ *   (helpers/phase-restart-helper.js).
  */
 
 // $1 session id. The snapshot of the session's activity, its row locked. A

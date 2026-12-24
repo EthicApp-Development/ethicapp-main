@@ -29,7 +29,8 @@ import {
  *   adoption once the launch commits.
  * - Later, when a design analysis generation completes, adoptDesignAnalysis()
  *   gives it to the activities of that design that have no copy of that
- *   service yet, when it is ready for their snapshot (`source = 'adopted'`).
+ *   service yet, or whose copy is stale, when it is ready for their snapshot
+ *   (`source = 'adopted'`).
  *
  * An analysis is ready for a snapshot when
  *
@@ -46,12 +47,22 @@ import {
  *   snapshot never match: nothing shows that the document answers the
  *   snapshot.
  *
- * A copy never changes afterwards: a later save or regeneration of the design
- * changes `design_analyses` only, and an activity with a copy adopts nothing.
- * A text correction of a question (helpers/activity-corrections-helper.js,
- * #1418) changes the snapshot's text, so the copy no longer matches it and the
- * tutor treats it as out of date; adopting a regenerated analysis is
- * sub-issue 06 of epic #1414.
+ * A copy that still answers the activity's snapshot never changes: a later
+ * save or regeneration of the design changes `design_analyses` only. A
+ * correction of the activity (helpers/activity-corrections-helper.js, #1418,
+ * and helpers/activity-structural-corrections.js, #1420) changes the
+ * snapshot, so the copy's `input_hash` no longer equals the hash of the
+ * snapshot and the tutor treats its typology as out of date: the copy is
+ * stale. When the correction is carried to the design
+ * (helpers/design-correction-carry.js) and the design's analysis is
+ * regenerated, a generation whose input hash equals the hash of the
+ * corrected snapshot replaces the stale copy in place, with
+ * `source = 'adopted'` and a new `copied_at` (epic #1414, wave 3 contract
+ * 14), and the tutor finds the corrected question's typology in it again.
+ *
+ * When a stale copy is replaced, the inventory the new generation's hash was
+ * computed with replaces the activity's inventory too, when it differs: the
+ * new typology names that inventory's facts.
  *
  * The case's evidence inventory goes with an analysis whose input carried it
  * (the claim typology's, #1376): when such an analysis is copied, the
@@ -444,6 +455,77 @@ export async function offerDesignAnalysesAfterLaunch(
     }
 }
 
+// $1 activity id, $2 design id, $3 service id, $4 input hash, $5 source.
+// Replaces the activity's copy in place with the stored analysis, when that
+// analysis is still ready for $4 and the copy is stale: its input hash is
+// another. A copy that already holds $4 is never replaced.
+export const READOPT_ACTIVITY_ANALYSIS_SQL = `
+            UPDATE activity_design_analyses AS ada
+            SET document_schema = da.document_schema,
+                document = da.document,
+                input_hash = da.input_hash,
+                source = $5,
+                copied_at = now()
+            FROM design_analyses AS da
+            WHERE ada.activity_id = $1
+              AND ada.service_id = $3
+              AND ada.input_hash IS DISTINCT FROM $4
+              AND da.design_id = $2
+              AND da.service_id = $3
+              AND da.input_hash = $4
+              AND ${READY_FOR_INPUT_HASH}
+            RETURNING ada.activity_id;
+        `;
+
+// $1 activity id, $2 service id, $3 schema, $4 document, $5 input hash, $6
+// source. The inventory a re-adopted analysis was computed with, replacing
+// the activity's when it differs.
+const REPLACE_EVIDENCE_INVENTORY_SQL = `
+    INSERT INTO activity_design_analyses
+        (activity_id, service_id, document_schema, document, input_hash, source)
+    VALUES ($1, $2, $3, $4::jsonb, $5, $6)
+    ON CONFLICT (activity_id, service_id) DO UPDATE
+    SET document_schema = EXCLUDED.document_schema,
+        document = EXCLUDED.document,
+        input_hash = EXCLUDED.input_hash,
+        source = EXCLUDED.source,
+        copied_at = now()
+    WHERE activity_design_analyses.input_hash IS DISTINCT FROM EXCLUDED.input_hash;
+`;
+
+// One activity's re-adoption: its stale copy replaced in place, with the
+// evidence inventory its input carried. A failure is logged and does not stop
+// the other activities.
+async function readoptForActivity({
+    activityId, designId, serviceId, inputHash, evidenceInventory = null,
+}, query) {
+    try {
+        const readopted = await queryOne(READOPT_ACTIVITY_ANALYSIS_SQL,
+            [activityId, designId, serviceId, inputHash, ACTIVITY_ANALYSIS_SOURCES.ADOPTED],
+            query) !== null;
+        if (readopted && isEvidenceInventory(evidenceInventory)) {
+            await queryOne(REPLACE_EVIDENCE_INVENTORY_SQL, [
+                activityId,
+                EVIDENCE_INVENTORY_SERVICE_ID,
+                EVIDENCE_INVENTORY_SCHEMA,
+                JSON.stringify(evidenceInventory),
+                hashAnalysisInput(evidenceInventory),
+                ACTIVITY_ANALYSIS_SOURCES.ADOPTED,
+            ], query);
+        }
+        return readopted;
+    } catch (error) {
+        console.warn("[activity-design-analyses] An activity could not replace its stale copy "
+            + "of a design analysis.", {
+            activityId,
+            designId,
+            serviceId,
+            error: error?.message || "Unknown error",
+        });
+        return false;
+    }
+}
+
 // One activity's adoption, conditional on the stored analysis still holding
 // `inputHash`, with the evidence inventory its input carried. A failure (the
 // activity was deleted meanwhile) is logged and does not stop the other
@@ -487,9 +569,11 @@ async function adoptForActivity({
 /**
  * Offers a design analysis that was just stored to the activities of its
  * design that have a snapshot and no copy of that service (an analysis not
- * ready at launch, roadmap #1294): each adopts it, with
- * `source = 'adopted'`, when its input hash equals the hash of the
- * activity's snapshot. Activities without a snapshot (launched before #1368)
+ * ready at launch, roadmap #1294), or a stale copy (a correction changed the
+ * snapshot, epic #1414): each adopts it, with `source = 'adopted'`, when its
+ * input hash equals the hash of the activity's snapshot. A stale copy is
+ * replaced in place, with a new `copied_at`; a copy whose input hash still
+ * equals the snapshot's is never replaced. Activities without a snapshot (launched before #1368)
  * read the live analysis and adopt nothing, and neither do finished ones
  * (review of wave 2, #1376): nothing reads their analyses any more, and
  * offering to them would recompute a hash for every old snapshot on every
@@ -530,27 +614,28 @@ export async function adoptDesignAnalysis(
 
     const details = { designId, serviceId };
     try {
+        // An activity whose copy already holds the generation's hash adopts
+        // nothing: it is not read.
         const candidates = await queryRows(`
             SELECT a.id AS activity_id,
                    a.design_snapshot,
                    md5(a.design_snapshot::text) AS snapshot_fingerprint,
-                   d.case_id
+                   d.case_id,
+                   (ada.activity_id IS NOT NULL) AS has_copy
             FROM activity AS a
             INNER JOIN designs AS d
                 ON d.id = a.design
             INNER JOIN sessions AS s
                 ON s.id = a.session
+            LEFT JOIN activity_design_analyses AS ada
+                ON ada.activity_id = a.id
+               AND ada.service_id = $2
             WHERE a.design = $1
               AND a.design_snapshot IS NOT NULL
               AND s.status IS DISTINCT FROM $3
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM activity_design_analyses AS ada
-                  WHERE ada.activity_id = a.id
-                    AND ada.service_id = $2
-              )
+              AND ada.input_hash IS DISTINCT FROM $4
             ORDER BY a.id;
-        `, [designId, serviceId, FINISHED], query);
+        `, [designId, serviceId, FINISHED, inputHash], query);
         if (candidates.length === 0) {
             return [];
         }
@@ -579,7 +664,10 @@ export async function adoptDesignAnalysis(
                 continue;
             }
 
-            if (await adoptForActivity({
+            // A copy whose hash differs from the generation's, which equals
+            // the snapshot's, is stale (contract 14).
+            const adopt = candidate.has_copy === true ? readoptForActivity : adoptForActivity;
+            if (await adopt({
                 activityId, designId, serviceId, inputHash,
                 evidenceInventory: input.evidenceInventory,
             }, query)) {

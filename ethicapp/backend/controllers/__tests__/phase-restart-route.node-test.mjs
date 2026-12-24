@@ -137,6 +137,7 @@ describe("POST /activities/:session_id/phases/:phase_id/restart (#1417)", () => 
         for (const body of bodies) {
             const response = await restart(OWNER, { body });
             assert.equal(response.status, 400, JSON.stringify(body));
+            assert.equal(response.body.code, "INVALID_REQUEST", JSON.stringify(body));
         }
         assert.equal(db.queries.length, 0);
         assert.equal(restarter.calls.length, 0);
@@ -156,16 +157,24 @@ describe("POST /activities/:session_id/phases/:phase_id/restart (#1417)", () => 
             const mismatch = await restart(OWNER, { sessionId: 30 });
             const notANumber = await restart(OWNER, { sessionId: "abc" });
 
-            for (const response of [unknown, others, mismatch, notANumber]) {
+            // The ownership check (helpers/activity-owner-helper.js) answers an
+            // unknown phase and another teacher's; the route, with its code
+            // (wave 3 contract 18), a phase of another session.
+            for (const response of [unknown, others]) {
                 assert.equal(response.status, 404);
                 assert.deepEqual(response.body, { error: "Phase not found." });
+            }
+            for (const response of [mismatch, notANumber]) {
+                assert.equal(response.status, 404);
+                assert.deepEqual(response.body,
+                    { error: "Phase not found.", code: "PHASE_NOT_FOUND" });
             }
             assert.equal(restarter.calls.length, 0);
         });
 
     const refusals = [
-        [{ status: "not_found" }, 404, undefined],
-        [{ status: "phase_not_found" }, 404, undefined],
+        [{ status: "not_found" }, 404, "PHASE_NOT_FOUND"],
+        [{ status: "phase_not_found" }, 404, "PHASE_NOT_FOUND"],
         [{ status: "not_launched" }, 404, "ACTIVITY_NOT_FOUND"],
         [{ status: "finished" }, 409, "ACTIVITY_FINISHED"],
         [{ status: "archived" }, 409, "ACTIVITY_ARCHIVED"],

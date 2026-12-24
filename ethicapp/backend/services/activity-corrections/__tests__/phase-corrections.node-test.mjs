@@ -378,3 +378,87 @@ describe("classifyPhaseChange: registry delegation (#1416)", () => {
         assert.equal(classifyPhaseChange(phase(), phase({ items })).kind, "text");
     });
 });
+
+// The services' context items on a structural correction (#1420, wave 3
+// contract 12): both sides are compared with only the corrected phase's item
+// keys, so a removed item's key may go, and nothing else may change.
+describe("classifyPhaseChange: the services' context items (#1420)", () => {
+    const services = contextItemKeys => ({
+        enabledServiceIds: ["argumentation-tutor-system"],
+        contextItemKeys,
+    });
+
+    it("lets a removed item's key be dropped from the context items", () => {
+        const before = phase({ externalServices: services([KEY_A, KEY_B]) });
+        const after = phase({
+            items:            [sdItem(KEY_A), sdItem(KEY_C)],
+            externalServices: services([KEY_A]),
+        });
+
+        const result = classify(after, before);
+
+        assert.equal(result.kind, "structural");
+        assert.deepEqual(result.changedFields, ["items"]);
+        assert.deepEqual(result.refusals, []);
+        assert.deepEqual(result.items, { ...NO_ITEM_CHANGES, removed: [KEY_B] });
+    });
+
+    it("lets the only context item go with its item, leaving the list empty", () => {
+        const before = phase({ externalServices: services([KEY_B]) });
+        const after = phase({
+            items:            [sdItem(KEY_A), sdItem(KEY_C)],
+            externalServices: services([]),
+        });
+        assert.equal(classify(after, before).kind, "structural");
+    });
+
+    it("refuses an added item's key in the context items", () => {
+        const before = phase({ externalServices: services([KEY_A]) });
+        const after = phase({
+            items:            [sdItem(KEY_A), sdItem(KEY_B), sdItem(KEY_C), sdItem(KEY_D)],
+            externalServices: services([KEY_A, KEY_D]),
+        });
+
+        const result = classify(after, before);
+
+        assert.equal(result.kind, "refused");
+        assert.deepEqual(result.refusedFields, ["externalServices"]);
+        assert.deepEqual(codesAndPaths(result.refusals), [{
+            code: PHASE_CORRECTION_ERROR_CODES.SETTING_NOT_CORRECTABLE,
+            path: "externalServices",
+        }]);
+    });
+
+    it("refuses a kept item added to, or dropped from, the context items", () => {
+        const before = phase({ externalServices: services([KEY_A]) });
+        const added = classify(phase({ externalServices: services([KEY_A, KEY_C]) }), before);
+        const dropped = classify(phase({ externalServices: services([]) }), before);
+        const reordered = classify(phase({ externalServices: services([KEY_C, KEY_A]) }),
+            phase({ externalServices: services([KEY_A, KEY_C]) }));
+
+        for (const result of [added, dropped, reordered]) {
+            assert.equal(result.kind, "refused");
+            assert.deepEqual(result.refusedFields, ["externalServices"]);
+        }
+    });
+
+    it("compares only the corrected phase's keys, so a removed item's key kept is left to "
+        + "design validation", () => {
+        const before = phase({ externalServices: services([KEY_A, KEY_B]) });
+        const after = phase({
+            items:            [sdItem(KEY_A), sdItem(KEY_C)],
+            externalServices: services([KEY_A, KEY_B]),
+        });
+        // helpers/design-key-rules.js refuses KEY_B, which names no item.
+        assert.equal(classify(after, before).kind, "structural");
+    });
+
+    it("still refuses any other change of the services", () => {
+        const before = phase({ externalServices: services([KEY_A, KEY_B]) });
+        const after = phase({
+            items:            [sdItem(KEY_A), sdItem(KEY_C)],
+            externalServices: { ...services([KEY_A]), enabledServiceIds: [] },
+        });
+        assert.deepEqual(classify(after, before).refusedFields, ["externalServices"]);
+    });
+});

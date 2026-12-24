@@ -430,3 +430,95 @@ describe("pure helpers", () => {
         assert.equal(locateSnapshotPhase(before, { phaseKey: PHASE_KEYS[0] }).state, "pending");
     });
 });
+
+// Carrying a correction to the library design (#1420, wave 3 contract 13):
+// what `afterCommit` resolves to is the answer's `design` when the request
+// asked for a carry, and its failure never undoes the correction.
+describe("applyToDesign", () => {
+    const request = {
+        sessionId: SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId: TEACHER_ID,
+        definition: corrected("Question two"),
+    };
+
+    it("answers the carry's result as design, with the corrected fields in the correction",
+        async () => {
+            const carried = { applied: [{ phaseKey: PHASE_KEYS[1], itemKey: ITEM_KEYS[1] }],
+                skipped: [] };
+            const { corrector: c, effects } = corrector(fakeDatabase(), {
+                afterCommit: async (correction) => {
+                    effects.committed.push(correction);
+                    return carried;
+                },
+            });
+
+            const result = await c.correctItemInstance({ ...request, applyToDesign: true });
+
+            assert.equal(result.status, "corrected");
+            assert.deepEqual(result.design, carried);
+            assert.equal(effects.committed[0].applyToDesign, true);
+            assert.deepEqual(effects.committed[0].changedFields, ["q_text"]);
+            assert.equal(effects.committed[0].teacherId, TEACHER_ID);
+        });
+
+    it("answers no design when the request did not ask, whatever the hook returns", async () => {
+        const { corrector: c, effects } = corrector(fakeDatabase(), {
+            afterCommit: async (correction) => {
+                effects.committed.push(correction);
+                return { applied: [], skipped: [] };
+            },
+        });
+        const result = await c.correctItemInstance(request);
+        assert.equal(Object.hasOwn(result, "design"), false);
+        assert.equal(effects.committed[0].applyToDesign, false);
+    });
+
+    it("answers design-save-failed when the hook throws, and keeps the correction", async () => {
+        const db = fakeDatabase();
+        const { corrector: c, effects } = corrector(db, {
+            afterCommit: async () => {
+                throw new Error("down");
+            },
+        });
+
+        const result = await c.correctItemInstance({ ...request, applyToDesign: true });
+
+        assert.equal(result.status, "corrected");
+        assert.deepEqual(result.design, { error: "design-save-failed" });
+        assert.ok(db.statements().includes("COMMIT"));
+        assert.equal(effects.logged.length, 1);
+    });
+
+    it("answers an empty carry for an unchanged correction, and none for a refusal",
+        async () => {
+            const { corrector: c, effects } = corrector(fakeDatabase());
+            const unchanged = await c.correctItemInstance({
+                ...request,
+                definition:    semanticDifferentialItem(ITEM_KEYS[1], "Question 2").definition,
+                applyToDesign: true,
+            });
+            const refused = await corrector(fakeDatabase({ instance: null })).corrector
+                .correctItemInstance({ ...request, applyToDesign: true });
+
+            assert.deepEqual([unchanged.status, unchanged.design],
+                ["unchanged", { applied: [], skipped: [] }]);
+            assert.deepEqual([refused.status, Object.hasOwn(refused, "design")],
+                ["item_not_found", false]);
+            assert.deepEqual(effects.committed, []);
+        });
+
+    it("passes applyToDesign with the instructions and the snapshot item", async () => {
+        const { corrector: c, effects } = corrector(fakeDatabase());
+        await c.correctPhaseInstructions({
+            sessionId: SESSION_ID, phase: { phaseId: 102 }, teacherId: TEACHER_ID,
+            instructions: "Discuss.", applyToDesign: true,
+        });
+        await c.correctSnapshotItem({
+            sessionId: SESSION_ID, phase: { phaseKey: PHASE_KEYS[2] }, itemKey: ITEM_KEYS[2],
+            teacherId: TEACHER_ID,
+            definition: semanticDifferentialItem(ITEM_KEYS[2], "Question three").definition,
+            applyToDesign: true,
+        });
+        assert.deepEqual(effects.committed.map(entry => [entry.kind, entry.applyToDesign]),
+            [["phase-instructions", true], ["snapshot-item", true]]);
+    });
+});

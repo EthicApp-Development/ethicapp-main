@@ -1,13 +1,16 @@
 // The correction routes of a running activity (epic #1414, #1418):
 // PATCH /activities/:session_id/items/:item_instance_id,
-// PATCH /activities/:session_id/phases/:phase_id/items/:item_key and
-// PATCH /activities/:session_id/phases/:phase_id/instructions. Only the
+// PATCH /activities/:session_id/phases/:phase_id/items/:item_key,
+// PATCH /activities/:session_id/phases/:phase_id/instructions, and the
+// structural correction of #1420, PUT /activities/:session_id/phases/
+// :phase_id/items, with `applyToDesign` on all four. Only the
 // activity's owner may correct (another teacher gets the same 404 as an
 // unknown session), the body is checked before any lookup, each outcome of
 // the corrector has its status and code, and the definition a correction
 // replaced stays out of the answer. The owner check runs against a fake pg
-// pool and the corrector is a fake; the transactions are covered by
-// activity-corrections.integration-test.mjs.
+// pool and the correctors are fakes; the transactions are covered by
+// activity-corrections.integration-test.mjs and
+// structural-corrections.integration-test.mjs.
 import assert from "node:assert/strict";
 import { after, beforeEach, describe, it } from "node:test";
 
@@ -54,15 +57,30 @@ const fakeCorrector = {
         return outcome;
     },
 };
-const router = createCorrectionsRouter({ corrector: fakeCorrector });
+const fakeStructuralCorrector = {
+    async correctPhaseItems(request) {
+        calls.push(["phase-items", request]);
+        return outcome;
+    },
+};
+const router = createCorrectionsRouter({
+    corrector:           fakeCorrector,
+    structuralCorrector: fakeStructuralCorrector,
+});
 
 function patch(path, body, session = OWNER) {
     return requestRouter(router, { method: "PATCH", path, body, session });
 }
 
+function put(path, body, session = OWNER) {
+    return requestRouter(router, { method: "PUT", path, body, session });
+}
+
 const ITEM_PATH = `/activities/${SESSION_ID}/items/300`;
 const SNAPSHOT_ITEM_PATH = `/activities/${SESSION_ID}/phases/${PHASE_KEY}/items/${ITEM_KEY}`;
 const INSTRUCTIONS_PATH = `/activities/${SESSION_ID}/phases/102/instructions`;
+const PHASE_ITEMS_PATH = `/activities/${SESSION_ID}/phases/${PHASE_KEY}/items`;
+const ITEMS = Object.freeze([{ key: ITEM_KEY, definition: DEFINITION }]);
 
 beforeEach(() => {
     calls = [];
@@ -104,6 +122,7 @@ describe("PATCH /activities/:session_id/items/:item_instance_id", () => {
             teacherId:      OWNER.uid,
             definition:     DEFINITION,
             reason:         "Typo",
+            applyToDesign:  false,
         }]]);
     });
 
@@ -122,7 +141,7 @@ describe("PATCH /activities/:session_id/items/:item_instance_id", () => {
                 { definition: DEFINITION, reason: "x".repeat(MAX_CORRECTION_REASON_LENGTH + 1) },
             ]) {
                 const response = await patch(ITEM_PATH, body);
-                assert.deepEqual([response.status, response.body.code], [400, "invalid-request"],
+                assert.deepEqual([response.status, response.body.code], [400, "INVALID_REQUEST"],
                     JSON.stringify(body).slice(0, 60));
             }
             assert.equal(db.queries.length, 0);
@@ -131,21 +150,21 @@ describe("PATCH /activities/:session_id/items/:item_instance_id", () => {
 
     it("answers an item id that is not a positive integer as an unknown item", async () => {
         const response = await patch(`/activities/${SESSION_ID}/items/abc`, { definition: DEFINITION });
-        assert.deepEqual([response.status, response.body.code], [404, "item-not-found"]);
+        assert.deepEqual([response.status, response.body.code], [404, "ITEM_NOT_FOUND"]);
         assert.deepEqual(calls, []);
     });
 
     const outcomes = [
         [{ status: "unchanged", sessionId: SESSION_ID, before: null }, 200, undefined],
         [{ status: "not_found" }, 404, undefined],
-        [{ status: "not_launched" }, 404, "activity-not-found"],
-        [{ status: "item_not_found" }, 404, "item-not-found"],
-        [{ status: "finished" }, 409, "activity-finished"],
-        [{ status: "archived" }, 409, "activity-archived"],
-        [{ status: "superseded" }, 409, "item-superseded"],
+        [{ status: "not_launched" }, 404, "ACTIVITY_NOT_FOUND"],
+        [{ status: "item_not_found" }, 404, "ITEM_NOT_FOUND"],
+        [{ status: "finished" }, 409, "ACTIVITY_FINISHED"],
+        [{ status: "archived" }, 409, "ACTIVITY_ARCHIVED"],
+        [{ status: "superseded" }, 409, "ITEM_SUPERSEDED"],
         [{ status: "invalid", errors: [{ code: "schema-violation", path: "definition" }] }, 422,
-            "invalid-correction"],
-        [{ status: "structural", changedFields: ["points"] }, 422, "structural-change"],
+            "INVALID_CORRECTION"],
+        [{ status: "structural", changedFields: ["points"] }, 422, "STRUCTURAL_CHANGE"],
     ];
     for (const [result, status, code] of outcomes) {
         it(`answers ${result.status} with ${status}${code ? ` ${code}` : ""}`, async () => {
@@ -191,8 +210,9 @@ describe("PATCH /activities/:session_id/phases/:phase_id/items/:item_key", () =>
             sessionId:  SESSION_ID,
             phase:      { phaseKey: PHASE_KEY },
             itemKey:    ITEM_KEY,
-            teacherId:  OWNER.uid,
-            definition: DEFINITION,
+            teacherId:     OWNER.uid,
+            definition:    DEFINITION,
+            applyToDesign: false,
         }]]);
     });
 
@@ -201,8 +221,8 @@ describe("PATCH /activities/:session_id/phases/:phase_id/items/:item_key", () =>
             { definition: DEFINITION });
         const badItem = await patch(`/activities/${SESSION_ID}/phases/${PHASE_KEY}/items/12`,
             { definition: DEFINITION });
-        assert.deepEqual([badPhase.status, badPhase.body.code], [404, "phase-not-found"]);
-        assert.deepEqual([badItem.status, badItem.body.code], [404, "item-not-found"]);
+        assert.deepEqual([badPhase.status, badPhase.body.code], [404, "PHASE_NOT_FOUND"]);
+        assert.deepEqual([badItem.status, badItem.body.code], [404, "ITEM_NOT_FOUND"]);
         assert.deepEqual(calls, []);
     });
 
@@ -210,7 +230,7 @@ describe("PATCH /activities/:session_id/phases/:phase_id/items/:item_key", () =>
         outcome = { status: "phase_started", phaseId: 102 };
         const response = await patch(SNAPSHOT_ITEM_PATH, { definition: DEFINITION });
         assert.deepEqual([response.status, response.body.code, response.body.phaseId],
-            [409, "phase-started", 102]);
+            [409, "PHASE_STARTED", 102]);
     });
 });
 
@@ -224,6 +244,7 @@ describe("PATCH /activities/:session_id/phases/:phase_id/instructions", () => {
             teacherId:               OWNER.uid,
             instructions:            "Read.",
             instructionsContentType: undefined,
+            applyToDesign:           false,
         }]]);
     });
 
@@ -235,16 +256,193 @@ describe("PATCH /activities/:session_id/phases/:phase_id/instructions", () => {
             const nullType = await patch(INSTRUCTIONS_PATH,
                 { instructions: "x", instructionsContentType: null });
 
-            assert.deepEqual([notText.status, notText.body.code], [400, "invalid-request"]);
-            assert.deepEqual([badType.status, badType.body.code], [422, "invalid-content-type"]);
+            assert.deepEqual([notText.status, notText.body.code], [400, "INVALID_REQUEST"]);
+            assert.deepEqual([badType.status, badType.body.code], [422, "INVALID_CONTENT_TYPE"]);
             assert.deepEqual(badType.body.accepted, ["text/plain", "text/markdown"]);
-            assert.deepEqual([nullType.status, nullType.body.code], [422, "invalid-content-type"]);
+            assert.deepEqual([nullType.status, nullType.body.code], [422, "INVALID_CONTENT_TYPE"]);
             assert.deepEqual(calls, []);
         });
 
     it("answers a finished phase with 409", async () => {
         outcome = { status: "phase_finished" };
         const response = await patch(INSTRUCTIONS_PATH, { instructions: "Read." });
-        assert.deepEqual([response.status, response.body.code], [409, "phase-finished"]);
+        assert.deepEqual([response.status, response.body.code], [409, "PHASE_FINISHED"]);
     });
+});
+
+describe("applyToDesign on every correction route (#1420)", () => {
+    const routes = [
+        ["item", () => patch(ITEM_PATH, { definition: DEFINITION, applyToDesign: true }),
+            body => patch(ITEM_PATH, { definition: DEFINITION, ...body })],
+        ["snapshot-item", () => patch(SNAPSHOT_ITEM_PATH,
+            { definition: DEFINITION, applyToDesign: true }),
+        body => patch(SNAPSHOT_ITEM_PATH, { definition: DEFINITION, ...body })],
+        ["instructions", () => patch(INSTRUCTIONS_PATH,
+            { instructions: "Read.", applyToDesign: true }),
+        body => patch(INSTRUCTIONS_PATH, { instructions: "Read.", ...body })],
+        ["phase-items", () => put(PHASE_ITEMS_PATH, { items: ITEMS, applyToDesign: true }),
+            body => put(PHASE_ITEMS_PATH, { items: ITEMS, ...body })],
+    ];
+
+    for (const [kind, send, sendWith] of routes) {
+        it(`${kind}: passes applyToDesign on and answers the carry as design`, async () => {
+            const design = {
+                applied: [{ phaseKey: PHASE_KEY, itemKey: ITEM_KEY }],
+                skipped: [{ phaseKey: PHASE_KEY, itemKey: "other", reason: "item-changed" }],
+            };
+            outcome = { status: "corrected", sessionId: SESSION_ID, design };
+
+            const response = await send();
+
+            assert.equal(response.status, 200);
+            assert.deepEqual(response.body.design, design);
+            assert.equal(calls[0][0], kind);
+            assert.equal(calls[0][1].applyToDesign, true);
+        });
+
+        it(`${kind}: refuses an applyToDesign that is not a boolean, before any lookup`,
+            async () => {
+                for (const value of ["yes", 1, {}]) {
+                    const response = await sendWith({ applyToDesign: value });
+                    assert.deepEqual([response.status, response.body.code],
+                        [400, "INVALID_REQUEST"], String(value));
+                }
+                assert.equal(db.queries.length, 0);
+                assert.deepEqual(calls, []);
+            });
+    }
+
+    it("answers a carry error as design", async () => {
+        outcome = {
+            status: "corrected", sessionId: SESSION_ID, design: { error: "design-not-editable" },
+        };
+        const response = await patch(ITEM_PATH, { definition: DEFINITION, applyToDesign: true });
+        assert.deepEqual([response.status, response.body.design],
+            [200, { error: "design-not-editable" }]);
+    });
+});
+
+describe("PUT /activities/:session_id/phases/:phase_id/items (#1420)", () => {
+    it("passes the items, the restart, the reason and the phase on", async () => {
+        const response = await put(`/activities/${SESSION_ID}/phases/102/items`,
+            { items: ITEMS, restart: true, reason: "  Wrong scale " });
+
+        assert.equal(response.status, 200);
+        assert.deepEqual(calls, [["phase-items", {
+            sessionId:     SESSION_ID,
+            phase:         { phaseId: 102 },
+            teacherId:     OWNER.uid,
+            items:         ITEMS,
+            restart:       true,
+            reason:        "Wrong scale",
+            applyToDesign: false,
+        }]]);
+    });
+
+    it("defaults restart to false and the reason to none", async () => {
+        await put(PHASE_ITEMS_PATH, { items: ITEMS });
+        assert.deepEqual([calls[0][1].phase, calls[0][1].restart, calls[0][1].reason],
+            [{ phaseKey: PHASE_KEY }, false, null]);
+    });
+
+    it("answers without the restart's hook promise", async () => {
+        outcome = {
+            status:    "corrected",
+            sessionId: SESSION_ID,
+            restarted: true,
+            hooks:     Promise.resolve(),
+        };
+        const response = await put(PHASE_ITEMS_PATH, { items: ITEMS, restart: true });
+        assert.equal(response.status, 200);
+        assert.equal(Object.hasOwn(response.body, "hooks"), false);
+    });
+
+    it("refuses a bad body with 400 before any lookup", async () => {
+        for (const body of [
+            {},
+            { items: {} },
+            { items: ITEMS, restart: "yes" },
+            { items: ITEMS, reason: 4 },
+            { items: ITEMS, reason: "x".repeat(501) },
+        ]) {
+            const response = await put(PHASE_ITEMS_PATH, body);
+            assert.deepEqual([response.status, response.body.code], [400, "INVALID_REQUEST"],
+                JSON.stringify(body).slice(0, 60));
+        }
+        assert.equal(db.queries.length, 0);
+        assert.deepEqual(calls, []);
+    });
+
+    it("refuses a student, another teacher and a bad phase reference", async () => {
+        const student = await put(PHASE_ITEMS_PATH, { items: ITEMS }, STUDENT);
+        const other = await put(PHASE_ITEMS_PATH, { items: ITEMS }, OTHER_TEACHER);
+        const badPhase = await put(`/activities/${SESSION_ID}/phases/nope/items`,
+            { items: ITEMS });
+
+        assert.equal(student.status, 403);
+        assert.deepEqual([other.status, other.body], [404, { error: "Session not found." }]);
+        assert.deepEqual([badPhase.status, badPhase.body.code], [404, "PHASE_NOT_FOUND"]);
+        assert.deepEqual(calls, []);
+    });
+
+    const change = { kind: "structural", changedFields: ["items"], items: {} };
+    const outcomes = [
+        [{ status: "phase_not_found" }, 404, "PHASE_NOT_FOUND"],
+        [{ status: "not_launched" }, 404, "ACTIVITY_NOT_FOUND"],
+        [{ status: "finished" }, 409, "ACTIVITY_FINISHED"],
+        [{ status: "archived" }, 409, "ACTIVITY_ARCHIVED"],
+        [{ status: "phase_finished" }, 409, "PHASE_FINISHED"],
+        [{ status: "restart_required", phaseId: 102, phaseNumber: 2, change }, 409,
+            "RESTART_REQUIRED"],
+        [{ status: "invalid", errors: [{ code: "phase-setting-not-correctable", path: "mode" }] },
+            422, "INVALID_CORRECTION"],
+        [{
+            status:      "missing_case_inputs",
+            phaseNumber: 2,
+            missing:     [{
+                phaseIndex: 1, serviceId: "tutor", key: "glossary",
+                documentSchema: "glossary/v1", status: "absent",
+            }],
+        }, 422, "MISSING_CASE_INPUTS"],
+        [{ status: "context_items_removed", serviceIds: ["tutor"], phaseKey: PHASE_KEY }, 422,
+            "CONTEXT_ITEMS_REMOVED"],
+        [{ status: "restart_refused", restart: { status: "not_current" } }, 409,
+            "PHASE_NOT_CURRENT"],
+        [{ status: "restart_refused", restart: { status: "changed", startedAt: null } }, 409,
+            "PHASE_RESTARTED"],
+        [{ status: "restart_refused", restart: { status: "invalid_design", problem: "No mode." } },
+            422, "INVALID_PHASE_DESIGN"],
+        [{ status: "restart_refused", restart: { status: "phase_not_found" } }, 404,
+            "PHASE_NOT_FOUND"],
+    ];
+    for (const [result, status, code] of outcomes) {
+        const name = result.restart ? `restart ${result.restart.status}` : result.status;
+        it(`answers ${name} with ${status} ${code}`, async () => {
+            outcome = result;
+            const response = await put(PHASE_ITEMS_PATH, { items: ITEMS });
+            assert.deepEqual([response.status, response.body.code], [status, code]);
+            if (result.status === "restart_required") {
+                assert.deepEqual(
+                    [response.body.phaseId, response.body.phaseNumber, response.body.change],
+                    [102, 2, change]);
+            }
+            if (result.status === "missing_case_inputs") {
+                assert.deepEqual([response.body.phaseNumber, response.body.missing],
+                    [2, result.missing]);
+                assert.match(response.body.error, /phase 2, tutor: glossary/u);
+            }
+            if (result.status === "invalid") {
+                assert.deepEqual(response.body.errors, result.errors);
+            }
+            if (result.status === "context_items_removed") {
+                assert.deepEqual([response.body.serviceIds, response.body.phaseKey],
+                    [["tutor"], PHASE_KEY]);
+            }
+            if (result.status === "restart_refused" && result.restart.status === "phase_not_found") {
+                assert.deepEqual(response.body,
+                    { error: "Phase not found.", code: "PHASE_NOT_FOUND" },
+                    "the restart route's answer");
+            }
+        });
+    }
 });
