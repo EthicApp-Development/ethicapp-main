@@ -706,3 +706,35 @@ test("an authorName that is neither a string nor null makes the contribution inv
         assert.doesNotMatch(warnings.join("\n"), new RegExp(PRIVATE_MARKER, "u"));
     }
 });
+
+test("a contributed row takes its room's room_closed_at, which only the transcript with closed rooms writes (#1421)", async () => {
+    const closedAt = new Date("2026-10-01T09:45:00.000Z");
+    const scope = buildSessionChatScope([
+        { phase_id: 71, phase_number: 1, item_instance_id: 81, item_key: KEY_A },
+    ], [
+        { team_id: 4, phase_id: 71 },
+        { team_id: 5, phase_id: 71 },
+    ], [
+        // Each group's preferred room first: group 4's open room, then the
+        // room a restart closed; group 5 has only a closed room.
+        { chat_room_id: 95, phase_id: 71, team_id: 4, closed_at: null },
+        { chat_room_id: 91, phase_id: 71, team_id: 4, closed_at: closedAt },
+        { chat_room_id: 92, phase_id: 71, team_id: 5, closed_at: closedAt },
+    ]);
+    const report = await buildChat({
+        "chat-service": async () => ({
+            rows: [
+                { phaseId: 71, groupId: 4, time: "2026-10-01T10:00:00.000Z", message: "Open room" },
+                { phaseId: 71, groupId: 5, time: "2026-10-01T10:00:00.000Z", message: "Closed room" },
+                { phaseId: 71, time: "2026-10-01T10:00:00.000Z", message: "No room" },
+            ],
+        }),
+    }, { rows: [], loadSessionScope: async () => scope });
+
+    assert.deepEqual(report.rows.map(row => [row.message, row.chat_room_id, row.room_closed_at]), [
+        ["Open room", 95, null],
+        ["Closed room", 92, closedAt],
+        ["No room", null, null],
+    ]);
+    assert.deepEqual(report.columns, CHAT_COLUMNS, "room_closed_at is not a column of its own");
+});

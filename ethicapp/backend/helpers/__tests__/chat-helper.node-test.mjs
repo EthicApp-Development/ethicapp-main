@@ -12,6 +12,8 @@ import {
     ROOM_TRANSCRIPT_SQL,
     saveChatMessage,
 } from "../chat-helper.js";
+import { LATEST_ROOM_SQL, SHOWN_ROOM_ORDER_SQL } from "../chat-rooms.js";
+import { SESSION_CHAT_ROOMS_SQL } from "../teacher-activity-items.js";
 
 // Chat messages of the rooms (#1373), with a fake execSQL and no database:
 // the room a message goes to, the link from an agent message to the callback
@@ -175,6 +177,18 @@ test("countPhaseMessages counts per room and author, with the room's group (#137
     assert.match(PHASE_MESSAGE_COUNT_SQL, /GROUP BY r\.id, r\.phase_id, r\.group_id, m\.user_id/u);
     // No phase writes `differential` any more: the counts do not read it.
     assert.doesNotMatch(PHASE_MESSAGE_COUNT_SQL, /differential|legacy_question_id/u);
+});
+
+test("countPhaseMessages counts only the room each group reads, as the teacher's APIs list it (#1421)", () => {
+    // One room per group: the open one, else the latest closed one, in the
+    // order of SESSION_CHAT_ROOMS_SQL and LATEST_ROOM_SQL.
+    assert.match(PHASE_MESSAGE_COUNT_SQL,
+        /WITH shown_rooms AS \(\s+SELECT DISTINCT ON \(r\.group_id\)[\s\S]*FROM chat_rooms AS r\s+WHERE r\.phase_id = \$1/u);
+    assert.ok(PHASE_MESSAGE_COUNT_SQL.includes(`ORDER BY r.group_id, ${SHOWN_ROOM_ORDER_SQL}`));
+    assert.equal(SHOWN_ROOM_ORDER_SQL, "(r.closed_at IS NULL) DESC, r.opened_at DESC, r.id DESC");
+    assert.ok(LATEST_ROOM_SQL.includes(`ORDER BY ${SHOWN_ROOM_ORDER_SQL}`));
+    assert.ok(SESSION_CHAT_ROOMS_SQL.includes(`ORDER BY r.phase_id, r.group_id, ${SHOWN_ROOM_ORDER_SQL}`));
+    assert.match(PHASE_MESSAGE_COUNT_SQL, /FROM chat_messages AS m\s+INNER JOIN shown_rooms AS r\s+ON r\.id = m\.chat_room_id/u);
 });
 
 test("getRoomTranscript reads one room in order, with each message's content type", async () => {

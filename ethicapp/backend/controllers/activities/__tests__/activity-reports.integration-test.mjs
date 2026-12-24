@@ -7,7 +7,8 @@
 // The activity has a phase with two item instances answered over several
 // iterations and a superseded instance, and a team phase whose group has an
 // open room, with a participant's message about an item and an external
-// agent's reply, and a closed room. Two test services contribute: one that
+// agent's reply, and a closed room, which the transcript lists only on
+// request (#1421). Two test services contribute: one that
 // declares `semantic-differential` attaches a value to each response it has a
 // result for, read from the V56 foreign keys of the result's job; a room
 // service attaches a value to each message it has a result for, read from the
@@ -424,7 +425,7 @@ describe("activity reports by item type and the chat transcript by room", { skip
         assert.equal(response.status, 400);
     });
 
-    it("exports every room's messages, with agent messages and contributions attached by message id", async () => {
+    it("exports the open rooms' messages, with agent messages and contributions attached by message id", async () => {
         app.asked.length = 0;
         const response = await request(`/activity/${fixture.sessionId}/chat_transcript`, fixture.teacher);
 
@@ -435,12 +436,11 @@ describe("activity reports by item type and the chat transcript by room", { skip
             "author_name", "gender", "external_service_id", "message", "reply_to", "item_key", "time",
             "itroom_note",
         ]);
-        const { messages, openRoomId, closedRoomId, groupId, agentId, teamItem } = fixture;
+        const { messages, openRoomId, groupId, agentId, teamItem } = fixture;
+        // The closed room's message is left out (#1421).
         assert.deepEqual(rows.map(row => [row.id, Number(row.chat_room_id), row.team_id, row.author_role,
             row.author_name, row.external_agent_id, row.external_service_id, row.message, row.reply_to,
             row.item_key, row.itroom_note]), [
-            [String(messages.closed), closedRoomId, String(groupId), "A", "Beto", "", "", "Before the restart",
-                "", "", ""],
             [String(messages.ana), openRoomId, String(groupId), "A", "Ana", "", "", "About the item", "",
                 teamItem.key, ""],
             [String(messages.agent), openRoomId, String(groupId), "external_service", "Guide", String(agentId),
@@ -463,6 +463,29 @@ describe("activity reports by item type and the chat transcript by room", { skip
         assert.equal(audit.report_type, "chat_transcript");
         assert.equal(Object.hasOwn(audit, "design_type"), false, "V57 dropped the v1 design type");
         assert.equal(Object.hasOwn(audit.metadata, "itemType"), false);
+        assert.equal(audit.metadata.includeSuperseded, false);
+        assert.equal(audit.row_count, 4);
+    });
+
+    it("includes the closed room's messages on request, with room_closed_at (#1421)", async () => {
+        const response = await request(`/activity/${fixture.sessionId}/chat_transcript?include_superseded=true`,
+            fixture.teacher);
+
+        assert.equal(response.status, 200);
+        const { header, rows } = records(response.text);
+        assert.equal(header[header.indexOf("time") + 1], "room_closed_at");
+        const [{ closed_at: closedAt }] = await query("SELECT closed_at FROM chat_rooms WHERE id = $1;",
+            [fixture.closedRoomId]);
+        const { messages, closedRoomId, openRoomId } = fixture;
+        assert.deepEqual(rows.map(row => [row.id, Number(row.chat_room_id), row.room_closed_at]), [
+            [String(messages.closed), closedRoomId, closedAt.toISOString()],
+            [String(messages.ana), openRoomId, ""],
+            [String(messages.agent), openRoomId, ""],
+            [String(messages.beto), openRoomId, ""],
+            ["", openRoomId, ""],
+        ]);
+        const [audit] = await query("SELECT * FROM activity_report_exports WHERE id = $1;", [response.exportId]);
+        assert.equal(audit.metadata.includeSuperseded, true);
         assert.equal(audit.row_count, 5);
     });
 });

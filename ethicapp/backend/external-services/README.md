@@ -985,7 +985,12 @@ Both reports call the collector after reading their rows, with their own
 columns as `reservedColumnIds`: the responses report of one item type
 (`GET /activity/:session_id/full_report?item_type=<type>`, every iteration,
 superseded item instances only with `include_superseded=true`) and the chat
-transcript of every room (`GET /activity/:session_id/chat_transcript`), #1375.
+transcript by room (`GET /activity/:session_id/chat_transcript`), #1375. The
+transcript lists the open rooms, and the rooms a phase restart closed only with
+`include_superseded=true`, which adds `room_closed_at` (#1421). A handler gets
+the row keys of the rows the report exports, so it is asked about superseded
+data only when the teacher asked for it. A contributed row's `room_closed_at` is
+that of the room it is placed in.
 `GET /activity/:session_id/reports` lists the activity's item types.
 
 - Each completed contribution's columns are appended after the report's

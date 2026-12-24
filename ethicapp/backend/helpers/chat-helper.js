@@ -1,6 +1,7 @@
 import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
 import * as Yup from "yup";
+import { SHOWN_ROOM_ORDER_SQL } from "./chat-rooms.js";
 import { externalAgentAuthorNameSql } from "./external-agent-author.js";
 
 // Chat messages of the rooms (`chat_messages`, V56; epic #1364, #1373). A
@@ -197,15 +198,27 @@ export async function saveChatMessage(data, { execSQL = rpg2.execSQL } = {}) {
 
 // $1 phase id. Messages per room and author, with the room's group (#1378):
 // the dashboard joins them to its groups by room, through the phase's
-// `chatRooms`, or by group.
+// `chatRooms`, or by group. Only the room each group reads is counted, the
+// one the phase's `chatRooms` name (SHOWN_ROOM_ORDER_SQL): after a phase
+// restart, the new open room, and never the closed room of the run it
+// replaced (#1421, review note of #1364).
 export const PHASE_MESSAGE_COUNT_SQL = `
+    WITH shown_rooms AS (
+        SELECT DISTINCT ON (r.group_id)
+               r.id,
+               r.phase_id,
+               r.group_id
+        FROM chat_rooms AS r
+        WHERE r.phase_id = $1
+        ORDER BY r.group_id, ${SHOWN_ROOM_ORDER_SQL}
+    )
     SELECT r.id AS chat_room_id,
            r.phase_id,
            r.group_id,
            m.user_id,
            COUNT(*) AS message_count
     FROM chat_messages AS m
-    INNER JOIN chat_rooms AS r
+    INNER JOIN shown_rooms AS r
         ON r.id = m.chat_room_id
     WHERE r.phase_id = $1
     GROUP BY r.id, r.phase_id, r.group_id, m.user_id
@@ -213,8 +226,9 @@ export const PHASE_MESSAGE_COUNT_SQL = `
 `;
 
 /**
- * The number of messages of each author in each room of a phase. An agent's
- * messages count under `userId` null.
+ * The number of messages of each author in the room each group of a phase
+ * reads: the open room, or else the latest closed one. An agent's messages
+ * count under `userId` null.
  *
  * @param {number|string} phaseId
  * @param {{ query?: Function }} [dependencies]

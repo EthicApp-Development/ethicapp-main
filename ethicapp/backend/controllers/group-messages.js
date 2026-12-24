@@ -42,8 +42,10 @@ function positiveId(value) {
 
 /**
  * @route GET /phases/:id/message_count
- * @description The number of messages of each author in each room of the
- *     phase, for the activity's teacher.
+ * @description The number of messages of each author in the room each
+ *     group of the phase reads (the open one, or else the latest closed
+ *     one; a phase restart's closed rooms are not counted), for the
+ *     activity's teacher.
  * @returns {{ messageCount: Array<{ chatRoomId, phaseId, groupId, userId,
  *     messageCount }> }} One entry per room and author; an AI agent's
  *     messages count under `userId` null.

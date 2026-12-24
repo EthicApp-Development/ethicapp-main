@@ -274,7 +274,7 @@ function rowsFor(sql, params = []) {
     if (/AS public\s+FROM designs/u.test(sql)) {
         return [{ id: first, design: SD_DESIGN }];
     }
-    if (/FROM chat_messages AS m\s+INNER JOIN chat_rooms AS r/u.test(sql)) {
+    if (/FROM chat_messages AS m\s+INNER JOIN shown_rooms AS r/u.test(sql)) {
         return [{
             chat_room_id: 88, phase_id: first, group_id: GROUP_ID, user_id: STUDENT.uid, message_count: "2",
         }];
