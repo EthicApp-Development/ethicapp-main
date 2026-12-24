@@ -35,22 +35,15 @@ import {
 import { scheduleDesignAnalyses } from "../helpers/design-analyses-lifecycle-helper.js";
 import { DESIGN_HOOK_TRIGGERS } from "../helpers/design-analysis-hooks.js";
 import {
-    designCaseLockedRefusal,
-    designNotFoundRefusal,
-    designUpdateRefusal,
-    saveDesignContent,
-} from "../helpers/design-update.js";
+    checkDesignCaseInputs,
+    updateDesign,
+    validateDesignForSave,
+    validateServiceConfigurations,
+} from "../helpers/design-save.js";
 import { ensureCasePdfRenderJob } from "../helpers/pdf-render-jobs-helper.js";
 import externalServicesRegistry from "../services/external-services.service.js";
-import {
-    checkCaseInputsWithRegistry,
-    missingCaseInputsResponse,
-} from "../services/case-input-validation.service.js";
-import {
-    designEnabledServiceIds,
-    invalidConfigurationResponse,
-    validateDesignServiceConfigurations,
-} from "../services/service-configuration-validation.service.js";
+import { missingCaseInputsResponse } from "../services/case-input-validation.service.js";
+import { invalidConfigurationResponse } from "../services/service-configuration-validation.service.js";
 import {
     CASE_DEFAULT_LICENSE,
     DEFAULT_LANGUAGE_CODE,
@@ -86,53 +79,6 @@ const DESIGN_IN_USE_CODE = "DESIGN_IN_USE";
 
 function sameId(left, right) {
     return Number(left) === Number(right);
-}
-
-function parseStoredDesign(value) {
-    if (typeof value !== "string") {
-        return value ?? null;
-    }
-    try {
-        return JSON.parse(value);
-    } catch {
-        return null;
-    }
-}
-
-// Validates the design's external service configurations against the services'
-// capability descriptors (#731). Problems already present in `storedDesign`
-// come back as warnings, and so do enabled services that the current AI
-// service policy version does not allow (`not_allowed`, #815): the design keeps
-// them, they just will not run.
-async function validateServiceConfigurations(design, storedDesign = null) {
-    await externalServicesRegistry.initialize();
-    const enabledServiceIds = designEnabledServiceIds(design);
-    const policyVersion = enabledServiceIds.length > 0
-        ? await externalServicesRegistry.getCurrentPolicyVersion()
-        : null;
-
-    return validateDesignServiceConfigurations({
-        design,
-        storedDesign,
-        usableServiceIds: await externalServicesRegistry.usableServiceIds(
-            enabledServiceIds,
-            { policyVersion }
-        ),
-        getInstanceConfiguration: (serviceId, locale) => externalServicesRegistry
-            .getServiceInstanceConfiguration(serviceId, locale, { policyVersion }),
-    });
-}
-
-// The case inputs the design's services require under their stored
-// configurations, and which of them the case's analyses do not provide
-// (#1220), under the current AI service policy version. Run after
-// validateServiceConfigurations(), which initializes the registry.
-async function checkDesignCaseInputs(design, caseId) {
-    return checkCaseInputsWithRegistry({
-        design,
-        caseId,
-        registry: externalServicesRegistry,
-    });
 }
 
 function parseTagIds(value) {
@@ -618,9 +564,8 @@ router.patch("/designs/:id", async (req, res) => {
         // refused when malformed, before anything is read or written; a
         // well-formed one is saved with its completeness (#1325). Row fields
         // sent inside it are refused: a v2 document is closed.
-        const validation = validateDesign(design);
-        if (validation.shapeErrors.length > 0) {
-            const invalid = invalidDesignDocumentRefusal(validation.shapeErrors);
+        const { validation, refusal: invalid } = validateDesignForSave(design);
+        if (invalid) {
             return res.status(invalid.status).json(invalid.body);
         }
 
@@ -629,117 +574,31 @@ router.patch("/designs/:id", async (req, res) => {
             return res.status(400).json({ status: "err", message: "A design can have at most five semantic tags." });
         }
 
-        // Fetch the design and check permissions
-        const existingDesign = await rpg2.singleSQL({
-            dbcon: config.dbconnString,
-            sql: `
-                SELECT id, creator, design, visibility, license_code,
-                       attribution_text, language_code, case_id
-                FROM designs
-                WHERE id = $1
-            `,
-            sqlParams: [rpg2.param("plain", designId)],
-        });
-
-        // A launched design is saved like any other (#1368, epic #1364,
-        // decision D): its activities run their snapshots.
-        const refusal = designUpdateRefusal(existingDesign, sessionUid);
-        if (refusal) {
-            return res.status(refusal.status).json(refusal.body);
-        }
-
-        // A new case must be one the teacher may pick; the design's current
-        // case is kept (#924).
-        const caseCheck = await checkDesignCase({
+        // The save path shared with the carry of an activity's correction to
+        // its design (helpers/design-save.js, #1420).
+        const result = await updateDesign({
+            designId,
+            userId:          sessionUid,
+            document:        design,
+            validation,
             requestedCaseId,
-            storedCaseId: existingDesign.case_id ?? null,
-            userId:       sessionUid,
-            designId,
+            visibility,
+            licenseCode:     licenseCode ?? licenseCodeSnake,
+            attributionText: attributionText ?? attributionTextSnake,
+            languageCode:    languageCode ?? languageCodeSnake,
+            locale:          requestLocale(req),
+            afterSave:       () => replaceDesignTags(designId, parsedTagIds, sessionUid),
         });
-        if (caseCheck.refusal) {
-            return res.status(caseCheck.refusal.status).json(caseCheck.refusal.body);
-        }
-        const { caseId } = caseCheck;
-
-        const configurationCheck = await validateServiceConfigurations(
-            design,
-            parseStoredDesign(existingDesign.design)
-        );
-        if (configurationCheck.errors.length > 0) {
-            const invalid = invalidConfigurationResponse(configurationCheck);
-            return res.status(invalid.status).json(invalid.body);
-        }
-        // A required case input whose analysis is not ready refuses the save,
-        // also when the save changes the design's case (#1220).
-        const caseInputCheck = await checkDesignCaseInputs(design, caseId);
-        if (caseInputCheck.missing.length > 0) {
-            const refused = missingCaseInputsResponse(caseInputCheck, configurationCheck.warnings);
-            return res.status(refused.status).json(refused.body);
+        if (!result.saved) {
+            return res.status(result.refusal.status).json(result.refusal.body);
         }
 
-        const nextVisibility = normalizeVisibility(visibility, existingDesign.visibility || PRIVATE_VISIBILITY);
-        if (nextVisibility === PUBLIC_VISIBILITY && caseId) {
-            const associatedCase = await rpg2.singleSQL({
-                dbcon: config.dbconnString,
-                sql: `
-                    SELECT id, visibility, license_code
-                    FROM ethical_cases
-                    WHERE id = $1;
-                `,
-                sqlParams: [rpg2.param("plain", caseId)],
-            });
-
-            if (!associatedCase || !associatedCase.license_code) {
-                return res.status(400).json({ status: "err", message: "A public design needs an associated case with a license." });
-            }
-
-            if (!isPublicVisibility(associatedCase.visibility)) {
-                return res.status(409).json({
-                    status:  "err",
-                    message: "The associated case must be public before publishing this design.",
-                    code:    "CASE_VISIBILITY_REQUIRED",
-                });
-            }
-        }
-
-        // Update the design. A design with activities keeps its case and
-        // language: activities read them from the design's row (review of
-        // wave 2, epic #1364); the check runs in the save's transaction.
-        // Not found means it was deleted in the meantime.
-        const saved = await saveDesignContent({
-            designId,
-            document:           design,
-            caseId,
-            visibility:         nextVisibility,
-            isPublic:           isPublicVisibility(nextVisibility),
-            licenseCode:        normalizeLicenseCode(licenseCode ?? licenseCodeSnake, existingDesign.license_code || DESIGN_DEFAULT_LICENSE),
-            attributionText:    attributionText ?? attributionTextSnake ?? existingDesign.attribution_text ?? null,
-            languageCode:       normalizeLanguageCode(languageCode ?? languageCodeSnake, existingDesign.language_code || DEFAULT_LANGUAGE_CODE),
-            complete:           validation.completenessErrors.length === 0,
-            completenessErrors: validation.completenessErrors,
-        });
-        if (saved.reason === "case-locked") {
-            const locked = designCaseLockedRefusal(requestLocale(req));
-            return res.status(locked.status).json(locked.body);
-        }
-        if (!saved.saved) {
-            const missing = designNotFoundRefusal();
-            return res.status(missing.status).json(missing.body);
-        }
-        await replaceDesignTags(designId, parsedTagIds, sessionUid);
-
-        const response = res.json({
+        return res.json({
             status:     "ok",
             message:    "Design updated successfully",
-            warnings:   configurationCheck.warnings,
-            caseInputs: caseInputCheck.inputs,
+            warnings:   result.warnings,
+            caseInputs: result.caseInputs,
         });
-        // Design analyses run in the background, after the answer (#848).
-        scheduleDesignAnalyses(designId, {
-            trigger: DESIGN_HOOK_TRIGGERS.UPDATED,
-            userId:  sessionUid,
-        });
-        return response;
     } catch (err) {
         console.error("Error in /designs/:id PATCH:", err);
         return res.status(500).json({ status: "err", message: "Internal Server Error" });
