@@ -12,6 +12,8 @@ import express from "express";
  * @param {number|string} options.sessionId
  * @param {number|string} [options.userId] - Defaults to the session's uid.
  * @param {string} [options.endpoint] - The last path segment.
+ * @param {Record<string, string>} [options.query] - The query string's
+ *     parameters.
  * @returns {Promise<{ status: number, body: unknown, cacheControl: string|null }>}
  */
 export async function requestStudentResults(router, {
@@ -19,6 +21,7 @@ export async function requestStudentResults(router, {
     sessionId,
     userId = session?.uid,
     endpoint = "external_service_results",
+    query = {},
 }) {
     const app = express();
     app.use((req, res, next) => {
@@ -31,8 +34,10 @@ export async function requestStudentResults(router, {
     await new Promise((resolve) => server.once("listening", resolve));
     const { port } = server.address();
     try {
+        const search = new URLSearchParams(query).toString();
         const response = await fetch(
             `http://127.0.0.1:${port}/activities/${sessionId}/users/${userId}/${endpoint}`
+            + (search ? `?${search}` : "")
         );
         return {
             status:       response.status,

@@ -1203,14 +1203,24 @@ the session and `:user_id` the student.
   it a phase, and then follows the same rule. Each request that leaves
   entries out logs `[external-services] Left out student results of phases
   outside the session.` with `sessionId`, `userId` and the `dropped` count.
+- Restarts. What a phase restart replaced is left out (#1443, epic #1414),
+  as the reports and the student's state leave it out: an entry whose item
+  instance is superseded (`item_instances.superseded_at`), whether its stored
+  result or the entry names it, or whose stored result's chat room is closed
+  (`chat_rooms.closed_at`). These are the references a result copies from
+  its job. An entry with neither reference stays. `include_superseded=true`
+  (exactly `true`, as in the reports) keeps them, and every entry then
+  carries `superseded`, a boolean. The student app does not send it; it also
+  hides, by the phase's current items, a result it showed before the restart
+  (`groupExternalResultsByPhase()`).
 - Response. `200` with `{ "results": [...] }`, the entries of
   `collectStudentResults()` as they come (`serviceId`, `resultId`, `phaseId`,
   `itemInstanceId`, `component`, `payload`, `message`, `status`, `publishedAt`),
   oldest `publishedAt` first. An activity whose design enables no subscribed
   service, or whose services published nothing for the student, answers
-  `{ "results": [] }`. When the session's services or phases cannot be read
-  it answers `500` and logs `sessionId`, `userId`, `errorName` and
-  `errorCode` only.
+  `{ "results": [] }`. When the session's services, phases or replaced
+  results cannot be read it answers `500` and logs `sessionId`, `userId`,
+  `errorName` and `errorCode` only.
 - Caching. None. Results arrive while the student works, so every request
   runs the hook (#1123 keeps them out of `full_state`, which is cached in
   Redis), and every answer carries `Cache-Control: no-store`.

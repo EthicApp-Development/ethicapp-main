@@ -1,3 +1,5 @@
+import { itemInstanceIdOf, phaseItems } from '../../utils/phaseItems.js';
+
 /**
  * The external-service results a student sees in an activity (epic #1123,
  * #1128). Results come from two sources: the `onExternalServiceResult`
@@ -172,17 +174,59 @@ export function compareExternalResultsNewestFirst(left, right) {
 }
 
 /**
+ * The item instances each phase of the student's state lists, by phase id.
+ * A phase that lists none is left out: its items are not known (the state
+ * answers no tasks when it cannot read them), so its results are not checked.
+ * @param {Array<{ id: number, tasks?: Array<object> }>|null|undefined} phases
+ * @returns {Map<number, Set<number>>}
+ */
+function listedItemInstanceIdsByPhaseId(phases) {
+  const byPhaseId = new Map();
+
+  (Array.isArray(phases) ? phases : []).forEach((phase) => {
+    const phaseId = Number(phase?.id);
+    const itemInstanceIds = phaseItems(phase).map(itemInstanceIdOf);
+    if (Number.isInteger(phaseId) && phaseId > 0 && itemInstanceIds.length > 0) {
+      byPhaseId.set(phaseId, new Set(itemInstanceIds));
+    }
+  });
+
+  return byPhaseId;
+}
+
+/**
+ * Whether a result is about an item instance its phase no longer lists: a
+ * phase restart superseded it (#1443, epic #1414), and the state lists only
+ * current instances. A result about no item instance, or of a phase whose
+ * items are not known, is not.
+ * @param {object} result
+ * @param {Map<number, Set<number>>} listedByPhaseId
+ * @returns {boolean}
+ */
+function isAboutUnlistedItem(result, listedByPhaseId) {
+  const itemInstanceId = itemInstanceIdOf(result);
+  const listed = listedByPhaseId.get(Number(result?.phaseId));
+
+  return itemInstanceId !== null && listed !== undefined && !listed.has(itemInstanceId);
+}
+
+/**
  * The results of each phase, newest first. Results without a positive
- * integer `phaseId` belong to no phase tab and are left out.
+ * integer `phaseId` belong to no phase tab and are left out. With the
+ * student state's `phases`, so are the results about an item instance their
+ * phase no longer lists (#1443): the feedback on the answers of a restarted
+ * phase's earlier run, which a page open during the restart still holds.
  * @param {object[]} results
+ * @param {Array<{ id: number, tasks?: Array<object> }>} [phases]
  * @returns {Record<number, object[]>}
  */
-export function groupExternalResultsByPhase(results) {
+export function groupExternalResultsByPhase(results, phases) {
   const byPhaseId = {};
+  const listedByPhaseId = listedItemInstanceIdsByPhaseId(phases);
 
   (Array.isArray(results) ? results : []).forEach((result) => {
     const phaseId = Number(result?.phaseId);
-    if (!Number.isInteger(phaseId) || phaseId <= 0) {
+    if (!Number.isInteger(phaseId) || phaseId <= 0 || isAboutUnlistedItem(result, listedByPhaseId)) {
       return;
     }
 
