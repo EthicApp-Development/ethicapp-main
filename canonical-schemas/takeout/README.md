@@ -191,6 +191,8 @@ From an `ethicapp-takeout/v2` package it accepts:
 
 From both, it accepts case envelopes, case files and representations as `takeout-case-envelope/v1` and `case-document-representation-v1` define them; reconnects each design to its case by `caseUuid`; drops tags the target installation lacks and lists them; imports everything as private; recognizes a case or a design that already exists by its UUID; and ignores activity documents, which are exported and never imported (roadmap decision 10).
 
+For cases (#1463, `ethicapp/backend/services/takeout-import/case-importer.js`), the import keeps the PDF and queues a new render, and ignores the representation and the rendered pages (epic #1460, decision 5). It links an author with `isTeacher` to the importing account and gives every other author an address in the reserved `.invalid` domain, because author entries require an email and the package has none. It does not store the lineage UUIDs, which name cases of the source installation, and keeps the lineage text snapshots. A case whose `licenseCode` the target installation lacks is not imported. The import summary (`import-summary.js`) reports each case with a stable outcome and reasons.
+
 ## The v1 format
 
 What follows describes `ethicapp-takeout/v1` packages, which EthicApp no longer writes.
