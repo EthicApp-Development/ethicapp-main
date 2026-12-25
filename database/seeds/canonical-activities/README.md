@@ -65,11 +65,20 @@ When pre-rendered case-document assets are present, the seed also copies PNG
 pages into protected uploads and marks the corresponding `pdf_render_jobs` row
 as completed so teacher and student UIs can prefer images immediately.
 
-In development Docker Compose environments, the `ethicapp` container runs this
-seed automatically during startup. The seed is idempotent, so repeated container
-starts update the canonical records instead of duplicating them. Cases are still
-rewritten on every run (their `updated_at`, authors and rendered pages); designs
-are written only when they differ from the manifest.
+The `ethicapp` web container runs this seed during startup, before the web
+process, according to `ETHICAPP_SEED_CANONICAL_ACTIVITIES` and `NODE_ENV`:
+
+- with `NODE_ENV=development` (Docker Compose), it runs unless the variable is
+  set to something other than `true`;
+- with `NODE_ENV=production` (deployed images), it runs only when the variable
+  is exactly `true`. Unset, empty or any other value skips it, and the log says
+  `Canonical activity seed disabled.` Staging targets set `true`; production
+  targets whose designs are real teachers' leave it unset or `false`.
+
+The PDF render worker never runs it. The seed is idempotent, so repeated
+container starts update the canonical records instead of duplicating them.
+Cases are still rewritten on every run (their `updated_at`, authors and
+rendered pages); designs are written only when they differ from the manifest.
 
 To disable automatic development seeding:
 
