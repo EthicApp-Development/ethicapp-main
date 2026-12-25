@@ -449,7 +449,9 @@ async function publishFeedbackToStudent({
  * `user_id`. A comparison that reaches a session without one (a session
  * created after a backend restart, or whose first response was never
  * analysed) gets ATS's "no previous analysis" and is sent as a first
- * analysis instead (`arguments-fallback`).
+ * analysis instead (`arguments-fallback`). When the comparison created the
+ * session, as a resubmission after a text correction does (#1431), the
+ * fallback reports that session's instantiation (#1442).
  */
 function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
     const atsSessionByQuestion = new Map();
@@ -593,10 +595,15 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
         }
     }
 
-    async function submitArgumentToAts(context, responseText, groupId, question) {
-        const { sessionId: atsSessionId, creation } = await getOrCreateAtsSession(
-            context, question
-        );
+    // `createdBy` is the creation of a comparison attempt that opened the
+    // session before falling back to this analysis (#1442): the lookup here
+    // then finds the session cached and returns no creation of its own, and
+    // the analysis reports the attempt's, so the instantiation is reported
+    // once.
+    async function submitArgumentToAts(context, responseText, groupId, question, createdBy = null) {
+        const lookup = await getOrCreateAtsSession(context, question);
+        const atsSessionId = lookup.sessionId;
+        const creation = lookup.creation ?? createdBy;
 
         const sessionPath = `/sessions/${encodeURIComponent(atsSessionId)}`;
         const response = await requestAtsJson(`${sessionPath}/arguments`, {
@@ -658,7 +665,9 @@ function createAtsFeedbackHandlers({ dependencies, publishStudentResult }) {
                 throw error;
             }
 
-            const fallback = await submitArgumentToAts(context, responseText, groupId, question);
+            const fallback = await submitArgumentToAts(
+                context, responseText, groupId, question, creation
+            );
             return {
                 ...fallback,
                 mode: "arguments-fallback",

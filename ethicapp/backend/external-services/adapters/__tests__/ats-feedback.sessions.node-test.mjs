@@ -833,6 +833,57 @@ test("a response after a text correction opens a new tutor session with the corr
     ]);
 });
 
+test("a resubmission that opens the corrected item's session reports its instantiation once (#1442)", async () => {
+    const tutor = fakeTutor({ noPreviousAnalysis: true });
+    let design = DESIGN;
+    const { dispatch } = await registerAdapter({
+        tutor, registry: modeAwareRegistry(), sessionDesign: () => design,
+    });
+
+    await dispatch("student-response-submitted", revisedResponse(1, "Q1.", 1));
+    design = correctedDesign();
+    // The first response to revision 2 is a resubmission: the comparison
+    // creates the session, ATS answers "no previous analysis", and the
+    // response is analysed instead.
+    const resubmitted = await dispatch("student-response-submitted",
+        revisedResponse(1, "Q1, answered again.", 2, 2));
+
+    const submissions = tutor.requests.filter(request => request.method === "POST"
+        && request.pathname !== "/sessions");
+    assert.deepEqual(submissions.map(request => request.pathname), [
+        "/sessions/ats-1/arguments",
+        "/sessions/ats-2/arguments/compare",
+        "/sessions/ats-2/arguments",
+    ]);
+    assert.equal(sessionCreations(tutor.requests).length, 2);
+    assert.equal(resubmitted.reports.length, 1, "the new session is reported once");
+    const [report] = resubmitted.reports;
+    assert.equal(report.questionKey, ITEM_KEYS[101]);
+    assert.equal(report.tutorMode, "basic");
+    assert.equal(report.tutorModeReason, "typology-out-of-date");
+    assert.equal(report.requestedMode, "enhanced");
+});
+
+test("a resubmission that falls back on an existing tutor session reports nothing (#1442)", async () => {
+    const tutor = fakeTutor({ noPreviousAnalysis: true });
+    let design = DESIGN;
+    const { dispatch } = await registerAdapter({ tutor, sessionDesign: () => design });
+
+    await dispatch("student-response-submitted", revisedResponse(1, "Q1.", 1));
+    design = correctedDesign();
+    // Another participant's first response opens the session of revision 2.
+    const opened = await dispatch("student-response-submitted", revisedResponse(2, "Q1 again.", 2));
+    const resubmitted = await dispatch("student-response-submitted",
+        revisedResponse(1, "Q1, answered again.", 2, 2));
+
+    assert.equal(opened.reports.length, 1);
+    assert.equal(resubmitted.reports.length, 0, "the session was already reported");
+    assert.deepEqual(tutor.requests.slice(-2).map(request => request.pathname), [
+        "/sessions/ats-2/arguments/compare",
+        "/sessions/ats-2/arguments",
+    ]);
+});
+
 test("a response to the previous revision, still in flight, keeps the old tutor session (#1431)", async () => {
     const tutor = fakeTutor();
     let design = DESIGN;
