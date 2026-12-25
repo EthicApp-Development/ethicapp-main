@@ -12,7 +12,10 @@ import {
 import {
     caseIdOfPath,
     storedPathCandidates,
+    STILL_REFERENCED_SQL,
+    takeoutImportPackagePathOf,
     takeoutPackagePathOf,
+    UploadDeletionRequestsStore,
 } from "../upload-deletion-requests.store.js";
 import { RETRY_BASE_DELAY_MS } from "../../leased-queue/leased-request-processor.js";
 
@@ -130,6 +133,25 @@ describe("upload deletion processor (#877)", () => {
         assert.deepEqual(outcomes(store), [["done", 1], ["done", 2], ["skipped", 3, "STILL_REFERENCED"]]);
     });
 
+    it("deletes uploaded import packages, then the folder they leave empty (#1461)", async () => {
+        write(`takeout-imports/5/${PACKAGE_A}.zip`);
+        write(`takeout-imports/8/${PACKAGE_C}.zip`);
+        const store = makeStore([
+            request(1, `takeout-imports/5/${PACKAGE_A}.zip`),
+            request(2, `takeout-imports/8/${PACKAGE_C}.zip`),
+        ], { referenced: [`takeout-imports/8/${PACKAGE_C}.zip`] });
+        const processor = createUploadDeletionProcessor({ store, uploadsRoot: root, logger: silentLogger });
+
+        const summary = await processor.processDue();
+
+        assert.deepEqual(summary, { done: 1, skipped: 1, retrying: 0, failed: 0 });
+        assert.equal(exists("takeout-imports/5"), false);
+        assert.equal(exists("takeout-imports"), true);
+        // A package an import still names is kept.
+        assert.equal(exists(`takeout-imports/8/${PACKAGE_C}.zip`), true);
+        assert.deepEqual(outcomes(store), [["done", 1], ["skipped", 2, "STILL_REFERENCED"]]);
+    });
+
     it("keeps a path that a row still references", async () => {
         write("cases/12/case.pdf");
         const store = makeStore([request(1, "cases/12/case.pdf")], { referenced: ["cases/12/case.pdf"] });
@@ -238,6 +260,14 @@ describe("upload deletion paths", () => {
             { path: `takeouts/05/${PACKAGE_A}.zip`, recursive: false },
             { path: `takeouts/5/${PACKAGE_A.toUpperCase()}.zip`, recursive: false },
             { path: `takeouts/5/x/${PACKAGE_A}.zip`, recursive: false },
+            // Under takeout-imports/, an uploaded package only (#1461).
+            { path: "takeout-imports/5", recursive: true },
+            { path: `takeout-imports/5/${PACKAGE_A}.zip`, recursive: true },
+            { path: `takeout-imports/5/${PACKAGE_A}.zip.partial`, recursive: false },
+            { path: `takeout-imports/0/${PACKAGE_A}.zip`, recursive: false },
+            { path: `takeout-imports/5/${PACKAGE_A.toUpperCase()}.zip`, recursive: false },
+            { path: "takeout-imports/5/notes.txt", recursive: false },
+            { path: `takeout-import/5/${PACKAGE_A}.zip`, recursive: false },
         ]) {
             assert.equal(resolveDeletablePath(root, candidate), null, JSON.stringify(candidate));
         }
@@ -271,5 +301,37 @@ describe("upload deletion paths", () => {
         assert.equal(takeoutPackagePathOf(`takeouts/5/${PACKAGE_A}.zip`), `takeouts/5/${PACKAGE_A}.zip`);
         assert.equal(takeoutPackagePathOf("takeouts/5"), null);
         assert.equal(takeoutPackagePathOf("cases/12/case.pdf"), null);
+    });
+
+    it("resolves an uploaded import package path, and recognizes it as one (#1461)", () => {
+        const root = path.resolve("/srv/uploads");
+        assert.equal(
+            resolveDeletablePath(root, { path: `takeout-imports/5/${PACKAGE_A}.zip`, recursive: false }),
+            `/srv/uploads/takeout-imports/5/${PACKAGE_A}.zip`
+        );
+        assert.equal(
+            takeoutImportPackagePathOf(`takeout-imports/5/${PACKAGE_A}.zip`),
+            `takeout-imports/5/${PACKAGE_A}.zip`
+        );
+        assert.equal(takeoutImportPackagePathOf(`takeouts/5/${PACKAGE_A}.zip`), null);
+        assert.equal(takeoutPackagePathOf(`takeout-imports/5/${PACKAGE_A}.zip`), null);
+    });
+
+    it("asks whether an import still names an uploaded package (#1461)", async () => {
+        const queries = [];
+        const store = new UploadDeletionRequestsStore({
+            dbQuery: async (sql, params) => {
+                queries.push({ sql, params });
+                return [{ referenced: true }];
+            },
+        });
+
+        assert.equal(await store.isStillReferenced({ path: `takeout-imports/5/${PACKAGE_A}.zip` }), true);
+        await store.isStillReferenced({ path: "cases/12/case.pdf" });
+
+        assert.equal(queries[0].sql, STILL_REFERENCED_SQL);
+        assert.match(STILL_REFERENCED_SQL, /FROM takeout_imports\s+WHERE file_path = \$5::text/);
+        assert.deepEqual(queries[0].params.slice(3), [null, `takeout-imports/5/${PACKAGE_A}.zip`]);
+        assert.deepEqual(queries[1].params.slice(3), [null, null]);
     });
 });

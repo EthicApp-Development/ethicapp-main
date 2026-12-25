@@ -55,6 +55,7 @@ const STEPS = [
   [/^WITH account_sessions AS/, 'SELECT takeout owners'],
   [/^LOCK TABLE takeout_requests IN SHARE ROW EXCLUSIVE MODE$/, 'LOCK takeouts'],
   [/^DELETE FROM takeout_requests WHERE user_id = \$1/, 'DELETE takeouts'],
+  [/^DELETE FROM takeout_imports WHERE user_id = \$1/, 'DELETE imports'],
   [/^WITH target AS .* UPDATE takeout_requests/, 'EXPIRE takeouts'],
   [/^INSERT INTO upload_deletion_requests/, 'INSERT upload deletions'],
   [/^INSERT INTO user_erasure_requests/, 'INSERT erasure requests'],
@@ -85,6 +86,7 @@ function createFakePool({
   participationOwners = [],
   erasedDesignCreators = [],
   ownTakeoutPaths = [],
+  ownImportPaths = [],
   teacherName = { firstname: 'Tom', lastname: 'Teacher', name: 'Tom Teacher' },
   failOn = null
 } = {}) {
@@ -147,6 +149,8 @@ function createFakePool({
         };
       case 'DELETE takeouts':
         return { rows: ownTakeoutPaths.map((filePath) => ({ id: 'own', file_path: filePath })) };
+      case 'DELETE imports':
+        return { rows: ownImportPaths.map((filePath) => ({ id: 'import', file_path: filePath })) };
       case 'EXPIRE takeouts':
         return { rows: params[0].map((id) => ({ id: `r${id}`, user_id: id, file_path: `takeouts/${id}/${OWN_PACKAGE}.zip` })) };
       case 'STEP lock':
@@ -203,7 +207,10 @@ function service(pool) {
 
 describe('forgetTeacher', () => {
   it('finishes the activities, then anonymizes the teacher and handles the materials in one transaction', async () => {
-    const pool = createFakePool({ ownTakeoutPaths: [`takeouts/22/${OWN_PACKAGE}.zip`] });
+    const pool = createFakePool({
+      ownTakeoutPaths: [`takeouts/22/${OWN_PACKAGE}.zip`],
+      ownImportPaths: [`takeout-imports/22/${OWN_PACKAGE}.zip`]
+    });
     const order = [];
     const finishActivities = async () => {
       order.push(`finish after ${pool.clientCalls.length} transaction statements`);
@@ -254,10 +261,11 @@ describe('forgetTeacher', () => {
       'DELETE FROM pass_reset',
       'DELETE FROM user_passkeys',
       'UPDATE users',
-      // The teacher's takeout requests (#1304); no other teacher's package
-      // holds the teacher here.
+      // The teacher's takeout requests (#1304) and imports (#1461); no other
+      // teacher's package holds the teacher here.
       'LOCK takeouts',
       'DELETE takeouts',
+      'DELETE imports',
       'INSERT upload deletions',
       'INSERT erasure requests',
       'UPDATE student_anonymization_events SET',
@@ -283,10 +291,11 @@ describe('forgetTeacher', () => {
       ['tom@example.com', 'tom.author@example.com']
     ]);
     assert.deepEqual(call(pool.clientCalls, 'RERENDER').params, [[30]]);
-    // The step's deletions: the teacher's own package (#1304).
+    // The step's deletions: the teacher's own package (#1304) and uploaded
+    // import package (#1461).
     assert.deepEqual(pool.clientCalls.filter((entry) => entry.step === 'INSERT upload deletions')
       .map((entry) => entry.params), [
-      [22, [`takeouts/22/${OWN_PACKAGE}.zip`], [false], [0], 91],
+      [22, [`takeout-imports/22/${OWN_PACKAGE}.zip`, `takeouts/22/${OWN_PACKAGE}.zip`], [false, false], [0, 0], 91],
       [22, ['cases/12'], [true], [0], 91]
     ]);
     assert.equal(steps(pool.clientCalls).some((step) => step.startsWith('TRANSFER')), false);
@@ -304,7 +313,7 @@ describe('forgetTeacher', () => {
         kept: { cases: 0, designs: 0, activities: 0 },
         authorEmails: { cases: 1, authors: 0, designs: 0, rerenders: 0 }
       },
-      uploadDeletions: 2,
+      uploadDeletions: 3,
       erasureRequests: [
         { serviceId: 'argumentation-tutor', status: 'pending', attempts: 0 },
         { serviceId: 'polyadic-agent', status: 'pending', attempts: 0 }

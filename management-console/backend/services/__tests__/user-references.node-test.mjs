@@ -60,6 +60,7 @@ describe('user references', () => {
         'sessions.creator',
         'sesusers.uid',
         'student_anonymization_events.user_id',
+        'takeout_imports.user_id',
         'takeout_requests.user_id',
         'teams.leader',
         'teamusers.uid',
@@ -93,6 +94,7 @@ describe('user references', () => {
       'external_service_results.user_id'
     ]);
     assert.deepEqual(byTreatment(FORGETTING_TREATMENTS.deleted), [
+      'takeout_imports.user_id',
       'takeout_requests.user_id',
       'user_passkeys.user_id'
     ]);
