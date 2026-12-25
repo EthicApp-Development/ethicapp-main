@@ -26,16 +26,31 @@ export const USER_ERASURE_SERVICE_IDS = Object.freeze([
 
 const RESULT_PAYLOAD_COLUMNS = Object.freeze(["raw_payload", "sanitized_payload", "adapter_result"]);
 
-// Keys whose string value is an agent name the service chose, never user text
-// (#1155): Polyadic's `evaluations[].agente` and the Polyadic bridge's
-// `publishedMessages[].agentName`. Their values are kept, so the activity
-// report still names the agent of a forgotten student's replies. The same
-// list as redact_jsonb_strings (database/migrations/V44); keep both equal.
-export const KEPT_AGENT_NAME_KEYS = Object.freeze(["agente", "agentName"]);
+// Keys whose string value is an identifier EthicApp or an AI service chooses
+// in code, never user or model text, so their values are kept and the
+// activity report still reads a forgotten student's results:
+// - agent names (#1155): Polyadic's `evaluations[].agente` and the Polyadic
+//   bridge's `publishedMessages[].agentName`;
+// - structural keys (#1230): an adapter outcome's `hook` and `status`, the
+//   fixed `status` and `kind` values of the services' payloads (Polyadic's
+//   `trigger.kind` among them) and the UUIDs of mediation decisions
+//   (`decision_id`, `decisionId`).
+// The design notes of database/migrations/V61 list where each key appears.
+// The same list as redact_jsonb_strings (V61); the integration suite
+// compares both, so keep them equal.
+export const KEPT_STRING_KEYS = Object.freeze([
+    "agente",
+    "agentName",
+    "hook",
+    "status",
+    "kind",
+    "decision_id",
+    "decisionId",
+]);
 
 /**
  * A copy of a JSON value with every string replaced by `placeholder`, at any
- * depth, except a string under one of KEPT_AGENT_NAME_KEYS. Object keys,
+ * depth, except a string under one of KEPT_STRING_KEYS. Object keys,
  * numbers, booleans and nulls are kept.
  * @param {unknown} value
  * @param {string} placeholder
@@ -54,7 +69,7 @@ export function redactJsonStrings(value, placeholder) {
         return Object.fromEntries(
             Object.entries(value).map(([key, item]) => [
                 key,
-                KEPT_AGENT_NAME_KEYS.includes(key) && typeof item === "string"
+                KEPT_STRING_KEYS.includes(key) && typeof item === "string"
                     ? item
                     : redactJsonStrings(item, placeholder),
             ])

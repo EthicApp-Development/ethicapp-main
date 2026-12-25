@@ -170,8 +170,9 @@ test('V31: forgetting a student anonymizes the account and its text and records 
   );
   assert.deepEqual(stored.raw_payload, { payload: { argumentPreview: PLACEHOLDER, scores: { claim: 1 } } });
   assert.deepEqual(stored.sanitized_payload, { summary: PLACEHOLDER });
+  // An outcome's `status` is a structural key, kept (V61, #1230).
   assert.deepEqual(stored.adapter_result, {
-    status: PLACEHOLDER,
+    status: 'completed',
     payload: { claimTypeRationale: PLACEHOLDER, claimTypeId: 2 }
   });
   const [job] = await query('SELECT outbound_payload FROM external_service_jobs WHERE user_id = $1', [student.id]);

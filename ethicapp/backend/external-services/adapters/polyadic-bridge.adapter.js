@@ -944,6 +944,20 @@ function publishedAgentName(published, row) {
     return normalizeText(row?.externalAgentName) || recorded;
 }
 
+// Whether the handler's outcome says it completed the callback. Forgetting a
+// student before V61 (#1230) replaced `hook` and `status` of the results of
+// the student's messages with the run's placeholder, the same string in
+// both, which the handler never writes: such a result counts as completed
+// when its row is, as the handler leaves it (a failed outcome makes the row
+// `failed`).
+function completedByHandler(result, adapterResult) {
+    if (adapterResult?.hook === "callback-received" && adapterResult?.status === "completed") {
+        return true;
+    }
+    return typeof adapterResult?.hook === "string" && adapterResult.hook === adapterResult.status
+        && positiveIdOf(result?.userId) !== null && result?.status === "completed";
+}
+
 // A callback the `callback-received` handler completed, with the evaluations
 // it received and the messages it published (#947), or null. Results stored
 // before #947 list no published messages: their evaluations cannot be told
@@ -952,7 +966,7 @@ function handledCallbackOf(result) {
     const adapterResult = result?.adapterResult;
     const publishedMessages = adapterResult?.payload?.publishedMessages;
     const evaluations = result?.rawPayload?.evaluations;
-    if (adapterResult?.hook !== "callback-received" || adapterResult?.status !== "completed"
+    if (!completedByHandler(result, adapterResult)
         || !Array.isArray(publishedMessages) || !Array.isArray(evaluations)) {
         return null;
     }
