@@ -511,11 +511,50 @@ describe("takeout case entries (#1300)", () => {
                 ["case_envelope", "case_pdf"]);
         });
 
+        it("copies a stored representation whose author has no names or email, with its pages (#1455)", async () => {
+            writeFile("cases/14/case.pdf");
+            writeRender(14, UUID.pending, 2);
+            const row = caseRow({
+                id:                   14,
+                case_uuid:            UUID.pending,
+                pdf_path:             "/uploads/cases/14/case.pdf",
+                render_manifest_path: "/uploads/cases/14/representation.json",
+            });
+            const directory = `cases/${UUID.pending}`;
+
+            // As the worker wrote it before #1455: the case's null columns
+            // copied as they were, or a name holding only spaces.
+            for (const author of [
+                { firstname: null, lastname: "Soto", email: COLLEAGUE_EMAIL },
+                { firstname: "Luis", lastname: null, email: null },
+                { firstname: null, lastname: null, email: null },
+                { firstname: "  ", lastname: "", email: null },
+            ]) {
+                const stored = storedManifest(14, UUID.pending, 2);
+                stored.metadata.author = author;
+                writeFile("cases/14/representation.json", JSON.stringify(stored));
+
+                const result = await buildCases([row]);
+                assertBuilderOutput(root, result);
+                const envelope = entryAt(result, `${directory}/envelope.json`).document;
+                assert.equal(envelope.files.representation, `${directory}/representation.json`,
+                    JSON.stringify(author));
+                assert.deepEqual(envelope.files.renderedPages,
+                    [`${directory}/rendered/page-1.png`, `${directory}/rendered/page-2.png`]);
+
+                const representation = entryAt(result, `${directory}/representation.json`).document;
+                const expected = Object.fromEntries(["firstname", "lastname"]
+                    .filter(key => typeof author[key] === "string" && author[key].trim())
+                    .map(key => [key, author[key]]));
+                assert.deepEqual(representation.metadata.author, expected);
+            }
+        });
+
         it("leaves out a representation that does not validate once copied", async () => {
             writeFile("cases/14/case.pdf");
             writeRender(14, UUID.pending, 1);
             const stored = storedManifest(14, UUID.pending, 1);
-            stored.metadata.author.lastname = "";
+            stored.metadata.title = "";
             writeFile("cases/14/representation.json", JSON.stringify(stored));
 
             const result = await buildCases([caseRow({

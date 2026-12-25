@@ -23,6 +23,7 @@ import {
 } from "../helpers/sharing-policy-helper.js";
 import { parseCaseVideoIds, replaceCaseVideos } from "../helpers/case-videos.js";
 import { parseCaseDocuments, replaceCaseDocuments } from "../helpers/case-documents.js";
+import { caseDocumentAuthor } from "../helpers/case-document-author.js";
 
 function getCaseLicenseCode(activity) {
     return normalizeLicenseCode(
@@ -399,11 +400,11 @@ async function writeRenderedManifest({ activity, caseObj, copiedImages, manifest
             ...(manifest?.metadata || {}),
             caseUuid:  caseObj.case_uuid,
             title:     caseObj.title,
-            author:    {
+            author:    caseDocumentAuthor({
                 firstname: caseObj.author_firstname,
                 lastname:  caseObj.author_lastname,
                 email:     caseObj.author_email,
-            },
+            }),
             createdAt: toIsoString(caseObj.created_at),
             updatedAt: toIsoString(caseObj.updated_at),
             source:    {

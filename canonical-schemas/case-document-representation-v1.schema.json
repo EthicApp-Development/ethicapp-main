@@ -69,20 +69,22 @@
     },
     "caseAuthor": {
       "type": "object",
-      "required": ["firstname", "lastname"],
+      "description": "The case's author as the case records it. Each field is optional, since a case may lack the author's names or email; a field that is present holds text, never null.",
       "properties": {
         "firstname": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Optional. Left out when the case has no author first name."
         },
         "lastname": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Optional. Left out when the case has no author last name."
         },
         "email": {
           "type": "string",
           "format": "email",
-          "description": "Optional. The render worker writes the case author's email; a takeout package leaves it out."
+          "description": "Optional. The render worker writes the case author's email when the case has one; a takeout package leaves it out."
         }
       },
       "additionalProperties": false

@@ -100,7 +100,7 @@ A case is its content (the PDF and its rendered representation) plus an envelope
 **Representation.** The package copy of `representation.json` follows `case-document-representation-v1.schema.json`, which reserved `packagePath` and `metadata.export.packageFormat` for this export, and which accepts the manifests the render worker stores (#1309). The builder (#1300) takes the stored manifest and:
 
 - removes what is local to the source installation: `metadata.source.storagePath`, and each image's `url` and `storagePath`. Each image keeps its `packagePath`, the one location the schema then requires;
-- removes `metadata.author.email` (see Authors), which the schema makes optional;
+- removes `metadata.author.email` (see Authors), which the schema makes optional, and a first or last name that is null or blank, which a manifest stored before #1455 may hold and which the schema also makes optional;
 - keeps every `packagePath` as the worker wrote it, relative to the case's directory (`source/case.pdf`, `rendered/page-<n>.png`);
 - sets `metadata.export` to `{ exportedAt, sourceInstance: <source.baseUrl>, packageFormat }`, where `packageFormat` is the package's `format`: `ethicapp-takeout/v2` in the packages EthicApp writes now, `ethicapp-takeout/v1` in older ones.
 

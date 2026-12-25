@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import fs from "fs";
 
+import { caseDocumentAuthor } from "../helpers/case-document-author.js";
+
 /**
  * The pure parts of a PDF render (#1317): the digest of a file and the
  * case-document-representation/v1 manifest the worker writes. Apart from
@@ -34,7 +36,9 @@ function isoTimestamp(value) {
  * The manifest of a rendered case PDF. Its source hash and byte count are the
  * digest of the file the worker rendered, never the job row's columns, which
  * may be null (jobs queued before the columns were filled, or queued again
- * when an author's email is erased) or stale.
+ * when an author's email is erased) or stale. The author's names and email
+ * are written only when they hold text (helpers/case-document-author.js,
+ * #1455).
  * @param {object} input
  * @param {object} input.caseObj The `ethical_cases` row.
  * @param {object} input.job The claimed `pdf_render_jobs` row.
@@ -65,11 +69,11 @@ export function buildCaseDocumentManifest({
         metadata:      {
             caseUuid: caseObj.case_uuid,
             title:    caseObj.title,
-            author:   {
+            author:   caseDocumentAuthor({
                 firstname: caseObj.author_firstname,
                 lastname:  caseObj.author_lastname,
                 email:     caseObj.author_email,
-            },
+            }),
             createdAt: isoTimestamp(caseObj.created_at),
             updatedAt: isoTimestamp(caseObj.updated_at),
             source:    {
