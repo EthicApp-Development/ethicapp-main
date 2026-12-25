@@ -5,7 +5,13 @@ import path from "path";
 import { promisify } from "util";
 import { dbconnString } from "../config/database.config.js";
 import { uploadsPath } from "../config/uploads.config.js";
-import { CLAIM_NEXT_JOB_SQL, MARK_JOB_COMPLETED_SQL } from "./pdf-render-job-statements.js";
+import {
+    CLAIM_NEXT_JOB_SQL,
+    MARK_JOB_COMPLETED_SQL,
+    MARK_JOB_FAILED_SQL,
+    completionParams,
+    failureParams,
+} from "./pdf-render-job-statements.js";
 import { buildCaseDocumentManifest, digestFile } from "./pdf-render-manifest.js";
 
 const execFileAsync = promisify(execFile);
@@ -223,54 +229,33 @@ async function claimNextPendingJob() {
     }
 }
 
-function getRetryDelaySeconds(job) {
-    const attemptCount = Number(job.attempt_count || 1);
-    return Math.min(60 * attemptCount, 15 * 60);
-}
-
 // Resolves to the job's new status: `completed`, or `pending` when the case
-// changed while it was rendered and it must run again. Records the digest of
-// the PDF the worker rendered on the job row (#1317), see
-// MARK_JOB_COMPLETED_SQL.
-async function markJobCompleted(job, { pageCount, manifestPath, metadata, source }) {
-    const result = await pool.query(MARK_JOB_COMPLETED_SQL, [
-        job.id,
-        pageCount,
-        manifestPath,
-        JSON.stringify(metadata),
-        source.sha256,
-        source.byteCount,
-        job.source_sha256,
-    ]);
-    return result.rows[0]?.status ?? null;
+// changed while it was rendered and it must run again; null when the case's
+// PDF was queued again during the render, which leaves the job to the next
+// claim (#1454). Records the digest of the PDF the worker rendered on the job
+// row (#1317), see MARK_JOB_COMPLETED_SQL.
+async function markJobCompleted(job, result) {
+    const { rows } = await pool.query(MARK_JOB_COMPLETED_SQL, completionParams(job, result));
+    return rows[0]?.status ?? null;
 }
 
+// Resolves to the job's new status, `pending` (a retry) or `failed`; null
+// when the case's PDF was queued again during the render.
 async function markJobFailedOrPending(job, error) {
-    const hasAttemptsLeft = Number(job.attempt_count) < Number(job.max_attempts);
-    const nextStatus = hasAttemptsLeft ? "pending" : "failed";
-    const delaySeconds = hasAttemptsLeft ? getRetryDelaySeconds(job) : 0;
+    const { rows } = await pool.query(MARK_JOB_FAILED_SQL, failureParams(job, error));
+    return rows[0]?.status ?? null;
+}
 
-    await pool.query(`
-        UPDATE pdf_render_jobs
-        SET status = $2,
-            started_at = NULL,
-            completed_at = CASE WHEN $2 = 'failed' THEN now() ELSE NULL END,
-            next_attempt_at = now() + ($3::int * interval '1 second'),
-            error_message = $4,
-            metadata = metadata || $5::jsonb
-        WHERE id = $1;
-    `, [
-        job.id,
-        nextStatus,
-        delaySeconds,
-        error.message || "PDF render failed.",
-        JSON.stringify({
-            lastWorkerError: {
-                message:    error.message || "PDF render failed.",
-                observedAt: new Date().toISOString(),
-            },
-        }),
-    ]);
+// A render whose job is no longer its claim: the case's PDF was queued again.
+const SUPERSEDED_MESSAGE = "The case's PDF was queued again; left the job for the next claim.";
+
+function completionLogMessage(status) {
+    if (status === null) {
+        return `[pdf-render-worker] Rendered a replaced PDF. ${SUPERSEDED_MESSAGE}`;
+    }
+    return status === "pending"
+        ? "[pdf-render-worker] Rendered a case that changed meanwhile; queued it again."
+        : "[pdf-render-worker] Completed PDF render job.";
 }
 
 async function processClaimedJob(job) {
@@ -331,17 +316,17 @@ async function processClaimedJob(job) {
 
         const sourceDigestChanged = job.source_sha256 !== source.sha256
             || Number(job.source_byte_count) !== source.byteCount;
-        console.info(status === "pending"
-            ? "[pdf-render-worker] Rendered a case that changed meanwhile; queued it again."
-            : "[pdf-render-worker] Completed PDF render job.", {
+        console.info(completionLogMessage(status), {
             jobId: job.id,
             pageCount,
             manifestPath,
             sourceDigestChanged,
         });
     } catch (error) {
-        await markJobFailedOrPending(job, error);
-        console.error("[pdf-render-worker] Failed PDF render job.", {
+        const status = await markJobFailedOrPending(job, error);
+        console.error(status === null
+            ? `[pdf-render-worker] Failed PDF render job. ${SUPERSEDED_MESSAGE}`
+            : "[pdf-render-worker] Failed PDF render job.", {
             jobId:   job.id,
             attempts: `${job.attempt_count}/${job.max_attempts}`,
             error,
