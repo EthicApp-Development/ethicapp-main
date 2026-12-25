@@ -163,6 +163,20 @@ emit public `VITE_*` values into each frontend's `runtime-config.js` when the
 container starts, so deployment repositories should provide those values as
 runtime environment variables instead of rebuilding images per environment.
 
+## EthicApp Image Dependencies
+
+The `ethicapp` image carries the backend's production dependencies in
+`/app/backend/node_modules`, installed with `npm ci --omit=dev` when the image
+is built (#1457). A container started with any `NODE_ENV` other than
+`development`, the web process and the PDF render worker alike, uses them as
+they are: its start installs nothing and needs no access to the npm registry.
+The entrypoint logs `Using the image's dependencies in /app/backend.` and
+checks that they were installed from the image's own `package-lock.json`; if
+they are missing or were not, it exits with an error instead of starting.
+Images built before #1457 (every release up to `v2026.12.22` at least) carry
+no backend `node_modules` and run `npm ci` at every start. Only the development Compose stack installs at start,
+into its `node_modules` volumes, because it mounts the source over `/app`.
+
 ## NGINX Maintenance Mode
 
 The `nginx` image can start in maintenance mode by setting
@@ -731,14 +745,16 @@ the migration job and before the services start:
 - `--entrypoint sh` replaces `/app/entrypoint.sh`, which ignores the
   command it is given and starts the web process. Without the entrypoint, the
   container runs neither the web process nor the seeds.
-- The `ethicapp` image carries no backend `node_modules`: the entrypoint
-  installs them with `npm ci` each time a container starts. A one-off
-  container that skips it must install them itself, so the command runs
-  `npm ci` in `/app/backend` before the script, with npm's output on standard
-  error to keep the report alone on standard output. It needs the same access
-  to the npm registry as every start of the service. Running the script with
-  `--entrypoint node` fails with `Cannot find package 'pg'` (found in the
-  rehearsal of #1381 on a copy of staging).
+- The command changes to `/app/backend` and runs the script with the
+  backend's production dependencies, which the image carries since #1457
+  ("EthicApp Image Dependencies" above). Images built before #1457 carry
+  none: their entrypoint installs them at every start, so a one-off
+  container that skips it must install them itself. With such an image, put
+  `npm ci --omit=dev --no-audit --no-fund >&2 &&` before `exec node` in the
+  commands below; npm's output then goes to standard error, to keep the
+  report alone on standard output, and the run needs access to the npm
+  registry. Without it the script fails with `Cannot find package 'pg'`
+  (found in the rehearsal of #1381 on a copy of staging).
 - `-e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false` sets the canonical seed's
   existing switch to off for that run. The entrypoint, which reads it (and
   runs the seed in production mode only when it is exactly `true`), does not
@@ -746,10 +762,9 @@ the migration job and before the services start:
   is needed.
 - `docker compose run` starts the services `ethicapp` depends on. In the
   local stack these include `flyway`, so the migrations are applied first.
-  Locally, the backend's dependencies are also in the
+  Locally, `/app/backend/node_modules` is the
   `ethicapp_backend_node_modules` volume, which the development entrypoint
-  fills the first time the stack starts; the command's `npm ci` reinstalls
-  them there, which takes a few seconds.
+  fills the first time the stack starts.
 
 On a deployed installation, from the deployment workspace:
 
@@ -766,7 +781,7 @@ On a deployed installation, from the deployment workspace:
    docker compose --project-name "$COMPOSE_PROJECT_NAME" \
      --env-file apps/ethicapp/generated/compose.env \
      run --rm -T --entrypoint sh -e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false \
-     ethicapp -c 'cd /app/backend && npm ci --no-audit --no-fund >&2 && exec node scripts/upgrade-designs-to-v2.js --dry-run' \
+     ethicapp -c 'cd /app/backend && exec node scripts/upgrade-designs-to-v2.js --dry-run' \
      > "design-upgrade-dry-run-$(date +%Y-%m-%d).json"
    ```
 
@@ -777,7 +792,7 @@ On a deployed installation, from the deployment workspace:
    docker compose --project-name "$COMPOSE_PROJECT_NAME" \
      --env-file apps/ethicapp/generated/compose.env \
      run --rm -T --entrypoint sh -e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false \
-     ethicapp -c 'cd /app/backend && npm ci --no-audit --no-fund >&2 && exec node scripts/upgrade-designs-to-v2.js --apply --cutover' \
+     ethicapp -c 'cd /app/backend && exec node scripts/upgrade-designs-to-v2.js --apply --cutover' \
      > "design-upgrade-apply-$(date +%Y-%m-%d).json"
    ```
 
@@ -1147,11 +1162,10 @@ published port, removed afterwards.
      -e PGHOST="$REH-pg" -e PGUSER=postgres -e PGPASSWORD=rehearsal -e PGDATABASE=ethicapp \
      -e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false \
      "ghcr.io/ethicapp-development/ethicapp:$TAG" \
-     -c 'cd /app/backend && npm ci --no-audit --no-fund >&2 && exec node scripts/upgrade-designs-to-v2.js --dry-run' > "$R"
+     -c 'cd /app/backend && exec node scripts/upgrade-designs-to-v2.js --dry-run' > "$R"
    ```
 
-   Its progress and summary go to standard error, with npm's output, and the
-   report to `$R`.
+   Its progress and summary go to standard error, and the report to `$R`.
 
 5. Read the report ("The report" above):
 
@@ -1206,7 +1220,7 @@ published port, removed afterwards.
      -e PGHOST="$REH-pg" -e PGUSER=postgres -e PGPASSWORD=rehearsal -e PGDATABASE=ethicapp \
      -e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false \
      "ghcr.io/ethicapp-development/ethicapp:$TAG" \
-     -c 'cd /app/backend && npm ci --no-audit --no-fund >&2 && exec node scripts/upgrade-designs-to-v2.js --apply --cutover' > "${R%.json}-apply.json"
+     -c 'cd /app/backend && exec node scripts/upgrade-designs-to-v2.js --apply --cutover' > "${R%.json}-apply.json"
    reh_sql -At -F ' ' -c "SELECT coalesce(design->>'schemaVersion', 'not v2'), complete, count(*)
                           FROM designs GROUP BY 1, 2 ORDER BY 1, 2"
    ```
@@ -1607,10 +1621,10 @@ EthicApp user ids. Remove the container with `docker rm -f -v ai-db-archive`.
    cd "$ARCHIVE"
    DAY=$(date +%Y-%m-%d)
    dc run --rm -T --entrypoint sh -e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false \
-     ethicapp -c 'cd /app/backend && npm ci --no-audit --no-fund >&2 && exec node scripts/upgrade-designs-to-v2.js --dry-run' \
+     ethicapp -c 'cd /app/backend && exec node scripts/upgrade-designs-to-v2.js --dry-run' \
      > "design-upgrade-dry-run-$TARGET-$DAY.json"
    dc run --rm -T --entrypoint sh -e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false \
-     ethicapp -c 'cd /app/backend && npm ci --no-audit --no-fund >&2 && exec node scripts/upgrade-designs-to-v2.js --apply --cutover' \
+     ethicapp -c 'cd /app/backend && exec node scripts/upgrade-designs-to-v2.js --apply --cutover' \
      > "design-upgrade-apply-$TARGET-$DAY.json"
    jq '.counts | {total, converted, changedConcurrently, withShapeErrors, incomplete,
                   authorNamesToKeep, claimTypologiesRewritten, byCompletenessCode,

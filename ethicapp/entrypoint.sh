@@ -9,26 +9,28 @@ cleanup() {
   kill $WATCH_PIDS $APP_PID 2>/dev/null || true
 }
 
+DEPENDENCY_STATE_FILE="node_modules/.npm_dependency_state"
+
+read_installed_dependency_state() {
+  if [ -f "$DEPENDENCY_STATE_FILE" ]; then
+    cat "$DEPENDENCY_STATE_FILE"
+  fi
+}
+
+# Development only. The Compose stack mounts the source over /app and keeps
+# node_modules in named volumes, so the entrypoint installs every dependency,
+# dev ones included (nodemon, esbuild), when a volume is empty or its recorded
+# state does not match package.json and package-lock.json. A volume that
+# Docker filled from the image's production install records the omit-dev
+# state, which never matches here, so it is reinstalled in full.
 install_dependencies() {
   directory="$1"
   dependency_path="$2"
 
   cd "$directory"
 
-  dependency_state_file="node_modules/.npm_dependency_state"
-  current_dependency_state="$(
-    {
-      sha256sum package.json
-      if [ -f package-lock.json ]; then
-        sha256sum package-lock.json
-      fi
-    } | sha256sum | cut -d ' ' -f 1
-  )"
-  installed_dependency_state=""
-
-  if [ -f "$dependency_state_file" ]; then
-    installed_dependency_state="$(cat "$dependency_state_file")"
-  fi
+  current_dependency_state="$(/app/scripts/npm-dependency-state.sh "$directory")"
+  installed_dependency_state="$(read_installed_dependency_state)"
 
   if [ ! -d "$dependency_path" ] || [ "$installed_dependency_state" != "$current_dependency_state" ]; then
     echo "Installing dependencies in $directory..."
@@ -38,8 +40,30 @@ install_dependencies() {
       npm install
     fi
     mkdir -p node_modules
-    echo "$current_dependency_state" > "$dependency_state_file"
+    echo "$current_dependency_state" > "$DEPENDENCY_STATE_FILE"
   fi
+}
+
+# Production containers run the dependencies the image installed and tested
+# at build time, and never install at start (#1457): a start does not need
+# the npm registry. If they are missing or do not match the lockfile, the
+# container stops instead of starting with something else.
+check_production_dependencies() {
+  directory="$1"
+  dependency_path="$2"
+
+  cd "$directory"
+
+  expected_dependency_state="$(/app/scripts/npm-dependency-state.sh "$directory" omit-dev)"
+  installed_dependency_state="$(read_installed_dependency_state)"
+
+  if [ ! -d "$dependency_path" ] || [ "$installed_dependency_state" != "$expected_dependency_state" ]; then
+    echo "Dependencies in $directory/node_modules are missing or do not match package-lock.json." >&2
+    echo "The image installs them when it is built; production containers do not install them at start. Rebuild the image." >&2
+    exit 1
+  fi
+
+  echo "Using the image's dependencies in $directory."
 }
 
 start_asset_watcher() {
@@ -119,7 +143,11 @@ seed_tag_taxonomies() {
   echo "Tag taxonomy seed could not be completed after $max_attempts attempts. Continuing startup."
 }
 
-install_dependencies /app/backend node_modules/dotenv
+if [ "$NODE_ENV" = "development" ]; then
+  install_dependencies /app/backend node_modules/dotenv
+else
+  check_production_dependencies /app/backend node_modules/dotenv
+fi
 
 if [ "${ETHICAPP_PROCESS_ROLE:-web}" = "pdf-render-worker" ]; then
   cd /app/backend
