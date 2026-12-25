@@ -13,6 +13,7 @@ import {
   timerState,
   wasExtended
 } from '../../utils/phaseClock.js';
+import { isPhaseRestart } from './activityChanges.js';
 
 /**
  * Follows the phase clock of one activity for the student app (epic #1105,
@@ -30,6 +31,12 @@ import {
  * - `onPhaseTransition` to a later phase hides the old phase's clock at
  *   once, and waits for the `onPhaseClock` that follows it; when none comes
  *   within `transitionFallbackMs`, the clock is read.
+ * - `onPhaseTransition` with reason "restart" for the clock's phase (epic
+ *   #1414) does the same for the phase's new run: its clock starts again
+ *   from the `onPhaseClock` that follows, announced as "restarted" with its
+ *   time left when the phase is timed, never as a new phase or added time.
+ *   The announcement shown before is cleared at once. A read in flight
+ *   when the restart arrives is followed by another one.
  * - The count ticks with a timeout aligned to the next change of the shown
  *   second, and is computed from the server's time each time, never
  *   accumulated: a tick that comes late after a sleep shows the right time.
@@ -40,8 +47,10 @@ import {
  * Snapshots carry an `announcement` `{ kind, id, remainingSeconds }` for a
  * polite live region, renewed only at the moments worth saying aloud:
  * "fiveMinutes", "oneMinute", "timeUp", "advancing" (hard mode at 00:00 with
- * a next phase), "newPhase" and "extended". The first clock read says
- * nothing.
+ * a next phase), "newPhase", "restarted" and "extended". The first clock
+ * read says nothing. A phase with no clock (a restarted or new phase
+ * without a duration) clears the announcement, so the region does not keep
+ * the words of an earlier one.
  *
  * Timers and the clock are injectable for tests.
  */
@@ -130,6 +139,8 @@ export function createPhaseClockTracker({
   // The deadline whose 00:00 already asked for a recheck.
   let timeUpCheckedFor = null;
   let extendedUntil = 0;
+  // The next clock starts a restarted phase's new run.
+  let restartedRun = false;
   let announcement = null;
   let announcementSeq = 0;
   let snapshot = HIDDEN_TIMER_SNAPSHOT;
@@ -241,12 +252,18 @@ export function createPhaseClockTracker({
     }
 
     const previous = clock;
+    const quiet = restartedRun;
+    restartedRun = false;
     transitionTimer = clearTimer(transitionTimer);
 
     clock = incoming;
     offset = computeOffset(incoming.serverNowMs, localTimes);
 
-    if (isTimedClock(incoming)) {
+    if (quiet) {
+      // A restarted phase's new run: its own words, and none without a clock.
+      if (isTimedClock(incoming)) announce('restarted');
+      else announcement = null;
+    } else if (isTimedClock(incoming)) {
       if (wasExtended(previous, incoming)) {
         extendedUntil = now() + extendedNoticeMs;
         lastSeconds = null;
@@ -255,6 +272,9 @@ export function createPhaseClockTracker({
       } else if (hasClock && incoming.phaseId !== trackedPhaseId) {
         announce('newPhase');
       }
+    } else if (incoming.phaseId !== trackedPhaseId) {
+      // A phase without a clock: nothing of the earlier phase is left to say.
+      announcement = null;
     }
     if (incoming.phaseId !== trackedPhaseId) {
       trackedPhaseId = incoming.phaseId;
@@ -264,6 +284,34 @@ export function createPhaseClockTracker({
     }
     hasClock = true;
     update();
+  }
+
+  function waitForClock() {
+    transitionTimer = clearTimer(transitionTimer);
+    transitionTimer = timers.setTimeout(() => {
+      transitionTimer = null;
+      refresh();
+    }, transitionFallbackMs);
+  }
+
+  // The phase keeps its id and number, so the old run's clock would pass
+  // for the new one's: it is dropped, with what was tracked of it.
+  function restartPhase(phaseId) {
+    if (clock && clock.phaseId !== null && phaseId !== null && clock.phaseId !== phaseId) {
+      // The clock already describes another (later) phase.
+      return;
+    }
+    clock = null;
+    trackedPhaseId = null;
+    lastSeconds = null;
+    timeUpCheckedFor = null;
+    extendedUntil = 0;
+    restartedRun = true;
+    announcement = null;
+    recheckTimer = clearTimer(recheckTimer);
+    if (inFlight) queued = true;
+    update();
+    waitForClock();
   }
 
   function refresh() {
@@ -318,6 +366,11 @@ export function createPhaseClockTracker({
       const payloadSessionId = positiveInteger(payload?.sessionId);
       if (payloadSessionId !== null && payloadSessionId !== activeSessionId) return;
 
+      if (isPhaseRestart(payload)) {
+        restartPhase(positiveInteger(payload?.phaseId));
+        return;
+      }
+
       const phaseNumber = positiveInteger(payload?.phaseNumber);
       if (phaseNumber !== null && Number.isInteger(clock?.phaseNumber) && phaseNumber <= clock.phaseNumber) {
         // The clock already describes this phase or a later one.
@@ -334,11 +387,7 @@ export function createPhaseClockTracker({
         }
       }
 
-      transitionTimer = clearTimer(transitionTimer);
-      transitionTimer = timers.setTimeout(() => {
-        transitionTimer = null;
-        refresh();
-      }, transitionFallbackMs);
+      waitForClock();
     },
 
     /** The page became visible: catch up at once, then read the clock. */

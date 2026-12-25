@@ -63,10 +63,12 @@ test("phaseHookContext: transitions carry the phase key and its context items", 
         phaseNumber:     2,
         startedPhaseId:  22,
         endedPhaseId:    21,
+        reason:          "start",
         contextItemKeys: [itemKey(2, 1), itemKey(2, 2)],
     });
     assert.equal(ended.endedPhaseId, 22);
     assert.equal(ended.startedPhaseId, null);
+    assert.equal(ended.reason, "start");
     assert.deepEqual({ ...clock }, {
         contextVersion: 2, sessionId: 11, phaseId: 22, phaseKey: phaseKey(2), phaseNumber: 2,
     });
@@ -74,6 +76,32 @@ test("phaseHookContext: transitions carry the phase key and its context items", 
         ["phase-started", "phase-ended", "activity-started", "phase-clock-changed"]);
     await assert.rejects(phaseHookContext("chat-message-received", { phaseId: 22 },
         { locatePhase: locate }), TypeError);
+});
+
+test("phaseHookContext: a restart's phase-ended and phase-started name the same phase (epic #1414)", async () => {
+    const { locate } = locatePhase();
+    const ids = { sessionId: 11, phaseId: 22, startedPhaseId: 22, endedPhaseId: 22, reason: "restart" };
+
+    const ended = await phaseHookContext("phase-ended", ids, { locatePhase: locate });
+    const started = await phaseHookContext("phase-started", ids, { locatePhase: locate });
+
+    for (const context of [ended, started]) {
+        assert.equal(context.contextVersion, 2);
+        assert.deepEqual(
+            [context.phaseId, context.startedPhaseId, context.endedPhaseId, context.reason],
+            [22, 22, 22, "restart"]
+        );
+    }
+    // A null reason is an ordinary start; an unknown one is refused.
+    const nullReason = await phaseHookContext("phase-started",
+        { phaseId: 22, startedPhaseId: 22, reason: null }, { locatePhase: locate });
+    assert.equal(nullReason.reason, "start");
+    await assert.rejects(phaseHookContext("phase-started",
+        { phaseId: 22, startedPhaseId: 22, reason: "resume" }, { locatePhase: locate }), TypeError);
+    // phase-clock-changed carries no reason.
+    const clock = await phaseHookContext("phase-clock-changed", { phaseId: 22, reason: "restart" },
+        { locatePhase: locate });
+    assert.equal(Object.hasOwn(clock, "reason"), false);
 });
 
 test("phaseHookContext: a phase's contextItemKeys choose its context items", async () => {
@@ -124,7 +152,7 @@ test("studentResponseHookContext: the stored response and its item instance", as
             groupId:        null,
             responseSchema: "semantic-differential-response/v1",
             body:           { value: 4, justification: "Because." },
-            itemRevision:   1,
+            itemRevision:   2,
             iteration:      2,
         },
     }, { locatePhase: locate });
@@ -139,6 +167,8 @@ test("studentResponseHookContext: the stored response and its item instance", as
         userId:         77,
         responseId:     9001,
         itemInstanceId: 501,
+        // The stored response's revision (#1431).
+        itemRevision:   2,
         itemKey:        itemKey(2, 1),
         itemType:       "semantic-differential",
         responseSchema: "semantic-differential-response/v1",

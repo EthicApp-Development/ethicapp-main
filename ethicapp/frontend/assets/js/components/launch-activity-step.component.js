@@ -81,6 +81,7 @@ function LaunchActivityStepController($scope, $rootScope, $timeout, $window,
 
     let services = [];
     let serviceListing = null;
+    let registeredServiceIds = null;
     let checking = true;
     let checkFailed = false;
     let checkSequence = 0;
@@ -110,6 +111,7 @@ function LaunchActivityStepController($scope, $rootScope, $timeout, $window,
             failed:  checkFailed,
             enabled: vm.aiServicesEnabled,
             serviceName,
+            registeredServiceIds,
         });
     };
 
@@ -122,8 +124,20 @@ function LaunchActivityStepController($scope, $rootScope, $timeout, $window,
         }
     }
 
+    // The ids of every service the installation registers (#1458), null when
+    // unknown: only a service missing from them is `unlisted` (#1413).
+    async function loadRegisteredServiceIds() {
+        try {
+            registeredServiceIds = await ExternalServicesCatalogService.getRegisteredServiceIds();
+        } catch (error) {
+            console.warn("[launchActivityStep] Registered service ids unavailable.", error);
+            registeredServiceIds = null;
+        }
+    }
+
     // Which of the design's services can run (GET /designs/:id/ai-services),
-    // with their names from GET /external-services.
+    // with their names from GET /external-services and the installation's
+    // registered ids.
     vm.checkAiServices = async function() {
         const sequence = ++checkSequence;
         checking = true;
@@ -140,6 +154,7 @@ function LaunchActivityStepController($scope, $rootScope, $timeout, $window,
                     failure = error;
                 }),
             loadServiceNames(),
+            loadRegisteredServiceIds(),
         ]);
         if (sequence !== checkSequence) {
             return;

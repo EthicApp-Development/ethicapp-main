@@ -6,12 +6,14 @@ import {
 
 // The activity reports page (#1375): once the teacher accepts the notice,
 // one responses download per item type present in the activity, and the
-// chat transcript.
+// chat transcript. "Include replaced answers and closed rooms" (epic #1414,
+// #1423) adds what phase restarts superseded to both; it starts off.
 export function ActivityReportsController($scope, $routeParams, $window, ActivityReportsService) {
     const vm = this;
 
     vm.sessionId = Number($routeParams.session_id);
     vm.consentAccepted = false;
+    vm.includeSuperseded = false;
     vm.itemTypes = [];
     vm.loading = false;
     vm.loadFailed = false;
@@ -57,14 +59,16 @@ export function ActivityReportsController($scope, $routeParams, $window, Activit
         if (!vm.consentAccepted || !vm.isValidSession() || !vm.itemTypes.includes(itemType)) {
             return;
         }
-        $window.open(responsesReportUrl(vm.sessionId, itemType), "_blank", "noopener");
+        $window.open(responsesReportUrl(vm.sessionId, itemType,
+            { includeSuperseded: vm.includeSuperseded === true }), "_blank", "noopener");
     };
 
     vm.downloadChatTranscript = function() {
         if (!vm.consentAccepted || !vm.isValidSession()) {
             return;
         }
-        $window.open(chatTranscriptUrl(vm.sessionId), "_blank", "noopener");
+        $window.open(chatTranscriptUrl(vm.sessionId,
+            { includeSuperseded: vm.includeSuperseded === true }), "_blank", "noopener");
     };
 
     vm.loadItemTypes();

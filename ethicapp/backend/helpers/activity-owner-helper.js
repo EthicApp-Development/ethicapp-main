@@ -55,14 +55,21 @@ function positiveInteger(value) {
     return Number.isSafeInteger(number) && number > 0 ? number : null;
 }
 
-async function requireOwner(req, res, { id, sql, notFound }) {
+// The route-level code of requirePhaseOwner's 404 (wave 4 contract 21).
+export const PHASE_NOT_FOUND_CODE = "PHASE_NOT_FOUND";
+
+// `notFoundCode`, when given, is sent as `code` with every 404.
+async function requireOwner(req, res, { id, sql, notFound, notFoundCode = null }) {
     if (!requireRole(req, res, "P")) {
         return null;
     }
 
+    const notFoundBody = notFoundCode === null
+        ? { error: notFound }
+        : { error: notFound, code: notFoundCode };
     const resourceId = positiveInteger(id);
     if (resourceId === null) {
-        res.status(404).json({ error: notFound });
+        res.status(404).json(notFoundBody);
         return null;
     }
 
@@ -77,7 +84,7 @@ async function requireOwner(req, res, { id, sql, notFound }) {
 
     // Another teacher's activity is answered as an unknown one (#923).
     if (rows.length === 0 || rows[0].owned !== true) {
-        res.status(404).json({ error: notFound });
+        res.status(404).json(notFoundBody);
         return null;
     }
 
@@ -103,7 +110,9 @@ export async function requireSessionOwner(req, res, sessionId) {
 
 /**
  * Lets the request through only for the owner of the session that phase
- * `phaseId` belongs to (`stages.sesid`).
+ * `phaseId` belongs to (`stages.sesid`). Its 404 is `{ "error": "Phase not
+ * found.", "code": "PHASE_NOT_FOUND" }`, for every caller (wave 4 contract
+ * 21 of epic #1414).
  *
  * @param {Object} req - Express request.
  * @param {Object} res - Express response.
@@ -113,9 +122,10 @@ export async function requireSessionOwner(req, res, sessionId) {
  */
 export async function requirePhaseOwner(req, res, phaseId) {
     const owner = await requireOwner(req, res, {
-        id:       phaseId,
-        sql:      PHASE_OWNERSHIP_SQL,
-        notFound: "Phase not found.",
+        id:           phaseId,
+        sql:          PHASE_OWNERSHIP_SQL,
+        notFound:     "Phase not found.",
+        notFoundCode: PHASE_NOT_FOUND_CODE,
     });
     return owner && { phaseId: owner.resourceId, sessionId: owner.sessionId };
 }

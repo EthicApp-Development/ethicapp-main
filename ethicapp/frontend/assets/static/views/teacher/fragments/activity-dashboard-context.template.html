@@ -64,7 +64,7 @@
             <span aria-hidden="true">&times;</span>
         </button>
         <p>{{ 'activity_services_not_running_text' | translate }}</p>
-        <ul>
+        <ul class="dashboard-services-not-running-list">
             <li ng-repeat="service in dc.servicesNotRunning track by service.id">
                 {{ dc.serviceNotRunningName(service) }}
             </li>

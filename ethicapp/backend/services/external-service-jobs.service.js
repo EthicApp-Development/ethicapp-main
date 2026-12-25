@@ -15,6 +15,12 @@ export const JOB_STATUS = Object.freeze({
     // was closed or superseded.
     OPEN:              "open",
     CLOSED:            "closed",
+    // Hook jobs only (V59, epic #1414 decision 6): a pending or dispatched job
+    // of an item instance a phase restart superseded, or of a chat room it
+    // closed. Set by the restart's transaction; terminal, and never changed
+    // afterwards: a callback for it is stored and discarded
+    // (external-service-callback-discards.js).
+    CANCELLED:         "cancelled",
 });
 
 // A job's kind (#833). A hook job is one dispatch of one hook, completed by
@@ -41,13 +47,24 @@ export const RESULT_STATUS = Object.freeze({
     PENDING:             "pending",
 });
 
-const TERMINAL_JOB_STATUSES = new Set([
+// The statuses a job never leaves by a dispatch or a callback outcome. A
+// callback without an eventId for a job in one of them is a duplicate, except
+// for a cancelled job, whose callbacks are stored and discarded.
+export const TERMINAL_JOB_STATUSES = Object.freeze([
     JOB_STATUS.COMPLETED,
     JOB_STATUS.FAILED,
     JOB_STATUS.SKIPPED,
     JOB_STATUS.EXPIRED,
     JOB_STATUS.CLOSED,
+    JOB_STATUS.CANCELLED,
 ]);
+
+const TERMINAL_JOB_STATUS_SET = new Set(TERMINAL_JOB_STATUSES);
+
+/** Whether a job status is terminal (TERMINAL_JOB_STATUSES). */
+export function isTerminalJobStatus(status) {
+    return TERMINAL_JOB_STATUS_SET.has(status);
+}
 
 // What a hook job processed (#946): the student response of
 // student-response-submitted, or the chat message of chat-message-received.
@@ -193,9 +210,13 @@ export class ExternalServiceJobsService {
         return rows[0] || null;
     }
 
+    // A cancelled job keeps its status (epic #1414): a dispatch or an outcome
+    // that finishes after a phase restart cancelled its job changes nothing.
+    // Resolves to whether the job was updated: false when it is cancelled
+    // (or does not exist), which the registry treats as a discarded outcome.
     async updateJobStatus(jobId, status, { dispatchedAt, completedAt } = {}) {
         const clauses = ["status = $2", "updated_at = now()"];
-        const params  = [jobId, status];
+        const params  = [jobId, status, JOB_STATUS.CANCELLED];
 
         if (dispatchedAt !== undefined) {
             params.push(dispatchedAt);
@@ -206,12 +227,45 @@ export class ExternalServiceJobsService {
             clauses.push(`completed_at = $${params.length}`);
         }
 
-        await this._db(
+        const rows = await this._db(
             `UPDATE external_service_jobs
              SET ${clauses.join(", ")}
-             WHERE id = $1`,
+             WHERE id = $1 AND status <> $3
+             RETURNING id`,
             params
         );
+        return Array.isArray(rows) && rows.length > 0;
+    }
+
+    // Whether a phase restart superseded `itemInstanceId` or closed
+    // `chatRoomId` (epic #1414, #1430), read with both rows locked FOR SHARE:
+    // a restart that is superseding the instance or closing the room is
+    // waited for, and its commit is seen. Either id may be null; an unknown
+    // one is neither superseded nor closed.
+    async readReplacedReferences({ itemInstanceId = null, chatRoomId = null } = {}) {
+        const rows = await this._db(
+            `WITH instance AS (
+                 SELECT superseded_at IS NOT NULL AS superseded
+                 FROM item_instances
+                 WHERE id = $1::integer
+                 FOR SHARE
+             ),
+             room AS (
+                 SELECT closed_at IS NOT NULL AS closed
+                 FROM chat_rooms
+                 WHERE id = $2::integer
+                 FOR SHARE
+             )
+             SELECT COALESCE((SELECT superseded FROM instance), false)
+                        AS item_instance_superseded,
+                    COALESCE((SELECT closed FROM room), false) AS chat_room_closed`,
+            [itemInstanceId, chatRoomId]
+        );
+        const row = Array.isArray(rows) ? rows[0] : null;
+        return {
+            itemInstanceSuperseded: row?.item_instance_superseded === true,
+            chatRoomClosed:         row?.chat_room_closed === true,
+        };
     }
 
     // Stores what the AI service reported when the job instantiated it (#737).
@@ -252,9 +306,21 @@ export class ExternalServiceJobsService {
         let resultStatus = RESULT_STATUS.UNKNOWN_CORRELATION;
 
         if (correlationId) {
+            // Whether a phase restart superseded the job's item instance or
+            // closed its chat room (epic #1414): its callbacks are discarded.
             const matchRows = await this._db(
                 `SELECT id, status, session_id, phase_id, group_id, user_id, kind,
-                        item_instance_id, response_id, chat_message_id, chat_room_id
+                        item_instance_id, response_id, chat_message_id, chat_room_id,
+                        EXISTS (
+                            SELECT 1 FROM item_instances AS ii
+                            WHERE ii.id = external_service_jobs.item_instance_id
+                              AND ii.superseded_at IS NOT NULL
+                        ) AS item_instance_superseded,
+                        EXISTS (
+                            SELECT 1 FROM chat_rooms AS cr
+                            WHERE cr.id = external_service_jobs.chat_room_id
+                              AND cr.closed_at IS NOT NULL
+                        ) AS chat_room_closed
                  FROM external_service_jobs
                  WHERE id::text = $1 AND service_id = $2`,
                 [correlationId, serviceId]
@@ -285,16 +351,20 @@ export class ExternalServiceJobsService {
                     chatRoomId:     job.chat_room_id,
                 });
                 jobContext   = Object.freeze({
-                    id:        job.id,
-                    sessionId: job.session_id  ?? null,
-                    phaseId:   job.phase_id    ?? null,
-                    groupId:   job.group_id    ?? null,
-                    userId:    job.user_id     ?? null,
+                    id:                     job.id,
+                    sessionId:              job.session_id  ?? null,
+                    phaseId:                job.phase_id    ?? null,
+                    groupId:                job.group_id    ?? null,
+                    userId:                 job.user_id     ?? null,
                     ...references,
-                    kind:      job.kind        ?? JOB_KIND.HOOK,
-                    status:    job.status,
+                    kind:                   job.kind        ?? JOB_KIND.HOOK,
+                    status:                 job.status,
                     // What the job processed (#946), or null.
-                    source:    jobSourceOfRow(job),
+                    source:                 jobSourceOfRow(job),
+                    // A phase restart replaced the job's item or room
+                    // (epic #1414).
+                    itemInstanceSuperseded: job.item_instance_superseded === true,
+                    chatRoomClosed:         job.chat_room_closed === true,
                 });
                 // Propagate job context to result when caller did not provide it.
                 sessionId    = sessionId  ?? job.session_id;
@@ -365,9 +435,11 @@ export class ExternalServiceJobsService {
             // existing integrations that omit eventId retain the same dedup behavior
             // they had before this feature was introduced. A room job is never
             // completed by a callback, and a closed one is refused, not
-            // dropped (#833).
+            // dropped (#833). A cancelled job's callbacks are each stored and
+            // discarded (epic #1414), never dropped unrecorded.
             if (eventId === null && !isRoomJob(jobContext)) {
-                result.is_duplicate = TERMINAL_JOB_STATUSES.has(jobStatus);
+                result.is_duplicate = jobStatus !== JOB_STATUS.CANCELLED
+                    && isTerminalJobStatus(jobStatus);
             }
         }
 
@@ -440,20 +512,56 @@ export class ExternalServiceJobsService {
             }
         }
 
-        // Only advance a non-terminal hook job to callback-received. The event
-        // is already consumed, so a failure here is only logged.
+        // Only advance a non-terminal hook job to callback-received, and only
+        // while it is still not terminal: a phase restart may have cancelled
+        // it since it was read. The event is already consumed, so a failure
+        // here is only logged.
         if (claimed && result.job_id && !roomJobId
-            && !TERMINAL_JOB_STATUSES.has(result.job_prior_status)) {
+            && !isTerminalJobStatus(result.job_prior_status)) {
             await this._db(
                 `UPDATE external_service_jobs
                  SET status = $2, updated_at = now()
-                 WHERE id = $1`,
-                [result.job_id, JOB_STATUS.CALLBACK_RECEIVED]
+                 WHERE id = $1 AND status <> ALL($3::text[])`,
+                [result.job_id, JOB_STATUS.CALLBACK_RECEIVED, TERMINAL_JOB_STATUSES]
             ).catch(error => console.error(
                 "[external-services] Could not advance the job of a claimed callback.", error));
         }
 
         return claimed;
+    }
+
+    /**
+     * Consumes a received result without running any handler (epic #1414):
+     * the callback of a cancelled job, or of a job whose item instance a phase
+     * restart superseded or whose chat room it closed. Like claimResult(), one
+     * UPDATE that only matches while the result is still pending, so exactly
+     * one attempt at an event consumes it; unlike it, the job is never
+     * touched and a closed room job does not refuse it. The result becomes
+     * `completed` (the only fitting status `external_service_results`
+     * allows; its handling is finished) and records `adapterResult`, the
+     * discard (discardedAdapterResult()), with `processed_at`.
+     *
+     * @param {object} result - From createResult().
+     * @param {object} adapterResult - What the result records.
+     * @returns {Promise<object|null>} The consumed row, or null when another
+     *     attempt consumed it first. Rejects when it cannot be written; the
+     *     result then stays pending.
+     */
+    async discardResult(result, adapterResult) {
+        const rows = await this._db(
+            `UPDATE external_service_results
+             SET status = $2, job_id = $3, correlation_id = $4,
+                 adapter_result = $6::jsonb, processed_at = now()
+             WHERE id = $1 AND status = $5
+             RETURNING id, job_id, correlation_id, service_id, hook_name,
+                       status, received_at`,
+            [
+                result.id, RESULT_STATUS.COMPLETED, result.job_id ?? null,
+                result.correlation_id ?? null, RESULT_STATUS.PENDING,
+                JSON.stringify(adapterResult),
+            ]
+        );
+        return rows[0] || null;
     }
 
     async updateResult(resultId, {

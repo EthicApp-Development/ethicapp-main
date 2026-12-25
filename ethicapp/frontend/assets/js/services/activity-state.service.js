@@ -2,9 +2,12 @@ import { isSessionEvent, nextPhaseClock } from "../helpers/phase-clock-state.js"
 import { mergeSubmittedResponse, submittedResponse } from "../helpers/submitted-responses.js";
 import {
     TRANSITION_ACTIONS,
+    TRANSITION_REASONS,
     phaseTransitionAction,
     phaseTransitionNotice,
 } from "../helpers/phase-transition-sync.js";
+import { restartExpectedStartedAt } from "../helpers/phase-restart.js";
+import { requestFailure } from "../helpers/correction-outcomes.js";
 
 // `now` is for tests; AngularJS injects the first two.
 let ActivityStateService = function($http, TeacherSocketService, now = () => Date.now()) {
@@ -12,14 +15,22 @@ let ActivityStateService = function($http, TeacherSocketService, now = () => Dat
     const CHAT_REFRESH_WATCHDOG_MS = 10000;
 
     // Per activity (#1116): this dashboard's requests to start the next
-    // phase still running, a phase transition that arrived meanwhile, and
-    // the queue that runs the reads after a transition or a reconnect one at
-    // a time, so each new phase is read once.
+    // phase still running, a phase transition that arrived meanwhile, this
+    // dashboard's finish still running and whether a finish notice arrived
+    // meanwhile (#1440), and the queue that runs the reads after a
+    // transition or a reconnect one at a time, so each new phase is read
+    // once.
     const phaseSyncs = new Map();
     const phaseSync = function(sessionId) {
         const key = Number(sessionId);
         if (!phaseSyncs.has(key)) {
-            phaseSyncs.set(key, { ownStarts: 0, deferred: null, queue: Promise.resolve() });
+            phaseSyncs.set(key, {
+                ownStarts:      0,
+                deferred:       null,
+                ownFinishes:    0,
+                deferredFinish: false,
+                queue:          Promise.resolve(),
+            });
         }
         return phaseSyncs.get(key);
     };
@@ -214,6 +225,25 @@ let ActivityStateService = function($http, TeacherSocketService, now = () => Dat
                     next:  data => service.acceptPhaseClock(sessionId, data),
                     error: err => console.error(
                         `Websocket error for onPhaseClock in session ${sessionId}:`, err),
+                })
+            );
+            // Corrections of items or instructions (epic #1414, #1418), from
+            // this dashboard or another one of the activity.
+            subscriptions.push(
+                TeacherSocketService.fromEvent("onItemsCorrected").subscribe({
+                    next:  data => service.handleItemsCorrected(sessionId, data),
+                    error: err => console.error(
+                        `Websocket error for onItemsCorrected in session ${sessionId}:`, err),
+                })
+            );
+            // The activity was finished (#1440), from another dashboard of
+            // the activity, by the internal finish of a forgotten teacher's
+            // activities, or by this dashboard.
+            subscriptions.push(
+                TeacherSocketService.fromEvent("onActivityFinished").subscribe({
+                    next:  data => service.handleActivityFinished(sessionId, data),
+                    error: err => console.error(
+                        `Websocket error for onActivityFinished in session ${sessionId}:`, err),
                 })
             );
             subscriptions.push(
@@ -679,6 +709,221 @@ let ActivityStateService = function($http, TeacherSocketService, now = () => Dat
                     service.notifyListeners("onPhaseTransition", notice);
                 }
             });
+        },
+
+        /**
+         * Follows a correction (epic #1414, #1418): `onItemsCorrected {
+         * sessionId, phaseId, phaseNumber, items: [{ itemInstanceId, revision
+         * }], instructionsCorrected }`. The phases, the descriptor (with the
+         * corrected design snapshot) and the responses are read again, then
+         * the listeners of `onItemsCorrected` get the event. `phaseId` is
+         * null for a phase not started yet, whose snapshot changed.
+         *
+         * @returns {Promise<void>}
+         */
+        handleItemsCorrected: function(sessionId, event) {
+            if (!isSessionEvent(event, sessionId)) {
+                return Promise.resolve();
+            }
+            return enqueuePhaseSync(sessionId, async () => {
+                if (!service.activityStates[sessionId]?.descriptor) {
+                    return;
+                }
+                await service.reloadPhaseState(sessionId);
+                service.notifyListeners("onItemsCorrected", {
+                    sessionId:             Number(sessionId),
+                    phaseId:               Number(event.phaseId) || null,
+                    phaseNumber:           Number(event.phaseNumber) || null,
+                    items:                 Array.isArray(event.items) ? event.items : [],
+                    instructionsCorrected: event.instructionsCorrected === true,
+                });
+            });
+        },
+
+        /**
+         * Follows a correction or restart this dashboard made (epic #1414,
+         * #1423), without waiting for its socket event, which may come from
+         * another process or not at all: as handleItemsCorrected for a
+         * correction, and for a restart of phase `restartedPhaseId` the
+         * clock too and `onPhaseTransition` with reason "restart". The socket
+         * event, when it arrives, reads the same again.
+         *
+         * @param {number|string} sessionId
+         * @param {{ phaseId?: number|null, phaseNumber?: number|null,
+         *   restartedPhaseId?: number|null }} correction
+         * @returns {Promise<void>}
+         */
+        followCorrection: function(sessionId, { phaseId = null, phaseNumber = null,
+            restartedPhaseId = null } = {}) {
+            if (restartedPhaseId) {
+                return enqueuePhaseSync(sessionId, async () => {
+                    await service.reloadPhaseState(sessionId);
+                    await service.refreshPhaseClock(sessionId);
+                    // When the activity moved on meanwhile, the dashboard
+                    // follows it as after a reconnect (reason null).
+                    const descriptor = service.activityStates[sessionId]?.descriptor;
+                    const stillCurrent = Number(descriptor?.currentPhase?.id)
+                        === Number(restartedPhaseId);
+                    const notice = phaseTransitionNotice(sessionId, descriptor,
+                        stillCurrent ? TRANSITION_REASONS.RESTART : null);
+                    if (notice) {
+                        service.notifyListeners("onPhaseTransition", notice);
+                    }
+                });
+            }
+            return service.handleItemsCorrected(sessionId, {
+                sessionId:             Number(sessionId),
+                phaseId,
+                phaseNumber,
+                items:                 [],
+                instructionsCorrected: false,
+            });
+        },
+
+        /**
+         * Reads the activity again once it is finished (#1423, #1440): the
+         * phases, the descriptor (now "finished"), the responses and the
+         * clock, then notifies `onActivityResynced { sessionId }`, as after a
+         * reconnect, so the dashboard rebuilds what it binds to them. With
+         * `unlessKnown`, an activity this dashboard already reads as
+         * finished is not read again.
+         *
+         * @param {number|string} sessionId
+         * @param {{ unlessKnown?: boolean }} [options]
+         * @returns {Promise<void>}
+         */
+        followActivityFinished: function(sessionId, { unlessKnown = false } = {}) {
+            return enqueuePhaseSync(sessionId, async () => {
+                const state = service.activityStates[sessionId];
+                if (!state || (unlessKnown && state.descriptor?.status === "finished")) {
+                    return;
+                }
+                await service.reloadPhaseState(sessionId);
+                await service.refreshPhaseClock(sessionId);
+                service.notifyListeners("onActivityResynced", { sessionId: Number(sessionId) });
+            });
+        },
+
+        /**
+         * Finishes the activity on the server, then reads it again
+         * (followActivityFinished). While the request runs, the
+         * `onActivityFinished` of this very finish is held, so the activity
+         * is read once (#1440); when the request fails, a finish notice that
+         * arrived meanwhile, from another dashboard, is followed then.
+         *
+         * @param {number|string} sessionId
+         * @returns {Promise<Object|null>} The server's answer. Throws when
+         *   the request failed.
+         */
+        finishActivity: async function(sessionId) {
+            const sync = phaseSync(sessionId);
+            sync.ownFinishes += 1;
+            let finished = false;
+            try {
+                const response = await $http.post(`/activities/${sessionId}/finish`);
+                finished = true;
+                await service.followActivityFinished(sessionId);
+                return response?.data ?? null;
+            } finally {
+                sync.ownFinishes -= 1;
+                if (sync.ownFinishes === 0 && sync.deferredFinish) {
+                    sync.deferredFinish = false;
+                    if (!finished) {
+                        service.followActivityFinished(sessionId, { unlessKnown: true });
+                    }
+                }
+            }
+        },
+
+        /**
+         * Follows `onActivityFinished { sessionId, finishedAt }` (#1440): the
+         * activity is read again with followActivityFinished, unless the
+         * event is another activity's, this dashboard's own finish is still
+         * running (it reads the activity once it is done), or the activity
+         * already reads as finished, as after this dashboard's own finish or
+         * a finish notice sent again.
+         *
+         * @returns {Promise<void>}
+         */
+        handleActivityFinished: function(sessionId, event) {
+            if (!isSessionEvent(event, sessionId)) {
+                return Promise.resolve();
+            }
+            const sync = phaseSync(sessionId);
+            if (sync.ownFinishes > 0) {
+                sync.deferredFinish = true;
+                return Promise.resolve();
+            }
+            return service.followActivityFinished(sessionId, { unlessKnown: true });
+        },
+
+        /**
+         * The `expectedStartedAt` of a restart of phase `phaseId` (wave 4
+         * contract 26): the kept clock's `startedAt` while it describes that
+         * phase, else the clock read again; null when there is none. The
+         * restart dialog takes it when it opens, so a restart made meanwhile
+         * by another dashboard is refused with 409 PHASE_RESTARTED instead of
+         * restarting the phase again.
+         *
+         * @param {number|string} sessionId
+         * @param {number} phaseId
+         * @returns {Promise<string|null>}
+         */
+        restartExpectation: async function(sessionId, phaseId) {
+            const kept = restartExpectedStartedAt(service.getPhaseClock(sessionId), phaseId);
+            if (kept) {
+                return kept;
+            }
+            return restartExpectedStartedAt(await service.refreshPhaseClock(sessionId), phaseId);
+        },
+
+        /**
+         * Restarts the activity's current phase (epic #1414, #1417, through
+         * the route of #1426), sending `expectedStartedAt` (wave 4 contract
+         * 26): the phase start the teacher saw when the restart dialog
+         * opened (restartExpectation), never one read at submit time, so a
+         * double click, or a restart from another dashboard while the dialog
+         * was open, is refused with 409 PHASE_RESTARTED. After a restart, and
+         * after a refusal because the phase changed (PHASE_RESTARTED,
+         * PHASE_NOT_CURRENT), the activity is read again and followed as
+         * followCorrection does. Never throws.
+         *
+         * @param {number|string} sessionId
+         * @param {number} phaseId The current phase's id.
+         * @param {{ reason?: string|null, expectedStartedAt: string|null }} options
+         *   The teacher's note and the phase start the teacher saw.
+         * @returns {Promise<{ ok: boolean, status: number, code: string|null,
+         *   data: Object|null }>} `code` is the server's refusal code, or
+         *   NO_PHASE_CLOCK, with nothing sent, without `expectedStartedAt`.
+         */
+        restartPhase: async function(sessionId, phaseId, { reason = null,
+            expectedStartedAt = null } = {}) {
+            if (typeof expectedStartedAt !== "string"
+                || Number.isNaN(Date.parse(expectedStartedAt))) {
+                return { ok: false, status: 0, code: "NO_PHASE_CLOCK", data: null };
+            }
+
+            try {
+                const response = await $http.post(
+                    `/activities/${sessionId}/phases/${phaseId}/restart`,
+                    { reason, expectedStartedAt });
+                await service.followCorrection(sessionId, { restartedPhaseId: phaseId });
+                return {
+                    ok:     true,
+                    status: response?.status ?? 200,
+                    code:   null,
+                    data:   response?.data ?? null,
+                };
+            } catch (error) {
+                const failure = requestFailure(error);
+                if (failure.code === "PHASE_RESTARTED" || failure.code === "PHASE_NOT_CURRENT") {
+                    await service.followCorrection(sessionId, { restartedPhaseId: phaseId });
+                } else {
+                    console.error(`Failed to restart phase ${phaseId} of session ${sessionId}:`,
+                        error);
+                }
+                return failure;
+            }
         },
 
         /**

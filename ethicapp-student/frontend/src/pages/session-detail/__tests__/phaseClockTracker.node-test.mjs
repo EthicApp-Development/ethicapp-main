@@ -479,3 +479,118 @@ test('dispose stops the ticks and ignores late answers', async () => {
   await clock.advance(5000);
   assert.equal(running.clock.pendingCount(), 0);
 });
+
+// Restarts (epic #1414, #1422): the phase keeps its id and number, its
+// clock starts again.
+test('a restart hides the old run\'s clock and takes the new deadline from the clock that follows', async () => {
+  const { clock, server, calls, tracker } = setup({ server: { timeMode: 'hard' } });
+  await tracker.start();
+  await clock.advance(9 * MINUTE + 30 * 1000);
+  assert.equal(tracker.snapshot().state, 'lastMinute');
+  const announcedBefore = announcements(calls).length;
+
+  tracker.handlePhaseTransition({ sessionId: 7, phaseId: 31, phaseNumber: 1, reason: 'restart' });
+  assert.equal(tracker.snapshot().state, 'hidden');
+
+  server.set({
+    startedAt: new Date(clock.now()).toISOString(),
+    endsAt: new Date(clock.now() + 10 * MINUTE).toISOString()
+  });
+  tracker.handleClock(server.body());
+
+  const snapshot = tracker.snapshot();
+  assert.equal(snapshot.phaseId, 31);
+  assert.equal(snapshot.state, 'running');
+  assert.equal(snapshot.display, '10:00');
+  assert.equal(snapshot.deadlineAt, clock.now() + 10 * MINUTE);
+  assert.equal(snapshot.extended, false, 'a restart is not added time');
+  assert.deepEqual(snapshot.announcement,
+    { kind: 'restarted', id: snapshot.announcement.id, remainingSeconds: 600 },
+    'said as a restart with its time left, never as a new phase');
+
+  // The new run counts down and announces its milestones as any phase.
+  await clock.advance(5 * MINUTE + TICK);
+  assert.deepEqual(announcements(calls).slice(announcedBefore), ['restarted', 'fiveMinutes']);
+});
+
+test('a restart clears the words said before, and a phase restarted without a clock says none', async () => {
+  const { clock, server, calls, tracker } = setup();
+  await tracker.start();
+  // Time added earlier left words in the live region.
+  server.set({ endsAt: new Date(clock.now() + 20 * MINUTE).toISOString() });
+  tracker.handleClock(server.body());
+  assert.equal(tracker.snapshot().announcement.kind, 'extended');
+
+  tracker.handlePhaseTransition({ sessionId: 7, phaseId: 31, phaseNumber: 1, reason: 'restart' });
+  assert.equal(tracker.snapshot().announcement, null, 'cleared at once');
+
+  // The phase has no duration now: nothing is shown and nothing said.
+  server.set({ startedAt: new Date(clock.now()).toISOString(), endsAt: null });
+  tracker.handleClock(server.body());
+  assert.equal(tracker.snapshot().state, 'hidden');
+  assert.equal(tracker.snapshot().announcement, null);
+  assert.equal(calls.changes.at(-1).announcement, null);
+});
+
+test('a new phase without a clock leaves no words of the phase before', async () => {
+  const { clock, server, tracker } = setup();
+  await tracker.start();
+  tracker.handlePhaseTransition({ sessionId: 7, phaseId: 32, phaseNumber: 2, reason: 'teacher' });
+  server.set({
+    phaseId: 32,
+    phaseNumber: 2,
+    startedAt: new Date(clock.now()).toISOString(),
+    endsAt: new Date(clock.now() + 5 * MINUTE).toISOString()
+  });
+  tracker.handleClock(server.body());
+  assert.equal(tracker.snapshot().announcement.kind, 'newPhase');
+
+  tracker.handlePhaseTransition({ sessionId: 7, phaseId: 33, phaseNumber: 3, reason: 'teacher' });
+  server.set({ phaseId: 33, phaseNumber: 3, startedAt: new Date(clock.now()).toISOString(), endsAt: null });
+  tracker.handleClock(server.body());
+  assert.equal(tracker.snapshot().state, 'hidden');
+  assert.equal(tracker.snapshot().announcement, null);
+});
+
+test('a restart with no clock after it reads the clock; a read in flight is read again', async () => {
+  const { clock, server, calls, tracker } = setup();
+  await tracker.start();
+
+  tracker.handlePhaseTransition({ sessionId: 7, phaseId: 31, phaseNumber: 1, reason: 'restart' });
+  server.set({ endsAt: new Date(clock.now() + 7 * MINUTE).toISOString() });
+  await clock.advance(3000);
+  assert.equal(calls.fetch, 2);
+  assert.equal(tracker.snapshot().display, '06:57');
+
+  // A read that left before the next restart is followed by another one.
+  const slow = deferred();
+  let reads = 0;
+  const { tracker: other, server: otherServer, clock: otherClock } = setup({
+    fetchImpl: () => {
+      reads += 1;
+      return reads === 2 ? slow.promise : otherServer.body();
+    }
+  });
+  await other.start();
+  const stale = otherServer.body();
+  other.pageVisible();
+  other.handlePhaseTransition({ sessionId: 7, phaseId: 31, phaseNumber: 1, reason: 'restart' });
+  otherServer.set({ endsAt: new Date(otherClock.now() + 4 * MINUTE).toISOString() });
+  slow.resolve(stale);
+  await otherClock.advance(0);
+  assert.equal(reads, 3);
+  assert.equal(other.snapshot().display, '04:00');
+});
+
+test('a restart of a phase the clock no longer shows, or of another session, is ignored', async () => {
+  const { server, tracker } = setup({ server: { phaseId: 32, phaseNumber: 2 } });
+  await tracker.start();
+
+  tracker.handlePhaseTransition({ sessionId: 7, phaseId: 31, phaseNumber: 1, reason: 'restart' });
+  assert.equal(tracker.snapshot().phaseId, 32);
+  assert.equal(tracker.snapshot().state, 'running');
+
+  tracker.handlePhaseTransition({ sessionId: 8, phaseId: 32, phaseNumber: 2, reason: 'restart' });
+  assert.equal(tracker.snapshot().state, 'running');
+  assert.equal(server.state.phaseId, 32);
+});

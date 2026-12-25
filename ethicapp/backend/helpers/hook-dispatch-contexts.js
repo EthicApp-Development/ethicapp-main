@@ -5,6 +5,7 @@ import {
     buildPhaseTransitionContext,
     buildStudentResponseSubmittedContext,
     PHASE_TRANSITION_HOOKS,
+    PHASE_TRANSITION_REASON,
     resolveContextItemKeys,
 } from "../external-services/hook-contexts.js";
 import { designPhaseByNumber, getActivityDesignByPhaseId } from "./activity-design.js";
@@ -65,14 +66,20 @@ function phaseIdOrNull(value) {
  * started phase for `phase-started` and `activity-started`, the ended one for
  * `phase-ended`, the phase whose deadline moved for `phase-clock-changed`.
  *
+ * `reason` says why a phase transition happens (PHASE_TRANSITION_REASON of
+ * external-services/hook-contexts.js, epic #1414): `start` by default, and
+ * `restart` for a phase restart, whose ids name the restarted phase as
+ * `phaseId`, `startedPhaseId` and `endedPhaseId`. `phase-clock-changed`
+ * carries none.
+ *
  * @param {string} hookName
  * @param {{ phaseId: number, startedPhaseId?: number|null,
- *     endedPhaseId?: number|null }} ids
+ *     endedPhaseId?: number|null, reason?: string }} ids
  * @param {Object} [dependencies] - As loadHookPhase()'s.
  * @returns {Promise<Readonly<Object>>}
  */
 export async function phaseHookContext(hookName, {
-    phaseId, startedPhaseId = null, endedPhaseId = null,
+    phaseId, startedPhaseId = null, endedPhaseId = null, reason = PHASE_TRANSITION_REASON.START,
 }, dependencies = {}) {
     if (!PHASE_HOOKS.includes(hookName)) {
         throw new TypeError(`${hookName} is not a phase hook.`);
@@ -87,6 +94,7 @@ export async function phaseHookContext(hookName, {
         startedPhase:    phaseIdOrNull(startedPhaseId),
         endedPhase:      phaseIdOrNull(endedPhaseId),
         contextItemKeys: resolveContextItemKeys(designPhase),
+        reason:          reason ?? PHASE_TRANSITION_REASON.START,
     });
 }
 
@@ -119,7 +127,8 @@ export async function activityFinishedContext(
  * @param {number} args.phaseId - The phase the response went to.
  * @param {{ id: number, phaseId: number, itemKey: string, itemType: string }} args.itemInstance
  *     The item instance answered (helpers/student-response-policy.js).
- * @param {Object} args.response - storedResponse() (helpers/response-store.js).
+ * @param {Object} args.response - storedResponse() (helpers/response-store.js),
+ *     whose `itemRevision` becomes the context's (#1431).
  * @param {Object} [dependencies] - As loadHookPhase()'s.
  * @returns {Promise<Readonly<Object>>}
  */
@@ -145,6 +154,7 @@ export async function studentResponseHookContext(
             response_schema:  response.responseSchema,
             body:             response.body,
             iteration:        response.iteration,
+            item_revision:    response.itemRevision,
         },
     });
 }

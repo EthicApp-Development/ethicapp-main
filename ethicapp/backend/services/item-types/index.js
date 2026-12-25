@@ -1,5 +1,6 @@
 export {
     ITEM_TYPE_ENTRIES,
+    classifyDefinitionChange,
     createItemTypeRegistry,
     getItemTypeRegistry,
     itemText,
@@ -7,11 +8,13 @@ export {
     reportColumns,
     reportRow,
     responseStatistics,
+    validateCorrectedDefinition,
     validateItemDefinition,
     validateResponse,
 } from "./registry.js";
 export {
     COMPLETENESS_ERROR_CODES,
+    CORRECTION_ERROR_CODES,
     ItemTypeRuntimeError,
     ItemTypeSchemaError,
     RESPONSE_ERROR_CODES,

@@ -141,6 +141,9 @@ export async function listSessionTutorModes(sessionId, query = rpg2.execSQL) {
             WHERE r.session_id = $1
               AND r.service_id = $2
               AND r.status = 'completed'
+              -- A callback discarded after a phase restart (epic #1414) is
+              -- no evaluation the participant received.
+              AND (r.adapter_result->>'status') IS DISTINCT FROM 'discarded'
             GROUP BY r.phase_id, r.item_instance_id, r.adapter_result->'payload'->>'tutorMode';
         `, params),
     ]);

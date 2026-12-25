@@ -302,7 +302,8 @@ describe("responses with their history (#1372)", { skip: SKIP_REASON }, () => {
             [first.itemInstanceId, first.id, student.uid, { value: 2 }]);
     });
 
-    it("refuses a response to a superseded item instance, and stores nothing", async () => {
+    it("refuses a response to a superseded item instance with 409 ITEM_SUPERSEDED, and stores "
+        + "nothing", async () => {
         const activity = await fixtures.createActivity(teacher, [student], PHASES);
         const first = await fixtures.startPhase(activity);
         await query("UPDATE item_instances SET superseded_at = now() WHERE id = $1;",
@@ -314,8 +315,8 @@ describe("responses with their history (#1372)", { skip: SKIP_REASON }, () => {
             { phaseId: first.id, ...answer(first, { value: 3 }) },
         ]) {
             const refused = await submit(student, activity.sessionId, body);
-            assert.equal(refused.status, 400);
-            assert.equal(refused.body.code, "QUESTION_NOT_IN_PHASE");
+            assert.equal(refused.status, 409);
+            assert.equal(refused.body.code, "ITEM_SUPERSEDED");
         }
         assert.deepEqual(await fixtures.storedResponses(student.uid, first.itemInstanceId), []);
         assert.equal(notifyTeacher.mock.callCount(), 0);

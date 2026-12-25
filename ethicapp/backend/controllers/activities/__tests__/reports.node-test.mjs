@@ -1,7 +1,8 @@
 // The activity reports of the generic model (#1375, epic #1364): the SQL of
 // the responses report per item type and of the chat transcript by room, the
-// responses CSV's columns and rows (position from 1, itemText, every
-// iteration, superseded instances on request), and the routes with fakes for
+// responses CSV's columns and rows (position from 1, itemText of the revision
+// answered, every iteration, superseded instances on request), the
+// transcript's closed rooms on request (#1421), and the routes with fakes for
 // the database, the external services registry and the audit.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -10,6 +11,7 @@ import express from "express";
 import {
     CHAT_TRANSCRIPT_COLUMNS,
     RESPONSES_REPORT_COMMON_COLUMNS,
+    ROOM_CLOSED_AT_COLUMN,
     SUPERSEDED_COLUMN,
     buildChatTranscriptSql,
     buildExternalServiceAgentsSql,
@@ -18,6 +20,7 @@ import {
     buildSessionItemTypesSql,
     buildSessionPhaseItemsSql,
     buildSessionRoomsSql,
+    chatTranscriptColumns,
 } from "../report-query-builders.js";
 import { responsesReportColumns, responsesReportRows } from "../report-rows.js";
 import { buildCsv } from "../csv-builder.js";
@@ -105,21 +108,37 @@ describe("the responses report's SQL (#1375)", () => {
 
     it("selects the keys the rows are built from, which add no CSV column", () => {
         const sql = buildResponsesReportSql();
-        assert.match(sql, /st\.id AS phase_id,\s+ii\.id AS item_instance_id,\s+ii\.item_type,\s+ii\.definition,\s+r\.body/u);
+        assert.match(sql, /st\.id AS phase_id,\s+ii\.id AS item_instance_id,\s+ii\.item_type,\s+COALESCE\(iir\.definition, ii\.definition\) AS definition,\s+r\.body/u);
         const keys = ["phase_id", "item_instance_id", "item_type", "definition", "body"];
         assert.deepEqual(keys.filter(key => responsesReportColumns(ITEM_TYPE, { includeSuperseded: true })
             .includes(key)), []);
     });
+
+    it("reads the definition of the revision each response answered, else the instance's (#1421)", () => {
+        for (const sql of [buildResponsesReportSql(), buildResponsesReportSql({ includeSuperseded: true })]) {
+            assert.match(sql, /LEFT JOIN item_instance_revisions AS iir\s+ON iir\.item_instance_id = r\.item_instance_id\s+AND iir\.revision = r\.item_revision/u);
+            assert.match(sql, /COALESCE\(iir\.definition, ii\.definition\) AS definition/u);
+            assert.doesNotMatch(sql, /corrected_by/u, "the corrector is not read");
+        }
+    });
 });
 
 describe("the chat transcript's SQL (#1375)", () => {
-    it("reads every message of every room of the session, closed rooms included", () => {
+    it("reads every message of the session's open rooms", () => {
         const sql = buildChatTranscriptSql();
         assert.match(sql, /FROM chat_messages AS cm\s+INNER JOIN chat_rooms AS cr\s+ON cr\.id = cm\.chat_room_id/u);
-        assert.match(sql, /WHERE cr\.session_id = \$1/u);
-        assert.doesNotMatch(sql, /closed_at/u);
+        assert.match(sql, /WHERE cr\.session_id = \$1\s+AND cr\.closed_at IS NULL\s+ORDER BY/u);
         assert.match(sql, /ORDER BY st\.number, cr\.group_id, cr\.id, cm\.created_at, cm\.id/u);
         assert.doesNotMatch(sql, /differential_chat|\bchat AS\b|\brut\b/iu);
+    });
+
+    it("includes the rooms a phase restart closed on request, with when they closed (#1421)", () => {
+        const sql = buildChatTranscriptSql({ includeSuperseded: true });
+        assert.match(sql, /WHERE cr\.session_id = \$1\s+ORDER BY/u);
+        assert.doesNotMatch(sql, /closed_at IS NULL/u);
+        for (const variant of [sql, buildChatTranscriptSql()]) {
+            assert.match(variant, /cr\.closed_at AS room_closed_at/u);
+        }
     });
 
     it("attributes a message to its participant or external agent, with the agent's per-room name (#1026)", () => {
@@ -148,6 +167,13 @@ describe("the chat transcript's SQL (#1375)", () => {
         const keys = ["phase_id", "item_instance_id", "external_service_result_id", "external_agent_name"];
         assert.deepEqual(keys.filter(key => CHAT_TRANSCRIPT_COLUMNS.includes(key)), []);
     });
+
+    it("has the room_closed_at column only when closed rooms are included", () => {
+        assert.deepEqual(chatTranscriptColumns(), [...CHAT_TRANSCRIPT_COLUMNS]);
+        assert.deepEqual(chatTranscriptColumns({ includeSuperseded: true }),
+            [...CHAT_TRANSCRIPT_COLUMNS, ROOM_CLOSED_AT_COLUMN]);
+        assert.equal(CHAT_TRANSCRIPT_COLUMNS.includes(ROOM_CLOSED_AT_COLUMN), false);
+    });
 });
 
 describe("the session's item types and contributed rows' scope (#1375)", () => {
@@ -161,6 +187,7 @@ describe("the session's item types and contributed rows' scope (#1375)", () => {
         assert.match(buildSessionPhaseItemsSql(),
             /FROM stages AS st\s+LEFT JOIN item_instances AS ii\s+ON ii\.phase_id = st\.id\s+WHERE st\.sesid = \$1/u);
         assert.match(buildSessionGroupsSql(), /FROM teams AS t\s+WHERE t\.sesid = \$1/u);
+        assert.match(buildSessionRoomsSql(), /cr\.group_id AS team_id,\s+cr\.closed_at\s+FROM/u);
         assert.match(buildSessionRoomsSql(),
             /FROM chat_rooms AS cr\s+WHERE cr\.session_id = \$1\s+ORDER BY cr\.phase_id, cr\.group_id, cr\.closed_at IS NULL DESC, cr\.id DESC/u);
         assert.match(buildExternalServiceAgentsSql(), /WHERE esa\.service_id = ANY\(\$1::text\[\]\)/u);
@@ -223,6 +250,23 @@ describe("the responses CSV's columns and rows (#1375)", () => {
 
         assert.deepEqual(rows.map(row => [row.id, row.iteration, row.item_revision, row.selected_value,
             row.comment]), [[1, 1, 1, 5, "Porque sí"], [2, 2, 1, 6, null], [3, 3, 2, 2, null]]);
+    });
+
+    it("gives each revision its own text, a response's revision's (#1421)", () => {
+        const rows = responsesReportRows([
+            sqlResponse(1, { definition: definition({ q_text: "First wording", q_text_content_type: "text/plain" }) }),
+            sqlResponse(2, { item_revision: 2, user_id: 32,
+                definition: definition({ q_text: "Second wording", q_text_content_type: "text/plain",
+                    l_pole: "Never" }) }),
+            sqlResponse(3, { user_id: 33,
+                definition: definition({ q_text: "First wording", q_text_content_type: "text/plain" }) }),
+        ]);
+
+        assert.deepEqual(rows.map(row => [row.id, row.item_revision, row.item_text, row.left_pole]), [
+            [1, 1, "First wording", "No"],
+            [2, 2, "Second wording", "Never"],
+            [3, 1, "First wording", "No"],
+        ]);
     });
 
     it("writes a superseded instance's responses with the superseded column", () => {
@@ -464,6 +508,38 @@ describe("the report routes (#1375)", () => {
         assert.equal(collected[0].context.itemType, null);
         assert.equal(audit.calls[0][1].itemType, null);
         assert.equal(audit.calls[0][1].reportType, "chat_transcript");
+        assert.equal(audit.calls[0][1].metadata.includeSuperseded, false);
+    });
+
+    it("includes the closed rooms on request, with the room_closed_at column (#1421)", async () => {
+        const row = (id, chatRoomId, roomClosedAt) => ({
+            id, chat_room_id: chatRoomId, phase_number: 1, team_id: 4, user_id: 31,
+            external_agent_id: null, author_role: "A", author_name: "Ana", gender: "F",
+            external_service_id: null, message: `Message ${id}`, reply_to: null, item_key: null,
+            time: new Date("2026-10-01T10:00:00.000Z"), room_closed_at: roomClosedAt,
+            phase_id: 71, item_instance_id: null, external_service_result_id: null,
+            external_agent_name: null,
+        });
+        const { router, database, audit } = routerWith({ database: fakeDatabase({ messages: [
+            row(501, 90, new Date("2026-10-01T09:30:00.000Z")),
+            row(502, 91, null),
+        ] }) });
+        const response = await request(router, "/activity/12/chat_transcript?include_superseded=true");
+
+        assert.equal(response.status, 200);
+        const [header, ...records] = csvRecords(response.text);
+        assert.deepEqual(header, [...CHAT_TRANSCRIPT_COLUMNS, ROOM_CLOSED_AT_COLUMN]);
+        assert.deepEqual(records.map(record => [record[0], record[1], record.at(-1)]),
+            [["501", "90", "2026-10-01T09:30:00.000Z"], ["502", "91", ""]]);
+        const transcriptQuery = database.calls.find(call => /FROM chat_messages AS cm/u.test(call.sql));
+        assert.doesNotMatch(transcriptQuery.sql, /closed_at IS NULL/u);
+        assert.equal(audit.calls[0][1].metadata.includeSuperseded, true);
+
+        // Any other value leaves the closed rooms out.
+        const other = routerWith();
+        await request(other.router, "/activity/12/chat_transcript?include_superseded=1");
+        assert.match(other.database.calls.find(call => /FROM chat_messages AS cm/u.test(call.sql)).sql,
+            /AND cr\.closed_at IS NULL/u);
     });
 
     it("marks the audit row failed and answers 500 when the report cannot be built", async () => {

@@ -7,7 +7,9 @@
 
 import { phaseModeKey } from "./activity-bar.js";
 
-export const DASHBOARD_TABS = Object.freeze(["responses", "case", "design", "participants"]);
+export const DASHBOARD_TABS = Object.freeze([
+    "responses", "case", "design", "participants",
+]);
 export const DEFAULT_DASHBOARD_TAB = "responses";
 
 // From this viewport width the rail is wide enough to open the "This phase"
@@ -39,6 +41,16 @@ export function dashboardTab(tab) {
 // flag keeps them on.
 export function aiServicesTurnedOff(descriptor) {
     return descriptor?.aiServicesEnabled === false;
+}
+
+// The id of the activity's phase in progress, or null. A finished activity
+// has none, although its descriptor still names its last phase as
+// `currentPhase` (#1440).
+export function currentPhaseIdOf(descriptor) {
+    if (!descriptor || descriptor.status === "finished") {
+        return null;
+    }
+    return descriptor.currentPhase?.id ?? null;
 }
 
 // Whether the "This phase" card starts open at this viewport width.

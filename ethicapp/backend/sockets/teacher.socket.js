@@ -90,8 +90,11 @@ const teacherSocketInit = createTeacherSocketInit();
  *   activity moved to phase `phaseId` (number `phaseNumber`, from 1). `reason`
  *   is what started it, the phase's `start_trigger`: "teacher" for a teacher's
  *   request (from this dashboard or another one of the same activity),
- *   "deadline" for the deadline runner of a hard-mode activity (#1113). The
- *   same payload as the students' event (#1111).
+ *   "deadline" for the deadline runner of a hard-mode activity (#1113), and
+ *   "restart" when the teacher restarted the current phase (#1417): the
+ *   phase keeps its id and number, with new item instances, new chat rooms
+ *   for the same groups and a new clock. The same payload as the students'
+ *   event (#1111).
  * - `onPhaseClock` `{ sessionId, timeMode, finished, phaseId, phaseNumber,
  *   startedAt, endsAt, isLastPhase, serverNow }`: the phase clock after a
  *   change, the answer of GET /activities/:id/clock (helpers/phase-clock.js
@@ -100,11 +103,30 @@ const teacherSocketInit = createTeacherSocketInit();
  *   (#1112). It is read after the change, so it always describes the
  *   activity's current phase. Times are ISO 8601 strings; `serverNow` is the
  *   database's time, for the client's clock offset.
+ * - `onItemsCorrected` `{ sessionId, phaseId, phaseNumber, items:
+ *   [{ itemInstanceId, revision }], instructionsCorrected }` (epic #1414,
+ *   #1418): the text of items or of the instructions of phase `phaseId`
+ *   (number `phaseNumber`, from 1) was corrected, from this dashboard or
+ *   another one of the same activity. `items` lists each corrected item
+ *   instance with its new revision, and is empty for an instructions
+ *   correction, which sets `instructionsCorrected`. A correction of a phase
+ *   not started yet changes only the design snapshot: `phaseId` is null and
+ *   `items` empty. The same payload as the students' event.
  * - `onPhaseDeadlineReached` `{ sessionId, phaseId, isLastPhase }`: the
  *   deadline of phase `phaseId` passed in a hard-mode activity and the
  *   deadline runner (#1113) started no phase, which happens on the last phase
  *   (`isLastPhase: true`): the activity stays open until the teacher finishes
  *   it (decision of 2026-11-04).
+ * - `onActivityFinished` `{ sessionId, finishedAt }` (#1440): the activity
+ *   was finished, from a dashboard of the activity or by the internal
+ *   endpoint that finishes a forgotten teacher's activities (#877), both
+ *   through helpers/activity-finish-helper.js. `finishedAt` is the
+ *   session's end time, an ISO 8601 string, or null for a session finished
+ *   before V41 and finished again. It is sent once per finish, in the
+ *   finish's notice step, through the same notice queue as the students'
+ *   `onEndSession`, so it follows any earlier phase event; a finish resumed
+ *   after a failure may send it again. The activity has no current phase
+ *   from then on.
  *
  * Room `teacher-group-<groupId>`, joined with `joinGroupChat`:
  *
@@ -176,6 +198,14 @@ const toTeacherNotifications = (socketNamespace) => {
 
         phaseDeadlineReached: (sessionId, deadline) => {
             socketNamespace.to(`session-${sessionId}`).emit("onPhaseDeadlineReached", deadline);
+        },
+
+        itemsCorrected: (sessionId, correction) => {
+            socketNamespace.to(`session-${sessionId}`).emit("onItemsCorrected", correction);
+        },
+
+        activityFinished: (sessionId, notice) => {
+            socketNamespace.to(`session-${sessionId}`).emit("onActivityFinished", notice);
         },
     };
 };

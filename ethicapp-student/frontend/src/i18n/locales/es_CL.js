@@ -160,6 +160,7 @@ const esCL = {
       noActivePhase: 'La actividad no tiene una fase en curso. Espera a que el profesor la inicie.',
       phaseChanged: 'La actividad pasó a otra fase. Actualizamos la vista para que respondas la fase actual.',
       questionNotInPhase: 'Este ítem ya no es parte de la fase actual. Actualiza la página e inténtalo de nuevo.',
+      itemSuperseded: 'La fase comenzó de nuevo y este ítem fue reemplazado. Actualizamos la vista para que lo respondas otra vez.',
       invalidRequest: 'No fue posible enviar tu respuesta. Actualiza la página e inténtalo de nuevo.',
       invalidResponse: 'Tu respuesta no cumple lo que pide este ítem. Revísala e inténtalo de nuevo.',
       itemNotAnswerable: 'Este ítem no recibe respuestas. Avísale al docente.'
@@ -216,6 +217,7 @@ const esCL = {
     extended: 'El docente agregó tiempo',
     announceFiveMinutes: 'Quedan 5 minutos.',
     announceNewPhase: 'Comenzó una nueva fase. Tiempo restante: {{time}}.',
+    announceRestarted: 'La fase comenzó de nuevo. Tiempo restante: {{time}}.',
     announceExtended: 'El docente agregó tiempo. Tiempo restante: {{time}}.',
     hour: 'hora',
     hours: 'horas',
@@ -243,6 +245,13 @@ const esCL = {
     taskOpenMissingValue: 'Se acabó el tiempo y esta respuesta no se envió porque falta elegir un valor de la escala. Puedes completarla y enviarla mientras la actividad siga abierta.',
     taskOpenMissingJustification: 'Se acabó el tiempo y esta respuesta no se envió porque falta la justificación. Puedes completarla y enviarla mientras la actividad siga abierta.',
     taskOpenJustificationTooShort: 'Se acabó el tiempo y esta respuesta no se envió porque la justificación tiene menos palabras que el mínimo. Puedes completarla y enviarla mientras la actividad siga abierta.'
+  },
+  activityChanges: {
+    questionCorrected: 'Se editó una pregunta de la fase {{number}}.',
+    questionsCorrected: 'Se editaron {{count}} preguntas de la fase {{number}}.',
+    instructionsCorrected: 'Se editaron las instrucciones de la fase {{number}}.',
+    phaseRestarted: 'La fase {{number}} comienza de nuevo. Responde sus preguntas desde el principio.',
+    dismissNotice: 'Cerrar aviso'
   },
   notFound: {
     title: 'Página no encontrada',

@@ -12,6 +12,7 @@ import {
     HOOK_CONTEXT_VERSION,
     HOOK_SOURCE_KIND,
     PHASE_TRANSITION_HOOKS,
+    PHASE_TRANSITION_REASON,
     resolveContextItemKeys,
 } from "../hook-contexts.js";
 import { JOB_SOURCE_KIND } from "../../services/external-service-jobs.service.js";
@@ -112,6 +113,7 @@ test("student-response-submitted: the response, its item instance and the phase"
         userId:         77,
         responseId:     9001,
         itemInstanceId: 501,
+        itemRevision:   1,
         itemKey:        ITEM_KEY,
         itemType:       "semantic-differential",
         responseSchema: "semantic-differential-response/v1",
@@ -133,6 +135,20 @@ test("student-response-submitted: an individual response has no group; the body 
     assert.equal(context.body.value, 4);
 });
 
+test("student-response-submitted: carries the revision of the item answered (#1431)", () => {
+    const context = buildStudentResponseSubmittedContext({
+        session,
+        phase,
+        itemInstance: itemInstanceRow({ revision: 3 }),
+        response:     responseRow({ item_revision: 2, iteration: 4 }),
+    });
+
+    // The stored response's revision, not the instance's current one: a
+    // response to the previous revision still names it.
+    assert.equal(context.itemRevision, 2);
+    assert.equal(context.contextVersion, 2, "the field is additive");
+});
+
 test("student-response-submitted: refuses rows that do not belong together or are malformed", () => {
     const build = overrides => () => buildStudentResponseSubmittedContext({
         session,
@@ -148,6 +164,10 @@ test("student-response-submitted: refuses rows that do not belong together or ar
     assert.throws(build({ response: { iteration: -1 } }), /iteration/u);
     assert.throws(build({ response: { iteration: 0 } }), /iteration/u);
     assert.throws(build({ response: { iteration: 1.5 } }), /iteration/u);
+    assert.throws(build({ response: { item_revision: undefined } }), /itemRevision/u);
+    assert.throws(build({ response: { item_revision: 0 } }), /itemRevision/u);
+    assert.throws(build({ response: { item_revision: "2" } }), /itemRevision/u);
+    assert.throws(build({ response: { item_revision: 1.5 } }), /itemRevision/u);
     assert.throws(build({ response: { body: "4" } }), /body/u);
     assert.throws(build({ response: { response_schema: "semantic-differential/v1" } }), /responseSchema/u);
     assert.throws(build({ itemInstance: { item_key: ITEM_KEY.toUpperCase() } }), /itemKey/u);
@@ -316,6 +336,7 @@ test("phase transitions: phase-started, activity-started and phase-ended", () =>
         phaseNumber:     2,
         startedPhaseId:  22,
         endedPhaseId:    21,
+        reason:          "start",
         contextItemKeys: [ITEM_KEY],
     });
 
@@ -324,14 +345,15 @@ test("phase transitions: phase-started, activity-started and phase-ended", () =>
     });
     assertV2(activityStarted);
     assert.equal(activityStarted.endedPhaseId, null);
+    assert.equal(activityStarted.reason, "start");
 
     const ended = buildPhaseTransitionContext("phase-ended", {
         session, phase: previous, startedPhase: phase, endedPhase: previous, contextItemKeys: [],
     });
     assertV2(ended);
     assert.deepEqual(
-        [ended.phaseId, ended.phaseNumber, ended.startedPhaseId, ended.endedPhaseId],
-        [21, 1, 22, 21]
+        [ended.phaseId, ended.phaseNumber, ended.startedPhaseId, ended.endedPhaseId, ended.reason],
+        [21, 1, 22, 21, "start"]
     );
     assert.deepEqual(PHASE_TRANSITION_HOOKS, ["phase-started", "phase-ended", "activity-started"]);
 });
@@ -346,6 +368,52 @@ test("phase transitions: refuses another hook or a phase the hook is not about",
     assert.throws(() => buildPhaseTransitionContext("phase-ended", {
         session, phase, startedPhase: phase, contextItemKeys: [],
     }), /not the phase it is about/u);
+});
+
+test("phase transitions: a restart ends and starts the same phase (epic #1414)", () => {
+    const restart = { session, phase, startedPhase: phase, endedPhase: phase,
+        contextItemKeys: [ITEM_KEY], reason: "restart" };
+
+    const ended = buildPhaseTransitionContext("phase-ended", restart);
+    const started = buildPhaseTransitionContext("phase-started", restart);
+
+    for (const context of [ended, started]) {
+        assertV2(context);
+        assert.deepEqual(context, {
+            contextVersion:  2,
+            sessionId:       11,
+            phaseId:         22,
+            phaseKey:        PHASE_KEY,
+            phaseNumber:     2,
+            startedPhaseId:  22,
+            endedPhaseId:    22,
+            reason:          "restart",
+            contextItemKeys: [ITEM_KEY],
+        });
+    }
+    assert.deepEqual(PHASE_TRANSITION_REASON, { START: "start", RESTART: "restart" });
+});
+
+test("phase transitions: refuses an unknown reason, and a restart of two phases or of the activity", () => {
+    const previous = { id: 21, number: 1, key: "2c3d4e5f-6a7b-4c8d-ae9f-0a1b2c3d4e5f" };
+
+    for (const reason of ["resume", "", null, 1]) {
+        assert.throws(() => buildPhaseTransitionContext("phase-started", {
+            session, phase, startedPhase: phase, contextItemKeys: [], reason,
+        }), /needs a reason among start, restart/u, String(reason));
+    }
+    assert.throws(() => buildPhaseTransitionContext("phase-started", {
+        session, phase, startedPhase: phase, endedPhase: previous, contextItemKeys: [],
+        reason: "restart",
+    }), /ends and starts the same phase/u);
+    assert.throws(() => buildPhaseTransitionContext("phase-ended", {
+        session, phase, startedPhase: null, endedPhase: phase, contextItemKeys: [],
+        reason: "restart",
+    }), /ends and starts the same phase/u);
+    assert.throws(() => buildPhaseTransitionContext("activity-started", {
+        session, phase, startedPhase: phase, endedPhase: phase, contextItemKeys: [],
+        reason: "restart",
+    }), /never a restart/u);
 });
 
 test("phase-clock-changed: the phase whose deadline moved", () => {

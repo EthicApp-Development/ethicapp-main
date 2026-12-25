@@ -167,3 +167,44 @@ test('results with the same time are ordered by arrival, and those without a tim
     ['result:b', 'result:a', 'local:no-time']
   );
 });
+
+test('after a phase restart, results about instances the phase no longer lists are not shown (#1443)', () => {
+  // Shown before the restart: feedback on instance 30 of phase 20, and on
+  // instance 40 of phase 21.
+  const shown = mergeExternalResults([], loadedExternalResults([
+    routeEntry({ resultId: '1', phaseId: 20, itemInstanceId: 30 }),
+    routeEntry({ resultId: '2', phaseId: 21, itemInstanceId: 40 })
+  ]));
+  // The reload after the restart: the route leaves out the superseded
+  // feedback, and brings the new run's and a result about no item.
+  const reloaded = mergeExternalResults(shown, loadedExternalResults([
+    routeEntry({ resultId: '2', phaseId: 21, itemInstanceId: 40 }),
+    routeEntry({ resultId: '3', phaseId: 20, itemInstanceId: 31, publishedAt: '2026-11-05T10:10:00.000Z' }),
+    routeEntry({ resultId: '4', phaseId: 20, itemInstanceId: null, publishedAt: '2026-11-05T10:05:00.000Z' })
+  ]));
+  // The state lists phase 20's new instance 31 only.
+  const phases = [
+    { id: 20, tasks: [{ itemInstanceId: 31, order: 1 }] },
+    { id: 21, tasks: [{ itemInstanceId: 40, order: 1 }] }
+  ];
+
+  const byPhaseId = groupExternalResultsByPhase(reloaded, phases);
+
+  assert.equal(reloaded.length, 4, 'a merge never drops a result');
+  assert.deepEqual(byPhaseId[20].map((result) => result.key), ['result:3', 'result:4']);
+  assert.deepEqual(byPhaseId[21].map((result) => result.key), ['result:2']);
+});
+
+test('the results of a phase whose items are not known are all shown', () => {
+  const results = loadedExternalResults([
+    routeEntry({ resultId: '1', phaseId: 20, itemInstanceId: 30 }),
+    routeEntry({ resultId: '2', phaseId: 21, itemInstanceId: 40 })
+  ]);
+
+  // Phase 20 is not in the state yet; phase 21's tasks could not be read.
+  const byPhaseId = groupExternalResultsByPhase(results, [{ id: 21, tasks: [] }]);
+
+  assert.deepEqual(byPhaseId[20].map((result) => result.key), ['result:1']);
+  assert.deepEqual(byPhaseId[21].map((result) => result.key), ['result:2']);
+  assert.deepEqual(groupExternalResultsByPhase(results, null)[20].map((result) => result.key), ['result:1']);
+});

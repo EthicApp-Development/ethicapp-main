@@ -89,27 +89,29 @@ test('concurrent first publishes all succeed once connected', async () => {
   assert.deepEqual(results, [true, true]);
 });
 
+// "Fails fast" is checked against half of the wait it must not repeat, so a
+// loaded machine (image builds under emulation) cannot make it fail.
 test('initial wait is bounded, then publishing fails fast', async () => {
   const fake = createFakeRedisFactory({ connects: false });
-  const publisher = createPublisher(fake, { initialConnectionTimeoutMs: 30 });
+  const publisher = createPublisher(fake, { initialConnectionTimeoutMs: 1000 });
 
   let start = Date.now();
   assert.equal(await publisher.publish('session-participant-joined', 1, PAYLOAD), false);
-  assert.ok(Date.now() - start >= 25, 'first publish waits for the timeout');
+  assert.ok(Date.now() - start >= 990, 'first publish waits for the timeout');
 
   start = Date.now();
   assert.equal(await publisher.publish('session-participant-joined', 1, PAYLOAD), false);
-  assert.ok(Date.now() - start < 20, 'later publishes do not wait again');
+  assert.ok(Date.now() - start < 500, 'later publishes do not wait again');
 });
 
 test('an outage after the initial connection fails fast', async () => {
   const fake = createFakeRedisFactory({ connectDelayMs: 5 });
-  const publisher = createPublisher(fake, { initialConnectionTimeoutMs: 1000 });
+  const publisher = createPublisher(fake, { initialConnectionTimeoutMs: 5000, publishTimeoutMs: 5000 });
 
   assert.equal(await publisher.publish('session-participant-joined', 1, PAYLOAD), true);
   fake.created[0].isReady = false;
 
   const start = Date.now();
   assert.equal(await publisher.publish('session-participant-joined', 1, PAYLOAD), false);
-  assert.ok(Date.now() - start < 20);
+  assert.ok(Date.now() - start < 2500, 'waits for neither timeout');
 });

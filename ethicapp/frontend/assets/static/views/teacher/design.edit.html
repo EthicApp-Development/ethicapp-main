@@ -89,13 +89,27 @@
                     </design-error-summary>
                 </div>
             </div>
+            <!-- A save refused because the design changed since it was loaded (#1438): nothing was saved; reloading discards the unsaved changes. -->
+            <div class="row" ng-if="dec.designChanged">
+                <div class="col-md-12">
+                    <div class="alert alert-warning design-editor-changed" role="alert" data-testid="design-editor-changed">
+                        <p><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {{ 'design_editor_changed_text' | translate }}</p>
+                        <p>
+                            <button type="button" class="btn btn-default btn-sm" ng-click="dec.reloadStoredDesign()">
+                                <i class="fa-solid fa-rotate" aria-hidden="true"></i> {{ 'design_editor_changed_reload' | translate }}
+                            </button>
+                            <span class="help-block">{{ 'design_editor_changed_reload_help' | translate }}</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
             <div class="row">
                 <div class="col-md-12 text-center">
                     <div class="action-buttons">
                         <button class="btn btn-default btn-sm" ng-click="dec.addPhase()">
                             <i class="fa-solid fa-plus text-success"></i> {{ 'add_phase_button_text' | translate }}
                         </button>
-                        <button class="btn btn-default btn-sm" ng-click="dec.saveDesign()">
+                        <button class="btn btn-default btn-sm" ng-click="dec.saveDesign()" ng-disabled="dec.saving">
                             <i class="fa-solid fa-save"></i> {{ 'save_design_button_text' | translate }}
                         </button>
                     </div>
@@ -210,7 +224,7 @@
                             <previous-phases-selector phase="phase" phase-index="$index" design="dec.design"></previous-phases-selector>
                         </div>
                     </div>
-                    <div class="row" ng-if="dec.externalServices.length > 0">
+                    <div class="row" ng-if="dec.showsExternalServices(phase)">
                         <div class="col-md-12">
                             <h4>{{ 'external_services_title' | translate }}</h4>
                             <p class="help-block">{{ 'external_services_phase_help' | translate }}</p>
@@ -249,6 +263,22 @@
                                         {{ input.messageKey | translate }}
                                     </li>
                                 </ul>
+                            </div>
+                            <!-- Services the phase enables that this installation does not register (#1413): unchecking one removes it and its settings. -->
+                            <div class="external-service-option external-service-unlisted"
+                                ng-repeat="serviceId in dec.unlistedServiceIds(phase) track by serviceId"
+                                data-testid="unlisted-external-service">
+                                <div class="checkbox">
+                                    <label>
+                                        <input
+                                            type="checkbox"
+                                            checked
+                                            ng-click="dec.removeUnlistedService(phase, serviceId)">
+                                        <strong>{{ serviceId }}</strong>
+                                        <span class="text-muted">({{ 'external_services_unlisted_note' | translate }})</span>
+                                    </label>
+                                </div>
+                                <p class="help-block">{{ 'external_services_unlisted_help' | translate }}</p>
                             </div>
                             <!-- The questions the phase's agents receive (#1329), once a service is enabled. -->
                             <context-items-picker

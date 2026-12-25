@@ -37,7 +37,8 @@ function makeDatabase() {
     const jobs = [];
     const results = [];
     let clock = 0;
-    const database = { jobs, results, beforeClaim: null };
+    // `closedRooms`: the chat rooms a phase restart closed (epic #1414).
+    const database = { jobs, results, beforeClaim: null, closedRooms: new Set() };
 
     const sameRoom = (left, right) => left.service_id === right.service_id
         && left.session_id === right.session_id
@@ -51,7 +52,7 @@ function makeDatabase() {
         // ExternalServiceJobsService.createResult()
         if (text.startsWith("SELECT id, status, session_id")) {
             return jobs.filter(job => job.id === params[0] && job.service_id === params[1])
-                .map(job => ({ ...job }));
+                .map(job => ({ ...job, chat_room_closed: database.closedRooms.has(job.chat_room_id) }));
         }
         if (text.startsWith("SELECT 1 FROM external_service_jobs")) {
             return jobs.filter(job => job.id === params[0]).map(() => ({ "?column?": 1 }));
@@ -91,6 +92,10 @@ function makeDatabase() {
                 return [];
             }
             Object.assign(row, { status, job_id: jobId, correlation_id: correlationId });
+            // discardResult() records the discard (epic #1414).
+            if (text.includes("adapter_result = $6::jsonb")) {
+                row.adapter_result = JSON.parse(params[5]);
+            }
             return [{ ...row }];
         }
         if (text.startsWith("SELECT status FROM external_service_results WHERE id = $1")) {
@@ -105,12 +110,18 @@ function makeDatabase() {
         }
         // Hook jobs: updateJobStatus(), claimResult() advancing a hook job, and
         // createJob() from dispatchHook().
+        // A cancelled job (updateJobStatus()) or a terminal one (the claim)
+        // keeps its status (epic #1414), and the update returns no row.
         if (text.startsWith("UPDATE external_service_jobs SET status = $2, updated_at = now()")) {
             const job = jobs.find(candidate => candidate.id === params[0]);
-            if (job) {
-                job.status = params[1];
+            const kept = text.includes("status <> ALL($3::text[])")
+                ? params[2]
+                : text.includes("status <> $3") ? [params[2]] : [];
+            if (!job || kept.includes(job.status)) {
+                return [];
             }
-            return [];
+            job.status = params[1];
+            return [{ id: job.id }];
         }
         if (text.startsWith("INSERT INTO external_service_jobs (id, service_id")) {
             const [serviceId, hookName, status, sessionId, phaseId] = params;
@@ -176,11 +187,13 @@ function makeDatabase() {
             return [];
         }
         if (text.startsWith("UPDATE external_service_jobs SET status = $4")) {
-            const [serviceId, sessionId, phaseId, closed, kind, liveStatuses] = params;
+            const [serviceId, sessionId, phaseId, closed, kind, liveStatuses, closedRoomsOnly] = params;
             const closing = jobs.filter(job => job.kind === kind
                 && (serviceId === null || job.service_id === serviceId)
                 && job.session_id === sessionId && (phaseId === null || job.phase_id === phaseId)
-                && liveStatuses.includes(job.status));
+                && liveStatuses.includes(job.status)
+                && (!closedRoomsOnly || job.chat_room_id === null
+                    || database.closedRooms.has(job.chat_room_id)));
             closing.forEach(job => { job.status = closed; });
             return closing.map(job => ({ id: job.id }));
         }
@@ -212,7 +225,14 @@ function makeLookups(world) {
         },
         isAiAdditionsConfigured:    async () => world.connected,
         callbackDestinationLookups: {
-            loadReferences: testReferenceLoader(),
+            // `world.chatRooms` adds or replaces rows (a phase restart).
+            loadReferences: (() => {
+                const base = testReferenceLoader();
+                return {
+                    ...base,
+                    loadChatRoom: async id => world.chatRooms.get(id) ?? base.loadChatRoom(id),
+                };
+            })(),
             loadPhaseState: async ({ sessionId, groupId }) => {
                 if (world.failPhaseState) {
                     throw new Error("database unavailable");
@@ -236,7 +256,12 @@ function makeLookups(world) {
 // id; `failRooms` lists rooms whose creation fails. `database` lets a fresh
 // registry and adapter (a restarted process) share the tables of another.
 async function makeHarness({ echo = () => true, failRooms = [], database = makeDatabase() } = {}) {
-    const world = { connected: true, currentPhase: { 10: 2 }, failPhaseState: false };
+    // `phaseRooms` replaces a phase's open chat rooms, and `chatRooms` the
+    // rows the callbacks read, after a phase restart (epic #1414).
+    const world = {
+        connected: true, currentPhase: { 10: 2 }, failPhaseState: false,
+        phaseRooms: {}, chatRooms: new Map(),
+    };
     const lookups = makeLookups(world);
     const roomJobsService = new ExternalServiceRoomJobsService({ dbQuery: database.dbQuery });
     const registry = new ExternalServicesRegistry({
@@ -298,10 +323,11 @@ async function makeHarness({ echo = () => true, failRooms = [], database = makeD
         roomJobs:                   createRoomJobsAccess(roomJobsService, SERVICE_ID),
         polyadicBridgeDependencies: {
             // The open chat rooms of session 10's phases (fixtures/chat-room-references.mjs).
-            getPhaseRooms:              async phaseId => [301, 302].map(groupId => ({
-                chatRoomId: Number(`10${phaseId}${groupId}`),
-                groupId,
-            })),
+            getPhaseRooms:              async phaseId => world.phaseRooms[phaseId]
+                ?? [301, 302].map(groupId => ({
+                    chatRoomId: Number(`10${phaseId}${groupId}`),
+                    groupId,
+                })),
             getPhaseContextItems:       async () => [],
             getCaseIdBySessionId:       async () => 51,
             getCaseDocumentRawText:     async () => "Case",
@@ -736,3 +762,134 @@ test("room jobs: a callback on a room job that names a room of another session i
         assert.deepEqual(delivered.outcomes.map(outcome => outcome.status), ["fulfilled"]);
         assert.equal(harness.published[0].chatRoomId, 102301);
     }));
+
+// A phase restart of phase 2 of session 10 (epic #1414), as the restart's
+// transaction leaves it before it dispatches the hooks: rooms 102301 and
+// 102302 closed, and 202301 and 202302 opened for the same groups.
+function restartPhaseTwo(harness) {
+    const closedAt = "2026-12-23T10:00:00Z";
+    for (const [oldId, newId, groupId] of [[102301, 202301, 301], [102302, 202302, 302]]) {
+        harness.database.closedRooms.add(oldId);
+        harness.world.chatRooms.set(oldId, {
+            id: oldId, session_id: 10, phase_id: 2, group_id: groupId, closed_at: closedAt,
+        });
+        harness.world.chatRooms.set(newId, {
+            id: newId, session_id: 10, phase_id: 2, group_id: groupId, closed_at: null,
+        });
+    }
+    harness.world.phaseRooms[2] = [
+        { chatRoomId: 202301, groupId: 301 },
+        { chatRoomId: 202302, groupId: 302 },
+    ];
+}
+
+const RESTART = Object.freeze({
+    sessionId: 10, phaseId: 2, startedPhaseId: 2, endedPhaseId: 2, reason: "restart",
+});
+
+test("restart: phase-ended then phase-started close the old rooms and their room jobs, and open the new ones (epic #1414)", async () => {
+    const harness = await makeHarness();
+    await harness.dispatch("phase-started", { sessionId: 10, phaseId: 2, startedPhaseId: 2 });
+    const oldJob = harness.roomJobOf("ethicapp-r102301");
+
+    restartPhaseTwo(harness);
+    // The restart awaits phase-ended before it dispatches phase-started.
+    assert.equal(await harness.dispatch("phase-ended", RESTART), 1);
+    assert.deepEqual(harness.closeRequests, ["ethicapp-r102301", "ethicapp-r102302"]);
+    assert.equal(await harness.dispatch("phase-started", RESTART), 1);
+
+    assert.deepEqual(roomJobsOf(harness).map(row => [row.provider_reference, row.status]), [
+        ["ethicapp-r102301", JOB_STATUS.CLOSED],
+        ["ethicapp-r102302", JOB_STATUS.CLOSED],
+        ["ethicapp-r202301", JOB_STATUS.OPEN],
+        ["ethicapp-r202302", JOB_STATUS.OPEN],
+    ]);
+    assert.deepEqual(harness.sessionRequests.map(request => request.room), [
+        "ethicapp-r102301", "ethicapp-r102302", "ethicapp-r202301", "ethicapp-r202302",
+    ]);
+    assert.equal(harness.roomJobOf("ethicapp-r202301").chat_room_id, 202301);
+    assert.deepEqual(harness.hookResults, []);
+
+    // The new room takes its callbacks.
+    const newJob = harness.roomJobOf("ethicapp-r202301");
+    const delivered = await harness.callback({ room: "ethicapp-r202301", correlationId: newJob.id });
+    assert.equal(delivered.outcomes.length, 1);
+    assert.equal(harness.published.length, 1);
+    assert.equal(harness.published[0].chatRoomId, 202301);
+    assert.equal(oldJob.status, JOB_STATUS.CLOSED);
+});
+
+test("restart: a late Polyadic message for a closed room inserts nothing and is stored (epic #1414)", async () => {
+    const harness = await makeHarness();
+    await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
+    const oldJob = harness.roomJobOf("ethicapp-r102301");
+
+    restartPhaseTwo(harness);
+    await harness.dispatch("phase-ended", RESTART);
+    await harness.dispatch("phase-started", RESTART);
+
+    const late = await harness.callback({ correlationId: oldJob.id });
+
+    assert.equal(late.resultRecord.discarded, "room-closed");
+    assert.deepEqual(late.outcomes, [], "no handler ran");
+    assert.deepEqual(harness.published, [], "no chat message");
+    const stored = harness.database.results.at(-1);
+    assert.equal(stored.status, RESULT_STATUS.COMPLETED);
+    assert.equal(stored.job_id, oldJob.id);
+    assert.deepEqual(stored.adapter_result,
+        { hook: "callback-received", status: "discarded", discarded: "room-closed" });
+    assert.equal(oldJob.status, JOB_STATUS.CLOSED, "the room job keeps its status");
+
+    // A retry of the same event is a duplicate.
+    const retry = await harness.registry.dispatchServiceHook("callback-received", SERVICE_ID, {
+        correlationId:  oldJob.id,
+        eventId:        stored.event_id,
+        requestPayload: { room: "ethicapp-r102301", evaluations: [] },
+    });
+    assert.equal(retry.resultRecord.is_duplicate, true);
+});
+
+test("restart: a room a message opened in the new run before phase-ended stays open (epic #1414)", async () => {
+    const harness = await makeHarness();
+    await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
+
+    restartPhaseTwo(harness);
+    // A participant writes in the new room before the restart's hooks run.
+    await harness.runHook("chat-message-received", {
+        sessionId: 10, phaseId: 2, groupId: 301, chatRoomId: 202301, userId: 9,
+        correlationId: "job-message", content: "Hello", contextItemKeys: [],
+    });
+    await harness.dispatch("phase-ended", RESTART);
+
+    assert.deepEqual(harness.closeRequests, ["ethicapp-r102301", "ethicapp-r102302"]);
+    assert.equal(harness.roomJobOf("ethicapp-r202301").status, JOB_STATUS.OPEN);
+    assert.equal(harness.roomJobOf("ethicapp-r102301").status, JOB_STATUS.CLOSED);
+});
+
+test("restart: an ordinary phase end still refuses a closed room job's callbacks while its room is open", async () => {
+    const harness = await makeHarness();
+    await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
+    const job = harness.roomJobOf("ethicapp-r102301");
+
+    await harness.dispatch("phase-ended", { sessionId: 10, phaseId: 2, endedPhaseId: 2, reason: "start" });
+
+    await assert.rejects(harness.callback({ correlationId: job.id }), {
+        statusCode: 409, code: "callback_room_job_closed",
+    });
+    assert.deepEqual(harness.published, []);
+});
+
+test("restart: when the open rooms cannot be read, phase-ended closes every room of the phase", quietly(async () => {
+    const harness = await makeHarness();
+    await harness.runHook("phase-started", { sessionId: 10, phaseId: 2 });
+
+    restartPhaseTwo(harness);
+    Object.defineProperty(harness.world.phaseRooms, 2, {
+        get() {
+            throw new Error("database unavailable");
+        },
+    });
+    await harness.dispatch("phase-ended", RESTART);
+
+    assert.deepEqual(harness.closeRequests, ["ethicapp-r102301", "ethicapp-r102302"]);
+}));

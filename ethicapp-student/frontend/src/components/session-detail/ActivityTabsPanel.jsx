@@ -26,6 +26,7 @@ export default function ActivityTabsPanel({
   onToggleExternalResult,
   userId,
   locale,
+  contentRevision = 0,
   t
 }) {
   const activePhase = useMemo(() => {
@@ -92,6 +93,7 @@ export default function ActivityTabsPanel({
             chatRefreshToken={chatRefreshTokenByRoomId?.[activePhase.chatRoomId] ?? 0}
             chatSocket={chatSocket}
             userId={userId}
+            contentRevision={contentRevision}
             t={t}
           />
         ) : null}

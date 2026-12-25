@@ -1,8 +1,10 @@
 // The activity documents of the generic item model, ethicapp-activity-export/v2
 // (#1379, epic #1364), built from a fake database: a two-phase activity with
 // a team phase, its chat with an agent and a teacher, several response
-// iterations, a superseded item instance with its closed room, AI service
-// results by reference and a mediation decision with its message links.
+// iterations, a phase restart with the item instance it superseded and the
+// room it closed, a corrected item instance with its revisions (#1421), AI
+// service results by reference and a mediation decision with its message
+// links.
 // Every document must validate against ethicapp-activity-export-v2, read the
 // design from the activity's snapshot, and carry no email, device or AI
 // service raw payload. Every activity is exported as v2 (V57).
@@ -273,6 +275,32 @@ function fixtureTables() {
             instanceRow(null, 1502, ITEM_3_KEY, 1),
             instanceRow(7399, 1502, "not-a-uuid", 2),
         ],
+        [genericQueries.ITEM_INSTANCE_REVISIONS_SQL]: [
+            { session_id: GENERIC, item_instance_id: 7304, revision: 1,
+                definition: definition("Who is responsible?"),
+                corrected_at: new Date("2026-11-18T14:01:30Z"), reason: null,
+                // A column no statement selects; it must still not leak.
+                corrected_by: TEACHER },
+            { session_id: GENERIC, item_instance_id: 7304, revision: 2,
+                definition: JSON.stringify(definition("Who is responsible, corrected?")),
+                corrected_at: new Date("2026-11-18T14:03:10Z"), reason: "Clearer wording",
+                corrected_by: TEACHER },
+            // Unusable rows: left out.
+            { session_id: GENERIC, item_instance_id: 7304, revision: 0,
+                definition: definition("Zero"), corrected_at: new Date(), reason: null },
+            { session_id: GENERIC, item_instance_id: 7304, revision: 3, definition: "[]",
+                corrected_at: new Date(), reason: null },
+        ],
+        [genericQueries.PHASE_RESTARTS_SQL]: [
+            { session_id: GENERIC, id: 31, phase_id: 1502, phase_number: 2,
+                restarted_at: new Date("2026-11-18T14:01:30Z"), reason: "Started before reading",
+                structural_correction: false, superseded_instances: 1, closed_rooms: 1,
+                cancelled_jobs: 2, restarted_by: TEACHER },
+            // Unusable: no time.
+            { session_id: GENERIC, id: 32, phase_id: 1502, phase_number: 2, restarted_at: null,
+                reason: null, structural_correction: true, superseded_instances: 1, closed_rooms: 1,
+                cancelled_jobs: 0, restarted_by: TEACHER },
+        ],
         [genericQueries.CHAT_ROOMS_SQL]: [
             { session_id: GENERIC, phase_id: 1502, id: 2101, group_id: 880,
                 opened_at: new Date("2026-11-18T13:58:00Z"),
@@ -431,6 +459,40 @@ describe("activity documents of the generic item model (#1379)", () => {
         });
     });
 
+    it("exports each item instance's revisions and the activity's restarts, not who made them (#1421)", async () => {
+        const { entries } = await build();
+        const document = documentOf(entries, GENERIC);
+        const [individual, team] = document.phases;
+        assert.ok(individual.itemInstances.every(instance => instance.revisions.length === 0),
+            "an instance never corrected lists none");
+        assert.deepEqual(team.itemInstances.map(instance => [instance.id, instance.revisions]), [
+            [7303, []],
+            [7304, [
+                { revision: 1, definition: definition("Who is responsible?"),
+                    correctedAt: "2026-11-18T14:01:30.000Z", reason: null },
+                { revision: 2, definition: definition("Who is responsible, corrected?"),
+                    correctedAt: "2026-11-18T14:03:10.000Z", reason: "Clearer wording" },
+            ]],
+        ]);
+        assert.deepEqual(document.restarts, [{
+            id:                   31,
+            phaseId:              1502,
+            phaseNumber:          2,
+            restartedAt:          "2026-11-18T14:01:30.000Z",
+            reason:               "Started before reading",
+            structuralCorrection: false,
+            supersededInstances:  1,
+            closedRooms:          1,
+            cancelledJobs:        2,
+        }]);
+        assert.deepEqual(documentOf(entries, NOT_STARTED).restarts, []);
+        const text = JSON.stringify(document);
+        assert.equal(/correctedBy|restartedBy|corrected_by|restarted_by/u.test(text), false);
+        for (const sql of [genericQueries.ITEM_INSTANCE_REVISIONS_SQL, genericQueries.PHASE_RESTARTS_SQL]) {
+            assert.equal(/corrected_by|restarted_by/u.test(sql), false, "no statement reads who made them");
+        }
+    });
+
     it("exports the rooms and the chat with each author, content type, parent and item", async () => {
         const { entries } = await build();
         const document = documentOf(entries, GENERIC);
@@ -552,12 +614,17 @@ describe("the generic activity document builder (#1379)", () => {
             aiServiceResults: [{ status: "completed", id: "x", received_at: new Date() }],
             mediationDecisions: [{ decision_id: DECISION_ID, phase_id: 1, decided_at: NOW,
                 received_at: NOW, record: [] }],
+            itemInstanceRevisions: [{ item_instance_id: 7702, revision: "x", definition: {},
+                corrected_at: NOW }],
+            phaseRestarts: [{ id: 1, phase_id: 1701, phase_number: 1, restarted_at: NOW,
+                structural_correction: "yes", superseded_instances: -1, closed_rooms: 0,
+                cancelled_jobs: 0, reason: 5 }],
         }, EXPORTED_AT);
         assertValidGenericActivityDocument(document);
         assert.equal(document.design.schemaVersion, "ethicapp-design/v2",
             "the snapshot's own schema version");
         assert.deepEqual(document.phases.map(phase => phase.itemInstances.length), [0]);
         assert.deepEqual([document.responses, document.chatMessages, document.aiServices.results,
-            document.aiServices.mediationDecisions], [[], [], [], []]);
+            document.aiServices.mediationDecisions, document.restarts], [[], [], [], [], []]);
     });
 });

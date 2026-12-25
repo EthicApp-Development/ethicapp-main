@@ -741,8 +741,9 @@ the migration job and before the services start:
   rehearsal of #1381 on a copy of staging).
 - `-e ETHICAPP_SEED_CANONICAL_ACTIVITIES=false` sets the canonical seed's
   existing switch to off for that run. The entrypoint, which reads it (and
-  runs the seed when `NODE_ENV` is `development`), does not run, so the
-  switch is a safeguard that states the intent; no new variable is needed.
+  runs the seed in production mode only when it is exactly `true`), does not
+  run, so the switch is a safeguard that states the intent; no new variable
+  is needed.
 - `docker compose run` starts the services `ethicapp` depends on. In the
   local stack these include `flyway`, so the migrations are applied first.
   Locally, the backend's dependencies are also in the
@@ -1750,7 +1751,10 @@ EthicApp user ids. Remove the container with `docker rm -f -v ai-db-archive`.
    The shell has no `NGINX_MAINTENANCE_MODE`, so `nginx` is recreated in
    normal mode. Check: every service is up; `/` answers `302` to
    `/auth/`; the `ethicapp` log shows no unhandled error. The canonical seed
-   runs at this start where it is enabled, now on v2 designs. The cache
+   runs at this start, now on v2 designs, only on targets that set
+   `ETHICAPP_SEED_CANONICAL_ACTIVITIES` to `true` (staging): the log shows
+   `Canonical activity seed completed.` Elsewhere it shows `Canonical
+   activity seed disabled.` The cache
    Redis needs no flush: the student state cache keeps its entries for 5
    minutes, and the services were stopped for longer.
 

@@ -1,4 +1,5 @@
 import { DRAFT_OUTCOMES, sanitizeOutcomes } from '../../utils/phaseDrafts.js';
+import { itemInstanceIdOf, phaseItems } from '../../utils/phaseItems.js';
 
 export { DRAFT_OUTCOMES };
 
@@ -33,6 +34,19 @@ export { DRAFT_OUTCOMES };
  * the same phase (a network failure before the deadline, sent again at
  * 00:00), never in a loop; after the transition nothing is left to try.
  *
+ * A restart of the phase (`phaseRestarted`, epic #1414) replaces its item
+ * instances: the old run's deadline is no longer watched, its outcomes are
+ * forgotten, and no draft keyed by one of the old instance ids is ever sent
+ * again, whether a trigger collects it later or a send of it was already
+ * on its way to `submit` when the restart was applied. A send of the old run
+ * that settles after the restart reports nothing.
+ *
+ * The page applies a restart only once it reloaded the phase and found it
+ * still current (createPhaseRestartRetirement()): the restart event only
+ * stops watching the phase's deadline at once (`stopWatching`). A restart
+ * event that arrives late, after the activity moved on, then retires
+ * nothing, and a transition's send of the phase's drafts goes on.
+ *
  * Timers and the clock are injectable for tests.
  */
 
@@ -56,6 +70,10 @@ export const DRAFT_SEND_TRIGGERS = Object.freeze({
 export const SEND_FAILED = 'sendFailed';
 
 const DEADLINE_TRANSITION_REASON = 'deadline';
+const RESTART_TRANSITION_REASON = 'restart';
+
+// A send of an item instance a restart replaced, stopped before `submit`.
+class RetiredItemError extends Error {}
 
 function positiveInteger(value) {
   const number = Number(value);
@@ -116,6 +134,10 @@ export function createDeadlineDraftSender({
   const sentContent = new Map();
   const pendingByPhase = new Map();
   const outcomesByPhase = new Map();
+  // Item instance ids of runs a restart replaced, by phase; and each
+  // phase's run, counted from 0, so work of an old run can tell.
+  const retiredByPhase = new Map();
+  const runByPhase = new Map();
 
   function clearTimer(id) {
     if (id !== null) timers.clearTimeout(id);
@@ -139,6 +161,14 @@ export function createDeadlineDraftSender({
 
   function itemKey(phaseId, itemInstanceId) {
     return `${phaseId}:${itemInstanceId}`;
+  }
+
+  function isRetired(phaseId, itemInstanceId) {
+    return retiredByPhase.get(phaseId)?.has(itemInstanceId) === true;
+  }
+
+  function runOf(phaseId) {
+    return runByPhase.get(phaseId) ?? 0;
   }
 
   function outcomesFor(phaseId) {
@@ -188,12 +218,21 @@ export function createDeadlineDraftSender({
     const previous = outcomes.get(itemInstanceId);
     outcomes.set(itemInstanceId, { status: DRAFT_OUTCOMES.SENDING, reason: null });
     const request = Promise.resolve()
-      .then(() => submit({ phaseId, itemInstanceId, body }))
+      .then(() => {
+        // A restart that arrived before the request left: the instance is
+        // gone, and the server would only refuse it.
+        if (isRetired(phaseId, itemInstanceId)) throw new RetiredItemError();
+        return submit({ phaseId, itemInstanceId, body });
+      })
       .then(() => {
         sentContent.set(key, content);
         outcomes.set(itemInstanceId, { status: DRAFT_OUTCOMES.SENT, reason: null });
         return true;
       }, (error) => {
+        if (error instanceof RetiredItemError) {
+          outcomes.delete(itemInstanceId);
+          return false;
+        }
         if (final) outcomes.set(itemInstanceId, { status: DRAFT_OUTCOMES.KEPT, reason: SEND_FAILED });
         else if (previous) outcomes.set(itemInstanceId, previous);
         else outcomes.delete(itemInstanceId);
@@ -204,12 +243,15 @@ export function createDeadlineDraftSender({
   }
 
   async function sendPhase(phaseId, trigger) {
+    const run = runOf(phaseId);
     let drafts = [];
     try {
       drafts = collectUnsent(phaseId) ?? [];
     } catch (error) {
       onError(error);
     }
+    // The page may still list the old run's items until it reloads.
+    drafts = drafts.filter(({ itemInstanceId }) => !isRetired(phaseId, itemInstanceId));
 
     const final = trigger !== DRAFT_SEND_TRIGGERS.BEFORE_DEADLINE;
     const outcomes = outcomesFor(phaseId);
@@ -242,7 +284,7 @@ export function createDeadlineDraftSender({
     // Sends started earlier, by another trigger or the student, settle too
     // before the outcome is reported.
     await Promise.allSettled([...(pendingByPhase.get(phaseId) ?? [])]);
-    if (disposed) return;
+    if (disposed || runOf(phaseId) !== run) return;
 
     if (sentItemIds.length > 0) {
       try {
@@ -250,7 +292,7 @@ export function createDeadlineDraftSender({
       } catch (error) {
         onError(error);
       }
-      if (disposed) return;
+      if (disposed || runOf(phaseId) !== run) return;
     }
 
     report(phaseId, final, trigger);
@@ -324,6 +366,10 @@ export function createDeadlineDraftSender({
       if (disposed) return Promise.resolve();
       const phaseId = positiveInteger(payload?.phaseId);
 
+      // A restart concerns its own phase only (stopWatching, phaseRestarted):
+      // one that arrives late leaves the current phase's deadline watched.
+      if (payload?.reason === RESTART_TRANSITION_REASON) return Promise.resolve();
+
       // The watched deadline belongs to a phase that is over.
       if (watched && watched.phaseId !== phaseId) unwatch();
 
@@ -336,6 +382,50 @@ export function createDeadlineDraftSender({
       const previous = positiveInteger(previousPhaseId);
       if (previous === null || previous === phaseId) return Promise.resolve();
       return sendPhase(previous, DRAFT_SEND_TRIGGERS.TRANSITION);
+    },
+
+    /**
+     * An `onPhaseTransition` event with reason "restart" for `phaseId`
+     * (epic #1414), with the item instance ids of the run it replaced: the
+     * ones the page lists for the phase and those its drafts are keyed by.
+     * Those are never sent again. The phase's deadline is watched afresh
+     * from the next clock snapshot, and its outcomes start from nothing.
+     */
+    phaseRestarted(phaseId, retiredItemInstanceIds = []) {
+      const id = positiveInteger(phaseId);
+      if (disposed || id === null) return;
+
+      const retired = retiredByPhase.get(id) ?? new Set();
+      [...retiredItemInstanceIds].map(positiveInteger)
+        .filter((itemInstanceId) => itemInstanceId !== null)
+        .forEach((itemInstanceId) => retired.add(itemInstanceId));
+      retiredByPhase.set(id, retired);
+      runByPhase.set(id, runOf(id) + 1);
+
+      if (watched?.phaseId === id) unwatch();
+      fired.delete(id);
+      outcomesByPhase.delete(id);
+    },
+
+    /**
+     * A restart of `phaseId` was announced (epic #1414): its deadline, the
+     * old run's, is no longer watched. A clock snapshot of the new run
+     * watches the phase again. Nothing else changes until phaseRestarted().
+     */
+    stopWatching(phaseId) {
+      const id = positiveInteger(phaseId);
+      if (disposed || id === null) return;
+      if (watched?.phaseId === id) unwatch();
+    },
+
+    /**
+     * The phase as the page loaded it after its restart: an instance it
+     * lists belongs to the new run, so it is never taken for an old one.
+     */
+    phaseReloaded(phaseId, itemInstanceIds = []) {
+      const retired = retiredByPhase.get(positiveInteger(phaseId));
+      if (!retired) return;
+      [...itemInstanceIds].map(positiveInteger).forEach((itemInstanceId) => retired.delete(itemInstanceId));
     },
 
     /**
@@ -369,6 +459,89 @@ export function createDeadlineDraftSender({
       unwatch();
     }
   };
+}
+
+/**
+ * The item instance ids of a phase's run that a restart replaced: those the
+ * page lists for the phase and those the phase's drafts are keyed by.
+ *
+ * @param {object|null} phase - The phase of full_state as the page holds it.
+ * @param {object|null} drafts - The phase's drafts, by item instance id.
+ * @returns {number[]}
+ */
+export function restartedRunItemIds(phase, drafts) {
+  const ids = new Set(phaseItems(phase).map(itemInstanceIdOf));
+  Object.keys(drafts ?? {}).map(positiveInteger)
+    .filter((id) => id !== null)
+    .forEach((id) => ids.add(id));
+  return [...ids].sort((left, right) => left - right);
+}
+
+/**
+ * What the page does with the restarts of phases (epic #1414), between the
+ * `onPhaseTransition` event with reason "restart" and the reload that
+ * follows it:
+ *
+ * - `restartAnnounced(phaseId, heldItemInstanceIds)`, on the event: the
+ *   phase's deadline is no longer watched, and the item instance ids the
+ *   page holds for the phase (restartedRunItemIds()) are kept;
+ * - `restartReloaded(phaseId, reloadedItemInstanceIds)`, once the reload
+ *   found the restarted phase still current: the kept ids are retired
+ *   (phaseRestarted()) and those the reloaded phase lists are not
+ *   (phaseReloaded()). It returns true when a restart was applied, so the
+ *   page clears the phase's outcomes then.
+ *
+ * A restart event that arrives after the activity moved to another phase is
+ * never reloaded as current, so nothing of that phase is retired: a deadline
+ * transition may be sending its drafts (wave 3 review L2).
+ *
+ * @param {ReturnType<typeof createDeadlineDraftSender>} sender
+ */
+export function createPhaseRestartRetirement(sender) {
+  const heldByPhase = new Map();
+
+  return {
+    restartAnnounced(phaseId, heldItemInstanceIds = []) {
+      const id = positiveInteger(phaseId);
+      if (id === null) return;
+      const held = heldByPhase.get(id) ?? new Set();
+      [...heldItemInstanceIds].map(positiveInteger)
+        .filter((itemInstanceId) => itemInstanceId !== null)
+        .forEach((itemInstanceId) => held.add(itemInstanceId));
+      heldByPhase.set(id, held);
+      sender.stopWatching(id);
+    },
+
+    restartReloaded(phaseId, reloadedItemInstanceIds = []) {
+      const id = positiveInteger(phaseId);
+      if (id === null || !heldByPhase.has(id)) return false;
+      const held = heldByPhase.get(id);
+      heldByPhase.delete(id);
+      sender.phaseRestarted(id, [...held]);
+      sender.phaseReloaded(id, reloadedItemInstanceIds);
+      return true;
+    }
+  };
+}
+
+/**
+ * A phase's outcome record without the outcomes of item instances the phase
+ * no longer lists, or null when none remains (wave 3 review L3): a restart
+ * the page never saw left the old run's outcomes on the device. A phase that
+ * lists no items yet keeps the record as it is.
+ *
+ * @param {{ tasks: object, final: boolean, dismissed: boolean }|null} record
+ * @param {object|null} phase - A phase of full_state, with `tasks`.
+ * @returns {{ tasks: object, final: boolean, dismissed: boolean }|null}
+ */
+export function outcomeRecordOfPhaseItems(record, phase) {
+  if (!record) return null;
+  const ids = new Set(phaseItems(phase).map(itemInstanceIdOf));
+  if (ids.size === 0) return record;
+  const entries = Object.entries(record.tasks ?? {});
+  const tasks = Object.fromEntries(entries.filter(([itemInstanceId]) => ids.has(Number(itemInstanceId))));
+  if (Object.keys(tasks).length === 0) return null;
+  return Object.keys(tasks).length === entries.length ? record : { ...record, tasks };
 }
 
 /** The phase the server lets answers reach after an advance to `phaseNumber`: the highest-numbered one before it. */

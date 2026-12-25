@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
     ExternalServiceJobsService,
+    isTerminalJobStatus,
     JOB_SOURCE_KIND,
     JOB_STATUS,
     normalizeJobSource,
     RESULT_STATUS,
+    TERMINAL_JOB_STATUSES,
 } from "../external-service-jobs.service.js";
 
 const JOB_UUID    = "a1b2c3d4-0000-4000-8000-000000000001";
@@ -176,7 +178,7 @@ test("updateJobStatus: dispatched — includes dispatched_at param", async () =>
     assert.ok(sql.includes("dispatched_at"));
     assert.equal(params[0], JOB_UUID);
     assert.equal(params[1], JOB_STATUS.DISPATCHED);
-    assert.equal(params[2], ts);
+    assert.equal(params[3], ts);
 });
 
 test("updateJobStatus: completed — includes completed_at param", async () => {
@@ -188,7 +190,7 @@ test("updateJobStatus: completed — includes completed_at param", async () => {
 
     const { sql, params } = db.calls[0];
     assert.ok(sql.includes("completed_at"));
-    assert.equal(params[2], ts);
+    assert.equal(params[3], ts);
 });
 
 test("updateJobStatus: no optional timestamps — sql omits timestamp columns", async () => {
@@ -200,7 +202,35 @@ test("updateJobStatus: no optional timestamps — sql omits timestamp columns", 
     const { sql, params } = db.calls[0];
     assert.ok(!sql.includes("dispatched_at"));
     assert.ok(!sql.includes("completed_at"));
-    assert.equal(params.length, 2);
+    assert.equal(params.length, 3);
+});
+
+test("updateJobStatus: a cancelled job keeps its status (epic #1414)", async () => {
+    const db  = makeDbQueue([]);
+    const svc = new ExternalServiceJobsService({ dbQuery: db });
+
+    await svc.updateJobStatus(JOB_UUID, JOB_STATUS.COMPLETED, { completedAt: "2026-12-23T10:00:00Z" });
+
+    const { sql, params } = db.calls[0];
+    assert.match(sql.replace(/\s+/g, " "), /WHERE id = \$1 AND status <> \$3 RETURNING id/u);
+    assert.equal(params[2], JOB_STATUS.CANCELLED);
+});
+
+test("updateJobStatus: resolves to whether the job changed, false for a cancelled one (epic #1414)", async () => {
+    const svc = new ExternalServiceJobsService({ dbQuery: makeDbQueue([{ id: JOB_UUID }], []) });
+
+    assert.equal(await svc.updateJobStatus(JOB_UUID, JOB_STATUS.COMPLETED), true);
+    assert.equal(await svc.updateJobStatus(JOB_UUID, JOB_STATUS.COMPLETED), false);
+});
+
+test("JOB_STATUS.CANCELLED is a terminal status (epic #1414)", () => {
+    assert.equal(JOB_STATUS.CANCELLED, "cancelled");
+    assert.ok(TERMINAL_JOB_STATUSES.includes(JOB_STATUS.CANCELLED));
+    assert.equal(isTerminalJobStatus(JOB_STATUS.CANCELLED), true);
+    for (const status of [JOB_STATUS.PENDING, JOB_STATUS.DISPATCHED, JOB_STATUS.CALLBACK_RECEIVED,
+        JOB_STATUS.OPEN]) {
+        assert.equal(isTerminalJobStatus(status), false, status);
+    }
 });
 
 // ─── recordProviderReference ─────────────────────────────────────────────────
@@ -294,7 +324,36 @@ test("createResult: returns the matched job's context as the trusted destination
         kind:           "hook",
         status:         JOB_STATUS.DISPATCHED,
         source:         { kind: JOB_SOURCE_KIND.RESPONSE, id: 7 },
+        itemInstanceSuperseded: false,
+        chatRoomClosed:         false,
     });
+});
+
+test("createResult: the job context says whether a restart replaced its item or room (epic #1414)", async () => {
+    const jobRow = {
+        id:                       JOB_UUID,
+        status:                   JOB_STATUS.CALLBACK_RECEIVED,
+        session_id:               1,
+        phase_id:                 2,
+        item_instance_id:         6,
+        chat_room_id:             8,
+        item_instance_superseded: true,
+        chat_room_closed:         true,
+    };
+    const db  = makeDbQueue([jobRow], [{ id: RESULT_UUID, job_id: JOB_UUID }]);
+    const svc = new ExternalServiceJobsService({ dbQuery: db });
+
+    const result = await svc.createResult({
+        correlationId: JOB_UUID,
+        serviceId:     "argumentation-tutor-system",
+        rawPayload:    {},
+    });
+
+    const select = db.calls[0].sql.replace(/\s+/g, " ");
+    assert.match(select, /ii\.superseded_at IS NOT NULL\s*\) AS item_instance_superseded/u);
+    assert.match(select, /cr\.closed_at IS NOT NULL\s*\) AS chat_room_closed/u);
+    assert.equal(result.job.itemInstanceSuperseded, true);
+    assert.equal(result.job.chatRoomClosed, true);
 });
 
 test("createResult: the job context carries the source the job processed (#946)", async () => {
@@ -490,6 +549,23 @@ test("createResult: terminal job without eventId — is_duplicate true (backward
     assert.equal(result.job_prior_status, JOB_STATUS.COMPLETED);
 });
 
+test("createResult: cancelled job without eventId — not a duplicate, so it is stored and discarded (epic #1414)", async () => {
+    const jobRow    = { id: JOB_UUID, status: JOB_STATUS.CANCELLED };
+    const resultRow = { id: RESULT_UUID, job_id: JOB_UUID, status: RESULT_STATUS.PENDING };
+    const db  = makeDbQueue([jobRow], [resultRow]);
+    const svc = new ExternalServiceJobsService({ dbQuery: db });
+
+    const result = await svc.createResult({
+        correlationId: JOB_UUID,
+        serviceId:     "argumentation-tutor-system",
+        rawPayload:    {},
+    });
+
+    assert.equal(result.is_duplicate, false);
+    assert.equal(result.job_prior_status, JOB_STATUS.CANCELLED);
+    assert.equal(result.job.status, JOB_STATUS.CANCELLED);
+});
+
 test("createResult: non-terminal job without eventId — is_duplicate false, job not advanced on receipt", async () => {
     const jobRow    = {
         id:          JOB_UUID,
@@ -596,6 +672,9 @@ test("claimResult: one conditional UPDATE, then the job is advanced", async () =
     ]);
     assert.ok(db.calls[1].sql.includes("UPDATE external_service_jobs"));
     assert.equal(db.calls[1].params[1], JOB_STATUS.CALLBACK_RECEIVED);
+    // A job cancelled since it was read is not advanced (epic #1414).
+    assert.ok(db.calls[1].sql.includes("status <> ALL($3::text[])"));
+    assert.ok(db.calls[1].params[2].includes(JOB_STATUS.CANCELLED));
 });
 
 test("claimResult: null when another attempt consumed it; no job update", async () => {
@@ -613,6 +692,44 @@ test("claimResult: a terminal job is not advanced", async () => {
 
     await svc.claimResult({ id: RESULT_UUID, job_id: JOB_UUID, job_prior_status: JOB_STATUS.COMPLETED });
     assert.equal(db.calls.length, 1);
+});
+
+test("claimResult: a cancelled job is not advanced (epic #1414)", async () => {
+    const db  = makeDbQueue([{ id: RESULT_UUID }]);
+    const svc = new ExternalServiceJobsService({ dbQuery: db });
+
+    await svc.claimResult({ id: RESULT_UUID, job_id: JOB_UUID, job_prior_status: JOB_STATUS.CANCELLED });
+    assert.equal(db.calls.length, 1);
+});
+
+test("discardResult: consumes a pending result with its discard, and never touches the job (epic #1414)", async () => {
+    const consumedRow = { id: RESULT_UUID, job_id: JOB_UUID, status: RESULT_STATUS.COMPLETED };
+    const db  = makeDbQueue([consumedRow]);
+    const svc = new ExternalServiceJobsService({ dbQuery: db });
+    const adapterResult = { hook: "callback-received", status: "discarded", discarded: "job-cancelled" };
+
+    const consumed = await svc.discardResult(
+        { id: RESULT_UUID, job_id: JOB_UUID, correlation_id: JOB_UUID },
+        adapterResult
+    );
+
+    assert.deepEqual(consumed, consumedRow);
+    assert.equal(db.calls.length, 1);
+    const sql = db.calls[0].sql.replace(/\s+/g, " ");
+    assert.match(sql, /^UPDATE external_service_results SET status = \$2, job_id = \$3/u);
+    assert.match(sql, /adapter_result = \$6::jsonb, processed_at = now\(\)/u);
+    assert.match(sql, /WHERE id = \$1 AND status = \$5/u);
+    assert.deepEqual(db.calls[0].params, [
+        RESULT_UUID, RESULT_STATUS.COMPLETED, JOB_UUID, JOB_UUID, RESULT_STATUS.PENDING,
+        JSON.stringify(adapterResult),
+    ]);
+});
+
+test("discardResult: null when another attempt consumed it", async () => {
+    const db  = makeDbQueue([]);
+    const svc = new ExternalServiceJobsService({ dbQuery: db });
+
+    assert.equal(await svc.discardResult({ id: RESULT_UUID, job_id: JOB_UUID }, {}), null);
 });
 
 test("createResult: null eventId with conflict-returning empty INSERT — not treated as duplicate", async () => {
@@ -682,3 +799,26 @@ test("recordInstantiationReport: stores the report as jsonb on the job", async (
     assert.deepEqual(db.calls[0].params, [JOB_UUID, JSON.stringify(report)]);
 });
 
+
+// ─── readReplacedReferences (#1430) ──────────────────────────────────────────
+
+test("readReplacedReferences: locks the instance and the room FOR SHARE and reads both", async () => {
+    const db  = makeDbQueue([{ item_instance_superseded: true, chat_room_closed: false }]);
+    const svc = new ExternalServiceJobsService({ dbQuery: db });
+
+    const replaced = await svc.readReplacedReferences({ itemInstanceId: 4, chatRoomId: 3 });
+
+    assert.deepEqual(replaced, { itemInstanceSuperseded: true, chatRoomClosed: false });
+    assert.deepEqual(db.calls[0].params, [4, 3]);
+    assert.match(db.calls[0].sql, /FROM item_instances\s+WHERE id = \$1::integer\s+FOR SHARE/u);
+    assert.match(db.calls[0].sql, /FROM chat_rooms\s+WHERE id = \$2::integer\s+FOR SHARE/u);
+});
+
+test("readReplacedReferences: an absent id, or no row, is neither superseded nor closed", async () => {
+    const db  = makeDbQueue([]);
+    const svc = new ExternalServiceJobsService({ dbQuery: db });
+
+    assert.deepEqual(await svc.readReplacedReferences({ chatRoomId: 3 }),
+        { itemInstanceSuperseded: false, chatRoomClosed: false });
+    assert.deepEqual(db.calls[0].params, [null, 3]);
+});

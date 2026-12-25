@@ -601,9 +601,26 @@ function memoryStore(jobs) {
                 status:      row.status,
                 received_at: row.received_at,
                 job:         job
-                    ? { ...job, kind: "hook", status: "pending", source: null }
+                    ? {
+                        ...job,
+                        kind:                   "hook",
+                        status:                 job.status ?? "pending",
+                        source:                 null,
+                        itemInstanceSuperseded: job.itemInstanceSuperseded ?? false,
+                        chatRoomClosed:         false,
+                    }
                     : undefined,
             };
+        },
+        // A callback stored without its handlers (epic #1414).
+        async discardResult(record, adapterResult) {
+            const row = rowOf(record.id);
+            if (row.status !== "pending") {
+                return null;
+            }
+            row.status = "completed";
+            row.adapter_result = asJson(adapterResult);
+            return { id: row.id, job_id: row.job_id, status: row.status };
         },
         async claimResult(record) {
             const row = rowOf(record.id);
@@ -617,7 +634,16 @@ function memoryStore(jobs) {
                 row.adapter_result = asJson(adapterResult);
             }
         },
-        async updateJobStatus() {},
+        jobStatuses: [],
+        // false for a job a phase restart cancelled meanwhile (epic #1414).
+        async updateJobStatus(id, status) {
+            const job = jobs.find(candidate => candidate.id === id);
+            if (job?.cancelledInFlight) {
+                return false;
+            }
+            this.jobStatuses.push({ id, status });
+            return true;
+        },
         async listSessionServiceIds() {
             return [...new Set(rows.map(row => row.service_id))];
         },
@@ -793,4 +819,115 @@ test("through the registry, the student reads back the live feedback by its id",
         userId:    OTHER_STUDENT_ID,
     }));
     assert.deepEqual(other.result.map(entry => entry.resultId), [store.rows[2].id]);
+});
+
+// The tutor's registry over `store`, as in the test above.
+async function tutorRegistry(store, events) {
+    const registry = new ExternalServicesRegistry({
+        jobsService:     store,
+        roomJobsService: {
+            closeRoomJobs:       async () => 0,
+            hasOpenBoundRoomJob: async () => false,
+        },
+        reportResultsStore:    store,
+        developmentAdapters:   false,
+        loadSessionServiceIds: async () => [SERVICE_ID],
+        loadSessionLocale:     async () => "en_US",
+        aiServicePolicy:       {
+            getSessionPolicyVersionId: async () => 4,
+            getPolicyVersion:          async () => ({
+                id: 4, allowedServiceIds: ["argumentation-tutor"], disabledAdapterIds: [],
+            }),
+        },
+        isAiAdditionsConfigured: async () => true,
+        importAdapter:           importAdapterWithLocale("en_US"),
+        capabilityDescriptors:   {
+            knownStudentOutputs:   () => ({ studentOutputs: STUDENT_OUTPUTS, stale: false }),
+            refreshStudentOutputs: async () => assert.fail("the declaration is known"),
+        },
+        notifyStudentResult: (userId, event) => {
+            events.push(event);
+            return true;
+        },
+    });
+    await quietly(() => registry.initialize(fileURLToPath(manifestUrl)));
+    const callback = (correlationId, payload) => quietly(() => registry
+        .dispatchServiceHook("callback-received", SERVICE_ID, {
+            serviceId:      SERVICE_ID,
+            eventType:      "result",
+            correlationId,
+            eventId:        null,
+            requestPayload: payload,
+        }));
+    return { registry, callback };
+}
+
+test("a late tutor callback for an old item instance or a cancelled job publishes nothing and is stored (epic #1414)", async () => {
+    const jobs = [
+        studentJob("job-live", STUDENT_ID),
+        // A phase restart superseded the job's item instance, and cancelled
+        // the other job before the tutor answered.
+        { ...studentJob("job-superseded", STUDENT_ID), status: "callback-received",
+            itemInstanceSuperseded: true },
+        { ...studentJob("job-cancelled", STUDENT_ID), status: "cancelled",
+            itemInstanceSuperseded: true },
+    ];
+    const store = memoryStore(jobs);
+    const events = [];
+    const { registry, callback } = await tutorRegistry(store, events);
+
+    const live = await callback("job-live", analysisPayload());
+    const superseded = await callback("job-superseded", analysisPayload());
+    const cancelled = await callback("job-cancelled", analysisPayload());
+
+    assert.equal(live.result.outcomes.length, 1);
+    assert.equal(superseded.result.resultRecord.discarded, "item-superseded");
+    assert.equal(cancelled.result.resultRecord.discarded, "job-cancelled");
+    for (const { result } of [superseded, cancelled]) {
+        assert.deepEqual(result.outcomes, [], "no handler ran");
+        assert.notEqual(result.resultRecord.is_duplicate, true);
+    }
+    // Only the live job's feedback reached the student.
+    assert.equal(events.length, 1);
+    assert.equal(events[0].resultId, store.rows[0].id);
+    // Both late callbacks are stored, with their payload and the reason; no
+    // job changed.
+    assert.deepEqual(store.rows.map(row => row.status), ["completed", "completed", "completed"]);
+    assert.deepEqual(store.rows.slice(1).map(row => row.adapter_result), [
+        { hook: "callback-received", status: "discarded", discarded: "item-superseded" },
+        { hook: "callback-received", status: "discarded", discarded: "job-cancelled" },
+    ]);
+    assert.equal(store.rows[2].raw_payload.taskId, "task-1");
+    assert.deepEqual(store.jobStatuses, [{ id: "job-live", status: "completed" }]);
+
+    // The student reads back only the live feedback.
+    const { result: entries } = await quietly(() => registry.collectStudentResults({
+        sessionId: SESSION_ID,
+        userId:    STUDENT_ID,
+    }));
+    assert.deepEqual(entries.map(entry => entry.resultId), [store.rows[0].id]);
+});
+
+test("a tutor outcome whose job a restart cancelled while it ran is recorded as discarded (epic #1414)", async () => {
+    const jobs = [{ ...studentJob("job-in-flight", STUDENT_ID), cancelledInFlight: true }];
+    const store = memoryStore(jobs);
+    const events = [];
+    const { registry, callback } = await tutorRegistry(store, events);
+
+    // The job was live when the callback was authorized; the restart
+    // cancelled it before the handler recorded its outcome.
+    await callback("job-in-flight", analysisPayload());
+
+    assert.equal(store.rows[0].status, "completed");
+    assert.equal(store.rows[0].adapter_result.status, "discarded");
+    assert.equal(store.rows[0].adapter_result.discarded, "job-cancelled");
+    assert.equal(store.rows[0].adapter_result.outcome.status, "completed",
+        "the handler's own result is kept");
+    assert.deepEqual(store.jobStatuses, [], "the job stays cancelled");
+    // Published live before the restart was known, but never read back.
+    const { result: entries } = await quietly(() => registry.collectStudentResults({
+        sessionId: SESSION_ID,
+        userId:    STUDENT_ID,
+    }));
+    assert.deepEqual(entries, []);
 });

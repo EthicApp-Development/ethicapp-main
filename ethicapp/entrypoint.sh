@@ -48,8 +48,12 @@ start_asset_watcher() {
   WATCH_PIDS="$WATCH_PIDS $!"
 }
 
+# Runs the canonical activity seed when ETHICAPP_SEED_CANONICAL_ACTIVITIES is
+# exactly "true". The first argument is the value an unset or empty variable
+# takes: a development start seeds unless the variable turns it off, and a
+# production start seeds only when the variable turns it on.
 seed_canonical_activities() {
-  if [ "${ETHICAPP_SEED_CANONICAL_ACTIVITIES:-true}" != "true" ]; then
+  if [ "${ETHICAPP_SEED_CANONICAL_ACTIVITIES:-$1}" != "true" ]; then
     echo "Canonical activity seed disabled."
     return 0
   fi
@@ -144,7 +148,7 @@ seed_tag_taxonomies
 
 # Decide how to run the app
 if [ "$NODE_ENV" = "development" ]; then
-  seed_canonical_activities
+  seed_canonical_activities true
 
   echo "Running in development mode with nodemon..."
   trap cleanup EXIT INT TERM
@@ -152,6 +156,8 @@ if [ "$NODE_ENV" = "development" ]; then
   APP_PID="$!"
   wait "$APP_PID"
 else
+  seed_canonical_activities false
+
   echo "Running in production mode..."
   exec npm start
 fi

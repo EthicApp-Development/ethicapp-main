@@ -37,11 +37,18 @@
  * cached descriptor dropped, the students and the teacher notified (the
  * phase transition and the new clock, #1111) and the phase hooks dispatched,
  * as the old phase transition endpoint did. Their failures are logged and
- * never undo the phase.
+ * never undo the phase. Right after the commit, before any other await, the
+ * start takes its place in the session's notice and hook queues
+ * (helpers/phase-hook-queue.js, #1430), so that its events and hooks follow
+ * those of a restart or a start that committed before it.
  *
  * Times come from the database's now(), the start of the transaction, so a
  * phase's start, its deadline and the handling of the deadline it leaves
  * share one instant, and no Node clock is involved.
+ *
+ * Restarting the phase in progress (helpers/phase-restart-helper.js, epic
+ * #1414) reuses the locks, the design's phase check, the materialization of
+ * items and the notifications defined here.
  */
 import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
@@ -52,17 +59,21 @@ import { shouldDispatchActivityStarted } from "./activity-lifecycle-helper.js";
 import { TRANSITION_SESSION_SQL } from "./teacher-activity-writes.js";
 import {
     insertItemInstances,
-    materializePhaseItems,
+    tryMaterializePhaseItems,
     unavailableItemTypeProblem,
 } from "./phase-items-helper.js";
 import { openChatRooms } from "./phase-chat-rooms.js";
+import {
+    enqueuePhaseHooks as defaultEnqueuePhaseHooks,
+    enqueuePhaseNotices as defaultEnqueuePhaseNotices,
+} from "./phase-hook-queue.js";
 import { groupingAlgorithms, insertGroups } from "./groups-helper.js";
 import { isValidPhaseDuration } from "./phase-duration.js";
 import { phaseExternalServices } from "./phase-external-services.js";
 import { activityDesignDocumentSql } from "./activity-design.js";
 import externalServicesRegistry from "../services/external-services.service.js";
 import { checkCaseInputsWithRegistry } from "../services/case-input-validation.service.js";
-import { getItemTypeRegistry, ItemTypeRuntimeError } from "../services/item-types/index.js";
+import { getItemTypeRegistry } from "../services/item-types/index.js";
 
 const IN_PROGRESS = getStatusCode("in_progress");
 const FINISHED = getStatusCode("finished");
@@ -295,9 +306,33 @@ export async function checkPhaseCaseInputs(
     });
 }
 
-async function defaultConnect() {
+/**
+ * Checks out a `pg` client of the application's pool, for a transaction.
+ * The phase restart (helpers/phase-restart-helper.js) uses it too.
+ *
+ * @returns {Promise<{ query: Function, release: Function }>}
+ */
+export async function connectTransactionClient() {
     const db = await rpg2.getDBInstance(config.dbconnString);
     return db.connect();
+}
+
+/**
+ * Dispatches one phase hook and logs its failure, which never reaches the
+ * caller: the change the hook reports is already committed.
+ *
+ * @param {(hookName: string, context: Object) => Promise<unknown>} dispatchPhaseHook
+ * @param {{ error: Function }} logger
+ * @param {string} hookName
+ * @param {Object} context
+ * @returns {Promise<void>}
+ */
+export async function dispatchHookLoggingErrors(dispatchPhaseHook, logger, hookName, context) {
+    try {
+        await dispatchPhaseHook(hookName, context);
+    } catch (error) {
+        logger.error(`[external-services] Error dispatching ${hookName} hook.`, error);
+    }
 }
 
 // Loaded on first use: the student state module opens a Redis connection
@@ -307,7 +342,15 @@ async function defaultInvalidateStudentPhaseState(sessionId) {
     await studentState.invalidateCachedStudentPhaseState(sessionId);
 }
 
-function defaultNotifyPhaseStarted(sessionId, transition) {
+/**
+ * Tells the students and the teacher that a phase started, or restarted
+ * (helpers/phase-clock-notifier.js).
+ *
+ * @param {number} sessionId
+ * @param {{ phaseId: number, phaseNumber: number,
+ *     reason: "teacher" | "deadline" | "restart" }} transition
+ */
+export function notifyPhaseStartedToClients(sessionId, transition) {
     return defaultPhaseClockNotifier.phaseStarted(sessionId, transition);
 }
 
@@ -331,16 +374,26 @@ function defaultNotifyPhaseStarted(sessionId, transition) {
  * @param {{ isAvailable: Function, materializeItem: Function }} [dependencies.itemTypes]
  *        The item type registry (services/item-types/); the default one,
  *        built on first use, when omitted.
+ * @param {(sessionId: number, run: () => Promise<unknown>) => Promise<void>}
+ *        [dependencies.enqueuePhaseHooks] Runs the session's hooks after its
+ *        previous ones (helpers/phase-hook-queue.js); the process's queue,
+ *        shared with phase restarts, by default.
+ * @param {(sessionId: number, run: () => Promise<unknown>) => Promise<void>}
+ *        [dependencies.enqueuePhaseNotices] Runs the session's cache
+ *        invalidation and socket events after its previous ones
+ *        (helpers/phase-hook-queue.js); the process's queue by default.
  */
 export function createPhaseStarter({
-    connect = defaultConnect,
+    connect = connectTransactionClient,
     invalidateStudentPhaseState = defaultInvalidateStudentPhaseState,
-    notifyPhaseStarted = defaultNotifyPhaseStarted,
+    notifyPhaseStarted = notifyPhaseStartedToClients,
     dispatchPhaseHook = defaultDispatchPhaseHook,
     checkCaseInputs = checkPhaseCaseInputs,
     random = Math.random,
     logger = console,
     itemTypes = null,
+    enqueuePhaseHooks = defaultEnqueuePhaseHooks,
+    enqueuePhaseNotices = defaultEnqueuePhaseNotices,
 } = {}) {
     const registry = () => itemTypes ?? getItemTypeRegistry();
 
@@ -372,14 +425,7 @@ export function createPhaseStarter({
     // Launch refused an incomplete design, so a refusal here means a snapshot
     // that no longer passes the registry.
     function materialize(phase) {
-        try {
-            return { instances: materializePhaseItems(phase, registry()) };
-        } catch (error) {
-            if (error instanceof ItemTypeRuntimeError) {
-                return { problem: error.message };
-            }
-            throw error;
-        }
+        return tryMaterializePhaseItems(phase, registry());
     }
 
     // Rolled back: nothing was written.
@@ -519,12 +565,8 @@ export function createPhaseStarter({
         };
     }
 
-    async function dispatchHook(hookName, context) {
-        try {
-            await dispatchPhaseHook(hookName, context);
-        } catch (error) {
-            logger.error(`[external-services] Error dispatching ${hookName} hook.`, error);
-        }
+    function dispatchHook(hookName, context) {
+        return dispatchHookLoggingErrors(dispatchPhaseHook, logger, hookName, context);
     }
 
     async function dispatchPhaseHooks(context, previousPhaseId, phaseId) {
@@ -538,35 +580,49 @@ export function createPhaseStarter({
     // descriptor and the phase list (#1176) are dropped before the students
     // are told to reload them; the teacher's dashboards are told too, and
     // both get the new clock (#1111).
+    // Called right after the commit: both places in the session's queues are
+    // taken before the first await (wave 4 contract 20, #1430), so the
+    // events and the hooks follow those of a restart or a start that
+    // committed before, and precede those of one that commits after.
     // The hooks are not awaited, as before: they call external services, and
     // the teacher's request does not wait for them. `hooks` settles once they
     // are dispatched, and never rejects.
     async function announce(sessionId, { phase, trigger, previousPhaseId, previousStatus }) {
-        try {
-            await invalidateStudentPhaseState(sessionId);
-        } catch (error) {
-            logger.error("[phase-start] Could not drop the cached student phase state of "
-                + `session ${sessionId}.`, error);
-        }
+        const told = enqueuePhaseNotices(sessionId, async () => {
+            try {
+                await invalidateStudentPhaseState(sessionId);
+            } catch (error) {
+                logger.error("[phase-start] Could not drop the cached student phase state of "
+                    + `session ${sessionId}.`, error);
+            }
 
-        try {
-            await notifyPhaseStarted(sessionId, {
-                phaseId:     phase.id,
-                phaseNumber: phase.number,
-                reason:      trigger,
-            });
-        } catch (error) {
-            logger.error("[phase-start] Could not notify the students and the teacher of "
-                + `session ${sessionId}.`, error);
-        }
+            try {
+                await notifyPhaseStarted(sessionId, {
+                    phaseId:     phase.id,
+                    phaseNumber: phase.number,
+                    reason:      trigger,
+                });
+            } catch (error) {
+                logger.error("[phase-start] Could not notify the students and the teacher of "
+                    + `session ${sessionId}.`, error);
+            }
+        });
 
+        // The hooks follow the start's own events, as before.
         const context = { sessionId, startedPhaseId: phase.id, endedPhaseId: previousPhaseId };
-        const hooks = [dispatchPhaseHooks(context, previousPhaseId, phase.id)];
-        // Only when the activity enters in_progress, with its first phase.
-        if (shouldDispatchActivityStarted(previousStatus)) {
-            hooks.push(dispatchHook("activity-started", { ...context, phaseId: phase.id }));
-        }
-        return { hooks: Promise.all(hooks).then(() => undefined) };
+        const hooks = enqueuePhaseHooks(sessionId, async () => {
+            await told;
+            const dispatched = [dispatchPhaseHooks(context, previousPhaseId, phase.id)];
+            // Only when the activity enters in_progress, with its first phase.
+            if (shouldDispatchActivityStarted(previousStatus)) {
+                dispatched.push(dispatchHook("activity-started",
+                    { ...context, phaseId: phase.id }));
+            }
+            return Promise.all(dispatched);
+        });
+
+        await told;
+        return { hooks };
     }
 
     /**

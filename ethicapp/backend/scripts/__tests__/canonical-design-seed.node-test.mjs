@@ -251,6 +251,14 @@ describe("upsertSeedDesign", () => {
         assert.equal(client.table[0].design.phases[0].items[0].definition.q_text, "A new question?");
     });
 
+    it("raises the content revision by one only when the document differs (#1458)", () => {
+        assert.match(UPDATE_DESIGN_SQL, new RegExp(
+            String.raw`content_revision = content_revision\s+`
+            + String.raw`\+ CASE WHEN design IS DISTINCT FROM \$2::jsonb THEN 1 ELSE 0 END`, "u"));
+        assert.doesNotMatch(INSERT_DESIGN_SQL, /content_revision/u,
+            "a new design starts at V60's default");
+    });
+
     it("finds a design by its UUID before its title, and keeps its creator", async () => {
         const client = fakeClient([
             storedRow({ id: 12, creator: OWNER_ID, design_uuid: OTHER_UUID }),

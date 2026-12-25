@@ -31,6 +31,9 @@ function positiveId(value) {
  * became of the draft when time ran out, whether the phase still takes
  * answers, and `onSubmitResponse(body)`, which posts `{ itemInstanceId,
  * body }` and resolves to `{ ok, message }`.
+ *
+ * The group's previous responses are loaded again when `contentRevision`
+ * changes: a correction of an earlier phase's items (epic #1414).
  */
 export default function PhaseView({
   phase,
@@ -44,6 +47,7 @@ export default function PhaseView({
   chatRefreshToken,
   chatSocket,
   userId,
+  contentRevision = 0,
   t
 }) {
   const itemViews = useMemo(() => phaseItemViews(phase), [phase]);
@@ -127,7 +131,9 @@ export default function PhaseView({
     return () => {
       isCancelled = true;
     };
-  }, [phase?.id, previousPhaseNumbersKey, t, userId]);
+    // A correction (`contentRevision`, epic #1414) may change an earlier
+    // phase's item text shown here.
+  }, [contentRevision, phase?.id, previousPhaseNumbersKey, t, userId]);
 
   useEffect(() => {
     if (!canOpenGroupChat && isChatOpen) {

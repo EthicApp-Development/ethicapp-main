@@ -159,6 +159,7 @@ const enUS = {
       noActivePhase: 'The activity has no phase in progress. Wait for your teacher to start it.',
       phaseChanged: 'The activity moved to another phase. We updated the view so you can answer the current phase.',
       questionNotInPhase: 'This item is no longer part of the current phase. Reload the page and try again.',
+      itemSuperseded: 'The phase started again and this item was replaced. We updated the view so you can answer it again.',
       invalidRequest: 'Your response could not be sent. Reload the page and try again.',
       invalidResponse: 'Your response does not meet what this item asks for. Check it and try again.',
       itemNotAnswerable: 'This item does not accept responses. Let your teacher know.'
@@ -215,6 +216,7 @@ const enUS = {
     extended: 'Your teacher added time',
     announceFiveMinutes: '5 minutes left.',
     announceNewPhase: 'A new phase started. Time left: {{time}}.',
+    announceRestarted: 'The phase started again. Time left: {{time}}.',
     announceExtended: 'Your teacher added time. Time left: {{time}}.',
     hour: 'hour',
     hours: 'hours',
@@ -242,6 +244,13 @@ const enUS = {
     taskOpenMissingValue: 'Time ran out and this answer was not submitted because no point on the scale is selected. You can complete it and submit it while the activity is open.',
     taskOpenMissingJustification: 'Time ran out and this answer was not submitted because the justification is missing. You can complete it and submit it while the activity is open.',
     taskOpenJustificationTooShort: 'Time ran out and this answer was not submitted because the justification is shorter than the minimum word count. You can complete it and submit it while the activity is open.'
+  },
+  activityChanges: {
+    questionCorrected: 'A question in phase {{number}} was edited.',
+    questionsCorrected: '{{count}} questions in phase {{number}} were edited.',
+    instructionsCorrected: 'The instructions of phase {{number}} were edited.',
+    phaseRestarted: 'Phase {{number}} starts again. Answer its questions from the beginning.',
+    dismissNotice: 'Dismiss notice'
   },
   notFound: {
     title: 'Page not found',

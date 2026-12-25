@@ -21,7 +21,10 @@ async function withApp(session, run) {
     const { port } = server.address();
     await run((path, init) => fetch(`http://127.0.0.1:${port}/student/api${path}`, init));
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    // Also ends fetch's keep-alive connections, which close() would wait for.
+    const closed = new Promise((resolve) => server.close(resolve));
+    server.closeAllConnections();
+    await closed;
   }
 }
 

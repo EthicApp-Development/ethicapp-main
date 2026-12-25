@@ -1,0 +1,33 @@
+<!-- The dashboard's "Restart phase" dialog (epic #1414, #1423): what a
+     restart does, what moves to the superseded run and an optional reason.
+     "Cancel" has the initial focus. services/phase-restart-dialog.service.js. -->
+<div class="modal-header">
+    <button type="button" class="close" ng-click="$ctrl.cancel()" ng-disabled="$ctrl.submitting"
+        aria-label="{{ 'cancel' | translate }}">
+        <span aria-hidden="true">&times;</span>
+    </button>
+    <h4 id="phaseRestartTitle" class="modal-title">
+        {{ 'corrections_restart_dialog_title' | translate:{ number: $ctrl.phase.number } }}
+    </h4>
+</div>
+<div id="phaseRestartBody" class="modal-body correction-dialog-body"
+    aria-busy="{{ $ctrl.submitting ? 'true' : 'false' }}">
+    <div ng-include="'/assets/static/views/teacher/fragments/phase-restart-impact.template.html'"></div>
+    <div class="form-group">
+        <label for="phase-restart-reason">{{ 'corrections_reason_label' | translate }}</label>
+        <textarea id="phase-restart-reason" class="form-control" rows="2"
+            maxlength="{{ $ctrl.reasonMaxLength }}"
+            placeholder="{{ 'corrections_restart_reason_placeholder' | translate }}"
+            ng-model="$ctrl.form.reason"></textarea>
+    </div>
+    <div ng-include="'/assets/static/views/teacher/fragments/correction-error.template.html'"></div>
+</div>
+<div class="modal-footer">
+    <button type="button" class="btn btn-default" autofocus ng-disabled="$ctrl.submitting"
+        ng-click="$ctrl.cancel()">{{ 'cancel' | translate }}</button>
+    <button type="button" class="btn btn-danger phase-restart-confirm"
+        ng-disabled="$ctrl.submitting" ng-click="$ctrl.confirm()">
+        <i class="fa-solid fa-spinner fa-spin" aria-hidden="true" ng-if="$ctrl.submitting"></i>
+        {{ ($ctrl.submitting ? 'corrections_restarting' : 'corrections_restart_confirm') | translate:{ number: $ctrl.phase.number } }}
+    </button>
+</div>

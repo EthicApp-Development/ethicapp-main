@@ -116,7 +116,9 @@ with no row is refused (`409`, `callback_reference_unknown`).
    **room job** (see "Room jobs" below) accepts repeated callbacks while it is
    `pending` or `open` and its phase is still the session's active phase; a
    closed or failed one, or one whose phase is over, refuses them with `409`
-   (`callback_room_job_closed`).
+   (`callback_room_job_closed`). A job a phase restart cancelled, or whose
+   item instance it superseded or chat room it closed (a room job included),
+   takes the callback and discards it (see "Phase restarts" below).
 2. **The callback matches no job** (no correlation id, or a fresh one: an
    older Polyadic generates a new one for every proactive intervention, such
    as session start, timer ticks, inactivity or window events). If the room it
@@ -160,7 +162,8 @@ HTTP callbacks.
 | Refusal (`409`), including a closed room job or a bound room without a job | Best effort | `failed`; if the write fails, it stays `pending` and a retry is refused again |
 | Claim (`claimResult`), right before handlers | `UPDATE … WHERE id = $1 AND status = 'pending'`, then a hook job is advanced to `callback-received`. For a room job, the same statement also requires the job to be still `pending` or `open`, and the job is not advanced | `callback-received` (job matched) or `unknown-correlation` |
 | Claim refused because the room job closed after authorization | Best effort | `409`, `failed` |
-| Handler outcome | As before; a room job's status is never changed | `completed` or `failed` |
+| Discard (`discardResult`) instead of the claim, for a job a phase restart cancelled or replaced (epic #1414) | `UPDATE … WHERE id = $1 AND status = 'pending'`, with the discard in `adapter_result`; the job is not touched | `completed`, `adapter_result.status: "discarded"` |
+| Handler outcome | As before; a room job's status is never changed, nor a cancelled job's (the outcome is then stored as discarded) | `completed` or `failed` |
 
 Recovery never depends on a write made during an outage: until the claim, the
 event is unconsumed, and a retry with the same `eventId` is authorized again.
@@ -193,7 +196,7 @@ of `register()` (`services/external-service-room-jobs.service.js`).
 | --- | --- | --- |
 | `pending` | Created right before the room is created in the service | Accepted (the service may call back before it answers) |
 | `open` | The room exists. `room_bound` is true when the service echoed the id | Accepted, each deduplicated by `eventId`; a callback outcome never completes the job |
-| `closed` | `phase-ended` for its phase, `activity-finished` for its session, a newer room job of the same room opened (superseded), or a callback found its phase no longer active | `409` |
+| `closed` | `phase-ended` for its phase (for a phase restart, only when the restart closed its chat room), `activity-finished` for its session, a newer room job of the same room opened (superseded), or a callback found its phase no longer active | `409`; stored and discarded when its chat room is closed (epic #1414) |
 | `failed` | The room could not be created | `409` |
 
 **Closing is the platform's, not the adapter's.** `dispatchHook()` closes the
@@ -201,7 +204,7 @@ live room jobs of every service for `phase-ended` (its phase) and
 `activity-finished` (every phase of the session) as its first step
 (`closeRoomJobsForHook`), before the policy and connection gate and whether or
 not any adapter receives the hook. It is local and reads only the database, so
-it works without an AI Additions connection and after a restart, and it is
+it works without an AI Additions connection and after a backend restart, and it is
 idempotent. Outbound calls (closing the Polyadic rooms) stay in the adapters,
 behind the gate. `dispatchPhaseHook()` and the activity-finished dispatch hand
 these two hooks to the registry even when no service is enabled or the design
@@ -245,6 +248,43 @@ phase transition and a re-creation racing each other never reopen a closed
 job. If a room job cannot be created, the room is created without an id, as
 before; if it cannot be opened, it stays `pending` (still accepting
 callbacks) and the room stays unbound.
+
+### Phase restarts
+
+A phase restart (epic #1414) supersedes the phase's item instances, closes
+its chat rooms, opens new ones and cancels their `pending` and `dispatched`
+hook jobs in one transaction, then dispatches `phase-ended` and
+`phase-started` for the phase with `reason: "restart"`, awaiting the first.
+`EXTERNAL.md`, "Phase restarts", is the contract. Here:
+
+- `JOB_STATUS.CANCELLED` (`cancelled`, V59) is terminal. `updateJobStatus()`
+  never changes a cancelled job and resolves to `false` for one; the
+  claim's advance to `callback-received` skips it too. A job cancelled
+  right after `createJob()` is not dispatched (its outcome is
+  `{ discarded: "job-cancelled", jobId }`).
+- `dispatchServiceHook()` computes `callbackDiscardReason(job, target)`
+  (`services/external-service-callback-discards.js`) from the job context
+  `createResult()` reads: its `status`, `itemInstanceSuperseded` and
+  `chatRoomClosed`, and the target's fresh `chatRoomClosed`. With a reason,
+  after the target check, `_discardCallback()` consumes the result with
+  `discardResult()` and returns `{ resultRecord: { …, discarded }, outcomes:
+  [] }`: no handler runs, and the route answers `202` as for any accepted
+  callback.
+- `adapter_result` of a discarded result is `{ hook, status: "discarded",
+  discarded: "job-cancelled" | "item-superseded" | "room-closed" }`, plus
+  `outcome` when a running handler's outcome found its job cancelled
+  (`recordCallbackResult()`). Readers of published results check
+  `isDiscardedAdapterResult()`.
+- `closeRoomJobsForHook()` passes `closedRoomsOnly` for the restart's
+  `phase-ended`, so only the room jobs of closed chat rooms (or of none)
+  close.
+- Polyadic's `phase-ended` closes, on a restart, the rooms whose chat room
+  is no longer among the phase's open rooms. The tutor's session key is
+  `<sessionId>:<phaseId>:<itemInstanceId>:r<itemRevision>`
+  (`tutorSessionKey()`, #1431), and the restart's `phase-ended` deletes only
+  the sessions of instances that are no longer current
+  (`loadCurrentItemInstanceIds()`, `keyItemInstanceId()`), at every
+  revision.
 
 Residual risk: a callback without a job that names an **unbound** room is still
 accepted under the verified-destination rule, so a Polyadic client that holds
@@ -539,9 +579,29 @@ student activity descriptor includes only the services usable under the
 session's pinned version.
 
 A design keeps the ids it stores in `phases[].externalServices.enabledServiceIds`
-when a service is not usable. The design editor neither shows nor drops them, so
-the teacher's choice comes back when the service is usable again. Meanwhile
-`dispatchHook` drops it, so nothing is dispatched to it and no job is created.
+when a service is not usable. The design editor tells two cases apart with
+`GET /external-services/registered-ids` (role `P`, #1458), which answers
+`{ "status": "ok", "result": ["argumentation-tutor-system", ...] }`: the ids of
+`registry.listServices()`, every service this installation registers, usable or
+not, in catalog order. It reads no policy and no AI Additions connection.
+
+- A registered service that is not usable now (the policy does not allow its
+  AI Additions services or disables its adapter, or no usable AI Additions
+  connection is stored or it cannot be read) is neither shown nor dropped by
+  the editor: saving keeps its id and its `configurations` entry, so the
+  teacher's choice comes back when the service is usable again. The launch
+  wizard lists it as not available, without advising its removal.
+- An id that no adapter registers (a development adapter on an installation
+  that does not register them, a design from another installation, an
+  adapter removed since) is "unlisted" (#1413): the editor lists it after the
+  catalog's services, labeled by id as not available on this installation,
+  and unchecking it removes the id and its settings. The launch wizard says
+  the design's owner can remove it in the editor.
+- While the registered ids are unknown (not loaded, or the request failed), no
+  id counts as unlisted.
+
+Meanwhile `dispatchHook` drops a service that is not usable, so nothing is
+dispatched to it and no job is created.
 
 Each entry carries `ui: { component, translations }`, where `translations` is
 the result of `getServiceUiTranslations()` or `null`. The design editor asks for
@@ -711,9 +771,9 @@ carry the v2 contexts built by `hook-contexts.js` (#1376), with
 
 | Hook | Fired from | Enablement scope | Context fields (before registry injection) |
 | --- | --- | --- | --- |
-| `activity-started` | `POST /activities/:id/phases/next` when the session enters `in_progress` (first phase only, see `helpers/activity-lifecycle-helper.js`) | Services enabled for the started phase | `contextVersion`, `sessionId`, `phaseId`, `phaseKey`, `phaseNumber`, `startedPhaseId`, `endedPhaseId`, `contextItemKeys` |
-| `phase-started` | Every phase transition | Services enabled for the started phase | `contextVersion`, `sessionId`, `phaseId` (= started), `phaseKey`, `phaseNumber`, `startedPhaseId`, `endedPhaseId`, `contextItemKeys` |
-| `phase-ended` | Phase transition, when a different phase was active before | Services enabled for the ended phase | `contextVersion`, `sessionId`, `phaseId` (= ended), `phaseKey`, `phaseNumber`, `startedPhaseId`, `endedPhaseId`, `contextItemKeys` |
+| `activity-started` | `POST /activities/:id/phases/next` when the session enters `in_progress` (first phase only, see `helpers/activity-lifecycle-helper.js`) | Services enabled for the started phase | `contextVersion`, `sessionId`, `phaseId`, `phaseKey`, `phaseNumber`, `startedPhaseId`, `endedPhaseId`, `reason` (always `"start"`), `contextItemKeys` |
+| `phase-started` | Every phase transition, and a phase restart after its `phase-ended` (epic #1414) | Services enabled for the started phase | `contextVersion`, `sessionId`, `phaseId` (= started), `phaseKey`, `phaseNumber`, `startedPhaseId`, `endedPhaseId`, `reason` (`"start"` or `"restart"`), `contextItemKeys` |
+| `phase-ended` | Phase transition, when a different phase was active before, and a phase restart, for the restarted phase (epic #1414) | Services enabled for the ended phase | `contextVersion`, `sessionId`, `phaseId` (= ended), `phaseKey`, `phaseNumber`, `startedPhaseId`, `endedPhaseId`, `reason` (`"start"` or `"restart"`), `contextItemKeys` |
 | `phase-clock-changed` | `POST /activities/:id/phases/:phase_id/clock/extend` after "+1 min" moved the deadline (#1112, #1178), not awaited by the request | Services enabled for the phase | `contextVersion`, `sessionId`, `phaseId` (the extended phase), `phaseKey`, `phaseNumber` |
 | `activity-finished` | `POST /activities/:id/finish` | Union of services enabled in any phase of the design | `contextVersion`, `sessionId`, `phaseId` (= last active), `phaseKey`, `phaseNumber`, `startedPhaseId: null`, `endedPhaseId` |
 | `student-response-submitted` | `POST /activities/:id/response` in `controllers/activities/activities-student.js` | Services enabled for the phase whose `supportedItemTypes` name the item's type | `contextVersion`, `sessionId`, `phaseId`, `phaseKey`, `phaseNumber`, `groupId`, `userId`, `responseId`, `itemInstanceId`, `itemKey`, `itemType`, `responseSchema`, `body`, `iteration`, `source` (`{ kind: "response", id }`: the stored `responses` row) |
@@ -947,7 +1007,12 @@ Both reports call the collector after reading their rows, with their own
 columns as `reservedColumnIds`: the responses report of one item type
 (`GET /activity/:session_id/full_report?item_type=<type>`, every iteration,
 superseded item instances only with `include_superseded=true`) and the chat
-transcript of every room (`GET /activity/:session_id/chat_transcript`), #1375.
+transcript by room (`GET /activity/:session_id/chat_transcript`), #1375. The
+transcript lists the open rooms, and the rooms a phase restart closed only with
+`include_superseded=true`, which adds `room_closed_at` (#1421). A handler gets
+the row keys of the rows the report exports, so it is asked about superseded
+data only when the teacher asked for it. A contributed row's `room_closed_at` is
+that of the room it is placed in.
 `GET /activity/:session_id/reports` lists the activity's item types.
 
 - Each completed contribution's columns are appended after the report's
@@ -1158,14 +1223,24 @@ the session and `:user_id` the student.
   it a phase, and then follows the same rule. Each request that leaves
   entries out logs `[external-services] Left out student results of phases
   outside the session.` with `sessionId`, `userId` and the `dropped` count.
+- Restarts. What a phase restart replaced is left out (#1443, epic #1414),
+  as the reports and the student's state leave it out: an entry whose item
+  instance is superseded (`item_instances.superseded_at`), whether its stored
+  result or the entry names it, or whose stored result's chat room is closed
+  (`chat_rooms.closed_at`). These are the references a result copies from
+  its job. An entry with neither reference stays. `include_superseded=true`
+  (exactly `true`, as in the reports) keeps them, and every entry then
+  carries `superseded`, a boolean. The student app does not send it; it also
+  hides, by the phase's current items, a result it showed before the restart
+  (`groupExternalResultsByPhase()`).
 - Response. `200` with `{ "results": [...] }`, the entries of
   `collectStudentResults()` as they come (`serviceId`, `resultId`, `phaseId`,
   `itemInstanceId`, `component`, `payload`, `message`, `status`, `publishedAt`),
   oldest `publishedAt` first. An activity whose design enables no subscribed
   service, or whose services published nothing for the student, answers
-  `{ "results": [] }`. When the session's services or phases cannot be read
-  it answers `500` and logs `sessionId`, `userId`, `errorName` and
-  `errorCode` only.
+  `{ "results": [] }`. When the session's services, phases or replaced
+  results cannot be read it answers `500` and logs `sessionId`, `userId`,
+  `errorName` and `errorCode` only.
 - Caching. None. Results arrive while the student works, so every request
   runs the hook (#1123 keeps them out of `full_state`, which is cached in
   Redis), and every answer carries `Cache-Control: no-store`.
@@ -1412,6 +1487,10 @@ the handler. `result.status` drives the job status:
 | `"failed"` | `failed` |
 | `"skipped"` | `skipped` |
 | anything else (adapters use `"completed"`) | `completed` with `completed_at` |
+
+A job a phase restart cancelled keeps `cancelled` whatever the outcome
+(epic #1414), and a `callback-received` outcome for it is stored as
+discarded (see "Phase restarts" above).
 
 Other fields in `result` are free-form and are persisted as `adapter_result`
 when the callback happens inside a `callback-received` handler. `callback()` is
@@ -2514,8 +2593,10 @@ modes (#865, epic #861; ethicapp-ai-additions#209):
 
 The teacher chooses the requested mode per phase (#870), and EthicApp
 decides the effective mode from it. The effective mode is fixed when the
-session is created and kept until the phase ends; an input that arrives later
-does not upgrade a running session.
+session is created and kept while the session lives, until the phase ends or
+restarts; an input that arrives later does not upgrade a running session. A
+text correction of the item opens a new session for its new revision (#1431),
+whose mode is decided again.
 
 - **The setting.** It is the tutor's own instance configuration field
   `evaluation_mode` (`enhanced` | `basic`, default `enhanced`,
@@ -2536,8 +2617,13 @@ does not upgrade a running session.
   them (the tutor adapter's `needsDesignAnalysis()`, see "Producers,
   consumers and units").
 
-- **Session key.** The first response to a question creates its session. The
-  key is `<sessionId>:<phaseId>:<question key>`, where the question key is the
+- **Session key.** The first response to an item instance, at a revision,
+  creates its session. The key is
+  `<sessionId>:<phaseId>:<itemInstanceId>:r<itemRevision>`
+  (`tutorSessionKey()`, epic #1414, #1431), so the new instance of an item
+  after a phase restart gets a new session, and so does the corrected item
+  after a text correction, with the corrected text; a context without
+  `itemRevision`, queued before #1431, keeps the key without the suffix. The session's question key is the
   `itemKey` of the v2 response context (`tutorQuestionKey()`, #1376), the
   item's key in the design, as design analyses identify it. It is recorded
   as `questionKey`; the job also records the item instance, whose position
@@ -2550,8 +2636,16 @@ does not upgrade a running session.
   comparison that reaches a session without a previous analysis (one created
   after a restart, or whose first answer was never analysed) is answered by
   ATS with "no previous analysis" and is sent again as a first analysis
-  (`arguments-fallback`). `phase-ended` deletes the sessions of every
-  question of the phase.
+  (`arguments-fallback`). When the comparison created the session, the
+  fallback's job records that session's instantiation report, once
+  (#1442). Iterations count per item instance, so the first
+  response after a restart (iteration 1) is analysed in the new instance's
+  session. An ordinary `phase-ended` deletes the sessions of every item
+  instance of the phase, by the `<sessionId>:<phaseId>:` prefix. A
+  restart's deletes only those of superseded instances (all of them when the
+  current instances cannot be read), so a new instance answered before it
+  ran keeps its session. The result lists each deleted session with its
+  `questionKey` and `itemInstanceId`.
 - **Question text.** The session's `question` is the design's question of
   the context's item key as plain text (`findTutorQuestion()`, a question
   unit of `helpers/design-analysis-units.js`), the same text the typology

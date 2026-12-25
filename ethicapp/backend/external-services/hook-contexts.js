@@ -59,6 +59,19 @@ export const PHASE_TRANSITION_HOOKS = Object.freeze([
     "activity-started",
 ]);
 
+/**
+ * Why a phase transition happens, the `reason` of a phase transition context
+ * (epic #1414, wave 2 contract 1): `start` for every ordinary start, by the
+ * teacher or by a deadline, and `restart` for a phase restart, which
+ * dispatches `phase-ended` and then `phase-started` for the same phase.
+ */
+export const PHASE_TRANSITION_REASON = Object.freeze({
+    START:   "start",
+    RESTART: "restart",
+});
+
+const PHASE_TRANSITION_REASONS = Object.freeze(Object.values(PHASE_TRANSITION_REASON));
+
 // Keys of v2 designs: lower-case UUIDs v4 (canonical-schemas/design/).
 const KEY_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 // An item type id, such as `semantic-differential` (canonical-schemas/items/).
@@ -168,10 +181,12 @@ export function resolveContextItemKeys(designPhase) {
  *     `id`, `phase_id`, `item_key`, `item_type`.
  * @param {Object} args.response - The stored `responses` row: `id`,
  *     `item_instance_id`, `user_id`, `group_id`, `response_schema`, `body`,
- *     `iteration` (from 1).
+ *     `iteration` (from 1), `item_revision` (from 1, the revision of the
+ *     item the participant answered, #1431).
  * @returns {Readonly<Object>} `{ contextVersion, sessionId, phaseId,
  *     phaseKey, phaseNumber, groupId, userId, responseId, itemInstanceId,
- *     itemKey, itemType, responseSchema, body, iteration, source }`.
+ *     itemRevision, itemKey, itemType, responseSchema, body, iteration,
+ *     source }`.
  * @throws {TypeError} When a field is missing or invalid, or the rows do not
  *     belong together.
  */
@@ -191,6 +206,12 @@ export function buildStudentResponseSubmittedContext({ session, phase, itemInsta
     if (!Number.isSafeInteger(response.iteration) || response.iteration < 1) {
         throw new TypeError("A hook context needs a positive integer iteration.");
     }
+    // The revision of the item answered counts from 1 (V56,
+    // responses.item_revision) and rises with each text correction (epic
+    // #1414). The field is additive within contextVersion 2 (#1431).
+    if (!Number.isSafeInteger(response.item_revision) || response.item_revision < 1) {
+        throw new TypeError("A hook context needs a positive integer itemRevision.");
+    }
     if (!isPlainObject(response.body)) {
         throw new TypeError("A hook context needs the response body as an object.");
     }
@@ -204,6 +225,7 @@ export function buildStudentResponseSubmittedContext({ session, phase, itemInsta
         userId:         positiveId(response.user_id, "userId"),
         responseId,
         itemInstanceId,
+        itemRevision:   response.item_revision,
         itemKey:        designKey(itemInstance.item_key, "itemKey"),
         itemType:       matching(ITEM_TYPE_PATTERN, itemInstance.item_type, "itemType"),
         responseSchema,
@@ -373,6 +395,10 @@ export function buildReportBuildingContext({ session, reportType, itemType = nul
  * `phase` is the phase the hook is about: the started phase for
  * `phase-started` and `activity-started`, the ended one for `phase-ended`.
  *
+ * A restart (`reason: "restart"`, epic #1414) ends and starts the same
+ * phase: its `phase-ended` and `phase-started` contexts name `phase` as both
+ * `startedPhase` and `endedPhase`. `activity-started` is never a restart.
+ *
  * @param {string} hookName - One of PHASE_TRANSITION_HOOKS.
  * @param {Object} args
  * @param {{ id }} args.session
@@ -380,17 +406,25 @@ export function buildReportBuildingContext({ session, reportType, itemType = nul
  * @param {{ id }|null} args.startedPhase - The phase that starts, or null.
  * @param {{ id }|null} args.endedPhase - The phase that ends, or null.
  * @param {string[]} args.contextItemKeys - The context items of `phase`.
+ * @param {string} [args.reason="start"] - A PHASE_TRANSITION_REASON value.
  * @returns {Readonly<Object>} `{ contextVersion, sessionId, phaseId,
- *     phaseKey, phaseNumber, startedPhaseId, endedPhaseId,
+ *     phaseKey, phaseNumber, startedPhaseId, endedPhaseId, reason,
  *     contextItemKeys }`.
- * @throws {TypeError} For another hook, an invalid field, or a `phase` that
- *     is not the one the hook is about.
+ * @throws {TypeError} For another hook, an invalid field, a `phase` that is
+ *     not the one the hook is about, or a restart that does not end and
+ *     start `phase`.
  */
 export function buildPhaseTransitionContext(hookName, {
     session, phase, startedPhase = null, endedPhase = null, contextItemKeys,
+    reason = PHASE_TRANSITION_REASON.START,
 }) {
     if (!PHASE_TRANSITION_HOOKS.includes(hookName)) {
         throw new TypeError(`${hookName} is not a phase transition hook.`);
+    }
+    if (!PHASE_TRANSITION_REASONS.includes(reason)) {
+        throw new TypeError(
+            `A hook context needs a reason among ${PHASE_TRANSITION_REASONS.join(", ")}.`
+        );
     }
     const reference = phaseReference(session, phase);
     const startedPhaseId = startedPhase === null
@@ -401,12 +435,20 @@ export function buildPhaseTransitionContext(hookName, {
     const subjectId = hookName === "phase-ended" ? endedPhaseId : startedPhaseId;
     sameId(subjectId, reference.phaseId,
         `A ${hookName} context's phase is not the phase it is about.`);
+    if (reason === PHASE_TRANSITION_REASON.RESTART) {
+        if (hookName === "activity-started") {
+            throw new TypeError("An activity-started context is never a restart.");
+        }
+        sameId(startedPhaseId, endedPhaseId,
+            `A restart's ${hookName} context ends and starts the same phase.`);
+    }
 
     return Object.freeze({
         contextVersion:  HOOK_CONTEXT_VERSION,
         ...reference,
         startedPhaseId,
         endedPhaseId,
+        reason,
         contextItemKeys: itemKeyList(contextItemKeys),
     });
 }

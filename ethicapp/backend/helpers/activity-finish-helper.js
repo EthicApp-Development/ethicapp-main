@@ -1,10 +1,15 @@
 import * as config from "../config/database.config.js";
 import { getDBInstance } from "../db/rest-pg-2.js";
 import { getStatusCode } from "../../common/modules/session-status.js";
-import { studentNotifications } from "../config/socket.config.js";
+import { studentNotifications, teacherNotifications } from "../config/socket.config.js";
 import { getEnabledExternalServiceIdsBySessionId } from "./designs-helper.js";
 import { dispatchPhaseHook as defaultDispatchPhaseHook } from "./external-service-dispatch.js";
 import { activityFinishedContext } from "./hook-dispatch-contexts.js";
+import {
+    enqueuePhaseHooks as defaultEnqueuePhaseHooks,
+    enqueuePhaseNotices as defaultEnqueuePhaseNotices,
+    runInSessionQueue,
+} from "./phase-hook-queue.js";
 import externalServicesRegistry from "../services/external-services.service.js";
 
 /**
@@ -18,7 +23,9 @@ import externalServicesRegistry from "../services/external-services.service.js";
  * 2. the cached student activity descriptor is dropped, so students reload a
  *    descriptor without a current phase (#872);
  * 3. `phase-ended` is dispatched for the phase the activity was on, if any;
- * 4. students in the session are told it ended (`onEndSession`);
+ * 4. students in the session are told it ended (`onEndSession`), and the
+ *    session's teacher room is told it finished (`onActivityFinished`, #1440),
+ *    so every dashboard open on it follows;
  * 5. `activity-finished` is dispatched to every service enabled anywhere in the
  *    design, so AI services close their rooms. Its failures are logged, never
  *    thrown;
@@ -28,6 +35,13 @@ import externalServicesRegistry from "../services/external-services.service.js";
  * resumes steps 2 to 6 for the recorded phase, and the session still counts
  * as open for the internal endpoint, so its retry finishes it. A step may run
  * twice, never zero times.
+ *
+ * Steps 2 to 6 run in the session's hook queue (helpers/phase-hook-queue.js,
+ * #1430), whose place is taken as soon as step 1 returns, and step 4 also
+ * waits for its place in the notice queue. A phase restart or a phase start
+ * that committed before the finish has its hooks and events run first, so
+ * a restart's `phase-started` cannot reopen Polyadic's rooms after
+ * `activity-finished` closed them. The finish waits for those hooks.
  */
 
 const FINISHED_STATUS = getStatusCode("finished");
@@ -66,10 +80,13 @@ export const FINISH_SESSION_SQL = `
     ON CONFLICT (session_id) DO NOTHING
 `;
 
+// The pending finalization, with the session's end time for the teachers'
+// notice.
 export const PENDING_FINALIZATION_SQL = `
-    SELECT ended_phase_id
-    FROM activity_finalizations
-    WHERE session_id = $1
+    SELECT f.ended_phase_id, s.finished_at
+    FROM activity_finalizations f
+    JOIN sessions s ON s.id = f.session_id
+    WHERE f.session_id = $1
 `;
 
 export const SESSION_EXISTS_SQL = `
@@ -117,6 +134,22 @@ function defaultNotifyStudentsEnded(sessionId) {
     studentNotifications.endSession(sessionId);
 }
 
+// A process without Socket.IO, such as a script, has no dashboards to tell.
+function defaultNotifyTeachersFinished(sessionId, notice) {
+    teacherNotifications?.activityFinished(sessionId, notice);
+}
+
+// An end time as the teachers' notice carries it: an ISO 8601 string, or null
+// for a session finished before V41 and finished again, whose end time is
+// unknown.
+function isoTime(value) {
+    if (value === null || value === undefined) {
+        return null;
+    }
+    const time = value instanceof Date ? value : new Date(value);
+    return Number.isNaN(time.getTime()) ? null : time.toISOString();
+}
+
 function defaultDispatchRegistryHook(hookName, context, options) {
     return externalServicesRegistry.dispatchHook(hookName, context, options);
 }
@@ -132,6 +165,11 @@ function errorSummary(error) {
  * @param {(sessionId: number|string) => Promise<void>} [dependencies.invalidateStudentDescriptor]
  * @param {(hookName: string, context: Object) => Promise<unknown>} [dependencies.dispatchPhaseHook]
  * @param {(sessionId: number|string) => void} [dependencies.notifyStudentsEnded]
+ * @param {(sessionId: number, notice: { sessionId: number, finishedAt: string|null }) => void}
+ *        [dependencies.notifyTeachersFinished] `onActivityFinished` to the
+ *        session's teacher room (sockets/teacher.socket.js). Its failure is
+ *        logged, never thrown: the dashboards that miss it show the finish
+ *        on their next read.
  * @param {(sessionId: number) => Promise<string[]>} [dependencies.readEnabledServiceIds]
  *        Services enabled anywhere in the session's design.
  * @param {(hookName: string, context: Object, options: Object) => Promise<unknown>}
@@ -140,16 +178,25 @@ function errorSummary(error) {
  *        [dependencies.buildActivityFinishedContext] The v2 context
  *        (helpers/hook-dispatch-contexts.js, #1376).
  * @param {{ error: Function }} [dependencies.logger]
+ * @param {(sessionId: number, run: () => Promise<unknown>) => Promise<void>}
+ *        [dependencies.enqueuePhaseHooks] The process's hook queue by session
+ *        (helpers/phase-hook-queue.js), shared with phase start and restart.
+ * @param {(sessionId: number, run: () => Promise<unknown>) => Promise<void>}
+ *        [dependencies.enqueuePhaseNotices] The process's notice queue by
+ *        session, shared likewise.
  */
 export function createActivityFinisher({
     query = defaultQuery,
     invalidateStudentDescriptor = defaultInvalidateStudentDescriptor,
     dispatchPhaseHook = defaultDispatchPhaseHook,
     notifyStudentsEnded = defaultNotifyStudentsEnded,
+    notifyTeachersFinished = defaultNotifyTeachersFinished,
     readEnabledServiceIds = getEnabledExternalServiceIdsBySessionId,
     dispatchRegistryHook = defaultDispatchRegistryHook,
     buildActivityFinishedContext = activityFinishedContext,
     logger = console,
+    enqueuePhaseHooks = defaultEnqueuePhaseHooks,
+    enqueuePhaseNotices = defaultEnqueuePhaseNotices,
 } = {}) {
     // The registry receives activity-finished even when no service is enabled
     // or the design cannot be read, since it also closes the session's room
@@ -195,6 +242,23 @@ export function createActivityFinisher({
     async function finishActivity(sessionId, { onlyIfOpen = false } = {}) {
         const numericSessionId = Number(sessionId);
         await query(FINISH_SESSION_SQL, [FINISHED_STATUS, sessionId, onlyIfOpen]);
+        // The place in the session's hook queue is taken before any other
+        // await, right after the finish committed (#1430).
+        return runInSessionQueue(enqueuePhaseHooks, numericSessionId,
+            () => completeFinish(sessionId, numericSessionId));
+    }
+
+    function tellTeachersFinished(sessionId, finishedAt) {
+        try {
+            notifyTeachersFinished(sessionId, { sessionId, finishedAt });
+        } catch (error) {
+            logger.error("[activity-finish] Could not send onActivityFinished for session "
+                + `${sessionId}: ${errorSummary(error)}`);
+        }
+    }
+
+    // Steps 2 to 6, in the session's hook queue.
+    async function completeFinish(sessionId, numericSessionId) {
         const pending = await query(PENDING_FINALIZATION_SQL, [sessionId]);
 
         if (!pending.rows?.length) {
@@ -206,6 +270,7 @@ export function createActivityFinisher({
         }
 
         const previousPhaseId = Number(pending.rows[0].ended_phase_id) || null;
+        const finishedAt = isoTime(pending.rows[0].finished_at);
 
         await invalidateStudentDescriptor(sessionId);
 
@@ -218,7 +283,12 @@ export function createActivityFinisher({
             });
         }
 
-        notifyStudentsEnded(sessionId);
+        // The participants' and the teachers' notices share the place in
+        // the notice queue, so both follow any earlier phase event.
+        await runInSessionQueue(enqueuePhaseNotices, numericSessionId, () => {
+            notifyStudentsEnded(sessionId);
+            tellTeachersFinished(numericSessionId, finishedAt);
+        });
 
         await dispatchActivityFinished(numericSessionId, previousPhaseId);
 

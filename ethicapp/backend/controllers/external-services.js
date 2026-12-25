@@ -173,6 +173,20 @@ export async function listExternalServices({ scope, registry, locale = "en_US" }
     };
 }
 
+// The ids of every service this installation registers (#1458), usable or
+// not: the catalog's production adapters, and the development ones when they
+// are registered. The design editor and the launch wizard tell an id that no
+// adapter registers, which a teacher may remove from a design, from one that
+// is only not usable now (policy, AI Additions connection), which the design
+// keeps. The listing above stays limited to usable services.
+export async function listRegisteredServiceIds({ registry }) {
+    await registry.initialize();
+    return {
+        status: 200,
+        body:   { status: "ok", result: registry.listServices().map(service => service.id) },
+    };
+}
+
 // The instance configuration a service's capability descriptor advertises, for
 // the design editor (#728). 404 for unknown or unusable services (under the
 // current AI service policy version, #815) and services without a descriptor;
@@ -271,6 +285,15 @@ router.get("/external-services", async (req, res) => {
         locale:   await teacherLocale(req),
     });
 
+    return res.status(status).json(body);
+});
+
+router.get("/external-services/registered-ids", async (req, res) => {
+    if (!requireRole(req, res, "P")) {
+        return;
+    }
+
+    const { status, body } = await listRegisteredServiceIds({ registry: externalServicesRegistry });
     return res.status(status).json(body);
 });
 

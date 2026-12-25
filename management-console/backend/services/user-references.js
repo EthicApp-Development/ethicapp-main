@@ -91,6 +91,14 @@ export const USER_REFERENCES = Object.freeze([
   // users, so a row blocks the deletion.
   reference('responses', 'user_id', noAction, true, responses, textReplaced),
   reference('chat_messages', 'user_id', noAction, true, responses, textReplaced),
+  // Corrections and restarts of a running activity (V59, epic #1414): who
+  // corrected an item instance and who restarted a phase. The rows are
+  // append-only, like ai_service_policy_versions, and forgetting keeps them
+  // under the anonymized account, with the teacher's reason. Nothing
+  // cascades from users, so a row blocks the deletion; a never-activated
+  // account cannot have one.
+  reference('item_instance_revisions', 'corrected_by', noAction, true, activities, kept),
+  reference('phase_restarts', 'restarted_by', noAction, true, activities, kept),
   // Authored content. Deleting the account would delete its cases (V3) and
   // their files, so a case blocks the deletion too.
   reference('designs', 'creator', noAction, true, authoredContent, materials),

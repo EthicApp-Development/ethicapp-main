@@ -31,6 +31,7 @@ function lastPhaseClock(overrides = {}) {
 // A dashboard for session 12, at phase 2 of 3, initialized with fakes.
 async function createDashboard({ localNow = LOCAL_NOW } = {}) {
     const listeners = {};
+    const finishRequests = [];
     const destroyHandlers = [];
     const scopeHandlers = {};
     const state = {
@@ -71,19 +72,17 @@ async function createDashboard({ localNow = LOCAL_NOW } = {}) {
             }
             return { id: 43, number: 3 };
         },
+        finishActivity: async (sessionId) => {
+            finishRequests.push(`/activities/${sessionId}/finish`);
+            return {};
+        },
     };
     const toasts = [];
     const toast = { create: options => toasts.push(options) };
     const $translate = Object.assign(async key => key, {
         instant: (key, params) => `${key}${params ? JSON.stringify(params) : ""}`,
     });
-    const finishRequests = [];
-    const $http = {
-        post: async (url) => {
-            finishRequests.push(url);
-            return { data: {} };
-        },
-    };
+    const $http = {};
     const vm = {};
     DashboardController.call(vm, $scope, { id: String(SESSION_ID) }, $http,
         $translate, fn => fn(),

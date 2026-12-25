@@ -8,6 +8,7 @@ import {
   createPhaseDraftStore,
   draftAnswersOf,
   draftNoteFor,
+  draftsOfPhaseItems,
   keepUnsavedDrafts,
   phaseDraftKey,
   sanitizeTaskDrafts,
@@ -325,4 +326,21 @@ test('says what became of a task\'s draft', () => {
   });
   assert.equal(draftNoteFor({ outcome: undefined, unsent: incomplete, phaseOver: false }), null, 'still at work');
   assert.equal(draftNoteFor({ outcome: kept, unsent: undefined, phaseOver: false }), null, 'submitted since');
+});
+
+test('after a restart only the drafts of the phase\'s new instances are kept (epic #1414)', () => {
+  const sd = (itemInstanceId, order) => ({
+    itemInstanceId,
+    itemType: 'semantic-differential',
+    definitionSchema: 'semantic-differential/v1',
+    order,
+    definition: { q_text: 'Q', points: 5 }
+  });
+  const restarted = { id: 31, tasks: [sd(351, 1), sd(352, 2)], responses: [] };
+  const drafts = { 311: { value: 2 }, 312: { justification: 'old' }, 352: { value: 4, justification: 'new' } };
+
+  assert.deepEqual(draftsOfPhaseItems(restarted, drafts), { 352: { value: 4, justification: 'new' } });
+  // Unlike keepUnsavedDrafts, a phase without items keeps none.
+  assert.deepEqual(draftsOfPhaseItems({ id: 31, tasks: [] }, drafts), {});
+  assert.deepEqual(draftsOfPhaseItems(restarted, undefined), {});
 });

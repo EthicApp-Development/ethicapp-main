@@ -75,8 +75,10 @@ function makeDatabase({ jobs = [] } = {}) {
             }
             return [];
         }
+        // The job changes when it exists (updateJobStatus() resolves to
+        // false for a cancelled one, epic #1414).
         if (text.startsWith("UPDATE external_service_jobs")) {
-            return [];
+            return jobs.filter(job => job.id === params[0]).map(job => ({ id: job.id }));
         }
         throw new Error(`Unexpected statement: ${text}`);
     };

@@ -1,6 +1,7 @@
 import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
 import { designPhaseByNumber } from "./activity-design.js";
+import { SHOWN_ROOM_ORDER_SQL } from "./chat-rooms.js";
 import { SESSION_ITEM_INSTANCES_SQL } from "./student-item-state.js";
 
 // The items of an activity's phases as the teacher's APIs give them (#1374,
@@ -33,7 +34,7 @@ export const SESSION_CHAT_ROOMS_SQL = `
            r.closed_at
     FROM chat_rooms AS r
     WHERE r.session_id = $1
-    ORDER BY r.phase_id, r.group_id, (r.closed_at IS NULL) DESC, r.opened_at DESC, r.id DESC
+    ORDER BY r.phase_id, r.group_id, ${SHOWN_ROOM_ORDER_SQL}
 `;
 
 function parseJson(value) {

@@ -19,7 +19,7 @@
 //   manifest's v2 document instead of being seeded a second time.
 // - An update never changes the creator. It writes only when a stored value
 //   differs from the manifest's, so a reseed of an unchanged manifest changes
-//   no row.
+//   no row. It raises the content revision only when the document differs.
 import { designCompleteness, validateDesign } from "../helpers/design-validation.js";
 import {
     DESIGN_DEFAULT_LICENSE,
@@ -56,10 +56,17 @@ export const FIND_DESIGN_BY_TITLE_SQL = `
 
 // $3 is the manifest's design UUID, or null to keep the stored one. The row
 // comparison makes the update a no-op when nothing differs; jsonb compares
-// documents by value, so key order does not matter.
+// documents by value, so key order does not matter. The content revision
+// (V60, #1438) rises by one when the document differs from the manifest's,
+// as with every write of a design's document (helpers/design-update.js), so
+// an editor or an activity that read the document before the seed reverted
+// it does not take the reverted one for the one it read (#1458). The SET
+// expression reads the row as it was.
 export const UPDATE_DESIGN_SQL = `
     UPDATE designs
     SET design = $2::jsonb,
+        content_revision = content_revision
+            + CASE WHEN design IS DISTINCT FROM $2::jsonb THEN 1 ELSE 0 END,
         design_uuid = COALESCE($3::uuid, design_uuid),
         public = $4,
         visibility = $5,

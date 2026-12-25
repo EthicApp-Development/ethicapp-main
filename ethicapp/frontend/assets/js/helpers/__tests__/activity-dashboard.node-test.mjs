@@ -6,6 +6,7 @@ import {
     DEFAULT_DASHBOARD_TAB,
     TWO_COLUMN_MEDIA_QUERY,
     aiServicesTurnedOff,
+    currentPhaseIdOf,
     dashboardTab,
     defaultPhaseContextExpanded,
     defaultSelectedPhaseId,
@@ -52,12 +53,14 @@ const GROUP_ROWS = [
 describe("dashboardTab", () => {
     it("opens on the responses", () => {
         assert.equal(DEFAULT_DASHBOARD_TAB, "responses");
-        assert.deepEqual(DASHBOARD_TABS, ["responses", "case", "design", "participants"]);
+        assert.deepEqual(DASHBOARD_TABS,
+            ["responses", "case", "design", "participants"]);
     });
 
     it("takes a known tab and falls back to the responses", () => {
         assert.equal(dashboardTab("case"), "case");
         assert.equal(dashboardTab("participants"), "participants");
+        assert.equal(dashboardTab("corrections"), "responses", "the Corrections tab is gone (#1444)");
         assert.equal(dashboardTab("info"), "responses");
         assert.equal(dashboardTab(undefined), "responses");
     });
@@ -294,6 +297,18 @@ describe("phase selection", () => {
     });
 });
 
+describe("currentPhaseIdOf", () => {
+    it("gives the phase in progress of a running activity", () => {
+        assert.equal(currentPhaseIdOf({ status: "in_progress", currentPhase: { id: 41, number: 2 } }), 41);
+        assert.equal(currentPhaseIdOf({ status: "initiated", currentPhase: null }), null);
+        assert.equal(currentPhaseIdOf(null), null);
+    });
+
+    it("gives none for a finished activity, whose descriptor still names its last phase (#1440)", () => {
+        assert.equal(currentPhaseIdOf({ status: "finished", currentPhase: { id: 42, number: 3 } }), null);
+    });
+});
+
 describe("phaseNavigatorRows", () => {
     const designPhases = [{ mode: "individual" }, { mode: "team" }, { mode: "individual" }];
 
@@ -320,6 +335,18 @@ describe("phaseNavigatorRows", () => {
 
         const empty = phaseNavigatorRows(designPhases, [startedPhase(40, 1, "individual", [])], 40);
         assert.equal(empty[0].progress, 0);
+    });
+
+    it("marks no phase as current for a finished activity, its started phases as done (#1440)", () => {
+        const descriptor = { status: "finished", currentPhase: { id: 42, number: 3 } };
+        const rows = phaseNavigatorRows(designPhases, [
+            startedPhase(40, 1, "individual", INDIVIDUAL_ROWS),
+            startedPhase(41, 2, "team", GROUP_ROWS),
+            startedPhase(42, 3, "individual", INDIVIDUAL_ROWS),
+        ], currentPhaseIdOf(descriptor));
+
+        assert.deepEqual(rows.map(row => row.current), [false, false, false]);
+        assert.deepEqual(rows.map(phasePillMarker), ["done", "done", "done"]);
     });
 
     it("lists the design's phases before any starts", () => {

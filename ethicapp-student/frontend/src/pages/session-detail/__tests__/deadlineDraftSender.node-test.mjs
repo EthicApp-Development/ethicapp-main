@@ -6,10 +6,13 @@ import {
   DRAFT_SEND_TRIGGERS,
   SEND_FAILED,
   createDeadlineDraftSender,
+  createPhaseRestartRetirement,
   deadlineNoticeFor,
   nextOutcomeRecord,
   noticeFromRecords,
+  outcomeRecordOfPhaseItems,
   previousPhaseId,
+  restartedRunItemIds,
   storedOutcomeRecord
 } from '../deadlineDraftSender.js';
 import { HIDDEN_TIMER_SNAPSHOT } from '../phaseClockTracker.js';
@@ -689,4 +692,216 @@ test('the notice is the latest phase whose time ran out, unless closed', () => {
   }, phases), { phaseId: 31, phaseNumber: 1, sent: 1, kept: 0 });
   assert.equal(noticeFromRecords({ 32: { tasks: sent, final: false, dismissed: false } }, phases), null);
   assert.equal(noticeFromRecords({}, phases), null);
+});
+
+// Restarts (epic #1414, #1422): the phase keeps its id, its item instances
+// are new. Phase 31's old run has instances 311 and 312; the new run 351 and
+// 352.
+function restartedPhase31(responses = []) {
+  return {
+    id: 31,
+    number: 1,
+    tasks: [
+      sdItem(351, 1, { just_required: true, justification_minimum_length_required: true, min_just_length: 2 }),
+      sdItem(352, 2)
+    ],
+    responses
+  };
+}
+
+// What the hook does on `onPhaseTransition` with reason "restart".
+function restart(page, sender, phaseId = 31) {
+  sender.phaseRestarted(phaseId, restartedRunItemIds(
+    page.phases.find((phase) => phase.id === phaseId),
+    page.drafts[phaseId]
+  ));
+  sender.phaseTransition({ sessionId: 7, phaseId, phaseNumber: phaseId - 30, reason: 'restart' }, null);
+}
+
+test('the old run\'s instances are the ones the page lists and the ones its drafts name', () => {
+  assert.deepEqual(restartedRunItemIds(phaseFixture(31, 1), { 312: VALID, 399: VALID, bad: VALID }), [311, 312, 399]);
+  assert.deepEqual(restartedRunItemIds(null, null), []);
+});
+
+test('a restart stops watching the old run\'s deadline; the new run\'s deadline sends only new instances', async () => {
+  const { clock, page, sender, submits, finalReports } = createHarness();
+  page.drafts[31] = { 311: VALID, 312: { value: 2 } };
+  sender.timerChanged(hardSnapshot(clock, { untilDeadline: 2 * MINUTE }));
+
+  await clock.advance(30 * SECOND);
+  restart(page, sender);
+  // The old run's deadline passes: nothing is sent.
+  await clock.advance(2 * MINUTE);
+  assert.equal(submits.length, 0);
+  assert.equal(finalReports().length, 0);
+
+  // The phase is reloaded with its new instances, and the participant
+  // answers them; the old drafts are still on the page.
+  page.phases[0] = restartedPhase31();
+  page.drafts[31] = { ...page.drafts[31], 352: { value: 4 } };
+  sender.phaseReloaded(31, [351, 352]);
+  sender.timerChanged(hardSnapshot(clock, { untilDeadline: 5 * MINUTE }));
+  await clock.advance(5 * MINUTE);
+
+  assert.deepEqual(submits.map(({ phaseId, itemInstanceId }) => ({ phaseId, itemInstanceId })), [
+    { phaseId: 31, itemInstanceId: 352 }
+  ]);
+});
+
+test('a send already queued when the restart arrives never reaches the server', async () => {
+  const { clock, page, sender, submits, reports, reloads } = createHarness();
+  page.drafts[31] = { 311: VALID, 312: { value: 2 } };
+  const deadlineAt = clock.now() + 2 * MINUTE;
+  sender.timerChanged(hardSnapshot(clock, { deadlineAt }));
+
+  // A background tab: the timers were held back, and the snapshot says
+  // 00:00. The deadline trigger runs at once; its requests leave on the
+  // next microtask, after the restart that arrives meanwhile.
+  clock.sleep(2 * MINUTE);
+  sender.timerChanged(hardSnapshot(clock, { deadlineAt, deadlineReached: true }));
+  restart(page, sender);
+  await flush();
+
+  assert.equal(submits.length, 0);
+  assert.equal(reloads.length, 0);
+  assert.ok(reports.every((report) => report.final === false), 'nothing of the old run is reported as final');
+});
+
+test('a send of the old run that settles after the restart reports nothing', async () => {
+  const pending = deferred();
+  const { clock, page, sender, submits, reports, reloads } = createHarness({ respond: () => pending.promise });
+  page.drafts[31] = { 312: { value: 2 } };
+
+  sender.timerChanged(hardSnapshot(clock, { untilDeadline: LEAD + SECOND }));
+  await clock.advance(SECOND);
+  assert.equal(submits.length, 1);
+  const reportsBefore = reports.length;
+
+  restart(page, sender);
+  pending.resolve({ status: 'ok' });
+  await flush();
+
+  assert.equal(reloads.length, 0, 'no reload for the old run');
+  assert.equal(reports.length, reportsBefore, 'no outcome of the old run');
+});
+
+test('a stale clock of the old run, or a page not reloaded yet, sends no old instance', async () => {
+  const { clock, page, sender, submits } = createHarness();
+  page.drafts[31] = { 311: VALID, 312: { value: 2 } };
+  restart(page, sender);
+
+  // The page still lists the old instances, and a deadline comes due.
+  sender.timerChanged(hardSnapshot(clock, { untilDeadline: LEAD + SECOND }));
+  await clock.advance(LEAD + SECOND);
+  assert.equal(submits.length, 0);
+});
+
+test('a reload after the restart never retires the instances it lists', async () => {
+  const { clock, page, sender, submits } = createHarness();
+  // A page that somehow already held the new run when the restart arrived.
+  page.phases[0] = restartedPhase31();
+  page.drafts[31] = { 352: { value: 4 } };
+  restart(page, sender);
+  sender.phaseReloaded(31, [351, 352]);
+
+  sender.timerChanged(hardSnapshot(clock, { untilDeadline: LEAD + SECOND }));
+  await clock.advance(SECOND);
+  assert.deepEqual(submits.map(({ itemInstanceId }) => itemInstanceId), [352]);
+});
+
+test('the new run starts with no outcomes of the old one', async () => {
+  const { clock, page, sender, submits, finalReports } = createHarness({
+    phases: [phaseFixture(31, 1)]
+  });
+  page.drafts[31] = { 312: { value: 2 } };
+  // The last phase of a hard-mode activity stays current after 00:00.
+  sender.timerChanged(hardSnapshot(clock, { untilDeadline: 2 * MINUTE, isLastPhase: true }));
+  await clock.advance(2 * MINUTE);
+  assert.deepEqual(submits.map(({ itemInstanceId }) => itemInstanceId), [312]);
+
+  restart(page, sender);
+  page.phases[0] = restartedPhase31();
+  page.drafts[31] = { 352: { value: 1 } };
+  sender.phaseReloaded(31, [351, 352]);
+  sender.timerChanged(hardSnapshot(clock, { untilDeadline: 3 * MINUTE, isLastPhase: true }));
+  await clock.advance(3 * MINUTE);
+
+  assert.deepEqual(submits.slice(1).map(({ itemInstanceId }) => itemInstanceId), [352]);
+  assert.deepEqual(Object.keys(finalReports().at(-1).outcomes), ['352']);
+});
+
+// The page applies a restart only once the reload finds the phase still
+// current (createPhaseRestartRetirement, wave 3 review L2).
+test('a restart event that arrives after the deadline transition retires nothing, and the '
+  + 'transition\'s send of the phase\'s drafts is reported', async () => {
+  const pending = deferred();
+  const { clock, page, sender, submits, reloads, finalReports } = createHarness({
+    respond: () => pending.promise
+  });
+  const retirement = createPhaseRestartRetirement(sender);
+  page.drafts[31] = { 312: { value: 2 } };
+  sender.timerChanged(hardSnapshot(clock, { phaseId: 32, untilDeadline: 5 * MINUTE }));
+
+  // Phase 32 started at 31's deadline; its transition sends 31's drafts.
+  const transition = sender.phaseTransition({ sessionId: 7, phaseId: 32, phaseNumber: 2, reason: 'deadline' }, 31);
+  await flush();
+  assert.deepEqual(submits.map(({ itemInstanceId }) => itemInstanceId), [312]);
+
+  // A late restart of phase 31: the page still holds its instances, and the
+  // reload that follows finds phase 32 current, so it is never applied.
+  retirement.restartAnnounced(31, restartedRunItemIds(page.phases[0], page.drafts[31]));
+  sender.phaseTransition({ sessionId: 7, phaseId: 31, phaseNumber: 1, reason: 'restart' }, null);
+  pending.resolve({ status: 'ok' });
+  await transition;
+
+  assert.equal(reloads.length, 1, 'the stored answers are reloaded');
+  assert.deepEqual(finalReports().at(-1).outcomes, { 312: { status: DRAFT_OUTCOMES.SENT, reason: null } });
+  assert.equal(clock.pendingCount() > 0, true, 'phase 32\'s deadline is still watched');
+});
+
+test('a restart is applied on the reload: the held instances are retired, the reloaded ones are not', async () => {
+  const { clock, page, sender, submits } = createHarness();
+  const retirement = createPhaseRestartRetirement(sender);
+  page.drafts[31] = { 311: VALID, 312: { value: 2 } };
+  sender.timerChanged(hardSnapshot(clock, { untilDeadline: 2 * MINUTE }));
+
+  retirement.restartAnnounced(31, restartedRunItemIds(page.phases[0], page.drafts[31]));
+  assert.equal(clock.pendingCount(), 0, 'the old run\'s deadline is no longer watched at once');
+
+  page.phases[0] = restartedPhase31();
+  page.drafts[31] = { ...page.drafts[31], 352: { value: 4 } };
+  assert.equal(retirement.restartReloaded(31, [351, 352]), true);
+  assert.equal(retirement.restartReloaded(31, [351, 352]), false, 'applied once');
+  assert.equal(retirement.restartReloaded(32, []), false, 'no restart announced');
+
+  sender.timerChanged(hardSnapshot(clock, { untilDeadline: LEAD + SECOND }));
+  await clock.advance(LEAD + SECOND);
+  assert.deepEqual(submits.map(({ itemInstanceId }) => itemInstanceId), [352]);
+});
+
+// A restart the page never saw (wave 3 review L3).
+test('an outcome record keeps only the item instances the phase lists', () => {
+  const record = {
+    tasks: {
+      311: { status: DRAFT_OUTCOMES.SENT, reason: null },
+      351: { status: DRAFT_OUTCOMES.KEPT, reason: SEND_FAILED }
+    },
+    final: true,
+    dismissed: false
+  };
+
+  assert.deepEqual(outcomeRecordOfPhaseItems(record, restartedPhase31()), {
+    tasks: { 351: { status: DRAFT_OUTCOMES.KEPT, reason: SEND_FAILED } },
+    final: true,
+    dismissed: false
+  });
+  assert.equal(outcomeRecordOfPhaseItems({ ...record, tasks: { 311: record.tasks[311] } }, restartedPhase31()),
+    null, 'dropped when none remains');
+  assert.equal(outcomeRecordOfPhaseItems(record, phaseFixture(31, 1)) === null, false);
+  const unchanged = { ...record, tasks: { 351: record.tasks[351] } };
+  assert.equal(outcomeRecordOfPhaseItems(unchanged, restartedPhase31()), unchanged, 'the same record');
+  assert.equal(outcomeRecordOfPhaseItems(record, { id: 31, tasks: [] }), record, 'a phase without items keeps it');
+  assert.equal(outcomeRecordOfPhaseItems(null, restartedPhase31()), null);
+  assert.equal(noticeFromRecords({ 31: outcomeRecordOfPhaseItems({ ...record, tasks: { 311: record.tasks[311] } },
+    restartedPhase31()) }, [restartedPhase31()]), null, 'the old run\'s notice does not come back');
 });

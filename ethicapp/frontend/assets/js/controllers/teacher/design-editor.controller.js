@@ -35,10 +35,16 @@ import {
 import { itemLimitReachedNote } from "../../helpers/item-type-limit-messages.js";
 import { normalizeExternalServicesConfig } from "../../helpers/phase-external-services.js";
 import {
+    removeExternalService,
+    showsExternalServicesSection,
+    unlistedServiceIds,
+} from "../../helpers/unlisted-external-services.js";
+import {
     designSaveErrorMessageKey,
     invalidDesignDocumentErrors,
     isCaseNotAvailableError,
     isDesignCaseLockedError,
+    isDesignChangedError,
     isMissingCaseInputsSaveError,
 } from "../../helpers/design-save-errors.js";
 import {
@@ -76,10 +82,30 @@ export function DesignEditorController($scope, $translate, $timeout,
     // The language as last loaded or saved, restored when a save is refused
     // for changing it.
     let storedLanguageCode;
+    // The design's content revision as last loaded or saved (#1438), null
+    // while unknown. Every save sends it, and the server refuses the save
+    // (409 DESIGN_CHANGED) when the design changed since, for instance by a
+    // change carried from an activity. Only the load and the save's answer
+    // set it: reading it again after a save could take in a change made
+    // meanwhile.
+    vm.contentRevision = null;
+    // Set when a save was refused because the design changed elsewhere:
+    // `{ contentRevision }`, the stored revision. The editor then offers to
+    // reload the stored design, discarding its unsaved changes.
+    vm.designChanged = null;
+    // Whether a save is in flight (#1458). The Save button is disabled
+    // meanwhile, and a second save returns without a request: it would send
+    // the revision the first one is about to raise, and be refused as
+    // DESIGN_CHANGED although nothing else changed the design.
+    vm.saving = false;
     // Open phases, by phase key.
     vm.accordionState = {};
     vm.associatedCase = null;
     vm.externalServices = [];
+    // The ids of every service the installation registers, usable now or not
+    // (#1458); null until they load, and when they fail, so no enabled id is
+    // called unlisted (#1413).
+    let registeredServiceIds = null;
     vm.languages = [];
 
     // The server's completeness of the design as last saved (#1325): `complete`
@@ -224,10 +250,11 @@ export function DesignEditorController($scope, $translate, $timeout,
     }
 
     // The design as the list has it (its tags) and as GET /designs/:id has
-    // it (its completeness errors). Either may be missing.
-    async function loadDesignEntries(designId) {
+    // it (its completeness errors). Either may be missing. `reloadList` reads
+    // the list again rather than the one already loaded.
+    async function loadDesignEntries(designId, { reloadList = false } = {}) {
         const [listed, detail] = await Promise.all([
-            DesignCatalogService.getDesignById(designId),
+            DesignCatalogService.getDesignById(designId, reloadList),
             DesignCatalogService.getDesignDetail(designId).catch((error) => {
                 console.error("[DesignEditorController::init] Could not load the completeness.",
                     error);
@@ -235,6 +262,10 @@ export function DesignEditorController($scope, $translate, $timeout,
             }),
         ]);
         return { listed, detail };
+    }
+
+    function contentRevisionOf(value) {
+        return Number.isSafeInteger(value) && value >= 1 ? value : null;
     }
 
     vm.init = async function() {
@@ -245,8 +276,12 @@ export function DesignEditorController($scope, $translate, $timeout,
         }
         const designId = Number($routeParams.id);
         vm.designId = designId;
+        await loadStoredDesign(designId);
+    };
 
-        const { listed, detail } = await loadDesignEntries(designId);
+    // Loads the stored design into the editor, replacing what it holds.
+    async function loadStoredDesign(designId, { reloadList = false } = {}) {
+        const { listed, detail } = await loadDesignEntries(designId, { reloadList });
         const entry = detail ?? listed;
         const designDocument = editorDocumentFromEntry(entry);
         if (designDocument === null) {
@@ -261,6 +296,8 @@ export function DesignEditorController($scope, $translate, $timeout,
         vm.columns = editorColumnsFromEntry(entry, listed, fallbackLanguage);
         storedLanguageCode = vm.columns.languageCode;
         vm.columnsLocked = designInUse(detail, listed);
+        // The list has no revision: without the detail, saves send none.
+        vm.contentRevision = contentRevisionOf(detail?.contentRevision);
         vm.support = designEditorSupport(designDocument);
         vm.setCompleteness(detail ?? { complete: listed?.complete });
         vm.loaded = true;
@@ -278,9 +315,28 @@ export function DesignEditorController($scope, $translate, $timeout,
 
         vm.initializeExternalServicesConfig();
         vm.initializeAccordionStates();
+    }
+
+    // After a save refused as DESIGN_CHANGED: the stored design replaces the
+    // editor's, and its unsaved changes are lost.
+    vm.reloadStoredDesign = async function() {
+        if (!vm.designId) {
+            return;
+        }
+        vm.designChanged = null;
+        serverServiceErrors.clear();
+        vm.shapeErrors = [];
+        await loadStoredDesign(vm.designId, { reloadList: true });
+        $scope.$applyAsync();
     };
 
     vm.loadExternalServices = async function() {
+        const registered = ExternalServicesCatalogService.getRegisteredServiceIds()
+            .catch((error) => {
+                console.error("[DesignEditorController::loadExternalServices] "
+                    + "Error loading the registered service ids.", error);
+                return null;
+            });
         try {
             // Phases offer the services that work on participant responses or group chats.
             vm.externalServices = await ExternalServicesCatalogService.getServices({
@@ -295,6 +351,7 @@ export function DesignEditorController($scope, $translate, $timeout,
             console.error("[DesignEditorController::loadExternalServices] Error loading external services.", error);
             vm.externalServices = [];
         } finally {
+            registeredServiceIds = await registered;
             $scope.$applyAsync();
         }
     };
@@ -502,6 +559,23 @@ export function DesignEditorController($scope, $translate, $timeout,
         }
     };
 
+    // Services the phase enables that this installation does not register
+    // (#1413), listed after the catalog's services so the teacher can remove
+    // them. The section shows for them even when the catalog is empty. A
+    // registered service that is not usable now is neither shown nor dropped
+    // (#1458): saving keeps it with its settings.
+    vm.unlistedServiceIds = function(phase) {
+        return unlistedServiceIds(phase, registeredServiceIds);
+    };
+
+    vm.showsExternalServices = function(phase) {
+        return showsExternalServicesSection(phase, vm.externalServices, registeredServiceIds);
+    };
+
+    vm.removeUnlistedService = function(phase, serviceId) {
+        removeExternalService(phase, serviceId);
+    };
+
     // Phase durations (#1107): the "Set duration" switch, its hint while
     // typing, and the planned total of the phases that have one.
     vm.phaseDurationSwitch = phaseDurationSwitch;
@@ -615,7 +689,7 @@ export function DesignEditorController($scope, $translate, $timeout,
     }
 
     vm.saveDesign = async function() {
-        if (!vm.design || !vm.support.editable) {
+        if (!vm.design || !vm.support.editable || vm.saving) {
             return;
         }
         const problemKey = typingProblemKey();
@@ -624,13 +698,29 @@ export function DesignEditorController($scope, $translate, $timeout,
             return;
         }
 
+        vm.saving = true;
         try {
-            await DesignCatalogService.updateDesign(vm.designId, vm.design, vm.columns);
+            await sendDesign();
+        } finally {
+            vm.saving = false;
+            $scope.$applyAsync();
+        }
+    };
+
+    // One save: the request with the revision of the latest answer, then the
+    // completeness the server stored with it.
+    async function sendDesign() {
+        let saved;
+        try {
+            saved = await DesignCatalogService.updateDesign(vm.designId, vm.design, vm.columns,
+                { expectedContentRevision: vm.contentRevision ?? undefined });
         } catch (error) {
             vm.handleSaveError(error);
             return;
         }
 
+        vm.contentRevision = contentRevisionOf(saved?.contentRevision);
+        vm.designChanged = null;
         serverServiceErrors.clear();
         vm.shapeErrors = [];
         storedLanguageCode = vm.columns.languageCode;
@@ -647,7 +737,7 @@ export function DesignEditorController($scope, $translate, $timeout,
         } else {
             showToast("save_design_success", { timeout: 3 * 1000 });
         }
-    };
+    }
 
     vm.handleSaveError = function(error) {
         $scope.$applyAsync(() => {
@@ -666,6 +756,13 @@ export function DesignEditorController($scope, $translate, $timeout,
             // language go back to the stored ones, read-only.
             if (isDesignCaseLockedError(error)) {
                 vm.lockColumns();
+            }
+            // The design changed since it was loaded (#1438): nothing was
+            // saved, and the editor offers to reload the stored design.
+            if (isDesignChangedError(error)) {
+                vm.designChanged = {
+                    contentRevision: contentRevisionOf(error.data.contentRevision),
+                };
             }
             // The document is not a well-formed v2 document (#1325): the
             // summary lists why.

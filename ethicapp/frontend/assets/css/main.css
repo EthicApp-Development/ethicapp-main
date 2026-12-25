@@ -3452,6 +3452,12 @@ h2{
     margin: 0;
 }
 
+/* The services of the "will not run" notice (#1413): the global reset zeroes
+   list padding, which put the bullets on the alert's border. */
+.dashboard-services-not-running-list {
+    padding-left: 20px;
+}
+
 .dashboard-ai-services .tutor-mode-warnings,
 .dashboard-ai-services .tutor-mode-basic-selected {
     margin: 8px 0 0;
@@ -7879,4 +7885,199 @@ button.launch-wizard-step-body:focus-visible .launch-wizard-step-name {
     .activities-empty-step {
         flex-basis: 100%;
     }
+}
+
+/* Corrections of a running activity (epic #1414, #1423) */
+.dashboard-item-revision {
+    color: #8a6d3b;
+    margin-left: 4px;
+}
+
+.activity-restart-button {
+    margin-right: 4px;
+}
+
+/* The dashboard's Design tab, where a running activity is edited (#1444) */
+.activity-design-phase-heading {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: space-between;
+}
+
+.activity-design-phase-title {
+    font-size: 16px;
+    margin: 0;
+}
+
+.activity-design-section-heading {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+}
+
+.activity-design-section-title {
+    font-weight: 600;
+    margin: 14px 0 6px;
+}
+
+.activity-design-instructions {
+    border-left: 3px solid #ddd;
+    padding-left: 10px;
+}
+
+.activity-design-item-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.activity-design-item {
+    align-items: center;
+    border-top: 1px solid #eee;
+    display: grid;
+    gap: 2px 12px;
+    grid-template-columns: 1fr auto;
+    padding: 8px 0;
+}
+
+.activity-design-item-text {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    grid-column: 1;
+}
+
+.activity-design-item-details {
+    font-size: 12px;
+    grid-column: 1;
+}
+
+.activity-design-item-action {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+}
+
+.activity-design-item-number,
+.correction-items-number {
+    font-weight: 600;
+    margin-right: 6px;
+}
+
+.activity-design-history {
+    margin-top: 20px;
+}
+
+.activity-design-history-heading {
+    align-items: center;
+    display: flex;
+    gap: 10px;
+    justify-content: space-between;
+}
+
+.activity-design-history-toggle {
+    font-size: 16px;
+    padding-left: 0;
+}
+
+.correction-history-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.correction-history-entry {
+    border-top: 1px solid #eee;
+    padding: 6px 0;
+}
+
+.correction-history-time {
+    display: inline-block;
+    font-size: 12px;
+    min-width: 130px;
+}
+
+.correction-history-reason {
+    color: #555;
+    font-style: italic;
+    margin-left: 6px;
+}
+
+.correction-fieldset {
+    border-top: 1px solid #eee;
+    margin-bottom: 12px;
+    padding-top: 6px;
+}
+
+.correction-fieldset legend {
+    border: 0;
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.correction-points {
+    max-width: 220px;
+}
+
+.correction-label {
+    display: inline-block;
+    font-weight: 700;
+    margin-bottom: 5px;
+}
+
+.correction-change-summary {
+    margin: 8px 0 12px;
+}
+
+.correction-restart-title {
+    font-weight: 600;
+}
+
+.correction-restart-effects {
+    margin-bottom: 12px;
+    padding-left: 20px;
+}
+
+.correction-design-skipped-reason {
+    font-weight: 600;
+    margin-bottom: 2px;
+}
+
+.correction-items-list {
+    list-style: none;
+    margin: 0 0 10px;
+    padding: 0;
+}
+
+.correction-items-entry {
+    border-top: 1px solid #eee;
+    padding: 6px 0;
+}
+
+.correction-items-row {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+}
+
+.correction-items-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.correction-items-new {
+    margin-right: auto;
+}
+
+.correction-items-actions {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+}
+
+.activity-reports-superseded {
+    margin-bottom: 12px;
 }

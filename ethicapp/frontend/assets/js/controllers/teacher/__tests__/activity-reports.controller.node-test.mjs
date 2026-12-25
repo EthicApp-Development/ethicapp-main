@@ -68,6 +68,23 @@ describe("ActivityReportsController (#1375)", () => {
         ]);
     });
 
+    it("includes replaced answers and closed rooms once the toggle is on (#1423)", async () => {
+        const { vm, opened } = createPage();
+        await settle();
+        assert.equal(vm.includeSuperseded, false);
+
+        vm.consentAccepted = true;
+        vm.includeSuperseded = true;
+        vm.downloadResponses("semantic-differential");
+        vm.downloadChatTranscript();
+        assert.deepEqual(opened, [
+            ["/activity/12/full_report?item_type=semantic-differential&include_superseded=true",
+                "_blank", "noopener"],
+            ["/activity/12/chat_transcript?include_superseded=true", "_blank", "noopener"],
+        ]);
+        assert.match(template, /ng-model="arc\.includeSuperseded"/u);
+    });
+
     it("shows the failure, and asks nothing for an invalid session", async () => {
         const failed = createPage({ listItemTypes: async () => { throw new Error("404"); } });
         await settle();

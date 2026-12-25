@@ -1,0 +1,13 @@
+<!-- What a restart of the phase in progress does (epic #1414, #1423), with
+     the responses and messages that move to the superseded run from
+     $ctrl.impact. Shared by the restart dialog and the correction dialogs. -->
+<p ng-if="$ctrl.impact">
+    {{ 'corrections_restart_impact' | translate:$ctrl.impact }}
+</p>
+<ul class="correction-restart-effects">
+    <li>{{ 'corrections_restart_effect_answer_again' | translate }}</li>
+    <li>{{ 'corrections_restart_effect_rooms' | translate }}</li>
+    <li>{{ 'corrections_restart_effect_clock' | translate }}</li>
+    <li>{{ 'corrections_restart_effect_services' | translate }}</li>
+    <li>{{ 'corrections_restart_effect_kept' | translate }}</li>
+</ul>

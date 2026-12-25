@@ -1,0 +1,126 @@
+<!-- The dashboard's "Edit questions" dialog for a phase (epic #1414,
+     #1423): questions added, removed and reordered, sent as a structural
+     correction. services/phase-items-dialog.service.js. -->
+<div class="modal-header">
+    <button type="button" class="close" ng-click="$ctrl.cancel()" ng-disabled="$ctrl.submitting"
+        ng-if="$ctrl.step !== 'result'" aria-label="{{ 'cancel' | translate }}">
+        <span aria-hidden="true">&times;</span>
+    </button>
+    <h4 id="phaseItemsTitle" class="modal-title">
+        {{ 'corrections_items_dialog_title' | translate:{ number: $ctrl.phase.number } }}
+    </h4>
+</div>
+
+<div id="phaseItemsBody" class="modal-body correction-dialog-body"
+    aria-busy="{{ $ctrl.submitting ? 'true' : 'false' }}">
+    <div ng-if="$ctrl.step === 'edit'">
+        <p class="help-block" ng-if="$ctrl.phase.status === 'current'">{{ 'corrections_structural_note_current' | translate }}</p>
+        <p class="help-block" ng-if="$ctrl.phase.status === 'pending'">{{ 'corrections_structural_note_pending' | translate }}</p>
+        <p class="help-block">{{ 'corrections_items_help' | translate }}</p>
+
+        <ol class="correction-items-list">
+            <li class="correction-items-entry" ng-repeat="item in $ctrl.items track by item.key">
+                <div class="correction-items-row">
+                    <span class="correction-items-number">{{ 'dashboard_item_short' | translate:{ number: $index + 1 } }}</span>
+                    <span class="correction-items-text" ng-if="!$ctrl.isNew(item)">{{ $ctrl.summary(item) }}</span>
+                    <span class="dashboard-chip correction-items-new" ng-if="$ctrl.isNew(item)">{{ 'corrections_items_new' | translate }}</span>
+                    <span class="correction-items-actions">
+                        <button type="button" class="btn btn-default btn-sm"
+                            ng-disabled="$first || $ctrl.submitting" ng-click="$ctrl.move($index, -1)"
+                            aria-label="{{ 'corrections_items_move_up' | translate:{ number: $index + 1 } }}">
+                            <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="btn btn-default btn-sm"
+                            ng-disabled="$last || $ctrl.submitting" ng-click="$ctrl.move($index, 1)"
+                            aria-label="{{ 'corrections_items_move_down' | translate:{ number: $index + 1 } }}">
+                            <i class="fa-solid fa-arrow-down" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="btn btn-default btn-sm"
+                            ng-disabled="$ctrl.items.length <= 1 || $ctrl.submitting" ng-click="$ctrl.remove($index)"
+                            aria-label="{{ 'corrections_items_remove' | translate:{ number: $index + 1 } }}">
+                            <i class="fa-solid fa-trash text-danger" aria-hidden="true"></i>
+                        </button>
+                    </span>
+                </div>
+                <sd-item-editor ng-if="$ctrl.isNew(item)" definition="item.definition"
+                    case-videos="$ctrl.caseVideos"></sd-item-editor>
+            </li>
+        </ol>
+
+        <p>
+            <button type="button" class="btn btn-default btn-sm" ng-disabled="!$ctrl.canAdd()" ng-click="$ctrl.add()">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                {{ 'corrections_items_add' | translate }}
+            </button>
+            <span class="help-block" ng-if="$ctrl.limitNote && !$ctrl.canAdd() && !$ctrl.submitting">
+                {{ $ctrl.limitNote.key | translate:$ctrl.limitNote.params }}
+            </span>
+        </p>
+
+        <p class="correction-change-summary" role="status">
+            <span ng-if="$ctrl.change().kind === 'none'" class="text-muted">{{ 'corrections_change_none' | translate }}</span>
+            <span ng-if="$ctrl.change().kind !== 'none'">
+                {{ 'corrections_items_change_summary' | translate:{ added: $ctrl.change().added.length, removed: $ctrl.change().removed.length } }}
+                <span ng-if="$ctrl.change().reordered">{{ 'corrections_items_change_reordered' | translate }}</span>
+            </span>
+        </p>
+
+        <!-- The optional note, behind "Add a note" (#1444). -->
+        <div class="form-group correction-note" ng-if="$ctrl.takesReason">
+            <button type="button" class="btn btn-link btn-sm correction-note-toggle"
+                ng-if="!$ctrl.noteOpen" ng-click="$ctrl.noteOpen = true"
+                aria-controls="phase-items-reason">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                {{ 'corrections_add_note' | translate }}
+            </button>
+            <div ng-if="$ctrl.noteOpen">
+                <label for="phase-items-reason">{{ 'corrections_reason_label' | translate }}</label>
+                <textarea id="phase-items-reason" class="form-control" rows="2"
+                    maxlength="{{ $ctrl.reasonMaxLength }}"
+                    placeholder="{{ 'corrections_reason_placeholder' | translate }}"
+                    ng-model="$ctrl.form.reason"></textarea>
+            </div>
+        </div>
+
+        <div class="checkbox">
+            <label>
+                <input type="checkbox" ng-model="$ctrl.form.applyToDesign">
+                {{ 'corrections_apply_to_design' | translate }}
+            </label>
+            <p class="help-block">{{ 'corrections_apply_to_design_help' | translate }}</p>
+        </div>
+
+        <div ng-include="'/assets/static/views/teacher/fragments/correction-error.template.html'"></div>
+    </div>
+
+    <div ng-if="$ctrl.step === 'confirm-restart'"
+        ng-include="'/assets/static/views/teacher/fragments/correction-restart-confirm.template.html'"></div>
+
+    <div ng-if="$ctrl.step === 'result'"
+        ng-include="'/assets/static/views/teacher/fragments/correction-design-result.template.html'"></div>
+</div>
+
+<div class="modal-footer">
+    <div ng-if="$ctrl.step === 'edit'">
+        <button type="button" class="btn btn-default" ng-disabled="$ctrl.submitting"
+            ng-click="$ctrl.cancel()">{{ 'cancel' | translate }}</button>
+        <button type="button" class="btn btn-primary phase-items-save"
+            ng-disabled="!$ctrl.canSave()" ng-click="$ctrl.save()">
+            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true" ng-if="$ctrl.submitting"></i>
+            {{ ($ctrl.submitting ? 'corrections_saving' : 'corrections_save') | translate }}
+        </button>
+    </div>
+    <div ng-if="$ctrl.step === 'confirm-restart'">
+        <button type="button" class="btn btn-default" ng-disabled="$ctrl.submitting"
+            ng-click="$ctrl.backToEdit()">{{ 'corrections_back' | translate }}</button>
+        <button type="button" class="btn btn-danger phase-items-restart"
+            ng-disabled="$ctrl.submitting" ng-click="$ctrl.confirmRestart()">
+            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true" ng-if="$ctrl.submitting"></i>
+            {{ 'corrections_restart_and_correct' | translate }}
+        </button>
+    </div>
+    <div ng-if="$ctrl.step === 'result'">
+        <button type="button" class="btn btn-primary" autofocus
+            ng-click="$ctrl.close()">{{ 'corrections_close' | translate }}</button>
+    </div>
+</div>

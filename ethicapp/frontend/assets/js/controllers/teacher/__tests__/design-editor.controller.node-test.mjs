@@ -58,8 +58,10 @@ function createEditor({
     update = async () => true,
     detailAfterSave,
     listedInUse = false,
+    getServices = async () => [],
+    getRegisteredServiceIds = async () => [],
 } = {}) {
-    const calls = { updates: [], details: 0, toasts: [], navigations: [], caseReads: 0 };
+    const calls = { updates: [], details: 0, toasts: [], navigations: [], caseReads: 0, listReloads: 0 };
     const listed = { design: document, id: 8, caseId: 4, languageCode: "es_CL",
         tags: [{ id: 2, label: "Privacy" }], inUse: listedInUse, complete: false };
     let detailAnswer = detail ?? { design: document, id: 8, caseId: 4, languageCode: "es_CL",
@@ -75,7 +77,10 @@ function createEditor({
         },
     };
     const DesignCatalogService = {
-        getDesignById: async () => listed,
+        async getDesignById(id, reload = false) {
+            calls.listReloads += reload ? 1 : 0;
+            return listed;
+        },
         async getDesignDetail() {
             calls.details += 1;
             if (detailAnswer instanceof Error) {
@@ -83,8 +88,9 @@ function createEditor({
             }
             return clone(detailAnswer);
         },
-        async updateDesign(id, sentDocument, columns) {
-            calls.updates.push({ id, document: clone(sentDocument), columns: clone(columns) });
+        async updateDesign(id, sentDocument, columns, options = {}) {
+            calls.updates.push({ id, document: clone(sentDocument), columns: clone(columns),
+                options: clone(options) });
             const result = await update();
             if (detailAfterSave) {
                 detailAnswer = detailAfterSave;
@@ -112,7 +118,7 @@ function createEditor({
             getDefaultLanguageCode:    (languages, fallback) => fallback,
             getCurrentUiLanguageCode:  () => "en_US",
         },
-        { getServices: async () => [] },
+        { getServices, getRegisteredServiceIds },
         { create: toast => calls.toasts.push(toast) },
         { $on: () => () => {} });
     return { vm, calls };
@@ -480,5 +486,317 @@ describe("DesignEditorController at the limit of items per phase (#1397)", () =>
         assert.equal(itemDuplicatorComponent.bindings.canDuplicate, "<?");
         assert.match(itemDuplicatorComponent.template,
             /class="btn btn-default btn-sm"[^>]*ng-disabled="\$ctrl\.canDuplicate === false"/u);
+    });
+});
+
+describe("DesignEditorController with AI services the installation does not register (#1413)", () => {
+    const CATALOG = [{ id: "argumentation-tutor" }];
+    const REGISTERED = ["argumentation-tutor", "polyadic-agent"];
+
+    function withServices(enabledServiceIds, configurations = {}) {
+        const document = storedDocument();
+        document.phases[0].externalServices = { enabledServiceIds, configurations };
+        return document;
+    }
+
+    function catalogFor(scopes) {
+        return scopes.includes("response") ? CATALOG : [];
+    }
+
+    it("lists the unlisted ids after the catalog's services, and shows the section", async () => {
+        const { vm } = createEditor({
+            document:                withServices(["mock-chat-agent", "argumentation-tutor"]),
+            getServices:             async ({ scopes }) => catalogFor(scopes),
+            getRegisteredServiceIds: async () => REGISTERED,
+        });
+        await vm.ready;
+        const [first, second] = vm.design.phases;
+
+        assert.deepEqual(vm.unlistedServiceIds(first), ["mock-chat-agent"]);
+        assert.equal(vm.showsExternalServices(first), true);
+        assert.deepEqual(vm.unlistedServiceIds(second), []);
+    });
+
+    it("shows the section for unlisted ids with an empty catalog, and hides it without them", async () => {
+        const { vm } = createEditor({
+            document:                withServices(["mock-chat-agent"]),
+            getRegisteredServiceIds: async () => REGISTERED,
+        });
+        await vm.ready;
+        const [first, second] = vm.design.phases;
+
+        assert.equal(vm.showsExternalServices(first), true);
+        assert.equal(vm.showsExternalServices(second), false);
+    });
+
+    it("removes an unlisted service with its settings, and saves the phase without it", async () => {
+        const { vm, calls } = createEditor({
+            document: withServices(["mock-chat-agent", "argumentation-tutor"], {
+                "mock-chat-agent":     { persona: "skeptic" },
+                "argumentation-tutor": { tutor_mode: "basic" },
+            }),
+            getServices:             async ({ scopes }) => catalogFor(scopes),
+            getRegisteredServiceIds: async () => REGISTERED,
+        });
+        await vm.ready;
+        const [first] = vm.design.phases;
+
+        vm.removeUnlistedService(first, "mock-chat-agent");
+        await vm.saveDesign();
+
+        assert.deepEqual(vm.unlistedServiceIds(first), []);
+        assert.deepEqual(calls.updates[0].document.phases[0].externalServices, {
+            enabledServiceIds: ["argumentation-tutor"],
+            configurations:    { "argumentation-tutor": { tutor_mode: "basic" } },
+        });
+    });
+
+    it("calls no id unlisted when the catalog could not be loaded", async () => {
+        const { vm } = await quietly(async () => {
+            const editor = createEditor({
+                document:    withServices(["argumentation-tutor"]),
+                getServices: async () => {
+                    throw new Error("offline");
+                },
+                getRegisteredServiceIds: async () => REGISTERED,
+            });
+            await editor.vm.ready;
+            return editor;
+        });
+
+        assert.deepEqual(vm.unlistedServiceIds(vm.design.phases[0]), []);
+        assert.equal(vm.showsExternalServices(vm.design.phases[0]), false);
+    });
+
+    it("calls no id unlisted when the registered ids could not be read (#1458)", async () => {
+        const { vm } = await quietly(async () => {
+            const editor = createEditor({
+                document:                withServices(["mock-chat-agent", "argumentation-tutor"]),
+                getServices:             async ({ scopes }) => catalogFor(scopes),
+                getRegisteredServiceIds: async () => {
+                    throw new Error("offline");
+                },
+            });
+            await editor.vm.ready;
+            return editor;
+        });
+
+        assert.deepEqual(vm.externalServices, CATALOG, "the catalog still loads");
+        assert.deepEqual(vm.unlistedServiceIds(vm.design.phases[0]), []);
+    });
+
+    it("neither shows nor drops a registered service that is not usable now, and saves it (#1458)",
+        async () => {
+            // No usable service: the AI Additions connection is missing, or
+            // the policy disables the adapter.
+            const { vm, calls } = createEditor({
+                document: withServices(["polyadic-agent"], {
+                    "polyadic-agent": { persona: "skeptic" },
+                }),
+                getServices:             async () => [],
+                getRegisteredServiceIds: async () => REGISTERED,
+            });
+            await vm.ready;
+            const [first] = vm.design.phases;
+
+            assert.deepEqual(vm.unlistedServiceIds(first), []);
+            assert.equal(vm.showsExternalServices(first), false);
+
+            await vm.saveDesign();
+
+            assert.deepEqual(calls.updates[0].document.phases[0].externalServices, {
+                enabledServiceIds: ["polyadic-agent"],
+                configurations:    { "polyadic-agent": { persona: "skeptic" } },
+            });
+        });
+
+    it("wires the section and the removal checkbox in the editor's template", () => {
+        const template = readFileSync(
+            new URL("../../../../static/views/teacher/design.edit.html", import.meta.url), "utf8");
+
+        assert.match(template, /ng-if="dec\.showsExternalServices\(phase\)"/u);
+        assert.match(template,
+            /ng-repeat="serviceId in dec\.unlistedServiceIds\(phase\) track by serviceId"/u);
+        assert.match(template, /ng-click="dec\.removeUnlistedService\(phase, serviceId\)"/u);
+        assert.match(template, /'external_services_unlisted_note' \| translate/u);
+    });
+});
+
+describe("DesignEditorController and the design's content revision (#1438)", () => {
+    function detailAt(contentRevision, document = storedDocument()) {
+        return { design: document, id: 8, caseId: 4, languageCode: "es_CL", inUse: false,
+            complete: true, completenessErrors: [], contentRevision };
+    }
+
+    function designChangedError(contentRevision) {
+        return Object.assign(new Error("HTTP 409"), {
+            status: 409,
+            data:   { error: "The design changed…", code: "DESIGN_CHANGED", contentRevision },
+        });
+    }
+
+    it("sends the revision it loaded, and the one each save answers", async () => {
+        const answers = [{ saved: true, contentRevision: 5 }, { saved: true, contentRevision: 5 }];
+        const { vm, calls } = createEditor({
+            detail: detailAt(4),
+            update: async () => answers.shift(),
+        });
+        await vm.ready;
+        assert.equal(vm.contentRevision, 4);
+
+        vm.design.title = "Renamed";
+        await vm.saveDesign();
+        assert.equal(vm.contentRevision, 5);
+        await vm.saveDesign();
+
+        assert.deepEqual(calls.updates.map(update => update.options),
+            [{ expectedContentRevision: 4 }, { expectedContentRevision: 5 }]);
+    });
+
+    it("sends no revision when it does not know one", async () => {
+        const { vm, calls } = createEditor({ update: async () => true });
+        await vm.ready;
+        assert.equal(vm.contentRevision, null, "the detail has none");
+
+        await vm.saveDesign();
+
+        assert.deepEqual(calls.updates[0].options, {});
+        assert.equal(vm.contentRevision, null, "an answer without a revision leaves none");
+    });
+
+    it("explains a save refused as DESIGN_CHANGED, keeps the edits, and never saves again on its own",
+        async () => {
+            const { vm, calls } = await quietly(async () => {
+                const editor = createEditor({
+                    detail: detailAt(4),
+                    update: async () => {
+                        throw designChangedError(6);
+                    },
+                });
+                await editor.vm.ready;
+                editor.vm.design.title = "Edited here";
+                await editor.vm.saveDesign();
+                await settle();
+                return editor;
+            });
+
+            assert.deepEqual(vm.designChanged, { contentRevision: 6 });
+            assert.equal(vm.design.title, "Edited here", "the unsaved edits stay until reloaded");
+            assert.equal(vm.contentRevision, 4, "the loaded revision stays");
+            assert.equal(calls.updates.length, 1);
+            assert.equal(calls.toasts.at(-1).message, "save_design_changed");
+        });
+
+    it("reloads the stored design on request, discarding the unsaved edits", async () => {
+        const carried = storedDocument();
+        carried.phases[0].items[0].definition.q_text = "Carried from an activity";
+        const detail = detailAt(4);
+        const { vm, calls } = await quietly(async () => {
+            const editor = createEditor({
+                detail,
+                update: async () => {
+                    throw designChangedError(6);
+                },
+            });
+            await editor.vm.ready;
+            editor.vm.design.title = "Edited here";
+            await editor.vm.saveDesign();
+            await settle();
+            return editor;
+        });
+        // The design as stored now, with the change carried meanwhile.
+        Object.assign(detail, detailAt(6, carried));
+
+        await vm.reloadStoredDesign();
+
+        assert.equal(vm.designChanged, null);
+        assert.equal(vm.design.title, "Design");
+        assert.equal(vm.design.phases[0].items[0].definition.q_text, "Carried from an activity");
+        assert.equal(vm.contentRevision, 6);
+        assert.equal(calls.listReloads, 1, "the list is read again for the tags");
+        assert.equal(calls.updates.length, 1, "nothing is saved");
+    });
+
+    it("sends one request for a second save while the first is in flight (#1458)", async () => {
+        let answer;
+        const { vm, calls } = createEditor({
+            detail: detailAt(4),
+            update: () => new Promise((resolve) => {
+                answer = resolve;
+            }),
+        });
+        await vm.ready;
+
+        vm.design.title = "Renamed";
+        const first = vm.saveDesign();
+        assert.equal(vm.saving, true);
+        await vm.saveDesign();
+        assert.equal(calls.updates.length, 1, "the second click sends nothing");
+
+        answer({ saved: true, contentRevision: 5 });
+        await first;
+
+        assert.equal(vm.saving, false);
+        assert.equal(vm.designChanged, null, "no DESIGN_CHANGED notice");
+        assert.equal(vm.contentRevision, 5);
+    });
+
+    it("saves again once the first save answered, with its revision (#1458)", async () => {
+        const answers = [{ saved: true, contentRevision: 5 }, { saved: true, contentRevision: 6 }];
+        const { vm, calls } = createEditor({
+            detail: detailAt(4),
+            update: async () => answers.shift(),
+        });
+        await vm.ready;
+
+        await vm.saveDesign();
+        vm.design.title = "Typed after the first save";
+        await vm.saveDesign();
+
+        assert.deepEqual(calls.updates.map(update => update.options),
+            [{ expectedContentRevision: 4 }, { expectedContentRevision: 5 }]);
+        assert.equal(vm.contentRevision, 6);
+    });
+
+    it("lets the teacher save again after a refused save", async () => {
+        let refuse = true;
+        const { vm, calls } = await quietly(async () => {
+            const editor = createEditor({
+                detail: detailAt(4),
+                update: async () => {
+                    if (refuse) {
+                        throw designChangedError(6);
+                    }
+                    return { saved: true, contentRevision: 7 };
+                },
+            });
+            await editor.vm.ready;
+            await editor.vm.saveDesign();
+            await settle();
+            return editor;
+        });
+
+        assert.equal(vm.saving, false);
+        refuse = false;
+        await vm.saveDesign();
+        assert.equal(calls.updates.length, 2);
+    });
+
+    it("disables the Save button while a save is in flight (#1458)", () => {
+        const template = readFileSync(
+            new URL("../../../../static/views/teacher/design.edit.html", import.meta.url), "utf8");
+
+        assert.match(template,
+            /<button class="btn btn-default btn-sm" ng-click="dec\.saveDesign\(\)" ng-disabled="dec\.saving">/u);
+    });
+
+    it("wires the notice and its reload button in the editor's template", () => {
+        const template = readFileSync(
+            new URL("../../../../static/views/teacher/design.edit.html", import.meta.url), "utf8");
+
+        assert.match(template, /<div class="row" ng-if="dec\.designChanged">/u);
+        assert.match(template, /\{\{ 'design_editor_changed_text' \| translate \}\}/u);
+        assert.match(template,
+            /class="btn btn-default btn-sm" ng-click="dec\.reloadStoredDesign\(\)"/u);
     });
 });

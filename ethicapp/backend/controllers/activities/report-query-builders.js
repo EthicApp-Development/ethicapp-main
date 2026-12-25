@@ -5,6 +5,11 @@ import { chatMessageAuthorSql } from "../../helpers/chat-helper.js";
 // one chat transcript CSV by room. The SQL below selects each CSV's columns
 // plus the keys the rows are built and the report-building hook is keyed with
 // (#945), which are not exported.
+//
+// What a phase restart replaced (epic #1414, #1421) is left out unless the
+// teacher asks for it (`includeSuperseded`): the responses of superseded item
+// instances and the messages of closed chat rooms. A room is closed only by a
+// restart, which opens a new one for each group.
 
 // The responses CSV's columns before the item type's own (the registry's
 // `reportColumns`): the response, its participant and group, the phase, the
@@ -30,6 +35,10 @@ export const RESPONSES_REPORT_COMMON_COLUMNS = Object.freeze([
 // included on request.
 export const SUPERSEDED_COLUMN = "superseded";
 
+// Added after the transcript's columns when closed rooms are included on
+// request: when the room was closed, empty for an open room.
+export const ROOM_CLOSED_AT_COLUMN = "room_closed_at";
+
 export const CHAT_TRANSCRIPT_COLUMNS = Object.freeze([
     "id",
     "chat_room_id",
@@ -48,15 +57,33 @@ export const CHAT_TRANSCRIPT_COLUMNS = Object.freeze([
 ]);
 
 /**
+ * The chat transcript's columns: CHAT_TRANSCRIPT_COLUMNS, then
+ * `room_closed_at` when closed rooms are included.
+ *
+ * @param {Object} [options]
+ * @param {boolean} [options.includeSuperseded=false]
+ * @returns {string[]}
+ */
+export function chatTranscriptColumns({ includeSuperseded = false } = {}) {
+    return includeSuperseded
+        ? [...CHAT_TRANSCRIPT_COLUMNS, ROOM_CLOSED_AT_COLUMN]
+        : [...CHAT_TRANSCRIPT_COLUMNS];
+}
+
+/**
  * The responses report's SQL: $1 the session id, $2 the item type. Every
  * iteration of every participant's responses to the session's item
  * instances of that type, in phase, item, participant and iteration order.
  * Superseded item instances are left out unless `includeSuperseded`.
  *
- * Besides the CSV's columns it selects the item instance's id, type and
- * definition and the response's body, from which the item text and the
- * type's columns are built (report-rows.js), and the phase id, a row key.
- * `position` is the stored one, from 0.
+ * Besides the CSV's columns it selects the item instance's id and type, the
+ * definition the response answered and the response's body, from which the
+ * item text and the type's columns are built (report-rows.js), and the phase
+ * id, a row key. The definition is the instance's revision the response
+ * answered (`item_instance_revisions` at `item_revision`, V59): a text
+ * correction (#1418) stores every revision from 1 on the instance's first
+ * correction, so an instance never corrected has no row and its own
+ * definition is the one answered. `position` is the stored one, from 0.
  */
 export function buildResponsesReportSql({ includeSuperseded = false } = {}) {
     return `
@@ -76,11 +103,14 @@ export function buildResponsesReportSql({ includeSuperseded = false } = {}) {
             st.id AS phase_id,
             ii.id AS item_instance_id,
             ii.item_type,
-            ii.definition,
+            COALESCE(iir.definition, ii.definition) AS definition,
             r.body
         FROM responses AS r
         INNER JOIN item_instances AS ii
             ON ii.id = r.item_instance_id
+        LEFT JOIN item_instance_revisions AS iir
+            ON iir.item_instance_id = r.item_instance_id
+           AND iir.revision = r.item_revision
         INNER JOIN stages AS st
             ON st.id = ii.phase_id
         INNER JOIN users AS u
@@ -93,15 +123,16 @@ export function buildResponsesReportSql({ includeSuperseded = false } = {}) {
 }
 
 /**
- * The chat transcript's SQL: $1 the session id. Every message of every room
- * of the session, closed rooms included, in phase, group, room and time
- * order. Its authors are the room transcript's (`chatMessageAuthorSql()`,
+ * The chat transcript's SQL: $1 the session id. Every message of the
+ * session's open rooms, in phase, group, room and time order; with
+ * `includeSuperseded`, the closed rooms' too, each row with its room's
+ * `room_closed_at`. Its authors are the room transcript's (`chatMessageAuthorSql()`,
  * helpers/chat-helper.js): an external agent's message is attributed to its
  * service and named by the name its callback gave it in the room (#1026),
  * else by the agent row's name; a participant's or teacher's by their stored
  * name, which is a forgotten participant's anonymized one.
  */
-export function buildChatTranscriptSql() {
+export function buildChatTranscriptSql({ includeSuperseded = false } = {}) {
     const author = chatMessageAuthorSql("cm");
     return `
         SELECT
@@ -117,6 +148,7 @@ export function buildChatTranscriptSql() {
             cm.parent_id AS reply_to,
             ii.item_key,
             cm.created_at AS time,
+            cr.closed_at AS room_closed_at,
             cr.phase_id,
             cm.item_instance_id,
             cm.external_service_result_id,
@@ -130,7 +162,8 @@ export function buildChatTranscriptSql() {
         LEFT JOIN item_instances AS ii
             ON ii.id = cm.item_instance_id
         ${author.joins}
-        WHERE cr.session_id = $1
+        WHERE cr.session_id = $1${includeSuperseded ? "" : `
+          AND cr.closed_at IS NULL`}
         ORDER BY st.number, cr.group_id, cr.id, cm.created_at, cm.id
     `;
 }
@@ -186,7 +219,8 @@ export function buildSessionRoomsSql() {
         SELECT
             cr.id AS chat_room_id,
             cr.phase_id,
-            cr.group_id AS team_id
+            cr.group_id AS team_id,
+            cr.closed_at
         FROM chat_rooms AS cr
         WHERE cr.session_id = $1
         ORDER BY cr.phase_id, cr.group_id, cr.closed_at IS NULL DESC, cr.id DESC

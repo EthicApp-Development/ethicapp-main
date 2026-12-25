@@ -80,8 +80,13 @@ const studentSocketInit = createStudentSocketInit();
  *   activity moved to phase `phaseId` (number `phaseNumber`, from 1). `reason`
  *   is what started it, the phase's `start_trigger`: "teacher" for the
  *   teacher's request, "deadline" for the deadline runner of a hard-mode
- *   activity (#1113). Sent after the commit, once the cached student
- *   descriptor was dropped, so a reload sees the new phase (#906, #1111).
+ *   activity (#1113), and "restart" when the teacher restarted the current
+ *   phase (#1417): the phase keeps its id and number, its item instances are
+ *   new (drafts keyed by the old instance ids no longer apply), its group's
+ *   chat room is a new one and its clock starts again. Sent after the
+ *   commit, once the cached student descriptor was dropped (and, on a
+ *   restart, every cached task and response of the session), so a reload
+ *   sees the new phase (#906, #1111).
  * - `onPhaseClock` `{ sessionId, timeMode, finished, phaseId, phaseNumber,
  *   startedAt, endsAt, isLastPhase, serverNow }`: the phase clock after a
  *   change, the answer of GET /activities/:id/clock (helpers/phase-clock.js
@@ -91,6 +96,17 @@ const studentSocketInit = createStudentSocketInit();
  *   activity's current phase, which may already be a later one than the
  *   transition it follows. Times are ISO 8601 strings; `serverNow` is the
  *   database's time, for the client's clock offset.
+ * - `onItemsCorrected` `{ sessionId, phaseId, phaseNumber, items:
+ *   [{ itemInstanceId, revision }], instructionsCorrected }` (epic #1414,
+ *   #1418): the activity's teacher corrected the text of items or of the
+ *   instructions of phase `phaseId` (number `phaseNumber`, from 1). `items`
+ *   lists each corrected item instance with its new revision, and is empty
+ *   for an instructions correction, which sets `instructionsCorrected`. A
+ *   correction of a phase not started yet changes only the activity's design
+ *   snapshot: `phaseId` is null and `items` empty. Sent after the commit,
+ *   once the cached student state of the session was dropped, so a reload
+ *   shows the new text; earlier responses keep the revision they answered,
+ *   and participants are not asked to answer again (epic decision 5).
  * - `onShareResponse` `{ content }`.
  * - `onEndSession` `{ content }`: the activity was finished.
  *
@@ -135,6 +151,10 @@ const toStudentsNotifications = (socketNamespace) => {
 
         phaseClock: (sessionId, clock) => {
             socketNamespace.to(`session-${sessionId}`).emit("onPhaseClock", clock);
+        },
+
+        itemsCorrected: (sessionId, correction) => {
+            socketNamespace.to(`session-${sessionId}`).emit("onItemsCorrected", correction);
         },
 
         chatMessage: (groupId, { chatRoomId } = {}) => {

@@ -2,8 +2,10 @@
 // the switch, the time mode (#1109), the previous descriptions, and the
 // launch with its progress and errors in the action bar.
 import assert from "node:assert/strict";
+import console from "node:console";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { URL } from "node:url";
 
 import launchActivityStepComponent, {
     launchErrorKey,
@@ -32,6 +34,7 @@ function createStep({
     activities = [],
     description = "",
     plannedDuration = undefined,
+    registeredServiceIds = async () => ["tutor"],
 } = {}) {
     const calls = { navigated: null, created: [], markedInUse: [], validChecks: 0 };
     const $scope = { $applyAsync() {} };
@@ -75,6 +78,7 @@ function createStep({
     };
     const externalServices = {
         getServices: async () => [{ id: "tutor", ui: { translations: { en_US: { label: "Tutor" } } } }],
+        getRegisteredServiceIds: registeredServiceIds,
     };
     const languages = { getCurrentUiLanguageCode: () => "en_US" };
 
@@ -102,6 +106,55 @@ describe("launch step, AI services", () => {
         assert.equal(vm.aiServices.state, "all");
         assert.equal(vm.aiServices.runnable[0].name, "Tutor");
         assert.deepEqual(vm.aiServices.summary, { key: "launch_wizard_ai_summary_one", params: { count: 1 } });
+    });
+
+    it("marks the services the installation does not register, to label them by id (#1413)", async () => {
+        const { vm } = createStep({
+            services: [
+                { phaseNumber: 1, serviceId: "tutor", canRun: true },
+                { phaseNumber: 1, serviceId: "mock-chat-agent", canRun: false },
+            ],
+        });
+        await vm.ready;
+
+        assert.deepEqual(vm.aiServices.blocked.map(entry => [entry.serviceId, entry.name, entry.unlisted]),
+            [["mock-chat-agent", null, true]]);
+        assert.equal(vm.aiServices.hasUnlistedBlocked, true);
+    });
+
+    it("shows a registered service that cannot run as blocked, without advising its removal (#1458)",
+        async () => {
+            const { vm } = createStep({
+                services: [
+                    { phaseNumber: 1, serviceId: "tutor", canRun: true },
+                    { phaseNumber: 2, serviceId: "polyadic-agent", canRun: false },
+                ],
+                registeredServiceIds: async () => ["tutor", "polyadic-agent"],
+            });
+            await vm.ready;
+
+            assert.deepEqual(vm.aiServices.blocked.map(entry => [entry.serviceId, entry.unlisted]),
+                [["polyadic-agent", false]]);
+            assert.equal(vm.aiServices.hasUnlistedBlocked, false);
+        });
+
+    it("calls no service unlisted when the registered ids cannot be read (#1458)", async () => {
+        const originalWarn = console.warn;
+        console.warn = () => {};
+        try {
+            const { vm } = createStep({
+                services: [{ phaseNumber: 1, serviceId: "mock-chat-agent", canRun: false }],
+                registeredServiceIds: async () => {
+                    throw new Error("offline");
+                },
+            });
+            await vm.ready;
+
+            assert.equal(vm.aiServices.blocked[0].unlisted, false);
+            assert.equal(vm.aiServices.hasUnlistedBlocked, false);
+        } finally {
+            console.warn = originalWarn;
+        }
     });
 
     it("turns the services off with the switch", async () => {
@@ -355,5 +408,12 @@ describe("launch step template", () => {
 
     it("reuses today's notice for services that cannot run", () => {
         assert.match(template, /'activity_services_not_running_text' \| translate/);
+    });
+
+    it("labels an unlisted service by id with the editor's note, and says its owner can remove it (#1413)", () => {
+        assert.match(template,
+            /ng-if="!service\.name && service\.unlisted">\{\{ service\.serviceId \}\} <span class="text-muted">\(\{\{ 'external_services_unlisted_note' \| translate \}\}\)/u);
+        assert.match(template,
+            /ng-if="\$ctrl\.aiServices\.hasUnlistedBlocked">\{\{ 'launch_wizard_ai_unlisted_remove' \| translate \}\}/u);
     });
 });

@@ -54,6 +54,19 @@ export function ExternalServicesCatalogService(
             return loading;
         },
 
+        // The ids of every service the installation registers, usable now
+        // or not (#1458). An id a design enables that is not among them is
+        // "unlisted": no adapter of this installation runs it. Not cached:
+        // the editor and the launch wizard ask once each time they open.
+        async getRegisteredServiceIds() {
+            const response = await $http.get("/external-services/registered-ids");
+            if (response.data?.status === "ok" && Array.isArray(response.data.result)) {
+                return response.data.result;
+            }
+
+            throw new Error("Unexpected registered service ids response format.");
+        },
+
         // The instance configuration a service's capability descriptor
         // advertises (#728). `available: false` when the service cannot be
         // reached; the request rejects with 404 for services without one.

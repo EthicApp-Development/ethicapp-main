@@ -11,7 +11,6 @@ import {
 import externalServicesRegistry from "../../services/external-services.service.js";
 import { getItemTypeRegistry } from "../../services/item-types/index.js";
 import {
-    CHAT_TRANSCRIPT_COLUMNS,
     buildChatTranscriptSql,
     buildExternalServiceAgentsSql,
     buildResponsesReportSql,
@@ -19,6 +18,7 @@ import {
     buildSessionItemTypesSql,
     buildSessionPhaseItemsSql,
     buildSessionRoomsSql,
+    chatTranscriptColumns,
 } from "./report-query-builders.js";
 import { responsesReportColumns, responsesReportRows } from "./report-rows.js";
 import { buildCsv } from "./csv-builder.js";
@@ -37,10 +37,15 @@ import {
  * - `GET /activity/:session_id/full_report?item_type=<type>`: the responses
  *   CSV of one item type, every iteration of every response, superseded item
  *   instances left out unless `include_superseded=true`, which adds the
- *   `superseded` column. A type that is not registered and available
- *   answers 400;
+ *   `superseded` column. Each row's `item_text` and the type's columns are
+ *   those of the item revision the response answered (#1421). A type that
+ *   is not registered and available answers 400;
  * - `GET /activity/:session_id/chat_transcript`: the chat transcript CSV of
- *   every room of the activity.
+ *   the activity's open rooms; with `include_superseded=true`, also of the
+ *   rooms a phase restart closed (#1421), with the `room_closed_at` column.
+ *
+ * `include_superseded` is on only when it is exactly `true`; any other value
+ * leaves superseded data out.
  *
  * Each export writes an audit row (activity-report-audit-helper.js), with
  * the item type of a responses report, and takes the contributions of the
@@ -203,11 +208,13 @@ export function createActivityReportsRouter({
         });
     }
 
-    async function buildChatTranscript(context) {
+    async function buildChatTranscript(context, { includeSuperseded }) {
+        const sql = buildChatTranscriptSql({ includeSuperseded });
+        const rows = await query(sql, [context.sessionId]);
         return buildReport(context, {
             reportType:     "chat_transcript",
-            columns:        [...CHAT_TRANSCRIPT_COLUMNS],
-            rows:           await query(buildChatTranscriptSql(), [context.sessionId]),
+            columns:        chatTranscriptColumns({ includeSuperseded }),
+            rows,
             filenamePrefix: "chat",
         });
     }
@@ -282,6 +289,18 @@ export function createActivityReportsRouter({
         }
     });
 
+    function includeSupersededOf(req) {
+        return req.query[INCLUDE_SUPERSEDED_PARAMETER] === "true";
+    }
+
+    function parseChatTranscript(req) {
+        const includeSuperseded = includeSupersededOf(req);
+        return {
+            metadata: { includeSuperseded },
+            build:    context => buildChatTranscript(context, { includeSuperseded }),
+        };
+    }
+
     // The item type must be registered and available: the registry has the
     // columns and rows of those only.
     function parseResponsesReport(req, res) {
@@ -293,7 +312,7 @@ export function createActivityReportsRouter({
             });
             return null;
         }
-        const includeSuperseded = req.query[INCLUDE_SUPERSEDED_PARAMETER] === "true";
+        const includeSuperseded = includeSupersededOf(req);
         return {
             itemType,
             metadata: { includeSuperseded },
@@ -317,7 +336,7 @@ export function createActivityReportsRouter({
         try {
             return await processReportRequest(req, res, {
                 reportType: "chat_transcript",
-                parse:      () => ({ build: buildChatTranscript }),
+                parse:      parseChatTranscript,
             });
         } catch (error) {
             console.error("Error in GET /activity/:session_id/chat_transcript:", error);

@@ -2,12 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
     DESIGN_HAS_ACTIVITY_SQL,
+    LOCK_ACTIVITY_DESIGN_REVISION_SQL,
     LOCK_DESIGN_COLUMNS_SQL,
+    SET_ACTIVITY_DESIGN_REVISION_SQL,
     UPDATE_DESIGN_SQL,
+    carryRevisionMatches,
     changesCaseOrLanguage,
     designCaseLockedRefusal,
+    designChangedRefusal,
     designNotFoundRefusal,
     designUpdateRefusal,
+    parseExpectedContentRevision,
     saveDesignContent,
 } from "../design-update.js";
 
@@ -36,8 +41,28 @@ test("designUpdateRefusal: another teacher's design gets a missing design's 404 
 test("the content UPDATE reports whether it ran", () => {
     const sql = UPDATE_DESIGN_SQL.replace(/\s+/gu, " ");
 
-    assert.match(sql, /WHERE id = \$3 RETURNING id/u);
+    assert.match(sql, /WHERE id = \$3 RETURNING id, content_revision/u);
     assert.doesNotMatch(sql, /\blocked\b/u, "designs.locked is gone (V57)");
+});
+
+// Epic #1414 decision 9 (#1434): only a changed document raises the revision.
+test("the content UPDATE raises the content revision only when the document differs", () => {
+    const sql = UPDATE_DESIGN_SQL.replace(/\s+/gu, " ");
+
+    assert.match(sql, /content_revision = content_revision \+ CASE WHEN design IS DISTINCT FROM \$1::jsonb THEN 1 ELSE 0 END/u);
+});
+
+test("carryRevisionMatches: the activity's revision, the design's and the one read must agree", () => {
+    assert.equal(carryRevisionMatches({ content_revision: 3 }, { design_revision: 3 }, 3), true);
+    assert.equal(carryRevisionMatches({ content_revision: "3" }, { design_revision: "3" }, 3), true,
+        "as pg may return them");
+    assert.equal(carryRevisionMatches({ content_revision: 4 }, { design_revision: 3 }, 3), false,
+        "the design changed since the launch");
+    assert.equal(carryRevisionMatches({ content_revision: 4 }, { design_revision: 4 }, 3), false,
+        "the design changed since the carry read it");
+    assert.equal(carryRevisionMatches({ content_revision: 1 }, { design_revision: null }, 1), false,
+        "an activity launched before V60");
+    assert.equal(carryRevisionMatches({ content_revision: 1 }, undefined, 1), false, "no activity");
 });
 
 // Review of wave 2 (epic #1364): activities read the design's case and
@@ -79,7 +104,10 @@ const normalize = sql => sql.replace(/\s+/gu, " ").trim();
 // A fake `pg` client: `stored` is the locked row (undefined for none),
 // `launched` whether the design has an activity, `updated` whether the
 // UPDATE returns a row.
-function saveClient({ stored = { case_id: 9, language_code: "es_CL" }, launched = false, updated = true } = {}) {
+function saveClient({
+    stored = { case_id: 9, language_code: "es_CL", content_revision: 2 }, launched = false, updated = true,
+    activity = { design_revision: 2 }, newRevision = 3,
+} = {}) {
     const log = [];
     const params = [];
     const client = {
@@ -94,7 +122,10 @@ function saveClient({ stored = { case_id: 9, language_code: "es_CL" }, launched 
                 return { rows: [{ launched }] };
             }
             if (sql === UPDATE_DESIGN_SQL) {
-                return { rows: updated ? [{ id: values[2] }] : [] };
+                return { rows: updated ? [{ id: values[2], content_revision: newRevision }] : [] };
+            }
+            if (sql === LOCK_ACTIVITY_DESIGN_REVISION_SQL) {
+                return { rows: activity ? [activity] : [] };
             }
             return { rows: [] };
         },
@@ -121,11 +152,14 @@ const SAVE = Object.freeze({
 const LOCK = normalize(LOCK_DESIGN_COLUMNS_SQL);
 const HAS_ACTIVITY = normalize(DESIGN_HAS_ACTIVITY_SQL);
 const UPDATE = normalize(UPDATE_DESIGN_SQL);
+const LOCK_ACTIVITY = normalize(LOCK_ACTIVITY_DESIGN_REVISION_SQL);
+const SET_ACTIVITY = normalize(SET_ACTIVITY_DESIGN_REVISION_SQL);
 
 test("saveDesignContent: the same case and language save without reading the activities", async () => {
     const { client, log, params } = saveClient({ launched: true });
 
-    assert.deepEqual(await saveDesignContent(SAVE, { connect: async () => client }), { saved: true });
+    assert.deepEqual(await saveDesignContent(SAVE, { connect: async () => client }),
+        { saved: true, contentRevision: 3 });
 
     assert.deepEqual(log, ["BEGIN", LOCK, UPDATE, "COMMIT"]);
     assert.match(LOCK, /FOR UPDATE$/u);
@@ -153,7 +187,7 @@ test("saveDesignContent: a design without activities changes its case and langua
     const { client, log } = saveClient({ launched: false });
 
     assert.deepEqual(await saveDesignContent({ ...SAVE, caseId: null, languageCode: "en_US" },
-        { connect: async () => client }), { saved: true });
+        { connect: async () => client }), { saved: true, contentRevision: 3 });
     assert.deepEqual(log, ["BEGIN", LOCK, HAS_ACTIVITY, UPDATE, "COMMIT"]);
 });
 
@@ -173,4 +207,116 @@ test("saveDesignContent: a missing design is not found, and a failure rolls back
     await assert.rejects(saveDesignContent(SAVE, { connect: async () => failing.client }), /update failed/u);
     assert.equal(failing.log.at(-1), "ROLLBACK");
     assert.ok(failing.client.released);
+});
+
+// Epic #1414 decision 9 (#1434): a carry saves only while the activity's
+// revision is still the design's, both rows locked, the design first.
+const CARRY = Object.freeze({ ...SAVE, carry: { sessionId: 12, expectedRevision: 2 } });
+
+test("saveDesignContent: a carry locks the design, then the activity, and stores the new revision", async () => {
+    const { client, log, params } = saveClient();
+
+    assert.deepEqual(await saveDesignContent(CARRY, { connect: async () => client }),
+        { saved: true, contentRevision: 3 });
+
+    assert.deepEqual(log, ["BEGIN", LOCK, LOCK_ACTIVITY, UPDATE, SET_ACTIVITY, "COMMIT"]);
+    assert.match(LOCK_ACTIVITY, /FOR UPDATE$/u);
+    assert.deepEqual(params[2], [12, 4]);
+    assert.deepEqual(params[4], [12, 4, 3]);
+    assert.ok(client.released);
+});
+
+test("saveDesignContent: a carry whose revision no longer matches writes nothing", async () => {
+    for (const [label, options, save] of [
+        ["edited since the launch", { activity: { design_revision: 1 } }, CARRY],
+        ["launched before V60", { activity: { design_revision: null } }, CARRY],
+        ["edited since the carry read it", { stored: { case_id: 9, language_code: "es_CL", content_revision: 3 },
+            activity: { design_revision: 3 } }, CARRY],
+        ["no activity of the design", { activity: null }, CARRY],
+    ]) {
+        const { client, log } = saveClient(options);
+
+        assert.deepEqual(await saveDesignContent(save, { connect: async () => client }),
+            { saved: false, reason: "design-changed" }, label);
+        assert.deepEqual(log, ["BEGIN", LOCK, LOCK_ACTIVITY, "ROLLBACK"], label);
+        assert.ok(client.released, label);
+    }
+});
+
+test("saveDesignContent: a manual save never reads or writes the activity's revision", async () => {
+    const { client, log } = saveClient({ activity: { design_revision: 1 } });
+
+    assert.deepEqual(await saveDesignContent(SAVE, { connect: async () => client }),
+        { saved: true, contentRevision: 3 });
+    assert.ok(!log.includes(LOCK_ACTIVITY) && !log.includes(SET_ACTIVITY));
+});
+
+// #1438: an editor's save names the content revision it loaded, and is
+// written only while the locked row still has it.
+test("saveDesignContent: a save with the current revision is written and answers the next one", async () => {
+    const { client, log, params } = saveClient();
+
+    assert.deepEqual(await saveDesignContent({ ...SAVE, expectedContentRevision: 2 },
+        { connect: async () => client }), { saved: true, contentRevision: 3 });
+
+    assert.deepEqual(log, ["BEGIN", LOCK, UPDATE, "COMMIT"]);
+    assert.deepEqual(params[1], [4]);
+    assert.ok(client.released);
+});
+
+test("saveDesignContent: a save with another revision writes nothing and answers the stored one", async () => {
+    for (const expectedContentRevision of [1, 3]) {
+        const { client, log } = saveClient({ launched: true });
+
+        assert.deepEqual(await saveDesignContent({ ...SAVE, caseId: 10, expectedContentRevision },
+            { connect: async () => client }),
+        { saved: false, reason: "design-changed", contentRevision: 2 }, String(expectedContentRevision));
+
+        // Checked on the locked row, before anything else is read or written.
+        assert.deepEqual(log, ["BEGIN", LOCK, "ROLLBACK"], String(expectedContentRevision));
+        assert.ok(client.released);
+    }
+});
+
+test("saveDesignContent: a save without a revision is written whatever the row holds", async () => {
+    const { client, log } = saveClient({
+        stored: { case_id: 9, language_code: "es_CL", content_revision: 7 },
+    });
+
+    assert.deepEqual(await saveDesignContent(SAVE, { connect: async () => client }),
+        { saved: true, contentRevision: 3 });
+    assert.deepEqual(log, ["BEGIN", LOCK, UPDATE, "COMMIT"]);
+});
+
+test("saveDesignContent: a missing design with a revision is not found", async () => {
+    const { client } = saveClient({ stored: null, updated: false });
+
+    assert.deepEqual(await saveDesignContent({ ...SAVE, expectedContentRevision: 2 },
+        { connect: async () => client }), { saved: false, reason: "not-found" });
+});
+
+test("parseExpectedContentRevision: left out, or a positive integer", () => {
+    assert.deepEqual(parseExpectedContentRevision(undefined), { valid: true, revision: undefined });
+    assert.deepEqual(parseExpectedContentRevision(1), { valid: true, revision: 1 });
+    assert.deepEqual(parseExpectedContentRevision(42), { valid: true, revision: 42 });
+    for (const value of [null, 0, -1, 1.5, "2", true, Number.MAX_SAFE_INTEGER + 2, {}, [], Number.NaN]) {
+        assert.deepEqual(parseExpectedContentRevision(value), { valid: false, revision: undefined },
+            String(value));
+    }
+});
+
+test("designChangedRefusal: 409 DESIGN_CHANGED with the stored revision, in the request's language", () => {
+    assert.deepEqual(designChangedRefusal("en-US", 5), {
+        status: 409,
+        body:   {
+            error:           "The design changed since it was opened, possibly by a change carried "
+                + "from an activity. Nothing was saved.",
+            code:            "DESIGN_CHANGED",
+            contentRevision: 5,
+        },
+    });
+    for (const locale of ["es", "es-CL", "es_AR"]) {
+        assert.match(designChangedRefusal(locale, 5).body.error, /^El diseño cambió/u, locale);
+    }
+    assert.match(designChangedRefusal(null, 5).body.error, /^The design changed/u);
 });

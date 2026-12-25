@@ -31,7 +31,10 @@ async function withApp(session, run) {
     const { port } = server.address();
     await run((pagePath) => fetch(`http://127.0.0.1:${port}${pagePath}`, { redirect: 'manual' }));
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    // Also ends fetch's keep-alive connections, which close() would wait for.
+    const closed = new Promise((resolve) => server.close(resolve));
+    server.closeAllConnections();
+    await closed;
     fs.rmSync(frontendDist, { recursive: true, force: true });
   }
 }

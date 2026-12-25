@@ -11,7 +11,7 @@ import {
   ResilientSessionStore
 } from '../session-store.js';
 import { createConnectionResetter } from '../redis-connection.js';
-import { startFakeRedisServer } from './fake-redis-server.mjs';
+import { createDisposableRedisClient, startFakeRedisServer } from './fake-redis-server.mjs';
 
 function createLogger() {
   const entries = { log: [], error: [] };
@@ -56,6 +56,11 @@ function createControlledStore(mode = 'ok') {
   };
 }
 
+// For tests of the healthy path: far above any round trip on a loaded machine
+// (image builds under emulation), where the default 250 ms was exceeded by the
+// first operation of a run.
+const HEALTHY_TIMEOUT_MS = 5000;
+
 function call(store, method, ...args) {
   return new Promise((resolve) => {
     store[method](...args, (...result) => resolve(result));
@@ -64,7 +69,7 @@ function call(store, method, ...args) {
 
 test('operations pass through while the inner store is healthy', async () => {
   const inner = createControlledStore();
-  const store = new ResilientSessionStore({ store: inner, logger: createLogger() });
+  const store = new ResilientSessionStore({ store: inner, timeoutMs: HEALTHY_TIMEOUT_MS, logger: createLogger() });
 
   assert.deepEqual(await call(store, 'set', 'sid-1', { uid: 44 }), [null, undefined]);
   assert.deepEqual(await call(store, 'get', 'sid-1'), [null, { uid: 44 }]);
@@ -110,7 +115,7 @@ test('synchronous throws from the inner store are contained', async () => {
 test('degradation and recovery are logged once each', async () => {
   const inner = createControlledStore('error');
   const logger = createLogger();
-  const store = new ResilientSessionStore({ store: inner, cooldownMs: 0, logger });
+  const store = new ResilientSessionStore({ store: inner, timeoutMs: HEALTHY_TIMEOUT_MS, cooldownMs: 0, logger });
 
   await call(store, 'get', 'a');
   await call(store, 'get', 'b');
@@ -129,6 +134,7 @@ test('after a failure the inner store is skipped until the cooldown lets one pro
   let clock = 1000;
   const store = new ResilientSessionStore({
     store: inner,
+    timeoutMs: HEALTHY_TIMEOUT_MS,
     cooldownMs: 5000,
     logger: createLogger(),
     now: () => clock
@@ -187,9 +193,10 @@ test('only one probe reaches the inner store while it is in flight', async () =>
 test('timeouts ask for the stalled operations to be released; fast errors do not', async () => {
   const inner = createControlledStore('error');
   let releases = 0;
+  // Long enough that the fast error always beats it, even on a loaded machine.
   const store = new ResilientSessionStore({
     store: inner,
-    timeoutMs: 20,
+    timeoutMs: 1000,
     cooldownMs: 0,
     onTimeout: () => {
       releases += 1;
@@ -291,10 +298,10 @@ test('createStudentSessionStore uses the application Redis with a fail-fast clie
   assert.equal(defaults.store.ttl, 86400);
 });
 
-async function withSessionApp(innerStore, run) {
+async function withSessionApp(innerStore, run, { timeoutMs = 30 } = {}) {
   const app = express();
   app.use(session({
-    store: new ResilientSessionStore({ store: innerStore, timeoutMs: 30, logger: createLogger() }),
+    store: new ResilientSessionStore({ store: innerStore, timeoutMs, logger: createLogger() }),
     name: 'ethicapp.student.sid',
     secret: 'test-secret',
     resave: false,
@@ -313,7 +320,10 @@ async function withSessionApp(innerStore, run) {
   try {
     await run((headers = {}) => fetch(`http://127.0.0.1:${port}/whoami`, { headers }));
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    // Also ends fetch's keep-alive connections, which close() would wait for.
+    const closed = new Promise((resolve) => server.close(resolve));
+    server.closeAllConnections();
+    await closed;
   }
 }
 
@@ -322,6 +332,10 @@ const STUDENT_HEADERS = { 'X-User-Id': '44', 'X-User-Role': 'A' };
 for (const mode of ['error', 'hang']) {
   test(`requests keep their header identity while Redis is ${mode === 'error' ? 'down' : 'unresponsive'}`, async () => {
     await withSessionApp(createControlledStore(mode), async (get) => {
+      // The first request of the process also loads fetch, which on a loaded
+      // machine alone can take longer than the bound below.
+      assert.equal((await get(STUDENT_HEADERS)).status, 200);
+
       const start = Date.now();
       const response = await get(STUDENT_HEADERS);
 
@@ -343,7 +357,7 @@ test('sessions persist across requests while Redis is healthy', async () => {
     const second = await get({ ...STUDENT_HEADERS, cookie });
     assert.deepEqual(await second.json(), { uid: 44, role: 'A', visits: 2 });
     assert.equal(inner.data.size, 1);
-  });
+  }, { timeoutMs: HEALTHY_TIMEOUT_MS });
 });
 
 // Counts session commands issued through the real node-redis client that have
@@ -360,7 +374,9 @@ function trackPendingCommands(client, tracker) {
   }
 }
 
-async function waitFor(condition, timeoutMs = 2000) {
+// The bound only matters when the condition is never met; under load (image
+// builds under emulation) closing sockets and reconnecting take longer.
+async function waitFor(condition, timeoutMs = 10000) {
   const deadline = Date.now() + timeoutMs;
   while (!condition()) {
     if (Date.now() > deadline) {
@@ -375,11 +391,23 @@ async function createStoreOnFakeRedis(t, options) {
   const tracker = { pending: 0 };
   const logger = createLogger();
   let client;
+  let disposeClient;
+
+  // Registered first and with both steps in finally, so a failure anywhere in
+  // the test, including in the store's construction, still releases the
+  // client and the server.
+  t.after(async () => {
+    try {
+      await disposeClient?.();
+    } finally {
+      await redis.close();
+    }
+  });
 
   const store = createStudentSessionStore({
     env: { REDIS_APP_URL: `redis://127.0.0.1:${redis.port}` },
     createRedisClient: (clientOptions) => {
-      client = createClient(clientOptions);
+      ({ client, dispose: disposeClient } = createDisposableRedisClient(createClient, clientOptions));
       trackPendingCommands(client, tracker);
       return client;
     },
@@ -387,23 +415,28 @@ async function createStoreOnFakeRedis(t, options) {
     ...options
   });
 
-  t.after(async () => {
-    await client.disconnect().catch(() => {});
-    await redis.close();
-  });
   await waitFor(() => client.isReady);
 
   return { redis, store, tracker, logger, client: () => client };
 }
 
+// Waits until the store's circuit lets its next operation through as a probe.
+async function waitForProbeWindow(store) {
+  await waitFor(() => !store.probeInFlight && Date.now() >= store.retryAt);
+}
+
 test('a connected Redis that stops answering retains bounded work and recovers', async (t) => {
+  // The timeout is long enough for a healthy round trip on a loaded machine:
+  // only the stall may time out. The test waits for the cooldown to pass
+  // instead of sleeping a fixed time.
   const { redis, store, tracker, logger, client } = await createStoreOnFakeRedis(t, {
-    timeoutMs: 20,
-    cooldownMs: 50
+    timeoutMs: 500,
+    cooldownMs: 100
   });
 
   assert.deepEqual(await call(store, 'set', 'sid-kept', { uid: 44 }), [null, null]);
   assert.deepEqual(await call(store, 'get', 'sid-kept'), [null, { uid: 44 }]);
+  assert.equal(store.degraded, false);
 
   redis.stall();
   const retained = [];
@@ -414,9 +447,10 @@ test('a connected Redis that stops answering retains bounded work and recovers',
         : call(store, 'get', `sid-${batch}-${index}`)
     )));
     assert.ok(results.every(([error]) => error === null), 'every request is served by the fallback');
+    assert.equal(store.degraded, true);
 
-    // Longer than the cooldown, so every later batch includes a probe.
-    await delay(60);
+    // Past the cooldown, so every later batch includes a probe.
+    await waitForProbeWindow(store);
     // Closing the peer socket is asynchronous, especially under Docker load.
     await waitFor(() => tracker.pending === 0 && redis.heldOnOpenConnections() <= 2);
     retained.push({ client: tracker.pending, server: redis.heldOnOpenConnections() });
@@ -436,7 +470,7 @@ test('a connected Redis that stops answering retains bounded work and recovers',
 
   redis.resume();
   await waitFor(() => client().isReady);
-  await delay(60);
+  await waitForProbeWindow(store);
 
   assert.deepEqual(await call(store, 'get', 'sid-kept'), [null, { uid: 44 }], 'the probe reaches Redis again');
   assert.equal(store.degraded, false);

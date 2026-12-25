@@ -33,9 +33,10 @@ export function responsesReportColumns(itemType, {
 /**
  * The responses CSV's rows from `buildResponsesReportSql()` rows: each SQL
  * row with its position from 1, the item's text (`itemText`) and the type's
- * columns (`reportRow`) of its definition and body. The SQL row's other
- * fields stay, so the row keys of the report-building hook can be read from
- * them; the CSV writes only its columns.
+ * columns (`reportRow`) of its definition, the revision the response
+ * answered, and body. The SQL row's other fields stay, so the row keys of the
+ * report-building hook can be read from them; the CSV writes only its
+ * columns.
  *
  * @param {Object[]} rows
  * @param {Object} [options]
@@ -45,16 +46,18 @@ export function responsesReportColumns(itemType, {
  *     definition that does not match its schema.
  */
 export function responsesReportRows(rows, { registry = getItemTypeRegistry() } = {}) {
-    // An instance's text is the same on each of its responses.
-    const textByInstance = new Map();
+    // A revision's text is the same on each response that answered it.
+    const textByRevision = new Map();
     const textOf = row => {
-        const key = row.item_instance_id ?? row;
-        if (!textByInstance.has(key)) {
-            textByInstance.set(key, registry.itemText({
+        const key = row.item_instance_id == null
+            ? row
+            : `${row.item_instance_id}:${row.item_revision}`;
+        if (!textByRevision.has(key)) {
+            textByRevision.set(key, registry.itemText({
                 itemType: row.item_type, definition: row.definition,
             }));
         }
-        return textByInstance.get(key);
+        return textByRevision.get(key);
     };
 
     return rows.map(row => ({

@@ -8,6 +8,7 @@ import { configureSocketServer } from "../../config/socket.config.js";
 import { createStudentSocketInit, toStudentsNotifications } from "../student.socket.js";
 import { createTeacherSocketInit, toTeacherNotifications } from "../teacher.socket.js";
 import { createPhaseClockNotifier } from "../../helpers/phase-clock-notifier.js";
+import { createActivityCorrectionNotifier } from "../../helpers/activity-correction-notifier.js";
 
 // Fixture: student 44 participates in session 57 and group 9; teacher 7
 // created session 57, which owns group 9.
@@ -282,6 +283,66 @@ test("the phase clock's events reach the session's room in both namespaces", asy
         const teacherNotice = nextPayload(teacher, "onPhaseDeadlineReached");
         notifier.deadlineReached(57, { phaseId: 301, isLastPhase: true });
         assert.deepEqual(await teacherNotice, { sessionId: 57, phaseId: 301, isLastPhase: true });
+        assert.equal(await studentNotice, false);
+    } finally {
+        student.close();
+        teacher.close();
+        await server.close();
+    }
+});
+
+// A correction of a running activity (epic #1414, #1418) through real
+// namespaces: `onItemsCorrected` reaches the session's room in both.
+test("onItemsCorrected reaches the session's room in both namespaces", async () => {
+    const server = await startServer();
+    const student = connect(server, "/student", { userId: 44, role: "A", transport: "websocket" });
+    const teacher = connect(server, "/teacher", { userId: 7, role: "P", transport: "websocket" });
+    const notifier = createActivityCorrectionNotifier({
+        students: () => toStudentsNotifications(server.studentNamespace),
+        teachers: () => toTeacherNotifications(server.teacherNamespace),
+        logger:   silentLogger,
+    });
+    try {
+        await Promise.all([waitForConnection(student), waitForConnection(teacher)]);
+        assert.deepEqual(await student.emitWithAck("joinSession", 57), { ok: true });
+        assert.deepEqual(await teacher.emitWithAck("joinSession", 57), { ok: true });
+
+        const payload = {
+            sessionId:             57,
+            phaseId:               301,
+            phaseNumber:           2,
+            items:                 [{ itemInstanceId: 9, revision: 2 }],
+            instructionsCorrected: false,
+        };
+        const received = Promise.all([
+            nextPayload(student, "onItemsCorrected"),
+            nextPayload(teacher, "onItemsCorrected"),
+        ]);
+        notifier.itemsCorrected(57, payload);
+        assert.deepEqual(await received, [payload, payload]);
+    } finally {
+        student.close();
+        teacher.close();
+        await server.close();
+    }
+});
+
+// The finish of an activity (#1440) through real namespaces: the teacher's
+// session room gets `onActivityFinished`, the students' room does not.
+test("onActivityFinished reaches the session's teacher room only", async () => {
+    const server = await startServer();
+    const student = connect(server, "/student", { userId: 44, role: "A", transport: "websocket" });
+    const teacher = connect(server, "/teacher", { userId: 7, role: "P", transport: "websocket" });
+    try {
+        await Promise.all([waitForConnection(student), waitForConnection(teacher)]);
+        assert.deepEqual(await student.emitWithAck("joinSession", 57), { ok: true });
+        assert.deepEqual(await teacher.emitWithAck("joinSession", 57), { ok: true });
+
+        const notice = { sessionId: 57, finishedAt: "2026-12-24T10:30:00.000Z" };
+        const studentNotice = receivesWithin(student, "onActivityFinished");
+        const teacherNotice = nextPayload(teacher, "onActivityFinished");
+        toTeacherNotifications(server.teacherNamespace).activityFinished(57, notice);
+        assert.deepEqual(await teacherNotice, notice);
         assert.equal(await studentNotice, false);
     } finally {
         student.close();

@@ -359,6 +359,22 @@ export function keepUnsavedDrafts(phase, drafts) {
 }
 
 /**
+ * The drafts of the item instances the phase lists, and no other: after a
+ * restart (epic #1414) the phase's items are new instances, and the drafts
+ * of the old ones no longer belong to any item. Unlike keepUnsavedDrafts, a
+ * phase that lists no items keeps none.
+ *
+ * @param {object} phase - A phase of full_state, with `tasks`.
+ * @param {object} drafts - Drafts by item instance id.
+ * @returns {object} Drafts by item instance id.
+ */
+export function draftsOfPhaseItems(phase, drafts) {
+  const clean = sanitizeTaskDrafts(drafts);
+  const ids = new Set(phaseItems(phase).map(itemInstanceIdOf));
+  return Object.fromEntries(Object.entries(clean).filter(([itemInstanceId]) => ids.has(Number(itemInstanceId))));
+}
+
+/**
  * The phase's answers that differ from what the server stored, in item
  * order, each with the answer, the response body that would be sent
  * (`{ itemInstanceId, body }` of POST /activities/:id/response) and why the
