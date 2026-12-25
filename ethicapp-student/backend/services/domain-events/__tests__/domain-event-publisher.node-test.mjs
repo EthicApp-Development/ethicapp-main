@@ -110,7 +110,9 @@ test('publish gives up after publishTimeoutMs when a connected Redis stops respo
 
   assert.equal(result, false);
   assert.ok(Date.now() - start >= 25, 'waits for the publish timeout');
-  assert.ok(Date.now() - start < 500, 'does not wait for the stalled command');
+  // The stalled command never settles: any bound shows it is not awaited, and
+  // a wide one holds on a loaded machine.
+  assert.ok(Date.now() - start < 5000, 'does not wait for the stalled command');
   assert.equal(logger.errors.length, 1);
 });
 

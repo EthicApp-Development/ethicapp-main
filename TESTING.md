@@ -21,6 +21,7 @@ Conventions:
 - Keep tests beside the code they exercise, following each service's existing test layout.
 - Use mocks, fakes, injected services, in-memory Express apps, and temporary local files where appropriate.
 - Do not require PostgreSQL, Redis, SMTP, external HTTP APIs, or local-only configuration.
+- Test runs are bounded (#1340). The backends' `npm test` scripts set `--test-timeout=60000`, which fails a test that has not settled after 60 s. A test file only exits once nothing keeps its process alive, so a test that opens handles (servers, sockets, clients, timers) closes them in `t.after`, unconditionally, and its cleanup cannot wait forever: the hooks of a timed-out test still run. The Redis stall tests of `ethicapp-student/backend` do it with `createDisposableRedisClient` and the fake server's `close()` (`config/__tests__/fake-redis-server.mjs`). As a second guard, the Dockerfiles run the backend tests under `timeout 1800`, so a handle left open elsewhere fails the build after 30 minutes instead of holding it. `--test-force-exit` is not used: on Node 26 it lost the reports of tests that had run.
 
 Examples of appropriate guardrail assertions:
 
