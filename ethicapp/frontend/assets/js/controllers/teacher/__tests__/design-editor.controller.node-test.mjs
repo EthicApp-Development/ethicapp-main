@@ -60,7 +60,7 @@ function createEditor({
     listedInUse = false,
     getServices = async () => [],
 } = {}) {
-    const calls = { updates: [], details: 0, toasts: [], navigations: [], caseReads: 0 };
+    const calls = { updates: [], details: 0, toasts: [], navigations: [], caseReads: 0, listReloads: 0 };
     const listed = { design: document, id: 8, caseId: 4, languageCode: "es_CL",
         tags: [{ id: 2, label: "Privacy" }], inUse: listedInUse, complete: false };
     let detailAnswer = detail ?? { design: document, id: 8, caseId: 4, languageCode: "es_CL",
@@ -76,7 +76,10 @@ function createEditor({
         },
     };
     const DesignCatalogService = {
-        getDesignById: async () => listed,
+        async getDesignById(id, reload = false) {
+            calls.listReloads += reload ? 1 : 0;
+            return listed;
+        },
         async getDesignDetail() {
             calls.details += 1;
             if (detailAnswer instanceof Error) {
@@ -84,8 +87,9 @@ function createEditor({
             }
             return clone(detailAnswer);
         },
-        async updateDesign(id, sentDocument, columns) {
-            calls.updates.push({ id, document: clone(sentDocument), columns: clone(columns) });
+        async updateDesign(id, sentDocument, columns, options = {}) {
+            calls.updates.push({ id, document: clone(sentDocument), columns: clone(columns),
+                options: clone(options) });
             const result = await update();
             if (detailAfterSave) {
                 detailAnswer = detailAfterSave;
@@ -565,5 +569,111 @@ describe("DesignEditorController with AI services the installation does not regi
             /ng-repeat="serviceId in dec\.unlistedServiceIds\(phase\) track by serviceId"/u);
         assert.match(template, /ng-click="dec\.removeUnlistedService\(phase, serviceId\)"/u);
         assert.match(template, /'external_services_unlisted_note' \| translate/u);
+    });
+});
+
+describe("DesignEditorController and the design's content revision (#1438)", () => {
+    function detailAt(contentRevision, document = storedDocument()) {
+        return { design: document, id: 8, caseId: 4, languageCode: "es_CL", inUse: false,
+            complete: true, completenessErrors: [], contentRevision };
+    }
+
+    function designChangedError(contentRevision) {
+        return Object.assign(new Error("HTTP 409"), {
+            status: 409,
+            data:   { error: "The design changed…", code: "DESIGN_CHANGED", contentRevision },
+        });
+    }
+
+    it("sends the revision it loaded, and the one each save answers", async () => {
+        const answers = [{ saved: true, contentRevision: 5 }, { saved: true, contentRevision: 5 }];
+        const { vm, calls } = createEditor({
+            detail: detailAt(4),
+            update: async () => answers.shift(),
+        });
+        await vm.ready;
+        assert.equal(vm.contentRevision, 4);
+
+        vm.design.title = "Renamed";
+        await vm.saveDesign();
+        assert.equal(vm.contentRevision, 5);
+        await vm.saveDesign();
+
+        assert.deepEqual(calls.updates.map(update => update.options),
+            [{ expectedContentRevision: 4 }, { expectedContentRevision: 5 }]);
+    });
+
+    it("sends no revision when it does not know one", async () => {
+        const { vm, calls } = createEditor({ update: async () => true });
+        await vm.ready;
+        assert.equal(vm.contentRevision, null, "the detail has none");
+
+        await vm.saveDesign();
+
+        assert.deepEqual(calls.updates[0].options, {});
+        assert.equal(vm.contentRevision, null, "an answer without a revision leaves none");
+    });
+
+    it("explains a save refused as DESIGN_CHANGED, keeps the edits, and never saves again on its own",
+        async () => {
+            const { vm, calls } = await quietly(async () => {
+                const editor = createEditor({
+                    detail: detailAt(4),
+                    update: async () => {
+                        throw designChangedError(6);
+                    },
+                });
+                await editor.vm.ready;
+                editor.vm.design.title = "Edited here";
+                await editor.vm.saveDesign();
+                await settle();
+                return editor;
+            });
+
+            assert.deepEqual(vm.designChanged, { contentRevision: 6 });
+            assert.equal(vm.design.title, "Edited here", "the unsaved edits stay until reloaded");
+            assert.equal(vm.contentRevision, 4, "the loaded revision stays");
+            assert.equal(calls.updates.length, 1);
+            assert.equal(calls.toasts.at(-1).message, "save_design_changed");
+        });
+
+    it("reloads the stored design on request, discarding the unsaved edits", async () => {
+        const carried = storedDocument();
+        carried.phases[0].items[0].definition.q_text = "Carried from an activity";
+        const detail = detailAt(4);
+        const { vm, calls } = await quietly(async () => {
+            const editor = createEditor({
+                detail,
+                update: async () => {
+                    throw designChangedError(6);
+                },
+            });
+            await editor.vm.ready;
+            editor.vm.design.title = "Edited here";
+            await editor.vm.saveDesign();
+            await settle();
+            return editor;
+        });
+        // The design as stored now, with the change carried meanwhile.
+        Object.assign(detail, detailAt(6, carried));
+
+        await vm.reloadStoredDesign();
+
+        assert.equal(vm.designChanged, null);
+        assert.equal(vm.design.title, "Design");
+        assert.equal(vm.design.phases[0].items[0].definition.q_text, "Carried from an activity");
+        assert.equal(vm.contentRevision, 6);
+        assert.equal(calls.listReloads, 1, "the list is read again for the tags");
+        assert.equal(calls.updates.length, 1, "nothing is saved");
+    });
+
+    it("wires the notice and its reload button in the editor's template", () => {
+        const template = readFileSync(
+            new URL("../../../../static/views/teacher/design.edit.html", import.meta.url), "utf8");
+
+        assert.match(template, /<div class="row" ng-if="dec\.designChanged">/u);
+        assert.match(template, /\{\{ 'design_editor_changed_text' \| translate \}\}/u);
+        assert.match(template,
+            /class="btn btn-default btn-sm" ng-click="dec\.reloadStoredDesign\(\)"/u);
     });
 });

@@ -40,6 +40,11 @@ import {
     validateDesignForSave,
     validateServiceConfigurations,
 } from "../helpers/design-save.js";
+import {
+    invalidExpectedContentRevisionRefusal,
+    parseExpectedContentRevision,
+    positiveIntegerOrNull,
+} from "../helpers/design-update.js";
 import { ensureCasePdfRenderJob } from "../helpers/pdf-render-jobs-helper.js";
 import externalServicesRegistry from "../services/external-services.service.js";
 import { missingCaseInputsResponse } from "../services/case-input-validation.service.js";
@@ -335,6 +340,9 @@ function scheduleCopyFollowUp(designId, caseCopy, userId) {
     scheduleDesignAnalyses(designId, { trigger: DESIGN_HOOK_TRIGGERS.CREATED, userId });
 }
 
+// The design's document and row fields (#1326), with its content revision
+// (`contentRevision`, V60): the editor sends it back with its save, which is
+// refused when the design changed since (#1438).
 router.get("/designs/:id", async (req, res) => {
     if (!requireRole(req, res, "P")) {
         return;
@@ -356,6 +364,7 @@ router.get("/designs/:id", async (req, res) => {
                 SELECT id, design_uuid, design, creator, visibility, public,
                        archived, case_id, language_code, license_code,
                        attribution_text, created_at, complete, completeness_errors,
+                       content_revision,
                        EXISTS (
                            SELECT 1 FROM activity a WHERE a.design = designs.id
                        ) AS in_use
@@ -372,7 +381,13 @@ router.get("/designs/:id", async (req, res) => {
         // Check if the design was found. The document and the row's fields
         // come side by side (#1326).
         if (result && result.design) {
-            return res.json({ status: "ok", result: designFromOwnRow(result, req.session?.uid) });
+            return res.json({
+                status: "ok",
+                result: {
+                    ...designFromOwnRow(result, req.session?.uid),
+                    contentRevision: positiveIntegerOrNull(result.content_revision),
+                },
+            });
         } else {
             return res.status(404).json({ status: "err", message: "Design not found" });
         }
@@ -527,6 +542,14 @@ router.post("/designs", async (req, res) => {
 // Saves like POST /designs: `design` is stored as sent. A visibility, license,
 // attribution or language the request leaves out keeps its stored value, the
 // case follows checkDesignCase and the tags become the sent tag ids.
+//
+// `expectedContentRevision` (#1438), optional, is the content revision the
+// editor loaded (GET /designs/:id). When it is not the design's revision in
+// the save's locked row, nothing is written, the tags included, and the
+// answer is 409 `{ error, code: "DESIGN_CHANGED", contentRevision }`, the
+// stored revision. Anything but a positive integer answers 400
+// INVALID_EXPECTED_CONTENT_REVISION. Left out, the save writes whatever the
+// design holds. A saved design answers its `contentRevision`.
 router.patch("/designs/:id", async (req, res) => {
     if (!requireRole(req, res, "P")) {
         return;
@@ -547,6 +570,7 @@ router.patch("/designs/:id", async (req, res) => {
             language_code: languageCodeSnake,
             tagIds = [],
             tag_ids: tagIdsSnake = [],
+            expectedContentRevision: requestedRevision,
         } = req.body;
 
         // Validate session
@@ -557,6 +581,11 @@ router.patch("/designs/:id", async (req, res) => {
         // Validate input
         if (!designId || !design) {
             return res.status(400).json({ status: "err", message: "Invalid input" });
+        }
+        const expectedRevision = parseExpectedContentRevision(requestedRevision);
+        if (!expectedRevision.valid) {
+            const refusal = invalidExpectedContentRevisionRefusal(requestLocale(req));
+            return res.status(refusal.status).json(refusal.body);
         }
 
         // The document to store, exactly the sent `design` (#1326), is
@@ -577,26 +606,28 @@ router.patch("/designs/:id", async (req, res) => {
         // its design (helpers/design-save.js, #1420).
         const result = await updateDesign({
             designId,
-            userId:          sessionUid,
-            document:        design,
+            userId:                  sessionUid,
+            document:                design,
             validation,
             requestedCaseId,
             visibility,
-            licenseCode:     licenseCode ?? licenseCodeSnake,
-            attributionText: attributionText ?? attributionTextSnake,
-            languageCode:    languageCode ?? languageCodeSnake,
-            locale:          requestLocale(req),
-            afterSave:       () => replaceDesignTags(designId, parsedTagIds, sessionUid),
+            licenseCode:             licenseCode ?? licenseCodeSnake,
+            attributionText:         attributionText ?? attributionTextSnake,
+            languageCode:            languageCode ?? languageCodeSnake,
+            locale:                  requestLocale(req),
+            afterSave:               () => replaceDesignTags(designId, parsedTagIds, sessionUid),
+            expectedContentRevision: expectedRevision.revision,
         });
         if (!result.saved) {
             return res.status(result.refusal.status).json(result.refusal.body);
         }
 
         return res.json({
-            status:     "ok",
-            message:    "Design updated successfully",
-            warnings:   result.warnings,
-            caseInputs: result.caseInputs,
+            status:          "ok",
+            message:         "Design updated successfully",
+            warnings:        result.warnings,
+            caseInputs:      result.caseInputs,
+            contentRevision: result.contentRevision,
         });
     } catch (err) {
         console.error("Error in /designs/:id PATCH:", err);

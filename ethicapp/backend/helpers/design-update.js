@@ -92,6 +92,76 @@ export function designCaseLockedRefusal(locale) {
     };
 }
 
+export const DESIGN_CHANGED_CODE = "DESIGN_CHANGED";
+
+const DESIGN_CHANGED_MESSAGES = Object.freeze({
+    es_CL: "El diseño cambió desde que se abrió, quizás por un cambio llevado desde una actividad. "
+        + "No se guardó nada.",
+    en_US: "The design changed since it was opened, possibly by a change carried from an activity. "
+        + "Nothing was saved.",
+});
+
+/**
+ * The 409 answer of PATCH /designs/:id when the request's
+ * `expectedContentRevision` is not the design's content revision (#1438):
+ * the design changed since the editor loaded it, and nothing was written.
+ * @param {string} [locale] - The request's locale, as for designCaseLockedRefusal().
+ * @param {number|null} contentRevision - The stored revision.
+ * @returns {{ status: number,
+ *     body: { error: string, code: string, contentRevision: number|null } }}
+ */
+export function designChangedRefusal(locale, contentRevision) {
+    return {
+        status: 409,
+        body:   {
+            error:           DESIGN_CHANGED_MESSAGES[normalizeLocale(locale)],
+            code:            DESIGN_CHANGED_CODE,
+            contentRevision: contentRevision ?? null,
+        },
+    };
+}
+
+export const INVALID_EXPECTED_CONTENT_REVISION_CODE = "INVALID_EXPECTED_CONTENT_REVISION";
+
+const INVALID_EXPECTED_CONTENT_REVISION_MESSAGES = Object.freeze({
+    es_CL: "expectedContentRevision debe ser un número entero positivo.",
+    en_US: "expectedContentRevision must be a positive integer.",
+});
+
+/**
+ * The 400 answer of PATCH /designs/:id when `expectedContentRevision` is not
+ * a positive integer (#1438).
+ * @param {string} [locale] - The request's locale, as for designCaseLockedRefusal().
+ * @returns {{ status: number, body: { status: string, code: string, message: string } }}
+ */
+export function invalidExpectedContentRevisionRefusal(locale) {
+    return {
+        status: 400,
+        body:   {
+            status:  "err",
+            code:    INVALID_EXPECTED_CONTENT_REVISION_CODE,
+            message: INVALID_EXPECTED_CONTENT_REVISION_MESSAGES[normalizeLocale(locale)],
+        },
+    };
+}
+
+/**
+ * Reads PATCH /designs/:id's optional `expectedContentRevision` (#1438).
+ * Left out, the save keeps today's behavior; given, it must be a positive
+ * integer, a JSON number. Anything else, null included, is invalid.
+ * @param {unknown} value
+ * @returns {{ valid: boolean, revision: number|undefined }}
+ */
+export function parseExpectedContentRevision(value) {
+    if (value === undefined) {
+        return { valid: true, revision: undefined };
+    }
+    if (typeof value === "number" && Number.isSafeInteger(value) && value >= 1) {
+        return { valid: true, revision: value };
+    }
+    return { valid: false, revision: undefined };
+}
+
 function sameCaseId(left, right) {
     const stored = left ?? null;
     const requested = right ?? null;
@@ -150,7 +220,7 @@ export const SET_ACTIVITY_DESIGN_REVISION_SQL = `
       AND design = $2
 `;
 
-function positiveIntegerOrNull(value) {
+export function positiveIntegerOrNull(value) {
     const number = Number(value);
     return value !== null && value !== undefined && Number.isSafeInteger(number) && number >= 1
         ? number
@@ -194,6 +264,12 @@ async function defaultConnect() {
  * activity, or it waits until the save commits. The stored case and language
  * compared are the ones of the locked row.
  *
+ * A save that names the revision its document was edited from
+ * (`save.expectedContentRevision`, #1438) is written only while it is the
+ * locked row's `content_revision`; otherwise nothing is written, and the
+ * answer is `design-changed` with the stored revision. Without it the save
+ * writes whatever the row holds, as before.
+ *
  * A carry of an activity's correction (`save.carry`, #1434) is a
  * compare-and-swap on the content revision: once the design's row is locked,
  * the transaction locks the activity's row and saves only while
@@ -215,13 +291,17 @@ async function defaultConnect() {
  * @param {string} save.languageCode
  * @param {boolean} save.complete
  * @param {Object[]} save.completenessErrors
+ * @param {number} [save.expectedContentRevision] - For an editor's save: the
+ *     content revision the document was edited from (#1438).
  * @param {{ sessionId: number, expectedRevision: number }} [save.carry] - For
  *     a carry: the activity's session and the design's content revision the
  *     carried document was computed from.
  * @param {Object} [dependencies]
  * @param {() => Promise<{ query: Function, release: Function }>} [dependencies.connect]
  * @returns {Promise<{ saved: true, contentRevision: number|null }
- *     |{ saved: false, reason: "not-found"|"case-locked"|"design-changed" }>}
+ *     |{ saved: false, reason: "not-found"|"case-locked"|"design-changed",
+ *        contentRevision?: number|null }>} `contentRevision` comes with
+ *     `design-changed` for a save with `expectedContentRevision`.
  */
 export async function saveDesignContent(save, { connect = defaultConnect } = {}) {
     const client = await connect();
@@ -230,6 +310,13 @@ export async function saveDesignContent(save, { connect = defaultConnect } = {})
         const { rows: [stored] = [] } = await client.query(LOCK_DESIGN_COLUMNS_SQL, [
             save.designId,
         ]);
+        if (stored && save.expectedContentRevision !== undefined) {
+            const storedRevision = positiveIntegerOrNull(stored.content_revision);
+            if (storedRevision !== positiveIntegerOrNull(save.expectedContentRevision)) {
+                await client.query("ROLLBACK");
+                return { saved: false, reason: "design-changed", contentRevision: storedRevision };
+            }
+        }
         if (stored && save.carry) {
             const { rows: [activity] = [] } = await client.query(
                 LOCK_ACTIVITY_DESIGN_REVISION_SQL, [save.carry.sessionId, save.designId]);

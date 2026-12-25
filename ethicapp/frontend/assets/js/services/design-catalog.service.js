@@ -251,19 +251,29 @@ let DesignCatalogService = ($rootScope, $http) => {
         },
 
         // Saves a design's document and its column fields (`caseId`,
-        // `languageCode`, `tags` as tag objects).
-        async updateDesign(designId, document, { caseId = null, languageCode, tags = [] } = {}) {
+        // `languageCode`, `tags` as tag objects). `expectedContentRevision`,
+        // the `contentRevision` GET /designs/:id gave, makes the server refuse
+        // the save with 409 DESIGN_CHANGED when the design changed since
+        // (#1438); left out, the save writes whatever the design holds.
+        // Resolves `{ saved: true, contentRevision }`, the design's revision
+        // after the save, null when the answer has none.
+        async updateDesign(designId, document, { caseId = null, languageCode, tags = [] } = {},
+            { expectedContentRevision } = {}) {
             try {
+                const data = {
+                    design: document,
+                    caseId: caseId ?? null,
+                    languageCode,
+                    tagIds: tagIdsOf(tags),
+                };
+                if (Number.isSafeInteger(expectedContentRevision) && expectedContentRevision >= 1) {
+                    data.expectedContentRevision = expectedContentRevision;
+                }
                 // Make the PATCH request to the API
                 const response = await $http({
-                    url: `/designs/${designId}`,
+                    url:    `/designs/${designId}`,
                     method: "PATCH",
-                    data: {
-                        design: document,
-                        caseId: caseId ?? null,
-                        languageCode,
-                        tagIds: tagIdsOf(tags),
-                    },
+                    data,
                 });
 
                 // Check the response status
@@ -272,7 +282,11 @@ let DesignCatalogService = ($rootScope, $http) => {
                     await service.loadDesigns();
                     service.notifyListeners("onDesignCatalogUpdated", {
                         response: null });
-                    return true;
+                    const revision = response.data.contentRevision;
+                    return {
+                        saved:           true,
+                        contentRevision: Number.isSafeInteger(revision) ? revision : null,
+                    };
                 } else {
                     throw new Error("Failed to update design");
                 }
