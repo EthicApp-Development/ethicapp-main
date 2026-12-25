@@ -579,9 +579,29 @@ student activity descriptor includes only the services usable under the
 session's pinned version.
 
 A design keeps the ids it stores in `phases[].externalServices.enabledServiceIds`
-when a service is not usable. The design editor neither shows nor drops them, so
-the teacher's choice comes back when the service is usable again. Meanwhile
-`dispatchHook` drops it, so nothing is dispatched to it and no job is created.
+when a service is not usable. The design editor tells two cases apart with
+`GET /external-services/registered-ids` (role `P`, #1458), which answers
+`{ "status": "ok", "result": ["argumentation-tutor", ...] }`: the ids of
+`registry.listServices()`, every service this installation registers, usable or
+not, in catalog order. It reads no policy and no AI Additions connection.
+
+- A registered service that is not usable now (the policy does not allow its
+  AI Additions services or disables its adapter, or no usable AI Additions
+  connection is stored or it cannot be read) is neither shown nor dropped by
+  the editor: saving keeps its id and its `configurations` entry, so the
+  teacher's choice comes back when the service is usable again. The launch
+  wizard lists it as not available, without advising its removal.
+- An id that no adapter registers (a development adapter on an installation
+  that does not register them, a design from another installation, an
+  adapter removed since) is "unlisted" (#1413): the editor lists it after the
+  catalog's services, labeled by id as not available on this installation,
+  and unchecking it removes the id and its settings. The launch wizard says
+  the design's owner can remove it in the editor.
+- While the registered ids are unknown (not loaded, or the request failed), no
+  id counts as unlisted.
+
+Meanwhile `dispatchHook` drops a service that is not usable, so nothing is
+dispatched to it and no job is created.
 
 Each entry carries `ui: { component, translations }`, where `translations` is
 the result of `getServiceUiTranslations()` or `null`. The design editor asks for

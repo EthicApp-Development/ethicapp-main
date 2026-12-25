@@ -59,6 +59,7 @@ function createEditor({
     detailAfterSave,
     listedInUse = false,
     getServices = async () => [],
+    getRegisteredServiceIds = async () => [],
 } = {}) {
     const calls = { updates: [], details: 0, toasts: [], navigations: [], caseReads: 0, listReloads: 0 };
     const listed = { design: document, id: 8, caseId: 4, languageCode: "es_CL",
@@ -117,7 +118,7 @@ function createEditor({
             getDefaultLanguageCode:    (languages, fallback) => fallback,
             getCurrentUiLanguageCode:  () => "en_US",
         },
-        { getServices },
+        { getServices, getRegisteredServiceIds },
         { create: toast => calls.toasts.push(toast) },
         { $on: () => () => {} });
     return { vm, calls };
@@ -490,6 +491,7 @@ describe("DesignEditorController at the limit of items per phase (#1397)", () =>
 
 describe("DesignEditorController with AI services the installation does not register (#1413)", () => {
     const CATALOG = [{ id: "argumentation-tutor" }];
+    const REGISTERED = ["argumentation-tutor", "polyadic-agent"];
 
     function withServices(enabledServiceIds, configurations = {}) {
         const document = storedDocument();
@@ -503,8 +505,9 @@ describe("DesignEditorController with AI services the installation does not regi
 
     it("lists the unlisted ids after the catalog's services, and shows the section", async () => {
         const { vm } = createEditor({
-            document:    withServices(["mock-chat-agent", "argumentation-tutor"]),
-            getServices: async ({ scopes }) => catalogFor(scopes),
+            document:                withServices(["mock-chat-agent", "argumentation-tutor"]),
+            getServices:             async ({ scopes }) => catalogFor(scopes),
+            getRegisteredServiceIds: async () => REGISTERED,
         });
         await vm.ready;
         const [first, second] = vm.design.phases;
@@ -515,7 +518,10 @@ describe("DesignEditorController with AI services the installation does not regi
     });
 
     it("shows the section for unlisted ids with an empty catalog, and hides it without them", async () => {
-        const { vm } = createEditor({ document: withServices(["mock-chat-agent"]) });
+        const { vm } = createEditor({
+            document:                withServices(["mock-chat-agent"]),
+            getRegisteredServiceIds: async () => REGISTERED,
+        });
         await vm.ready;
         const [first, second] = vm.design.phases;
 
@@ -529,7 +535,8 @@ describe("DesignEditorController with AI services the installation does not regi
                 "mock-chat-agent":     { persona: "skeptic" },
                 "argumentation-tutor": { tutor_mode: "basic" },
             }),
-            getServices: async ({ scopes }) => catalogFor(scopes),
+            getServices:             async ({ scopes }) => catalogFor(scopes),
+            getRegisteredServiceIds: async () => REGISTERED,
         });
         await vm.ready;
         const [first] = vm.design.phases;
@@ -551,6 +558,7 @@ describe("DesignEditorController with AI services the installation does not regi
                 getServices: async () => {
                     throw new Error("offline");
                 },
+                getRegisteredServiceIds: async () => REGISTERED,
             });
             await editor.vm.ready;
             return editor;
@@ -559,6 +567,48 @@ describe("DesignEditorController with AI services the installation does not regi
         assert.deepEqual(vm.unlistedServiceIds(vm.design.phases[0]), []);
         assert.equal(vm.showsExternalServices(vm.design.phases[0]), false);
     });
+
+    it("calls no id unlisted when the registered ids could not be read (#1458)", async () => {
+        const { vm } = await quietly(async () => {
+            const editor = createEditor({
+                document:                withServices(["mock-chat-agent", "argumentation-tutor"]),
+                getServices:             async ({ scopes }) => catalogFor(scopes),
+                getRegisteredServiceIds: async () => {
+                    throw new Error("offline");
+                },
+            });
+            await editor.vm.ready;
+            return editor;
+        });
+
+        assert.deepEqual(vm.externalServices, CATALOG, "the catalog still loads");
+        assert.deepEqual(vm.unlistedServiceIds(vm.design.phases[0]), []);
+    });
+
+    it("neither shows nor drops a registered service that is not usable now, and saves it (#1458)",
+        async () => {
+            // No usable service: the AI Additions connection is missing, or
+            // the policy disables the adapter.
+            const { vm, calls } = createEditor({
+                document: withServices(["polyadic-agent"], {
+                    "polyadic-agent": { persona: "skeptic" },
+                }),
+                getServices:             async () => [],
+                getRegisteredServiceIds: async () => REGISTERED,
+            });
+            await vm.ready;
+            const [first] = vm.design.phases;
+
+            assert.deepEqual(vm.unlistedServiceIds(first), []);
+            assert.equal(vm.showsExternalServices(first), false);
+
+            await vm.saveDesign();
+
+            assert.deepEqual(calls.updates[0].document.phases[0].externalServices, {
+                enabledServiceIds: ["polyadic-agent"],
+                configurations:    { "polyadic-agent": { persona: "skeptic" } },
+            });
+        });
 
     it("wires the section and the removal checkbox in the editor's template", () => {
         const template = readFileSync(
