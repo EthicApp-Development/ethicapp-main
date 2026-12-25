@@ -59,17 +59,32 @@ test('redactJsonStrings replaces every string at any depth and keeps the rest', 
   assert.equal(redactJsonStrings('text', '******'), '******');
 });
 
-// A Polyadic reactive callback and its handler result (#1155): the agents'
-// names stay, every reply and the per-room guide name are replaced.
-test('redactJsonStrings keeps the agent names of Polyadic payloads and nothing else', () => {
+// A Polyadic reactive callback and its handler result (#1155, #1230): the
+// agents' names and the structural keys stay; every reply, evaluated message,
+// reason and the per-room guide name are replaced.
+test('redactJsonStrings keeps the agent names and structural keys of Polyadic payloads and nothing else', () => {
   const raw = {
-    room: 'ethicapp-s11-p22-g301',
+    room: 'ethicapp-r88',
     evaluations: [
-      { agente: 'ConversationGuide', respuesta: 'Ana, what do you think?', display_name: 'Profe Ana' },
-      { agente: 'Validator', respuesta: 'NO_INTERVENIR: Ana is answering' }
-    ]
+      {
+        agente: 'ConversationGuide',
+        respuesta: 'Ana, what do you think?',
+        display_name: 'Profe Ana',
+        mensajes_evaluados: [{ usuario: 'Ana', mensaje: 'I disagree' }],
+        trigger: { kind: 'message' },
+        message_id: 12
+      },
+      {
+        agente: 'Validator',
+        respuesta: 'NO_INTERVENIR: Ana is answering',
+        trigger: { kind: 'adaptive_window', reason: 'Ana asked a question', decision_id: 'b2c3d4e5-0000-4000-8000-000000000002' }
+      }
+    ],
+    decisions: [{ decisionId: 'b2c3d4e5-0000-4000-8000-000000000002', reason: 'Ana is answering', intervention: { status: 'suppressed' } }]
   };
   const adapterResult = {
+    serviceId: 'polyadic-devils-advocate',
+    hook: 'callback-received',
     status: 'completed',
     payload: { publishedMessages: [{ messageId: 7, agentName: 'ConversationGuide', displayName: 'Profe Ana', evaluationIndex: 0 }] }
   };
@@ -77,20 +92,46 @@ test('redactJsonStrings keeps the agent names of Polyadic payloads and nothing e
   assert.deepEqual(redactJsonStrings(raw, '******'), {
     room: '******',
     evaluations: [
-      { agente: 'ConversationGuide', respuesta: '******', display_name: '******' },
-      { agente: 'Validator', respuesta: '******' }
-    ]
+      {
+        agente: 'ConversationGuide',
+        respuesta: '******',
+        display_name: '******',
+        mensajes_evaluados: [{ usuario: '******', mensaje: '******' }],
+        trigger: { kind: 'message' },
+        message_id: 12
+      },
+      {
+        agente: 'Validator',
+        respuesta: '******',
+        trigger: { kind: 'adaptive_window', reason: '******', decision_id: 'b2c3d4e5-0000-4000-8000-000000000002' }
+      }
+    ],
+    decisions: [{ decisionId: 'b2c3d4e5-0000-4000-8000-000000000002', reason: '******', intervention: { status: 'suppressed' } }]
   });
   assert.deepEqual(redactJsonStrings(adapterResult, '******'), {
-    status: '******',
+    serviceId: '******',
+    hook: 'callback-received',
+    status: 'completed',
     payload: { publishedMessages: [{ messageId: 7, agentName: 'ConversationGuide', displayName: '******', evaluationIndex: 0 }] }
   });
 });
 
-test('redactJsonStrings keeps only a string under an agent name key', () => {
+test('redactJsonStrings keeps only a string under a kept key', () => {
   assert.deepEqual(
-    redactJsonStrings({ agente: { name: 'Ana' }, agentName: ['Ana'], nested: { agente: 'Validator' } }, '******'),
-    { agente: { name: '******' }, agentName: ['******'], nested: { agente: 'Validator' } }
+    redactJsonStrings({
+      agente: { name: 'Ana' },
+      agentName: ['Ana'],
+      status: { text: 'Ana' },
+      kind: ['Ana'],
+      nested: { agente: 'Validator', hook: 'callback-received' }
+    }, '******'),
+    {
+      agente: { name: '******' },
+      agentName: ['******'],
+      status: { text: '******' },
+      kind: ['******'],
+      nested: { agente: 'Validator', hook: 'callback-received' }
+    }
   );
 });
 
@@ -119,8 +160,9 @@ test('eraseExternalServicePayloads rewrites the payloads of the user\'s results 
   assert.equal(updateResult.params[0], 'result-1');
   assert.equal(updateResult.params[1].includes('farmacéutica'), false);
   assert.equal(updateResult.params[2], null);
+  // An outcome's `status` is a structural key, kept (#1230).
   assert.deepEqual(JSON.parse(updateResult.params[3]), {
-    status: '******',
+    status: 'completed',
     payload: { claimTypeRationale: '******' }
   });
   assert.match(selectJobs.sql, /FROM external_service_jobs WHERE user_id = \$1 AND outbound_payload IS NOT NULL/);

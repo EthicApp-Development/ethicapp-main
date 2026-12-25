@@ -98,7 +98,7 @@ to `users` that the list does not name.
 | `item_instances`, `chat_rooms`, `chat_messages.item_instance_id`, `parent_id` | The items of a phase, copied from the design, and the rooms and threads of the chat. | Retain. Design content and ids, no user id and no student text. | No action needed. |
 | `item_instance_revisions`, `phase_restarts` | The definitions of an item instance's revisions and the log of phase restarts (V59, epic #1414), written by the teacher. | Retain. Design content, counts and the teacher's id and reason, no student id and no student text. | No action needed. |
 | `sesusers.device` | Session join metadata supplied by student clients. | In scope. Clear because it can identify a device or client context. | Covered by the job. |
-| `external_service_results.raw_payload`, `sanitized_payload`, `adapter_result` (rows with the student's `user_id`) | AI service callbacks correlated to the student's work. See "AI service payload inventory". | In scope. Replace every string with the placeholder; keep the structure, numbers and rows. | Covered by the job (#876). Callbacks that arrive later are written with their strings already replaced (V31 triggers). |
+| `external_service_results.raw_payload`, `sanitized_payload`, `adapter_result` (rows with the student's `user_id`) | AI service callbacks correlated to the student's work. See "AI service payload inventory". | In scope. Replace every string with the placeholder, except under the kept identifier keys (V44, V61); keep the structure, numbers and rows. | Covered by the job (#876). Callbacks that arrive later are written with their strings already replaced (V31 triggers). |
 | `external_service_jobs.outbound_payload` (rows with the student's `user_id`) | Never set by the current adapters (always NULL). | In scope should it ever be set. Same replacement. | Covered by the job (#876), and by the V31 triggers for later writes. |
 | `external_service_jobs`, `external_service_results`: `user_id`, `group_id` and the other ids | Destination of AI service work. | Retain. Ids only; the user id points to the anonymized account. | No action needed. |
 | `external_service_jobs.instantiation_report`, `provider_reference` | Session-creation reports of the tutor and Polyadic, and Polyadic room names made of ids. | Retain. They carry case text and settings, no student text. | No action needed. |
@@ -127,7 +127,7 @@ list of the free-text fields of each response schema (`RESPONSE_TEXT_FIELDS`):
 those fields where they hold a string and leaves the rest of the body as it
 is, so the body still follows its schema. A body whose schema the list does
 not name is left as it is: replacing every string, as the AI service
-payloads are (`redact_jsonb_strings`, V31 and V44), would break types whose
+payloads are (`redact_jsonb_strings`, V31, V44 and V61), would break types whose
 strings are not free text, such as a rankable list's element keys. A guard
 test compares the list with the response schemas in `canonical-schemas/items/`
 and fails while a schema is missing from it or names a free-text string it
@@ -204,16 +204,22 @@ Columns:
 | Column | Argumentation Tutor (`argumentation-tutor-system`) | Polyadic Agents (`polyadic-devils-advocate`) |
 | --- | --- | --- |
 | `external_service_jobs.outbound_payload` | Always NULL. | Always NULL. |
-| `external_service_results.raw_payload` | The callback's `payload`, stored whole: `argumentPreview` or `submitted_argument` (the student's argument verbatim), `comparison.initialArgument` and `comparison.revisedArgument`, the tutor's `summary`, `bullets[]`, `message`, `criteria[].value`, `claimTypeRationale`, `unsupportedClaims[].statement` and, in a v19 payload (#1214), `argumentEvaluation`'s per-criterion `fragment` (a quote of the argument) and `reason`, which can quote the student; ids, scores and levels. | `{ room, evaluations: [{ agente, respuesta, display_name }] }`: agent replies that can quote students or name them by the name Polyadic was given (a first name or the anonymous mask); `display_name` is the room's guide name, which a teacher may have written. `agente` is the agent's canonical name, never user text, and is kept (#1155). |
+| `external_service_results.raw_payload` | The callback's `payload`, stored whole: `argumentPreview` or `submitted_argument` (the student's argument verbatim), `comparison.initialArgument` and `comparison.revisedArgument`, the tutor's `summary`, `bullets[]`, `message`, `criteria[].value`, `claimTypeRationale`, `unsupportedClaims[].statement` and, in a v19 payload (#1214), `argumentEvaluation`'s per-criterion `fragment` (a quote of the argument) and `reason`, which can quote the student; ids, scores and levels. `argumentEvaluation.kind`, `studentResult.status` and `studentResult.sections[].kind` are fixed values and are kept (#1230). | `{ room, evaluations: [{ agente, respuesta, display_name, mensajes_evaluados, trigger, message_id }] }`: agent replies that can quote students or name them by the name Polyadic was given (a first name or the anonymous mask), and the participants' messages each evaluation saw (`mensajes_evaluados`); `display_name` is the room's guide name, which a teacher may have written. `agente` is the agent's canonical name and `trigger.kind` what made it speak (`message`, `mention`), never user text, and both are kept (#1155, #1230); a trigger's `reason` is replaced. |
 | `external_service_results.sanitized_payload` | Never written. | Never written. |
-| `external_service_results.adapter_result` | `payload.claimTypeRationale` and `payload.unsupportedClaims[].statement` (paraphrases of the student's claims), `feedbackTitle`, ids; `payload.rubricEvaluation` (#1214: levels, scales and `AF#`/`EV#`/`EX#` ids, no text); `{ status, error }` on failure. | Counts, the room name, and `payload.publishedMessages[]` (`messageId`, `evaluationIndex`, `agentName`, `displayName`); no student text. `agentName` is the agent's canonical name and is kept (#1155). |
+| `external_service_results.adapter_result` | `payload.claimTypeRationale` and `payload.unsupportedClaims[].statement` (paraphrases of the student's claims), `feedbackTitle`, ids; `payload.rubricEvaluation` (#1214: levels, scales and `AF#`/`EV#`/`EX#` ids, no text); `{ status, error }` on failure. `hook` and `status` are kept (#1230). | `hook`, `status`, counts, the room name, and `payload.publishedMessages[]` (`messageId`, `evaluationIndex`, `agentName`, `displayName`); no student text. `agentName` is the agent's canonical name and is kept (#1155), and so are `hook` and `status` (#1230). |
 
 The per-account step replaces every string in those columns, for the rows with
 the student's `user_id`, so it does not depend on this inventory staying
-complete. The one exception is a string under the key `agente` or `agentName`
-(V44, #1155): Polyadic and its bridge put an agent's canonical name there,
-never user text, and the activity report names the agent of each reply from
-it. A service must not put user text under those keys. An AI service can still deliver a callback for work it received
+complete. The one exception is a string under one of the keys `agente`,
+`agentName` (V44, #1155), `hook`, `status`, `kind`, `decision_id` and
+`decisionId` (V61, #1230): EthicApp and the AI services put there only
+identifiers chosen in code (agent names, hook names, outcome and document
+statuses, trigger and document kinds, decision UUIDs), never user or model
+text, and the chat transcript reads them to name the agent of each reply and
+what made it speak. V61's design notes list where each key appears. A
+service must not put user text under those keys, and the management
+console's `KEPT_STRING_KEYS` must stay equal to the database function's list,
+which its integration suite checks. An AI service can still deliver a callback for work it received
 before the student was forgotten. Triggers from V31 replace the strings of any
 payload later written for an anonymized user in the same way, with the
 placeholder of the run that anonymized the account. A write that races with

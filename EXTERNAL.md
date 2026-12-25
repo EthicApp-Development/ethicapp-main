@@ -1391,6 +1391,16 @@ that index, a chat agent's evaluations are added only when none of its
 evaluations was published; when some were, which ones failed cannot be told,
 and none is added. Messages published before #947 get no values.
 
+A forgotten student's chat keeps these values (#1230). The guide's replies to
+the student's messages come from callbacks whose results take the student's
+user_id, and forgetting the student replaces their strings, except the agent
+names, `hook`, `status` and `trigger.kind` (V44, V61), which the export reads;
+the replies' and evaluations' texts become the placeholder. A result redacted
+before V61 lost `hook`, `status` and `trigger.kind` too: the export still
+takes it as a completed callback when `hook` and `status` hold the same
+placeholder, its row is `completed` and it keeps its published messages, so
+its messages and rows get their values, with `unknown` as the trigger.
+
 `polyadic_agent_trigger` says what made the agent speak (#1226). Polyadic sends
 it in each callback evaluation's `trigger.kind` (ethicapp-ai-additions#303),
 and the export gives that kind verbatim, read from the row's own evaluation:

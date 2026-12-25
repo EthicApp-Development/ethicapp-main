@@ -469,16 +469,28 @@ test("indexed metadata: every evaluation not published is a row exactly once", (
 
 // ─── Results redacted for an anonymized student (#1155) ────────────────────
 
-// What V31 leaves of a reactive callback's result once its student is
-// forgotten: every string is the placeholder, numbers are kept.
+// What V31 left of a reactive callback's result once its student was
+// forgotten, before V44 kept the agent names and V61 the structural keys
+// (#1230): every string is the placeholder, numbers are kept. The result
+// keeps the student's user_id and its job's message.
 const PLACEHOLDER = "******";
 
+function redacted(result) {
+    return {
+        ...result,
+        userId:        41,
+        adapterResult: { ...result.adapterResult, serviceId: PLACEHOLDER, hook: PLACEHOLDER, status: PLACEHOLDER },
+    };
+}
+
 function redactedResult(id, messageId) {
-    return callbackResult({
+    return redacted(callbackResult({
         id,
         evaluations:       [{ agente: PLACEHOLDER, respuesta: PLACEHOLDER }],
         publishedMessages: [{ messageId, agentName: PLACEHOLDER, evaluationIndex: 0 }],
-    });
+        source:            { kind: "chat_message", id: 501 },
+        hookName:          "chat-message-received",
+    }));
 }
 
 function agentRowOf(messageId, resultId, externalAgentName) {
@@ -515,5 +527,92 @@ test("a redacted name is kept when the row has no agent name", () => {
         const contribution = buildChatTranscriptContribution(contextOf(rows), [redactedResult(90, 602)]);
 
         assert.equal(contribution.values[0].values.polyadic_agent_name, PLACEHOLDER);
+    }
+});
+
+// A reactive callback's result once its student is forgotten, from V61 on
+// (#1230): the agent names, `hook`, `status` and `trigger.kind` are kept.
+function forgottenStudentResult() {
+    const result = callbackResult({
+        id:          93,
+        evaluations: [
+            { agente: "ConversationGuide", respuesta: PLACEHOLDER, display_name: PLACEHOLDER,
+                trigger: { kind: "mention" }, message_id: 12 },
+            { agente: "Validator", respuesta: PLACEHOLDER, display_name: PLACEHOLDER,
+                trigger: { kind: "mention" }, message_id: null },
+        ],
+        publishedMessages: [{ messageId: 604, agentName: "ConversationGuide", displayName: PLACEHOLDER,
+            evaluationIndex: 0 }],
+        source:            { kind: "chat_message", id: 501 },
+        hookName:          "chat-message-received",
+        room:              PLACEHOLDER,
+    });
+    return { ...result, userId: 41, adapterResult: { ...result.adapterResult, serviceId: PLACEHOLDER } };
+}
+
+test("a forgotten student's reply and unpublished evaluation keep their agent, trigger and visibility", () => {
+    const rows = [agentRowOf(604, 93, "ConversationGuide")];
+
+    const contribution = buildChatTranscriptContribution(contextOf(rows), [forgottenStudentResult()]);
+
+    assert.deepEqual(valuesByRow(contribution).get(604), {
+        polyadic_agent_name:                "ConversationGuide",
+        polyadic_agent_trigger:             "mention",
+        polyadic_agent_in_reply_to:         501,
+        polyadic_agent_visible_to_students: true,
+    });
+    assert.equal(contribution.rows.length, 1);
+    assert.equal(contribution.rows[0].message, PLACEHOLDER);
+    assert.deepEqual(contribution.rows[0].values, {
+        polyadic_agent_name:                "Validator",
+        polyadic_agent_trigger:             "mention",
+        polyadic_agent_in_reply_to:         501,
+        polyadic_agent_visible_to_students: false,
+    });
+    assert.equal(validate(contribution, rows).valid, true);
+});
+
+test("a result redacted before V61 is still a handled callback, its replaced trigger unknown", () => {
+    const rows = [agentRowOf(604, 93, "ConversationGuide")];
+    const result = redacted(forgottenStudentResult());
+    result.rawPayload.evaluations.forEach(evaluation => {
+        evaluation.trigger = { kind: PLACEHOLDER };
+    });
+
+    const contribution = buildChatTranscriptContribution(contextOf(rows), [result]);
+
+    assert.deepEqual(valuesByRow(contribution).get(604), {
+        polyadic_agent_name:                "ConversationGuide",
+        polyadic_agent_trigger:             AGENT_TRIGGER.UNKNOWN,
+        polyadic_agent_in_reply_to:         501,
+        polyadic_agent_visible_to_students: true,
+    });
+    assert.equal(contribution.rows.length, 1);
+    assert.equal(contribution.rows[0].values.polyadic_agent_name, "Validator");
+    assert.equal(contribution.rows[0].values.polyadic_agent_trigger, AGENT_TRIGGER.UNKNOWN);
+    assert.equal(contribution.rows[0].values.polyadic_agent_visible_to_students, false);
+    assert.equal(validate(contribution, rows).valid, true);
+});
+
+test("a redacted result adds nothing when its row failed, it has no student or it was discarded", () => {
+    const rows = [agentRowOf(604, 93, "ConversationGuide")];
+    const failed = { ...redacted(forgottenStudentResult()), status: "failed" };
+    const withoutStudent = { ...redacted(forgottenStudentResult()), userId: null };
+    const unequal = redacted(forgottenStudentResult());
+    unequal.adapterResult = { ...unequal.adapterResult, status: "failed" };
+    // A discarded callback's record (epic #1414) keeps a handler's outcome
+    // under `outcome`, never as its own payload.
+    const discarded = redacted(forgottenStudentResult());
+    discarded.adapterResult = {
+        hook:      PLACEHOLDER,
+        status:    PLACEHOLDER,
+        discarded: PLACEHOLDER,
+        outcome:   forgottenStudentResult().adapterResult,
+    };
+
+    for (const result of [failed, withoutStudent, unequal, discarded]) {
+        const contribution = buildChatTranscriptContribution(contextOf(rows), [result]);
+        assert.deepEqual(contribution.values, []);
+        assert.deepEqual(contribution.rows, []);
     }
 });
