@@ -353,9 +353,11 @@ export default function ActivityPage() {
     });
   }, [activityState?.descriptor?.currentPhaseId, externalResultsLoader, selectedSessionId]);
 
+  // The phases' current items filter out the results of a restarted phase's
+  // earlier run (#1443).
   const externalResultsByPhaseId = useMemo(() => (
-    groupExternalResultsByPhase(externalServiceResults)
-  ), [externalServiceResults]);
+    groupExternalResultsByPhase(externalServiceResults, activityState?.phases)
+  ), [activityState?.phases, externalServiceResults]);
 
   useEffect(() => {
     if (!session.isAuthenticated || !selectedSession || !session.uid || !shouldLoadActivityData) {
