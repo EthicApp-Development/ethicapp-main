@@ -118,8 +118,8 @@ export function DashboardController($scope, $routeParams, $http,
     // Titles the browser tab by the activity once the dashboard knows it.
     let documentTitle = null;
 
-    // Grows each time the dashboard reads a correction or a restart (epic
-    // #1414, #1423), so the Corrections tab reads its history again.
+    // Grows each time the dashboard reads a change or a restart (epic #1414,
+    // #1423), so the Design tab reads its history of changes again (#1444).
     vm.correctionsVersion = 0;
 
     // The notice for the last phase's deadline in a hard-mode activity
@@ -758,8 +758,8 @@ export function DashboardController($scope, $routeParams, $http,
 
     // Finishes the activity. Once the server finished it, the activity is
     // read again (#1423), so everything bound to its descriptor follows at
-    // once: the bar's status and the Corrections tab, which takes no more
-    // corrections. Its own `onActivityFinished` does not read it twice
+    // once: the bar's status and the Design tab, which takes no more
+    // changes. Its own `onActivityFinished` does not read it twice
     // (#1440); the other dashboards of the activity follow that event.
     vm.endActivity = function() {
         vm.lastPhaseDeadlineNotice = null;
@@ -951,7 +951,7 @@ export function DashboardController($scope, $routeParams, $http,
             result.alreadyRestarted ? "warning" : "success");
     };
 
-    // A correction dialog saved a correction (components/activity-corrections):
+    // A change dialog saved a change (components/activity-design, #1444):
     // the activity is read again now, without waiting for the socket event,
     // and the teacher is told, "no change" included.
     vm.afterCorrection = function(result) {

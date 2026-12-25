@@ -7897,24 +7897,8 @@ button.launch-wizard-step-body:focus-visible .launch-wizard-step-name {
     margin-right: 4px;
 }
 
-.correction-phase-picker {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 12px;
-}
-
-.correction-phase-status {
-    color: #666;
-    font-size: 12px;
-    margin-left: 4px;
-}
-
-.correction-phase-picker .active .correction-phase-status {
-    color: inherit;
-}
-
-.correction-phase-heading {
+/* The dashboard's Design tab, where a running activity is edited (#1444) */
+.activity-design-phase-heading {
     align-items: center;
     display: flex;
     flex-wrap: wrap;
@@ -7922,34 +7906,35 @@ button.launch-wizard-step-body:focus-visible .launch-wizard-step-name {
     justify-content: space-between;
 }
 
-.correction-phase-title {
+.activity-design-phase-title {
     font-size: 16px;
     margin: 0;
 }
 
-.correction-phase-actions {
+.activity-design-section-heading {
+    align-items: center;
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
+    justify-content: space-between;
 }
 
-.correction-section-title {
+.activity-design-section-title {
     font-weight: 600;
     margin: 14px 0 6px;
 }
 
-.correction-instructions {
+.activity-design-instructions {
     border-left: 3px solid #ddd;
     padding-left: 10px;
 }
 
-.correction-item-list {
+.activity-design-item-list {
     list-style: none;
     margin: 0;
     padding: 0;
 }
 
-.correction-item {
+.activity-design-item {
     align-items: center;
     border-top: 1px solid #eee;
     display: grid;
@@ -7958,39 +7943,43 @@ button.launch-wizard-step-body:focus-visible .launch-wizard-step-name {
     padding: 8px 0;
 }
 
-.correction-item-text {
+.activity-design-item-text {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
     grid-column: 1;
 }
 
-.correction-item-details {
+.activity-design-item-details {
     font-size: 12px;
     grid-column: 1;
 }
 
-.correction-item-action {
+.activity-design-item-action {
     grid-column: 2;
     grid-row: 1 / span 2;
 }
 
-.correction-item-number,
+.activity-design-item-number,
 .correction-items-number {
     font-weight: 600;
     margin-right: 6px;
 }
 
-.correction-item-revision {
-    margin-left: 6px;
-}
-
-.correction-history {
+.activity-design-history {
     margin-top: 20px;
 }
 
-.correction-history-heading {
+.activity-design-history-heading {
     align-items: center;
     display: flex;
     gap: 10px;
     justify-content: space-between;
+}
+
+.activity-design-history-toggle {
+    font-size: 16px;
+    padding-left: 0;
 }
 
 .correction-history-list {
@@ -8049,6 +8038,7 @@ button.launch-wizard-step-body:focus-visible .launch-wizard-step-name {
 
 .correction-restart-effects {
     margin-bottom: 12px;
+    padding-left: 20px;
 }
 
 .correction-design-skipped-reason {

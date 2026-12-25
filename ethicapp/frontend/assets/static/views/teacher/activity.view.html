@@ -90,12 +90,6 @@
                         {{ 'activity_design_tab_title' | translate }}
                     </a>
                 </li>
-                <li role="presentation" ng-class="{ active: dc.isMainTabSelected('corrections') }">
-                    <a href="" role="tab" ng-click="dc.selectMainTab('corrections')"
-                        aria-selected="{{ dc.isMainTabSelected('corrections') ? 'true' : 'false' }}">
-                        {{ 'corrections_tab_title' | translate }}
-                    </a>
-                </li>
                 <li role="presentation" ng-class="{ active: dc.isMainTabSelected('participants') }">
                     <a href="" role="tab" ng-click="dc.selectMainTab('participants')"
                         aria-selected="{{ dc.isMainTabSelected('participants') ? 'true' : 'false' }}">
@@ -168,7 +162,9 @@
                 <case-material case-item="dc.associatedCase"></case-material>
             </div>
 
-            <!-- Design -->
+            <!-- Design (#1444): the design the activity runs, where the
+                 teacher edits what can change while it runs, and the history
+                 of changes. -->
             <div role="tabpanel" class="activity-dashboard-panel" ng-show="dc.isMainTabSelected('design')">
                 <design-item
                     design="dc.designEntry"
@@ -178,22 +174,14 @@
                 <h4 class="activity-dashboard-design-explanation">
                     {{ 'design_explanation_text' | translate }}
                 </h4>
-                <design-viewer design="dc.designObj" case-videos="dc.associatedCase.videos"></design-viewer>
-            </div>
-
-            <!-- Corrections (epic #1414, #1423): correct items and
-                 instructions, edit a phase's questions, and the history.
-                 Built when the tab opens. -->
-            <div role="tabpanel" class="activity-dashboard-panel" ng-if="dc.isMainTabSelected('corrections')">
-                <activity-corrections
+                <activity-design
                     session-id="dc.sessionId"
                     descriptor="dc.activityState.descriptor"
                     design-id="dc.activityState.descriptor.designId"
-                    selected-phase-id="dc.selectedPhaseId"
                     case-videos="dc.associatedCase.videos"
                     version="dc.correctionsVersion"
                     impact-of="dc.phaseImpact(phaseId)"
-                    on-corrected="dc.afterCorrection(result)"></activity-corrections>
+                    on-changed="dc.afterCorrection(result)"></activity-design>
             </div>
 
             <!-- Participants: read again whenever the tab opens -->

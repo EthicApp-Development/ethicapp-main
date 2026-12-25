@@ -247,9 +247,9 @@ const esCL = {
     taskOpenJustificationTooShort: 'Se acabó el tiempo y esta respuesta no se envió porque la justificación tiene menos palabras que el mínimo. Puedes completarla y enviarla mientras la actividad siga abierta.'
   },
   activityChanges: {
-    questionCorrected: 'Se corrigió una pregunta de la fase {{number}}.',
-    questionsCorrected: 'Se corrigieron {{count}} preguntas de la fase {{number}}.',
-    instructionsCorrected: 'Se corrigieron las instrucciones de la fase {{number}}.',
+    questionCorrected: 'Se editó una pregunta de la fase {{number}}.',
+    questionsCorrected: 'Se editaron {{count}} preguntas de la fase {{number}}.',
+    instructionsCorrected: 'Se editaron las instrucciones de la fase {{number}}.',
     phaseRestarted: 'La fase {{number}} comienza de nuevo. Responde sus preguntas desde el principio.',
     dismissNotice: 'Cerrar aviso'
   },

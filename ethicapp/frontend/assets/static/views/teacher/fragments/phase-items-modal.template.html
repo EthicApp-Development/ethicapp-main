@@ -65,12 +65,21 @@
             </span>
         </p>
 
-        <div class="form-group" ng-if="$ctrl.takesReason">
-            <label for="phase-items-reason">{{ 'corrections_reason_label' | translate }}</label>
-            <textarea id="phase-items-reason" class="form-control" rows="2"
-                maxlength="{{ $ctrl.reasonMaxLength }}"
-                placeholder="{{ 'corrections_reason_placeholder' | translate }}"
-                ng-model="$ctrl.form.reason"></textarea>
+        <!-- The optional note, behind "Add a note" (#1444). -->
+        <div class="form-group correction-note" ng-if="$ctrl.takesReason">
+            <button type="button" class="btn btn-link btn-sm correction-note-toggle"
+                ng-if="!$ctrl.noteOpen" ng-click="$ctrl.noteOpen = true"
+                aria-controls="phase-items-reason">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                {{ 'corrections_add_note' | translate }}
+            </button>
+            <div ng-if="$ctrl.noteOpen">
+                <label for="phase-items-reason">{{ 'corrections_reason_label' | translate }}</label>
+                <textarea id="phase-items-reason" class="form-control" rows="2"
+                    maxlength="{{ $ctrl.reasonMaxLength }}"
+                    placeholder="{{ 'corrections_reason_placeholder' | translate }}"
+                    ng-model="$ctrl.form.reason"></textarea>
+            </div>
         </div>
 
         <div class="checkbox">

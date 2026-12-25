@@ -232,7 +232,7 @@ export function PhaseItemsDialogService($uibModal, ActivityCorrectionsService) {
          * @param {Object} options
          * @param {number} options.sessionId
          * @param {number|null} options.designId The activity's library design.
-         * @param {Object} options.phase A row of helpers/activity-corrections-view.js,
+         * @param {Object} options.phase A phase of helpers/activity-design-view.js,
          *   with its `snapshotItems`.
          * @param {Array<Object>} options.designPhases The snapshot's phases.
          * @param {{ responses: number, participants: number,

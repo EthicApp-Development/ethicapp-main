@@ -372,8 +372,8 @@ import activityActionNoticeComponent from "../../components/activity-action-noti
 import activitiesEmptyPageComponent from "../../components/activities-empty-page.component.js";
 // "Download my data" on the profile page (#1303).
 import takeoutSectionComponent from "../../components/takeout-section.component.js";
-// The activity dashboard's Corrections tab (epic #1414, #1423).
-import activityCorrectionsComponent from "../../components/activity-corrections.component.js";
+// The activity dashboard's Design tab, where a running activity is edited (#1444).
+import activityDesignComponent from "../../components/activity-design.component.js";
 
 app.component('activityDescription', activityDescriptionComponent);
 app.component("activitiesTable", activitiesTableComponent);
@@ -429,7 +429,7 @@ app.component("toast", teacherToastComponent);
 app.component("activityActionNotice", activityActionNoticeComponent);
 app.component("activitiesEmptyPage", activitiesEmptyPageComponent);
 app.component("takeoutSection", takeoutSectionComponent);
-app.component("activityCorrections", activityCorrectionsComponent);
+app.component("activityDesign", activityDesignComponent);
 
 import { userRolesFilter } from '../../filters/user-roles.filter.js';
 app.filter("roleTranslate", ["$translate", userRolesFilter]);

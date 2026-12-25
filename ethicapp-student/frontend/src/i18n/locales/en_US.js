@@ -246,9 +246,9 @@ const enUS = {
     taskOpenJustificationTooShort: 'Time ran out and this answer was not submitted because the justification is shorter than the minimum word count. You can complete it and submit it while the activity is open.'
   },
   activityChanges: {
-    questionCorrected: 'A question in phase {{number}} was corrected.',
-    questionsCorrected: '{{count}} questions in phase {{number}} were corrected.',
-    instructionsCorrected: 'The instructions of phase {{number}} were corrected.',
+    questionCorrected: 'A question in phase {{number}} was edited.',
+    questionsCorrected: '{{count}} questions in phase {{number}} were edited.',
+    instructionsCorrected: 'The instructions of phase {{number}} were edited.',
     phaseRestarted: 'Phase {{number}} starts again. Answer its questions from the beginning.',
     dismissNotice: 'Dismiss notice'
   },
