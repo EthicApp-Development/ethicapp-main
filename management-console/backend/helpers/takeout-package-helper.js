@@ -1,5 +1,5 @@
 // Takeout packages that forgetting an account deletes or invalidates (V52,
-// epic #1296, #1304).
+// epic #1296, #1304), and the account's takeout imports (V62, #1461).
 //
 // ethicapp builds a teacher's takeout package in the background and stores it
 // under the protected uploads volume as takeouts/<user_id>/<request_id>.zip.
@@ -43,6 +43,14 @@
 //   to delete in the background. Their file_path is cleared, so ethicapp's
 //   retention sweep leaves them to that queue.
 //
+// The account's takeout imports (V62, ethicapp #1461) are deleted in the same
+// step, and the packages they still name are queued for deletion. An
+// import's package is the teacher's own upload: no other teacher's import
+// holds the account. An import being processed when the account is
+// forgotten finds its row gone at its next progress write and stops; its
+// writes take a share lock on the account, which this transaction holds, and
+// write nothing for an anonymized account.
+//
 // Expired rather than deleted: the teacher's profile reads the latest
 // request, and an expired one tells the teacher that the package is gone and
 // a new one can be asked for. Deleting it would show an older request, or
@@ -59,6 +67,9 @@ import { isValidUploadRelativePath } from './upload-deletion-helper.js';
 
 const TAKEOUT_PACKAGE_PATH_PATTERN =
   /^takeouts\/[1-9][0-9]{0,9}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.zip$/;
+
+const TAKEOUT_IMPORT_PACKAGE_PATH_PATTERN =
+  /^takeout-imports\/[1-9][0-9]{0,9}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.zip$/;
 
 export const LOCK_TAKEOUT_REQUESTS_SQL = 'LOCK TABLE takeout_requests IN SHARE ROW EXCLUSIVE MODE';
 
@@ -114,6 +125,12 @@ export const DELETE_ACCOUNT_TAKEOUTS_SQL = `
   RETURNING id, file_path
 `;
 
+export const DELETE_ACCOUNT_TAKEOUT_IMPORTS_SQL = `
+  DELETE FROM takeout_imports
+  WHERE user_id = $1
+  RETURNING id, file_path
+`;
+
 // Requests in progress or ready become expired, and expired ones whose file
 // is still to be deleted keep their status; all of them lose file_path. The
 // CTE reads the paths before the update clears them.
@@ -141,13 +158,20 @@ export function isTakeoutPackagePath(relativePath) {
     isValidUploadRelativePath(relativePath);
 }
 
-// The deletions of the package files of `rows`, which carry a file_path.
-function packageFileEntries(rows) {
+export function isTakeoutImportPackagePath(relativePath) {
+  return typeof relativePath === 'string' &&
+    TAKEOUT_IMPORT_PACKAGE_PATH_PATTERN.test(relativePath) &&
+    isValidUploadRelativePath(relativePath);
+}
+
+// The deletions of the package files of `rows`, which carry a file_path that
+// `isPackagePath` accepts.
+function packageFileEntries(rows, isPackagePath = isTakeoutPackagePath) {
   return rows
     .map((row) => row.file_path)
     .filter((filePath) => filePath !== null && filePath !== undefined)
     .map((filePath) => {
-      if (!isTakeoutPackagePath(filePath)) {
+      if (!isPackagePath(filePath)) {
         throw new TypeError(`Invalid takeout package path: ${filePath}`);
       }
       return { path: filePath, recursive: false };
@@ -179,9 +203,10 @@ export async function selectParticipationTakeoutOwners(client, userId) {
 }
 
 /**
- * Deletes the account's takeout requests and expires the requests of the
- * teachers whose packages may hold the account, inside the caller's
- * transaction. The caller records `fileEntries` in upload_deletion_requests.
+ * Deletes the account's takeout requests and imports, and expires the
+ * requests of the teachers whose packages may hold the account, inside the
+ * caller's transaction. The caller records `fileEntries` in
+ * upload_deletion_requests.
  * @param {{ query: Function }} client
  * @param {number} userId - The account being forgotten.
  * @param {Object} [options]
@@ -189,13 +214,15 @@ export async function selectParticipationTakeoutOwners(client, userId) {
  *     the account, when the caller found them (forgetting a teacher finds
  *     them before transferring the teacher's activities). Without it, they
  *     are read with selectParticipationTakeoutOwners.
- * @returns {Promise<{ deletedRequests: number, invalidatedRequests: number,
- *     ownerIds: number[], fileEntries: { path: string, recursive: boolean }[] }>}
+ * @returns {Promise<{ deletedRequests: number, deletedImports: number,
+ *     invalidatedRequests: number, ownerIds: number[],
+ *     fileEntries: { path: string, recursive: boolean }[] }>}
  */
 export async function handleAccountTakeouts(client, userId, { ownerIds = null } = {}) {
   await client.query(LOCK_TAKEOUT_REQUESTS_SQL);
 
   const deleted = await client.query(DELETE_ACCOUNT_TAKEOUTS_SQL, [userId]);
+  const deletedImports = await client.query(DELETE_ACCOUNT_TAKEOUT_IMPORTS_SQL, [userId]);
   const owners = ownerIds === null || ownerIds === undefined
     ? await selectParticipationTakeoutOwners(client, userId)
     : normalizeOwnerIds(ownerIds, userId);
@@ -205,8 +232,13 @@ export async function handleAccountTakeouts(client, userId, { ownerIds = null } 
 
   return {
     deletedRequests: deleted.rows.length,
+    deletedImports: deletedImports.rows.length,
     invalidatedRequests: invalidated.rows.length,
     ownerIds: owners,
-    fileEntries: [...packageFileEntries(deleted.rows), ...packageFileEntries(invalidated.rows)]
+    fileEntries: [
+      ...packageFileEntries(deleted.rows),
+      ...packageFileEntries(deletedImports.rows, isTakeoutImportPackagePath),
+      ...packageFileEntries(invalidated.rows)
+    ]
   };
 }

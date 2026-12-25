@@ -413,15 +413,15 @@ async function anonymizeAccountInTransaction(client, runId, user, options) {
         ]
     );
 
-    // Takeout packages (#1304): the account's own requests are deleted, and
-    // the requests of the teachers whose packages may hold the account are
-    // marked expired (takeout-package-helper.js).
+    // Takeout packages (#1304): the account's own requests and imports
+    // (#1461) are deleted, and the requests of the teachers whose packages
+    // may hold the account are marked expired (takeout-package-helper.js).
     const takeouts = await handleAccountTakeouts(client, user.id, {
         ownerIds: options.takeoutOwnerIds ?? null,
     });
 
     // The files of the profile images whose paths were just cleared, and of
-    // the takeout packages above. ethicapp deletes them in the background
+    // the takeout and import packages above. ethicapp deletes them in the background
     // (V32).
     const profileImageEntries = profileImageDeletionEntries(
         currentUser.profile_image_path,
@@ -452,6 +452,7 @@ async function anonymizeAccountInTransaction(client, runId, user, options) {
         passkeys: passkeyResult.rowCount || 0,
         profileImageFiles,
         takeoutRequestsDeleted: takeouts.deletedRequests,
+        takeoutImportsDeleted: takeouts.deletedImports,
         takeoutRequestsInvalidated: takeouts.invalidatedRequests,
         takeoutFiles,
     };
@@ -469,6 +470,7 @@ async function anonymizeAccountInTransaction(client, runId, user, options) {
         `passkeys deleted: ${counts.passkeys}.`,
         `profile image deletions recorded: ${counts.profileImageFiles}.`,
         `takeout requests deleted: ${counts.takeoutRequestsDeleted}.`,
+        `takeout imports deleted: ${counts.takeoutImportsDeleted}.`,
         `other teachers' takeout requests invalidated: ${counts.takeoutRequestsInvalidated}.`,
         `takeout file deletions recorded: ${counts.takeoutFiles}.`,
         `AI service erasure requests recorded: ${erasureServiceIds.join(", ")}.`,

@@ -1,14 +1,16 @@
 // Integration tests for the takeout packages that forgetting an account
 // deletes or invalidates (V52, #1304), against a real PostgreSQL database
-// with migrations V1-V57 applied: a forgotten teacher's own requests deleted
-// and their files queued; the packages of other teachers that may hold the
-// forgotten account (their activities, their cases and designs that carried
+// with migrations V1-V62 applied: a forgotten teacher's own requests
+// deleted and their files queued; the packages of other teachers that may
+// hold the forgotten account (their activities, their cases and designs that carried
 // an erased author email, copies included, also as a case author's email
 // stored in a design) expired and their files queued; a recipient's and an
 // unrelated teacher's packages kept; the same from the scheduled job's
 // per-account step; participation found through the responses and chat
-// messages of the generic model (V56, #1370); and a build in progress, or a
-// request recorded, while the forgetting runs.
+// messages of the generic model (V56, #1370); a build in progress, or a
+// request recorded, while the forgetting runs; and a forgotten teacher's
+// takeout imports deleted and the packages they still name queued (V62,
+// ethicapp #1461).
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. ethicapp's processor is not run: its markDone and
@@ -521,4 +523,78 @@ test('V52: a build that completes, or a request recorded, while the forgetting r
     processor.release();
     controller.release();
   }
+});
+
+// A takeout import of the teacher (V62, ethicapp #1461) in `status`. One in
+// progress, or finished with its package not deleted yet, names its file.
+async function insertImport(userId, status, { withFile = status === 'uploaded' || status === 'processing' } = {}) {
+  const id = randomUUID();
+  const filePath = withFile ? `takeout-imports/${userId}/${id}.zip` : null;
+  const finished = status === 'completed' || status === 'failed';
+  await query(
+    `
+      INSERT INTO takeout_imports (id, user_id, status, file_path, size_bytes, error_code, finished_at)
+      VALUES ($1, $2, $3::varchar, $4, 10,
+              CASE WHEN $3::varchar = 'failed' THEN 'IMPORT_FAILED' END,
+              CASE WHEN $5::boolean THEN now() END)
+    `,
+    [id, userId, status, filePath, finished]
+  );
+  return { id, filePath };
+}
+
+test('V62: forgetting a teacher deletes their takeout imports and queues the packages still on disk', {
+  skip: SKIP_REASON
+}, async () => {
+  const teacher = await insertUser();
+  const processing = await insertImport(teacher.id, 'processing');
+  const completedWithFile = await insertImport(teacher.id, 'completed', { withFile: true });
+  await insertImport(teacher.id, 'completed');
+  await insertImport(teacher.id, 'failed');
+  // Another teacher's import is not the forgotten teacher's to delete.
+  const other = await insertUser();
+  const otherUploaded = await insertImport(other.id, 'uploaded');
+
+  const result = await service().forgetTeacher({
+    adminUserId: ADMIN_USER_ID,
+    userId: teacher.id,
+    expectedEmail: teacher.mail,
+    finishActivities: finishActivitiesOf(teacher.id)
+  });
+
+  assert.equal(result.status, 'anonymized');
+  assert.deepEqual(await query('SELECT id FROM takeout_imports WHERE user_id = $1', [teacher.id]), []);
+  assert.deepEqual(
+    await query('SELECT status, file_path FROM takeout_imports WHERE id = $1', [otherUploaded.id]),
+    [{ status: 'uploaded', file_path: otherUploaded.filePath }]
+  );
+  // A progress write of the import being processed finds nothing to update.
+  assert.deepEqual(
+    await query("UPDATE takeout_imports SET stage = 'cases' WHERE id = $1 AND status = 'processing' RETURNING id", [
+      processing.id
+    ]),
+    []
+  );
+
+  const deletions = await query(
+    `
+      SELECT path, recursive, status, anonymization_run_id
+      FROM upload_deletion_requests
+      WHERE user_id = $1
+        AND path LIKE 'takeout-imports/%'
+      ORDER BY path
+    `,
+    [teacher.id]
+  );
+  assert.deepEqual(
+    deletions.map((row) => ({ ...row, anonymization_run_id: Number(row.anonymization_run_id) })),
+    expectedDeletions([processing.filePath, completedWithFile.filePath], result.runId)
+  );
+
+  const event = await one(
+    'SELECT message FROM student_anonymization_events WHERE run_id = $1 AND user_id = $2',
+    [result.runId, teacher.id]
+  );
+  assert.match(event.message, /takeout imports deleted: 4\./);
+  assert.match(event.message, /takeout file deletions recorded: 2\./);
 });
