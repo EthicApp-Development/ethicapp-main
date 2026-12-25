@@ -2,7 +2,8 @@
 // PostgreSQL database with migrations V1-V32 applied: a job flagged while a
 // worker renders it (the management console erased the case's author email)
 // is queued again when the worker completes it, even when the flag is
-// committed while the completion waits for the row.
+// committed while the completion waits for the row. The completion records
+// the digest of the PDF rendered on the row (#1317).
 //
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. The tests insert users, cases and jobs of their
@@ -48,8 +49,9 @@ test.after(async () => {
     await pool?.end();
 });
 
-// A case with a job a worker is processing: claimed once.
-async function insertProcessingJob() {
+// A case with a job a worker is processing: claimed once. Its source digest
+// is null unless given, as on the rows the console queues again.
+async function insertProcessingJob({ sourceSha256 = null, sourceByteCount = null } = {}) {
     const suffix = randomUUID();
     const [user] = await query(
         "INSERT INTO users (name, mail, role) VALUES ('Render teacher', $1, 'P') RETURNING id;",
@@ -61,24 +63,39 @@ async function insertProcessingJob() {
         RETURNING id;
     `, [`Case ${suffix}`, `${suffix}@integration.test`, user.id]);
     const [job] = await query(`
-        INSERT INTO pdf_render_jobs (owner_type, owner_id, source_path, status, started_at, attempt_count, requested_at)
-        VALUES ('case', $1, $2, 'processing', now(), 1, '2000-01-01T00:00:00Z')
+        INSERT INTO pdf_render_jobs (
+            owner_type, owner_id, source_path, source_sha256, source_byte_count,
+            status, started_at, attempt_count, requested_at
+        )
+        VALUES ('case', $1, $2, $3, $4, 'processing', now(), 1, '2000-01-01T00:00:00Z')
         RETURNING id;
-    `, [caseRow.id, `/uploads/cases/${caseRow.id}/case.pdf`]);
+    `, [caseRow.id, `/uploads/cases/${caseRow.id}/case.pdf`, sourceSha256, sourceByteCount]);
     return Number(job.id);
 }
 
 async function jobState(jobId) {
     const [row] = await query(
-        "SELECT status, attempt_count, started_at, completed_at, page_count, metadata FROM pdf_render_jobs WHERE id = $1;",
+        `SELECT status, attempt_count, started_at, completed_at, page_count, metadata,
+                source_sha256, source_byte_count
+         FROM pdf_render_jobs WHERE id = $1;`,
         [jobId]
     );
     return row;
 }
 
-function complete(jobId, client = getPool()) {
+const RENDERED_SHA256 = "a".repeat(64);
+const RENDERED_BYTE_COUNT = 4096;
+
+// The worker's completion; `claimedSha256` is the row's source_sha256 as the
+// claim returned it.
+function complete(jobId, client = getPool(), {
+    sha256 = RENDERED_SHA256,
+    byteCount = RENDERED_BYTE_COUNT,
+    claimedSha256 = null,
+} = {}) {
     return client.query(MARK_JOB_COMPLETED_SQL, [
         jobId, 3, `/uploads/cases/${jobId}/representation.json`, JSON.stringify({ renderer: { pageCount: 3 } }),
+        sha256, byteCount, claimedSha256,
     ]);
 }
 
@@ -166,4 +183,44 @@ test("claiming a job clears a flag left by a render that failed", { skip: SKIP_R
     assert.equal(Number(claimed.id), jobId);
     assert.equal(claimed.metadata[RERENDER_REQUESTED_KEY], undefined);
     assert.deepEqual((await complete(jobId)).rows, [{ status: "completed" }]);
+});
+
+test("a completion records the rendered PDF's digest on a row that has none (#1317)", { skip: SKIP_REASON }, async () => {
+    const jobId = await insertProcessingJob();
+
+    assert.deepEqual((await complete(jobId)).rows, [{ status: "completed" }]);
+
+    const job = await jobState(jobId);
+    assert.equal(job.source_sha256, RENDERED_SHA256);
+    assert.equal(Number(job.source_byte_count), RENDERED_BYTE_COUNT);
+});
+
+test("a completion replaces a digest that differs from the rendered PDF's", { skip: SKIP_REASON }, async () => {
+    const stale = "b".repeat(64);
+    const jobId = await insertProcessingJob({ sourceSha256: stale, sourceByteCount: 10 });
+
+    await complete(jobId, getPool(), { claimedSha256: stale });
+
+    const job = await jobState(jobId);
+    assert.equal(job.source_sha256, RENDERED_SHA256);
+    assert.equal(Number(job.source_byte_count), RENDERED_BYTE_COUNT);
+});
+
+test("a completion keeps a digest written since the claim, and a flagged job is still queued again", {
+    skip: SKIP_REASON,
+}, async () => {
+    // Claimed without a digest; the teacher then uploaded another PDF, whose
+    // render was queued with that file's digest.
+    const jobId = await insertProcessingJob();
+    const replaced = "c".repeat(64);
+    await query("UPDATE pdf_render_jobs SET source_sha256 = $2, source_byte_count = 77 WHERE id = $1;", [jobId, replaced]);
+    await query(FLAG_SQL, [jobId]);
+
+    assert.deepEqual((await complete(jobId, getPool(), { claimedSha256: null })).rows, [{ status: "pending" }]);
+
+    const job = await jobState(jobId);
+    assert.equal(job.source_sha256, replaced);
+    assert.equal(Number(job.source_byte_count), 77);
+    // Due and the oldest: the next test's claim would take it.
+    await query("DELETE FROM pdf_render_jobs WHERE id = $1;", [jobId]);
 });

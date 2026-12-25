@@ -1,5 +1,4 @@
 import { execFile } from "child_process";
-import crypto from "crypto";
 import fs from "fs";
 import pg from "pg";
 import path from "path";
@@ -7,6 +6,7 @@ import { promisify } from "util";
 import { dbconnString } from "../config/database.config.js";
 import { uploadsPath } from "../config/uploads.config.js";
 import { CLAIM_NEXT_JOB_SQL, MARK_JOB_COMPLETED_SQL } from "./pdf-render-job-statements.js";
+import { buildCaseDocumentManifest, digestFile } from "./pdf-render-manifest.js";
 
 const execFileAsync = promisify(execFile);
 const { Pool } = pg;
@@ -138,17 +138,6 @@ async function renderPdfImages(sourcePath, renderedDirectory, pageCount) {
     });
 }
 
-async function sha256File(filePath) {
-    const hash = crypto.createHash("sha256");
-    const stream = fs.createReadStream(filePath);
-
-    for await (const chunk of stream) {
-        hash.update(chunk);
-    }
-
-    return hash.digest("hex");
-}
-
 function readPngDimensions(buffer) {
     const pngSignature = "89504e470d0a1a0a";
     if (!buffer || buffer.length < 24 || buffer.subarray(0, 8).toString("hex") !== pngSignature) {
@@ -183,10 +172,9 @@ async function collectRenderedImages(renderedDirectory, caseId, pageCount) {
         }
 
         const relativePath = `cases/${caseId}/rendered/${canonicalFileName}`;
-        const [stat, header, sha256] = await Promise.all([
-            fs.promises.stat(absolutePath),
+        const [header, digest] = await Promise.all([
             fs.promises.readFile(absolutePath).then(buffer => buffer.subarray(0, 24)),
-            sha256File(absolutePath),
+            digestFile(absolutePath),
         ]);
         const dimensions = readPngDimensions(header);
 
@@ -199,62 +187,12 @@ async function collectRenderedImages(renderedDirectory, caseId, pageCount) {
             url:            getPublicUploadPath(relativePath),
             packagePath:    `rendered/${canonicalFileName}`,
             storagePath:    getPublicUploadPath(relativePath),
-            sha256,
-            byteCount:      stat.size,
+            sha256:         digest.sha256,
+            byteCount:      digest.byteCount,
         });
     }
 
     return images;
-}
-
-function buildManifest({ caseObj, job, pageCount, textContent, images }) {
-    const now = new Date().toISOString();
-    const textSha256 = crypto.createHash("sha256").update(textContent).digest("hex");
-
-    return {
-        schemaVersion: "case-document-representation/v1",
-        kind:          "ethical_case_document",
-        metadata:      {
-            caseUuid:  caseObj.case_uuid,
-            title:     caseObj.title,
-            author:    {
-                firstname: caseObj.author_firstname,
-                lastname:  caseObj.author_lastname,
-                email:     caseObj.author_email,
-            },
-            createdAt: caseObj.created_at?.toISOString?.() || new Date(caseObj.created_at).toISOString(),
-            updatedAt: caseObj.updated_at?.toISOString?.() || new Date(caseObj.updated_at).toISOString(),
-            source:    {
-                format:      "pdf",
-                contentType: "application/pdf",
-                sha256:      job.source_sha256,
-                byteCount:   Number(job.source_byte_count),
-                pageCount,
-                storagePath: job.source_path,
-                packagePath: "source/case.pdf",
-            },
-            imageRepresentation: {
-                status:      "completed",
-                format:      "png",
-                resolution:  {
-                    dpi:  config.dpi,
-                    unit: "dpi",
-                },
-                generatedAt: now,
-                renderer:    "poppler-utils pdftoppm",
-            },
-        },
-        content: {
-            text: {
-                contentType: "text/plain",
-                content:     textContent,
-                extractedAt: now,
-                extractor:   "poppler-utils pdftotext -layout",
-                sha256:      textSha256,
-            },
-            images,
-        },
-    };
 }
 
 async function writeManifest(caseId, manifest) {
@@ -291,13 +229,18 @@ function getRetryDelaySeconds(job) {
 }
 
 // Resolves to the job's new status: `completed`, or `pending` when the case
-// changed while it was rendered and it must run again.
-async function markJobCompleted(job, { pageCount, manifestPath, metadata }) {
+// changed while it was rendered and it must run again. Records the digest of
+// the PDF the worker rendered on the job row (#1317), see
+// MARK_JOB_COMPLETED_SQL.
+async function markJobCompleted(job, { pageCount, manifestPath, metadata, source }) {
     const result = await pool.query(MARK_JOB_COMPLETED_SQL, [
         job.id,
         pageCount,
         manifestPath,
         JSON.stringify(metadata),
+        source.sha256,
+        source.byteCount,
+        job.source_sha256,
     ]);
     return result.rows[0]?.status ?? null;
 }
@@ -349,6 +292,9 @@ async function processClaimedJob(job) {
         }
 
         const sourcePath = getAbsoluteUploadPath(job.source_path);
+        // The manifest and the job row take the digest of the file rendered,
+        // not the row's columns, which may be null or stale (#1317).
+        const source = await digestFile(sourcePath);
         const renderedDirectory = path.join(uploadsRoot, "cases", String(job.owner_id), "rendered");
         const pageCount = await getPdfPageCount(sourcePath);
         if (pageCount > config.maxPages) {
@@ -358,18 +304,21 @@ async function processClaimedJob(job) {
         const textContent = await extractPdfText(sourcePath);
         await renderPdfImages(sourcePath, renderedDirectory, pageCount);
         const images = await collectRenderedImages(renderedDirectory, job.owner_id, pageCount);
-        const manifest = buildManifest({
+        const manifest = buildCaseDocumentManifest({
             caseObj,
             job,
+            source,
             pageCount,
             textContent,
             images,
+            dpi: config.dpi,
         });
         const manifestPath = await writeManifest(job.owner_id, manifest);
 
         const status = await markJobCompleted(job, {
             pageCount,
             manifestPath,
+            source,
             metadata: {
                 renderer: {
                     dpi:         config.dpi,
@@ -380,12 +329,15 @@ async function processClaimedJob(job) {
             },
         });
 
+        const sourceDigestChanged = job.source_sha256 !== source.sha256
+            || Number(job.source_byte_count) !== source.byteCount;
         console.info(status === "pending"
             ? "[pdf-render-worker] Rendered a case that changed meanwhile; queued it again."
             : "[pdf-render-worker] Completed PDF render job.", {
             jobId: job.id,
             pageCount,
             manifestPath,
+            sourceDigestChanged,
         });
     } catch (error) {
         await markJobFailedOrPending(job, error);
