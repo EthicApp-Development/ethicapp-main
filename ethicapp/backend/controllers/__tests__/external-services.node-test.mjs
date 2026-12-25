@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import {
+import test, { mock } from "node:test";
+import externalServicesRouter, {
     getExternalServiceInstanceConfiguration,
     listExternalServices,
+    listRegisteredServiceIds,
     processCallback,
     resolveTeacherLocale,
 } from "../external-services.js";
+import externalServicesRegistry from "../../services/external-services.service.js";
+import { requestRouter } from "./fake-pg-pool.mjs";
 
 const JOB_UUID    = "c1d2e3f4-0000-4000-8000-000000000021";
 const RESULT_UUID = "c1d2e3f4-0000-4000-8000-000000000022";
@@ -560,6 +563,61 @@ test("listExternalServices: the summary leaks no descriptor internals", async ()
 
     assert.equal(serialized.includes("/api/capabilities"), false);
     assert.equal(serialized.includes("llm_tier"), false, "fields come only from the endpoint");
+});
+
+// ─── listRegisteredServiceIds (#1458) ─────────────────────────────────────────
+
+test("listRegisteredServiceIds: every registered id, usable or not, in catalog order", async () => {
+    let initialized = false;
+    const registry = {
+        ...makeListingRegistry(),
+        initialize: async () => {
+            initialized = true;
+        },
+        async listUsableServices() {
+            throw new Error("the registered ids do not depend on the policy gate");
+        },
+        getCurrentPolicyVersion: async () => {
+            throw new Error("the registered ids do not read the policy");
+        },
+    };
+
+    const { status, body } = await listRegisteredServiceIds({ registry });
+
+    assert.equal(initialized, true);
+    assert.equal(status, 200);
+    assert.deepEqual(body, {
+        status: "ok",
+        result: ["case-tool", "chat-tool", "review-tool", "unusable-case", "unscoped"],
+    });
+});
+
+test("GET /external-services/registered-ids: the ids for a teacher, and only for a teacher", async (t) => {
+    mock.method(externalServicesRegistry, "initialize", async () => {});
+    mock.method(externalServicesRegistry, "listServices", () => [
+        { id: "argumentation-tutor" },
+        { id: "polyadic-agent" },
+    ]);
+    t.after(() => mock.restoreAll());
+
+    const teacher = await requestRouter(externalServicesRouter, {
+        path: "/external-services/registered-ids",
+    });
+    assert.equal(teacher.status, 200);
+    assert.deepEqual(teacher.body,
+        { status: "ok", result: ["argumentation-tutor", "polyadic-agent"] });
+
+    const student = await requestRouter(externalServicesRouter, {
+        path:    "/external-services/registered-ids",
+        session: { uid: 9, role: "A" },
+    });
+    assert.equal(student.status, 403);
+
+    const anonymous = await requestRouter(externalServicesRouter, {
+        path:    "/external-services/registered-ids",
+        session: {},
+    });
+    assert.equal(anonymous.status, 401);
 });
 
 test("instance configuration: returns the fields of an available descriptor", async () => {

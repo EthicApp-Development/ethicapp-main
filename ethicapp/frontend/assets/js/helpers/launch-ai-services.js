@@ -7,8 +7,10 @@
 // what the dashboard's launch notice means (policy, AI Additions connection,
 // registered adapter); it is not a live health probe. Names come from the
 // adapters' UI texts through `serviceName(id)`, null when unknown. A service
-// the installation's listing does not return is `unlisted` (#1413): the view
-// labels it by id, as the design editor does, where its owner can remove it.
+// the installation does not register is `unlisted` (#1413): the view labels it
+// by id, as the design editor does, where its owner can remove it. A
+// registered service that cannot run now (policy, AI Additions connection) is
+// blocked but not unlisted (#1458): the design keeps it for when it can run.
 
 export const AI_SERVICES_STATE = Object.freeze({
     // The check is running.
@@ -27,8 +29,8 @@ export const AI_SERVICES_STATE = Object.freeze({
     OFF:         "off",
 });
 
-function serviceEntries(services, serviceName, listedServiceIds) {
-    const listed = Array.isArray(listedServiceIds) ? new Set(listedServiceIds) : null;
+function serviceEntries(services, serviceName, registeredServiceIds) {
+    const registered = Array.isArray(registeredServiceIds) ? new Set(registeredServiceIds) : null;
     return (Array.isArray(services) ? services : [])
         .filter(entry => typeof entry?.serviceId === "string" && entry.serviceId !== "")
         .map((entry, order) => ({
@@ -38,7 +40,7 @@ function serviceEntries(services, serviceName, listedServiceIds) {
                 serviceId:   entry.serviceId,
                 name:        serviceName(entry.serviceId) || null,
                 canRun:      entry.canRun === true,
-                unlisted:    listed !== null && !listed.has(entry.serviceId),
+                unlisted:    registered !== null && !registered.has(entry.serviceId),
             },
         }))
         .sort((left, right) => left.entry.phaseNumber - right.entry.phaseNumber
@@ -63,10 +65,10 @@ function summary(key, params = {}) {
  *   failed?: boolean,
  *   enabled?: boolean,
  *   serviceName?: (serviceId: string) => string|null,
- *   listedServiceIds?: string[]|null,
+ *   registeredServiceIds?: string[]|null,
  * }} input `enabled` is the switch: false turns the services off.
- *   `listedServiceIds` are the ids of the installation's listing, null while
- *   unknown (then no service is `unlisted`).
+ *   `registeredServiceIds` are the ids of every service the installation
+ *   registers, null while unknown (then no service is `unlisted`).
  * @returns {{
  *   state: string,
  *   hasSwitch: boolean,
@@ -86,7 +88,7 @@ export function launchAiServicesView({
     failed = false,
     enabled = true,
     serviceName = () => null,
-    listedServiceIds = null,
+    registeredServiceIds = null,
 } = {}) {
     if (loading) {
         return {
@@ -109,7 +111,7 @@ export function launchAiServicesView({
         };
     }
 
-    const entries = serviceEntries(services, serviceName, listedServiceIds);
+    const entries = serviceEntries(services, serviceName, registeredServiceIds);
     const runnable = entries.filter(entry => entry.canRun);
     const blocked = entries.filter(entry => !entry.canRun);
     const hasUnlistedBlocked = blocked.some(entry => entry.unlisted);

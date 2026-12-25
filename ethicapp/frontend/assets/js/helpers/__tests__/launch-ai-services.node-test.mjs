@@ -117,7 +117,7 @@ describe("launchAiServicesView", () => {
         assert.equal(launchAiServicesView().state, AI_SERVICES_STATE.NONE);
     });
 
-    it("marks the services the installation's listing does not return (#1413)", () => {
+    it("marks the services the installation does not register (#1413)", () => {
         const view = launchAiServicesView({
             services: [
                 tutor(1),
@@ -125,7 +125,7 @@ describe("launchAiServicesView", () => {
                 agent(2, false),
             ],
             serviceName,
-            listedServiceIds: ["tutor", "agent"],
+            registeredServiceIds: ["tutor", "agent"],
         });
 
         assert.deepEqual(view.runnable.map(entry => [entry.serviceId, entry.unlisted]),
@@ -137,17 +137,29 @@ describe("launchAiServicesView", () => {
         assert.equal(view.hasUnlistedBlocked, true);
     });
 
-    it("says no blocked service is unlisted when every one is listed (#1413)", () => {
+    it("says no blocked service is unlisted when every one is registered (#1413, #1458)", () => {
         const view = launchAiServicesView({
             services: [tutor(1), agent(2, false)],
             serviceName,
-            listedServiceIds: ["tutor", "agent"],
+            registeredServiceIds: ["tutor", "agent"],
         });
 
         assert.equal(view.hasUnlistedBlocked, false);
     });
 
-    it("calls no service unlisted while the listing is unknown (#1413)", () => {
+    it("blocks a registered service that cannot run now without calling it unlisted (#1458)", () => {
+        const view = launchAiServicesView({
+            services: [tutor(1), { phaseNumber: 2, serviceId: "polyadic-agent", canRun: false }],
+            serviceName,
+            registeredServiceIds: ["tutor", "polyadic-agent"],
+        });
+
+        assert.deepEqual(view.blocked.map(entry => [entry.serviceId, entry.unlisted]),
+            [["polyadic-agent", false]]);
+        assert.equal(view.hasUnlistedBlocked, false);
+    });
+
+    it("calls no service unlisted while the registered ids are unknown (#1413)", () => {
         const view = launchAiServicesView({
             services: [{ phaseNumber: 1, serviceId: "mock-chat-agent", canRun: false }],
             serviceName,
