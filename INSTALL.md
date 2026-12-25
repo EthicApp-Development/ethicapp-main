@@ -253,6 +253,29 @@ query, fragment or credentials make it invalid. When it is missing or invalid,
 request fails with `PUBLIC_BASE_URL_NOT_CONFIGURED` until it is set. The root
 `docker-compose.yml` sets `http://localhost` for local development.
 
+## Takeout Import Package Size
+
+A teacher can import a takeout package, downloaded from this installation or
+from another one, into their account. `ethicapp` stores the uploaded package
+under the protected uploads volume (`takeout-imports/<user_id>/<import_id>.zip`)
+and imports it in the background, in the web process, one import at a time.
+The largest package it accepts is set in bytes in `ethicapp/.env`:
+
+```bash
+ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES=104857600
+```
+
+The default is 104857600 bytes (100 MiB); the largest real takeout known when
+the import was built was 16 MB. A larger upload is refused with
+`PACKAGE_TOO_LARGE`, and a value that is not a positive integer falls back to
+the default with a warning in the log. The NGINX request body size of the
+import upload route must be at least this value.
+
+The package file is deleted as soon as its import ends, whether it completed
+or failed. The import's record, with its progress, error code and summary, is
+kept for 30 days and then deleted. Forgetting a teacher deletes their imports
+and queues any package still on disk for deletion.
+
 ## Moved Installation Notice
 
 When an installation's users move to another installation, its NGINX edge can
