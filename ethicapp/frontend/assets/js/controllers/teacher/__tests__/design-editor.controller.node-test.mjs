@@ -717,6 +717,79 @@ describe("DesignEditorController and the design's content revision (#1438)", () 
         assert.equal(calls.updates.length, 1, "nothing is saved");
     });
 
+    it("sends one request for a second save while the first is in flight (#1458)", async () => {
+        let answer;
+        const { vm, calls } = createEditor({
+            detail: detailAt(4),
+            update: () => new Promise((resolve) => {
+                answer = resolve;
+            }),
+        });
+        await vm.ready;
+
+        vm.design.title = "Renamed";
+        const first = vm.saveDesign();
+        assert.equal(vm.saving, true);
+        await vm.saveDesign();
+        assert.equal(calls.updates.length, 1, "the second click sends nothing");
+
+        answer({ saved: true, contentRevision: 5 });
+        await first;
+
+        assert.equal(vm.saving, false);
+        assert.equal(vm.designChanged, null, "no DESIGN_CHANGED notice");
+        assert.equal(vm.contentRevision, 5);
+    });
+
+    it("saves again once the first save answered, with its revision (#1458)", async () => {
+        const answers = [{ saved: true, contentRevision: 5 }, { saved: true, contentRevision: 6 }];
+        const { vm, calls } = createEditor({
+            detail: detailAt(4),
+            update: async () => answers.shift(),
+        });
+        await vm.ready;
+
+        await vm.saveDesign();
+        vm.design.title = "Typed after the first save";
+        await vm.saveDesign();
+
+        assert.deepEqual(calls.updates.map(update => update.options),
+            [{ expectedContentRevision: 4 }, { expectedContentRevision: 5 }]);
+        assert.equal(vm.contentRevision, 6);
+    });
+
+    it("lets the teacher save again after a refused save", async () => {
+        let refuse = true;
+        const { vm, calls } = await quietly(async () => {
+            const editor = createEditor({
+                detail: detailAt(4),
+                update: async () => {
+                    if (refuse) {
+                        throw designChangedError(6);
+                    }
+                    return { saved: true, contentRevision: 7 };
+                },
+            });
+            await editor.vm.ready;
+            await editor.vm.saveDesign();
+            await settle();
+            return editor;
+        });
+
+        assert.equal(vm.saving, false);
+        refuse = false;
+        await vm.saveDesign();
+        assert.equal(calls.updates.length, 2);
+    });
+
+    it("disables the Save button while a save is in flight (#1458)", () => {
+        const template = readFileSync(
+            new URL("../../../../static/views/teacher/design.edit.html", import.meta.url), "utf8");
+
+        assert.match(template,
+            /<button class="btn btn-default btn-sm" ng-click="dec\.saveDesign\(\)" ng-disabled="dec\.saving">/u);
+    });
+
     it("wires the notice and its reload button in the editor's template", () => {
         const template = readFileSync(
             new URL("../../../../static/views/teacher/design.edit.html", import.meta.url), "utf8");

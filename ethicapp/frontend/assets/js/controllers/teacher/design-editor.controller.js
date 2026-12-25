@@ -93,6 +93,11 @@ export function DesignEditorController($scope, $translate, $timeout,
     // `{ contentRevision }`, the stored revision. The editor then offers to
     // reload the stored design, discarding its unsaved changes.
     vm.designChanged = null;
+    // Whether a save is in flight (#1458). The Save button is disabled
+    // meanwhile, and a second save returns without a request: it would send
+    // the revision the first one is about to raise, and be refused as
+    // DESIGN_CHANGED although nothing else changed the design.
+    vm.saving = false;
     // Open phases, by phase key.
     vm.accordionState = {};
     vm.associatedCase = null;
@@ -684,7 +689,7 @@ export function DesignEditorController($scope, $translate, $timeout,
     }
 
     vm.saveDesign = async function() {
-        if (!vm.design || !vm.support.editable) {
+        if (!vm.design || !vm.support.editable || vm.saving) {
             return;
         }
         const problemKey = typingProblemKey();
@@ -693,6 +698,18 @@ export function DesignEditorController($scope, $translate, $timeout,
             return;
         }
 
+        vm.saving = true;
+        try {
+            await sendDesign();
+        } finally {
+            vm.saving = false;
+            $scope.$applyAsync();
+        }
+    };
+
+    // One save: the request with the revision of the latest answer, then the
+    // completeness the server stored with it.
+    async function sendDesign() {
         let saved;
         try {
             saved = await DesignCatalogService.updateDesign(vm.designId, vm.design, vm.columns,
@@ -720,7 +737,7 @@ export function DesignEditorController($scope, $translate, $timeout,
         } else {
             showToast("save_design_success", { timeout: 3 * 1000 });
         }
-    };
+    }
 
     vm.handleSaveError = function(error) {
         $scope.$applyAsync(() => {
