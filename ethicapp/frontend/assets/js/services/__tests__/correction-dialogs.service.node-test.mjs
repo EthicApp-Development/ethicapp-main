@@ -474,7 +474,7 @@ describe("a structural restart after a restart elsewhere", () => {
         assert.equal(ctrl.error.key, "corrections_error_restarted_meanwhile");
     });
 
-    it("sends the start it saw, and says a 409 PHASE_RESTARTED was a restart meanwhile (Correct)",
+    it("sends the start it saw, and says a 409 PHASE_RESTARTED left the change unapplied (Correct)",
         async () => {
             const { ctrl, service } = itemDialog({
                 phaseClock: () => clock(SEEN),
@@ -486,7 +486,7 @@ describe("a structural restart after a restart elsewhere", () => {
             await ctrl.confirmRestart();
             assert.equal(service.calls[0][3].expectedStartedAt, SEEN);
             assert.equal(ctrl.step, "edit");
-            assert.equal(ctrl.error.key, "corrections_error_restarted_meanwhile");
+            assert.equal(ctrl.error.key, "corrections_error_restarted_not_applied");
         });
 
     it("sends no start without a restart", async () => {
@@ -510,6 +510,23 @@ describe("a structural restart after a restart elsewhere", () => {
         assert.equal(service.calls.length, 1);
         assert.equal(service.calls[0][3].restart, true);
         assert.equal(service.calls[0][3].expectedStartedAt, SEEN);
+    });
+
+    it("says a 409 PHASE_RESTARTED left the change unapplied (Edit questions)", async () => {
+        const service = fakeService([{ ok: false, status: 409, code: "PHASE_RESTARTED",
+            data: { startedAt: "2026-12-24T10:05:00.000Z" } }]);
+        const m = modal();
+        const ctrl = new PhaseItemsModalController(m.$scope, m.instance, {
+            service, sessionId: 12, designId: 7, designPhases: [], impact: IMPACT,
+            phaseClock: () => clock(SEEN),
+            phase:      { number: 2, key: "p2", status: "current", stageId: 41, snapshotItems: SNAPSHOT_ITEMS },
+        });
+        ctrl.move(0, 1);
+        await ctrl.save();
+        await ctrl.confirmRestart();
+        assert.equal(service.calls.length, 1, "the request was sent");
+        assert.equal(ctrl.step, "edit");
+        assert.equal(ctrl.error.key, "corrections_error_restarted_not_applied");
     });
 
     it("is not sent when a phase that started meanwhile restarted again (Edit questions)", async () => {

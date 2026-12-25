@@ -10,6 +10,7 @@ import { activityDocumentTitleKeeper } from "../../helpers/activity-title.js";
 import {
     DEFAULT_DASHBOARD_TAB,
     aiServicesTurnedOff,
+    currentPhaseIdOf,
     dashboardTab,
     defaultPhaseContextExpanded,
     defaultSelectedPhaseId,
@@ -154,8 +155,9 @@ export function DashboardController($scope, $routeParams, $http,
         return vm.mainTab === tab;
     };
 
+    // The phase in progress: none once the activity is finished (#1440).
     vm.currentPhaseId = function() {
-        return vm.activityState?.descriptor?.currentPhase?.id ?? null;
+        return currentPhaseIdOf(vm.activityState?.descriptor);
     };
 
     // Selects a started phase in the navigator: the rail's phase context and
@@ -757,21 +759,15 @@ export function DashboardController($scope, $routeParams, $http,
     // Finishes the activity. Once the server finished it, the activity is
     // read again (#1423), so everything bound to its descriptor follows at
     // once: the bar's status and the Corrections tab, which takes no more
-    // corrections.
+    // corrections. Its own `onActivityFinished` does not read it twice
+    // (#1440); the other dashboards of the activity follow that event.
     vm.endActivity = function() {
         vm.lastPhaseDeadlineNotice = null;
-        const finishing = $http.post("/activities/" + vm.sessionId + "/finish")
-            .then(response => {
-                console.log("Activity finished successfully:", response.data);
-                vm.isActivityFinished = true;
-                return ActivityStateService.followActivityFinished?.(vm.sessionId);
-            })
+        vm.isActivityFinished = true;
+        return ActivityStateService.finishActivity(vm.sessionId)
             .catch(error => {
                 console.error("Error ending activity:", error);
             });
-
-        vm.isActivityFinished = true;
-        return finishing;
     };
 
     vm.openActivityReports = function() {

@@ -2,11 +2,14 @@
 // #1423, wave 4 contract 26).
 //
 // - The confirmation counts what moves to the superseded run, from data the
-//   dashboard already has: the phase's responses (the latest iteration per
-//   item instance and participant, GET /activities/:sid/responses) and the
-//   messages of its chat rooms (GET /phases/:id/message_count, the open rooms
-//   the teacher reads). Nothing is deleted; reports leave the old run out by
-//   default and include it on request.
+//   dashboard already has: the phase's responses and the messages of its
+//   chat rooms (GET /phases/:id/message_count, the open rooms the teacher
+//   reads). GET /activities/:sid/responses gives the latest iteration per
+//   item instance and participant, and iterations are numbered from 1 with
+//   no gap (backend helpers/response-store.js), so the latest one's
+//   `iteration` counts every iteration that moves (#1440). Nothing is
+//   deleted; reports leave the old run out by default and include it on
+//   request.
 // - Every restart sends `expectedStartedAt`, the phase clock's `startedAt`,
 //   so a double click, or a second dashboard, restarts the phase once: the
 //   second request gets 409 PHASE_RESTARTED.
@@ -20,9 +23,17 @@ function positiveId(value) {
     return Number.isInteger(id) && id > 0 ? id : null;
 }
 
+// How many iterations a participant's latest response to an item stands
+// for: its `iteration`, or 1 when it has none.
+function iterationCount(response) {
+    const iteration = Number(response?.iteration);
+    return Number.isInteger(iteration) && iteration > 0 ? iteration : 1;
+}
+
 /**
  * What a restart of the phase moves to the superseded run: its responses,
- * the participants who gave them and the messages of its chat rooms.
+ * every iteration of each, the participants who gave them and the messages
+ * of its chat rooms.
  *
  * @param {{ descriptor?: { id: number }, chatMessageCount?: Array<Object>|null }|null} phaseData
  *   The phase as the dashboard keeps it.
@@ -37,7 +48,8 @@ export function restartImpact(phaseData, activityResponses) {
         .filter(userId => userId !== null));
     const messages = (Array.isArray(phaseData?.chatMessageCount) ? phaseData.chatMessageCount : [])
         .reduce((total, count) => total + (Number(count?.messageCount) || 0), 0);
-    return { responses: responses.length, participants: participants.size, messages };
+    const iterations = responses.reduce((total, response) => total + iterationCount(response), 0);
+    return { responses: iterations, participants: participants.size, messages };
 }
 
 /**

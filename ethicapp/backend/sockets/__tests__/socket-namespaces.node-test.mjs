@@ -327,6 +327,30 @@ test("onItemsCorrected reaches the session's room in both namespaces", async () 
     }
 });
 
+// The finish of an activity (#1440) through real namespaces: the teacher's
+// session room gets `onActivityFinished`, the students' room does not.
+test("onActivityFinished reaches the session's teacher room only", async () => {
+    const server = await startServer();
+    const student = connect(server, "/student", { userId: 44, role: "A", transport: "websocket" });
+    const teacher = connect(server, "/teacher", { userId: 7, role: "P", transport: "websocket" });
+    try {
+        await Promise.all([waitForConnection(student), waitForConnection(teacher)]);
+        assert.deepEqual(await student.emitWithAck("joinSession", 57), { ok: true });
+        assert.deepEqual(await teacher.emitWithAck("joinSession", 57), { ok: true });
+
+        const notice = { sessionId: 57, finishedAt: "2026-12-24T10:30:00.000Z" };
+        const studentNotice = receivesWithin(student, "onActivityFinished");
+        const teacherNotice = nextPayload(teacher, "onActivityFinished");
+        toTeacherNotifications(server.teacherNamespace).activityFinished(57, notice);
+        assert.deepEqual(await teacherNotice, notice);
+        assert.equal(await studentNotice, false);
+    } finally {
+        student.close();
+        teacher.close();
+        await server.close();
+    }
+});
+
 // The composing notice (epic #601, #655) through a real namespace: the
 // group's other members get it, the writer and other groups do not.
 test("a composing notice reaches the writer's group but not the writer or other groups", async () => {

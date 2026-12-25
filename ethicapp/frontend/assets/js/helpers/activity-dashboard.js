@@ -43,6 +43,16 @@ export function aiServicesTurnedOff(descriptor) {
     return descriptor?.aiServicesEnabled === false;
 }
 
+// The id of the activity's phase in progress, or null. A finished activity
+// has none, although its descriptor still names its last phase as
+// `currentPhase` (#1440).
+export function currentPhaseIdOf(descriptor) {
+    if (!descriptor || descriptor.status === "finished") {
+        return null;
+    }
+    return descriptor.currentPhase?.id ?? null;
+}
+
 // Whether the "This phase" card starts open at this viewport width.
 export function defaultPhaseContextExpanded(viewportWidth) {
     return Number(viewportWidth) >= WIDE_RAIL_MIN_WIDTH;

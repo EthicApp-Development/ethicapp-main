@@ -27,6 +27,7 @@ async function createDashboard() {
         responses: [{ phaseId: 41, responses: [{ itemInstanceId: 5, userId: 1 }, { itemInstanceId: 6, userId: 1 }] }],
     };
     const followed = [];
+    const posts = [];
     const $scope = {
         navigateTo() {},
         $on() {},
@@ -42,21 +43,22 @@ async function createDashboard() {
         getInstancedPhases: async () => [],
         getPhaseClock:      () => null,
         followCorrection:   (sessionId, correction) => followed.push([sessionId, correction]),
-        followActivityFinished: async (sessionId) => followed.push(["finished", sessionId]),
+        // The finish and the read that follows it (#1440).
+        finishActivity:     async (sessionId) => {
+            posts.push(`/activities/${sessionId}/finish`);
+            if (state.finishError) {
+                throw state.finishError;
+            }
+            followed.push(["finished", sessionId]);
+            return {};
+        },
     };
     const toasts = [];
     const $translate = Object.assign(async key => key, {
         instant: (key, params) => `${key}${params ? JSON.stringify(params) : ""}`,
     });
     const vm = {};
-    const posts = [];
-    const $http = { post: async (url) => {
-        posts.push(url);
-        if (state.finishError) {
-            throw state.finishError;
-        }
-        return { data: {} };
-    } };
+    const $http = {};
     DashboardController.call(vm, $scope, { id: String(SESSION_ID) }, $http,
         $translate, fn => fn(), ActivityStateService, { takeLaunchNotice: () => [] },
         { getDesignById: async () => ({ id: 7, design: state.descriptor.design }) },
@@ -164,16 +166,25 @@ describe("DashboardController corrections and restarts (#1423)", () => {
 
     it("reads the activity again once it is finished, so the Corrections tab follows", async () => {
         const dashboard = await createDashboard();
-        const log = console.log;
-        console.log = () => {};
-        try {
-            await dashboard.vm.endActivity();
-        } finally {
-            console.log = log;
-        }
+        await dashboard.vm.endActivity();
         assert.deepEqual(dashboard.posts, [`/activities/${SESSION_ID}/finish`]);
         assert.deepEqual(dashboard.followed, [["finished", SESSION_ID]]);
         assert.equal(dashboard.vm.isActivityFinished, true);
+    });
+
+    it("follows another dashboard's finish: no current phase, no more restarts (#1440)", async () => {
+        const dashboard = await createDashboard();
+        assert.equal(dashboard.vm.currentPhaseId(), 41);
+        assert.equal(dashboard.vm.isActivityFinished, false);
+
+        // ActivityStateService read the activity again on onActivityFinished.
+        dashboard.state.descriptor = { ...dashboard.state.descriptor, status: "finished" };
+        await dashboard.notify("onActivityResynced", { sessionId: SESSION_ID });
+
+        assert.equal(dashboard.vm.isActivityFinished, true);
+        assert.equal(dashboard.vm.currentPhaseId(), null);
+        assert.equal(dashboard.vm.restartContext(), null);
+        assert.deepEqual(dashboard.updated.map(([phaseId]) => phaseId), [40, 41]);
     });
 
     it("reads nothing when the finish failed", async () => {

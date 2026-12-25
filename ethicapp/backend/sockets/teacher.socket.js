@@ -117,6 +117,16 @@ const teacherSocketInit = createTeacherSocketInit();
  *   deadline runner (#1113) started no phase, which happens on the last phase
  *   (`isLastPhase: true`): the activity stays open until the teacher finishes
  *   it (decision of 2026-11-04).
+ * - `onActivityFinished` `{ sessionId, finishedAt }` (#1440): the activity
+ *   was finished, from a dashboard of the activity or by the internal
+ *   endpoint that finishes a forgotten teacher's activities (#877), both
+ *   through helpers/activity-finish-helper.js. `finishedAt` is the
+ *   session's end time, an ISO 8601 string, or null for a session finished
+ *   before V41 and finished again. It is sent once per finish, in the
+ *   finish's notice step, through the same notice queue as the students'
+ *   `onEndSession`, so it follows any earlier phase event; a finish resumed
+ *   after a failure may send it again. The activity has no current phase
+ *   from then on.
  *
  * Room `teacher-group-<groupId>`, joined with `joinGroupChat`:
  *
@@ -192,6 +202,10 @@ const toTeacherNotifications = (socketNamespace) => {
 
         itemsCorrected: (sessionId, correction) => {
             socketNamespace.to(`session-${sessionId}`).emit("onItemsCorrected", correction);
+        },
+
+        activityFinished: (sessionId, notice) => {
+            socketNamespace.to(`session-${sessionId}`).emit("onActivityFinished", notice);
         },
     };
 };

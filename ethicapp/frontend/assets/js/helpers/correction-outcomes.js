@@ -45,8 +45,12 @@ export const CORRECTION_ERROR_KEYS = Object.freeze({
     PHASE_RESTARTED:       "corrections_error_phase_restarted",
     INVALID_PHASE_DESIGN:  "corrections_error_invalid_phase_design",
     NO_PHASE_CLOCK:        "corrections_error_no_phase_clock",
-    // Client-side: the phase restarted while a structural dialog was open.
+    // Client-side: the phase restarted while a structural dialog was open,
+    // seen before sending, so nothing was sent.
     RESTARTED_MEANWHILE:   "corrections_error_restarted_meanwhile",
+    // A structural dialog's restart refused with 409 PHASE_RESTARTED: the
+    // request was sent, and nothing was applied (#1440).
+    RESTARTED_NOT_APPLIED: "corrections_error_restarted_not_applied",
 });
 
 export const GENERIC_ERROR_KEY = "corrections_error_generic";

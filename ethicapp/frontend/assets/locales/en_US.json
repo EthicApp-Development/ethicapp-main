@@ -1578,5 +1578,6 @@
 	"corrections_error_phase_restarted": "The phase was already restarted. The dashboard now shows it as it is.",
 	"corrections_error_invalid_phase_design": "The phase's design can no longer be started. Check its questions.",
 	"corrections_error_no_phase_clock": "The phase's start time could not be read. Reload the page and try again.",
+	"corrections_error_restarted_not_applied": "The phase was restarted while this window was open, so the correction was not applied. Close it and check the phase's questions before correcting it again.",
 	"corrections_error_restarted_meanwhile": "The phase was restarted while this window was open, so nothing was sent. Close it and check the phase's questions before correcting it again."
 }

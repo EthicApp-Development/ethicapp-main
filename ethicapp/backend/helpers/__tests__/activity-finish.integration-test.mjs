@@ -75,6 +75,11 @@ async function pendingFinalization(id) {
     return row ?? null;
 }
 
+async function endTime(id) {
+    const [row] = await query("SELECT finished_at FROM sessions WHERE id = $1;", [id]);
+    return row.finished_at;
+}
+
 function finisherWithFakes({ failingInvalidation = [] } = {}) {
     const effects = [];
     const finisher = createActivityFinisher({
@@ -87,6 +92,7 @@ function finisherWithFakes({ failingInvalidation = [] } = {}) {
         },
         dispatchPhaseHook:           async (hookName, context) => effects.push([hookName, context.sessionId, context.endedPhaseId]),
         notifyStudentsEnded:         sessionId => effects.push(["notify", sessionId]),
+        notifyTeachersFinished:      (sessionId, notice) => effects.push(["notify-teachers", sessionId, notice]),
         readEnabledServiceIds:       async () => [],
         dispatchRegistryHook:        async (hookName, context) => effects.push([hookName, context.sessionId]),
         logger:                      { error: () => {} },
@@ -179,10 +185,12 @@ test("a session whose steps failed after its update stays pending, and a retry f
     const { finisher, effects } = finisherWithFakes();
     const retry = await finisher.finishOpenActivitiesOf(teacher);
     assert.deepEqual(retry, { finished: [inProgress.id], skipped: [], failed: [] });
+    const finishedAt = (await endTime(inProgress.id)).toISOString();
     assert.deepEqual(effects, [
         ["invalidate", inProgress.id],
         ["phase-ended", inProgress.id, inProgress.phaseId],
         ["notify", inProgress.id],
+        ["notify-teachers", inProgress.id, { sessionId: inProgress.id, finishedAt }],
         ["activity-finished", inProgress.id],
     ]);
     assert.equal(await pendingFinalization(inProgress.id), null);
@@ -206,11 +214,6 @@ test("the teacher's route resumes a pending finalization with the phase it recor
     assert.equal(await pendingFinalization(inProgress.id), null);
 });
 
-async function endTime(id) {
-    const [row] = await query("SELECT finished_at FROM sessions WHERE id = $1;", [id]);
-    return row.finished_at;
-}
-
 test("the first finish records the end time (V41), which a repeated or resumed finish keeps", {
     skip: SKIP_REASON,
 }, async () => {
@@ -218,7 +221,7 @@ test("the first finish records the end time (V41), which a repeated or resumed f
     const inProgress = await createSession(teacher, 2, { withPhase: true });
     const interrupted = await createSession(teacher, 2, { withPhase: true });
     const initiated = await createSession(teacher, 1);
-    const { finisher } = finisherWithFakes();
+    const { finisher, effects } = finisherWithFakes();
 
     assert.equal(await endTime(inProgress.id), null);
     await finisher.finishActivity(String(inProgress.id));
@@ -226,6 +229,11 @@ test("the first finish records the end time (V41), which a repeated or resumed f
     assert.ok(firstEnd instanceof Date);
     await finisher.finishActivity(String(inProgress.id));
     assert.deepEqual(await endTime(inProgress.id), firstEnd);
+    // The teachers' notice (#1440) carries the stored end time each time.
+    assert.deepEqual(effects.filter(effect => effect[0] === "notify-teachers"), [
+        ["notify-teachers", inProgress.id, { sessionId: inProgress.id, finishedAt: firstEnd.toISOString() }],
+        ["notify-teachers", inProgress.id, { sessionId: inProgress.id, finishedAt: firstEnd.toISOString() }],
+    ]);
 
     // The update that records the time is committed before the step that
     // fails, and a resumption keeps it.
@@ -252,11 +260,13 @@ test("a session finished before V41 keeps no end time when the teacher's route f
 }, async () => {
     const teacher = await createTeacher();
     const finishedBefore = await createSession(teacher, 3);
-    const { finisher } = finisherWithFakes();
+    const { finisher, effects } = finisherWithFakes();
 
     assert.deepEqual(
         await finisher.finishActivity(String(finishedBefore.id)),
         { status: "finished", sessionId: finishedBefore.id, previousPhaseId: null },
     );
     assert.equal(await endTime(finishedBefore.id), null);
+    assert.deepEqual(effects.find(effect => effect[0] === "notify-teachers"),
+        ["notify-teachers", finishedBefore.id, { sessionId: finishedBefore.id, finishedAt: null }]);
 });
