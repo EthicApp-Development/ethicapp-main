@@ -42,6 +42,16 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends imagemagick poppler-utils \
     && rm -rf /var/lib/apt/lists/*
 
+# The backend's production dependencies, installed at build time from the
+# lockfile the tests ran with, so that a container starts without the npm
+# registry (#1457). devDependencies (nodemon, socket.io-client) are left out.
+# The development stack mounts the source over /app and keeps node_modules in
+# its own volumes, where the entrypoint installs every dependency.
+COPY ethicapp/backend/package*.json /app/backend/
+RUN cd /app/backend \
+    && npm ci --omit=dev --no-audit --no-fund \
+    && npm cache clean --force
+
 COPY --from=backend-test /tmp/backend-tests-passed /tmp/backend-tests-passed
 RUN rm /tmp/backend-tests-passed
 
@@ -75,10 +85,16 @@ COPY canonical-schemas/items/rankable-list/*.schema.json /canonical-schemas/item
 COPY ethicapp/entrypoint.sh /app/entrypoint.sh
 RUN chmod +x /app/entrypoint.sh /app/scripts/*.sh
 
+# Records what the install above was made from; a production start checks it
+# instead of installing.
+RUN /app/scripts/npm-dependency-state.sh /app/backend omit-dev \
+    > /app/backend/node_modules/.npm_dependency_state
+
 RUN cd /app/frontend \
     && npm ci \
     && /app/scripts/build-frontend-assets.sh \
-    && rm -rf /app/frontend/node_modules
+    && rm -rf /app/frontend/node_modules \
+    && npm cache clean --force
 
 # Persistent upload directory
 RUN mkdir -p /app/backend/uploads \
