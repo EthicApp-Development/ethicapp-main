@@ -28,6 +28,9 @@
  *   the target installation lacks or does not allow on cases;
  *   the top-level `droppedTags` lists each dropped tag once, whatever item
  *   dropped it, for a compact listing.
+ * - An import run again after its lease ended records the same summary as
+ *   an uninterrupted run: it reuses each item's stored entry
+ *   (import-checkpoints.js).
  * - Outcomes, reasons and tag reasons are stable kebab-case codes for the
  *   UI to translate, never messages. The only text a summary holds is the
  *   titles and the tag codes of the teacher's own package (V62, note 5).
@@ -44,11 +47,12 @@ export const CASE_IMPORT_OUTCOMES = Object.freeze({
     // Created with the package's UUID.
     IMPORTED:         "imported",
     // The package's UUID belongs to another teacher's case: created with a
-    // new UUID, derived from the import and the package's UUID
-    // (copyCaseUuid in case-import-plan.js).
+    // new UUID, derived from the importing teacher and the package's UUID
+    // (derivedItemUuid in case-import-plan.js).
     IMPORTED_AS_COPY: "imported-as-copy",
-    // The teacher already has a case with the package's UUID; it was left
-    // untouched (epic decision 4).
+    // The teacher already has a case with the package's UUID, or the copy
+    // an earlier import of the same package made under the derived UUID; it
+    // was left untouched (epic decision 4).
     ALREADY_PRESENT:  "already-present",
     // Nothing of the case was written; `reasons` says why.
     FAILED:           "failed",

@@ -12,12 +12,13 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { copyCaseUuid } from "../case-import-plan.js";
+import { derivedItemUuid } from "../case-import-plan.js";
 import { CASE_IMPORT_ERROR_CODES, createCaseImporter } from "../case-importer.js";
 import { PACKAGE_READ_ERROR_CODES, PackageReadError } from "../package-errors.js";
 
 const TEACHER = 7;
 const OTHER_TEACHER = 8;
+const NEW_TEACHER = 9;
 const IMPORT = { id: "5d1c3f9e-2a4b-4c6d-8e0f-1a2b3c4d5e6f", userId: TEACHER };
 const UUID_A = "3f2b8c1e-5a4d-4c6b-9e7f-1a2b3c4d5e6f";
 const UUID_B = "0b7e3c9a-2d4f-4e1a-b5c6-7d8e9f0a1b2c";
@@ -90,8 +91,13 @@ function fakePackage(cases, { streamErrors = {} } = {}) {
 // not roll back, as in PostgreSQL.
 function createFakeDatabase({ failures = {} } = {}) {
     let committed = {
-        users:   [{ id: TEACHER, mail: "ana@example.org", anonymized: false },
-            { id: OTHER_TEACHER, mail: "otro@example.org", anonymized: false }],
+        users:   [
+            { id: TEACHER, mail: "ana@example.org", firstname: "Ana", lastname: "Account", anonymized: false },
+            { id: OTHER_TEACHER, mail: "otro@example.org", firstname: "Otro", lastname: "Docente", anonymized: false },
+            { id: NEW_TEACHER, mail: "nora@example.org", firstname: "Nora", lastname: "Nueva", anonymized: false },
+        ],
+        // The stored item outcomes of each import being processed.
+        imports: { [IMPORT.id]: {} },
         cases:   [],
         authors: [{ id: 1, firstname: "Ana", lastname: "Existing", email: "ANA@example.org" }],
         links:   [],
@@ -120,7 +126,8 @@ function createFakeDatabase({ failures = {} } = {}) {
                     return { rows: [] };
                 },
                 release() {},
-                state: () => tx,
+                // A statement outside a transaction commits on its own.
+                state: () => tx ?? committed,
             };
         },
     };
@@ -134,7 +141,21 @@ function createFakeDatabase({ failures = {} } = {}) {
     const statements = client => ({
         async lockTeacher(userId) {
             const user = client.state().users.find(row => row.id === userId && !row.anonymized);
-            return user ? { id: user.id, mail: user.mail } : null;
+            return user
+                ? { id: user.id, mail: user.mail, firstname: user.firstname, lastname: user.lastname }
+                : null;
+        },
+        async loadOutcomes(importId) {
+            const outcomes = client.state().imports[importId];
+            return outcomes ? new Map(Object.entries(structuredClone(outcomes))) : null;
+        },
+        async recordOutcome(importId, key, outcome) {
+            const outcomes = client.state().imports[importId];
+            if (!outcomes) {
+                return false;
+            }
+            outcomes[key] = structuredClone(outcome);
+            return true;
         },
         async findCaseByUuid(uuid) {
             const row = client.state().cases.find(caseRow => caseRow.uuid === uuid);
@@ -167,13 +188,18 @@ function createFakeDatabase({ failures = {} } = {}) {
         async authorEntry(author, teacher) {
             const state = client.state();
             if (author.isTeacher && teacher.mail) {
-                const existing = state.authors.find(entry => entry.email.toLowerCase() === teacher.mail.toLowerCase());
-                return { authorId: existing.id, email: teacher.mail };
+                let existing = state.authors.find(entry => entry.email.toLowerCase() === teacher.mail.toLowerCase());
+                if (!existing) {
+                    nextAuthorId += 1;
+                    existing = { id: nextAuthorId, firstname: teacher.firstname, lastname: teacher.lastname, email: teacher.mail };
+                    state.authors.push(existing);
+                }
+                return { authorId: existing.id, email: teacher.mail, firstname: existing.firstname, lastname: existing.lastname };
             }
             nextAuthorId += 1;
             const email = `takeout-author-${nextAuthorId}@imported.invalid`;
             state.authors.push({ id: nextAuthorId, firstname: author.firstname, lastname: author.lastname, email });
-            return { authorId: nextAuthorId, email };
+            return { authorId: nextAuthorId, email, firstname: author.firstname, lastname: author.lastname };
         },
         async linkAuthor(link) {
             client.state().links.push(link);
@@ -197,6 +223,19 @@ function createFakeDatabase({ failures = {} } = {}) {
         statements,
         log,
         state: () => committed,
+        // Everything but the stored outcomes.
+        rows: () => {
+            const { imports, ...rows } = structuredClone(committed);
+            void imports;
+            return rows;
+        },
+        outcomes: importId => committed.imports[importId],
+        startImport(importId) {
+            committed.imports[importId] = {};
+        },
+        forgetImport(importId) {
+            delete committed.imports[importId];
+        },
         anonymize(userId) {
             committed.users.find(user => user.id === userId).anonymized = true;
         },
@@ -251,8 +290,11 @@ describe("case import (#1463)", () => {
         assert.equal(row.sourceLicenseCode, "CC-BY-SA-4.0");
         assert.equal(row.sourceTitle, "The bridge case");
         assert.equal(row.createdAt, "2026-03-02T14:05:00.000Z");
+        // The legacy columns name the teacher's own author entry, unchanged.
         assert.deepEqual([row.authorFirstname, row.authorLastname, row.authorEmail],
-            ["Ana", "Rojas", "ana@example.org"]);
+            ["Ana", "Existing", "ana@example.org"]);
+        assert.deepEqual(db.state().authors[0],
+            { id: 1, firstname: "Ana", lastname: "Existing", email: "ANA@example.org" });
         assert.deepEqual(fs.readFileSync(path.join(root, "cases", String(row.id), "case.pdf")), PDF);
 
         assert.deepEqual(db.state().links.map(link => [link.authorId, link.userId, link.order, link.primary]),
@@ -276,56 +318,81 @@ describe("case import (#1463)", () => {
         }]);
         assert.deepEqual([...result.localCases], [[UUID_A, { id: row.id, uuid: UUID_A, outcome: "imported" }]]);
         assert.deepEqual(progress, ["imported"]);
+        assert.deepEqual(db.outcomes(IMPORT.id), {
+            [`case:${UUID_A}`]: { entry: result.entries[0], local: { id: row.id, uuid: UUID_A } },
+        });
+    });
+
+    it("creates the teacher's missing author entry from the account, not the envelope", async () => {
+        const request = { id: "6e2d4f0a-3b5c-4d7e-9f1a-2b3c4d5e6f70", userId: NEW_TEACHER };
+        db.startImport(request.id);
+
+        await makeImporter().importCases({ importRequest: request, pkg: fakePackage([packageCase(UUID_A)]) });
+
+        const entry = db.state().authors.find(author => author.email === "nora@example.org");
+        assert.deepEqual([entry.firstname, entry.lastname], ["Nora", "Nueva"]);
+        const [row] = db.state().cases;
+        assert.deepEqual([row.authorFirstname, row.authorLastname], ["Nora", "Nueva"]);
+        assert.deepEqual(db.state().links[0], { caseId: row.id, authorId: entry.id, userId: NEW_TEACHER, order: 1, primary: true });
     });
 
     it("leaves the teacher's own case untouched and reports it already present", async () => {
         db.addCase({ id: 50, uuid: UUID_A, creator: TEACHER, title: "Edited later" });
-        const before = structuredClone(db.state());
+        const before = db.rows();
 
         const result = await makeImporter().importCases({
             importRequest: IMPORT, pkg: fakePackage([packageCase(UUID_A)]),
         });
 
-        assert.deepEqual(db.state(), before);
+        assert.deepEqual(db.rows(), before);
         assert.equal(result.entries[0].outcome, "already-present");
         assert.equal(result.entries[0].uuid, UUID_A);
         assert.deepEqual(result.localCases.get(UUID_A), { id: 50, uuid: UUID_A, outcome: "already-present" });
+        assert.deepEqual(db.outcomes(IMPORT.id)[`case:${UUID_A}`].local, { id: 50, uuid: UUID_A });
     });
 
-    it("copies another teacher's UUID under a derived UUID, once across re-runs", async () => {
+    it("copies another teacher's UUID under a UUID derived from the teacher", async () => {
+        db.addCase({ id: 50, uuid: UUID_A, creator: OTHER_TEACHER });
+
+        const result = await makeImporter().importCases({
+            importRequest: IMPORT, pkg: fakePackage([packageCase(UUID_A)]),
+        });
+
+        const copyUuid = derivedItemUuid({ userId: TEACHER, kind: "case", sourceUuid: UUID_A });
+        assert.equal(result.entries[0].outcome, "imported-as-copy");
+        assert.equal(result.entries[0].uuid, copyUuid);
+        assert.equal(db.state().cases.filter(row => row.uuid === copyUuid).length, 1);
+    });
+
+    it("finds the copy again in a later import, or creates it again once deleted", async () => {
         db.addCase({ id: 50, uuid: UUID_A, creator: OTHER_TEACHER });
         const importer = makeImporter();
         const pkg = fakePackage([packageCase(UUID_A)]);
+        const later = { id: "6e2d4f0a-3b5c-4d7e-9f1a-2b3c4d5e6f70", userId: TEACHER };
+        const latest = { id: "7f3e5a1b-4c6d-4e8f-8a2b-3c4d5e6f7081", userId: TEACHER };
+        db.startImport(later.id);
+        db.startImport(latest.id);
 
         const first = await importer.importCases({ importRequest: IMPORT, pkg });
-        const afterFirst = structuredClone(db.state());
-        const second = await importer.importCases({ importRequest: IMPORT, pkg });
+        const afterFirst = db.rows();
+        const second = await importer.importCases({ importRequest: later, pkg });
+        const secondRows = db.rows();
+        db.state().cases = db.state().cases.filter(row => row.uuid !== first.entries[0].uuid);
+        const third = await importer.importCases({ importRequest: latest, pkg });
 
-        const copyUuid = copyCaseUuid(IMPORT.id, UUID_A);
-        assert.equal(first.entries[0].outcome, "imported-as-copy");
-        assert.equal(first.entries[0].uuid, copyUuid);
-        assert.equal(db.state().cases.filter(row => row.uuid === copyUuid).length, 1);
-        assert.deepEqual(db.state(), afterFirst);
-        assert.equal(second.entries[0].outcome, "imported-as-copy");
-        assert.equal(second.entries[0].uuid, copyUuid);
-        assert.deepEqual(second.localCases.get(UUID_A), first.localCases.get(UUID_A));
-    });
-
-    it("reports a case an earlier run imported with the package's UUID as already present", async () => {
-        const importer = makeImporter();
-        const pkg = fakePackage([packageCase(UUID_A)]);
-
-        await importer.importCases({ importRequest: IMPORT, pkg });
-        const afterFirst = structuredClone(db.state());
-        const again = await importer.importCases({ importRequest: IMPORT, pkg });
-
-        assert.deepEqual(db.state(), afterFirst);
-        assert.equal(again.entries[0].outcome, "already-present");
+        assert.deepEqual(secondRows, afterFirst);
+        assert.deepEqual(second.entries[0], {
+            ...first.entries[0], outcome: "already-present", reasons: [], droppedTags: [],
+        });
+        assert.deepEqual(second.localCases.get(UUID_A), { ...first.localCases.get(UUID_A), outcome: "already-present" });
+        assert.equal(third.entries[0].outcome, "imported-as-copy");
+        assert.equal(third.entries[0].uuid, first.entries[0].uuid);
+        assert.notEqual(third.localCases.get(UUID_A).id, first.localCases.get(UUID_A).id);
     });
 
     it("fails a copy whose derived UUID belongs to another teacher", async () => {
         db.addCase({ id: 50, uuid: UUID_A, creator: OTHER_TEACHER });
-        db.addCase({ id: 51, uuid: copyCaseUuid(IMPORT.id, UUID_A), creator: OTHER_TEACHER });
+        db.addCase({ id: 51, uuid: derivedItemUuid({ userId: TEACHER, kind: "case", sourceUuid: UUID_A }), creator: OTHER_TEACHER });
 
         const result = await makeImporter().importCases({
             importRequest: IMPORT, pkg: fakePackage([packageCase(UUID_A)]),
@@ -334,6 +401,47 @@ describe("case import (#1463)", () => {
         assert.equal(result.entries[0].outcome, "failed");
         assert.deepEqual(result.entries[0].reasons, ["uuid-conflict"]);
         assert.equal(result.localCases.size, 0);
+        assert.deepEqual(db.outcomes(IMPORT.id)[`case:${UUID_A}`], { entry: result.entries[0], local: null });
+    });
+
+    it("re-runs the import from its stored outcomes: same entries, nothing written again", async () => {
+        db.addCase({ id: 50, uuid: UUID_B, creator: OTHER_TEACHER });
+        const noPdf = packageCase(UUID_A, { files: { pdf: null, representation: null, renderedPages: [] } });
+        const copied = packageCase(UUID_B);
+        const pkg = fakePackage([noPdf, copied]);
+        const importer = makeImporter();
+        const controller = new AbortController();
+
+        // The first run stops after its first case, as a dead process would.
+        await assert.rejects(importer.importCases({
+            importRequest: IMPORT, pkg, signal: controller.signal, onCaseDone: async () => controller.abort(),
+        }), { code: CASE_IMPORT_ERROR_CODES.IMPORT_CANCELLED });
+        const progress = [];
+        const rerun = await importer.importCases({
+            importRequest: IMPORT, pkg, onCaseDone: async entry => progress.push(entry.sourceUuid),
+        });
+        const afterRerun = db.rows();
+        const again = await importer.importCases({ importRequest: IMPORT, pkg });
+
+        assert.deepEqual(rerun.entries.map(entry => [entry.outcome, entry.reasons]), [
+            ["imported", ["pdf-missing", "tags-dropped"]],
+            ["imported-as-copy", ["tags-dropped"]],
+        ]);
+        assert.equal(rerun.entries[0].droppedTags.length, 1);
+        assert.deepEqual(progress, [UUID_A, UUID_B]);
+        assert.deepEqual(again.entries, rerun.entries);
+        assert.deepEqual([...again.localCases], [...rerun.localCases]);
+        assert.deepEqual(db.rows(), afterRerun);
+        assert.equal(db.state().cases.length, 3);
+    });
+
+    it("stops with IMPORT_CANCELLED when the import row is gone", async () => {
+        db.forgetImport(IMPORT.id);
+
+        await assert.rejects(makeImporter().importCases({
+            importRequest: IMPORT, pkg: fakePackage([packageCase(UUID_A)]),
+        }), { code: CASE_IMPORT_ERROR_CODES.IMPORT_CANCELLED });
+        assert.deepEqual(db.state().cases, []);
     });
 
     it("imports a case without a PDF, and drops unknown languages and lineage licenses", async () => {

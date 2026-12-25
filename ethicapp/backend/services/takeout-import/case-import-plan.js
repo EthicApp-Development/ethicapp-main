@@ -4,14 +4,16 @@ import { DROPPED_TAG_REASONS } from "./import-summary.js";
 
 /**
  * The pure parts of the case import (#1463, epic #1460): the UUID of a copy,
- * the author entries, videos and documents of a case envelope
+ * the importing teacher's author name, the author entries, videos and
+ * documents of a case envelope
  * (takeout-case-envelope/v1) as the tables take them, and the split of its
  * tags into those the installation has and those it drops.
  */
 
-// The namespace of copyCaseUuid. Fixed forever: changing it would make an
-// import that runs again create a second copy of each case it copied.
-export const CASE_COPY_UUID_NAMESPACE = "833f68e2-2a2c-44cf-a8ad-633d85b537e1";
+// The namespace of derivedItemUuid. Fixed forever: changing it would make a
+// later import of the same package by the same teacher create a second copy
+// of each case or design it copied.
+export const IMPORT_COPY_UUID_NAMESPACE = "833f68e2-2a2c-44cf-a8ad-633d85b537e1";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -42,20 +44,49 @@ export function uuidV5(namespace, name) {
         .join("-");
 }
 
+// The kinds of item a copy UUID is derived for.
+export const IMPORT_ITEM_KINDS = Object.freeze({ CASE: "case", DESIGN: "design" });
+
 /**
- * The UUID of the copy an import makes of a case whose UUID belongs to
- * another teacher (epic decision 4). It depends only on the import and the
- * package's UUID, so an import that runs again after its lease ended finds
- * the copy it made and does not make a second one; another import of the
- * same package makes a copy of its own.
- * @param {string} importId - takeout_imports.id.
- * @param {string} sourceUuid - The case's UUID in the package.
+ * The UUID of the copy an import makes of a case or design whose UUID
+ * belongs to another teacher (epic decision 4). It depends only on the
+ * importing teacher, the item's kind and its UUID in the package, never on
+ * the import: an import run again after its lease ended, and any later import
+ * of the same package by the same teacher, find the copy already made instead
+ * of making another one. Another teacher gets a copy of their own.
+ * @param {Object} item
+ * @param {number|string} item.userId - The importing teacher.
+ * @param {"case"|"design"} item.kind - One of IMPORT_ITEM_KINDS.
+ * @param {string} item.sourceUuid - The item's UUID in the package.
  * @returns {string}
  */
-export function copyCaseUuid(importId, sourceUuid) {
-    const importPart = String(importId).toLowerCase();
+export function derivedItemUuid({ userId, kind, sourceUuid }) {
+    if (!Object.values(IMPORT_ITEM_KINDS).includes(kind)) {
+        throw new TypeError("Unknown import item kind.");
+    }
+    if (!Number.isSafeInteger(Number(userId)) || Number(userId) <= 0) {
+        throw new TypeError("derivedItemUuid needs the teacher's user id.");
+    }
     const sourcePart = String(sourceUuid).toLowerCase();
-    return uuidV5(CASE_COPY_UUID_NAMESPACE, `takeout-import/${importPart}/case/${sourcePart}`);
+    return uuidV5(IMPORT_COPY_UUID_NAMESPACE,
+        `takeout-import/user/${Number(userId)}/${kind}/${sourcePart}`);
+}
+
+/**
+ * The name of the importing teacher's own author entry, from the account
+ * (the users row), never from the package: the entry is the account's, and
+ * every later case of the teacher shares it. The account's first and last
+ * names, or else its name as the first name.
+ * @param {{ firstname?: string|null, lastname?: string|null, name?: string|null }} account
+ * @returns {{ firstname: string, lastname: string }}
+ */
+export function accountAuthorName(account) {
+    const firstname = String(account?.firstname ?? "").trim();
+    const lastname = String(account?.lastname ?? "").trim();
+    if (firstname || lastname) {
+        return { firstname, lastname };
+    }
+    return { firstname: String(account?.name ?? "").trim(), lastname: "" };
 }
 
 /**

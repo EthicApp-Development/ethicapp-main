@@ -2,7 +2,8 @@ import { replaceCaseDocuments } from "../../helpers/case-documents.js";
 import { replaceCaseVideos } from "../../helpers/case-videos.js";
 import { PRIVATE_VISIBILITY } from "../../helpers/sharing-policy-helper.js";
 import { ENQUEUE_CASE_JOB_SQL } from "../../workers/pdf-render-job-statements.js";
-import { importedAuthorEmail } from "./case-import-plan.js";
+import { accountAuthorName, importedAuthorEmail } from "./case-import-plan.js";
+import { loadItemOutcomes, recordItemOutcome } from "./import-checkpoints.js";
 
 /**
  * The statements of the case import (#1463, epic #1460), each run on the
@@ -18,7 +19,7 @@ import { importedAuthorEmail } from "./case-import-plan.js";
 // the account anonymized and writes nothing. No row: the account is gone or
 // anonymized.
 export const LOCK_TEACHER_SQL = `
-    SELECT id, mail
+    SELECT id, mail, firstname, lastname, name
     FROM users
     WHERE id = $1
       AND anonymized_at IS NULL
@@ -84,18 +85,20 @@ export const INSERT_CASE_SQL = `
 `;
 
 // The teacher's own author entry, by the account's email: created with the
-// envelope's names when there is none; an existing entry keeps its names,
-// which other cases share.
+// account's names ($1, $2) when there is none, never the package's; an
+// existing entry is kept unchanged, as other cases share it.
 export const TEACHER_AUTHOR_SQL = `
     WITH inserted AS (
         INSERT INTO ethical_case_author (author_firstname, author_lastname, author_email)
         VALUES ($1, $2, $3)
         ON CONFLICT ((LOWER(author_email))) DO NOTHING
-        RETURNING id
+        RETURNING id, author_firstname, author_lastname
     )
-    SELECT id FROM inserted
+    SELECT id, author_firstname, author_lastname FROM inserted
     UNION ALL
-    SELECT id FROM ethical_case_author WHERE LOWER(author_email) = LOWER($3)
+    SELECT id, author_firstname, author_lastname
+    FROM ethical_case_author
+    WHERE LOWER(author_email) = LOWER($3)
     LIMIT 1
 `;
 
@@ -127,10 +130,26 @@ async function rowsOf(client, sql, params) {
  */
 export function caseImportStatements(client) {
     return {
-        /** @returns {Promise<{ id: number, mail: string|null }|null>} */
+        /**
+         * @returns {Promise<{ id: number, mail: string|null, firstname: string,
+         *   lastname: string }|null>} The account, its author name from
+         *   accountAuthorName().
+         */
         async lockTeacher(userId) {
             const [row] = await rowsOf(client, LOCK_TEACHER_SQL, [userId]);
-            return row ? { id: Number(row.id), mail: row.mail ?? null } : null;
+            return row
+                ? { id: Number(row.id), mail: row.mail ?? null, ...accountAuthorName(row) }
+                : null;
+        },
+
+        /** The import's stored item outcomes (import-checkpoints.js), or null. */
+        loadOutcomes(importId) {
+            return loadItemOutcomes(client, importId);
+        },
+
+        /** Stores an item's outcome; false when the import is gone. */
+        recordOutcome(importId, key, outcome) {
+            return recordItemOutcome(client, importId, key, outcome);
         },
 
         /** @returns {Promise<{ id: number, uuid: string, creator: number }|null>} */
@@ -210,23 +229,33 @@ export function caseImportStatements(client) {
         },
 
         /**
-         * The author entry of one planned author: the teacher's own entry
-         * for an author with `isTeacher` when the account has an email, or
-         * else a new entry with an address of the .invalid domain.
-         * @returns {Promise<{ authorId: number, email: string }>}
+         * The author entry of one planned author: for an author with
+         * `isTeacher`, the account's own entry (by its email, created from
+         * the account's names when missing); for any other, a new entry with
+         * the envelope's names and an address of the .invalid domain.
+         * @returns {Promise<{ authorId: number, email: string, firstname: string,
+         *   lastname: string }>} The entry, with the names it holds.
          */
         async authorEntry(author, teacher) {
             if (author.isTeacher && teacher.mail) {
                 const [row] = await rowsOf(client, TEACHER_AUTHOR_SQL,
-                    [author.firstname, author.lastname, teacher.mail]);
-                return { authorId: Number(row.id), email: teacher.mail };
+                    [teacher.firstname, teacher.lastname, teacher.mail]);
+                return {
+                    authorId:  Number(row.id),
+                    email:     teacher.mail,
+                    firstname: row.author_firstname,
+                    lastname:  row.author_lastname,
+                };
             }
+            const names = author.isTeacher
+                ? { firstname: teacher.firstname, lastname: teacher.lastname }
+                : { firstname: author.firstname, lastname: author.lastname };
             const [{ id }] = await rowsOf(client, NEXT_AUTHOR_ID_SQL, []);
             const authorId = Number(id);
             const email = importedAuthorEmail(authorId);
             await client.query(INSERT_AUTHOR_SQL,
-                [authorId, author.firstname, author.lastname, email]);
-            return { authorId, email };
+                [authorId, names.firstname, names.lastname, email]);
+            return { authorId, email, ...names };
         },
 
         async linkAuthor({ caseId, authorId, userId, order, primary }) {

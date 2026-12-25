@@ -5,9 +5,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-    CASE_COPY_UUID_NAMESPACE,
+    IMPORT_COPY_UUID_NAMESPACE,
+    accountAuthorName,
     classifyCaseTags,
-    copyCaseUuid,
+    derivedItemUuid,
     importedAuthorEmail,
     legacyAuthorOf,
     planCaseAuthors,
@@ -22,7 +23,6 @@ import {
     IMPORT_SUMMARY_SCHEMA_VERSION,
 } from "../import-summary.js";
 
-const IMPORT_ID = "5d1c3f9e-2a4b-4c6d-8e0f-1a2b3c4d5e6f";
 const SOURCE_UUID = "3f2b8c1e-5a4d-4c6b-9e7f-1a2b3c4d5e6f";
 
 describe("case import plan (#1463)", () => {
@@ -33,16 +33,27 @@ describe("case import plan (#1463)", () => {
         assert.throws(() => uuidV5("not-a-uuid", "name"), TypeError);
     });
 
-    it("derives a copy's UUID from the import and the package's UUID only", () => {
-        const first = copyCaseUuid(IMPORT_ID, SOURCE_UUID);
+    it("derives a copy's UUID from the teacher, the item kind and the package's UUID only", () => {
+        const first = derivedItemUuid({ userId: 7, kind: "case", sourceUuid: SOURCE_UUID });
         assert.match(first, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-        assert.equal(copyCaseUuid(IMPORT_ID.toUpperCase(), SOURCE_UUID.toUpperCase()), first);
-        assert.notEqual(copyCaseUuid("6e2d4f0a-3b5c-4d7e-9f1a-2b3c4d5e6f70", SOURCE_UUID), first);
+        assert.equal(derivedItemUuid({ userId: "7", kind: "case", sourceUuid: SOURCE_UUID.toUpperCase() }), first);
+        assert.notEqual(derivedItemUuid({ userId: 8, kind: "case", sourceUuid: SOURCE_UUID }), first);
+        assert.notEqual(derivedItemUuid({ userId: 7, kind: "design", sourceUuid: SOURCE_UUID }), first);
         assert.notEqual(first, SOURCE_UUID);
-        // The namespace is part of the contract: a re-run must find its copy.
-        assert.equal(CASE_COPY_UUID_NAMESPACE, "833f68e2-2a2c-44cf-a8ad-633d85b537e1");
-        assert.equal(first, uuidV5(CASE_COPY_UUID_NAMESPACE,
-            `takeout-import/${IMPORT_ID}/case/${SOURCE_UUID}`));
+        // The namespace and the name are part of the contract: a later import
+        // must find the copy an earlier one made.
+        assert.equal(IMPORT_COPY_UUID_NAMESPACE, "833f68e2-2a2c-44cf-a8ad-633d85b537e1");
+        assert.equal(first, uuidV5(IMPORT_COPY_UUID_NAMESPACE, `takeout-import/user/7/case/${SOURCE_UUID}`));
+        assert.throws(() => derivedItemUuid({ userId: 7, kind: "activity", sourceUuid: SOURCE_UUID }), TypeError);
+        assert.throws(() => derivedItemUuid({ userId: 0, kind: "case", sourceUuid: SOURCE_UUID }), TypeError);
+    });
+
+    it("names the teacher's own author entry from the account", () => {
+        assert.deepEqual(accountAuthorName({ firstname: " Nora ", lastname: "Nueva", name: "N" }),
+            { firstname: "Nora", lastname: "Nueva" });
+        assert.deepEqual(accountAuthorName({ firstname: null, lastname: "", name: " Nora Nueva " }),
+            { firstname: "Nora Nueva", lastname: "" });
+        assert.deepEqual(accountAuthorName({}), { firstname: "", lastname: "" });
     });
 
     it("gives authors without an email an address of the .invalid domain", () => {

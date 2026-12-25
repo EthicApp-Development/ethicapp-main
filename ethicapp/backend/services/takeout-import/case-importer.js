@@ -6,14 +6,16 @@ import { pipeline } from "node:stream/promises";
 
 import { uploadPublicPathToAbsolute } from "../../helpers/case-copy.js";
 import {
+    IMPORT_ITEM_KINDS,
     classifyCaseTags,
-    copyCaseUuid,
+    derivedItemUuid,
     legacyAuthorOf,
     planCaseAuthors,
     planCaseDocuments,
     planCaseVideos,
 } from "./case-import-plan.js";
 import { caseImportStatements } from "./case-import-statements.js";
+import { itemOutcomeKey } from "./import-checkpoints.js";
 import {
     CASE_IMPORT_OUTCOMES as OUTCOMES,
     CASE_IMPORT_REASONS as REASONS,
@@ -33,33 +35,37 @@ import { PackageReadError } from "./package-errors.js";
  *    - a case of the teacher's with the package's UUID is left untouched:
  *      `already-present`;
  *    - a case of another teacher's with it: the case is created with the
- *      UUID copyCaseUuid(import id, package UUID): `imported-as-copy`. A case
- *      of the teacher's that already has that UUID is the copy this import
- *      made in an earlier run, and is reported the same way without
- *      writing anything;
+ *      UUID derivedItemUuid(teacher, "case", package UUID):
+ *      `imported-as-copy`. When the teacher already has a case with that
+ *      UUID, the copy an earlier import of the same package made, it is
+ *      left untouched: `already-present`. When another teacher has it, the
+ *      case fails with `uuid-conflict`;
  *    - otherwise the case keeps the package's UUID: `imported`;
  * 3. writes the case row (private, owned by the teacher, `archived` and the
- *    times kept, no local lineage references), its authors (names and order
- *    as in the envelope; an author with `isTeacher` linked to the teacher),
- *    the tags the installation has (the rest dropped and reported), the
- *    videos and the documents;
+ *    times kept, no local lineage references), its authors (order as in the
+ *    envelope; an author with `isTeacher` linked to the teacher through the
+ *    account's own author entry, named from the account), the tags the
+ *    installation has (the rest dropped and reported), the videos and the
+ *    documents;
  * 4. streams the PDF out of the package into the case's upload directory
  *    (`/uploads/cases/<id>/case.pdf`, served only through the protected
  *    uploads routes), and queues its render with the case. The package's
- *    representation and rendered pages are not imported (epic decision 5).
+ *    representation and rendered pages are not imported (epic decision 5);
+ * 5. stores the case's summary entry and local case in
+ *    takeout_imports.item_outcomes (import-checkpoints.js), also for an
+ *    `already-present` case.
  *
  * A failure of one case (an unknown license, a UUID conflict, a database or
- * file error) rolls back that case only, deletes the PDF it wrote, and is
- * reported with a stable reason; the import goes on. A failure that is not
- * about one case stops the import: the account gone or anonymized, the
- * import cancelled (`signal`), or the package failing as it is read again
- * (a PackageReadError: the file changed after validation).
+ * file error) rolls back that case only and deletes the PDF it wrote; its
+ * `failed` entry is then stored on its own, and the import goes on. A
+ * failure that is not about one case stops the import: the account gone or
+ * anonymized, the import cancelled (`signal`, or the import row gone), or
+ * the package failing as it is read again (a PackageReadError: the file
+ * changed after validation).
  *
- * Running the same import again, after its lease ended, writes nothing for
- * the cases an earlier run committed: a case created with the package's UUID
- * is then the teacher's and is reported `already-present` (nothing tells it
- * apart from a case the teacher already had), and a copy is found by its
- * derived UUID and reported `imported-as-copy` again.
+ * An import run again after its lease ended reuses the stored entry of every
+ * case an earlier run finished with and skips that case, so its summary is
+ * the one an uninterrupted run would have recorded.
  */
 
 export const CASE_IMPORT_ERROR_CODES = Object.freeze({
@@ -159,7 +165,7 @@ export function createCaseImporter({
     }
 
     // The author entries of the case's authors, before its row, which names
-    // its legacy author by email.
+    // its legacy author.
     async function authorEntries(db, plannedAuthors, teacher) {
         const entries = [];
         for (const author of plannedAuthors) {
@@ -168,8 +174,7 @@ export function createCaseImporter({
         return entries;
     }
 
-    // Writes one new case in the open transaction; returns its summary
-    // entry's outcome and reasons.
+    // Writes one new case in the open transaction.
     async function writeCase(db, { importRequest, pkg, packageCase, teacher, uuid, written }) {
         const { envelope } = packageCase;
         const reasons = [];
@@ -212,8 +217,8 @@ export function createCaseImporter({
             id:                  caseId,
             uuid,
             title:               envelope.title,
-            authorFirstname:     legacyAuthor?.firstname ?? null,
-            authorLastname:      legacyAuthor?.lastname ?? null,
+            authorFirstname:     legacyEntry?.firstname ?? null,
+            authorLastname:      legacyEntry?.lastname ?? null,
             authorEmail:         legacyEntry?.email ?? null,
             pdfPath,
             creator:             teacher.id,
@@ -260,7 +265,7 @@ export function createCaseImporter({
     }
 
     // Decides what to do with one case and does it, in the open transaction.
-    async function importInTransaction(db, context) {
+    async function decideAndWrite(db, context) {
         const { importRequest, packageCase } = context;
         const teacher = await db.lockTeacher(importRequest.userId);
         if (!teacher) {
@@ -274,11 +279,15 @@ export function createCaseImporter({
         let uuid = packageCase.caseUuid;
         let outcome = OUTCOMES.IMPORTED;
         if (existing) {
-            uuid = copyCaseUuid(importRequest.id, packageCase.caseUuid);
+            uuid = derivedItemUuid({
+                userId:     teacher.id,
+                kind:       IMPORT_ITEM_KINDS.CASE,
+                sourceUuid: packageCase.caseUuid,
+            });
             outcome = OUTCOMES.IMPORTED_AS_COPY;
             const copy = await db.findCaseByUuid(uuid);
             if (copy && copy.creator === teacher.id) {
-                return { outcome, caseId: copy.id, uuid: copy.uuid };
+                return { outcome: OUTCOMES.ALREADY_PRESENT, caseId: copy.id, uuid: copy.uuid };
             }
             if (copy) {
                 throw new CaseImportFailure(REASONS.UUID_CONFLICT);
@@ -288,16 +297,60 @@ export function createCaseImporter({
         return { outcome, uuid, ...written };
     }
 
+    function outcomeOf(packageCase, result) {
+        return {
+            entry: caseSummaryEntry({
+                sourceUuid:  packageCase.caseUuid,
+                uuid:        result.uuid,
+                title:       packageCase.envelope.title,
+                outcome:     result.outcome,
+                reasons:     result.reasons,
+                droppedTags: result.droppedTags,
+            }),
+            local: result.outcome === OUTCOMES.FAILED
+                ? null
+                : { id: result.caseId, uuid: result.uuid },
+        };
+    }
+
+    async function storeOutcome(db, importId, packageCase, outcome) {
+        const key = itemOutcomeKey(IMPORT_ITEM_KINDS.CASE, packageCase.caseUuid);
+        if (!await db.recordOutcome(importId, key, outcome)) {
+            throw importStoppedError(CASE_IMPORT_ERROR_CODES.IMPORT_CANCELLED);
+        }
+    }
+
+    // Stores a failed case's outcome after its rollback, on its own.
+    async function storeFailure(pool, importRequest, packageCase, reason) {
+        const outcome = outcomeOf(packageCase, { outcome: OUTCOMES.FAILED, reasons: [reason] });
+        const client = await pool.connect();
+        try {
+            await storeOutcome(statements(client), importRequest.id, packageCase, outcome);
+        } finally {
+            client.release();
+        }
+        return outcome;
+    }
+
+    function isImportLevel(error) {
+        return error instanceof PackageReadError || (typeof error?.code === "string"
+            && Object.values(CASE_IMPORT_ERROR_CODES).includes(error.code));
+    }
+
+    // Imports one case and stores its outcome; resolves to that outcome.
     async function importOneCase(pool, { importRequest, pkg, packageCase }) {
         const written = [];
         const client = await pool.connect();
         let broken = false;
+        let reason;
         try {
             await client.query("BEGIN");
-            const result = await importInTransaction(statements(client),
-                { importRequest, pkg, packageCase, written });
+            const db = statements(client);
+            const outcome = outcomeOf(packageCase, await decideAndWrite(db,
+                { importRequest, pkg, packageCase, written }));
+            await storeOutcome(db, importRequest.id, packageCase, outcome);
             await client.query("COMMIT");
-            return result;
+            return outcome;
         } catch (error) {
             try {
                 await client.query("ROLLBACK");
@@ -307,35 +360,37 @@ export function createCaseImporter({
             for (const absolutePath of written) {
                 await removeQuietly(absolutePath);
             }
-            if (error instanceof CaseImportFailure) {
-                return { outcome: OUTCOMES.FAILED, reasons: [error.reason] };
-            }
-            if (error instanceof PackageReadError || typeof error?.code === "string"
-                && Object.values(CASE_IMPORT_ERROR_CODES).includes(error.code)) {
+            if (isImportLevel(error)) {
                 throw error;
             }
-            const reason = error?.code === UNIQUE_VIOLATION
-                && error?.constraint === "idx_ethical_cases_case_uuid"
-                ? REASONS.UUID_CONFLICT
-                : REASONS.WRITE_FAILED;
-            // The code only: a database message may quote the case's values.
-            logger.warn(`[takeout-import] A case of import ${importRequest.id} failed: `
-                + `${reason} (${error?.code ?? "no code"}).`);
-            return { outcome: OUTCOMES.FAILED, reasons: [reason] };
+            if (error instanceof CaseImportFailure) {
+                reason = error.reason;
+            } else {
+                reason = error?.code === UNIQUE_VIOLATION
+                    && error?.constraint === "idx_ethical_cases_case_uuid"
+                    ? REASONS.UUID_CONFLICT
+                    : REASONS.WRITE_FAILED;
+                // The code only: a database message may quote the case's values.
+                logger.warn(`[takeout-import] A case of import ${importRequest.id} failed: `
+                    + `${reason} (${error?.code ?? "no code"}).`);
+            }
         } finally {
             client.release(broken);
         }
+        return storeFailure(pool, importRequest, packageCase, reason);
     }
 
     /**
-     * Imports the package's cases, in the package's order.
+     * Imports the package's cases, in the package's order. A case whose
+     * outcome an earlier run of the import stored is not imported again:
+     * its stored outcome is reused.
      * @param {Object} options
      * @param {{ id: string, userId: number }} options.importRequest
      * @param {Object} options.pkg - readTakeoutPackage()'s result.
      * @param {AbortSignal} [options.signal]
      * @param {(entry: object) => Promise<void>} [options.onCaseDone] - Called
-     *     after each case with its summary entry (the pipeline reports
-     *     progress there).
+     *     after each case, stored ones included, with its summary entry (the
+     *     pipeline reports progress there).
      * @returns {Promise<{
      *   entries: Array<object>,
      *   localCases: Map<string, { id: number, uuid: string, outcome: string }>,
@@ -345,30 +400,38 @@ export function createCaseImporter({
      */
     async function importCases({ importRequest, pkg, signal, onCaseDone = async () => {} }) {
         const pool = await getPool();
+        const stored = await loadStoredOutcomes(pool, importRequest.id);
         const entries = [];
         const localCases = new Map();
         for (const packageCase of pkg.cases) {
             throwIfCancelled(signal);
-            const result = await importOneCase(pool, { importRequest, pkg, packageCase });
-            const entry = caseSummaryEntry({
-                sourceUuid:  packageCase.caseUuid,
-                uuid:        result.uuid,
-                title:       packageCase.envelope.title,
-                outcome:     result.outcome,
-                reasons:     result.reasons,
-                droppedTags: result.droppedTags,
-            });
+            const key = itemOutcomeKey(IMPORT_ITEM_KINDS.CASE, packageCase.caseUuid);
+            const { entry, local } = stored.get(key)
+                ?? await importOneCase(pool, { importRequest, pkg, packageCase });
             entries.push(entry);
-            if (result.outcome !== OUTCOMES.FAILED) {
+            if (local) {
                 localCases.set(packageCase.caseUuid, {
-                    id:      result.caseId,
-                    uuid:    result.uuid,
-                    outcome: result.outcome,
+                    id:      Number(local.id),
+                    uuid:    local.uuid,
+                    outcome: entry.outcome,
                 });
             }
             await onCaseDone(entry);
         }
         return { entries, localCases };
+    }
+
+    async function loadStoredOutcomes(pool, importId) {
+        const client = await pool.connect();
+        try {
+            const stored = await statements(client).loadOutcomes(importId);
+            if (!stored) {
+                throw importStoppedError(CASE_IMPORT_ERROR_CODES.IMPORT_CANCELLED);
+            }
+            return stored;
+        } finally {
+            client.release();
+        }
     }
 
     return { importCases };

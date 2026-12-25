@@ -32,7 +32,7 @@ import pg from "pg";
 
 import { GENERIC_ACTIVITY_FORMAT } from "../../takeout/activity-exporter.js";
 import { createTakeoutPackageBuilder } from "../../takeout/takeout-package-builder.js";
-import { copyCaseUuid } from "../case-import-plan.js";
+import { derivedItemUuid } from "../case-import-plan.js";
 import { caseImportStatements } from "../case-import-statements.js";
 import { CASE_IMPORT_ERROR_CODES, createCaseImporter } from "../case-importer.js";
 import { createImportPipeline } from "../import-pipeline.js";
@@ -68,14 +68,41 @@ test.after(async () => {
 
 const silentLogger = { info() {}, warn() {}, error() {} };
 
-async function createTeacher(name = "Ana Rojas") {
+// A teacher whose account names differ from the package's author names
+// (Ana Rojas), so that the tests tell which one an author entry took.
+async function createTeacher({ firstname = "Beatriz", lastname = "Bravo" } = {}) {
     const [row] = await query(
-        `INSERT INTO users (name, mail, role)
-         VALUES ($1, $2, 'P')
+        `INSERT INTO users (name, firstname, lastname, mail, role)
+         VALUES ($1, $2, $3, $4, 'P')
          RETURNING id`,
-        [name, `it-1463-${randomUUID()}@integration.test`]
+        [`${firstname} ${lastname}`, firstname, lastname, `it-1463-${randomUUID()}@integration.test`]
     );
     return Number(row.id);
+}
+
+// An import being processed, as the processor leaves it once claimed; the
+// case import stores each case's outcome in its row.
+async function startImport(userId, importId = randomUUID()) {
+    await query(
+        `INSERT INTO takeout_imports (id, user_id, status, file_path, size_bytes, stage)
+         VALUES ($1, $2, 'processing', $3, 1, 'validating')`,
+        [importId, userId, takeoutImportPackagePath(userId, importId)]
+    );
+    return importId;
+}
+
+async function finishImport(importId) {
+    await query(
+        `UPDATE takeout_imports
+         SET status = 'completed', finished_at = now(), file_path = NULL
+         WHERE id = $1`,
+        [importId]
+    );
+}
+
+async function storedOutcomes(importId) {
+    const [row] = await query("SELECT item_outcomes FROM takeout_imports WHERE id = $1", [importId]);
+    return row.item_outcomes;
 }
 
 // The tag of the canonical case envelope, usable for cases.
@@ -125,18 +152,28 @@ function makePipeline(uploadsRoot, options) {
     });
 }
 
-async function runPipeline(runImport, { userId, packagePath, importId = randomUUID() }) {
+// Runs the pipeline for an import: a new one unless `importId` names one
+// still being processed (a re-run after its lease ended). The import is
+// finished once the run succeeds, unless `finish` is false. `stillThere`
+// answers each progress report, as the processor's store does.
+async function runPipeline(runImport, {
+    userId, packagePath, importId = null, finish = true, stillThere = () => true,
+}) {
+    const id = importId ?? await startImport(userId);
     const progress = [];
     const result = await runImport({
-        importRequest:  { id: importId, userId },
+        importRequest:  { id, userId },
         packagePath,
         signal:         new AbortController().signal,
         reportProgress: async (report) => {
             progress.push(report);
-            return true;
+            return stillThere(report);
         },
     });
-    return { ...result, progress, importId };
+    if (finish) {
+        await finishImport(id);
+    }
+    return { ...result, progress, importId: id };
 }
 
 async function caseRow(uuid) {
@@ -214,8 +251,8 @@ async function assertImportedExampleCase({ uuid, teacherId, tagId, root, importI
         commercial_source:        null,
         language_code:            "es_CL",
         archived:                 false,
-        author_firstname:         "Ana",
-        author_lastname:          "Rojas",
+        author_firstname:         "Beatriz",
+        author_lastname:          "Bravo",
         author_email:             teacher.mail,
         created_at:               "2026-03-02T14:05:00",
     });
@@ -223,7 +260,7 @@ async function assertImportedExampleCase({ uuid, teacherId, tagId, root, importI
     const related = await relatedRows(row.id);
     assert.equal(related.authors.length, 2);
     assert.deepEqual(related.authors[0], {
-        author_firstname: "Ana", author_lastname: "Rojas", author_email: teacher.mail,
+        author_firstname: "Beatriz", author_lastname: "Bravo", author_email: teacher.mail,
         user_id: teacherId, author_order: 1, is_primary: true,
     });
     assert.deepEqual({ ...related.authors[1], author_email: undefined }, {
@@ -359,36 +396,146 @@ test("case import: a second import of the same package finds every case already 
     fs.rmSync(root, { recursive: true, force: true });
 });
 
-test("case import: another teacher's UUID becomes a copy with a derived UUID, created once", {
+test("case import: another teacher's UUID becomes a copy under a UUID derived from the teacher, once", {
     skip: SKIP_REASON,
 }, async () => {
     await forgetFixtureCase();
     const tagId = await ensureExampleTag();
-    const owner = await createTeacher("Owner");
+    const owner = await createTeacher({ firstname: "Olga", lastname: "Owner" });
     const teacherId = await createTeacher();
     const root = makeRoot();
     const uploadsRoot = path.join(root, "uploads");
     const packagePath = await writeV2Package(fs.mkdtempSync(path.join(root, "package-")));
     const runImport = makePipeline(uploadsRoot);
-    const importId = randomUUID();
 
     await runPipeline(runImport, { userId: owner, packagePath });
     const ownersCase = await snapshot([CASE_UUID]);
-    const first = await runPipeline(runImport, { userId: teacherId, packagePath, importId });
-    const copyUuid = copyCaseUuid(importId, CASE_UUID);
+    const first = await runPipeline(runImport, { userId: teacherId, packagePath, finish: false });
+    const copyUuid = derivedItemUuid({ userId: teacherId, kind: "case", sourceUuid: CASE_UUID });
     const afterFirst = await snapshot([CASE_UUID, copyUuid]);
     // The lease ended: the same import runs again from the start.
-    const again = await runPipeline(runImport, { userId: teacherId, packagePath, importId });
+    const again = await runPipeline(runImport, { userId: teacherId, packagePath, importId: first.importId });
+    const afterAgain = await snapshot([CASE_UUID, copyUuid]);
+    // A later import of the same package by the same teacher.
+    const later = await runPipeline(runImport, { userId: teacherId, packagePath });
 
     assert.deepEqual(first.summary.cases.map(entry => [entry.uuid, entry.outcome]),
         [[copyUuid, "imported-as-copy"]]);
-    await assertImportedExampleCase({ uuid: copyUuid, teacherId, tagId, root: uploadsRoot, importId });
+    await assertImportedExampleCase({
+        uuid: copyUuid, teacherId, tagId, root: uploadsRoot, importId: first.importId,
+    });
     assert.deepEqual(afterFirst.cases[0], ownersCase.cases[0]);
+    assert.deepEqual(again.summary, first.summary);
+    assert.deepEqual(afterAgain, afterFirst);
+    assert.deepEqual(later.summary.cases.map(entry => [entry.uuid, entry.outcome]),
+        [[copyUuid, "already-present"]]);
     assert.deepEqual(await snapshot([CASE_UUID, copyUuid]), afterFirst);
-    assert.deepEqual(again.summary.cases, first.summary.cases);
     const [{ count }] = await query(
         "SELECT count(*)::integer AS count FROM ethical_cases WHERE creator = $1", [teacherId]);
     assert.equal(count, 1);
+    fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("case import: a re-run after an interruption records the summary of an uninterrupted run", {
+    skip: SKIP_REASON,
+}, async () => {
+    await ensureExampleTag();
+    const root = makeRoot();
+    const uploadsRoot = path.join(root, "uploads");
+    const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()];
+    const unknownTag = {
+        taxonomyCode: "ethicapp_default", taxonomyVersion: "1.0.0",
+        categoryCode: "professional_ethics", tagCode: "it_1463_rerun_missing",
+    };
+    const packagePath = await writeCasesPackage(root, [
+        { caseUuid: first, changes: {
+            tags:  [...example("takeout-case-envelope-v1/own-case.json").tags, unknownTag],
+            files: { pdf: null, representation: null, renderedPages: [] },
+        } },
+        { caseUuid: second },
+        { caseUuid: third },
+    ]);
+    const runImport = makePipeline(uploadsRoot);
+
+    // An uninterrupted run, whose cases are then deleted to free the UUIDs.
+    const reference = await runPipeline(runImport, { userId: await createTeacher(), packagePath });
+    await query("DELETE FROM ethical_cases WHERE case_uuid = ANY($1::uuid[])", [[first, second, third]]);
+
+    const teacherId = await createTeacher();
+    const [{ count: authorsBefore }] = await query(
+        "SELECT count(*)::integer AS count FROM ethical_case_author");
+    // The process dies after the first case: its next progress report fails.
+    const importId = await startImport(teacherId);
+    await assert.rejects(runPipeline(runImport, {
+        userId: teacherId, packagePath, importId, finish: false,
+        stillThere: report => !(report.stage === "cases" && report.processedItems === 1),
+    }), { code: CASE_IMPORT_ERROR_CODES.IMPORT_CANCELLED });
+    assert.deepEqual(Object.keys(await storedOutcomes(importId)), [`case:${first}`]);
+    const rerun = await runPipeline(runImport, { userId: teacherId, packagePath, importId, finish: false });
+
+    assert.deepEqual(rerun.summary, reference.summary);
+    assert.deepEqual(rerun.summary.cases.map(entry => [entry.outcome, entry.reasons]), [
+        ["imported", ["pdf-missing", "tags-dropped"]],
+        ["imported", []],
+        ["imported", []],
+    ]);
+    assert.equal(rerun.summary.droppedTags.length, 1);
+    assert.deepEqual(rerun.progress.at(-1), { stage: "finishing", processedItems: 3, totalItems: 3 });
+    assert.deepEqual(Object.keys(await storedOutcomes(importId)).sort(),
+        [`case:${first}`, `case:${second}`, `case:${third}`].sort());
+    const cases = await query(
+        "SELECT id FROM ethical_cases WHERE creator = $1 ORDER BY id", [teacherId]);
+    assert.equal(cases.length, 3);
+    for (const { id } of cases) {
+        const related = await relatedRows(id);
+        assert.equal(related.authors.length, 2);
+        assert.equal(related.tags.length, 1);
+        assert.equal(related.videos.length, 1);
+        assert.equal(related.documents.length, 2);
+    }
+    const [{ count: authorsAfter }] = await query(
+        "SELECT count(*)::integer AS count FROM ethical_case_author");
+    // The teacher's own entry and one colleague entry per case.
+    assert.equal(authorsAfter - authorsBefore, 4);
+    fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("case import: the teacher's own author entry comes from the account, and an existing one is kept", {
+    skip: SKIP_REASON,
+}, async () => {
+    await ensureExampleTag();
+    const root = makeRoot();
+    const uploadsRoot = path.join(root, "uploads");
+    const runImport = makePipeline(uploadsRoot);
+    const newEntryTeacher = await createTeacher({ firstname: "Nora", lastname: "Nueva" });
+    const keptEntryTeacher = await createTeacher({ firstname: "Kevin", lastname: "Kept" });
+    const [{ mail: keptMail }] = await query("SELECT mail FROM users WHERE id = $1", [keptEntryTeacher]);
+    await query(
+        `INSERT INTO ethical_case_author (author_firstname, author_lastname, author_email)
+         VALUES ('Kev', 'Earlier', $1)`,
+        [keptMail.toUpperCase()]
+    );
+    const [newCase, keptCase] = [randomUUID(), randomUUID()];
+
+    await runPipeline(runImport, {
+        userId: newEntryTeacher, packagePath: await writeCasesPackage(root, [{ caseUuid: newCase }]),
+    });
+    await runPipeline(runImport, {
+        userId: keptEntryTeacher, packagePath: await writeCasesPackage(root, [{ caseUuid: keptCase }]),
+    });
+
+    const created = await caseRow(newCase);
+    assert.deepEqual([created.author_firstname, created.author_lastname], ["Nora", "Nueva"]);
+    assert.deepEqual((await relatedRows(created.id)).authors[0].author_firstname, "Nora");
+    const kept = await caseRow(keptCase);
+    assert.deepEqual([kept.author_firstname, kept.author_lastname], ["Kev", "Earlier"]);
+    const [entry] = await query(
+        "SELECT author_firstname, author_lastname, author_email FROM ethical_case_author WHERE LOWER(author_email) = LOWER($1)",
+        [keptMail]
+    );
+    assert.deepEqual(entry, {
+        author_firstname: "Kev", author_lastname: "Earlier", author_email: keptMail.toUpperCase(),
+    });
     fs.rmSync(root, { recursive: true, force: true });
 });
 
@@ -468,7 +615,7 @@ test("case import: a failing case is rolled back alone, with its PDF, and the im
     const [{ count: authorsBefore }] = await query(
         "SELECT count(*)::integer AS count FROM ethical_case_author");
 
-    const { summary } = await runPipeline(makePipeline(uploadsRoot, { statements }),
+    const { summary, importId } = await runPipeline(makePipeline(uploadsRoot, { statements }),
         { userId: teacherId, packagePath });
 
     assert.deepEqual(summary.cases.map(entry => [entry.sourceUuid, entry.outcome, entry.reasons]), [
@@ -478,6 +625,9 @@ test("case import: a failing case is rolled back alone, with its PDF, and the im
         [badLicense, "failed", ["license-unknown"]],
     ]);
     assert.ok(failedCaseId);
+    const stored = await storedOutcomes(importId);
+    assert.deepEqual(stored[`case:${failing}`], { entry: summary.cases[1], local: null });
+    assert.deepEqual(stored[`case:${badLicense}`], { entry: summary.cases[3], local: null });
     assert.equal(await caseRow(failing), undefined);
     assert.equal(await caseRow(badLicense), undefined);
     assert.deepEqual(await relatedRows(failedCaseId),
@@ -520,15 +670,18 @@ test("case import: waits for forgetting to commit, then writes nothing", {
     const uploadsRoot = path.join(root, "uploads");
     const caseUuid = randomUUID();
     const packagePath = await writeCasesPackage(root, [{ caseUuid }]);
-    // Forgetting holds the account FOR UPDATE until it commits.
+    const importId = await startImport(teacherId);
+    // Forgetting holds the account FOR UPDATE until it commits, and deletes
+    // the account's imports.
     const forgetting = await getPool().connect();
     await forgetting.query("BEGIN");
     await forgetting.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [teacherId]);
 
-    const running = runPipeline(makePipeline(uploadsRoot), { userId: teacherId, packagePath });
+    const running = runPipeline(makePipeline(uploadsRoot), { userId: teacherId, packagePath, importId });
     const outcome = running.then(() => "resolved", error => error);
     await delay(300);
     await forgetting.query("UPDATE users SET anonymized_at = now() WHERE id = $1", [teacherId]);
+    await forgetting.query("DELETE FROM takeout_imports WHERE user_id = $1", [teacherId]);
     await forgetting.query("COMMIT");
     forgetting.release();
 
