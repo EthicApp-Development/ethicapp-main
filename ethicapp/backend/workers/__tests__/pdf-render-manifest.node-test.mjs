@@ -60,9 +60,9 @@ function jobWithoutSourceDigest() {
     };
 }
 
-function manifestFor(job, source) {
+function manifestFor(job, source, caseObj = CASE_ROW) {
     return buildCaseDocumentManifest({
-        caseObj:     CASE_ROW,
+        caseObj,
         job,
         source,
         pageCount:   1,
@@ -129,4 +129,48 @@ test("the manifest keeps the worker's timestamps, text digest and resolution", (
     assert.equal(manifest.content.text.extractedAt, "2026-12-24T10:00:00.000Z");
     assert.equal(manifest.content.text.sha256, sha256("Texto del caso.\n"));
     assert.deepEqual(manifest.content.images, [IMAGE]);
+});
+
+test("the manifest names the case's author", () => {
+    const manifest = manifestFor(jobWithoutSourceDigest(), { sha256: "a".repeat(64), byteCount: 10 });
+
+    assert.deepEqual(manifest.metadata.author, {
+        firstname: "Tom",
+        lastname:  "Teacher",
+        email:     "anon-author-12@anonymous.invalid",
+    });
+});
+
+test("an author name or email the case lacks is left out of the manifest, which stays valid (#1455)", () => {
+    const fields = { author_firstname: "firstname", author_lastname: "lastname", author_email: "email" };
+    const cases = [
+        ...Object.keys(fields).map(column => ({ [column]: null })),
+        ...Object.keys(fields).map(column => ({ [column]: "  " })),
+        { author_firstname: null, author_lastname: null, author_email: null },
+        { author_firstname: undefined, author_lastname: "", author_email: null },
+    ];
+
+    for (const missing of cases) {
+        const label = JSON.stringify(missing);
+        const manifest = manifestFor(jobWithoutSourceDigest(), { sha256: "a".repeat(64), byteCount: 10 },
+            { ...CASE_ROW, ...missing });
+        const expected = Object.fromEntries(Object.entries(fields)
+            .filter(([column]) => !Object.hasOwn(missing, column))
+            .map(([column, key]) => [key, CASE_ROW[column]]));
+
+        assert.deepEqual(manifest.metadata.author, expected, label);
+        assert.deepEqual(validateRepresentation(manifest), { valid: true, errors: [] }, label);
+    }
+});
+
+test("the author's names and email are written trimmed", () => {
+    const manifest = manifestFor(jobWithoutSourceDigest(), { sha256: "a".repeat(64), byteCount: 10 }, {
+        ...CASE_ROW,
+        author_firstname: " Tom ",
+        author_lastname:  "Teacher\n",
+        author_email:     " tom@example.org",
+    });
+
+    assert.deepEqual(manifest.metadata.author,
+        { firstname: "Tom", lastname: "Teacher", email: "tom@example.org" });
 });

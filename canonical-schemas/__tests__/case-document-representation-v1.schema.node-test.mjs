@@ -109,9 +109,36 @@ test("a manifest without the author's email is valid", () => {
     manifest.metadata.author.email = "not an email";
     assertInvalid(manifest, "an author email that is not an email");
 
-    delete manifest.metadata.author.email;
-    delete manifest.metadata.author.lastname;
-    assertInvalid(manifest, "an author without last name");
+});
+
+test("an author without a name is valid, a null or empty name is not (#1455)", () => {
+    for (const key of ["firstname", "lastname"]) {
+        const manifest = workerManifest();
+        delete manifest.metadata.author[key];
+        assertValid(manifest, `an author without ${key}`);
+
+        manifest.metadata.author[key] = null;
+        assertInvalid(manifest, `an author with a null ${key}`);
+
+        manifest.metadata.author[key] = "";
+        assertInvalid(manifest, `an author with an empty ${key}`);
+    }
+
+    const noAuthorData = workerManifest();
+    noAuthorData.metadata.author = {};
+    assertValid(noAuthorData, "an author without names or email");
+
+    const nullEmail = workerManifest();
+    nullEmail.metadata.author.email = null;
+    assertInvalid(nullEmail, "an author with a null email");
+
+    const unknownKey = workerManifest();
+    unknownKey.metadata.author.name = "Ana Rojas";
+    assertInvalid(unknownKey, "an author with an unknown key");
+
+    const noAuthor = workerManifest();
+    delete noAuthor.metadata.author;
+    assertInvalid(noAuthor, "a manifest without author");
 });
 
 test("a rendered image names one location or several", () => {

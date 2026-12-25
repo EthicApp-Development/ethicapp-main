@@ -5,6 +5,7 @@ import {
     caseDocumentsJsonSql,
     normalizeCaseDocumentSummaries,
 } from "../../helpers/case-documents.js";
+import { caseDocumentAuthor } from "../../helpers/case-document-author.js";
 import { caseVideosJsonSql, normalizeCaseVideoSummaries } from "../../helpers/case-videos.js";
 import { resolveUploadFile } from "./content-files.js";
 import { validateRepresentation } from "./content-schemas.js";
@@ -136,9 +137,9 @@ function caseDocuments(value) {
 /**
  * The package copy of a stored representation manifest
  * (canonical-schemas/takeout/README.md, "Representation"): without the
- * source installation's storage paths and URLs and without the author's
- * email, with `metadata.export` set. Every `packagePath` is kept as the
- * worker wrote it.
+ * source installation's storage paths and URLs, without the author's email
+ * or a name that is null or blank, with `metadata.export` set. Every
+ * `packagePath` is kept as the worker wrote it.
  * @param {object} stored - The manifest as the PDF render worker stores it.
  * @param {{ exportedAt: string, baseUrl: string }} exportInfo
  * @returns {object}
@@ -149,7 +150,12 @@ export function packageRepresentation(stored, { exportedAt, baseUrl }) {
         delete copy.metadata.source.storagePath;
     }
     if (copy?.metadata?.author && typeof copy.metadata.author === "object") {
-        delete copy.metadata.author.email;
+        // Without the email, and without a name that is null or blank, as a
+        // manifest written before #1455 may hold.
+        copy.metadata.author = caseDocumentAuthor({
+            firstname: copy.metadata.author.firstname,
+            lastname:  copy.metadata.author.lastname,
+        });
     }
     for (const image of Array.isArray(copy?.content?.images) ? copy.content.images : []) {
         if (image && typeof image === "object") {
