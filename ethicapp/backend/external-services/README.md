@@ -581,7 +581,7 @@ session's pinned version.
 A design keeps the ids it stores in `phases[].externalServices.enabledServiceIds`
 when a service is not usable. The design editor tells two cases apart with
 `GET /external-services/registered-ids` (role `P`, #1458), which answers
-`{ "status": "ok", "result": ["argumentation-tutor", ...] }`: the ids of
+`{ "status": "ok", "result": ["argumentation-tutor-system", ...] }`: the ids of
 `registry.listServices()`, every service this installation registers, usable or
 not, in catalog order. It reads no policy and no AI Additions connection.
 
