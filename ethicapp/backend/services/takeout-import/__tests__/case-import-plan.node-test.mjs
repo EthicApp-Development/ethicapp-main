@@ -170,7 +170,14 @@ describe("takeout import summary (#1463)", () => {
                 },
                 third,
             ],
-            droppedTags: [dropped],
+            droppedTags:   [dropped],
+            outcomeCounts: {
+                cases:      { "imported": 2, "imported-as-copy": 0, "already-present": 0, "failed": 1 },
+                designs:    {
+                    "imported": 0, "imported-as-copy": 0, "already-present": 0, "failed": 0, "left-out": 0,
+                },
+                activities: { "not-imported": 4 },
+            },
         });
         assert.equal("designs" in summary, false);
         assert.deepEqual(buildImportSummary({ format: "f", counts: {}, cases: [], designs: [] }).designs, []);

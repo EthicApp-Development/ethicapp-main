@@ -60,6 +60,14 @@ export function createInMemoryImportStore({ clock = createClock(), retentionMs =
             return { import: this.insert({ id, userId, filePath, sizeBytes }), created: true };
         },
 
+        async findLatestForUser(userId) {
+            const [latest] = rows
+                .filter(row => row.userId === userId)
+                .sort((left, right) => (right.uploadedAt - left.uploadedAt)
+                    || right.id.localeCompare(left.id));
+            return latest ? view(latest) : null;
+        },
+
         async findInProgressForUser(userId) {
             const row = rows.find(candidate => candidate.userId === userId && inProgress(candidate));
             return row ? view(row) : null;
