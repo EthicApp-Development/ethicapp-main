@@ -123,6 +123,13 @@ describe("takeout import pipeline (#1463, #1464)", () => {
                 ],
                 droppedTags:            [],
                 unregisteredServiceIds: ["svc-x"],
+                outcomeCounts:          {
+                    cases:      { "imported": 2, "imported-as-copy": 0, "already-present": 0, "failed": 0 },
+                    designs:    {
+                        "imported": 3, "imported-as-copy": 0, "already-present": 0, "failed": 0, "left-out": 1,
+                    },
+                    activities: { "not-imported": 4 },
+                },
             },
         });
     });

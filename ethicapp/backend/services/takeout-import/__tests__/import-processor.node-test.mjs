@@ -177,7 +177,7 @@ describe("takeout import processor (#1461)", () => {
         const processor = makeProcessor({
             runImport: async () => {
                 throw Object.assign(new Error("Bad envelope"), {
-                    code:      "INVALID_ENTRY",
+                    code:      "INVALID_CASE_ENVELOPE",
                     entryPath: "cases/1b2c/case.json",
                 });
             },
@@ -188,7 +188,7 @@ describe("takeout import processor (#1461)", () => {
         assert.deepEqual(summary, { done: 0, retrying: 0, failed: 1 });
         const row = rowOf(request);
         assert.equal(row.status, "failed");
-        assert.equal(row.errorCode, "INVALID_ENTRY");
+        assert.equal(row.errorCode, "INVALID_CASE_ENVELOPE");
         assert.equal(row.errorEntryPath, "cases/1b2c/case.json");
         assert.equal(row.attempts, 1);
         assert.equal(row.filePath, null);
@@ -198,13 +198,14 @@ describe("takeout import processor (#1461)", () => {
     it("records a stable code for errors without one, and no entry path it cannot keep", async () => {
         // The package reader's PackageReadError reports through toRecord().
         const readError = Object.assign(new Error("traversal"), {
-            toRecord: () => ({ code: "UNSAFE_ENTRY_PATH", entryPath: "../etc/passwd" }),
+            toRecord: () => ({ code: "INVALID_ENTRY_PATH", entryPath: "../etc/passwd" }),
         });
         const errors = [
             readError,
-            Object.assign(new Error("control"), { code: "INVALID_ENTRY", entryPath: "cases/\u0000x" }),
+            Object.assign(new Error("control"), { code: "INVALID_JSON", entryPath: "cases/\u0000x" }),
             new Error("A message with document text"),
             Object.assign(new Error("gone"), { code: "ENOENT", syscall: "open", errno: -2 }),
+            Object.assign(new Error("not listed"), { code: "ERR_STREAM_PREMATURE_CLOSE" }),
         ];
         const requests = errors.map((error, index) => upload(TEACHER + index));
         let next = 0;
@@ -219,12 +220,40 @@ describe("takeout import processor (#1461)", () => {
         assert.deepEqual(
             requests.map(request => [rowOf(request).errorCode, rowOf(request).errorEntryPath]),
             [
-                ["UNSAFE_ENTRY_PATH", "../etc/passwd"],
-                ["INVALID_ENTRY", null],
+                ["INVALID_ENTRY_PATH", "../etc/passwd"],
+                ["INVALID_JSON", null],
                 ["IMPORT_FAILED", null],
-                ["FS_ENOENT", null],
+                ["STORAGE_ERROR", null],
+                ["IMPORT_FAILED", null],
             ]
         );
+    });
+
+    it("logs a failure with the teacher's next step and the error's own code, never its message", async () => {
+        const lines = [];
+        const logger = {
+            info() {},
+            warn: (...args) => lines.push(["warn", args.join(" ")]),
+            error: (...args) => lines.push(["error", args.join(" ")]),
+        };
+        const request = upload();
+        const processor = makeProcessor({
+            logger,
+            runImport: async () => {
+                throw Object.assign(new Error("disk full while writing El caso"), {
+                    code: "ENOSPC", syscall: "write", errno: -28,
+                });
+            },
+        });
+
+        await processor.processDue();
+
+        assert.equal(rowOf(request).errorCode, "STORAGE_ERROR");
+        assert.deepEqual(lines, [
+            ["warn", `[takeout-import] Import ${request.id} failed: STORAGE_ERROR (ENOSPC).`],
+            ["error", `[takeout-import] Import ${request.id} failed with STORAGE_ERROR; `
+                + "the teacher may upload the package again."],
+        ]);
     });
 
     it("fails an import whose package is missing, without running the pipeline", async () => {
@@ -391,12 +420,19 @@ describe("takeout import processor (#1461)", () => {
 });
 
 describe("takeout import errors and file ownership (#1461)", () => {
-    it("keeps upper-case codes and turns file system errors into FS_ codes", () => {
-        assert.equal(importErrorCode(Object.assign(new Error("x"), { code: "PACKAGE_TOO_LARGE" })), "PACKAGE_TOO_LARGE");
-        assert.equal(importErrorCode(Object.assign(new Error("x"), { code: "not-a-code" })), "IMPORT_FAILED");
-        assert.equal(importErrorCode(Object.assign(new Error("x"), { code: "23505" })), "IMPORT_FAILED");
-        assert.equal(importErrorCode(Object.assign(new Error("x"), { code: "EACCES", syscall: "open" })), "FS_EACCES");
-        assert.equal(importErrorCode(Object.assign(new Error("x"), { errno: -1 })), "FS_ERROR");
+    it("keeps listed codes, and turns system errors into STORAGE_ERROR and others into IMPORT_FAILED", () => {
+        const withCode = (code, extra = {}) => Object.assign(new Error("x"), { code, ...extra });
+        assert.equal(importErrorCode(withCode("PACKAGE_TOO_LARGE")), "PACKAGE_TOO_LARGE");
+        assert.equal(importErrorCode(withCode("TEACHER_ACCOUNT_UNAVAILABLE")), "TEACHER_ACCOUNT_UNAVAILABLE");
+        assert.equal(importErrorCode(withCode("IMPORT_CANCELLED")), "IMPORT_CANCELLED");
+        assert.equal(importErrorCode(withCode("not-a-code")), "IMPORT_FAILED");
+        assert.equal(importErrorCode(withCode("23505")), "IMPORT_FAILED");
+        // Upper case, but not listed: a PostgreSQL or Node code.
+        assert.equal(importErrorCode(withCode("XX000")), "IMPORT_FAILED");
+        assert.equal(importErrorCode(withCode("ERR_STREAM_PREMATURE_CLOSE")), "IMPORT_FAILED");
+        assert.equal(importErrorCode(withCode("EACCES", { syscall: "open" })), "STORAGE_ERROR");
+        assert.equal(importErrorCode(withCode("ENOSPC", { syscall: "write", errno: -28 })), "STORAGE_ERROR");
+        assert.equal(importErrorCode(Object.assign(new Error("x"), { errno: -1 })), "STORAGE_ERROR");
         assert.equal(importErrorCode(null), "IMPORT_FAILED");
     });
 
@@ -409,9 +445,9 @@ describe("takeout import errors and file ownership (#1461)", () => {
         for (const entryPath of ["a".repeat(256), "cases/\u00e9.json", "cases/\nx", "cases/\u007f", 42, "", null]) {
             assert.equal(importErrorEntryPath({ entryPath }), null, String(entryPath));
         }
-        const record = { toRecord: () => ({ code: "ENTRY_NOT_LISTED", entryPath: "extra.bin" }) };
+        const record = { toRecord: () => ({ code: "ENTRY_NOT_IN_MANIFEST", entryPath: "extra.bin" }) };
         assert.equal(importErrorEntryPath(record), "extra.bin");
-        assert.equal(importErrorCode(record), "ENTRY_NOT_LISTED");
+        assert.equal(importErrorCode(record), "ENTRY_NOT_IN_MANIFEST");
         assert.equal(importErrorCode({ toRecord: () => { throw new Error("broken"); } }), "IMPORT_FAILED");
     });
 

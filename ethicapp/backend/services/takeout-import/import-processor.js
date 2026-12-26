@@ -5,6 +5,11 @@ import { uploadsPath } from "../../config/uploads.config.js";
 import { createLeasedRequestProcessor } from "../leased-queue/leased-request-processor.js";
 import { createOrphanSweep } from "../takeout/takeout-orphan-sweep.js";
 import {
+    IMPORT_PIPELINE_ERROR_CODES,
+    IMPORT_PROCESSOR_ERROR_CODES,
+    importFailureCode,
+} from "./import-codes.js";
+import {
     resolveTakeoutImportPackagePath,
     TAKEOUT_IMPORTS_DIRECTORY,
     takeoutImportPackagePath,
@@ -48,11 +53,13 @@ import {
  *   longer being processed (forgetting the account deleted it), the
  *   pipeline's `signal` is aborted and the pipeline should stop;
  * - the import becomes completed with the pipeline's summary, or failed
- *   with its upper-case error code (IMPORT_FAILED when it has none; a file
- *   system error as FS_<code>) and the entry path the failure belongs to,
- *   when the error names one in printable ASCII of at most 255 characters
- *   (the package reader's PackageReadError#toRecord()). Failures
- *   are not retried: the teacher may upload the package again;
+ *   with its error code, one of IMPORT_FAILURE_CODES (import-codes.js): a
+ *   file system or other system error as STORAGE_ERROR, and a code that is
+ *   not listed, or none, as IMPORT_FAILED, with the error's own code in the
+ *   log only. The entry path the failure belongs to is kept when the error
+ *   names one in printable ASCII of at most 255 characters (the package
+ *   reader's PackageReadError#toRecord()). Failures are not retried: the
+ *   teacher may upload the package again;
  * - once the outcome is recorded, the package file is deleted, in both
  *   outcomes, and the row's file_path cleared. A file whose import is gone
  *   is deleted too;
@@ -67,7 +74,7 @@ import {
  * import-package-size.js's value, and reports total_items as the package's
  * cases plus designs (the reader's `counts.cases + counts.designs`). It
  * rejects with the reader's PackageReadError (`toRecord()` → `{ code,
- * entryPath }`) or another Error whose `code` is an upper-case stable code
+ * entryPath }`) or another Error whose `code` is one of IMPORT_FAILURE_CODES
  * and, when the failure belongs to one entry, whose `entryPath` names it.
  * Its database
  * writes for an item should take a share lock on the teacher's account and
@@ -76,7 +83,6 @@ import {
  * before it reads the teacher's materials.
  */
 
-const ERROR_CODE_PATTERN = /^[A-Z][A-Z0-9_]{0,63}$/;
 // Printable ASCII, at most 255 characters (V62's
 // takeout_imports_error_entry_path_check), as the package reader reports it.
 const ENTRY_PATH_PATTERN = /^[ -~]{1,255}$/;
@@ -97,19 +103,34 @@ function errorRecord(error) {
     return { code: error?.code, entryPath: error?.entryPath };
 }
 
+// Whether an error comes from a system call: the file system, mostly.
+function isSystemError(error) {
+    return Boolean(error?.syscall) || typeof error?.errno === "number";
+}
+
 /**
- * The error code a failed import is recorded with.
+ * The error code a failed import is recorded with: one of
+ * IMPORT_FAILURE_CODES. A system error is STORAGE_ERROR, and any code that
+ * is not listed, or none, IMPORT_FAILED.
  * @param {unknown} error
  * @returns {string}
  */
 export function importErrorCode(error) {
-    const recorded = errorRecord(error).code;
-    const code = typeof recorded === "string" ? recorded : "";
-    if (error?.syscall || typeof error?.errno === "number") {
-        const normalized = code.toUpperCase().replace(/[^A-Z0-9_]/g, "_").slice(0, 48);
-        return normalized ? `FS_${normalized}` : "FS_ERROR";
+    if (isSystemError(error)) {
+        return IMPORT_PROCESSOR_ERROR_CODES.STORAGE_ERROR;
     }
-    return ERROR_CODE_PATTERN.test(code) ? code : "IMPORT_FAILED";
+    return importFailureCode(errorRecord(error).code);
+}
+
+// The error's own code when the recorded one differs, for the log only: a
+// system code (ENOSPC) or a code that is not listed. Never a message, which
+// may quote the package.
+function logDetailOf(error, code) {
+    const own = errorRecord(error).code;
+    if (typeof own !== "string" || own === code) {
+        return "";
+    }
+    return ` (${own.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 64)})`;
 }
 
 /**
@@ -143,6 +164,10 @@ export function isOwnedImportFile({ userId, requestId, partial }, owner) {
 function failure(code) {
     return { outcome: "error", code, retryable: false };
 }
+
+// The failure log of the leased processor: imports are never retried, the
+// teacher uploads the package again.
+export const IMPORT_FAILURE_LOG_NOTE = "the teacher may upload the package again";
 
 /**
  * @param {Object} [options]
@@ -262,7 +287,7 @@ export function createTakeoutImportProcessor({
         // shows it as soon as the import is claimed.
         if (!await reportProgress({ stage: TAKEOUT_IMPORT_STAGES[0] })) {
             throw Object.assign(new Error("The import is no longer in progress."), {
-                code: "IMPORT_CANCELLED",
+                code: IMPORT_PIPELINE_ERROR_CODES.IMPORT_CANCELLED,
             });
         }
         return runImport({
@@ -276,17 +301,17 @@ export function createTakeoutImportProcessor({
     async function attempt(request) {
         const packagePath = packagePathOf(request);
         if (!packagePath) {
-            return failure("INVALID_REQUEST");
+            return failure(IMPORT_PROCESSOR_ERROR_CODES.INVALID_REQUEST);
         }
         attemptDetails.set(request.id, { packagePath, entryPath: null });
 
         if (isTimedOut(request)) {
-            return failure("IMPORT_TIMED_OUT");
+            return failure(IMPORT_PROCESSOR_ERROR_CODES.IMPORT_TIMED_OUT);
         }
 
         try {
             if (!await isOnDisk(packagePath)) {
-                return failure("PACKAGE_MISSING");
+                return failure(IMPORT_PROCESSOR_ERROR_CODES.PACKAGE_MISSING);
             }
             const result = await runPipeline(request, packagePath);
             const summary = result?.summary ?? null;
@@ -298,7 +323,8 @@ export function createTakeoutImportProcessor({
             const code = importErrorCode(error);
             const entryPath = importErrorEntryPath(error);
             attemptDetails.set(request.id, { packagePath, entryPath });
-            logger.warn(`[takeout-import] Import ${request.id} failed: ${code}.`);
+            logger.warn(`[takeout-import] Import ${request.id} failed: ${code}`
+                + `${logDetailOf(error, code)}.`);
             return failure(code);
         }
     }
@@ -371,20 +397,23 @@ export function createTakeoutImportProcessor({
         },
         async markFailed(importId, code) {
             const { packagePath, entryPath } = takeDetails(importId);
-            await store.markFailed(importId, code, { entryPath });
+            // Only a listed code is stored, whatever the leased processor
+            // passes (UNKNOWN_ERROR when an attempt gives none).
+            await store.markFailed(importId, importFailureCode(code), { entryPath });
             await discardPackage(importId, packagePath);
         },
     };
 
     return createLeasedRequestProcessor({
-        label:     "[takeout-import]",
-        store:     leasedStore,
+        label:       "[takeout-import]",
+        store:       leasedStore,
         attempt,
-        describe:  request => `Import ${request.id}`,
-        prepare:   applyRetention,
+        describe:    request => `Import ${request.id}`,
+        prepare:     applyRetention,
+        failureNote: IMPORT_FAILURE_LOG_NOTE,
         logger,
         intervalMs,
-        batchSize: IMPORTS_PER_BATCH,
+        batchSize:   IMPORTS_PER_BATCH,
         leaseMs,
         timers,
     });

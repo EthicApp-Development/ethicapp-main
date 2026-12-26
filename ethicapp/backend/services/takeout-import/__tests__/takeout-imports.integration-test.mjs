@@ -184,7 +184,7 @@ test("V62: the checks refuse invalid statuses, paths, progress, codes and summar
     await dbQuery(
         `INSERT INTO takeout_imports (id, user_id, status, size_bytes, error_code, error_entry_path,
                                       summary, finished_at)
-         VALUES ($1, $2, 'failed', 1, 'ENTRY_SHA256_MISMATCH', 'cases/abc/case.pdf', '{"cases": []}', now())`,
+         VALUES ($1, $2, 'failed', 1, 'ENTRY_CHECKSUM_MISMATCH', 'cases/abc/case.pdf', '{"cases": []}', now())`,
         [valid, teacher]
     );
     // An unsafe path the reader refused is kept as it named it.
@@ -248,7 +248,7 @@ test("V62: the processor completes and fails imports, deletes their packages, an
             },
             async () => {
                 throw Object.assign(new Error("checksum"), {
-                    code: "ENTRY_SHA256_MISMATCH", entryPath: "cases/abc/case.pdf",
+                    code: "ENTRY_CHECKSUM_MISMATCH", entryPath: "cases/abc/case.pdf",
                 });
             },
         ];
@@ -280,7 +280,7 @@ test("V62: the processor completes and fails imports, deletes their packages, an
         assert.deepEqual(await processor.processDue({ userId: teacher }), { done: 0, retrying: 0, failed: 1 });
         const failedRow = await rowOf(failed.id);
         assert.equal(failedRow.status, "failed");
-        assert.equal(failedRow.error_code, "ENTRY_SHA256_MISMATCH");
+        assert.equal(failedRow.error_code, "ENTRY_CHECKSUM_MISMATCH");
         assert.equal(failedRow.error_entry_path, "cases/abc/case.pdf");
         assert.equal(failedRow.file_path, null);
         assert.equal(fs.existsSync(path.join(root, failed.filePath)), false);

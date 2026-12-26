@@ -17,6 +17,7 @@ import {
 } from "./case-import-plan.js";
 import { caseImportStatements } from "./case-import-statements.js";
 import { itemOutcomeKey } from "./import-checkpoints.js";
+import { IMPORT_PIPELINE_ERROR_CODES } from "./import-codes.js";
 import {
     CASE_IMPORT_OUTCOMES as OUTCOMES,
     CASE_IMPORT_REASONS as REASONS,
@@ -70,13 +71,9 @@ import { PackageReadError } from "./package-errors.js";
  * the one an uninterrupted run would have recorded.
  */
 
-export const CASE_IMPORT_ERROR_CODES = Object.freeze({
-    // The teacher's account was deleted or anonymized during the import.
-    TEACHER_ACCOUNT_UNAVAILABLE: "TEACHER_ACCOUNT_UNAVAILABLE",
-    // The import was deleted while it ran (forgetting the account deletes
-    // it); its progress report aborted the signal.
-    IMPORT_CANCELLED:            "IMPORT_CANCELLED",
-});
+// The codes that stop the import (import-codes.js): the account gone or
+// anonymized, or the import deleted while it ran.
+export const CASE_IMPORT_ERROR_CODES = IMPORT_PIPELINE_ERROR_CODES;
 
 export function importStoppedError(code) {
     return Object.assign(new Error(`The takeout import stopped: ${code}.`), { code });
