@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
+import { File } from "node:buffer";
 import { describe, it } from "node:test";
 
 import { TakeoutService } from "../takeout.service.js";
 
 function createService(handlers = {}) {
     const requests = [];
-    const respond = method => async (url, body) => {
-        requests.push({ method, url, body });
+    const respond = method => async (url, body, config) => {
+        requests.push({ method, url, body, config });
         const handler = handlers[method];
         if (!handler) {
             throw new Error(`Unexpected ${method} ${url}`);
         }
-        return handler(url, body);
+        return handler(url, body, config);
     };
     const $http = { get: respond("get"), post: respond("post") };
     return { service: TakeoutService($http), requests };
@@ -71,5 +72,68 @@ describe("TakeoutService.requestPackage", () => {
 describe("TakeoutService.downloadUrl", () => {
     it("links to the package's download", () => {
         assert.equal(createService().service.downloadUrl(7), "/takeout/7/download");
+    });
+});
+
+// The import of a package (#1466, epic #1460).
+describe("TakeoutService.getLatestImport", () => {
+    it("reads the latest import and the package size limit", async () => {
+        const item = { id: "i-1", status: "processing" };
+        const { service, requests } = createService({
+            get: async () => ({ data: { import: item, maxBytes: 104857600 } }),
+        });
+        assert.deepEqual(await service.getLatestImport(), { import: item, maxBytes: 104857600 });
+        assert.deepEqual(requests.map(({ method, url }) => [method, url]),
+            [["get", "/takeout/imports/latest"]]);
+
+        const none = createService({ get: async () => ({ data: { import: null, maxBytes: "x" } }) });
+        assert.deepEqual(await none.service.getLatestImport(), { import: null, maxBytes: null });
+    });
+
+    it("rejects on errors and unexpected responses", async () => {
+        const failing = createService({ get: async () => { throw { status: 401, data: { status: "expired" } }; } });
+        await assert.rejects(failing.service.getLatestImport(), error => error.status === 401);
+
+        const malformed = createService({ get: async () => ({ data: { request: null } }) });
+        await assert.rejects(malformed.service.getLatestImport(),
+            /Unexpected takeout import status response/u);
+    });
+});
+
+describe("TakeoutService.uploadImport", () => {
+    const file = new File(["PK"], "takeout.zip", { type: "application/zip" });
+
+    it("sends the package as multipart with its upload progress", async () => {
+        const created = { id: "i-2", status: "uploaded" };
+        const { service, requests } = createService({
+            post: async () => ({ status: 202, data: { import: created } }),
+        });
+        const events = [];
+        assert.deepEqual(await service.uploadImport(file, { onProgress: event => events.push(event) }),
+            created);
+
+        const [{ method, url, body, config }] = requests;
+        assert.deepEqual([method, url], ["post", "/takeout/imports"]);
+        assert.ok(body instanceof globalThis.FormData);
+        assert.deepEqual([...body.keys()], ["package"]);
+        assert.equal(body.get("package").name, "takeout.zip");
+        // The browser writes the multipart Content-Type with its boundary.
+        assert.ok(Object.hasOwn(config.headers, "Content-Type"));
+        assert.equal(config.headers["Content-Type"], undefined);
+        assert.equal(config.transformRequest(body), body);
+
+        config.uploadEventHandlers.progress({ loaded: 1, total: 2 });
+        assert.deepEqual(events, [{ loaded: 1, total: 2 }]);
+    });
+
+    it("rejects with the HTTP response, and on an unexpected answer", async () => {
+        const refused = createService({ post: async () => {
+            throw { status: 409, data: { code: "IMPORT_IN_PROGRESS", import: { id: "i-1" } } };
+        } });
+        await assert.rejects(refused.service.uploadImport(file), error => error.status === 409);
+
+        const malformed = createService({ post: async () => ({ data: {} }) });
+        await assert.rejects(malformed.service.uploadImport(file),
+            /Unexpected takeout import response/u);
     });
 });
