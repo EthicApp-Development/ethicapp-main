@@ -43,6 +43,45 @@ than this file; see their GitHub Releases.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v2026.12.26] - 2026-12-26
+
+Activity corrections and phase restart (epic #1414) and the takeout import (epic #1460).
+
+Partial release: only the `ethicapp`, `ethicapp-student`, `management-console`, `nginx` and `db-migrations` images.
+
+### Added
+
+- Teachers change a running activity from the dashboard's design view: the wording of a question or of a phase's instructions, and a phase's items. Each change is kept as a revision of the item, and can be carried back to the library design when that design is unchanged since the launch (#1415, #1416, #1418, #1420, #1423, #1434, #1444, epic #1414).
+- Teachers restart the phase in progress. Earlier responses stay as superseded iterations, and the AI service work of the restarted phase is cancelled (#1417, #1419, #1430, #1431, epic #1414).
+- The student app shows a notice when an item changes or the phase restarts, and hides AI feedback on superseded answers (#1422, #1443).
+- Reports, counts and takeout activity documents include superseded responses, item revisions and restarts (#1421).
+- Teachers import their cases and designs from a takeout package on the profile page, in "Importar mis datos" next to "Descargar mis datos". The import runs in the background and shows its progress, translated errors and a summary per case and design. Importing the same package again never duplicates, and a case or design whose UUID belongs to another teacher is imported as a copy. Activities and analyses are not imported (#1461, #1462, #1463, #1464, #1465, #1466, #1467, epic #1460).
+
+### Changed
+
+- Saving a design checks its content revision and answers 409 `DESIGN_CHANGED` when another tab saved first; the editor sends one save at a time and keeps registered AI services that are not usable at the moment (#1438, #1458).
+- NGINX accepts request bodies up to the import's package limit plus 1 MiB on `POST /takeout/imports`, streamed to ethicapp, and answers a larger one with the same `PACKAGE_TOO_LARGE` code. Every other route keeps 20 MB. The session check no longer refuses bodies over 20 MB on its own (#1468).
+- `ethicapp` containers start with the backend dependencies of the image and no longer run `npm ci` at start outside development. A production container whose dependencies do not match the lockfile exits instead of installing (#1457).
+- In production mode the canonical seed runs only when `ETHICAPP_SEED_CANONICAL_ACTIVITIES` is exactly `true` (#1412).
+- Forgetting a student keeps the structural keys of AI service payloads (`hook`, `status`, `kind`, `decision_id`, `decisionId`), so the chat transcript of a forgotten student keeps the guide's replies and evaluations (#1230).
+
+### Fixed
+
+- A PDF uploaded again while the worker renders the previous one is rendered, and a stale render no longer marks the new job completed or failed (#1454). The worker records the source hash when the job row has none (#1317).
+- Rendered case manifests are valid when the case has no author names, and takeout keeps those cases' representations (#1455).
+- The takeout export no longer shifts case creation and update times on a host whose time zone is not UTC (#1467).
+- The design editor removes AI services that are no longer registered, other open dashboards learn when an activity finishes, and a tutor session opened during a failed comparison keeps its instantiation report (#1413, #1440, #1442).
+
+### Deployment
+
+- Migrations: V59, V60, V61, V62 and V63. V59 adds the item revision and phase restart tables and a `cancelled` job status. V60 adds `designs.content_revision` and `activity.design_revision`; existing activities keep NULL and do not carry changes to their design. V61 redefines `redact_jsonb_strings()`; rows already redacted stay as they are. V62 adds `takeout_imports` and V63 its `item_outcomes` column. None of them deletes data. Apply them before starting the new `ethicapp` image.
+- Environment contract: adds `ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES` (optional, bytes, default 104857600), read by `ethicapp` and `nginx`; give both the same value. Changes the default of `ETHICAPP_SEED_CANONICAL_ACTIVITIES` to `true` in development only. Refresh the contract copy in `ethicapp-deployment`: with the old copy, a production target that leaves the seed variable unset still renders `true` and runs the seed at every start.
+- `nginx` and `ethicapp` come from this release together, because the upload route's body size is derived from the same variable. A proxy in front of NGINX must accept bodies of at least the package limit plus 1 MiB on `POST /takeout/imports`.
+- An import needs about twice the package size on the uploads volume while it runs; see `deploy/README.md`, "Takeout Import".
+- Restarting `ethicapp` and the PDF worker no longer needs access to the npm registry. One-off commands in `ethicapp` containers drop their `npm ci` for images of this release on (`deploy/README.md`, "EthicApp Image Dependencies").
+- AI Additions: no new release. Runs with ethicapp-ai-additions `v2026.12.22-ai-additions`; the `student-response-submitted` context gains the additive `itemRevision` field.
+- A target that has not cut over to the generic model (`v2026.12.20.1` or earlier) runs the V57 wipe with this release: follow `v2026.12.22` and `deploy/README.md`, "Generic Model Cutover".
+
 ## [v2026.12.22] - 2026-12-22
 
 Design documents v2 (epic #1321) and the generic item, response and chat model (epic #1364).
@@ -1113,6 +1152,7 @@ Earliest published image set of ethicapp-main in the registry, built from 32b294
 - A GitHub workflow publishes the service images to GHCR, and a canonical environment contract (`config/env.contract.yml`) describes the deployment variables.
 - Production Compose runs separate Redis instances for sessions and for cache, configured with `REDIS_SESSION_*` and `REDIS_CACHE_*` and falling back to `REDIS_*`.
 
+[v2026.12.26]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.26
 [v2026.12.22]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.22
 [v2026.12.20.1]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.20.1
 [v2026.12.20]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.20
