@@ -211,7 +211,9 @@ deployment contract variables used by the application services:
 
 Provide these variables to the NGINX container as well as the owning
 application containers. This keeps production proxy routing aligned with the
-deployment contract and avoids hard-coded internal ports. The rendered
+deployment contract and avoids hard-coded internal ports. NGINX also reads
+`ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES`, with the value `ethicapp` gets, for the
+body size of the takeout import upload route (see "Takeout Import" below). The rendered
 production config also preserves the `auth_request` session-renewal behavior:
 protected routes read `Set-Cookie` from the auth check response and propagate it
 back to the browser so sliding sessions continue to work in production.
@@ -1978,6 +1980,122 @@ The design upgrade reports (the dry runs of step 2 and step 6.5, and the
 apply report) go beside the record, in `docs/sessions/<record-name>/`, as
 epic #1321 asks: the repository is private, and the reports hold ids and
 codes only. The record never holds the dump, emails, names or secrets.
+
+## Takeout Import
+
+A teacher can import a takeout package, downloaded from this installation or
+from another one, into their account from the profile page (epic #1460). The
+package is uploaded to `ethicapp` through NGINX and imported in the background
+by the `ethicapp` web process. It needs migrations V62 and V63, and the
+`ethicapp`, `nginx`, `db-migrations` and `management-console` images of the
+same release: an older `nginx` image keeps the 20 MB body size on the upload
+route, and cuts any larger package with a bare HTML `413`.
+
+### What operators set
+
+One variable, given to both the `ethicapp` and the `nginx` containers (it is in
+the `ethicapp/.env` and `nginx/.env` projections of the contract):
+
+| Variable | Unit | Default | Read by |
+| --- | --- | --- | --- |
+| `ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES` | bytes | `104857600` (100 MiB) | `ethicapp` (the upload and the package reader); `nginx` (the body size of the upload route, rendered at startup) |
+
+Leave it unset to keep the default; the largest real takeout known when the
+import was built was 16 MB. A value that is not a positive integer falls back
+to the default in both containers, each with a warning in its log. NGINX logs
+the limit and the body size it renders at startup ("Takeout import uploads:
+packages up to ... bytes, request bodies up to ... bytes."), so an operator can
+check that both containers got the same value. The development
+`nginx/conf.d/dev.conf` does not read it: it has fixed values for the default.
+
+The import needs no other variable, service, volume or secret. A reverse proxy
+or load balancer in front of NGINX must also accept request bodies of the
+limit plus 1 MiB on `/takeout/imports`, and must not time out an upload that
+takes several minutes: 100 MiB over a 2 Mbit/s uplink takes about seven
+minutes.
+
+### The upload at the edge
+
+Only `POST /takeout/imports` gets the larger body size; every other route
+keeps 20 MB. NGINX matches the path in any letter case and with a trailing
+slash, as Express does, and checks the session before proxying, as for every
+other `ethicapp` route.
+
+| Request | Answered by | Response |
+| --- | --- | --- |
+| No session (body within the route's size) | NGINX | `401` with `{"status":"expired"}` |
+| A package up to the limit | `ethicapp` | `202` with the import |
+| A package over the limit, body up to the limit plus 1 MiB | `ethicapp` | `413` with `{"error", "code": "PACKAGE_TOO_LARGE", "maxBytes"}` |
+| A body over the limit plus 1 MiB | NGINX | `413` with the same JSON shape and code; when the browser declares the size (`Content-Length`, as it does for a file upload), NGINX answers as soon as it reads the request headers, without proxying the body |
+
+The 1 MiB margin covers the multipart framing around the file, a few
+kilobytes, so the teacher gets `ethicapp`'s answer for a file just over the
+limit. The other refusals of the route are in "Import codes" in
+`canonical-schemas/takeout/README.md`.
+
+NGINX does not buffer the request body on this route
+(`proxy_request_buffering off`). It streams the package to `ethicapp` as it
+arrives, and `ethicapp` writes it straight to the protected uploads volume, so
+NGINX needs no temporary disk space for imports. When the teacher's connection
+drops, `ethicapp` sees the request end early and deletes the partial file. The
+route's timeouts are 120 seconds each (`client_body_timeout`,
+`proxy_send_timeout`, `proxy_read_timeout`). They bound the wait between two
+reads or writes, not the whole upload: a slow connection that keeps sending is
+never cut, and one that stalls for two minutes is.
+
+### Where packages are stored
+
+On the protected uploads volume (`UPLOADS_PATH`), as
+`takeout-imports/<user_id>/<import_id>.zip`; while the upload is in progress
+the file is `<import_id>.zip.partial` in the same folder, renamed when the
+upload is complete. No HTTP route serves these files. The package reader reads
+the zip in place: nothing is extracted to a temporary folder.
+
+### Retention and timeouts
+
+The values are constants in
+`ethicapp/backend/services/takeout-import/import-retention.js`; only the
+package size is configurable.
+
+| Rule | Value |
+| --- | --- |
+| Imports in progress (uploaded or processing) per teacher | 1; a second upload is refused with `IMPORT_IN_PROGRESS`, and its file is deleted |
+| Uploaded package | Deleted as soon as its import ends, completed or failed |
+| Import record (progress, error code, summary) | Kept 30 days after the import ended, then deleted |
+| Processing | One package at a time per `ethicapp` process; due imports are looked for every 15 seconds |
+| Lease | An import that stops reporting progress for 10 minutes (its process died) is claimed again |
+| Time limit | An import still in progress 24 hours after its upload fails with `IMPORT_TIMED_OUT` |
+| Orphan sweep | Files under `takeout-imports/` that no import owns (an upload abandoned half-way, a package whose record is gone) are deleted, at most every 15 minutes, once they have not been modified for an hour |
+
+### Disk space
+
+An import uses space on the protected uploads volume only:
+
+- the package itself, up to `ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES`, from the
+  upload until the import ends;
+- the PDF of each imported case, written to `cases/<case_id>/case.pdf`. The
+  package stores the PDFs uncompressed, so together they are at most the
+  package's size;
+- the rendered pages of those PDFs. The import queues a render for each case
+  instead of copying the package's pages, and the PDF render worker writes
+  them (PNG pages at `PDF_RENDER_DPI`, at most `PDF_RENDER_MAX_PAGES` pages per
+  PDF, and a manifest), about as much space as the pages the package carried.
+
+Plan for about twice the package's size free while an import runs: the package
+plus what it writes. When it ends the package is deleted, and the cases' PDFs
+and pages stay, about the package's size. Uploads from several teachers can
+wait on disk at the same time, one per teacher, while the processor imports
+them one by one. A full disk fails the import with `STORAGE_ERROR`, and the
+system's code (`ENOSPC`) goes to the `ethicapp` log. A case or design already
+in the account (`already-present`) writes nothing, so importing the same
+package again needs space only for the upload.
+
+### Forgetting a teacher
+
+Forgetting a teacher in the management console deletes their imports, and
+queues the packages still on disk for deletion with the account's other files.
+An import that is being processed at that moment finds its record gone at its
+next progress write and stops.
 
 ## Health Diagnostics Targets
 

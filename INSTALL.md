@@ -259,22 +259,34 @@ A teacher can import a takeout package, downloaded from this installation or
 from another one, into their account. `ethicapp` stores the uploaded package
 under the protected uploads volume (`takeout-imports/<user_id>/<import_id>.zip`)
 and imports it in the background, in the web process, one import at a time.
-The largest package it accepts is set in bytes in `ethicapp/.env`:
+The largest package it accepts is set in bytes, with the same value for the
+`ethicapp` and `nginx` containers (`ethicapp/.env` and the NGINX environment):
 
 ```bash
 ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES=104857600
 ```
 
 The default is 104857600 bytes (100 MiB); the largest real takeout known when
-the import was built was 16 MB. A larger upload is refused with
-`PACKAGE_TOO_LARGE`, and a value that is not a positive integer falls back to
-the default with a warning in the log. The NGINX request body size of the
-import upload route must be at least this value.
+the import was built was 16 MB. `ethicapp` refuses a larger upload with `413`
+and the code `PACKAGE_TOO_LARGE`. NGINX derives the request body size of the
+upload route, `POST /takeout/imports`, from the same variable when it renders
+its production configuration: the limit plus 1 MiB for the multipart framing,
+so a file just over the limit still gets `ethicapp`'s answer, and a larger
+body gets NGINX's own `413` with the same code. Every other route keeps the
+20 MB body size. A value that is not a positive integer falls back to the
+default in both containers, with a warning in their logs. The development
+`nginx/conf.d/dev.conf` has fixed values for the default.
+
+A reverse proxy or load balancer in front of NGINX (TLS termination) must
+also accept request bodies of that size on `/takeout/imports`, and must not
+cut an upload that takes several minutes on a slow connection.
 
 The package file is deleted as soon as its import ends, whether it completed
 or failed. The import's record, with its progress, error code and summary, is
 kept for 30 days and then deleted. Forgetting a teacher deletes their imports
-and queues any package still on disk for deletion.
+and queues any package still on disk for deletion. Disk space, timeouts and
+the other limits are in "Takeout Import" in
+[`deploy/README.md`](./deploy/README.md#takeout-import).
 
 ## Moved Installation Notice
 
