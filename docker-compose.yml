@@ -11,6 +11,10 @@ services:
       - PORT=${PORT:-8502}
       - ETHICAPP_STUDENT_NODE_PORT=${ETHICAPP_STUDENT_NODE_PORT:-8503}
       - MNG_PORT=${MNG_PORT:-8504}
+      # Read only by the production template, which derives the body size of
+      # the takeout import upload route from it; dev.conf, mounted below, has
+      # fixed values for the default (#1468).
+      - ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES=${ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES:-104857600}
     ports:
       - "80:80"
     volumes:
