@@ -1,7 +1,8 @@
 <!-- The `takeout-import-section` component (#1466, epic #1460): "Import my
      data" on the teacher's profile page. The notice says what an import adds
      and the package size limit; below it, the latest import's progress, its
-     failure or its summary, and the upload, offered when no import runs.
+     failure or its summary, and the upload, offered when no import runs,
+     with the notice of a refused upload beside its buttons.
      Status changes are announced politely; the summary is outside the live
      region. Titles are the teacher's own text and are bound as text. -->
 <section class="form-horizontal takeout-import-section" aria-labelledby="takeout-import-section-title">
@@ -78,11 +79,6 @@
                             {{ 'takeout_import_finished_on' | translate }} <span ng-bind="$ctrl.finishedAtText()"></span>
                         </span>
                     </p>
-                </div>
-
-                <div class="alert takeout-import-upload-notice" ng-if="$ctrl.notice"
-                    ng-class="$ctrl.notice.type === 'danger' ? 'alert-danger' : 'alert-warning'">
-                    {{ $ctrl.notice.key | translate:$ctrl.sizeValues() }}
                 </div>
             </div>
 
@@ -167,6 +163,11 @@
                     <p class="text-danger" role="alert" ng-if="$ctrl.fileProblemKey()">
                         {{ $ctrl.fileProblemKey() | translate:$ctrl.sizeValues() }}
                     </p>
+                </div>
+
+                <div class="alert takeout-import-upload-notice" role="alert" ng-if="$ctrl.notice"
+                    ng-class="$ctrl.notice.type === 'danger' ? 'alert-danger' : 'alert-warning'">
+                    {{ $ctrl.notice.key | translate:$ctrl.sizeValues() }}
                 </div>
             </div>
         </div>

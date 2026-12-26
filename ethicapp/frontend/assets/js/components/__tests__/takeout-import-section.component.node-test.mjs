@@ -63,7 +63,10 @@ const zip = (size = 2048, name = "takeout.zip") => ({ name, size });
 // `latest` are the answers of getLatestImport in order (the last one
 // repeats); an Error or a rejection object is thrown. `upload` answers
 // uploadImport likewise; `progress` are the events it reports first.
-function createSection({ answers = [latest(null)], upload = [], progress = [], language = "en_US" } = {}) {
+// `archivedCases` answers loadArchivedCases (an Error is thrown), and
+// `designs` is the designs list, or null when it cannot be loaded.
+function createSection({ answers = [latest(null)], upload = [], progress = [], language = "en_US",
+    archivedCases = [], designs = [] } = {}) {
     const latestResults = [...answers];
     const uploadResults = [...upload];
     const calls = { getLatestImport: 0, uploadImport: [] };
@@ -87,10 +90,31 @@ function createSection({ answers = [latest(null)], upload = [], progress = [], l
             return next(uploadResults);
         },
     };
+    const casesCatalog = {
+        loadArchivedCases: async () => {
+            calls.loadArchivedCases = (calls.loadArchivedCases ?? 0) + 1;
+            if (archivedCases instanceof Error) {
+                throw archivedCases;
+            }
+            return archivedCases;
+        },
+    };
+    const designCatalog = {
+        designs: [],
+        loadDesigns: async () => {
+            calls.loadDesigns = (calls.loadDesigns ?? 0) + 1;
+            if (designs === null) {
+                return false;
+            }
+            designCatalog.designs = designs;
+            return true;
+        },
+    };
     const { $timeout, timers, fire } = fakeTimeout();
     const $scope = { $applyAsync() {} };
     const $translate = { use: () => language };
-    const vm = new TakeoutImportSectionController($scope, $timeout, $translate, service);
+    const vm = new TakeoutImportSectionController($scope, $timeout, $translate, service,
+        casesCatalog, designCatalog);
     return { vm, calls, timers, fire };
 }
 
@@ -104,7 +128,8 @@ describe("takeout import section component", () => {
     it("is a component with its own controller and the profile fragment", () => {
         assert.equal(takeoutImportSectionComponent.templateUrl, TEMPLATE_URL);
         assert.deepEqual(takeoutImportSectionComponent.controller.slice(0, -1),
-            ["$scope", "$timeout", "$translate", "TakeoutService"]);
+            ["$scope", "$timeout", "$translate", "TakeoutService", "CasesCatalogService",
+                "DesignCatalogService"]);
         assert.equal(takeoutImportSectionComponent.bindings, undefined);
     });
 
@@ -269,17 +294,27 @@ describe("takeout import section upload", () => {
         assert.equal(calls.uploadImport.length, 1);
     });
 
-    it("explains a 413 from the edge as a package over the limit", async () => {
+    it("says the server refused a file too large on a 413 without a code, without logging it", async () => {
         const { vm } = await init(createSection({ upload: [{ status: 413, data: "<html></html>" }] }));
         vm.onFileSelected(zip());
+        const errors = [];
+        const { console: log } = globalThis;
+        const consoleError = log.error;
+        log.error = (...args) => errors.push(args);
+        try {
+            await vm.upload();
+        } finally {
+            log.error = consoleError;
+        }
 
-        await vm.upload();
-        assert.deepEqual(vm.notice, { type: "danger", key: "takeout_import_error_package_too_large" });
-        assert.equal(vm.sizeValues().maxSize, "104.9 MB");
-        assert.equal(vm.canUpload(), true, "the teacher can try another file");
+        assert.deepEqual(vm.notice, { type: "danger", key: "takeout_import_upload_refused_too_large" });
+        assert.deepEqual(errors, []);
+        assert.equal(vm.selectedFile, null, "the same file is not offered again");
+        assert.equal(vm.canUpload(), false);
+        assert.equal(vm.canChooseFile(), true, "the teacher can choose another file");
     });
 
-    it("takes the limit of the route's PACKAGE_TOO_LARGE", async () => {
+    it("takes the limit of PACKAGE_TOO_LARGE and drops the file", async () => {
         const { vm } = await init(createSection({
             upload: [{ status: 413, data: { code: "PACKAGE_TOO_LARGE", maxBytes: 20_000_000 } }],
         }));
@@ -288,14 +323,26 @@ describe("takeout import section upload", () => {
         await vm.upload();
         assert.equal(vm.notice.key, "takeout_import_error_package_too_large");
         assert.equal(vm.sizeValues().maxSize, "20 MB");
+        assert.equal(vm.selectedFile, null);
     });
 
-    it("names a size or connection problem when the upload got no answer", async () => {
+    it("names a size or connection problem when the upload got no answer, and keeps the file", async () => {
         const { vm } = await init(createSection({ upload: [{ status: -1, data: null }] }));
-        vm.onFileSelected(zip());
+        const file = zip();
+        vm.onFileSelected(file);
 
         await vm.upload();
         assert.deepEqual(vm.notice, { type: "danger", key: "takeout_import_upload_network_error" });
+        assert.equal(vm.selectedFile, file);
+        assert.equal(vm.canUpload(), true, "a retry may get through");
+    });
+
+    it("shows a refusal beside the upload buttons, not in the import's status", () => {
+        const actionsAt = template.indexOf('class="takeout-import-actions"');
+        const noticeAt = template.indexOf("takeout-import-upload-notice");
+        const summaryAt = template.indexOf('class="takeout-import-summary"');
+        assert.ok(actionsAt > summaryAt);
+        assert.ok(noticeAt > actionsAt);
     });
 
     it("follows the import already in progress that a refusal carries", async () => {
@@ -322,6 +369,8 @@ describe("takeout import section upload", () => {
         assert.deepEqual(vm.notice,
             { type: "warning", key: "takeout_import_error_impersonation_not_allowed" });
         assert.equal(vm.state(), "none");
+        assert.equal(vm.selectedFile, null);
+        assert.equal(vm.canUpload(), false);
         assert.equal(timers.size, 0);
     });
 
@@ -414,21 +463,56 @@ describe("takeout import section results", () => {
         assert.equal(vm.errorKey(), "takeout_import_error_unknown");
     });
 
-    it("shows a completed import's summary", async () => {
-        const summary = {
-            cases:         [{ title: "Dilemma", outcome: "imported", reasons: [], droppedTags: [] }],
-            designs:       [],
-            outcomeCounts: { cases: { imported: 1 }, designs: {}, activities: { "not-imported": 2 } },
-        };
-        const { vm } = await init(createSection({
-            answers: [latest(importOf({ status: "completed", summary,
-                finishedAt: "2026-12-26T12:05:00.000Z" }))],
-            language: "es_CL",
+    const SUMMARY = Object.freeze({
+        cases:   [
+            { uuid: "c1", title: "Dilemma", outcome: "imported", reasons: [], droppedTags: [] },
+            { uuid: "c2", title: "Shelved", outcome: "imported", reasons: [], droppedTags: [] },
+        ],
+        designs: [
+            { uuid: "d1", title: "Copy", outcome: "imported-as-copy", reasons: [], droppedTags: [] },
+            { uuid: "d2", title: "Mine", outcome: "already-present", reasons: [], droppedTags: [] },
+        ],
+        outcomeCounts: { cases: { imported: 2 }, designs: { "imported-as-copy": 1,
+            "already-present": 1 }, activities: { "not-imported": 2 } },
+    });
+
+    const completedWith = summary => latest(importOf({ status: "completed", summary,
+        finishedAt: "2026-12-26T12:05:00.000Z" }));
+
+    it("shows a completed import's summary, archived items linked to the Archived tab", async () => {
+        const { vm, calls } = await init(createSection({
+            answers:       [completedWith(SUMMARY)],
+            language:      "es_CL",
+            archivedCases: [{ id: 5, caseUuid: "c2", archived: true }],
+            designs:       [{ id: 9, uuid: "d1", archived: true }, { id: 3, uuid: "d2", archived: false }],
         }));
+        await flush();
 
         assert.equal(vm.state(), "completed");
         assert.match(vm.finishedAtText(), /26 de diciembre de 2026/u);
-        assert.equal(vm.summary().cases[0].link, "#!/cases");
+        assert.deepEqual(vm.summary().cases.map(row => row.link),
+            ["#!/cases", "#!/cases?tab=archived"]);
+        assert.deepEqual(vm.summary().designs.map(row => row.link),
+            ["#!/designs?tab=archived", null]);
         assert.equal(vm.summary().activities, 2);
+        assert.equal(vm.summary(), vm.summary(), "the same view for the digest");
+        assert.deepEqual([calls.loadArchivedCases, calls.loadDesigns], [1, 1]);
+
+        await vm.load();
+        await flush();
+        assert.deepEqual([calls.loadArchivedCases, calls.loadDesigns], [1, 1],
+            "looked up once per import");
+    });
+
+    it("links nothing it cannot place, and reads only the kinds it imported", async () => {
+        const onlyCases = { ...SUMMARY, designs: [] };
+        const { vm, calls } = await init(createSection({
+            answers:       [completedWith(onlyCases)],
+            archivedCases: new Error("down"),
+        }));
+        await flush();
+
+        assert.deepEqual(vm.summary().cases.map(row => row.link), [null, null]);
+        assert.equal(calls.loadDesigns, undefined);
     });
 });

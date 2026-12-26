@@ -14,6 +14,16 @@
 // A file is checked before it is sent: a `.zip` within the limit. An
 // expired session is handled by the session expiry interceptor (its notice
 // and redirect); the section then stops polling and adds nothing.
+//
+// Imported items link to the Cases or Designs page, on its Archived tab for
+// an archived item: the summary does not say which are, so once an import
+// completed the section reads the teacher's archived cases and designs
+// (CasesCatalogService, DesignCatalogService) and links nothing until then,
+// or if they cannot be read.
+//
+// An administrator viewing the account is not known to the page before an
+// upload: the shell's "back to management console" banner is server-rendered
+// (views/home.ejs). The upload's refusal says so.
 
 import { uiLanguageOf } from "../helpers/activity-dates.js";
 import {
@@ -25,6 +35,7 @@ import {
     TAKEOUT_IMPORT_STATE,
     takeoutImportErrorKey,
     takeoutImportFileProblem,
+    takeoutImportLinkedKinds,
     takeoutImportProgress,
     takeoutImportStageKey,
     takeoutImportState,
@@ -39,13 +50,19 @@ const FILE_PROBLEM_KEYS = Object.freeze({
     too_large: "takeout_import_file_too_large",
 });
 
-export function TakeoutImportSectionController($scope, $timeout, $translate, TakeoutService) {
+export function TakeoutImportSectionController($scope, $timeout, $translate, TakeoutService,
+    CasesCatalogService, DesignCatalogService) {
     const vm = this;
     let destroyed = false;
     let poll = null;
     let loadSequence = 0;
     let summarySource;
+    let summaryArchived;
     let summaryView = null;
+    // The UUIDs of the teacher's archived cases and designs, for the import
+    // `archivedFor`; null while not known.
+    let archived = { cases: null, designs: null };
+    let archivedFor = null;
     let progressCache = null;
     let sizeValuesCache = null;
     const formatted = new Map();
@@ -128,10 +145,54 @@ export function TakeoutImportSectionController($scope, $timeout, $translate, Tak
             if (!destroyed && sequence === loadSequence) {
                 vm.loading = false;
                 schedulePoll();
+                lookUpArchived();
                 $scope.$applyAsync();
             }
         }
     };
+
+    async function archivedCaseUuids() {
+        try {
+            const cases = await CasesCatalogService.loadArchivedCases();
+            return new Set(cases.map(item => item?.caseUuid).filter(Boolean));
+        } catch (error) {
+            console.error("[takeoutImportSection] Could not read the archived cases.", error);
+            return null;
+        }
+    }
+
+    // The designs list holds the teacher's own designs, archived or not,
+    // and others' public ones, which are never archived.
+    async function archivedDesignUuids() {
+        if (!await DesignCatalogService.loadDesigns()) {
+            return null;
+        }
+        return new Set(DesignCatalogService.designs
+            .filter(design => design?.archived === true)
+            .map(design => design.uuid)
+            .filter(Boolean));
+    }
+
+    // Once per completed import, and only for the kinds it imported.
+    async function lookUpArchived() {
+        const item = vm.import;
+        if (destroyed || vm.state() !== TAKEOUT_IMPORT_STATE.COMPLETED || !item?.summary
+            || archivedFor === item.id) {
+            return;
+        }
+        archivedFor = item.id;
+        archived = { cases: null, designs: null };
+        const kinds = takeoutImportLinkedKinds(item.summary);
+        const [cases, designs] = await Promise.all([
+            kinds.cases ? archivedCaseUuids() : null,
+            kinds.designs ? archivedDesignUuids() : null,
+        ]);
+        if (destroyed || archivedFor !== item.id) {
+            return;
+        }
+        archived = { cases, designs };
+        $scope.$applyAsync();
+    }
 
     vm.state = function() {
         return takeoutImportState(vm.import);
@@ -193,11 +254,13 @@ export function TakeoutImportSectionController($scope, $timeout, $translate, Tak
                 return;
             }
             const failure = takeoutImportUploadFailure(error, vm.maxBytes);
-            if (failure.code === null) {
+            if (!failure.expected) {
                 console.error("[takeoutImportSection] Could not upload the package.", error);
             }
             if (failure.import) {
                 vm.import = failure.import;
+            }
+            if (failure.clearFile) {
                 vm.selectedFile = null;
             }
             if (typeof failure.maxBytes === "number") {
@@ -236,13 +299,14 @@ export function TakeoutImportSectionController($scope, $timeout, $translate, Tak
         return takeoutImportErrorKey(vm.import?.errorCode ?? null);
     };
 
-    // The summary view is rebuilt only when the summary changes, so the
-    // digest sees the same rows.
+    // The summary view is rebuilt only when the summary or the archived
+    // items change, so the digest sees the same rows.
     vm.summary = function() {
         const summary = vm.import?.summary ?? null;
-        if (summary !== summarySource) {
+        if (summary !== summarySource || archived !== summaryArchived) {
             summarySource = summary;
-            summaryView = takeoutImportSummaryView(summary);
+            summaryArchived = archived;
+            summaryView = takeoutImportSummaryView(summary, archived);
         }
         return summaryView;
     };
@@ -283,7 +347,8 @@ export function TakeoutImportSectionController($scope, $timeout, $translate, Tak
 
 export default {
     controller: [
-        "$scope", "$timeout", "$translate", "TakeoutService", TakeoutImportSectionController,
+        "$scope", "$timeout", "$translate", "TakeoutService", "CasesCatalogService",
+        "DesignCatalogService", TakeoutImportSectionController,
     ],
     templateUrl: "/assets/static/views/teacher/fragments/takeout-import-section.template.html",
 };

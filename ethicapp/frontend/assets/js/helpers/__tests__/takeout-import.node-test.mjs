@@ -18,18 +18,21 @@ import {
     TAKEOUT_IMPORT_NETWORK_ERROR_KEY,
     TAKEOUT_IMPORT_OUTCOME_CODES,
     TAKEOUT_IMPORT_REASON_CODES,
+    TAKEOUT_IMPORT_REFUSED_TOO_LARGE_KEY,
     TAKEOUT_IMPORT_STAGES,
     TAKEOUT_IMPORT_STATE,
     TAKEOUT_IMPORT_UNKNOWN_ERROR_KEY,
     TAKEOUT_IMPORT_UPLOAD_ERROR_KEY,
     takeoutImportErrorKey,
     takeoutImportFileProblem,
+    takeoutImportLinkedKinds,
     takeoutImportOutcomeKey,
     takeoutImportProgress,
     takeoutImportReasonKey,
     takeoutImportStageKey,
     takeoutImportState,
     takeoutImportSummaryView,
+    takeoutImportTotalKey,
     takeoutImportUploadFailure,
     uploadPercent,
 } from "../takeout-import.js";
@@ -65,9 +68,10 @@ describe("takeout import codes", () => {
             assertTranslated(key, code);
         }
         for (const code of ITEM_OUTCOME_CODES) {
-            const key = takeoutImportOutcomeKey(code);
-            assert.notEqual(key, "takeout_import_outcome_unknown", code);
-            assertTranslated(key, code);
+            for (const key of [takeoutImportOutcomeKey(code), takeoutImportTotalKey(code)]) {
+                assert.notEqual(key, "takeout_import_outcome_unknown", code);
+                assertTranslated(key, code);
+            }
         }
         for (const code of ITEM_REASON_CODES) {
             const key = takeoutImportReasonKey(code);
@@ -84,8 +88,10 @@ describe("takeout import codes", () => {
             takeoutImportErrorKey("CROSS_ORIGIN_REQUEST"),
             takeoutImportOutcomeKey("moved"),
             takeoutImportReasonKey("too-blue"),
+            takeoutImportTotalKey("moved"),
             TAKEOUT_IMPORT_UPLOAD_ERROR_KEY,
             TAKEOUT_IMPORT_NETWORK_ERROR_KEY,
+            TAKEOUT_IMPORT_REFUSED_TOO_LARGE_KEY,
         ]) {
             assertTranslated(key, "fallback");
         }
@@ -99,6 +105,10 @@ describe("takeout import codes", () => {
             for (const [language, strings] of Object.entries(LOCALES)) {
                 assert.match(strings[key], /\{\{maxSize\}\}/u, `${language} ${key}`);
             }
+        }
+        // An edge's refusal: its limit is not the page's.
+        for (const [language, strings] of Object.entries(LOCALES)) {
+            assert.doesNotMatch(strings[TAKEOUT_IMPORT_REFUSED_TOO_LARGE_KEY], /\{\{|\d/u, language);
         }
     });
 
@@ -178,27 +188,33 @@ describe("takeoutImportFileProblem", () => {
 describe("takeoutImportUploadFailure", () => {
     const MAX = 1000;
 
-    it("reads the route's PACKAGE_TOO_LARGE with its limit", () => {
+    it("reads PACKAGE_TOO_LARGE with its limit, and drops the file", () => {
         const failure = takeoutImportUploadFailure(
             { status: 413, data: { error: "x", code: "PACKAGE_TOO_LARGE", maxBytes: 2000 } }, MAX);
         assert.equal(failure.key, "takeout_import_error_package_too_large");
         assert.equal(failure.maxBytes, 2000);
         assert.equal(failure.type, "danger");
+        assert.equal(failure.expected, true);
+        assert.equal(failure.clearFile, true);
     });
 
-    it("reads the edge's HTML 413 as too large, with the limit it knows", () => {
-        const failure = takeoutImportUploadFailure(
-            { status: 413, data: "<html><body>413 Request Entity Too Large</body></html>" }, MAX);
-        assert.equal(failure.key, "takeout_import_error_package_too_large");
-        assert.equal(failure.code, null);
-        assert.equal(failure.maxBytes, MAX);
+    it("reads a 413 without a code as a refusal with no limit named", () => {
+        for (const data of ["<html><body>413 Request Entity Too Large</body></html>", null, {}]) {
+            const failure = takeoutImportUploadFailure({ status: 413, data }, MAX);
+            assert.equal(failure.key, TAKEOUT_IMPORT_REFUSED_TOO_LARGE_KEY);
+            assert.equal(failure.code, null);
+            assert.equal(failure.expected, true, "an expected refusal, not logged");
+            assert.equal(failure.clearFile, true);
+        }
     });
 
-    it("names a size or connection problem when no answer came", () => {
+    it("names a size or connection problem when no answer came, and keeps the file", () => {
         for (const status of [-1, 0]) {
             const failure = takeoutImportUploadFailure({ status, data: null, xhrStatus: "error" }, MAX);
             assert.equal(failure.key, TAKEOUT_IMPORT_NETWORK_ERROR_KEY);
             assert.equal(failure.maxBytes, MAX);
+            assert.equal(failure.expected, false);
+            assert.equal(failure.clearFile, false);
         }
     });
 
@@ -215,18 +231,22 @@ describe("takeoutImportUploadFailure", () => {
         assert.deepEqual(
             takeoutImportUploadFailure({ status: 403, data: { code: "IMPERSONATION_NOT_ALLOWED" } }, MAX),
             { key: "takeout_import_error_impersonation_not_allowed", code: "IMPERSONATION_NOT_ALLOWED",
-                maxBytes: MAX, import: null, type: "warning" });
-        assert.equal(takeoutImportUploadFailure(
-            { status: 400, data: { code: "INVALID_FILE_TYPE" } }, MAX).key,
-        "takeout_import_error_invalid_file_type");
-        assert.equal(takeoutImportUploadFailure(
-            { status: 500, data: { code: "INTERNAL_ERROR" } }, MAX).key,
-        "takeout_import_error_internal_error");
-        assert.equal(takeoutImportUploadFailure(
-            { status: 403, data: { code: "CROSS_ORIGIN_REQUEST" } }, MAX).key,
-        TAKEOUT_IMPORT_UPLOAD_ERROR_KEY);
-        assert.equal(takeoutImportUploadFailure(new Error("boom"), MAX).key,
-            TAKEOUT_IMPORT_UPLOAD_ERROR_KEY);
+                maxBytes: MAX, import: null, type: "warning", expected: true, clearFile: true });
+        const wrongType = takeoutImportUploadFailure(
+            { status: 400, data: { code: "INVALID_FILE_TYPE" } }, MAX);
+        assert.equal(wrongType.key, "takeout_import_error_invalid_file_type");
+        assert.equal(wrongType.clearFile, true);
+        const internal = takeoutImportUploadFailure(
+            { status: 500, data: { code: "INTERNAL_ERROR" } }, MAX);
+        assert.equal(internal.key, "takeout_import_error_internal_error");
+        assert.equal(internal.clearFile, false, "the same file may work later");
+        assert.equal(internal.expected, true);
+        for (const rejection of [{ status: 403, data: { code: "CROSS_ORIGIN_REQUEST" } },
+            new Error("boom")]) {
+            const failure = takeoutImportUploadFailure(rejection, MAX);
+            assert.equal(failure.key, TAKEOUT_IMPORT_UPLOAD_ERROR_KEY);
+            assert.equal(failure.expected, false);
+        }
     });
 });
 
@@ -274,13 +294,13 @@ describe("takeoutImportSummaryView", () => {
         assert.deepEqual(view.totals.map(({ kind, labelKey, counts }) =>
             [kind, labelKey, counts.map(({ key, count }) => [key, count])]), [
             ["cases", "takeout_import_kind_cases", [
-                ["takeout_import_outcome_imported", 1], ["takeout_import_outcome_failed", 1]]],
+                ["takeout_import_total_imported", 1], ["takeout_import_total_failed", 1]]],
             ["designs", "takeout_import_kind_designs", [
-                ["takeout_import_outcome_imported_as_copy", 1],
-                ["takeout_import_outcome_already_present", 1],
-                ["takeout_import_outcome_left_out", 1]]],
+                ["takeout_import_total_imported_as_copy", 1],
+                ["takeout_import_total_already_present", 1],
+                ["takeout_import_total_left_out", 1]]],
             ["activities", "takeout_import_kind_activities", [
-                ["takeout_import_outcome_not_imported", 4]]],
+                ["takeout_import_total_not_imported", 4]]],
         ]);
         assert.equal(view.activities, 4);
         assert.equal(view.empty, false);
@@ -290,7 +310,8 @@ describe("takeoutImportSummaryView", () => {
     });
 
     it("lists cases with their outcome, reasons, dropped tags and link", () => {
-        const [imported, failed] = takeoutImportSummaryView(SUMMARY).cases;
+        const archived = { cases: new Set(), designs: new Set() };
+        const [imported, failed] = takeoutImportSummaryView(SUMMARY, archived).cases;
         assert.deepEqual(imported, {
             title:       "Dilemma",
             outcome:     "imported",
@@ -307,7 +328,8 @@ describe("takeoutImportSummaryView", () => {
     });
 
     it("lists designs with the missing case, services and a count of findings", () => {
-        const [copy, present, leftOut] = takeoutImportSummaryView(SUMMARY).designs;
+        const archived = { cases: new Set(), designs: new Set() };
+        const [copy, present, leftOut] = takeoutImportSummaryView(SUMMARY, archived).designs;
         assert.equal(copy.link, "#!/designs");
         assert.equal(copy.missingCaseTitle, "Broken");
         assert.equal(copy.findingsCount, 3);
@@ -322,6 +344,24 @@ describe("takeoutImportSummaryView", () => {
         assert.equal(leftOut.title, "");
         assert.equal(leftOut.outcomeKey, "takeout_import_outcome_left_out");
         assert.deepEqual(leftOut.findingCodes, ["invalid-design"]);
+    });
+
+    it("links archived items to the Archived tab, and nothing while that is unknown", () => {
+        const archived = takeoutImportSummaryView(SUMMARY,
+            { cases: new Set(["c1"]), designs: new Set(["d9"]) });
+        assert.equal(archived.cases[0].link, "#!/cases?tab=archived");
+        assert.equal(archived.designs[0].link, "#!/designs?tab=archived");
+
+        const unknown = takeoutImportSummaryView(SUMMARY);
+        assert.equal(unknown.cases[0].link, null);
+        assert.equal(unknown.designs[0].link, null);
+    });
+
+    it("says which kinds have imported items to link", () => {
+        assert.deepEqual(takeoutImportLinkedKinds(SUMMARY), { cases: true, designs: true });
+        assert.deepEqual(takeoutImportLinkedKinds({ cases: [SUMMARY.cases[1]],
+            designs: [SUMMARY.designs[1]] }), { cases: false, designs: false });
+        assert.deepEqual(takeoutImportLinkedKinds(null), { cases: false, designs: false });
     });
 
     it("reads a summary with no items, and none", () => {

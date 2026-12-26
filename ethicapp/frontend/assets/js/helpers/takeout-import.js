@@ -103,17 +103,29 @@ export const TAKEOUT_IMPORT_STATE = Object.freeze({
 export const TAKEOUT_IMPORT_UNKNOWN_ERROR_KEY = "takeout_import_error_unknown";
 export const TAKEOUT_IMPORT_UPLOAD_ERROR_KEY = "takeout_import_upload_error";
 export const TAKEOUT_IMPORT_NETWORK_ERROR_KEY = "takeout_import_upload_network_error";
+// A 413 without a code: an edge or proxy in front of the route refused the
+// body, under a limit of its own that the page does not know.
+export const TAKEOUT_IMPORT_REFUSED_TOO_LARGE_KEY = "takeout_import_upload_refused_too_large";
 
 const ERROR_CODES = new Set(TAKEOUT_IMPORT_ERROR_CODES);
 const OUTCOME_CODES = new Set(TAKEOUT_IMPORT_OUTCOME_CODES);
 const REASON_CODES = new Set(TAKEOUT_IMPORT_REASON_CODES);
 const IN_PROGRESS_STATUSES = new Set(["uploaded", "processing"]);
+// Refusals that the same file would get again.
+const FILE_REFUSALS = new Set(["IMPERSONATION_NOT_ALLOWED", "INVALID_FILE_TYPE",
+    "PACKAGE_TOO_LARGE"]);
 
 // Imported items exist in the teacher's account under a new or the same
 // UUID. The cases and designs pages are reached by numeric id only, and the
-// summary carries UUIDs, so an item links to its page, not to itself.
+// summary carries UUIDs, so an item links to its page, not to itself: to
+// the Archived tab when the item is archived (an import keeps the package's
+// `archived`), which the summary does not say. The section looks it up in
+// the teacher's archived cases and designs; until it knows, no link.
 const LINKED_OUTCOMES = new Set(["imported", "imported-as-copy"]);
-const ITEM_PAGES = Object.freeze({ cases: "#!/cases", designs: "#!/designs" });
+const ITEM_PAGES = Object.freeze({
+    cases:   { active: "#!/cases", archived: "#!/cases?tab=archived" },
+    designs: { active: "#!/designs", archived: "#!/designs?tab=archived" },
+});
 
 const SUMMARY_KINDS = Object.freeze(["cases", "designs", "activities"]);
 
@@ -160,6 +172,17 @@ export function takeoutImportErrorKey(code) {
 export function takeoutImportOutcomeKey(outcome) {
     return typeof outcome === "string" && OUTCOME_CODES.has(outcome)
         ? `takeout_import_outcome_${kebabToSnake(outcome)}`
+        : "takeout_import_outcome_unknown";
+}
+
+/**
+ * The translation key of an outcome's total, which reads with a count after
+ * it ("Imported as copies: 4", "Importados como copia: 4").
+ * @param {unknown} outcome
+ */
+export function takeoutImportTotalKey(outcome) {
+    return typeof outcome === "string" && OUTCOME_CODES.has(outcome)
+        ? `takeout_import_total_${kebabToSnake(outcome)}`
         : "takeout_import_outcome_unknown";
 }
 
@@ -249,17 +272,25 @@ export function takeoutImportFileProblem(file, maxBytes) {
  * rejection. An expired session is handled by the session expiry
  * interceptor before this is asked.
  *
- * - A 413 is a package over the limit, whether the route answered it with
- *   PACKAGE_TOO_LARGE and `maxBytes` or the NGINX edge answered it in HTML.
+ * - A 413 with PACKAGE_TOO_LARGE is a package over `maxBytes`, which the
+ *   body carries (the route, and the NGINX edge since #1482). A 413
+ *   without a code comes from an edge or proxy with a limit of its own: the
+ *   message names no number, since the page's limit is not the one that
+ *   refused it.
  * - A status of -1 or 0 is a request that never got an answer: the
  *   connection failed, or the edge cut a body over its limit and the
  *   browser reported it as a network error part way through the upload.
  * - IMPORT_IN_PROGRESS carries the running import, which the section shows.
  *
+ * `expected` is false for the failures worth a console error: no answer,
+ * or an answer the page does not know. `clearFile` is true when sending the
+ * same file again would be refused again.
+ *
  * @param {{ status?: number, data?: unknown }} rejection
  * @param {number|null} maxBytes - The limit the section already knows.
  * @returns {{ key: string, code: string|null, maxBytes: number|null,
- *   import: object|null, type: "danger"|"warning" }}
+ *   import: object|null, type: "danger"|"warning", expected: boolean,
+ *   clearFile: boolean }}
  */
 export function takeoutImportUploadFailure(rejection, maxBytes = null) {
     const status = Number(rejection?.status);
@@ -267,34 +298,41 @@ export function takeoutImportUploadFailure(rejection, maxBytes = null) {
     const code = typeof data.code === "string" ? data.code : null;
     const limit = typeof data.maxBytes === "number" ? data.maxBytes : maxBytes;
     const failure = {
-        key:      TAKEOUT_IMPORT_UPLOAD_ERROR_KEY,
+        key:       TAKEOUT_IMPORT_UPLOAD_ERROR_KEY,
         code,
-        maxBytes: limit,
-        import:   null,
-        type:     "danger",
+        maxBytes:  limit,
+        import:    null,
+        type:      "danger",
+        expected:  true,
+        clearFile: false,
     };
 
     if (status === 413) {
-        return { ...failure, key: takeoutImportErrorKey("PACKAGE_TOO_LARGE") };
+        return code === "PACKAGE_TOO_LARGE"
+            ? { ...failure, key: takeoutImportErrorKey(code), clearFile: true }
+            : { ...failure, key: TAKEOUT_IMPORT_REFUSED_TOO_LARGE_KEY, clearFile: true };
     }
     if (status === -1 || status === 0) {
-        return { ...failure, key: TAKEOUT_IMPORT_NETWORK_ERROR_KEY };
+        return { ...failure, key: TAKEOUT_IMPORT_NETWORK_ERROR_KEY, expected: false };
     }
     if (code === "IMPORT_IN_PROGRESS") {
         return {
             ...failure,
-            key:    takeoutImportErrorKey(code),
-            type:   "warning",
-            import: data.import && typeof data.import === "object" ? data.import : null,
+            key:       takeoutImportErrorKey(code),
+            type:      "warning",
+            import:    data.import && typeof data.import === "object" ? data.import : null,
+            clearFile: true,
         };
     }
-    if (code === "IMPERSONATION_NOT_ALLOWED") {
-        return { ...failure, key: takeoutImportErrorKey(code), type: "warning" };
-    }
     if (code !== null && ERROR_CODES.has(code)) {
-        return { ...failure, key: takeoutImportErrorKey(code) };
+        return {
+            ...failure,
+            key:       takeoutImportErrorKey(code),
+            type:      code === "IMPERSONATION_NOT_ALLOWED" ? "warning" : "danger",
+            clearFile: FILE_REFUSALS.has(code),
+        };
     }
-    return failure;
+    return { ...failure, expected: false };
 }
 
 function textOf(value) {
@@ -313,7 +351,17 @@ function droppedTagRows(tags) {
     }));
 }
 
-function itemRow(entry, kind) {
+// The page an item links to: its tab of the cases or designs page, once the
+// section knows the teacher's archived UUIDs of that kind; null before, and
+// for items that were not imported.
+function itemLink(kind, outcome, uuid, archivedUuids) {
+    if (!LINKED_OUTCOMES.has(outcome) || !uuid || !(archivedUuids instanceof Set)) {
+        return null;
+    }
+    return archivedUuids.has(uuid) ? ITEM_PAGES[kind].archived : ITEM_PAGES[kind].active;
+}
+
+function itemRow(entry, kind, archivedUuids) {
     const outcome = textOf(entry?.outcome);
     return {
         title:      textOf(entry?.title),
@@ -325,7 +373,7 @@ function itemRow(entry, kind) {
             key:  takeoutImportReasonKey(code),
         })),
         droppedTags: droppedTagRows(entry?.droppedTags),
-        link:        LINKED_OUTCOMES.has(outcome) ? ITEM_PAGES[kind] : null,
+        link:        itemLink(kind, outcome, textOf(entry?.uuid), archivedUuids),
     };
 }
 
@@ -333,14 +381,14 @@ function itemRow(entry, kind) {
 // errors) are details of its reasons: their kebab-case codes and JSON
 // Pointers are the editor's, not translated here. The row counts them and
 // lists each code once.
-function designRow(entry) {
+function designRow(entry, archivedUuids) {
     const findings = [
         ...listOf(entry?.upgradeWarnings),
         ...listOf(entry?.completenessErrors),
         ...listOf(entry?.documentErrors),
     ];
     return {
-        ...itemRow(entry, "designs"),
+        ...itemRow(entry, "designs", archivedUuids),
         missingCaseTitle: entry?.missingCase ? textOf(entry.missingCase.title) : null,
         findingsCount:    findings.length,
         findingCodes:     [...new Set(findings.map(finding => textOf(finding?.code))
@@ -360,7 +408,7 @@ function totalsOf(outcomeCounts) {
             counts:   Object.entries(counts)
                 .map(([outcome, count]) => ({
                     outcome,
-                    key:   takeoutImportOutcomeKey(outcome),
+                    key:   takeoutImportTotalKey(outcome),
                     count: countOf(count) ?? 0,
                 }))
                 .filter(entry => entry.count > 0),
@@ -369,21 +417,38 @@ function totalsOf(outcomeCounts) {
 }
 
 /**
+ * The kinds of item the summary would link, so that the section looks up
+ * the teacher's archived ones: `{ cases, designs }`, each true when at least
+ * one item of that kind was imported.
+ * @param {object|null} summary
+ */
+export function takeoutImportLinkedKinds(summary) {
+    const linked = list => listOf(list).some(entry =>
+        LINKED_OUTCOMES.has(entry?.outcome) && Boolean(textOf(entry?.uuid)));
+    return { cases: linked(summary?.cases), designs: linked(summary?.designs) };
+}
+
+/**
  * What the section shows of a completed import's summary: the totals per
  * outcome for cases, designs and activities, then each case and design with
  * its outcome, reasons and details.
  * @param {object|null} summary - `summary` of a completed import.
+ * @param {{ cases?: Set<string>|null, designs?: Set<string>|null }} [archived]
+ *     The UUIDs of the teacher's archived cases and designs, null while not
+ *     known: imported items link to their page only once it is known.
  * @returns {object|null}
  */
-export function takeoutImportSummaryView(summary) {
+export function takeoutImportSummaryView(summary, archived = {}) {
     if (!summary || typeof summary !== "object") {
         return null;
     }
     const totals = totalsOf(summary.outcomeCounts);
     const activities = totals.find(total => total.kind === "activities")
         .counts.reduce((sum, entry) => sum + entry.count, 0);
-    const cases = listOf(summary.cases).map(entry => itemRow(entry, "cases"));
-    const designs = listOf(summary.designs).map(designRow);
+    const cases = listOf(summary.cases)
+        .map(entry => itemRow(entry, "cases", archived.cases ?? null));
+    const designs = listOf(summary.designs)
+        .map(entry => designRow(entry, archived.designs ?? null));
     return {
         totals,
         cases,
