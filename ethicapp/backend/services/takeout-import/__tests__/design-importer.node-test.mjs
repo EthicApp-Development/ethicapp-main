@@ -473,6 +473,22 @@ describe("design import (#1464)", () => {
         assert.equal(last.licenseCode, null);
     });
 
+    it("drops a lineage author that holds an email address, silently (no author emails)", async () => {
+        const database = createFakeDatabase();
+
+        const { entries } = await run(makeImporter(database), fakePackage([
+            packageDesign(DESIGN_A, { fields: {
+                tags:    [],
+                lineage: { ...envelope(DESIGN_A).lineage, sourceAuthor: "carla@example.org" },
+            } }),
+        ]));
+
+        const [row] = database.state().designs;
+        assert.equal(row.sourceAuthor, null);
+        assert.equal(row.sourceTitle, "Stakeholder ranking");
+        assert.deepEqual(entries[0].reasons, []);
+    });
+
     it("rolls back one failing design alone and goes on", async () => {
         const database = createFakeDatabase({
             failures: { insertDesign: row => row.uuid === DESIGN_B },

@@ -5,6 +5,7 @@ import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import { uploadPublicPathToAbsolute } from "../../helpers/case-copy.js";
+import { nameWithoutEmail } from "../takeout/content-designs.js";
 import {
     IMPORT_ITEM_KINDS,
     classifyCaseTags,
@@ -42,7 +43,8 @@ import { PackageReadError } from "./package-errors.js";
  *      case fails with `uuid-conflict`;
  *    - otherwise the case keeps the package's UUID: `imported`;
  * 3. writes the case row (private, owned by the teacher, `archived` and the
- *    times kept, no local lineage references), its authors (order as in the
+ *    times kept, no local lineage references, a lineage author that holds
+ *    an email address dropped), its authors (order as in the
  *    envelope; an author with `isTeacher` linked to the teacher through the
  *    account's own author entry, named from the account), the tags the
  *    installation has (the rest dropped and reported), the videos and the
@@ -225,7 +227,8 @@ export function createCaseImporter({
             licenseCode,
             attribution:         textOrNull(envelope.attribution),
             sourceTitle:         textOrNull(envelope.lineage?.sourceTitle),
-            sourceAuthor:        textOrNull(envelope.lineage?.sourceAuthor),
+            // No author emails: a v1 envelope may carry one here.
+            sourceAuthor:        nameWithoutEmail(envelope.lineage?.sourceAuthor),
             sourceLicenseCode,
             rightsStatus:        envelope.rights?.status ?? null,
             licenseNotes:        textOrNull(envelope.rights?.licenseNotes),

@@ -1,3 +1,4 @@
+import { nameWithoutEmail } from "../takeout/content-designs.js";
 import {
     IMPORT_ITEM_KINDS,
     classifyTags,
@@ -54,8 +55,9 @@ import {
  *    - otherwise the design is imported without a case and reported with
  *      `case-missing`, naming the package's case by title;
  * 5. writes the row: private, owned by the teacher, with the envelope's
- *    language, license, attribution, `archived`, lineage text snapshots and
- *    creation time, the document's completeness, and the tags this
+ *    language, license, attribution, `archived`, lineage text snapshots (a
+ *    lineage author that holds an email address dropped, as the export's
+ *    nameWithoutEmail does) and creation time, the document's completeness, and the tags this
  *    installation has and allows on designs (the rest dropped and listed).
  *    The envelope's author is not stored: the author is the teacher. The
  *    enabled AI service ids are kept as they are; those this installation
@@ -197,7 +199,8 @@ export function createDesignImporter({
             licenseCode,
             attribution:        textOrNull(envelope.attribution),
             sourceTitle:        textOrNull(envelope.lineage?.sourceTitle),
-            sourceAuthor:       textOrNull(envelope.lineage?.sourceAuthor),
+            // No author emails: a v1 envelope may carry one here.
+            sourceAuthor:       nameWithoutEmail(envelope.lineage?.sourceAuthor),
             sourceLicenseCode,
             languageCode,
             archived:           envelope.archived === true,

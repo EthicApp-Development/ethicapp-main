@@ -14,6 +14,8 @@
 // - another teacher's package: copies under derived UUIDs, linked to the
 //   copied case;
 // - unregistered AI service ids kept and listed;
+// - a v1 lineage author that holds an email address not stored, for the
+//   design and its case;
 // - a failing design rolled back alone;
 // - a re-run after an interruption recording an uninterrupted run's summary;
 // - an anonymized teacher stopping the import with nothing written.
@@ -21,6 +23,7 @@
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. Each test uses accounts of its own.
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -39,6 +42,9 @@ import {
     LEFT_OUT_DESIGN_UUID,
     REFERENCED_DESIGN_UUID,
     example,
+    relist,
+    repackPackage,
+    serialize,
     writeV1Package,
     writeV2Package,
 } from "./takeout-import-fixtures.mjs";
@@ -194,6 +200,44 @@ test("design import: imports the designs of a v1 package, converted, with their 
     assert.deepEqual(progress.filter(report => report.stage === "designs").map(report => report.processedItems),
         [1, 2, 3]);
     assert.deepEqual(progress.at(-1), { stage: "finishing", processedItems: 3, totalItems: 3 });
+    fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("design import: a v1 lineage author that holds an email address is not stored, for designs and cases", {
+    skip: SKIP_REASON,
+}, async () => {
+    await forgetFixtureItems();
+    await ensureExampleTag();
+    const teacherId = await createTeacher();
+    const root = makeRoot();
+    const source = await writeV1Package(packageRoot(root));
+    // A v1 envelope may carry an email address as the lineage author; the
+    // v1 schemas allow it (README, decision "No author emails").
+    const packagePath = repackPackage(source, path.join(root, "with-emails.zip"), ({ files, manifest }) => {
+        for (const entryPath of [
+            `cases/${CASE_UUID}/envelope.json`,
+            `designs/${REFERENCED_DESIGN_UUID}/envelope.json`,
+        ]) {
+            const envelope = JSON.parse(Buffer.from(files.get(entryPath)).toString("utf8"));
+            envelope.lineage.sourceAuthor = "carla.mendez@example.org";
+            const bytes = serialize(envelope);
+            files.set(entryPath, bytes);
+            relist(manifest, entryPath, bytes);
+        }
+    });
+
+    const { summary } = await runPipeline(makePipeline(path.join(root, "uploads")),
+        { userId: teacherId, packagePath });
+
+    const design = await designRow(REFERENCED_DESIGN_UUID);
+    assert.equal(design.source_design_author, null);
+    assert.equal(design.source_design_title, "Stakeholder ranking");
+    const [caseRow] = await query(
+        "SELECT source_case_author, source_case_title FROM ethical_cases WHERE case_uuid = $1", [CASE_UUID]);
+    assert.deepEqual(caseRow, { source_case_author: null, source_case_title: "The bridge case" });
+    // Silent: no reason names it.
+    assert.deepEqual(summary.cases[0].reasons, []);
+    assert.deepEqual(summary.designs[1].reasons, ["case-missing", "upgrade-warnings", "incomplete"]);
     fs.rmSync(root, { recursive: true, force: true });
 });
 
