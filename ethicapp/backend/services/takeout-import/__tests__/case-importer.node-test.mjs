@@ -464,6 +464,20 @@ describe("case import (#1463)", () => {
         assert.equal(result.entries[0].outcome, "imported");
     });
 
+    it("drops a lineage author that holds an email address, silently (no author emails)", async () => {
+        const item = packageCase(UUID_A, {
+            tags:    [],
+            lineage: { ...envelope(UUID_A).lineage, sourceAuthor: "carla@example.org" },
+        });
+
+        const result = await makeImporter().importCases({ importRequest: IMPORT, pkg: fakePackage([item]) });
+
+        const [row] = db.state().cases;
+        assert.equal(row.sourceAuthor, null);
+        assert.equal(row.sourceTitle, "The bridge case");
+        assert.deepEqual(result.entries[0].reasons, []);
+    });
+
     it("does not import a case under a license the installation lacks", async () => {
         const result = await makeImporter().importCases({
             importRequest: IMPORT, pkg: fakePackage([packageCase(UUID_A, { licenseCode: "NEW-LICENSE" })]),

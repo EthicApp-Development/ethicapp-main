@@ -1,6 +1,7 @@
-// The takeout import pipeline (#1463) with a fake reader and case importer:
-// the package size limit it reads with, the progress it reports, the summary
-// it resolves to, and the failures that stop it.
+// The takeout import pipeline (#1463, #1464) with a fake reader, case
+// importer and design importer: the package size limit it reads with, the
+// progress it reports, the local cases it hands to the designs step, the
+// summary it resolves to, and the failures that stop it.
 /* global AbortController */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -12,12 +13,19 @@ import { PACKAGE_READ_ERROR_CODES, PackageReadError } from "../package-errors.js
 const IMPORT = { id: "5d1c3f9e-2a4b-4c6d-8e0f-1a2b3c4d5e6f", userId: 7 };
 const UUID_A = "3f2b8c1e-5a4d-4c6b-9e7f-1a2b3c4d5e6f";
 const UUID_B = "0b7e3c9a-2d4f-4e1a-b5c6-7d8e9f0a1b2c";
+const DESIGN_UUIDS = [
+    "8d0f6a2c-1b3e-4f5a-8c7d-9e0f1a2b3c4d",
+    "c4a1e7b2-6f3d-4a8e-9b0c-2d1e3f4a5b6c",
+    "e6c3a9d4-8b5f-4c0a-9d2e-4f3a5b6c7d8e",
+];
+const LOCAL_CASES = new Map([[UUID_A, { id: 31, uuid: UUID_A, outcome: "imported" }]]);
 
 function fakePackage() {
     return {
         format: "ethicapp-takeout/v1",
-        cases:  [{ caseUuid: UUID_A }, { caseUuid: UUID_B }],
-        counts: { cases: 2, designs: 3, leftOutDesigns: 1, activities: 4 },
+        cases:   [{ caseUuid: UUID_A }, { caseUuid: UUID_B }],
+        designs: DESIGN_UUIDS.map(designUuid => ({ designUuid })),
+        counts:  { cases: 2, designs: 3, leftOutDesigns: 1, activities: 4 },
     };
 }
 
@@ -35,18 +43,41 @@ function fakeCaseImporter(calls = []) {
                 entries.push(entry(item.caseUuid, "imported"));
                 await onCaseDone(entries.at(-1));
             }
-            return { entries, localCases: new Map() };
+            return { entries, localCases: LOCAL_CASES };
         },
     };
 }
 
-describe("takeout import pipeline (#1463)", () => {
+function designEntry(sourceUuid, outcome, unregisteredServiceIds = []) {
+    return { ...entry(sourceUuid, outcome), unregisteredServiceIds };
+}
+
+// A design importer that reports each design of the package as imported,
+// the second one with an unregistered AI service, then one left out.
+function fakeDesignImporter(calls = []) {
+    return {
+        async importDesigns({ importRequest, pkg, localCases, onDesignDone }) {
+            calls.push({ importRequest, localCases });
+            const entries = [];
+            for (const [index, item] of pkg.designs.entries()) {
+                entries.push(designEntry(item.designUuid, "imported", index === 1 ? ["svc-x"] : []));
+                await onDesignDone(entries.at(-1));
+            }
+            entries.push(designEntry(UUID_B, "left-out"));
+            return { entries };
+        },
+    };
+}
+
+describe("takeout import pipeline (#1463, #1464)", () => {
     it("reads the package under the size limit, reports progress and returns the summary", async () => {
         const reads = [];
         const progress = [];
         const calls = [];
+        const designCalls = [];
         const runImport = createImportPipeline({
             caseImporter:    fakeCaseImporter(calls),
+            designImporter:  fakeDesignImporter(designCalls),
             readPackage:     async (filePath, options) => {
                 reads.push([filePath, options]);
                 return fakePackage();
@@ -66,20 +97,32 @@ describe("takeout import pipeline (#1463)", () => {
 
         assert.deepEqual(reads, [["/uploads/takeout-imports/7/x.zip", { maxPackageBytes: 1234 }]]);
         assert.deepEqual(calls, [IMPORT]);
+        assert.deepEqual(designCalls, [{ importRequest: IMPORT, localCases: LOCAL_CASES }]);
         assert.deepEqual(progress, [
             { stage: "validating", processedItems: 0, totalItems: 5 },
             { stage: "cases", processedItems: 0, totalItems: 5 },
             { stage: "cases", processedItems: 1, totalItems: 5 },
             { stage: "cases", processedItems: 2, totalItems: 5 },
-            { stage: "finishing", processedItems: 2, totalItems: 5 },
+            { stage: "designs", processedItems: 2, totalItems: 5 },
+            { stage: "designs", processedItems: 3, totalItems: 5 },
+            { stage: "designs", processedItems: 4, totalItems: 5 },
+            { stage: "designs", processedItems: 5, totalItems: 5 },
+            { stage: "finishing", processedItems: 5, totalItems: 5 },
         ]);
         assert.deepEqual(result, {
             summary: {
-                schemaVersion: "takeout-import-summary/v1",
-                format:        "ethicapp-takeout/v1",
-                counts:        { cases: 2, designs: 3, leftOutDesigns: 1, activities: 4 },
-                cases:         [entry(UUID_A, "imported"), entry(UUID_B, "imported")],
-                droppedTags:   [],
+                schemaVersion:          "takeout-import-summary/v1",
+                format:                 "ethicapp-takeout/v1",
+                counts:                 { cases: 2, designs: 3, leftOutDesigns: 1, activities: 4 },
+                cases:                  [entry(UUID_A, "imported"), entry(UUID_B, "imported")],
+                designs:                [
+                    designEntry(DESIGN_UUIDS[0], "imported"),
+                    designEntry(DESIGN_UUIDS[1], "imported", ["svc-x"]),
+                    designEntry(DESIGN_UUIDS[2], "imported"),
+                    designEntry(UUID_B, "left-out"),
+                ],
+                droppedTags:            [],
+                unregisteredServiceIds: ["svc-x"],
             },
         });
     });
@@ -88,6 +131,7 @@ describe("takeout import pipeline (#1463)", () => {
         let reports = 0;
         const runImport = createImportPipeline({
             caseImporter:    fakeCaseImporter(),
+            designImporter:  fakeDesignImporter(),
             readPackage:     async () => fakePackage(),
             maxPackageBytes: () => 1,
         });
@@ -109,6 +153,7 @@ describe("takeout import pipeline (#1463)", () => {
         const calls = [];
         const runImport = createImportPipeline({
             caseImporter:    fakeCaseImporter(calls),
+            designImporter:  fakeDesignImporter(calls),
             readPackage:     async () => {
                 throw failure;
             },
@@ -124,7 +169,26 @@ describe("takeout import pipeline (#1463)", () => {
         assert.deepEqual(calls, []);
     });
 
-    it("needs a case importer", () => {
+    it("stops before the designs when a report in the designs stage finds the import gone", async () => {
+        const designCalls = [];
+        const runImport = createImportPipeline({
+            caseImporter:    fakeCaseImporter(),
+            designImporter:  fakeDesignImporter(designCalls),
+            readPackage:     async () => fakePackage(),
+            maxPackageBytes: () => 1,
+        });
+
+        await assert.rejects(runImport({
+            importRequest:  IMPORT,
+            packagePath:    "p",
+            signal:         new AbortController().signal,
+            reportProgress: async report => report.stage !== "designs",
+        }), { code: CASE_IMPORT_ERROR_CODES.IMPORT_CANCELLED });
+        assert.deepEqual(designCalls, []);
+    });
+
+    it("needs a case importer and a design importer", () => {
         assert.throws(() => createImportPipeline({}), TypeError);
+        assert.throws(() => createImportPipeline({ caseImporter: fakeCaseImporter() }), TypeError);
     });
 });

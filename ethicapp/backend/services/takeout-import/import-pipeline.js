@@ -16,16 +16,16 @@ import { readTakeoutPackage } from "./package-reader.js";
  *    the package's cases plus designs;
  * 2. `cases`: imports the cases (#1463, case-importer.js), reporting
  *    progress after each one;
- * 3. `designs`: the designs step of #1464, which reconnects each design to
- *    its case through the cases step's `localCases`. Not there yet: designs
- *    are neither imported nor counted as processed;
+ * 3. `designs`: imports the designs (#1464, design-importer.js), linking
+ *    each design to its case through the cases step's `localCases`, and
+ *    reports progress after each one;
  * 4. `finishing`: resolves to `{ summary }` (import-summary.js).
  *
  * A reader failure (PackageReadError), the teacher's account gone or
  * anonymized (TEACHER_ACCOUNT_UNAVAILABLE) or the import deleted while it
  * runs (IMPORT_CANCELLED: a progress report finds it gone and aborts the
  * signal) rejects, and the processor records the code. A failure of one
- * case does not: it is in the summary.
+ * case or design does not: it is in the summary.
  *
  * The processor runs an import again from the start when its lease ends;
  * each step is idempotent per item (see case-importer.js).
@@ -34,6 +34,7 @@ import { readTakeoutPackage } from "./package-reader.js";
 /**
  * @param {Object} options
  * @param {{ importCases: Function }} options.caseImporter - createCaseImporter().
+ * @param {{ importDesigns: Function }} options.designImporter - createDesignImporter().
  * @param {Function} [options.readPackage] - readTakeoutPackage, or a fake.
  * @param {() => number} [options.maxPackageBytes] - The package size limit
  *     (import-package-size.js).
@@ -42,11 +43,15 @@ import { readTakeoutPackage } from "./package-reader.js";
  */
 export function createImportPipeline({
     caseImporter,
+    designImporter,
     readPackage = readTakeoutPackage,
     maxPackageBytes = configuredMaxPackageBytes,
 }) {
     if (typeof caseImporter?.importCases !== "function") {
         throw new TypeError("createImportPipeline needs a case importer.");
+    }
+    if (typeof designImporter?.importDesigns !== "function") {
+        throw new TypeError("createImportPipeline needs a design importer.");
     }
 
     return async function runImport({ importRequest, packagePath, signal, reportProgress }) {
@@ -75,18 +80,26 @@ export function createImportPipeline({
         });
         throwIfCancelled(signal);
 
-        // Designs step (#1464): import pkg.designs, reconnecting each design
-        // to its local case with cases.localCases.get(caseUuid), report the
-        // `designs` stage and each design as processed, and pass its summary
-        // entries to buildImportSummary as `designs`. Until then designs are
-        // not processed.
+        await report({ stage: "designs", processedItems, totalItems });
+        const designs = await designImporter.importDesigns({
+            importRequest,
+            pkg,
+            localCases:   cases.localCases,
+            signal,
+            onDesignDone: async () => {
+                processedItems += 1;
+                await report({ stage: "designs", processedItems, totalItems });
+            },
+        });
+        throwIfCancelled(signal);
 
         await report({ stage: "finishing", processedItems, totalItems });
         return {
             summary: buildImportSummary({
-                format: pkg.format,
-                counts: pkg.counts,
-                cases:  cases.entries,
+                format:  pkg.format,
+                counts:  pkg.counts,
+                cases:   cases.entries,
+                designs: designs.entries,
             }),
         };
     };

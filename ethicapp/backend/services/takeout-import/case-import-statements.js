@@ -43,6 +43,7 @@ export const MATCHING_TAGS_SQL = `
            tc.code AS category_code,
            t.code AS tag_code,
            t.usable_for_cases,
+           t.usable_for_designs,
            t.is_active
     FROM tags t
     INNER JOIN tag_categories tc ON tc.id = t.category_id
@@ -180,7 +181,7 @@ export function caseImportStatements(client) {
             return new Set(rows.map(row => row.code));
         },
 
-        /** The installation's tags with the codes of the envelope's tags. */
+        /** The installation's tags with the codes of an envelope's tags. */
         async matchingTags(tags) {
             if (tags.length === 0) {
                 return [];

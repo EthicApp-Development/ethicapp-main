@@ -18,7 +18,20 @@
  *       reasons,       // CASE_IMPORT_REASONS, in a fixed order; may be empty
  *       droppedTags,   // [{ taxonomyCode, categoryCode, tagCode, reason }]
  *     }],
+ *     designs: [{
+ *       sourceUuid, uuid, title, outcome, reasons, droppedTags, // as for cases,
+ *                      // with DESIGN_IMPORT_OUTCOMES and DESIGN_IMPORT_REASONS
+ *       caseUuid,      // the local case the design was linked to, or null
+ *       missingCase,   // { caseUuid, title, included } of the package's
+ *                      // case the design could not be linked to, or null
+ *       upgradeWarnings,        // [{ code, path }] of the v1 conversion
+ *       completenessErrors,     // [{ code, path }] of the stored document
+ *       unregisteredServiceIds, // enabled AI service ids this installation
+ *                               // does not register, kept in the document
+ *       documentErrors,         // [{ code, path }] that kept the design out
+ *     }],
  *     droppedTags: [{ taxonomyCode, categoryCode, tagCode, reason }],
+ *     unregisteredServiceIds: [string],
  *   }
  *
  * - `counts` are the package's: the cases and designs the import processes,
@@ -28,17 +41,17 @@
  *   the target installation lacks or does not allow on cases;
  *   the top-level `droppedTags` lists each dropped tag once, whatever item
  *   dropped it, for a compact listing.
+ * - `designs` (#1464) follows the package's order, then lists the designs
+ *   the export left out (`left-out`, in the manifest's order). The
+ *   top-level `unregisteredServiceIds` lists each unregistered id once.
  * - An import run again after its lease ended records the same summary as
  *   an uninterrupted run: it reuses each item's stored entry
  *   (import-checkpoints.js).
  * - Outcomes, reasons and tag reasons are stable kebab-case codes for the
  *   UI to translate, never messages. The only text a summary holds is the
- *   titles and the tag codes of the teacher's own package (V62, note 5).
- * - The designs step (#1464) adds `designs`, entries of the same shape as
- *   `cases` (`sourceUuid`, `uuid`, `title`, `outcome`, `reasons`,
- *   `droppedTags`) with outcomes and reasons of its own, and the designs the
- *   package left out. Until then the key is absent: designs are not
- *   imported yet.
+ *   titles of the teacher's own package (items and missing cases), and
+ *   codes: tag codes, AI service ids, and the codes and JSON Pointers of
+ *   validation findings, never the values they found (V62, note 5).
  */
 
 export const IMPORT_SUMMARY_SCHEMA_VERSION = "takeout-import-summary/v1";
@@ -89,7 +102,7 @@ const REASON_ORDER = Object.values(CASE_IMPORT_REASONS);
 export const DROPPED_TAG_REASONS = Object.freeze({
     // No tag with these taxonomy, category and tag codes.
     UNKNOWN:    "tag-unknown",
-    // The tag exists but is inactive or not usable for cases.
+    // The tag exists but is inactive or not usable for the kind of item.
     NOT_USABLE: "tag-not-usable",
 });
 
@@ -97,6 +110,15 @@ export const DROPPED_TAG_REASONS = Object.freeze({
 export function orderReasons(reasons) {
     const present = new Set(reasons);
     return REASON_ORDER.filter(reason => present.has(reason));
+}
+
+function droppedTagsOf(droppedTags) {
+    return droppedTags.map(tag => ({
+        taxonomyCode: tag.taxonomyCode,
+        categoryCode: tag.categoryCode,
+        tagCode:      tag.tagCode,
+        reason:       tag.reason,
+    }));
 }
 
 /**
@@ -118,13 +140,140 @@ export function caseSummaryEntry({
         title:       typeof title === "string" ? title : "",
         outcome,
         reasons:     orderReasons(reasons),
-        droppedTags: droppedTags.map(tag => ({
-            taxonomyCode: tag.taxonomyCode,
-            categoryCode: tag.categoryCode,
-            tagCode:      tag.tagCode,
-            reason:       tag.reason,
-        })),
+        droppedTags: droppedTagsOf(droppedTags),
     };
+}
+
+export const DESIGN_IMPORT_OUTCOMES = Object.freeze({
+    // Created with the package's UUID.
+    IMPORTED:         "imported",
+    // The package's UUID belongs to another teacher's design: created with
+    // a UUID derived from the importing teacher and the package's UUID.
+    IMPORTED_AS_COPY: "imported-as-copy",
+    // The teacher already has a design with the package's UUID, or the copy
+    // an earlier import of the same package made; left untouched.
+    ALREADY_PRESENT:  "already-present",
+    // Nothing of the design was written; `reasons` says why.
+    FAILED:           "failed",
+    // The source installation could not export the design (`exported:
+    // false` in a v2 manifest); the package holds only its title and errors.
+    LEFT_OUT:         "left-out",
+});
+
+// In the order a design's `reasons` lists them.
+export const DESIGN_IMPORT_REASONS = Object.freeze({
+    // The design's case could not be linked, so the design was imported
+    // without a case; `missingCase` names it. An included case that failed
+    // or was deleted, or a referenced case this installation lacks or the
+    // teacher cannot read.
+    CASE_MISSING:           "case-missing",
+    // The document was converted from ethicapp-v1 (by the import, or by the
+    // export of a design stored as v1) with warnings; see `upgradeWarnings`.
+    UPGRADE_WARNINGS:       "upgrade-warnings",
+    // The stored document is not complete; see `completenessErrors`. The
+    // teacher completes it in the editor before launching it.
+    INCOMPLETE:             "incomplete",
+    // Enabled AI services this installation does not register; kept in the
+    // document, listed in `unregisteredServiceIds`.
+    SERVICES_UNREGISTERED:  "services-unregistered",
+    // At least one tag was dropped; see the design's `droppedTags`.
+    TAGS_DROPPED:           "tags-dropped",
+    // The design's language is not a language of this installation:
+    // imported without a language.
+    LANGUAGE_UNKNOWN:       "language-unknown",
+    // The license of the design it was copied from (lineage) is not a
+    // license of this installation: imported without that snapshot.
+    SOURCE_LICENSE_UNKNOWN: "source-license-unknown",
+    // Failure: an ethicapp-v1 document could not be converted into a valid
+    // ethicapp-design/v2 document; see `documentErrors`.
+    UPGRADE_FAILED:         "upgrade-failed",
+    // Failure: the ethicapp-design/v2 document has shape errors under this
+    // installation's item type registry (an unknown item type, a definition
+    // it refuses); see `documentErrors`.
+    DOCUMENT_INVALID:       "document-invalid",
+    // Failure: the design's license is not a license of this installation.
+    LICENSE_UNKNOWN:        "license-unknown",
+    // Failure: the UUID the copy would take is in use by another teacher's
+    // design, or another design took the UUID while this one was written.
+    UUID_CONFLICT:          "uuid-conflict",
+    // Failure: the database refused the design's rows.
+    WRITE_FAILED:           "write-failed",
+    // Left out: the source installation did not export the design; see
+    // `documentErrors`, the manifest's errors.
+    NOT_EXPORTED:           "not-exported",
+});
+
+const DESIGN_REASON_ORDER = Object.values(DESIGN_IMPORT_REASONS);
+
+function orderDesignReasons(reasons) {
+    const present = new Set(reasons);
+    return DESIGN_REASON_ORDER.filter(reason => present.has(reason));
+}
+
+/** Findings as a summary keeps them: code and JSON Pointer, never values. */
+export function summaryFindings(list) {
+    return (Array.isArray(list) ? list : [])
+        .map(({ code, path }) => ({ code: String(code), path: String(path ?? "") }));
+}
+
+/**
+ * One design's summary entry (#1464).
+ * @param {Object} entry
+ * @param {string} entry.sourceUuid
+ * @param {string|null} entry.uuid - The local design's UUID.
+ * @param {string|null} entry.title
+ * @param {string} entry.outcome - One of DESIGN_IMPORT_OUTCOMES.
+ * @param {string[]} [entry.reasons]
+ * @param {Array<object>} [entry.droppedTags]
+ * @param {string|null} [entry.caseUuid]
+ * @param {{ caseUuid: string, title: string, included: boolean }|null} [entry.missingCase]
+ * @param {Array<object>} [entry.upgradeWarnings]
+ * @param {Array<object>} [entry.completenessErrors]
+ * @param {string[]} [entry.unregisteredServiceIds]
+ * @param {Array<object>} [entry.documentErrors]
+ */
+export function designSummaryEntry({
+    sourceUuid, uuid, title, outcome, reasons = [], droppedTags = [], caseUuid = null,
+    missingCase = null, upgradeWarnings = [], completenessErrors = [],
+    unregisteredServiceIds = [], documentErrors = [],
+}) {
+    const missing = missingCase
+        ? {
+            caseUuid: missingCase.caseUuid,
+            title:    typeof missingCase.title === "string" ? missingCase.title : "",
+            included: missingCase.included === true,
+        }
+        : null;
+    return {
+        sourceUuid,
+        uuid:                   uuid ?? null,
+        title:                  typeof title === "string" ? title : "",
+        outcome,
+        reasons:                orderDesignReasons(reasons),
+        droppedTags:            droppedTagsOf(droppedTags),
+        caseUuid:               caseUuid ?? null,
+        missingCase:            missing,
+        upgradeWarnings:        summaryFindings(upgradeWarnings),
+        completenessErrors:     summaryFindings(completenessErrors),
+        unregisteredServiceIds: [...unregisteredServiceIds],
+        documentErrors:         summaryFindings(documentErrors),
+    };
+}
+
+/**
+ * The summary entry of a design the export left out (a v2 manifest result
+ * with `exported: false`).
+ * @param {{ designUuid: string, title: string|null, errors: Array<object> }} result
+ */
+export function leftOutDesignEntry(result) {
+    return designSummaryEntry({
+        sourceUuid:     result.designUuid,
+        uuid:           null,
+        title:          result.title,
+        outcome:        DESIGN_IMPORT_OUTCOMES.LEFT_OUT,
+        reasons:        [DESIGN_IMPORT_REASONS.NOT_EXPORTED],
+        documentErrors: result.errors,
+    });
 }
 
 // Each dropped tag once, in the order the items dropped them.
@@ -141,6 +290,11 @@ function uniqueDroppedTags(entries) {
     return [...seen.values()];
 }
 
+// Each unregistered AI service id once, in the order the designs list them.
+function uniqueServiceIds(entries) {
+    return [...new Set(entries.flatMap(entry => entry.unregisteredServiceIds ?? []))];
+}
+
 /**
  * The summary of an import.
  * @param {Object} parts
@@ -148,7 +302,8 @@ function uniqueDroppedTags(entries) {
  * @param {{ cases: number, designs: number, leftOutDesigns: number,
  *   activities: number }} parts.counts
  * @param {Array<object>} parts.cases - caseSummaryEntry() entries.
- * @param {Array<object>} [parts.designs] - The designs step's entries (#1464).
+ * @param {Array<object>} [parts.designs] - designSummaryEntry() and
+ *     leftOutDesignEntry() entries (#1464).
  * @returns {object}
  */
 export function buildImportSummary({ format, counts, cases, designs }) {
@@ -167,5 +322,8 @@ export function buildImportSummary({ format, counts, cases, designs }) {
         summary.designs = designs;
     }
     summary.droppedTags = uniqueDroppedTags([...cases, ...(designs ?? [])]);
+    if (designs !== undefined) {
+        summary.unregisteredServiceIds = uniqueServiceIds(designs);
+    }
     return summary;
 }
