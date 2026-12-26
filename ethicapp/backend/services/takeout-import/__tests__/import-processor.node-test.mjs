@@ -25,7 +25,6 @@ import {
     MAX_IN_PROGRESS_MS,
     ORPHAN_MIN_AGE_MS,
 } from "../import-retention.js";
-import { unavailableImportPipeline } from "../index.js";
 import { createClock, createInMemoryImportStore } from "./in-memory-import-store.mjs";
 
 const silentLogger = { info() {}, warn() {}, error() {} };
@@ -335,16 +334,6 @@ describe("takeout import processor (#1461)", () => {
 
         assert.equal(summary.done, 2);
         assert.equal(maxActive, 1);
-    });
-
-    it("fails every import with IMPORT_PIPELINE_UNAVAILABLE until the pipeline lands", async () => {
-        const request = upload();
-        const processor = makeProcessor({ runImport: unavailableImportPipeline });
-
-        await processor.processDue();
-
-        assert.equal(rowOf(request).errorCode, "IMPORT_PIPELINE_UNAVAILABLE");
-        assert.equal(onDisk(request.filePath), false);
     });
 
     it("deletes the packages finished imports left behind and the rows past their retention", async () => {
