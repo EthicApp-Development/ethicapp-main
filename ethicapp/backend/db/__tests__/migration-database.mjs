@@ -6,6 +6,7 @@
 
 import { randomBytes } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
+import { URL } from "node:url";
 import pg from "pg";
 
 const MIGRATIONS_URL = new URL("../../../../database/migrations/", import.meta.url);
@@ -24,10 +25,12 @@ export async function migrationFiles() {
  *
  * @param {string|undefined} databaseUrl - ETHICAPP_INTEGRATION_DATABASE_URL.
  * @param {string} prefix - The start of the database name, [a-z0-9_].
- * @returns {Promise<{ skipReason: string|false, client: pg.Client|null,
+ * @returns {Promise<{ skipReason: string|false, client: pg.Client|null, url: string|null,
  *     migrateTo: (version: number) => Promise<void>, close: () => Promise<void> }>}
- *     migrateTo() applies every migration above the last one applied, up to
- *     `version`, and fails when that version does not exist.
+ *     `url` is the database's connection string, for a pool of its own,
+ *     which must be ended before close(). migrateTo() applies every
+ *     migration above the last one applied, up to `version`, and fails when
+ *     that version does not exist.
  */
 export async function openMigrationDatabase(databaseUrl, prefix) {
     let admin = null;
@@ -47,6 +50,7 @@ export async function openMigrationDatabase(databaseUrl, prefix) {
         return {
             skipReason: "ETHICAPP_INTEGRATION_DATABASE_URL is not set; integration tests skipped.",
             client:     null,
+            url:        null,
             migrateTo:  async () => {},
             close,
         };
@@ -60,6 +64,7 @@ export async function openMigrationDatabase(databaseUrl, prefix) {
         return {
             skipReason: `The integration role may not create databases; the ${prefix} test is skipped.`,
             client:     null,
+            url:        null,
             migrateTo:  async () => {},
             close,
         };
@@ -98,5 +103,5 @@ export async function openMigrationDatabase(databaseUrl, prefix) {
         applied = version;
     };
 
-    return { skipReason: false, client, migrateTo, close };
+    return { skipReason: false, client, url: url.toString(), migrateTo, close };
 }
