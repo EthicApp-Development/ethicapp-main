@@ -1,5 +1,5 @@
 // Integration tests for the case import of a takeout package (#1463), against
-// a real PostgreSQL database with migrations V1-V62 applied and a temporary
+// a real PostgreSQL database with migrations V1-V63 applied and a temporary
 // uploads root. Packages are written by the takeout export's own assembly
 // (or, for v1, its zip writer) and read by the package reader (#1462):
 //
@@ -18,162 +18,52 @@
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL
 // to a disposable database. Each test uses accounts of its own.
 
-/* global AbortController */
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import process from "node:process";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import pg from "pg";
 
-import { GENERIC_ACTIVITY_FORMAT } from "../../takeout/activity-exporter.js";
-import { createTakeoutPackageBuilder } from "../../takeout/takeout-package-builder.js";
 import { derivedItemUuid } from "../case-import-plan.js";
 import { caseImportStatements } from "../case-import-statements.js";
-import { CASE_IMPORT_ERROR_CODES, createCaseImporter } from "../case-importer.js";
-import { createImportPipeline } from "../import-pipeline.js";
+import { CASE_IMPORT_ERROR_CODES } from "../case-importer.js";
 import { createTakeoutImportProcessor } from "../import-processor.js";
 import { takeoutImportPackagePath } from "../import-paths.js";
 import { TakeoutImportsStore } from "../import-store.js";
 import {
-    BASE_URL,
     CASE_UUID,
     example,
-    pdfBytes,
     writeV1Package,
     writeV2Package,
 } from "./takeout-import-fixtures.mjs";
+import {
+    SKIP_REASON,
+    closePool,
+    createTeacher,
+    ensureExampleTag,
+    getPool,
+    makePipeline,
+    makeRoot,
+    query,
+    runPipeline,
+    silentLogger,
+    startImport,
+    storedOutcomes,
+    writeTestPackage,
+} from "./takeout-import-integration-helpers.mjs";
 
-const DATABASE_URL = process.env.ETHICAPP_INTEGRATION_DATABASE_URL;
-const SKIP_REASON = DATABASE_URL
-    ? false
-    : "ETHICAPP_INTEGRATION_DATABASE_URL is not set; integration tests skipped.";
-
-let pool = null;
-
-function getPool() {
-    pool ??= new pg.Pool({ connectionString: DATABASE_URL, max: 6 });
-    return pool;
-}
-
-const query = async (sql, params = []) => (await getPool().query(sql, params)).rows;
-
-test.after(async () => {
-    await pool?.end();
-});
-
-const silentLogger = { info() {}, warn() {}, error() {} };
-
-// A teacher whose account names differ from the package's author names
-// (Ana Rojas), so that the tests tell which one an author entry took.
-async function createTeacher({ firstname = "Beatriz", lastname = "Bravo" } = {}) {
-    const [row] = await query(
-        `INSERT INTO users (name, firstname, lastname, mail, role)
-         VALUES ($1, $2, $3, $4, 'P')
-         RETURNING id`,
-        [`${firstname} ${lastname}`, firstname, lastname, `it-1463-${randomUUID()}@integration.test`]
-    );
-    return Number(row.id);
-}
-
-// An import being processed, as the processor leaves it once claimed; the
-// case import stores each case's outcome in its row.
-async function startImport(userId, importId = randomUUID()) {
-    await query(
-        `INSERT INTO takeout_imports (id, user_id, status, file_path, size_bytes, stage)
-         VALUES ($1, $2, 'processing', $3, 1, 'validating')`,
-        [importId, userId, takeoutImportPackagePath(userId, importId)]
-    );
-    return importId;
-}
-
-async function finishImport(importId) {
-    await query(
-        `UPDATE takeout_imports
-         SET status = 'completed', finished_at = now(), file_path = NULL
-         WHERE id = $1`,
-        [importId]
-    );
-}
-
-async function storedOutcomes(importId) {
-    const [row] = await query("SELECT item_outcomes FROM takeout_imports WHERE id = $1", [importId]);
-    return row.item_outcomes;
-}
-
-// The tag of the canonical case envelope, usable for cases.
-async function ensureExampleTag() {
-    await query(`
-        INSERT INTO tag_taxonomies (code, version) VALUES ('ethicapp_default', '1.0.0')
-        ON CONFLICT (code) DO NOTHING
-    `);
-    await query(`
-        INSERT INTO tag_categories (taxonomy_code, code, usable_for_cases, usable_for_designs)
-        VALUES ('ethicapp_default', 'professional_ethics', true, true)
-        ON CONFLICT (taxonomy_code, code) DO NOTHING
-    `);
-    await query(`
-        INSERT INTO tags (category_id, code, usable_for_cases, usable_for_designs)
-        SELECT id, 'engineering_ethics', true, true
-        FROM tag_categories
-        WHERE taxonomy_code = 'ethicapp_default' AND code = 'professional_ethics'
-        ON CONFLICT DO NOTHING
-    `);
-    const [row] = await query("SELECT id FROM tags WHERE code = 'engineering_ethics'");
-    return Number(row.id);
-}
+test.after(closePool);
 
 // The fixtures' packages all hold CASE_UUID; each test starts without it.
 async function forgetFixtureCase() {
     await query("DELETE FROM ethical_cases WHERE case_uuid = $1", [CASE_UUID]);
 }
 
-function makeRoot() {
-    return fs.mkdtempSync(path.join(os.tmpdir(), "ethicapp-it-1463-"));
-}
-
-function makeImporter(uploadsRoot, { statements = caseImportStatements } = {}) {
-    return createCaseImporter({
-        getPool:     async () => getPool(),
-        uploadsRoot,
-        statements,
-        logger:      silentLogger,
-    });
-}
-
-function makePipeline(uploadsRoot, options) {
-    return createImportPipeline({
-        caseImporter:    makeImporter(uploadsRoot, options),
-        maxPackageBytes: () => 100 * 1024 * 1024,
-    });
-}
-
-// Runs the pipeline for an import: a new one unless `importId` names one
-// still being processed (a re-run after its lease ended). The import is
-// finished once the run succeeds, unless `finish` is false. `stillThere`
-// answers each progress report, as the processor's store does.
-async function runPipeline(runImport, {
-    userId, packagePath, importId = null, finish = true, stillThere = () => true,
-}) {
-    const id = importId ?? await startImport(userId);
-    const progress = [];
-    const result = await runImport({
-        importRequest:  { id, userId },
-        packagePath,
-        signal:         new AbortController().signal,
-        reportProgress: async (report) => {
-            progress.push(report);
-            return stillThere(report);
-        },
-    });
-    if (finish) {
-        await finishImport(id);
-    }
-    return { ...result, progress, importId: id };
+// A v2 package of the given cases (writeTestPackage): no design, no activity.
+function writeCasesPackage(root, cases) {
+    return writeTestPackage(root, { cases });
 }
 
 async function caseRow(uuid) {
@@ -292,48 +182,6 @@ async function assertImportedExampleCase({ uuid, teacherId, tagId, root, importI
     return row;
 }
 
-// A v2 package of the given cases, written by the export's assembly with
-// fake builders: each case is the canonical envelope with `changes`, with a
-// PDF unless `changes.files.pdf` is null; no design, no activity.
-async function writeCasesPackage(root, cases) {
-    const entries = [];
-    for (const { caseUuid, changes = {} } of cases) {
-        const directory = `cases/${caseUuid}`;
-        const envelope = {
-            ...example("takeout-case-envelope-v1/own-case.json"),
-            caseUuid,
-            files: { pdf: `${directory}/source/case.pdf`, representation: null, renderedPages: [] },
-            ...changes,
-        };
-        entries.push({ path: `${directory}/envelope.json`, kind: "case_envelope",
-            mediaType: "application/json", document: envelope });
-        if (envelope.files.pdf) {
-            const pdfFile = path.join(root, `${caseUuid}.pdf`);
-            fs.writeFileSync(pdfFile, pdfBytes(2048));
-            entries.push({ path: envelope.files.pdf, kind: "case_pdf", mediaType: "application/pdf",
-                sourceFile: pdfFile });
-        }
-    }
-    const outputPath = path.join(root, `cases-${randomUUID()}.zip`);
-    const build = createTakeoutPackageBuilder({
-        baseUrl:     BASE_URL,
-        dbQuery:     async () => [{ firstname: "Ana", lastname: "Rojas", name: "Ana Rojas" }],
-        uploadsPath: root,
-        logger:      silentLogger,
-        builders:    {
-            buildCaseEntries:   async () => ({ entries }),
-            buildDesignEntries: async () => ({ entries: [], designs: [] }),
-        },
-        activityExporter: {
-            format:               GENERIC_ACTIVITY_FORMAT,
-            schemaFile:           "takeout/ethicapp-activity-export-v2.schema.json",
-            buildActivityEntries: async () => ({ entries: [] }),
-        },
-    });
-    await build({ request: { id: randomUUID(), userId: 1 }, outputPath });
-    return outputPath;
-}
-
 for (const [label, writePackage, format] of [
     ["v1", writeV1Package, "ethicapp-takeout/v1"],
     ["v2", writeV2Package, "ethicapp-takeout/v2"],
@@ -358,8 +206,11 @@ for (const [label, writePackage, format] of [
             outcome: "imported", reasons: [], droppedTags: [],
         }]);
         assert.equal(summary.counts.cases, 1);
+        // The package's designs are processed after the case (#1464).
         assert.deepEqual(progress.at(-1), {
-            stage: "finishing", processedItems: 1, totalItems: 1 + summary.counts.designs,
+            stage:          "finishing",
+            processedItems: 1 + summary.counts.designs,
+            totalItems:     1 + summary.counts.designs,
         });
         fs.rmSync(root, { recursive: true, force: true });
     });

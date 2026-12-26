@@ -179,18 +179,28 @@ function tagKey(taxonomyCode, categoryCode, tagCode) {
     return JSON.stringify([taxonomyCode, categoryCode, tagCode]);
 }
 
+// The column of `tags` that allows a tag on each kind of item (V7).
+const USABLE_COLUMN = Object.freeze({ case: "usable_for_cases", design: "usable_for_designs" });
+
 /**
- * Splits the envelope's tags into the tag ids to assign and the tags to
- * drop. A tag is matched by its taxonomy, category and tag codes, whatever
- * the taxonomy's version; it is kept only when it is active and usable for
- * cases, as the table's trigger requires (V7's enforce_case_tag_scope).
+ * Splits an envelope's tags into the tag ids to assign and the tags to drop.
+ * A tag is matched by its taxonomy, category and tag codes, whatever the
+ * taxonomy's version; it is kept only when it is active and usable for the
+ * kind of item, as the tables' triggers require (V7's enforce_case_tag_scope
+ * and enforce_design_tag_scope).
  * @param {Array<{ taxonomyCode: string, categoryCode: string, tagCode: string }>} tags
  * @param {Array<{ id: number, taxonomy_code: string, category_code: string, tag_code: string,
- *   usable_for_cases: boolean, is_active: boolean }>} rows - The installation's matching tags.
+ *   usable_for_cases: boolean, usable_for_designs?: boolean, is_active: boolean }>} rows - The
+ *   installation's matching tags.
+ * @param {"case"|"design"} [kind] - One of IMPORT_ITEM_KINDS; a case by default.
  * @returns {{ tagIds: number[], droppedTags: Array<{ taxonomyCode: string,
  *   categoryCode: string, tagCode: string, reason: string }> }}
  */
-export function classifyCaseTags(tags, rows) {
+export function classifyTags(tags, rows, kind = IMPORT_ITEM_KINDS.CASE) {
+    const usableColumn = USABLE_COLUMN[kind];
+    if (!usableColumn) {
+        throw new TypeError("Unknown import item kind.");
+    }
     const byKey = new Map(rows.map(row => [
         tagKey(row.taxonomy_code, row.category_code, row.tag_code), row,
     ]));
@@ -204,7 +214,7 @@ export function classifyCaseTags(tags, rows) {
         }
         seen.add(key);
         const row = byKey.get(key);
-        if (row && row.usable_for_cases === true && row.is_active === true) {
+        if (row && row[usableColumn] === true && row.is_active === true) {
             tagIds.push(Number(row.id));
             continue;
         }
@@ -216,4 +226,9 @@ export function classifyCaseTags(tags, rows) {
         });
     }
     return { tagIds: [...new Set(tagIds)], droppedTags };
+}
+
+/** classifyTags for a case envelope's tags. */
+export function classifyCaseTags(tags, rows) {
+    return classifyTags(tags, rows, IMPORT_ITEM_KINDS.CASE);
 }
