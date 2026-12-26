@@ -136,6 +136,12 @@ export const USER_REFERENCES = Object.freeze([
   // of other teachers that may hold the account
   // (helpers/takeout-package-helper.js).
   reference('takeout_requests', 'user_id', cascade, true, accountData, deleted),
+  // A teacher's imports of a takeout package (V62, ethicapp #1461), for the
+  // same reasons: deleting the account would delete the rows but leave a
+  // package still on the uploads volume, so a row blocks the deletion.
+  // Forgetting deletes them and queues their packages in
+  // upload_deletion_requests (helpers/takeout-package-helper.js).
+  reference('takeout_imports', 'user_id', cascade, true, accountData, deleted),
   // The pseudonym numbers of an activity's students on the teacher's
   // dashboard (V34, #897). A number means nothing without its account and
   // never blocks a deletion; sesusers already does while the account takes

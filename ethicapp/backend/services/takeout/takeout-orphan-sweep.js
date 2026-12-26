@@ -22,12 +22,16 @@ import { ORPHAN_MIN_AGE_MS } from "./takeout-retention.js";
  * a build another process has just started is not disturbed. A user's
  * folder is removed once it is empty, unless the user has a request in
  * progress. One query reads every request the sweep needs.
+ *
+ * The takeout import (#1461) sweeps `<uploads root>/takeout-imports/` with
+ * the same rules about names, links, ages and folders, and its own
+ * directory, ownership rule, statuses in progress and log label.
  */
 
 const USER_DIRECTORY_PATTERN = /^[1-9][0-9]{0,9}$/;
 const FILE_NAME_PATTERN =
     /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.zip(\.partial)?$/;
-const IN_PROGRESS = new Set(["requested", "processing"]);
+const IN_PROGRESS = Object.freeze(["requested", "processing"]);
 
 /**
  * Whether a file in user `userId`'s folder is still owned by its request.
@@ -44,7 +48,7 @@ export function isOwnedTakeoutFile({ userId, requestId, partial }, owner) {
         return owner.status === "processing" && owner.leaseLive === true;
     }
     return owner.filePath === `${TAKEOUTS_DIRECTORY}/${userId}/${requestId}.zip`
-        || IN_PROGRESS.has(owner.status);
+        || IN_PROGRESS.includes(owner.status);
 }
 
 /**
@@ -55,6 +59,12 @@ export function isOwnedTakeoutFile({ userId, requestId, partial }, owner) {
  * @param {() => number} [options.now]
  * @param {number} [options.minAgeMs]
  * @param {Object} [options.logger]
+ * @param {string} [options.topLevelDirectory] - The folder swept.
+ * @param {(file: object, owner: object|undefined) => boolean} [options.isOwned]
+ *     Whether a file is still owned by the row it is named after.
+ * @param {string[]} [options.inProgressStatuses] - The statuses of a row
+ *     in progress, whose user's folder is left in place.
+ * @param {string} [options.label] - Log prefix.
  * @returns {() => Promise<{ deleted: number }>}
  */
 export function createOrphanSweep({
@@ -64,8 +74,13 @@ export function createOrphanSweep({
     now = Date.now,
     minAgeMs = ORPHAN_MIN_AGE_MS,
     logger = console,
+    topLevelDirectory = TAKEOUTS_DIRECTORY,
+    isOwned = isOwnedTakeoutFile,
+    inProgressStatuses = IN_PROGRESS,
+    label = "[takeout]",
 }) {
-    const takeoutsRoot = path.join(path.resolve(uploadsRoot), TAKEOUTS_DIRECTORY);
+    const takeoutsRoot = path.join(path.resolve(uploadsRoot), topLevelDirectory);
+    const inProgress = new Set(inProgressStatuses);
 
     async function directoryEntries(directory) {
         try {
@@ -106,7 +121,7 @@ export function createOrphanSweep({
             await fileSystem.rm(file.filePath, { force: true });
             return true;
         } catch (error) {
-            logger.warn("[takeout] Could not delete an orphaned takeout file.", error?.code);
+            logger.warn(`${label} Could not delete an orphaned file.`, error?.code);
             return false;
         }
     }
@@ -129,12 +144,12 @@ export function createOrphanSweep({
         );
         const ownerById = new Map(owners.map(owner => [owner.id, owner]));
         const usersInProgress = new Set(owners
-            .filter(owner => IN_PROGRESS.has(owner.status))
+            .filter(owner => inProgress.has(owner.status))
             .map(owner => owner.userId));
 
         let deleted = 0;
         for (const file of files) {
-            const owned = isOwnedTakeoutFile(file, ownerById.get(file.requestId));
+            const owned = isOwned(file, ownerById.get(file.requestId));
             if (!owned && await deleteIfOld(file)) {
                 deleted += 1;
             }
@@ -151,7 +166,7 @@ export function createOrphanSweep({
             }
         }
         if (deleted > 0) {
-            logger.info(`[takeout] ${deleted} orphaned takeout file(s) deleted.`);
+            logger.info(`${label} ${deleted} orphaned file(s) deleted.`);
         }
         return { deleted };
     };

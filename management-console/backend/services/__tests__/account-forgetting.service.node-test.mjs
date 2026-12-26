@@ -37,6 +37,7 @@ function summarize(text) {
     [/^UPDATE users SET name/, 'UPDATE users'],
     [/^LOCK TABLE takeout_requests IN SHARE ROW EXCLUSIVE MODE$/, 'LOCK takeouts'],
     [/^DELETE FROM takeout_requests WHERE user_id = \$1/, 'DELETE takeouts'],
+    [/^DELETE FROM takeout_imports WHERE user_id = \$1/, 'DELETE imports'],
     [/^WITH account_sessions AS/, 'SELECT takeout owners'],
     [/^WITH target AS .* UPDATE takeout_requests/, 'EXPIRE takeouts'],
     [/^INSERT INTO upload_deletion_requests/, 'INSERT upload deletions'],
@@ -126,6 +127,7 @@ describe('forgetStudent', () => {
     assert.deepEqual(order.slice(order.indexOf('UPDATE users') + 1, order.indexOf('INSERT erasure requests')), [
       'LOCK takeouts',
       'DELETE takeouts',
+      'DELETE imports',
       'SELECT takeout owners',
       'EXPIRE takeouts',
       'INSERT upload deletions'
@@ -174,6 +176,7 @@ describe('forgetStudent', () => {
       'UPDATE users',
       'LOCK takeouts',
       'DELETE takeouts',
+      'DELETE imports',
       'SELECT takeout owners',
       'INSERT erasure requests',
       'UPDATE event succeeded',

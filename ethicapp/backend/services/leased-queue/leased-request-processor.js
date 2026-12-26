@@ -14,7 +14,8 @@
  *   next attempt with an exponential backoff,
  *   min(RETRY_BASE_DELAY_MS * 2^(attempts - 1), RETRY_MAX_DELAY_MS); such a
  *   request stays pending and never gives up. Any other error marks it
- *   failed, for an administrator to retry by hand.
+ *   failed, for an administrator to retry by hand; a processor whose
+ *   failures are handled otherwise says so in the log with `failureNote`.
  * - The state lives in the database only, so processing survives restarts:
  *   the first tick after a start takes every due request, and a request whose
  *   attempt was cut short by a crash is due again once its lease ends.
@@ -26,6 +27,7 @@ export const RETRY_MAX_DELAY_MS = 6 * 60 * 60 * 1000;
 export const DEFAULT_LEASE_MS = 5 * 60 * 1000;
 const DEFAULT_BATCH_SIZE = 10;
 const FIRST_TICK_DELAY_MS = 5 * 1000;
+export const DEFAULT_FAILURE_NOTE = "it needs an administrator's retry";
 
 /**
  * The delay before the next attempt, after `attempts` failed ones.
@@ -48,6 +50,8 @@ export function retryDelayMs(attempts) {
  * @param {() => Promise<void>} [options.prepare] - Runs before each
  *     processing, for example to initialize a registry.
  * @param {string[]} [options.summaryKeys] - The outcomes processDue counts.
+ * @param {string} [options.failureNote] - What the log says after a request
+ *     is marked failed; by default that it needs an administrator's retry.
  */
 export function createLeasedRequestProcessor({
     label,
@@ -56,6 +60,7 @@ export function createLeasedRequestProcessor({
     describe = request => `Request ${request.id}`,
     prepare = async () => {},
     summaryKeys = ["done", "retrying", "failed"],
+    failureNote = DEFAULT_FAILURE_NOTE,
     logger = console,
     intervalMs = DEFAULT_INTERVAL_MS,
     batchSize = DEFAULT_BATCH_SIZE,
@@ -77,7 +82,7 @@ export function createLeasedRequestProcessor({
         }
 
         await store.markFailed(request.id, code);
-        logger.error(`${name} failed with ${code}; it needs an administrator's retry.`);
+        logger.error(`${name} failed with ${code}; ${failureNote}.`);
         return "failed";
     }
 

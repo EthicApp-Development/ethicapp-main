@@ -32,6 +32,16 @@ export const TAKEOUT_SCHEMA_FILES = Object.freeze({
     design_document: "design/ethicapp-design-v2.schema.json",
 });
 
+/**
+ * The schemas of the ethicapp-takeout/v1 documents that v2 replaced (#1296):
+ * the export no longer writes them, and the takeout import (#1462) reads
+ * them. The case envelope is the same in both formats.
+ */
+export const TAKEOUT_V1_SCHEMA_FILES = Object.freeze({
+    manifest:        "takeout/takeout-manifest-v1.schema.json",
+    design_envelope: "takeout/takeout-design-envelope-v1.schema.json",
+});
+
 export function takeoutSchemaUrl(relativePath) {
     return new URL(`../../../../canonical-schemas/${relativePath}`, import.meta.url);
 }
@@ -46,14 +56,21 @@ function validatorFor(relativePath) {
     return validators.get(relativePath);
 }
 
-function validateWith(relativePath, document) {
+/**
+ * Validates a document against a schema under canonical-schemas/, such as one
+ * of TAKEOUT_V1_SCHEMA_FILES.
+ * @param {string} relativePath
+ * @param {unknown} document
+ * @returns {{ valid: boolean, errors: Array<object> }}
+ */
+export function validateWithSchemaFile(relativePath, document) {
     const result = validatorFor(relativePath).validate(document);
     return { valid: result.valid, errors: result.valid ? [] : leafErrors(result.errors) };
 }
 
 /** Validates a manifest against takeout-manifest-v2.schema.json. */
 export function validateManifest(document) {
-    return validateWith(TAKEOUT_SCHEMA_FILES.manifest, document);
+    return validateWithSchemaFile(TAKEOUT_SCHEMA_FILES.manifest, document);
 }
 
 /**
@@ -85,7 +102,7 @@ export function validateEntryDocument(kind, document, {
             }],
         };
     }
-    return validateWith(schemaFile, document);
+    return validateWithSchemaFile(schemaFile, document);
 }
 
 /**

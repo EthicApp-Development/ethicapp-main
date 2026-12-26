@@ -4,6 +4,10 @@ import path from "path";
 import { uploadsPath } from "../../config/uploads.config.js";
 import { createLeasedRequestProcessor } from "../leased-queue/leased-request-processor.js";
 import { resolveTakeoutPackagePath, TAKEOUTS_DIRECTORY } from "../takeout/takeout-paths.js";
+import {
+    resolveTakeoutImportPackagePath,
+    TAKEOUT_IMPORTS_DIRECTORY,
+} from "../takeout-import/import-paths.js";
 import { uploadDeletionRequestsStore } from "./upload-deletion-requests.store.js";
 
 /**
@@ -15,14 +19,18 @@ import { uploadDeletionRequestsStore } from "./upload-deletion-requests.store.js
  *
  * For each request:
  * - the path must be one ethicapp may delete: relative, without `.` or `..`
- *   segments, under `cases/`, `user-profiles/` or `takeouts/`, resolving
- *   inside the uploads root, also once symbolic links in its parent are
- *   resolved; a directory only as `cases/<id>`, and under `takeouts/` only a
- *   package file, `takeouts/<user_id>/<request_id>.zip` (#1304). Anything
- *   else fails (INVALID_PATH);
+ *   segments, under `cases/`, `user-profiles/`, `takeouts/` or
+ *   `takeout-imports/`, resolving inside the uploads root, also once
+ *   symbolic links in its parent are resolved; a directory only as
+ *   `cases/<id>`, under `takeouts/` only a package file,
+ *   `takeouts/<user_id>/<request_id>.zip` (#1304), and under
+ *   `takeout-imports/` only an uploaded package,
+ *   `takeout-imports/<user_id>/<import_id>.zip` (#1461). Anything else fails
+ *   (INVALID_PATH);
  * - a path that a row still references (a copy whose PDF copy failed points
- *   to the source case's PDF, a takeout package that is `ready`, for
- *   example) is kept, and the request ends `skipped` with STILL_REFERENCED;
+ *   to the source case's PDF, a takeout package that is `ready`, an import
+ *   that still names its package, for example) is kept, and the request
+ *   ends `skipped` with STILL_REFERENCED;
  * - otherwise the path is removed (a missing path counts as removed), and
  *   then the directories it leaves empty, up to the top-level folder;
  * - a file system error is retried with backoff (FS_EACCES, FS_EBUSY, ...),
@@ -33,7 +41,15 @@ export const DELETABLE_TOP_LEVEL_DIRECTORIES = Object.freeze([
     "cases",
     "user-profiles",
     TAKEOUTS_DIRECTORY,
+    TAKEOUT_IMPORTS_DIRECTORY,
 ]);
+
+// The folders that hold single package files, each with the rule that
+// recognizes one (takeout-paths.js, import-paths.js).
+const PACKAGE_FILE_RESOLVERS = Object.freeze({
+    [TAKEOUTS_DIRECTORY]:        resolveTakeoutPackagePath,
+    [TAKEOUT_IMPORTS_DIRECTORY]: resolveTakeoutImportPackagePath,
+});
 
 const SEGMENT_PATTERN = /^[A-Za-z0-9_.-]+$/;
 const CASE_DIRECTORY_PATTERN = /^cases\/[1-9][0-9]{0,9}$/;
@@ -71,11 +87,9 @@ export function resolveDeletablePath(uploadsRoot, { path: relativePath, recursiv
         return null;
     }
 
-    // Under takeouts/, a package file only (takeout-paths.js).
-    if (
-        segments[0] === TAKEOUTS_DIRECTORY &&
-        (recursive || !resolveTakeoutPackagePath(uploadsRoot, relativePath))
-    ) {
+    // Under takeouts/ and takeout-imports/, a package file only.
+    const resolvePackageFile = PACKAGE_FILE_RESOLVERS[segments[0]];
+    if (resolvePackageFile && (recursive || !resolvePackageFile(uploadsRoot, relativePath))) {
         return null;
     }
 
@@ -134,7 +148,7 @@ export function createUploadDeletionProcessor({
 
     // Removes the directories a deleted file leaves empty, up to the
     // top-level folder (`user-profiles/5` once its images are gone,
-    // `takeouts/5` once its packages are).
+    // `takeouts/5` or `takeout-imports/5` once its packages are).
     async function pruneEmptyParents(absolutePath, topLevelDirectory) {
         let directory = path.dirname(absolutePath);
 

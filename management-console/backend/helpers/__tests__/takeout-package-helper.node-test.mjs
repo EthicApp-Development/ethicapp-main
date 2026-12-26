@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  DELETE_ACCOUNT_TAKEOUT_IMPORTS_SQL,
   DELETE_ACCOUNT_TAKEOUTS_SQL,
   EXPIRE_TAKEOUT_PACKAGES_SQL,
   LOCK_TAKEOUT_REQUESTS_SQL,
   PARTICIPATION_TAKEOUT_OWNERS_SQL,
   handleAccountTakeouts,
+  isTakeoutImportPackagePath,
   isTakeoutPackagePath,
   normalizeOwnerIds,
   selectParticipationTakeoutOwners
@@ -19,7 +21,7 @@ import {
 const PACKAGE = '0b5a1c9e-1111-4a2b-8c3d-000000000001';
 const OTHER_PACKAGE = '0b5a1c9e-1111-4a2b-8c3d-000000000002';
 
-function fakeClient({ deleted = [], owners = [], invalidated = [] } = {}) {
+function fakeClient({ deleted = [], imports = [], owners = [], invalidated = [] } = {}) {
   const calls = [];
   return {
     calls,
@@ -27,6 +29,9 @@ function fakeClient({ deleted = [], owners = [], invalidated = [] } = {}) {
       calls.push({ sql, params });
       if (sql === DELETE_ACCOUNT_TAKEOUTS_SQL) {
         return { rows: deleted };
+      }
+      if (sql === DELETE_ACCOUNT_TAKEOUT_IMPORTS_SQL) {
+        return { rows: imports };
       }
       if (sql === PARTICIPATION_TAKEOUT_OWNERS_SQL) {
         return { rows: owners.map((id) => ({ owner_id: id })) };
@@ -44,6 +49,7 @@ function statements(client) {
     switch (call.sql) {
       case LOCK_TAKEOUT_REQUESTS_SQL: return 'LOCK';
       case DELETE_ACCOUNT_TAKEOUTS_SQL: return 'DELETE own';
+      case DELETE_ACCOUNT_TAKEOUT_IMPORTS_SQL: return 'DELETE imports';
       case PARTICIPATION_TAKEOUT_OWNERS_SQL: return 'SELECT owners';
       case EXPIRE_TAKEOUT_PACKAGES_SQL: return 'EXPIRE';
       default: return call.sql;
@@ -58,6 +64,11 @@ describe('handleAccountTakeouts', () => {
         { id: PACKAGE, file_path: `takeouts/5/${PACKAGE}.zip` },
         { id: OTHER_PACKAGE, file_path: null }
       ],
+      // The account's imports (#1461): one still holds its package.
+      imports: [
+        { id: PACKAGE, file_path: `takeout-imports/5/${PACKAGE}.zip` },
+        { id: OTHER_PACKAGE, file_path: null }
+      ],
       owners: [9, 7],
       invalidated: [
         { id: 'a', user_id: 7, file_path: `takeouts/7/${OTHER_PACKAGE}.zip` },
@@ -67,17 +78,20 @@ describe('handleAccountTakeouts', () => {
 
     const result = await handleAccountTakeouts(client, 5);
 
-    assert.deepEqual(statements(client), ['LOCK', 'DELETE own', 'SELECT owners', 'EXPIRE']);
+    assert.deepEqual(statements(client), ['LOCK', 'DELETE own', 'DELETE imports', 'SELECT owners', 'EXPIRE']);
     assert.match(LOCK_TAKEOUT_REQUESTS_SQL, /SHARE ROW EXCLUSIVE/);
     assert.deepEqual(client.calls[1].params, [5]);
     assert.deepEqual(client.calls[2].params, [5]);
-    assert.deepEqual(client.calls[3].params, [[7, 9]]);
+    assert.deepEqual(client.calls[3].params, [5]);
+    assert.deepEqual(client.calls[4].params, [[7, 9]]);
     assert.deepEqual(result, {
       deletedRequests: 2,
+      deletedImports: 2,
       invalidatedRequests: 2,
       ownerIds: [7, 9],
       fileEntries: [
         { path: `takeouts/5/${PACKAGE}.zip`, recursive: false },
+        { path: `takeout-imports/5/${PACKAGE}.zip`, recursive: false },
         { path: `takeouts/7/${OTHER_PACKAGE}.zip`, recursive: false }
       ]
     });
@@ -88,8 +102,8 @@ describe('handleAccountTakeouts', () => {
 
     const result = await handleAccountTakeouts(client, 5, { ownerIds: [12, '5', 12, 3, null, 0, 'x'] });
 
-    assert.deepEqual(statements(client), ['LOCK', 'DELETE own', 'EXPIRE']);
-    assert.deepEqual(client.calls[2].params, [[3, 12]]);
+    assert.deepEqual(statements(client), ['LOCK', 'DELETE own', 'DELETE imports', 'EXPIRE']);
+    assert.deepEqual(client.calls[3].params, [[3, 12]]);
     assert.deepEqual(result.ownerIds, [3, 12]);
   });
 
@@ -98,14 +112,23 @@ describe('handleAccountTakeouts', () => {
 
     const result = await handleAccountTakeouts(client, 5, { ownerIds: [] });
 
-    assert.deepEqual(statements(client), ['LOCK', 'DELETE own']);
-    assert.deepEqual(result, { deletedRequests: 0, invalidatedRequests: 0, ownerIds: [], fileEntries: [] });
+    assert.deepEqual(statements(client), ['LOCK', 'DELETE own', 'DELETE imports']);
+    assert.deepEqual(result, {
+      deletedRequests: 0, deletedImports: 0, invalidatedRequests: 0, ownerIds: [], fileEntries: []
+    });
   });
 
   it('refuses a stored path that is not a takeout package', async () => {
     const client = fakeClient({ deleted: [{ id: PACKAGE, file_path: 'cases/12/case.pdf' }] });
 
     await assert.rejects(handleAccountTakeouts(client, 5, { ownerIds: [] }), /Invalid takeout package path/);
+  });
+
+  it('refuses an import path that is not an uploaded package, and an export path among imports (#1461)', async () => {
+    for (const filePath of ['cases/12/case.pdf', `takeouts/5/${PACKAGE}.zip`]) {
+      const client = fakeClient({ imports: [{ id: PACKAGE, file_path: filePath }] });
+      await assert.rejects(handleAccountTakeouts(client, 5, { ownerIds: [] }), /Invalid takeout package path/);
+    }
   });
 });
 
@@ -122,6 +145,21 @@ describe('takeout package paths and owners', () => {
       null
     ]) {
       assert.equal(isTakeoutPackagePath(candidate), false, String(candidate));
+    }
+  });
+
+  it('accepts the uploaded import package form only (#1461)', () => {
+    assert.equal(isTakeoutImportPackagePath(`takeout-imports/5/${PACKAGE}.zip`), true);
+    for (const candidate of [
+      'takeout-imports/5',
+      `takeout-imports/05/${PACKAGE}.zip`,
+      `takeout-imports/5/${PACKAGE}.zip.partial`,
+      `takeout-imports/5/${PACKAGE.toUpperCase()}.zip`,
+      `takeout-imports/5/../${PACKAGE}.zip`,
+      `takeouts/5/${PACKAGE}.zip`,
+      null
+    ]) {
+      assert.equal(isTakeoutImportPackagePath(candidate), false, String(candidate));
     }
   });
 

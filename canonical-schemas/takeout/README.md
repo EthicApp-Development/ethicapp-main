@@ -191,6 +191,73 @@ From an `ethicapp-takeout/v2` package it accepts:
 
 From both, it accepts case envelopes, case files and representations as `takeout-case-envelope/v1` and `case-document-representation-v1` define them; reconnects each design to its case by `caseUuid`; drops tags the target installation lacks and lists them; imports everything as private; recognizes a case or a design that already exists by its UUID; and ignores activity documents, which are exported and never imported (roadmap decision 10).
 
+For cases (#1463, `ethicapp/backend/services/takeout-import/case-importer.js`), the import keeps the PDF and queues a new render, and ignores the representation and the rendered pages (epic #1460, decision 5). A case whose UUID belongs to another teacher is imported as a copy under a UUID derived from the importing teacher and the package's UUID (a UUID v5), so a later import of the same package by the same teacher finds that copy and reports it as already present. It links an author with `isTeacher` to the importing account through the account's own author entry, named from the account, and gives every other author an address in the reserved `.invalid` domain, because author entries require an email and the package has none. It does not store the lineage UUIDs, which name cases of the source installation, and keeps the lineage text snapshots. A case whose `licenseCode` the target installation lacks is not imported. The import summary (`import-summary.js`) reports each case with a stable outcome and reasons.
+
+For designs (#1464, `ethicapp/backend/services/takeout-import/design-importer.js`), the import converts an `ethicapp-v1` document with `upgradeDesignV1ToV2` and validates every document with the target installation's design validation. A design whose document cannot be converted, or has shape errors, is not imported; its completeness errors do not stop it, and it is stored with the completeness of the document stored, as the editor stores it. A design whose UUID belongs to another teacher is imported as a copy under a UUID derived the same way as a case's. The design's case is `designs.case_id`: an `ethicapp-design/v2` document holds no case reference. An included case is linked to the local case the import created or found for it, if it still exists. A referenced case is linked when the target installation has a case with that UUID that the teacher may pick in the editor: their own or public, and not archived. Otherwise the design is imported without a case, and the summary names the missing case by its title. The import keeps the language, license, attribution, `archived`, creation time and lineage text snapshots, makes the importing teacher the author, does not store the lineage UUIDs, and drops tags the target lacks or does not allow on designs. Enabled AI service ids are kept as they are, and those the target does not register are listed. A design starts at content revision 1, and no design analysis is requested. Designs that a v2 manifest lists as not exported are reported as left out by the source. For designs and cases alike, a lineage author (`lineage.sourceAuthor`) that holds an email address, which a v1 envelope may carry, is stored as null, by the rule of the export's `nameWithoutEmail` (decision "No author emails"); the summary does not report it. The summary lists each design with its outcome, reasons and findings (codes and JSON Pointers only).
+
+## Import codes
+
+The import API (#1465, `ethicapp/backend/controllers/takeout-imports.js`) lets a teacher upload a package with `POST /takeout/imports` and follow it with `GET /takeout/imports/latest`. Everything it can show the teacher is a stable code, listed once in `ethicapp/backend/services/takeout-import/import-codes.js` for the UI to translate (one translation key per code, #1466). A test (`services/takeout-import/__tests__/import-codes.node-test.mjs`) scans the takeout import modules, the upload middleware and the import routes, and fails when they hold an upper-case code that is not listed or build one at run time.
+
+Route refusals (`IMPORT_ROUTE_ERROR_CODES`), answered as `{ error, code }`:
+
+| Code | Status | When |
+| --- | --- | --- |
+| `NOT_AUTHENTICATED` | 401 | No session. |
+| `FORBIDDEN` | 403 | The session is not a teacher's. |
+| `IMPERSONATION_NOT_ALLOWED` | 403 | An administrator impersonating a teacher uploads a package; nothing is stored. |
+| `PACKAGE_REQUIRED` | 400 | The request carries no file. |
+| `INVALID_FILE_TYPE` | 400 | The file is not named `.zip`, or its type is not a zip's. |
+| `UNEXPECTED_FILE_FIELD` | 400 | A file in another field than `package`, or a second file. |
+| `INVALID_UPLOAD` | 400 | A malformed multipart body, or too many fields. |
+| `PACKAGE_TOO_LARGE` | 413 | The file is over `ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES`; the body carries `maxBytes`. |
+| `IMPORT_IN_PROGRESS` | 409 | The teacher has an import in progress; the body carries it as `import`, and the upload is deleted. |
+| `INTERNAL_ERROR` | 500 | The server could not store or read the import. |
+
+The same-origin check of every teacher write answers `CROSS_ORIGIN_REQUEST` to a request another site sends. A page of the installation never receives it, so it is not in the list.
+
+The `errorCode` of a failed import (`IMPORT_FAILURE_CODES`), with `errorEntryPath` when the failure belongs to one package entry:
+
+- the processor's (`IMPORT_PROCESSOR_ERROR_CODES`): `INVALID_REQUEST`, `IMPORT_TIMED_OUT` (still in progress 24 hours after the upload), `PACKAGE_MISSING`, `STORAGE_ERROR` (a file system or other system error; the system's own code, such as `ENOSPC`, goes to the log only) and `IMPORT_FAILED` (any other failure, including an error whose code is not listed; its own code goes to the log only);
+- the pipeline's (`IMPORT_PIPELINE_ERROR_CODES`): `TEACHER_ACCOUNT_UNAVAILABLE` (the account was deleted or anonymized during the import) and `IMPORT_CANCELLED` (the import was deleted while it ran);
+- the package reader's (`PACKAGE_READ_ERROR_CODES`, `package-errors.js`): `PACKAGE_NOT_READABLE`, `PACKAGE_TOO_LARGE`, `INVALID_ZIP`, `TOO_MANY_ENTRIES`, `ENTRY_TOO_LARGE`, `UNCOMPRESSED_SIZE_TOO_LARGE`, `COMPRESSION_RATIO_TOO_HIGH`, `INVALID_ENTRY_PATH`, `DUPLICATE_ENTRY`, `MANIFEST_MISSING`, `INVALID_MANIFEST`, `UNSUPPORTED_FORMAT`, `ENTRY_NOT_IN_MANIFEST`, `ENTRY_MISSING_FROM_PACKAGE`, `ENTRY_SIZE_MISMATCH`, `ENTRY_CHECKSUM_MISMATCH`, `INFLATED_SIZE_MISMATCH`, `CORRUPT_ENTRY`, `INVALID_JSON`, `INVALID_CASE_ENVELOPE`, `INVALID_DESIGN_ENVELOPE`, `INVALID_DESIGN_DOCUMENT`, `INCONSISTENT_PACKAGE`.
+
+The processor stores no other code: anything else becomes `IMPORT_FAILED`.
+
+Item outcomes and reasons of the summary (`takeout-import-summary/v1`, `import-summary.js`), in kebab case:
+
+- outcomes (`ITEM_OUTCOME_CODES`): `imported`, `imported-as-copy`, `already-present` and `failed` for cases and designs; `left-out` for designs only; `not-imported` for the package's activities, which an import never imports;
+- case and design reasons (`ITEM_REASON_CODES`): `pdf-missing` (cases), `case-missing`, `upgrade-warnings`, `incomplete`, `services-unregistered` (designs), `tags-dropped`, `language-unknown`, `source-license-unknown`; failures: `upgrade-failed`, `document-invalid` (designs), `license-unknown`, `uuid-conflict`, `pdf-write-failed` (cases), `write-failed`; left out: `not-exported` (designs);
+- dropped tag reasons, also in `ITEM_REASON_CODES`: `tag-unknown`, `tag-not-usable`.
+
+The summary's `outcomeCounts` counts the entries by outcome, every outcome present: `cases` and `designs` by their outcomes, and `activities` as `{ "not-imported": counts.activities }`. A design's `upgradeWarnings`, `completenessErrors` and `documentErrors` hold the design validation's and the upgrade's own finding codes with JSON Pointers, as the editor and the export report them; they are details of a reason, not part of these lists.
+
+## Round trips
+
+A package exported from one installation and imported into another gives back the teacher's cases and designs with every field, related row and PDF, apart from the differences below. The round-trip suite (`ethicapp/backend/services/takeout-import/__tests__/takeout-round-trip.integration-test.mjs`, #1467) compares both databases column by column and spells out each difference in its expected views; a new column of `ethical_cases` or `designs` shows up there as a difference until it travels or is added to this list.
+
+Cases:
+
+- `case_uuid` is kept when no case of the target has it, and a case whose UUID belongs to another teacher is a copy under a UUID derived from the importing teacher and the package's UUID. `id` is new.
+- `creator` is the importing teacher, and `visibility` is `private`.
+- `pdf_path` is `/uploads/cases/<new id>/case.pdf`, a file with the same bytes as the source's PDF. The representation and rendered pages are not imported: the case has one `pending` render job (`metadata.reason` `takeout_import`) with the PDF's SHA-256 and size, whatever state the source's job was in, and nothing else in its directory.
+- `original_case_id` and `imported_from_case_id` are null: the lineage UUIDs name cases of the source. The lineage text snapshots (`source_case_title`, `source_case_author`, `source_case_license_code`) are kept, except a lineage author that holds an email address, which is stored as null.
+- Authors keep their names, order and primary flag. The author linked to the exporting teacher's account becomes the importing teacher's own author entry, named and addressed from the importing account. Every other author is a new entry with an address of the form `takeout-author-<id>@imported.invalid` and no account link, also one that was linked to another account of the source. The legacy author columns of the case row follow the primary author's entry, so `author_email` is one of those two addresses.
+- Tags travel by taxonomy, category and tag code, whatever the taxonomy's version, and a tag the target lacks or does not allow on cases is dropped and listed in the summary. `assigned_by` is the importing teacher.
+- `created_at` and `updated_at` are kept to the millisecond, the precision of the envelope's ISO 8601 times. The export reads them as instants in the database session's time zone, so the Node process's time zone does not shift them.
+- Title, language, license, attribution, rights, `archived`, videos and documents are kept as they are. `is_editable_copy` takes its default, and the related rows are dated by the import.
+
+Designs:
+
+- `design_uuid` and `id` follow the rule of cases. `creator` is the importing teacher, `visibility` is `private` and `public` false, `author_name` is null (the author is the importing teacher), and `content_revision` is 1.
+- `case_id` is the local case of an included case (the copy, when the case was copied). A referenced case is linked when the target has a case with its UUID that the teacher may pick in the editor (their own or public, and not archived); otherwise the design has no case and the summary names the missing case.
+- `original_design_id` and `imported_from_design_id` are null; the lineage text snapshots are kept, as for cases.
+- The document is the package's: a design stored as `ethicapp-design/v2` comes back unchanged, keys included; a design the source stored as v1 comes back as the package's converted document, whose keys are new in each package. `complete` and `completeness_errors` are computed again on the target, and match the source's when both installations have the same item type registry. Enabled AI service ids are kept, and those the target does not register are listed.
+- `created_at` is kept to the millisecond, or is the time of the import when the envelope has none (a v1 envelope may not).
+- A design the export left out is listed as `left-out` and nothing is written for it.
+
+Nothing else differs, and an import of the same package by the same teacher writes nothing: every case and design is `already-present`. No author's email travels in the package, and analyses, which the package does not carry, are not imported.
+
 ## The v1 format
 
 What follows describes `ethicapp-takeout/v1` packages, which EthicApp no longer writes.

@@ -61,8 +61,11 @@ export const OWN_CASES_SQL = `
            c.permission_statement,
            c.commercial_source,
            COALESCE(c.archived, false) AS archived,
-           c.created_at,
-           c.updated_at,
+           -- timestamp without time zone, written by now() in the session's
+           -- time zone: read back as an instant in that zone, so that the
+           -- envelope's ISO time does not depend on the Node process's TZ.
+           c.created_at::timestamptz AS created_at,
+           c.updated_at::timestamptz AS updated_at,
            original_case.case_uuid AS original_case_uuid,
            imported_from_case.case_uuid AS imported_from_case_uuid,
            c.source_case_title,

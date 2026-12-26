@@ -2,6 +2,7 @@
 set -eu
 
 . /usr/local/lib/ethicapp-nginx/moved-to-url.sh
+. /usr/local/lib/ethicapp-nginx/takeout-import-body-size.sh
 
 is_enabled() {
   case "$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')" in
@@ -76,7 +77,21 @@ fi
 : "${MNG_PORT:=8504}"
 export ETHICAPP_NODE_PORT PORT ETHICAPP_STUDENT_NODE_PORT MNG_PORT
 
+# The takeout import upload route (#1468) allows the package size limit that
+# ethicapp enforces plus a margin for the multipart framing, so operators set
+# one value, ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES, for both containers. An invalid
+# value falls back to the default here as it does in ethicapp.
+# TAKEOUT_IMPORT_BODY_SIZE is derived here and is not an operator setting.
+if ! ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES="$(resolve_takeout_import_max_bytes "${ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES:-}")"; then
+  echo "ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES is not a positive integer; using" \
+    "$ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES bytes." >&2
+fi
+TAKEOUT_IMPORT_BODY_SIZE="$(takeout_import_body_size "$ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES")"
+export ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES TAKEOUT_IMPORT_BODY_SIZE
+echo "Takeout import uploads: packages up to $ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES bytes," \
+  "request bodies up to $TAKEOUT_IMPORT_BODY_SIZE bytes."
+
 echo "Rendering production NGINX config."
-envsubst '${ETHICAPP_NODE_PORT} ${PORT} ${ETHICAPP_STUDENT_NODE_PORT} ${MNG_PORT}' \
+envsubst '${ETHICAPP_NODE_PORT} ${PORT} ${ETHICAPP_STUDENT_NODE_PORT} ${MNG_PORT} ${ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES} ${TAKEOUT_IMPORT_BODY_SIZE}' \
   < /etc/nginx/default.conf.template \
   > /etc/nginx/conf.d/default.conf
