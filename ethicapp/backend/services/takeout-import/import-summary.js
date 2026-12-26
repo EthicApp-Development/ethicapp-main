@@ -32,6 +32,12 @@
  *     }],
  *     droppedTags: [{ taxonomyCode, categoryCode, tagCode, reason }],
  *     unregisteredServiceIds: [string],
+ *     outcomeCounts: {   // #1465
+ *       cases:      { imported, imported-as-copy, already-present, failed },
+ *       designs:    { imported, imported-as-copy, already-present, failed,
+ *                     left-out },
+ *       activities: { not-imported },
+ *     },
  *   }
  *
  * - `counts` are the package's: the cases and designs the import processes,
@@ -47,6 +53,11 @@
  * - An import run again after its lease ended records the same summary as
  *   an uninterrupted run: it reuses each item's stored entry
  *   (import-checkpoints.js).
+ * - `outcomeCounts` (#1465, additive) counts the entries by outcome, every
+ *   outcome present, 0 when none: for cases, for designs (left-out ones
+ *   included), and for the package's activities, all `not-imported`
+ *   (`counts.activities`). The import API returns it with the summary for
+ *   the teacher's totals.
  * - Outcomes, reasons and tag reasons are stable kebab-case codes for the
  *   UI to translate, never messages. The only text a summary holds is the
  *   titles of the teacher's own package (items and missing cases), and
@@ -205,6 +216,12 @@ export const DESIGN_IMPORT_REASONS = Object.freeze({
 
 const DESIGN_REASON_ORDER = Object.values(DESIGN_IMPORT_REASONS);
 
+// The outcome of every activity document of the package: an import never
+// imports activities (roadmap #1294 decision 10).
+export const ACTIVITY_IMPORT_OUTCOMES = Object.freeze({
+    NOT_IMPORTED: "not-imported",
+});
+
 function orderDesignReasons(reasons) {
     const present = new Set(reasons);
     return DESIGN_REASON_ORDER.filter(reason => present.has(reason));
@@ -295,6 +312,34 @@ function uniqueServiceIds(entries) {
     return [...new Set(entries.flatMap(entry => entry.unregisteredServiceIds ?? []))];
 }
 
+// The entries of each outcome, every outcome present.
+function countByOutcome(entries, outcomes) {
+    const counts = Object.fromEntries(Object.values(outcomes).map(outcome => [outcome, 0]));
+    for (const entry of entries) {
+        if (Object.hasOwn(counts, entry.outcome)) {
+            counts[entry.outcome] += 1;
+        }
+    }
+    return counts;
+}
+
+/**
+ * The summary's entries counted by outcome (`outcomeCounts`).
+ * @param {{ cases?: Array<object>, designs?: Array<object>,
+ *   counts?: { activities?: number } }} summary
+ * @returns {{ cases: Object<string, number>, designs: Object<string, number>,
+ *   activities: Object<string, number> }}
+ */
+export function summaryOutcomeCounts({ cases = [], designs = [], counts = {} }) {
+    return {
+        cases:      countByOutcome(cases, CASE_IMPORT_OUTCOMES),
+        designs:    countByOutcome(designs, DESIGN_IMPORT_OUTCOMES),
+        activities: {
+            [ACTIVITY_IMPORT_OUTCOMES.NOT_IMPORTED]: Number(counts.activities ?? 0),
+        },
+    };
+}
+
 /**
  * The summary of an import.
  * @param {Object} parts
@@ -325,5 +370,6 @@ export function buildImportSummary({ format, counts, cases, designs }) {
     if (designs !== undefined) {
         summary.unregisteredServiceIds = uniqueServiceIds(designs);
     }
+    summary.outcomeCounts = summaryOutcomeCounts(summary);
     return summary;
 }
