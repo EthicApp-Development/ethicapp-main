@@ -1,0 +1,174 @@
+<!-- The `takeout-import-section` component (#1466, epic #1460): "Import my
+     data" on the teacher's profile page. The notice says what an import adds
+     and the package size limit; below it, the latest import's progress, its
+     failure or its summary, and the upload, offered when no import runs.
+     Status changes are announced politely; the summary is outside the live
+     region. Titles are the teacher's own text and are bound as text. -->
+<section class="form-horizontal takeout-import-section" aria-labelledby="takeout-import-section-title">
+    <div class="form-group">
+        <div class="col-sm-3 control-label">
+            <strong id="takeout-import-section-title">{{ 'takeout_import_title' | translate }}</strong>
+        </div>
+        <div class="col-sm-9">
+            <div class="alert alert-info takeout-import-notice">
+                <p>{{ 'takeout_import_notice_contents' | translate }}</p>
+                <p>{{ 'takeout_import_notice_activities' | translate }}</p>
+                <p ng-if="$ctrl.maxBytes">{{ 'takeout_import_notice_limit' | translate:$ctrl.sizeValues() }}</p>
+            </div>
+
+            <div class="takeout-import-status" role="status" aria-live="polite">
+                <p class="text-muted" ng-if="$ctrl.loading">{{ 'takeout_import_loading' | translate }}</p>
+
+                <p class="text-danger" ng-if="$ctrl.loadFailed">{{ 'takeout_import_load_error' | translate }}</p>
+
+                <div ng-if="$ctrl.uploading" class="takeout-import-uploading">
+                    <p ng-if="!$ctrl.uploadSent()">
+                        <span ng-if="$ctrl.uploadPercent !== null">{{ 'takeout_import_uploading' | translate:{ percent: $ctrl.uploadPercent } }}</span>
+                        <span ng-if="$ctrl.uploadPercent === null">{{ 'takeout_import_uploading_unknown' | translate }}</span>
+                    </p>
+                    <p ng-if="$ctrl.uploadSent()">{{ 'takeout_import_upload_finishing' | translate }}</p>
+                    <div class="progress">
+                        <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                            ng-class="{ 'progress-bar-striped active': $ctrl.uploadPercent === null || $ctrl.uploadSent() }"
+                            ng-attr-aria-valuenow="{{ $ctrl.uploadPercent === null ? undefined : $ctrl.uploadPercent }}"
+                            ng-style="{ width: ($ctrl.uploadPercent === null ? 100 : $ctrl.uploadPercent) + '%' }">
+                            <span class="sr-only">{{ 'takeout_import_upload_progress' | translate }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div ng-if="!$ctrl.loading && !$ctrl.loadFailed && !$ctrl.uploading" ng-switch="$ctrl.state()">
+                    <div ng-switch-when="in_progress" class="takeout-import-in-progress">
+                        <p>
+                            <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
+                            {{ 'takeout_import_in_progress' | translate }}
+                        </p>
+                        <p>
+                            <strong>{{ $ctrl.stageKey() | translate }}</strong>
+                            <span ng-if="$ctrl.progress().total !== null">
+                                · {{ 'takeout_import_items_progress' | translate:$ctrl.progress() }}
+                            </span>
+                        </p>
+                        <div class="progress">
+                            <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                                ng-class="{ 'progress-bar-striped active': $ctrl.progress().percent === null }"
+                                ng-attr-aria-valuenow="{{ $ctrl.progress().percent === null ? undefined : $ctrl.progress().percent }}"
+                                ng-style="{ width: ($ctrl.progress().percent === null ? 100 : $ctrl.progress().percent) + '%' }">
+                                <span class="sr-only">{{ 'takeout_import_processing_progress' | translate }}</span>
+                            </div>
+                        </div>
+                        <p class="text-muted" ng-if="$ctrl.uploadedAtText()">
+                            {{ 'takeout_import_uploaded_on' | translate }} <span ng-bind="$ctrl.uploadedAtText()"></span>
+                        </p>
+                    </div>
+
+                    <div ng-switch-when="failed" class="takeout-import-failed">
+                        <p class="text-danger">
+                            {{ 'takeout_import_failed' | translate }}
+                            {{ $ctrl.errorKey() | translate:$ctrl.sizeValues() }}
+                        </p>
+                        <p class="text-muted" ng-if="$ctrl.import.errorEntryPath">
+                            {{ 'takeout_import_error_entry' | translate }} <code ng-bind="$ctrl.import.errorEntryPath"></code>
+                        </p>
+                    </div>
+
+                    <p ng-switch-when="completed" class="takeout-import-completed">
+                        {{ 'takeout_import_completed' | translate }}
+                        <span ng-if="$ctrl.finishedAtText()">
+                            {{ 'takeout_import_finished_on' | translate }} <span ng-bind="$ctrl.finishedAtText()"></span>
+                        </span>
+                    </p>
+                </div>
+
+                <div class="alert takeout-import-upload-notice" ng-if="$ctrl.notice"
+                    ng-class="$ctrl.notice.type === 'danger' ? 'alert-danger' : 'alert-warning'">
+                    {{ $ctrl.notice.key | translate:$ctrl.sizeValues() }}
+                </div>
+            </div>
+
+            <div class="takeout-import-summary" ng-if="!$ctrl.loading && !$ctrl.loadFailed && !$ctrl.uploading && $ctrl.state() === 'completed' && $ctrl.summary()">
+                <h4>{{ 'takeout_import_summary_title' | translate }}</h4>
+                <ul class="list-unstyled takeout-import-totals">
+                    <li ng-repeat="total in $ctrl.summary().totals track by total.kind" ng-if="total.counts.length">
+                        <strong>{{ total.labelKey | translate }}:</strong>
+                        <span ng-repeat="entry in total.counts track by entry.outcome">{{ entry.key | translate }}: {{ entry.count }}<span ng-if="!$last"> · </span></span>
+                    </li>
+                </ul>
+                <p class="text-muted" ng-if="$ctrl.summary().activities > 0">{{ 'takeout_import_activities_note' | translate }}</p>
+                <p class="text-muted" ng-if="$ctrl.summary().empty">{{ 'takeout_import_summary_empty' | translate }}</p>
+
+                <div ng-if="$ctrl.summary().cases.length">
+                    <h5>{{ 'takeout_import_summary_cases' | translate }}</h5>
+                    <ul class="takeout-import-items">
+                        <li ng-repeat="row in $ctrl.summary().cases track by $index" ng-class="{ 'text-danger': row.failed }">
+                            <strong ng-bind="row.title || ('takeout_import_untitled' | translate)"></strong>
+                            — {{ row.outcomeKey | translate }}
+                            <a ng-if="row.link" ng-href="{{ row.link }}">{{ 'takeout_import_see_cases' | translate }}</a>
+                            <ul ng-if="row.reasons.length || row.droppedTags.length">
+                                <li ng-repeat="reason in row.reasons track by $index">{{ reason.key | translate }}</li>
+                                <li ng-repeat="tag in row.droppedTags track by $index">
+                                    {{ 'takeout_import_dropped_tag' | translate }} <code ng-bind="tag.code"></code> ({{ tag.reasonKey | translate }})
+                                </li>
+                            </ul>
+                        </li>
+                    </ul>
+                </div>
+
+                <div ng-if="$ctrl.summary().designs.length">
+                    <h5>{{ 'takeout_import_summary_designs' | translate }}</h5>
+                    <ul class="takeout-import-items">
+                        <li ng-repeat="row in $ctrl.summary().designs track by $index" ng-class="{ 'text-danger': row.failed }">
+                            <strong ng-bind="row.title || ('takeout_import_untitled' | translate)"></strong>
+                            — {{ row.outcomeKey | translate }}
+                            <a ng-if="row.link" ng-href="{{ row.link }}">{{ 'takeout_import_see_designs' | translate }}</a>
+                            <ul ng-if="row.reasons.length || row.droppedTags.length || row.missingCaseTitle !== null || row.findingsCount || row.unregisteredServiceIds.length">
+                                <li ng-repeat="reason in row.reasons track by $index">{{ reason.key | translate }}</li>
+                                <li ng-if="row.missingCaseTitle !== null">
+                                    {{ 'takeout_import_missing_case' | translate }} <span ng-bind="row.missingCaseTitle || ('takeout_import_untitled' | translate)"></span>
+                                </li>
+                                <li ng-repeat="tag in row.droppedTags track by $index">
+                                    {{ 'takeout_import_dropped_tag' | translate }} <code ng-bind="tag.code"></code> ({{ tag.reasonKey | translate }})
+                                </li>
+                                <li ng-if="row.unregisteredServiceIds.length">
+                                    {{ 'takeout_import_unregistered_services' | translate }}
+                                    <code ng-repeat="id in row.unregisteredServiceIds track by $index" ng-bind="id"></code>
+                                </li>
+                                <li ng-if="row.findingsCount" class="text-muted">
+                                    {{ 'takeout_import_findings' | translate:{ count: row.findingsCount } }}
+                                    <code ng-repeat="code in row.findingCodes track by $index" ng-bind="code"></code>
+                                </li>
+                            </ul>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="takeout-import-actions">
+                <button type="button" class="btn btn-default btn-sm" ng-if="$ctrl.loadFailed"
+                    ng-click="$ctrl.load()">{{ 'takeout_import_reload' | translate }}</button>
+
+                <div ng-if="$ctrl.canChooseFile()" class="takeout-import-upload">
+                    <button type="button" class="btn btn-default btn-sm"
+                        ngf-select="$ctrl.onFileSelected($file)" accept=".zip,application/zip">
+                        <i class="fa fa-file-zipper" aria-hidden="true"></i>
+                        {{ 'takeout_import_choose_file' | translate }}
+                    </button>
+                    <button type="button" class="btn btn-default btn-sm"
+                        ng-disabled="!$ctrl.canUpload()"
+                        ng-click="$ctrl.upload()">
+                        <i class="fa fa-upload" aria-hidden="true"></i>
+                        {{ 'takeout_import_start' | translate }}
+                    </button>
+                    <p class="help-block" ng-if="$ctrl.selectedFile">
+                        {{ 'takeout_import_selected_file' | translate }}
+                        <span ng-bind="$ctrl.selectedFile.name"></span>
+                        (<span ng-bind="$ctrl.selectedSizeText()"></span>)
+                    </p>
+                    <p class="text-danger" role="alert" ng-if="$ctrl.fileProblemKey()">
+                        {{ $ctrl.fileProblemKey() | translate:$ctrl.sizeValues() }}
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

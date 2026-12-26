@@ -372,6 +372,9 @@ import activityActionNoticeComponent from "../../components/activity-action-noti
 import activitiesEmptyPageComponent from "../../components/activities-empty-page.component.js";
 // "Download my data" on the profile page (#1303).
 import takeoutSectionComponent from "../../components/takeout-section.component.js";
+// "Import my data" on the profile page (#1466, epic #1460).
+import takeoutImportSectionComponent
+    from "../../components/takeout-import-section.component.js";
 // The activity dashboard's Design tab, where a running activity is edited (#1444).
 import activityDesignComponent from "../../components/activity-design.component.js";
 
@@ -429,6 +432,7 @@ app.component("toast", teacherToastComponent);
 app.component("activityActionNotice", activityActionNoticeComponent);
 app.component("activitiesEmptyPage", activitiesEmptyPageComponent);
 app.component("takeoutSection", takeoutSectionComponent);
+app.component("takeoutImportSection", takeoutImportSectionComponent);
 app.component("activityDesign", activityDesignComponent);
 
 import { userRolesFilter } from '../../filters/user-roles.filter.js';
