@@ -1981,6 +1981,231 @@ apply report) go beside the record, in `docs/sessions/<record-name>/`, as
 epic #1321 asks: the repository is private, and the reports hold ids and
 codes only. The record never holds the dump, emails, names or secrets.
 
+## PostgreSQL Major Version Upgrade
+
+This moves one target's EthicApp database from PostgreSQL 16 to 18 (epic
+#1485): a backup set taken on 16, a new data volume, a restore into 18, and
+the old volume kept as the rollback point. The analysis behind the method is
+in #1295. Staging uandes goes first; production uandes and UVa follow, each
+in a window of its own, before the production cutover of roadmap #1294.
+No EthicApp release carries it: the target keeps its images and changes only
+its `postgresql` image and volume.
+
+Why a dump and restore: from 18 on, the official image keeps its data under
+`/var/lib/postgresql/18/docker` and refuses to start on a data directory at
+`/var/lib/postgresql/data`, where the 16 image keeps it. The databases are
+small (production uandes's daily dump is about 2.6 MB), so a dump and
+restore takes seconds, rebuilds every index under the new image's C library,
+and leaves the old volume untouched. `pg_upgrade` would save nothing at that
+size.
+
+### What the target needs
+
+- `ethicapp-deployment` with `compose.postgresql_data_volume` (its
+  `apps/ethicapp/compose/README.md`, "PostgreSQL Data Volume"): the target's
+  manifest chooses `postgres-data` at the old path, or `postgres-data-18` at
+  `/var/lib/postgresql`, and the render refuses a PostgreSQL tag that does not
+  match the volume.
+- The backup kit built from a commit that includes #1488 (`npm run
+  backup:package`), extracted into a directory of its own on the host. Its
+  restore script checks the archive and the server's version before it drops
+  the database. The kit's `.env` is not needed: the commands below pass the
+  variables.
+- The command conventions of "Generic Model Cutover" above: `TARGET`,
+  `PROJECT`, `DIR`, `DB`, `KIT` and the `dc` and `sql` functions, in one bash
+  shell on the target's host. Never run `dc down -v` while the old volume is
+  kept: Compose removes the project's volumes, the old one included.
+- A working directory for the counts and the set:
+
+  ```bash
+  WORK=<work-dir>                  # created empty for this upgrade, on the host
+  mkdir -p "$WORK" && chmod 0700 "$WORK"
+
+  # Exact row counts of every table in the public schema, one per line.
+  table_counts() {
+    sql -At <<'SQL'
+SELECT format('%s %s', c.relname,
+       (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM public.%I', c.relname),
+                                            false, true, '')))[1]::text)
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+ORDER BY c.relname;
+SQL
+  }
+  ```
+
+### 1. Before the window
+
+1. Pull request. In `ethicapp-deployment`, change the target's manifest:
+   `external_images.postgresql` to tag `18` with its digest
+   (`scripts/pin-image-digests.sh <manifest> --write`) and
+   `compose.postgresql_data_volume: "postgres-data-18"`. Run the
+   deployment's checks (`scripts/check-images.sh`, `scripts/render-compose-env.sh`)
+   and leave it unmerged: a deploy of it before step 3 would start
+   PostgreSQL 18 on an empty volume.
+
+2. Collation check on the running target:
+
+   ```bash
+   sql -At -F ' ' -c "SELECT datname, datcollversion, pg_database_collation_actual_version(oid)
+                      FROM pg_database WHERE datallowconn ORDER BY datname"
+   ```
+
+   Two different versions on a row mean the volume was created under another
+   C library than the one the image runs now (the 16 image moved from Debian
+   bookworm to trixie). Text indexes may then be ordered under the old rules.
+   The restore of step 3 rebuilds them; record the row in the deployment
+   record.
+
+3. Rehearsal on a copy, on the target's host: a disposable PostgreSQL 18
+   container on a network of its own, with no published port. Take the copy
+   with the kit under its own prefix, or use the newest daily set.
+
+   ```bash
+   REH=ethicapp-pg18-rehearsal
+   ( cd "$KIT" &&
+     BACKUP_DB_CONTAINER="$DB" BACKUP_DIR="$WORK" BACKUP_PREFIX=pg18-rehearsal \
+     BACKUP_UPLOADS=false BACKUP_RETENTION_COUNT=1 \
+     PGHOST=localhost PGPORT=5432 PGUSER=postgres PGDATABASE=ethicapp PGSSLMODE=disable \
+     PGPASSWORD="$(docker exec "$DB" printenv POSTGRES_PASSWORD)" \
+     ./production-backup.sh )
+   COPY=$(ls -1 "$WORK"/pg18-rehearsal-*.dump | tail -n 1)
+   table_counts > "$WORK/counts-rehearsal-source.txt"
+
+   docker network create "$REH"
+   docker run -d --name "$REH-pg" --network "$REH" \
+     -e POSTGRES_PASSWORD=rehearsal -e POSTGRES_DB=ethicapp <postgres-18-image-from-the-pull-request>
+   until docker exec "$REH-pg" pg_isready -h 127.0.0.1 -U postgres -d ethicapp; do sleep 1; done
+   time docker exec -i "$REH-pg" pg_restore -U postgres -d ethicapp \
+     --no-owner --no-privileges --exit-on-error < "$COPY"
+   docker exec "$REH-pg" psql -U postgres -d ethicapp -c "ANALYZE"
+   DB="$REH-pg" table_counts > "$WORK/counts-rehearsal-copy.txt"
+   diff "$WORK/counts-rehearsal-source.txt" "$WORK/counts-rehearsal-copy.txt"
+   docker run --rm --network "$REH" -e PGHOST="$REH-pg" -e PGUSER=postgres \
+     -e PGPASSWORD=rehearsal -e PGDATABASE=ethicapp \
+     "$(dc config --images | grep ethicapp-db-migrations)" info
+   docker rm -f -v "$REH-pg" && docker network rm "$REH"
+   rm -f "$COPY"
+   ```
+
+   Check: `pg_restore` exits 0; `diff` prints nothing, unless rows were
+   written between the dump and the count; Flyway `info` shows the target's
+   current version with nothing pending. Note how long the restore took.
+
+### 2. Window start
+
+1. Close the target. Announce the window to its teachers first.
+
+   ```bash
+   dc stop ethicapp ethicapp-pdf-worker ethicapp-student auth-backend management-console
+   NGINX_MAINTENANCE_MODE=true dc up -d --no-deps nginx
+   ```
+
+   Check: the target's URL answers `503` with the maintenance page.
+
+2. The backup set, on PostgreSQL 16, under a prefix that the daily retention
+   does not prune:
+
+   ```bash
+   ( cd "$KIT" &&
+     BACKUP_DB_CONTAINER="$DB" BACKUP_DIR="$WORK" BACKUP_PREFIX=ethicapp-pre-postgresql-18 \
+     BACKUP_UPLOADS=false \
+     PGHOST=localhost PGPORT=5432 PGUSER=postgres PGDATABASE=ethicapp PGSSLMODE=disable \
+     PGPASSWORD="$(docker exec "$DB" printenv POSTGRES_PASSWORD)" \
+     ./production-backup.sh )
+   SET=$(ls -1 "$WORK"/ethicapp-pre-postgresql-18-*.dump | tail -n 1)
+   sha256sum "$SET" | tee "$SET.sha256"
+   table_counts > "$WORK/counts-before.txt"
+   sql -At -c "SELECT max(version::int) FROM flyway_schema_history WHERE version IS NOT NULL"
+   ```
+
+   The uploads stay in place, so the set needs no uploads archive. Copy the
+   dump off the host, as for the daily sets.
+
+### 3. Switch
+
+1. Merge the pull request of step 1.1. Run `Deploy EthicApp` with
+   `action=check-images`, then with `action=render`, for `$TARGET` with its
+   usual `deployment_mode` and runner labels. Never `action=deploy` here: it
+   would start the application on an empty database. Then:
+
+   ```bash
+   grep -E '^POSTGRESQL_(IMAGE|DATA_VOLUME|DATA_MOUNT)=' "$DIR/apps/ethicapp/generated/compose.env"
+   ```
+
+   Check: the 18 digest, `postgres-data-18` and `/var/lib/postgresql`.
+
+2. Start PostgreSQL 18 on the new volume:
+
+   ```bash
+   dc pull postgresql
+   dc up -d --no-deps postgresql
+   until docker exec "$DB" pg_isready -h 127.0.0.1 -U postgres -d ethicapp; do sleep 1; done
+   sql -At -c "SHOW server_version"
+   docker inspect "$DB" --format '{{range .Mounts}}{{.Name}} {{.Destination}}{{"\n"}}{{end}}'
+   ```
+
+   Check: version 18; the only mount is `${PROJECT}_postgres-data-18` at
+   `/var/lib/postgresql`. The old volume, `${PROJECT}_postgres-data`, is not
+   mounted and still exists (`docker volume ls`). `pg_isready -h 127.0.0.1`
+   waits for the final server; the image's first start runs a temporary one
+   on the socket only.
+
+3. Restore and check:
+
+   ```bash
+   ( cd "$KIT" &&
+     BACKUP_DB_CONTAINER="$DB" RESTORE_UPLOADS=false PRODUCTION_RESTORE_FORCE=true \
+     PGHOST=localhost PGPORT=5432 PGUSER=postgres PGDATABASE=ethicapp PGSSLMODE=disable \
+     PGPASSWORD="$(docker exec "$DB" printenv POSTGRES_PASSWORD)" \
+     ./production-restore.sh "$SET" )
+   sql -c "ANALYZE"
+   table_counts > "$WORK/counts-after.txt"
+   diff "$WORK/counts-before.txt" "$WORK/counts-after.txt"
+   dc run --rm flyway
+   ```
+
+   Check: the restore logs "Archive dumped from PostgreSQL 16..." and "server
+   major version 18", then "Database restored successfully"; `diff` prints
+   nothing; Flyway exits 0 with "Schema "public" is up to date" at the version
+   of step 2.2.
+
+### 4. Reopen and verify
+
+1. Run `Deploy EthicApp` with `action=deploy` for `$TARGET`. It starts every
+   service and brings NGINX back to normal proxying; its Flyway run finds
+   nothing to apply, and no application image changes.
+2. Check, on the target's URL: a teacher signs in and sees their cases and
+   designs; an activity opens, and a participant joins and answers; a takeout
+   package downloads; the service logs show no unhandled error. On the host,
+   `sql -At -c "SHOW server_version"` reports 18.
+
+### 5. After
+
+- Keep the old volume and the set until a date stated in the deployment
+  record, then remove the volume in a later session:
+  `docker volume rm "${PROJECT}_postgres-data"`.
+- Record the target's upgrade in `ethicapp-deployment` (`docs/sessions/`):
+  the collation check, the rehearsal's restore time, the set's checksum, the
+  counts compared (as counts, never rows), the run ids, and the date the old
+  volume may go.
+
+### 6. Rollback
+
+Before step 4, nothing has been written on 18: revert the deployment pull
+request, render again (`action=render`), run `dc up -d --no-deps postgresql`,
+which starts 16 on the old, untouched volume, and reopen with step 4.
+
+After step 4, the same steps lose everything written on 18. A dump taken on
+18 cannot be restored into 16, and the kit refuses it. Fix forward whenever
+possible; if the target must go back, tell its teachers to download what
+they made since the upgrade first.
+
+### AI Additions
+
+The AI Additions database (`ai-db`, PostgreSQL 17) moves to 18 by the same
+method in its own step, ethicapp-ai-additions#350.
+
 ## Takeout Import
 
 A teacher can import a takeout package, downloaded from this installation or
