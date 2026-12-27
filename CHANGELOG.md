@@ -43,6 +43,29 @@ than this file; see their GitHub Releases.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v2026.12.27] - 2026-12-27
+
+Flyway 13 for the database migrations (epic #1485).
+
+Partial release: only the `db-migrations` image.
+
+### Changed
+
+- The `db-migrations` image runs Flyway 13.15.0 (`flyway/flyway:13.15.0-alpine`) instead of Flyway 11.20.3. The image keeps its entrypoint and its `PG*` and `POSTGRES_*` variables. Flyway 13 validates a database migrated by Flyway 11 without a repair, and leaves `flyway_schema_history` unchanged. The development `flyway` service and the integration test recipe use the same image (#1486, epic #1485).
+
+### Security
+
+- The Flyway 11 and 12 images ship a JRE affected by CVE-2026-114938 (flyway/flyway#4311). The 13.15.0 image ships the fixed build (#1486).
+
+### Deployment
+
+- Migrations: none. The image still carries V1 to V63.
+- Environment contract: unchanged.
+- Flyway 13 resolves `${...}` in configuration values as a variable. No deployed database password contains `${` (checked on staging uandes, production uandes and production UVa, #1492).
+- A failed migration now exits with a code that depends on the error. Callers that test zero against non-zero need no change.
+- Targets on the generic model (`v2026.12.22` or later) move `db-migrations` to this tag and keep their other images. Targets that have not cut over (`v2026.12.20.1` or earlier) must not take this image: it carries V57's wipe. They keep their Flyway 11 image until their cutover.
+- Rolling back to the previous `db-migrations` image works: Flyway 11 validates a database after Flyway 13 has run on it.
+
 ## [v2026.12.26] - 2026-12-26
 
 Activity corrections and phase restart (epic #1414) and the takeout import (epic #1460).
@@ -1152,6 +1175,7 @@ Earliest published image set of ethicapp-main in the registry, built from 32b294
 - A GitHub workflow publishes the service images to GHCR, and a canonical environment contract (`config/env.contract.yml`) describes the deployment variables.
 - Production Compose runs separate Redis instances for sessions and for cache, configured with `REDIS_SESSION_*` and `REDIS_CACHE_*` and falling back to `REDIS_*`.
 
+[v2026.12.27]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.27
 [v2026.12.26]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.26
 [v2026.12.22]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.22
 [v2026.12.20.1]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.20.1
