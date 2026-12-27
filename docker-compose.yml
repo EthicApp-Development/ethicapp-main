@@ -240,7 +240,7 @@ services:
         condition: service_completed_successfully
 
   postgresql:
-    image: postgres:16
+    image: postgres:18
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
@@ -248,7 +248,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d ethicapp"]
       interval: 5s
@@ -290,5 +290,5 @@ volumes:
   management_console_student_anonymization_backend_node_modules:
   management_console_frontend_node_modules:
   external_mock_service_node_modules:
-  pgdata:
+  postgres-data:
   uploads:
