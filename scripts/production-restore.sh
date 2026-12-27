@@ -134,9 +134,67 @@ check_container() {
   fi
 }
 
-restore_with_container() {
-  check_container
+# Runs a PostgreSQL client tool inside BACKUP_DB_CONTAINER, or on the host when
+# it is unset, with the connection variables and standard input passed through.
+pg_client() {
+  if [ -n "$BACKUP_DB_CONTAINER" ]; then
+    docker exec -i \
+      -e PGPASSWORD="$PGPASSWORD_VALUE" \
+      -e PGSSLMODE="$PGSSLMODE_VALUE" \
+      "$BACKUP_DB_CONTAINER" \
+      "$@"
+  else
+    PGPASSWORD="$PGPASSWORD_VALUE" PGSSLMODE="$PGSSLMODE_VALUE" "$@"
+  fi
+}
 
+# Major version from a version string such as "18.7" or "16.16 (Debian ...)".
+major_version() {
+  printf '%s\n' "$1" | sed -n 's/^[^0-9]*\([0-9][0-9]*\).*/\1/p'
+}
+
+# Refuses, before the database is dropped, an archive that pg_restore cannot
+# read or that comes from a newer PostgreSQL major version than the server's.
+check_archive() {
+  if [ -n "$BACKUP_DB_CONTAINER" ]; then
+    check_container
+  else
+    command -v pg_restore >/dev/null 2>&1 || fail "pg_restore is not installed or not in PATH."
+    command -v psql >/dev/null 2>&1 || fail "psql is not installed or not in PATH."
+  fi
+
+  if ! ARCHIVE_LIST="$(pg_client pg_restore --list < "$DB_DUMP_FILE")"; then
+    fail "$(pg_client pg_restore --version) cannot read $DB_DUMP_FILE. An archive written by a newer pg_dump needs pg_restore of that version or later. Nothing was changed."
+  fi
+
+  DUMP_VERSION="$(printf '%s\n' "$ARCHIVE_LIST" | sed -n 's/^;[[:space:]]*Dumped from database version:[[:space:]]*//p' | head -n 1)"
+  if [ -z "$DUMP_VERSION" ]; then
+    log "The archive does not state the PostgreSQL version it was dumped from; skipping the version check."
+    return
+  fi
+
+  if ! SERVER_VERSION_NUM="$(pg_client psql \
+      --host="$PGHOST_VALUE" \
+      --port="$PGPORT_VALUE" \
+      --username="$PGUSER_VALUE" \
+      --dbname=postgres \
+      --no-psqlrc \
+      --tuples-only \
+      --no-align \
+      --command="SHOW server_version_num" < /dev/null)"; then
+    fail "Unable to read the PostgreSQL server version. Nothing was changed."
+  fi
+
+  DUMP_MAJOR="$(major_version "$DUMP_VERSION")"
+  SERVER_MAJOR=$((SERVER_VERSION_NUM / 10000))
+  log "Archive dumped from PostgreSQL $DUMP_VERSION; server major version $SERVER_MAJOR."
+
+  if [ -n "$DUMP_MAJOR" ] && [ "$DUMP_MAJOR" -gt "$SERVER_MAJOR" ]; then
+    fail "The archive comes from PostgreSQL $DUMP_MAJOR and the server runs PostgreSQL $SERVER_MAJOR. A dump cannot be restored into an older major version. Nothing was changed."
+  fi
+}
+
+restore_with_container() {
   docker exec \
     -e PGPASSWORD="$PGPASSWORD_VALUE" \
     -e PGSSLMODE="$PGSSLMODE_VALUE" \
@@ -178,7 +236,6 @@ restore_with_container() {
 restore_direct() {
   command -v dropdb >/dev/null 2>&1 || fail "dropdb is not installed or not in PATH."
   command -v createdb >/dev/null 2>&1 || fail "createdb is not installed or not in PATH."
-  command -v pg_restore >/dev/null 2>&1 || fail "pg_restore is not installed or not in PATH."
 
   PGPASSWORD="$PGPASSWORD_VALUE" PGSSLMODE="$PGSSLMODE_VALUE" \
     dropdb \
@@ -229,6 +286,7 @@ restore_uploads() {
 }
 
 validate_config
+check_archive
 confirm_restore
 
 log "Starting restore into database $PGDATABASE_VALUE from $DB_DUMP_FILE."
