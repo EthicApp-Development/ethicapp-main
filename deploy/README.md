@@ -1121,7 +1121,7 @@ published port, removed afterwards.
    ```bash
    docker network create "$REH"
    docker run -d --name "$REH-pg" --network "$REH" \
-     -e POSTGRES_PASSWORD=rehearsal -e POSTGRES_DB=ethicapp postgres:16
+     -e POSTGRES_PASSWORD=rehearsal -e POSTGRES_DB=ethicapp postgres:18
    until docker exec "$REH-pg" pg_isready -h 127.0.0.1 -U postgres -d ethicapp; do sleep 1; done
    docker exec -i "$REH-pg" pg_restore -U postgres -d ethicapp \
      --no-owner --no-privileges --exit-on-error < "$COPY"
@@ -1371,7 +1371,7 @@ to him as well.
 #### Local restore of the research dump
 
 A researcher restores the archive on a machine with an encrypted disk, into
-a disposable PostgreSQL 16 container that listens on localhost only. Never
+a disposable PostgreSQL 18 container that listens on localhost only. Never
 restore it into an EthicApp stack: the stack would send email, run the phase
 deadline runner and send participants' text to AI services.
 
@@ -1380,7 +1380,7 @@ DUMP=/path/to/ethicapp-cutover-archive-YYYYMMDD-HHMMSS.dump
 sha256sum -c ethicapp-cutover-archive-YYYYMMDD-HHMMSS.sha256   # macOS: shasum -a 256 -c
 docker run -d --name ethicapp-archive \
   -e POSTGRES_PASSWORD=<local-password> -e POSTGRES_DB=ethicapp \
-  -p 127.0.0.1:55432:5432 postgres:16
+  -p 127.0.0.1:55432:5432 postgres:18
 until docker exec ethicapp-archive pg_isready -h 127.0.0.1 -U postgres -d ethicapp; do sleep 1; done
 docker exec -i ethicapp-archive pg_restore -U postgres -d ethicapp \
   --no-owner --no-privileges --exit-on-error < "$DUMP"

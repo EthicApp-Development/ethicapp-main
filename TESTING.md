@@ -64,7 +64,7 @@ Current integration suites (one disposable database with migrations V1 to V62 ap
   ```bash
   docker network create ethicapp-it
   docker run -d --name ethicapp-it-pg --network ethicapp-it \
-    -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=ethicapp -p 127.0.0.1::5432 postgres:16
+    -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=ethicapp -p 127.0.0.1::5432 postgres:18
   docker run --rm --network ethicapp-it \
     -e FLYWAY_URL=jdbc:postgresql://ethicapp-it-pg:5432/ethicapp \
     -e FLYWAY_USER=postgres -e FLYWAY_PASSWORD=postgres -e FLYWAY_CONNECT_RETRIES=30 \

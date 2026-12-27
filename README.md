@@ -158,8 +158,11 @@ docker compose -p ethicapp exec auth-backend sh
 
 ### 5.3. Database initialization
 
-The development database uses the official `postgres:16` image directly. Schema
-management is handled by Flyway, not by PostgreSQL entrypoint scripts.
+The development database uses the official `postgres:18` image directly. Schema
+management is handled by Flyway, not by PostgreSQL entrypoint scripts. A local
+database from the earlier `postgres:16` stack stays in its old volume until
+you remove it or run `docker compose down -v`; see
+[`database/README.md`](./database/README.md) to carry it over first.
 
 Flyway migrations live in [`database/migrations`](./database/migrations) and use
 Flyway's standard versioned naming convention, for example:
