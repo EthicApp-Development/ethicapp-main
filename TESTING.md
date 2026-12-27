@@ -70,7 +70,7 @@ Current integration suites (one disposable database with migrations V1 to V62 ap
     -e FLYWAY_USER=postgres -e FLYWAY_PASSWORD=postgres -e FLYWAY_CONNECT_RETRIES=30 \
     -e FLYWAY_LOCATIONS=filesystem:/flyway/migrations \
     -v "$PWD/database/migrations:/flyway/migrations:ro" \
-    flyway/flyway:11-alpine migrate
+    flyway/flyway:13.15.0-alpine migrate
   cd ethicapp/backend
   ETHICAPP_INTEGRATION_DATABASE_URL="postgres://postgres:postgres@$(docker port ethicapp-it-pg 5432)/ethicapp" \
     npm run test:integration

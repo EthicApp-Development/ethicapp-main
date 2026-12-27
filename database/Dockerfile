@@ -1,4 +1,4 @@
-FROM flyway/flyway:11-alpine
+FROM flyway/flyway:13.15.0-alpine
 
 COPY migrations /flyway/migrations
 COPY docker-entrypoint.sh /usr/local/bin/ethicapp-db-migrations-entrypoint
