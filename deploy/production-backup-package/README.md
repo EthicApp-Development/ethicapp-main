@@ -27,6 +27,15 @@ sudo chmod 0640 .env
 Edit `.env` and set the production database password, uploads host path,
 container name, and backup directory.
 
+Prefer container mode (`BACKUP_DB_CONTAINER` set): the PostgreSQL client tools
+then run inside the database container and always match the server's version.
+In host mode, the host's `pg_dump` must be of the server's major version or
+later, and the backup script refuses an older one with a message. A dump
+restores into the same or a newer PostgreSQL major version, never into an older
+one; the restore script checks this, and that `pg_restore` can read the
+archive, before it drops the database. See `deploy/production-backup-runbook.md`
+in the EthicApp repository, "PostgreSQL Versions".
+
 ## Manual Backup
 
 ```bash
@@ -58,6 +67,10 @@ Make sure `/var/log/ethicapp-backup.log` is covered by host log rotation and
 monitoring.
 
 ## Verify Artifacts
+
+In container mode, run `pg_restore` in the database container
+(`docker exec -i "$BACKUP_DB_CONTAINER" pg_restore --list < ...dump`); in host
+mode:
 
 ```bash
 pg_restore --list /var/backups/ethicapp/ethicapp-YYYYMMDD-HHMMSS.dump >/tmp/ethicapp-db-backup-list.txt

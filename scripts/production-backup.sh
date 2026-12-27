@@ -20,6 +20,7 @@ DUMP_FILE="$BACKUP_DIR/$BACKUP_PREFIX-$TIMESTAMP.dump"
 UPLOADS_FILE="$BACKUP_DIR/$BACKUP_PREFIX-$TIMESTAMP-uploads.tar.gz"
 TMP_DUMP_FILE="$DUMP_FILE.incomplete.$$"
 TMP_UPLOADS_FILE="$UPLOADS_FILE.incomplete.$$"
+TMP_DUMP_ERRORS="$DUMP_FILE.errors.$$"
 
 log() {
   printf '%s production-backup: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"
@@ -103,7 +104,9 @@ run_pg_dump() {
 
   command -v pg_dump >/dev/null 2>&1 || fail "pg_dump is not installed or not in PATH."
 
-  PGPASSWORD="$PGPASSWORD_VALUE" PGSSLMODE="$PGSSLMODE_VALUE" \
+  # pg_dump refuses a server of a newer major version. Its messages are read
+  # in English to recognise that case and name the fix.
+  if ! PGPASSWORD="$PGPASSWORD_VALUE" PGSSLMODE="$PGSSLMODE_VALUE" LC_MESSAGES=C \
     pg_dump \
       --host="$PGHOST_VALUE" \
       --port="$PGPORT_VALUE" \
@@ -112,7 +115,14 @@ run_pg_dump() {
       --no-owner \
       --no-privileges \
       --format=custom \
-    > "$TMP_DUMP_FILE"
+    > "$TMP_DUMP_FILE" 2> "$TMP_DUMP_ERRORS"; then
+    cat "$TMP_DUMP_ERRORS" >&2
+    if grep -q "server version mismatch" "$TMP_DUMP_ERRORS"; then
+      fail "The host's $(pg_dump --version) is older than the PostgreSQL server. Install a pg_dump client of the server's major version or later, or set BACKUP_DB_CONTAINER to run pg_dump inside the database container."
+    fi
+    fail "pg_dump failed."
+  fi
+  cat "$TMP_DUMP_ERRORS" >&2
 }
 
 create_uploads_archive() {
@@ -182,7 +192,7 @@ prune_backups() {
 
 create_backup() {
   mkdir -p "$BACKUP_DIR"
-  trap 'rm -f "$TMP_DUMP_FILE" "$TMP_UPLOADS_FILE"' EXIT HUP INT TERM
+  trap 'rm -f "$TMP_DUMP_FILE" "$TMP_UPLOADS_FILE" "$TMP_DUMP_ERRORS"' EXIT HUP INT TERM
 
   log "Starting PostgreSQL backup for database $PGDATABASE_VALUE."
   run_pg_dump
@@ -210,6 +220,7 @@ create_backup() {
     log "Uploads backup size bytes: $UPLOADS_SIZE"
   fi
 
+  rm -f "$TMP_DUMP_ERRORS"
   trap - EXIT HUP INT TERM
   prune_backups
 }

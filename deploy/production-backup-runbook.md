@@ -60,8 +60,8 @@ Backup-specific variables:
 | `RESTORE_UPLOADS_REPLACE` | `true` | Whether to clear `UPLOADS_PATH` before extracting the uploads archive. |
 
 When `BACKUP_DB_CONTAINER` is unset, the scripts use host PostgreSQL client
-tools (`pg_dump`, `dropdb`, `createdb`, `pg_restore`) and connect directly with
-the `PG*` variables. When `BACKUP_DB_CONTAINER` is set, the scripts use
+tools (`pg_dump`, `dropdb`, `createdb`, `pg_restore`, `psql`) and connect
+directly with the `PG*` variables. When `BACKUP_DB_CONTAINER` is set, the scripts use
 `docker exec` and run PostgreSQL client tools inside that container. In container
 mode, set `PGHOST` to a host that resolves from inside the database container,
 normally `localhost`.
@@ -71,6 +71,37 @@ deployments should mount the protected uploads volume at a stable host path and
 set `UPLOADS_PATH` to that path. The database and uploads artifacts should be
 created in the same cron run so file references stored in PostgreSQL can be
 restored with their corresponding filesystem objects.
+
+## PostgreSQL Versions
+
+Container mode is the recommended mode. `pg_dump`, `pg_restore` and `psql` run
+inside the database container, so they always have the server's version, also
+after a PostgreSQL major version upgrade.
+
+In host mode, the host's client tools must keep up with the server:
+
+- `pg_dump` refuses a server of a newer major version. The backup script then
+  fails with a message that names the host's `pg_dump` version and the two
+  ways out: install a client of the server's major version or later, or set
+  `BACKUP_DB_CONTAINER`.
+- `pg_restore` reads archives written by its own version or an older one.
+  Install the client tools of the newest server the host backs up.
+
+A dump restores into the same or a newer major version: a set written by
+PostgreSQL 16 restores into PostgreSQL 18. It does not restore into an older
+major version: a set written by PostgreSQL 18 cannot be restored into
+PostgreSQL 16. Before a major version upgrade, take a set on the old version
+and keep it with the old data volume: together they are the rollback point.
+
+Before it drops the database, the restore script checks the archive:
+
+- `pg_restore --list` must read it. An archive written by a newer `pg_dump`
+  fails here.
+- The PostgreSQL version the archive was dumped from must not be newer than the
+  server's major version.
+
+Either failure stops the script with a message, and the database is left as it
+was.
 
 ## Manual Backup
 
@@ -100,8 +131,8 @@ Successful output includes:
 - retention status or pruning actions.
 
 The script exits non-zero when Docker is unavailable, the container is not
-running, PostgreSQL client tools are missing, the database connection fails, or
-either backup artifact is empty.
+running, PostgreSQL client tools are missing or, in host mode, older than the
+server, the database connection fails, or either backup artifact is empty.
 
 ## Cron Installation
 
@@ -188,7 +219,9 @@ After installing the cron job:
 2. Confirm the script exits with status `0`.
 3. Confirm the logged database backup path exists and is non-empty.
 4. Confirm the logged uploads backup path exists and is non-empty.
-5. Confirm `pg_restore --list path/to/backup.dump` can read the database artifact.
+5. Confirm `pg_restore --list path/to/backup.dump` can read the database
+   artifact. In container mode, run it in the database container:
+   `docker exec -i "$BACKUP_DB_CONTAINER" pg_restore --list < path/to/backup.dump`.
 6. Confirm `tar -tzf path/to/uploads.tar.gz` can read the uploads artifact.
 7. Seed more than 7 synthetic matching backup sets in a temporary `BACKUP_DIR`,
    run `./production-backup.sh prune`, and confirm only matching old sets are
