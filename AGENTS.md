@@ -8,6 +8,7 @@ This repository is a multi-project workspace. Important areas:
 
 - `ethicapp/`: legacy EthicApp application (AngularJS 1.8 + Express).
   - Includes currently used teacher-facing features.
+  - `ethicapp/teacher-app/`: the React teacher frontend (Vite + React 19 (JS) + React Router + Bootstrap 5 and Sass, epic #1501), which replaces the AngularJS pages route by route. The `ethicapp` image builds it and the backend serves it under `/teacher/`; in development the `ethicapp` container runs its Vite dev server (port 5176) behind NGINX.
   - Serves the backend API, Socket.IO namespaces and protected uploads that `ethicapp-student` uses; it no longer has a student UI of its own.
   - Has no administration UI; `management-console` handles administration. ethicapp only keeps the server side of the console's teacher impersonation, under `/api/admin/impersonation/`, the console's AI Additions catalog read and connection test, under `/api/admin/ai-services/` (see `EXTERNAL.md`), and the count and finishing of a teacher's open activities before the teacher is forgotten, under `/api/admin/users/:id/` (`controllers/admin/teacher-activities.js`). These are reached over the internal network only, except the impersonation stop endpoint, which is served at the edge for the "back to management console" button: it ends the impersonation and returns to `/mng/users`.
 - `auth-backend/`: authentication app/service (login, logout, sign-up, password recovery, password change).
@@ -31,7 +32,7 @@ This repository is a multi-project workspace. Important areas:
 - Preferred local development flow: **Docker Compose**.
 - PostgreSQL runs from the official `postgres:18` image; Flyway runs as a short-lived Compose service to apply migrations before application services start.
 - Backend apps are expected to run with **nodemon** in development.
-- Frontend apps for `auth-backend` and `ethicapp-student` are expected to run with **Vite**.
+- Frontend apps for `auth-backend` and `ethicapp-student` are expected to run with **Vite**. So is the teacher app, `ethicapp/teacher-app`, whose dev server the `ethicapp` container's entrypoint starts on port 5176; NGINX proxies `/teacher/` to it with the WebSocket upgrade for HMR.
 - The PDF render worker runs as the `ethicapp-pdf-worker` Compose service using the same `ethicapp` image with `ETHICAPP_PROCESS_ROLE=pdf-render-worker`.
 
 Typical development start:
@@ -59,7 +60,7 @@ docker compose build
 
 Some service image builds run backend tests as part of their Dockerfile stages. In particular:
 
-- `docker compose build ethicapp` runs `npm test` in `ethicapp/backend` before building the final image.
+- `docker compose build ethicapp` runs `npm test` in `ethicapp/backend`, and builds the teacher app (`npm run build` in `ethicapp/teacher-app`), before building the final image.
 - `docker compose build auth-backend` runs `npm test` in `auth-backend` before building the final image.
 - `docker compose build management-console` runs `npm test` in `management-console/backend` before building the final image.
 - `docker compose build ethicapp-student` runs `npm test` in `ethicapp-student/frontend` and in `ethicapp-student/backend` before building the final image.
@@ -287,6 +288,16 @@ For the legacy app inside `ethicapp/`, keep backend and frontend routing concern
   - `helpers/`, plain ES modules with no AngularJS dependency, where most testable logic lives.
 - Legacy teacher HTML templates live in `ethicapp/frontend/assets/static/views/teacher/`: route templates at the top level, and component, directive and `ng-include` partials in `fragments/`. They are fetched at runtime, not bundled.
 - `ethicapp/scripts/build-frontend-assets.sh` (and `watch-frontend-assets.sh` in development) bundles the JavaScript with esbuild into `assets/js/dist/` and compiles the Sass; `dist/` is not committed.
+
+The React teacher app (`ethicapp/teacher-app/`, epic #1501) sits beside the AngularJS app and shares its session:
+
+- `GET /teacher/` and every path below it (`controllers/teacher-app.js`, mounted from `app.js` behind `requireLegacyAuth`) serve the Vite build in `teacher-app/dist/`:
+  - role `P` only; any other role is redirected to `/`, where `/home` sends it, and a request without a session goes to sign-in, as for `/home`;
+  - `index.html` for every client route, never cached (`no-store`), and 404 for a missing file (a path under `assets/` or whose last segment has a dot);
+  - long-lived, immutable caching for the hashed files under `assets/`.
+- Its sources are `src/main.jsx`, `src/App.jsx` and the router in `src/router/`, with `base: '/teacher/'` in `vite.config.js`. It loads the shared logo, favicons and font from `nginx/static` at their root paths, which NGINX serves; `vite/nginx-static-assets.js` is the SPAs' shared plugin (#999), a byte-identical copy.
+- In production, `/teacher/` reaches `ethicapp` through NGINX's general location, so it needs no production NGINX change. In development, `nginx/conf.d/dev.conf` proxies `/teacher/` to the Vite dev server on `ethicapp:5176`, behind the same session check as `/home`; the dev server does not check the role.
+- `dist/` and `node_modules/` are not committed. `cd ethicapp/teacher-app && npm ci && npm run build` builds it on the host.
 
 When adding teacher-facing features in legacy EthicApp:
 
