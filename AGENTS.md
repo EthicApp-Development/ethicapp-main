@@ -295,7 +295,7 @@ The React teacher app (`ethicapp/teacher-app/`, epic #1501) sits beside the Angu
   - role `P` only; any other role is redirected to `/`, where `/home` sends it, and a request without a session goes to sign-in, as for `/home`;
   - `index.html` for every client route, never cached (`no-store`), and 404 for a missing file (a path under `assets/` or whose last segment has a dot);
   - long-lived, immutable caching for the hashed files under `assets/`.
-- Its sources are `src/main.jsx`, `src/App.jsx` and the router in `src/router/`, with `base: '/teacher/'` in `vite.config.js`. It loads the shared logo, favicons and font from `nginx/static` at their root paths, which NGINX serves; `vite/nginx-static-assets.js` is the SPAs' shared plugin (#999), a byte-identical copy.
+- Its sources are `src/main.jsx`, `src/App.jsx` and the router in `src/router/`, with `base: '/teacher/'` in `vite.config.js`. It loads the shared logo, favicons and font from `nginx/static` at their root paths, which NGINX serves; Vite's dev server prefixes the paths of `index.html` with `/teacher/`, and both NGINX configurations serve them there too, as for `/student/` and `/mng/`; `vite/nginx-static-assets.js` is the SPAs' shared plugin (#999), a byte-identical copy.
 - In production, `/teacher/` reaches `ethicapp` through NGINX's general location, so it needs no production NGINX change. In development, `nginx/conf.d/dev.conf` proxies `/teacher/` to the Vite dev server on `ethicapp:5176`, behind the same session check as `/home`; the dev server does not check the role.
 - `dist/` and `node_modules/` are not committed. `cd ethicapp/teacher-app && npm ci && npm run build` builds it on the host.
 

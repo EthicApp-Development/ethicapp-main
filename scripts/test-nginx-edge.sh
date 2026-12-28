@@ -223,9 +223,11 @@ run_cases() {
     "${api[@]}" "${valid[@]}" --request POST "$base/api/admin/impersonation/stop"
   # Shared assets from nginx/static (#999), without a session, at the root and
   # under each SPA prefix. The `^~` locations of /auth/ and /mng/ used to send
-  # their logo URLs to the SPA, which answered with its index.html.
+  # their logo URLs to the SPA, which answered with its index.html. Vite's
+  # dev server requests them under /teacher/ for the teacher app (#1507),
+  # whose dev.conf location would otherwise answer with its index.html.
   local prefix
-  for prefix in "" /auth /student /mng; do
+  for prefix in "" /auth /student /mng /teacher; do
     check "logo at ${prefix}/images/logos/" 200 image/svg+xml 'svg' \
       "$base$prefix/images/logos/ethicapp-logo.svg"
     check "logo at ${prefix}/assets/images/logos/" 200 image/png 'Content-Length' \

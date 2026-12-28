@@ -1,8 +1,7 @@
 // The Vite plugin that serves nginx/static under `vite` and `vite preview`
 // (#999) must agree with NGINX, and must serve nothing else:
 //
-// - the SPAs keep byte-identical copies of the plugin; the teacher app
-//   (#1507) loads the files at their root paths, so its prefix is not listed;
+// - the SPAs keep byte-identical copies of the plugin;
 // - for every file in nginx/static/{fonts,favicon,logos}, at the root and
 //   under each SPA prefix, both NGINX configurations select a location that
 //   serves the same file the plugin does, so a pattern added on one side only
@@ -29,7 +28,11 @@ const SPAS = [
     "ethicapp/teacher-app",
 ];
 const PLUGIN_PATHS = SPAS.map(spa => path.join(REPO_ROOT, spa, "vite/nginx-static-assets.js"));
-const PREFIXES = ["", "/auth", "/student", "/mng"];
+const PREFIXES = ["", "/auth", "/student", "/mng", "/teacher"];
+// The teacher app's prefix (#1507) is served by NGINX, where Vite's dev server
+// sends the root paths of its index.html, but not yet by the plugin: adding it
+// changes every SPA's copy. Under `vite` alone, those files 404 there.
+const PLUGIN_PREFIXES = new Set(["", "/auth", "/student", "/mng"]);
 
 const plugin = await import(PLUGIN_PATHS[0]);
 const { NGINX_STATIC_ROUTES, createNginxStaticMiddleware, resolveNginxStaticFile } = plugin;
@@ -43,7 +46,7 @@ function filesIn(directory) {
 
 // Every URL the SPAs may request for a file, at the root and under each SPA
 // prefix: the forms NGINX serves.
-function urlsFor(relative) {
+function urlsFor(relative, prefix) {
     const [directory, ...rest] = relative.split(path.sep);
     const file = rest.join("/");
     const paths = {
@@ -54,7 +57,7 @@ function urlsFor(relative) {
     if (directory === "favicon" && /^(favicon\.ico|favicon\.svg|apple-touch-icon\.png|site\.webmanifest)$/u.test(file)) {
         paths.push(`/${file}`);
     }
-    return PREFIXES.flatMap(prefix => paths.map(url => `${prefix}${url}`));
+    return paths.map(url => `${prefix}${url}`);
 }
 
 const SERVED_FILES = ["fonts", "favicon", "logos"].flatMap(filesIn);
@@ -158,12 +161,16 @@ describe("the Vite plugin for nginx/static (#999)", () => {
             const locations = serverLocations(config);
             for (const relative of SERVED_FILES) {
                 const expected = relative.split(path.sep).join("/");
-                for (const uri of urlsFor(relative)) {
-                    const location = selectLocation(locations, uri);
-                    assert.ok(location, `${config} has no location for ${uri}`);
-                    assert.equal(nginxFile(location, uri), expected,
-                        `${config} serves ${uri} from \`location ${location.modifier} ${location.pattern}\``);
-                    assert.equal(pluginFile(uri), expected, `the plugin serves ${uri}`);
+                for (const prefix of PREFIXES) {
+                    for (const uri of urlsFor(relative, prefix)) {
+                        const location = selectLocation(locations, uri);
+                        assert.ok(location, `${config} has no location for ${uri}`);
+                        assert.equal(nginxFile(location, uri), expected,
+                            `${config} serves ${uri} from \`location ${location.modifier} ${location.pattern}\``);
+                        if (PLUGIN_PREFIXES.has(prefix)) {
+                            assert.equal(pluginFile(uri), expected, `the plugin serves ${uri}`);
+                        }
+                    }
                 }
             }
         });
