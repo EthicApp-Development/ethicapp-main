@@ -13,7 +13,8 @@ Files:
   - G shows the editor in two areas at 1024 × 768, with the inspector as a drawer.
   - H shows the design's data at 1366 × 768.
   - I shows a save refused because the design changed elsewhere, at 1366 × 768.
-  - `wireframes.html?frame=A`, and likewise for B to I, renders one frame alone at its real size; `&theme=light` or `&theme=dark` forces a theme.
+  - J shows the participant preview at phone width, at 1920 × 1080, and K at desktop width, at 1366 × 768.
+  - `wireframes.html?frame=A`, and likewise for B to K, renders one frame alone at its real size; `&theme=light` or `&theme=dark` forces a theme.
 - `frames/` holds each frame rendered as a PNG (light theme).
 
 Screenshots and measurements of today's editor (`current/`) are still to be taken on the local stack.
@@ -41,7 +42,7 @@ Taken on 2026-12-28, in the first review:
 1. **Layout.** Three areas from 1200 px: the outline ("Estructura") at the left, the selected phase in the middle, the inspector at the right.
 2. **Saving.** The editor saves as the teacher types; there is no "Guardar" button. Concurrent edits are rare, but every save carries the design's content revision, and a save refused with 409 `DESIGN_CHANGED` (#1438) stops the saving and asks the teacher to reload (frame I).
 3. **Reordering.** Phases and questions reorder both by dragging and from the menus.
-4. **Participant preview.** "Vista previa", the participant's view of a phase, is part of epic 5.
+4. **Participant preview.** "Vista previa", the participant's view of a phase, is part of epic 5. It opens as a panel over the inspector (frames J and K).
 5. **Side menu.** The teacher app's side menu shrinks to icons in the editor.
 6. **Questions stay in their phase** for now. Moving a question to another phase is desirable but not a priority, so the editor's model keeps it possible: questions keep their stable keys, and a move is one operation of the model, not a delete followed by an add, so adding the cross-phase move later does not rework the editor.
 
@@ -99,6 +100,15 @@ The card holds what the participant reads; the inspector holds how the question 
 | Respuesta abierta | the prompt, with formatting | minimum and maximum length, formatting allowed |
 | Opción múltiple (not drawn) | question, the options | one or several answers, a correct answer if any, shuffling |
 
+### Participant preview (frames J, K)
+
+- "Vista previa" in the editor bar opens a panel over the inspector; closing it brings the inspector back. The outline and the phase stay in view and editable.
+- The panel shows the selected phase as the student app shows it: the case and phase tabs, the timer, the instructions, the previous phases' responses, the questions with their justification and word counts, "Enviar respuesta" and, in a team phase, "Abrir Chat".
+- It follows the editor: it changes as the teacher types, selecting another phase shows that phase, and the selected question is marked and scrolled into view.
+- "Teléfono" keeps the panel at the inspector's width with a phone-sized screen; "Escritorio" widens it over part of the phase.
+- Nothing is sent. The fields can be filled in to try the rules (scale, word minimum), but "Enviar respuesta" is off. The previous responses and the chat show sample content, marked as such; the chat says where an AI agent would intervene without calling it.
+- The preview renders with the student app's own components, from the shared frontend package of #904 epic 1, so the teacher sees what participants get, also for item types added later. Each item type then provides an editor (card and inspector) and a participant view, which the preview reuses.
+
 ### Phase settings (frame B)
 
 In the order of today's editor: individual or team; for a team phase, the grouping method, group size, chat and anonymity; the duration; the previous phases whose responses are shown; the AI services, each with its switch, its settings form and the case analyses it needs; and the questions the agents receive as context.
@@ -134,10 +144,9 @@ The problems are today's completeness errors, from the server's stored errors an
 ## Open questions
 
 1. **Multiple choice:** which settings it needs (a correct answer, shuffling) is for its own epic; the table above is only a placeholder.
-2. **Participant preview:** a panel over the inspector, a separate tab, or a modal? To be drawn in the next iteration.
+2. **Preview of the case tab:** the case document in the preview, or only the phase? The frames show the tab without opening it.
 
 ## Next steps
 
 - Screenshots and measurements of today's editor in `current/`.
-- Frames for the participant preview.
 - Frames for corrections to a running activity (#1414), whose item editors the new editor should share.

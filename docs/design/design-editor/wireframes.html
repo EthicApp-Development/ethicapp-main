@@ -42,6 +42,36 @@
   .banner { position: absolute; left: 0; right: 0; top: 64px; z-index: 7; background: var(--warn-fill); border-bottom: 2px solid var(--warn); padding: 10px 20px; display: flex; gap: 14px; align-items: center; }
   .banner .msg { flex: 1; font-size: 15px; }
   .readonly { opacity: .55; }
+  /* Participant preview, a panel over the inspector. */
+  .preview { position: absolute; right: 0; top: 64px; bottom: 0; background: var(--fill); border-left: 2px solid var(--line); box-shadow: -8px 0 22px rgba(0,0,0,.18); z-index: 16; display: flex; flex-direction: column; }
+  .pv-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--paper); border-bottom: 2px solid var(--line); }
+  .pv-head .lbl { font-size: 17px; flex: 1; white-space: nowrap; }
+  .pv-tools { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--paper); border-bottom: 1px solid var(--fill); font-size: 14px; flex-wrap: wrap; }
+  .pv-note { font-size: 13px; color: var(--muted); padding: 6px 14px; background: var(--warn-fill); border-bottom: 1px solid var(--fill); }
+  .pv-stage { flex: 1; overflow: hidden; display: flex; justify-content: center; padding: 14px; }
+  .device { background: var(--paper); border: 2px solid var(--line); border-radius: 22px; overflow: hidden; position: relative; }
+  .device.desk { border-radius: 8px; }
+  .st-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 2px solid var(--line); font-size: 14px; }
+  .st-bar .lbl { flex: 1; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .st-tabs { display: flex; gap: 2px; padding: 8px 12px 0; border-bottom: 2px solid var(--line); font-size: 14px; }
+  .st-tabs span { padding: 5px 10px; border: 2px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; color: var(--muted); white-space: nowrap; }
+  .st-tabs span.on { border-color: var(--line); color: var(--ink); font-weight: 600; margin-bottom: -2px; background: var(--paper); }
+  .st-body { padding: 12px; display: grid; gap: 12px; font-size: 14px; }
+  .st-instr { border: 1.5px solid var(--fill); border-radius: 6px; padding: 8px 10px; background: var(--fill-2); }
+  .st-acc { border: 1.5px solid var(--fill); border-radius: 6px; padding: 7px 10px; display: flex; justify-content: space-between; color: var(--muted); }
+  .st-item { border: 1.5px solid var(--line); border-radius: 6px; padding: 10px; display: grid; gap: 8px; }
+  .st-item.hl { border-color: var(--accent); box-shadow: 0 0 0 3px var(--sel); }
+  .st-q { font-weight: 600; }
+  .st-scale { display: flex; align-items: center; gap: 4px; justify-content: space-between; }
+  .st-scale i { width: 22px; height: 22px; border: 2px solid var(--line); border-radius: 50%; }
+  .st-scale .pole { font-size: 12px; color: var(--muted); max-width: 70px; line-height: 1.2; }
+  .st-text { border: 1.5px solid var(--line); border-radius: 6px; min-height: 52px; padding: 6px 8px; color: var(--muted); font-size: 13px; }
+  .st-count { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+  .st-rank { display: grid; gap: 6px; }
+  .st-rank .r { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; align-items: center; border: 1.5px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+  .st-rank .r b { color: var(--muted); }
+  .st-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .st-actions .btn.off { opacity: .5; }
   .open-q { background: var(--paper); border-left: 4px solid var(--note); border-radius: 6px; padding: 10px 16px; font-size: 14px; margin: 12px 0 0; }
   .open-q ul { margin: 4px 0 0; padding-left: 20px; }
   .notes { background: var(--paper); border-radius: 6px; padding: 12px 18px 12px 36px; margin: 12px 0 0; font-size: 14px; }
@@ -230,7 +260,7 @@
       <li>Three areas from 1200 px: the outline at the left, the phase in the middle, the inspector at the right.</li>
       <li>The editor saves as the teacher types; there is no "Guardar" button. A save refused because the design changed elsewhere (409 <code>DESIGN_CHANGED</code>, #1438) stops the saving and asks to reload (frame I).</li>
       <li>Phases and questions reorder both by dragging and from the menus.</li>
-      <li>A participant preview of the phase ("Vista previa") is part of epic 5.</li>
+      <li>A participant preview of the phase ("Vista previa") is part of epic 5, as a panel over the inspector (frames J and K).</li>
       <li>The teacher app's side menu shrinks to icons in the editor.</li>
       <li>Questions do not move between phases for now. The editor's model keeps that move possible later: questions keep their stable keys, and a move is one operation, not a delete and an add.</li>
     </ul>
@@ -314,6 +344,26 @@
     <li>The banner names what was not saved, from the change log of the session, and offers the only safe way on: "Recargar el diseño", which loads the stored version and drops those changes. "Copiar mis cambios" puts them on the clipboard as text first.</li>
     <li>Until the reload, the editor is read-only, so nothing else is lost.</li>
   </ol>
+
+  <h2>J. 1920 × 1080: the participant preview, phone width</h2>
+  <div id="J"></div>
+  <ol class="notes">
+    <li>"Vista previa" in the editor bar opens the preview as a panel over the inspector; ✕ or the same button closes it and the inspector returns. The outline and the phase stay in view and editable.</li>
+    <li>The preview shows the selected phase as a participant sees it in the student app: the case and phase tabs, the timer, the instructions, the previous phases' responses, the questions and "Enviar respuesta". It follows the editor: it changes as the teacher types, before the save, and selecting another phase shows that phase.</li>
+    <li>Selecting a question in the phase marks it in the preview and scrolls to it.</li>
+    <li>"Teléfono" and "Escritorio" switch the width (frame K). On a phone the student app shows one column, as here.</li>
+    <li>Nothing is sent: the fields can be filled in to try them, the word count and the justification rules work, but "Enviar respuesta" is off. "Respuestas de fases anteriores" and the chat show sample content, marked as such.</li>
+    <li>A team phase shows the chat button, with the members as the phase's anonymity names them; the chat opens with sample messages, and says where the AI agent would intervene, without calling it.</li>
+  </ol>
+
+  <h2>K. 1366 × 768: the participant preview, desktop width</h2>
+  <div id="K"></div>
+  <ol class="notes">
+    <li>"Escritorio" widens the panel over the inspector and part of the phase, at the width the student app has on a laptop; the outline stays in view to switch phases.</li>
+    <li>An individual phase with a semantic differential and an open response, as the participant answers them: the scale between the poles, the justification with its word count against the minimum, and the open response's text box.</li>
+    <li>The preview uses the student app's own components (#904 epic 1, shared frontend package), so what the teacher sees is what participants get, also for item types added later.</li>
+  </ol>
+
 </div>
 
 <script>
@@ -385,7 +435,7 @@
       ${state}
       <span class="grow"></span>
       ${problems ? `<span class="btn warn" data-role="problems">⚠ ${problems} problemas</span>` : `<span class="btn ghost" data-role="problems">✓ Sin problemas</span>`}
-      <span class="btn" data-role="preview">👁 Vista previa</span>
+      <span class="btn" data-role="preview-btn">👁 Vista previa</span>
     </div>`;
   }
 
@@ -531,6 +581,43 @@
         <div class="svc"><div class="toggle" style="margin:0"><span class="sw"></span><b>Tutor de argumentación</b></div></div>
         <div class="field" data-role="context"><span class="lbl">Preguntas que reciben los servicios de IA</span>${ctx}<span class="help">Al menos una.</span></div>
       </div>` : ""}`;
+  }
+
+  // ---- Participant preview. ----
+  function studentItem(it, i, { highlight = false } = {}) {
+    let body = "";
+    if (it.type === "sd") {
+      let dots = "";
+      for (let v = 1; v <= it.points; v++) dots += "<i></i>";
+      body = `<div class="st-scale"><span class="pole">${it.left}</span>${dots}<span class="pole" style="text-align:right">${it.right}</span></div>`
+        + (it.just ? `<div class="st-text">Escribe tu justificación aquí</div><div class="st-count"><span>Palabras actuales: 0</span><span>Mínimo de palabras: ${it.min}</span></div>` : "");
+    } else if (it.type === "rank") {
+      body = `<div class="st-rank">${it.elements.map((e, k) => `<div class="r"><b>${k + 1}</b><span>${e}</span><span class="sub">↑↓</span></div>`).join("")}</div>`
+        + `<div class="st-text">¿Por qué ${it.elements[0]} ocupa este lugar?</div><div class="st-count"><span>Palabras actuales: 0</span><span>Mínimo de palabras: ${it.min}</span></div>`;
+    } else if (it.type === "open") {
+      body = `<div class="st-text" style="min-height:90px">Escribe tu respuesta…</div><div class="st-count"><span>Palabras actuales: 0</span><span>Mínimo de palabras: ${it.min}</span></div>`;
+    }
+    return `<div class="st-item ${highlight ? "hl" : ""}" data-role="st-item-${i}"><div class="st-q">${plain(it.text)}</div>${body}</div>`;
+  }
+
+  function preview(p, { device = "phone", highlight = null, width }) {
+    const deviceWidth = device === "phone" ? Math.min(360, width - 40) : width - 40;
+    const team = p.mode === "Grupal";
+    return `<div class="preview" data-role="preview" style="width:${width}px">
+      <div class="pv-head"><span class="lbl">👁 Vista previa · Fase ${p.n}</span><span class="btn icon ghost">✕</span></div>
+      <div class="pv-tools" data-role="pv-tools"><span class="seg"><span class="${device === "phone" ? "on" : ""}">📱 Teléfono</span><span class="${device === "desk" ? "on" : ""}">🖥 Escritorio</span></span>
+        <span class="sub">${team ? "Como Integrante A de un grupo de " + p.group : "Como participante"}</span></div>
+      <div class="pv-note" data-role="pv-note">Vista previa: no se envían respuestas. Las respuestas anteriores y el chat son de ejemplo.</div>
+      <div class="pv-stage"><div class="device ${device === "desk" ? "desk" : ""}" style="width:${deviceWidth}px">
+        <div class="st-bar"><span class="lbl">Sebastián y la prueba filtrada</span>${p.dur ? `<span class="chip">⏱ ${p.dur}:00</span>` : ""}</div>
+        <div class="st-tabs"><span>Caso</span>${phases.slice(0, p.n).map((x) => `<span class="${x.n === p.n ? "on" : ""}">Fase ${x.n}</span>`).join("")}</div>
+        <div class="st-body">
+          <div class="st-instr"><b>Instrucciones</b><br>${plain(p.instr)}</div>
+          ${p.prev.length ? `<div class="st-acc"><span>Respuestas de fases anteriores (ejemplo)</span><span>▸</span></div>` : ""}
+          ${p.items.map((it, i) => studentItem(it, i, { highlight: highlight === i })).join("")}
+          <div class="st-actions" data-role="st-actions">${team ? `<span class="btn">💬 Abrir Chat</span>` : "<span></span>"}<span class="btn pri off">Enviar respuesta</span></div>
+        </div></div></div>
+    </div>`;
   }
 
   // ---- Frame builder. ----
@@ -757,6 +844,46 @@
       drawer.style.height = 768 - 68 - 64 + "px";
       drawer.innerHTML = `<div class="col-head">Ajustes <span style="flex:1"></span><span class="btn icon ghost">✕</span></div>${inspectorTabs("item", "Pregunta Í2")}<div class="col-body">${itemSettings(p.items[1], "Í2")}</div>`;
       content.appendChild(drawer);
+    },
+  });
+
+  // J: 1920 × 1080, preview at phone width.
+  frame("J", {
+    width: 1920, height: 1080, extra: 240, nav: "full",
+    notes: [["[data-role=preview] .pv-head", 1, -30], ["[data-role=preview] .st-tabs", 2, -30], ["[data-role=st-item-0]", 3, -30], ["[data-role=pv-tools]", 4, -30], ["[data-role=pv-note]", 5, -30], ["[data-role=st-actions]", 6, -30]],
+    build(content) {
+      const p = phases[1];
+      threeCols(content, {
+        widths: "300px minmax(0, 1fr) 380px",
+        left: { bar: editorBar({}), html: outline({ selectedPhase: 2, selectedItem: 0 }) },
+        main: canvas(p, { selectedItem: 0 }),
+        right: inspectorTabs("item", "Pregunta Í1") + `<div class="col-body">${itemSettings(p.items[0], "Í1")}</div>`,
+      });
+      content.style.height = 1080 - 68 + 240 + "px";
+      content.querySelector(".cols").style.bottom = "-240px";
+      content.insertAdjacentHTML("beforeend", preview(p, { device: "phone", highlight: 0, width: 380 }));
+      const btn = content.querySelector("[data-role=preview-btn]");
+      btn.style.borderColor = "var(--accent)"; btn.style.color = "var(--accent)";
+    },
+  });
+
+  // K: 1366 × 768, preview at desktop width.
+  frame("K", {
+    width: 1366, height: 768, extra: 260, nav: "icons",
+    notes: [["[data-role=pv-tools]", 1, -30], ["[data-role=st-item-0]", 2, -30], ["[data-role=st-item-1]", 3, -30]],
+    build(content) {
+      const p = phases[0];
+      threeCols(content, {
+        widths: "250px minmax(0, 1fr) 340px",
+        left: { bar: editorBar({}), html: outline({ selectedPhase: 1, selectedItem: 1, foot: false }) },
+        main: canvas(p, { selectedItem: 1 }),
+        right: inspectorTabs("item", "Pregunta Í2") + `<div class="col-body">${itemSettings(p.items[1], "Í2")}</div>`,
+      });
+      content.style.height = 768 - 68 + 260 + "px";
+      content.querySelector(".cols").style.bottom = "-260px";
+      content.insertAdjacentHTML("beforeend", preview(p, { device: "desk", highlight: 1, width: 760 }));
+      const btn = content.querySelector("[data-role=preview-btn]");
+      btn.style.borderColor = "var(--accent)"; btn.style.color = "var(--accent)";
     },
   });
 
