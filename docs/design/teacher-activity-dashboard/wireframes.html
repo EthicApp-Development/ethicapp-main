@@ -176,6 +176,79 @@
   figure img { width: 100%; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.25); display: block; }
   figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
   .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  /* Results by item type: panels, views and compact cells. */
+  .seg { display: inline-flex; border: 2px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--paper); }
+  .seg span { padding: 4px 12px; font-size: 14px; white-space: nowrap; }
+  .seg span + span { border-left: 2px solid var(--line); }
+  .seg span.on { background: var(--accent); color: var(--paper); font-weight: 600; }
+  .seg.sm span { padding: 1px 8px; font-size: 13px; }
+  .ipanels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  .ipanels.one { grid-template-columns: minmax(0, 1fr); }
+  .ip { background: var(--paper); border: 2px solid var(--line); border-radius: 6px; display: flex; flex-direction: column; min-width: 0; }
+  .ip.wide { grid-column: 1 / -1; }
+  .ip-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--fill); }
+  .ip-code { font-weight: 700; }
+  .ip-q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+  .type { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); border: 1.5px solid var(--fill); border-radius: 4px; padding: 0 6px; white-space: nowrap; }
+  .type i { font-style: normal; }
+  .ip-body { padding: 12px; }
+  .ip-cols { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: start; }
+  .ip-sec { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .03em; }
+  .ip-foot { padding: 6px 12px; border-top: 1px solid var(--fill); font-size: 13px; color: var(--muted); display: flex; gap: 6px 16px; flex-wrap: wrap; }
+  .ip-foot b { color: var(--ink); font-weight: 600; }
+  .back { color: var(--accent); font-size: 14px; white-space: nowrap; }
+  .vbars { position: relative; display: flex; align-items: flex-end; gap: 8px; height: 150px; margin-top: 18px; padding: 0 4px; border-bottom: 2px solid var(--line); }
+  .vbars .b { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; font-size: 13px; gap: 2px; }
+  .vbars .b i { display: block; width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; }
+  .vbars .mean { position: absolute; top: -6px; bottom: 0; border-left: 2px dashed var(--note); }
+  .vbars .mean::after { content: attr(data-label); position: absolute; top: -18px; left: 4px; font-size: 12px; color: var(--note); white-space: nowrap; }
+  .vaxis { display: flex; gap: 8px; padding: 4px 4px 0; font-size: 13px; color: var(--muted); }
+  .vaxis span { flex: 1; text-align: center; }
+  .poles { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .hbar { display: grid; grid-template-columns: 24px minmax(0, 1fr) 76px; gap: 2px 8px; align-items: center; font-size: 14px; margin: 0 0 10px; }
+  .hbar .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hbar .track { grid-column: 2; height: 14px; background: var(--fill); border-radius: 3px; overflow: hidden; }
+  .hbar .track i { display: block; height: 100%; background: var(--accent); }
+  .hbar .v { grid-row: 1 / span 2; grid-column: 3; text-align: right; }
+  .hbar .k { grid-row: 1 / span 2; font-weight: 700; }
+  table.heat { border-collapse: separate; border-spacing: 3px; font-size: 14px; }
+  table.heat th { font-weight: 600; color: var(--muted); font-size: 13px; padding: 2px 6px; text-align: center; white-space: nowrap; }
+  table.heat th.el { text-align: left; color: var(--ink); font-size: 14px; }
+  table.heat td { width: 58px; height: 34px; text-align: center; border-radius: 4px; font-weight: 600; }
+  table.heat.big td { width: 76px; height: 44px; font-size: 16px; }
+  table.heat td.mean { background: none; font-weight: 400; color: var(--muted); width: auto; padding: 0 8px; }
+  .orders { display: grid; gap: 3px; }
+  .ord { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 10px; align-items: center; padding: 4px 6px; border-radius: 6px; font-size: 14px; }
+  .ord.sel { outline: 2px solid var(--accent); background: var(--sel); }
+  .ord .who { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 0 2px; font-size: 13px; }
+  .seq { display: inline-flex; gap: 4px; flex-wrap: nowrap; align-items: center; }
+  .seq b { border: 1.5px solid var(--line); border-radius: 4px; padding: 0 6px; font-weight: 500; white-space: nowrap; font-size: 13px; background: var(--paper); }
+  .seq b.top { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  .seq.mini { gap: 2px; }
+  .seq.mini b { padding: 0 4px; font-size: 12px; }
+  .cnt { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+  .cnt i { height: 10px; background: var(--accent); border-radius: 2px; display: block; }
+  .ocards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .ocards.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ocard { border: 1.5px solid var(--fill); border-radius: 6px; padding: 8px 10px; font-size: 14px; }
+  .ocard .who { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+  .ocard p { margin: 4px 0 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; }
+  .gstrip { display: grid; grid-template-columns: 74px minmax(0, 1fr) 86px; gap: 10px; align-items: center; font-size: 13px; padding: 2px 0; }
+  .gstrip .track { position: relative; height: 20px; border-bottom: 1.5px solid var(--fill); }
+  .gstrip .track i { position: absolute; top: 4px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--accent); opacity: .8; }
+  .gstrip .track u { position: absolute; top: 0; height: 20px; border-left: 2px solid var(--note); }
+  .gstrip .cv { text-align: right; color: var(--muted); }
+  .gstrip.far .cv { color: var(--note); font-weight: 600; }
+  .gscale { display: grid; grid-template-columns: 74px minmax(0, 1fr) 86px; gap: 10px; font-size: 12px; color: var(--muted); }
+  .gscale span { display: flex; justify-content: space-between; }
+  .grank { display: grid; grid-template-columns: 74px auto minmax(0, 1fr); gap: 12px; align-items: center; font-size: 13px; padding: 5px 0; border-top: 1px solid var(--fill); }
+  .grank .agree { color: var(--muted); }
+  .grank .agree b { color: var(--ok); }
+  .grank.split .agree b { color: var(--note); }
+  .chip.filter { border-color: var(--accent); background: var(--sel); color: var(--ink); }
+  table.wt tr.hl td { background: var(--sel); }
+  table.wt tr.hl td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
+  .cell-open { display: inline-block; max-width: 320px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 </style>
 </head>
 <body>
@@ -203,6 +276,13 @@
           <li>The letters (A, B, C…) are assigned to every group, anonymous or not, and they are drawn again for every group phase. In an anonymous phase they are what students see in their chat.</li>
           <li>Numbers last the whole activity. Next to a letter, they would link the chat rooms of different phases. In a phase that is not anonymous, teammates who know each other's names could learn a number that identifies a classmate in every later phase.</li>
         </ul></li>
+    </ul>
+    <b>Results by item type, decided on 2026-12-28 (frames G to K):</b>
+    <ul>
+      <li>The view that opens is the teacher's last choice. The first time, Por ítem opens in a phase with a rankable list or an open response, and Por participante otherwise.</li>
+      <li>Agreement in a rankable list is the count of identical orders, as in version 1.</li>
+      <li>A multiple choice item can have a correct option, marked by the teacher.</li>
+      <li>AI services in the dashboard, such as grouping open responses by theme, belong to another roadmap that extends the external services architecture.</li>
     </ul>
   </div>
 
@@ -299,6 +379,62 @@
         <li>Numbers are used only in phases without groups, and in the Participantes tab.</li>
       </ul>
       In a group phase, the panel's header line links to that student's group and its chat. With names hidden, that panel shows the letter, "Respuesta de Integrante B · Grupo 2", never the number.</li>
+  </ol>
+
+  <h2 class="part">Results by item type</h2>
+  <p class="lede">A phase can now mix item types: up to three semantic differentials and one each of rankable list, open response and multiple choice (roadmap #1294). A table with one column per item suits a value on a scale or a chosen option, but a rankable list answer is a whole order and an open response is a text. The Respuestas tab gets a second view, "Por ítem", with one panel per item. Each panel shows a view registered for the item's type. Frames G to K use the fictional design of the design editor prototype (<code>docs/design/design-editor/</code>), "Sebastián y la prueba filtrada", with a multiple choice item added to phase 1. The activity has 24 participants; phase 2 is running.</p>
+  <ul class="notes" style="list-style: disc">
+    <li><b>Two views of the same responses.</b> "Por ítem" shows the panels; "Por participante" is the table of frames A to F, with a compact cell for each type. The switch sits in the toolbar, and both views update live.</li>
+    <li><b>A panel per item, in the item's order.</b> Its header gives the code (Í1, Í2…), the type, the question and how many answered. Narrow panels go two to a row; a type whose view needs the width (rankable list, open response) takes the whole row. "⤢" expands a panel to the whole main column.</li>
+    <li><b>Views are strategies of the item type.</b> A type registers one or more views; the panel shows the switch only when there is more than one, and offers "Por grupo" only in a phase with groups. A type without a registered view gets a generic panel with the count of answers.</li>
+    <li><b>Every number is printed.</b> Colour never carries a value alone, and every view has a "Ver como tabla" alternative for screen readers and for copying.</li>
+    <li><b>Selecting filters the table.</b> Clicking a bar, an option or an order selects the participants behind it. The selection shows as a chip in the toolbar and highlights their rows in "Por participante".</li>
+  </ul>
+
+  <h2>G. 1920 × 1080: an individual phase, by item</h2>
+  <p class="metrics" data-metrics="G"></p>
+  <div id="G"></div>
+  <ol class="notes">
+    <li><b>"Por ítem" and "Por participante"</b>, a switch in the toolbar of the Respuestas tab. The teacher is reviewing phase 1 while phase 2 runs.</li>
+    <li><b>Semantic differential: the distribution.</b> One bar per point of the scale, with its count, the poles under the ends and the mean as a dashed line. Under it: mean, standard deviation, coefficient of variation and how many justified, the figures the registry's <code>responseStatistics</code> already computes.</li>
+    <li><b>Multiple choice: one bar per option</b>, in the order of the definition, with its count and share. The teacher can mark a correct option in the editor: the panel marks it and the footer gives the share of correct answers. An item without one, such as an opinion question, shows only the distribution.</li>
+    <li><b>Open response: the answers as cards</b>, most recent first, with the author and the word count, clamped to three lines. "Ver las 22" lists them all in the expanded panel, with a search; a card opens the participant's response in the side panel.</li>
+  </ol>
+
+  <h2>H. 1920 × 1080: a rankable list, expanded</h2>
+  <p class="metrics" data-metrics="H"></p>
+  <div id="H"></div>
+  <ol class="notes">
+    <li><b>Expanded panel.</b> "⤢" gives the item the whole main column; "← Todos los ítems" goes back.</li>
+    <li><b>Posiciones: the grid of version 1.</b> One row per element, one column per position, and in each cell how many participants put that element there. Shading is the share of those who answered, so a cell's colour does not change when another cell grows. Rows are ordered by mean position, shown at the end of each row.</li>
+    <li><b>Órdenes: identical orders, counted.</b> The distinct orders given, most frequent first, as version 1's "Cantidad iguales" column did. Orders with the same count are listed in lexicographic order of their elements, so orders that share their first positions sit together.</li>
+    <li><b>A selected order</b> lists the participants who gave it (pseudonyms when names are hidden). A name opens that participant's response in the side panel; "Ver en la tabla" switches to frame I with these rows highlighted.</li>
+  </ol>
+
+  <h2>I. 1920 × 1080: the same phase, by participant</h2>
+  <p class="metrics" data-metrics="I"></p>
+  <div id="I"></div>
+  <ol class="notes">
+    <li><b>The selection as a chip</b>, "Í1 · orden To › Se › Co › Pr · 4": its rows are highlighted, "Mostrar solo estos" hides the others, ✕ clears it. One selection at a time.</li>
+    <li><b>Compact cell of a rankable list:</b> the order as short element labels, the first one marked, and "=4" for the number of participants who gave the same order. The column header shows the element names on hover and focus.</li>
+    <li><b>The group row</b> of a rankable list shows the group's order by mean position and how many members gave the most common order; for a semantic differential it keeps today's mean and coefficient of variation.</li>
+  </ol>
+
+  <h2>J. 1366 × 768: a phase with groups, by group</h2>
+  <p class="metrics" data-metrics="J"></p>
+  <div id="J"></div>
+  <ol class="notes">
+    <li><b>Below about 900 px of main column, one panel per row.</b> Each panel keeps its own view switch.</li>
+    <li><b>Rankable list, by group:</b> each group's order by mean position of its members, and its agreement: how many members gave the most common order, and how many have answered. Groups that disagree come first, the teacher's cue to join their chat; a row opens the group in the side panel.</li>
+    <li><b>Semantic differential, by group:</b> each member's value as a dot on the scale and the group mean as a tick, so agreement and splits show at a glance. A coefficient of variation over 0,5 is marked, as version 1 coloured a group's dispersion.</li>
+  </ol>
+
+  <h2>K. 1024 × 768: one column, views as a switch</h2>
+  <p class="metrics" data-metrics="K"></p>
+  <div id="K"></div>
+  <ol class="notes">
+    <li><b>A narrow rankable list panel shows one view at a time:</b> Posiciones, Órdenes or Por grupo. At 1920 the wide panel shows the first two side by side (frame H).</li>
+    <li><b>The semantic differential panel</b> switches between Distribución and Por grupo. The phase card and the AI services move under the panels, as under the table in frame C.</li>
   </ol>
 
 </div>
@@ -764,6 +900,376 @@
   frame("F", {
     width: 1024, height: 768, appNav: false, layout: "one", anon: "numbers", individual: true, panel: { student: 4 },
     notes: [[".panel", 1], [".panel .q", 2], ["table", 3]],
+  });
+</script>
+<script>
+  // ---- Results by item type (frames G to K). ----
+  // ?theme=light or ?theme=dark forces a theme, as for the PNG renders.
+  const forcedTheme = new URLSearchParams(location.search).get("theme");
+  if (forcedTheme) document.documentElement.dataset.theme = forcedTheme;
+
+  const roster = people.concat(["Sofía Ibarra", "Vicente Rojas", "Antonia Bravo", "Matías Cáceres", "Florencia Vega", "Agustín Paredes"]);
+  const TYPES = {
+    sd: { name: "Diferencial semántico", glyph: "⇔" },
+    rank: { name: "Lista ordenable", glyph: "≡" },
+    open: { name: "Respuesta abierta", glyph: "¶" },
+    mc: { name: "Opción múltiple", glyph: "◉" },
+  };
+  const ELEMENTS = { T: ["To", "Su amigo Tomás"], S: ["Se", "Sebastián"], P: ["Pr", "El profesor"], C: ["Co", "El colegio"] };
+  const DEFINITION = ["S", "T", "P", "C"];
+
+  const phase1 = [
+    { code: "Í1", type: "sd", text: "¿Debía Sebastián avisar al profesor de la prueba filtrada?", max: 7, left: "Debía avisar", right: "No debía avisar", justify: true },
+    { code: "Í2", type: "mc", text: "Según el caso, ¿quién compartió la prueba filtrada?", options: ["Sebastián", "Su amigo Tomás", "El profesor", "Un estudiante de otro curso"], correct: 2 },
+    { code: "Í3", type: "open", text: "¿Qué harías tú en el lugar de Sebastián? Explica por qué." },
+  ];
+  const phase2 = [
+    { code: "Í1", type: "rank", text: "Ordenen a los involucrados según cuánta responsabilidad tienen en lo ocurrido." },
+    { code: "Í2", type: "sd", text: "Como grupo: ¿debía Sebastián avisar al profesor?", max: 7, left: "Debía avisar", right: "No debía avisar", justify: true },
+  ];
+
+  // Phase 1, individual: every participant answered.
+  const spread = (counts, step) => {
+    const flat = counts.flatMap((c, k) => Array(c).fill(k + 1));
+    return roster.map((_, i) => flat[(i * step) % flat.length]);
+  };
+  const p1sd = spread([3, 6, 5, 4, 3, 2, 1], 5);
+  const p1mc = spread([3, 17, 1, 3], 7);
+  const openTexts = [
+    "Primero hablaría con Tomás para que él mismo le cuente al profesor. Si no lo hace, avisaría yo, porque el resto del curso estudió.",
+    "Avisaría al profesor sin dar nombres. Me importa la amistad, pero así la prueba deja de medir lo que aprendimos.",
+    "No diría nada. No me corresponde acusar a un amigo, y el colegio debería cuidar mejor sus pruebas.",
+    "Lo contaría al curso para que nadie la use; así no acuso a nadie y la prueba se vuelve a hacer.",
+    "Le pediría a Tomás que la borre del grupo. Avisar al profesor me parece exagerado si nadie la ha usado todavía.",
+    "Hablaría con el profesor. Callar también es una decisión, y perjudica a los que estudiaron.",
+  ];
+  const p1open = roster.map((_, i) => [9, 17].includes(i) ? null : { text: openTexts[i % openTexts.length], words: 25 + (i * 37) % 80, at: `10:${pad(40 - i)}` });
+
+  // Phase 2, groups of three: an order and a value per member, null before answering.
+  const p2rank = ["TSPC", "TSPC", "TSPC", "TSCP", "TSPC", "STPC", "STPC", "STPC", null, "TPSC", "TCSP", "TSCP",
+    "TSPC", "TSCP", "TSCP", "CTSP", null, "TPSC", "TSPC", "TCSP", "STCP", "PTSC", "TPCS", null];
+  const p2sd = [2, 2, 3, 1, 3, 5, 2, 1, null, 4, 6, 2, 3, 3, 2, 6, null, 2, 2, 3, 1, 5, 4, null];
+  const groupsOf = (n) => Array.from({ length: n / 3 }, (_, g) => [0, 1, 2].map((i) => g * 3 + i));
+  const p2groups = groupsOf(24);
+
+  // ---- Statistics, as a shared module per item type would compute them. ----
+  const num = (x, d = 1) => x.toFixed(d).replace(".", ",");
+  function sdStats(values, max) {
+    const v = values.filter((x) => x != null);
+    const mean = v.reduce((s, x) => s + x, 0) / v.length;
+    const sd = Math.sqrt(v.reduce((s, x) => s + (x - mean) ** 2, 0) / v.length);
+    const dist = Array.from({ length: max }, (_, k) => v.filter((x) => x === k + 1).length);
+    return { n: v.length, mean, sd, cv: sd / mean, dist };
+  }
+  function rankStats(orders) {
+    const given = orders.filter(Boolean);
+    const n = given.length;
+    const pos = Object.fromEntries(DEFINITION.map((e) => [e, Array(DEFINITION.length).fill(0)]));
+    for (const o of given) [...o].forEach((e, k) => pos[e][k]++);
+    const mean = Object.fromEntries(DEFINITION.map((e) => [e, pos[e].reduce((s, c, k) => s + c * (k + 1), 0) / n]));
+    const byMean = [...DEFINITION].sort((a, b) => mean[a] - mean[b]);
+    const counts = {};
+    orders.forEach((o, i) => { if (o) (counts[o] ||= []).push(i); });
+    const lex = (o) => [...o].map((e) => DEFINITION.indexOf(e)).join("");
+    const distinct = Object.entries(counts).sort((a, b) => b[1].length - a[1].length || lex(a[0]).localeCompare(lex(b[0])));
+    return { n, pos, mean, byMean, distinct, same: (o) => (counts[o] || []).length };
+  }
+  const consensus = (orders) => rankStats(orders).byMean.join("");
+
+  // ---- Small pieces. ----
+  const typeTag = (t) => `<span class="type"><i>${TYPES[t].glyph}</i>${TYPES[t].name}</span>`;
+  const seq = (o, mini = false) => `<span class="seq${mini ? " mini" : ""}">${[...o].map((e, k) => `<b class="${k === 0 ? "top" : ""}" title="${ELEMENTS[e][1]}">${mini ? ELEMENTS[e][0] : ELEMENTS[e][1].replace(/^(Su amigo|El) /, "")}</b>`).join("")}</span>`;
+  const shade = (p) => `background: color-mix(in srgb, var(--accent) ${Math.round(p * 100)}%, var(--paper)); color: ${p > 0.5 ? "var(--paper)" : "var(--ink)"}`;
+  const segOf = (labels, on, sm = true) => `<span class="seg${sm ? " sm" : ""}">${labels.map((l) => `<span class="${l === on ? "on" : ""}">${l}</span>`).join("")}</span>`;
+  const memberName = (i, phase) => phase === 2 ? `${roster[i]} <span class="sub">· G${Math.floor(i / 3) + 1}</span>` : roster[i];
+
+  function head(item, answered, total, { views = null, view = null, expanded = false } = {}) {
+    return `<div class="ip-head">${expanded ? `<span class="back">← Todos los ítems</span>` : ""}<span class="ip-code">${item.code}</span>${typeTag(item.type)}`
+      + `<span class="ip-q" title="${item.text}">${item.text}</span>${views ? segOf(views, view) : ""}`
+      + `<span class="sub">${answered}/${total}</span><span class="btn icon" title="${expanded ? "Reducir" : "Ampliar"}">${expanded ? "⤡" : "⤢"}</span><span class="btn icon" title="Ver como tabla">▦</span></div>`;
+  }
+
+  function sdDistribution(item, values) {
+    const st = sdStats(values, item.max);
+    const top = Math.max(...st.dist);
+    const bars = st.dist.map((c) => `<span class="b">${c}<i style="height:${Math.round(118 * c / top)}px"></i></span>`).join("");
+    const meanAt = ((st.mean - 0.5) / item.max) * 100;
+    return `<div class="vbars" data-role="dist">${bars}<span class="mean" style="left:${meanAt}%" data-label="x̄ ${num(st.mean)}"></span></div>`
+      + `<div class="vaxis">${st.dist.map((_, k) => `<span>${k + 1}</span>`).join("")}</div>`
+      + `<div class="poles"><span>← ${item.left}</span><span>${item.right} →</span></div>`;
+  }
+  const sdFoot = (item, values, justified) => {
+    const st = sdStats(values, item.max);
+    return `<div class="ip-foot"><span>x̄ <b>${num(st.mean)}</b></span><span>DE <b>${num(st.sd)}</b></span><span>CV <b>${num(st.cv, 2)}</b></span><span><b>${justified}</b> justificaciones</span></div>`;
+  };
+
+  function sdByGroup(item, values) {
+    const rows = p2groups.map((members, g) => {
+      const v = members.map((i) => values[i]).filter((x) => x != null);
+      const st = sdStats(v, item.max);
+      const at = (x) => ((x - 1) / (item.max - 1)) * 100;
+      const dots = v.map((x, k) => `<i style="left:${at(x)}%;top:${4 + (k % 2) * 0}px"></i>`).join("");
+      return `<div class="gstrip${st.cv > 0.5 ? " far" : ""}"><span>Grupo ${g + 1}</span><span class="track">${dots}<u style="left:${at(st.mean)}%"></u></span><span class="cv">CV ${num(st.cv, 2)}${st.cv > 0.5 ? " ▲" : ""}</span></div>`;
+    }).join("");
+    return `<div class="gscale"><span></span><span><span>1 · ${item.left}</span><span>${item.max} · ${item.right}</span></span><span></span></div>${rows}`;
+  }
+
+  function mcBars(item, choices) {
+    const n = choices.filter(Boolean).length;
+    return item.options.map((o, k) => {
+      const c = choices.filter((x) => x === k + 1).length;
+      const right = item.correct === k + 1;
+      return `<div class="hbar"><span class="k">${"ABCD"[k]}</span><span class="t">${o}${right ? ' <span class="chip live" style="font-size:12px">✓ correcta</span>' : ""}</span><span class="v">${c} · ${Math.round(100 * c / n)} %</span><span class="track"><i style="width:${100 * c / n}%"></i></span></div>`;
+    }).join("");
+  }
+
+  function openCards(answers, count, cols = 3) {
+    const order = answers.map((a, i) => [a, i]).filter(([a]) => a).slice(0, count);
+    return `<div class="ocards${cols === 2 ? " two" : ""}">${order.map(([a, i]) => `<div class="ocard"><div class="who"><span>${roster[i]}</span><span>${a.words} palabras · ${a.at}</span></div><p>${a.text}</p></div>`).join("")}</div>`;
+  }
+
+  function heat(orders, big = false) {
+    const st = rankStats(orders);
+    const head = `<tr><th></th>${DEFINITION.map((_, k) => `<th>${k + 1}.º</th>`).join("")}<th>media</th></tr>`;
+    const rows = st.byMean.map((e) => `<tr><th class="el">${ELEMENTS[e][1]}</th>${st.pos[e].map((c) => `<td style="${shade(c / st.n)}">${c}</td>`).join("")}<td class="mean">${num(st.mean[e])}</td></tr>`).join("");
+    return `<table class="heat${big ? " big" : ""}" data-role="heat">${head}${rows}</table>`;
+  }
+
+  function orderList(orders, { limit = 99, selected = null, phase = 2 } = {}) {
+    const st = rankStats(orders);
+    const max = st.distinct[0][1].length;
+    const shown = st.distinct.slice(0, limit);
+    const rows = shown.map(([o, who]) => {
+      const sel = o === selected;
+      const people = sel ? `<span class="who">${who.map((i) => `<span class="chip">${memberName(i, phase)}</span>`).join("")}<span class="back" style="margin-left:auto">Ver en la tabla →</span></span>` : "";
+      return `<div class="ord${sel ? " sel" : ""}">${seq(o)}<span class="cnt"><i style="width:${Math.round(90 * who.length / max)}px"></i>${who.length}</span>${people}</div>`;
+    }).join("");
+    const rest = st.distinct.length - shown.length;
+    return `<div class="orders" data-role="orders">${rows}${rest > 0 ? `<div class="sub" style="padding:4px 6px">${rest} órdenes más · ver todos</div>` : ""}</div>`;
+  }
+
+  function rankByGroup(orders) {
+    const rows = p2groups.map((members, g) => {
+      const given = members.map((i) => orders[i]).filter(Boolean);
+      const counts = {};
+      given.forEach((o) => { counts[o] = (counts[o] || 0) + 1; });
+      const best = Math.max(...Object.values(counts));
+      return { g, given, best, order: consensus(members.map((i) => orders[i])) };
+    }).sort((a, b) => a.best / a.given.length - b.best / b.given.length || a.g - b.g);
+    return rows.map((r) => `<div class="grank${r.best < r.given.length ? " split" : ""}"><span>Grupo ${r.g + 1}</span>${seq(r.order, true)}`
+      + `<span class="agree"><b>${r.best} de ${r.given.length}</b> con el mismo orden${r.given.length < 3 ? ` · ${3 - r.given.length} sin responder` : ""}</span></div>`).join("");
+  }
+
+  // ---- Panels. ----
+  function panelsPhase1({ cols = 2 }) {
+    const [sd, mc, open] = phase1;
+    const answeredOpen = p1open.filter(Boolean).length;
+    return `<div class="ipanels${cols === 1 ? " one" : ""}">`
+      + `<div class="ip" data-role="sd">${head(sd, 24, 24)}<div class="ip-body">${sdDistribution(sd, p1sd)}</div>${sdFoot(sd, p1sd, 21)}</div>`
+      + `<div class="ip" data-role="mc">${head(mc, 24, 24)}<div class="ip-body" style="padding-top:18px">${mcBars(mc, p1mc)}</div><div class="ip-foot"><span><b>${p1mc.filter((x) => x === mc.correct).length} de 24</b> correctas · ${Math.round(100 * p1mc.filter((x) => x === mc.correct).length / 24)} %</span><span>Una opción por participante</span></div></div>`
+      + `<div class="ip wide" data-role="open">${head(open, answeredOpen, 24)}<div class="ip-body">${openCards(p1open, cols === 1 ? 4 : 6, cols === 1 ? 2 : 3)}</div>`
+      + `<div class="ip-foot"><span>mediana <b>58</b> palabras</span><span class="back">Ver las ${answeredOpen} →</span></div></div>`
+      + `</div>`;
+  }
+
+  function panelsPhase2({ cols = 2, rankView = "both", sdView = "Distribución" }) {
+    const [rank, sd] = phase2;
+    const rs = rankStats(p2rank);
+    const answered = rs.n;
+    let rankBody;
+    if (rankView === "both") {
+      rankBody = `<div class="ip-cols"><div><div class="ip-sec">Posiciones</div>${heat(p2rank)}</div><div><div class="ip-sec">Órdenes más frecuentes</div>${orderList(p2rank, { limit: 5 })}</div></div>`;
+    } else if (rankView === "Órdenes") {
+      rankBody = orderList(p2rank, { limit: 6 });
+    } else if (rankView === "Por grupo") {
+      rankBody = rankByGroup(p2rank);
+    } else {
+      rankBody = heat(p2rank);
+    }
+    const rankViews = rankView === "both" ? ["Posiciones y órdenes", "Por grupo"] : ["Posiciones", "Órdenes", "Por grupo"];
+    const rankOn = rankView === "both" ? "Posiciones y órdenes" : rankView;
+    const sdBody = sdView === "Por grupo" ? sdByGroup(sd, p2sd) : sdDistribution(sd, p2sd);
+    return `<div class="ipanels${cols === 1 ? " one" : ""}">`
+      + `<div class="ip wide" data-role="rank">${head(rank, answered, 24, { views: rankViews, view: rankOn })}<div class="ip-body">${rankBody}</div>`
+      + `<div class="ip-foot"><span><b>${rs.distinct.length}</b> órdenes distintos entre ${answered} participantes</span><span><b>${rs.pos.T[0]}</b> ponen a Tomás en 1.er lugar</span><span>4 elementos · 24 órdenes posibles</span></div></div>`
+      + `<div class="ip" data-role="sd">${head(sd, p2sd.filter((x) => x != null).length, 24, { views: ["Distribución", "Por grupo"], view: sdView })}<div class="ip-body">${sdBody}</div>${sdView === "Por grupo" ? "" : sdFoot(sd, p2sd, 17)}</div>`
+      + `</div>`;
+  }
+
+  function rankExpanded() {
+    const [rank] = phase2;
+    const rs = rankStats(p2rank);
+    return `<div class="ip" data-role="rank">${head(rank, rs.n, 24, { views: ["Posiciones y órdenes", "Por grupo"], view: "Posiciones y órdenes", expanded: true })}`
+      + `<div class="ip-body"><div class="ip-cols"><div><div class="ip-sec">Posiciones</div>${heat(p2rank, true)}`
+      + `<p class="sub" style="max-width:520px">Cada celda: cuántos pusieron ese elemento en esa posición, sobre ${rs.n} que respondieron. Filas ordenadas por posición media.</p></div>`
+      + `<div><div class="ip-sec">Órdenes, del más frecuente al menos</div>${orderList(p2rank, { selected: "TSCP" })}</div></div></div>`
+      + `<div class="ip-foot"><span><b>${rs.distinct.length}</b> órdenes distintos entre ${rs.n} participantes</span><span><b>${rs.distinct.filter(([, w]) => w.length === 1).length}</b> órdenes dados por una sola persona</span></div></div>`;
+  }
+
+  // ---- The participant table of phase 2, with compact cells. ----
+  function table2(selected) {
+    const st = rankStats(p2rank);
+    let rows = "";
+    p2groups.forEach((members, g) => {
+      for (const i of members) {
+        const o = p2rank[i];
+        const v = p2sd[i];
+        rows += `<tr class="${o === selected ? "hl" : ""}"><td>${roster[i]}</td><td>${g + 1}</td>`
+          + `<td>${o ? `${seq(o, true)} <span class="sub">=${st.same(o)}</span>` : "—"}</td>`
+          + `<td>${v != null ? v + (i % 3 !== 2 ? " 📝" : "") : "—"}</td><td>💬 ${2 + (g + i) % 5}</td></tr>`;
+      }
+      const given = members.map((i) => p2rank[i]).filter(Boolean);
+      const counts = {};
+      given.forEach((o) => { counts[o] = (counts[o] || 0) + 1; });
+      const best = Math.max(...Object.values(counts));
+      const s = sdStats(members.map((i) => p2sd[i]), 7);
+      rows += `<tr class="grp"><td>Grupo ${g + 1}</td><td>${g + 1}</td><td>${seq(consensus(members.map((i) => p2rank[i])), true)} <span class="sub">${best} de ${given.length} iguales</span></td>`
+        + `<td>x̄ ${num(s.mean)} · CV ${num(s.cv, 2)}</td><td>💬 ${9 + g}</td></tr>`;
+    });
+    return `<table class="wt" data-role="responses"><thead><tr><th>Participante</th><th>Grupo</th><th title="Su amigo Tomás · Sebastián · El profesor · El colegio">Í1 orden ≡</th><th>Í2 (1–7)*</th><th>Chat</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  // ---- Frames. ----
+  function railCards(phase, narrow) {
+    const nav = `<div class="box card"><h4>Fases</h4>`
+      + `<div class="step${phase === 1 ? " sel" : ""}"><span class="dot done"></span><span>${phase === 1 ? "<b>Fase 1 · Individual</b>" : "Fase 1 · Individual"}</span><span class="sub">24/24</span></div>`
+      + `<div class="step${phase === 2 ? " sel" : ""}"><span class="dot now"></span><span>${phase === 2 ? "<b>Fase 2 · Grupal</b>" : "Fase 2 · Grupal"}<div class="meter" style="margin-top:6px"><i style="width:88%"></i></div></span><span class="sub">21/24</span></div>`
+      + `<div class="step"><span class="dot"></span><span>Fase 3 · Individual</span><span class="sub">—</span></div></div>`;
+    const items = (phase === 1 ? phase1 : phase2).map((it) => `<div class="qrow"><b>${it.code}</b><span>${TYPES[it.type].glyph} ${it.text}</span></div>`).join("");
+    const chips = phase === 1 ? `<span class="chip">Individual</span> <span class="chip">⏱ 10 min</span>` : `<span class="chip">Grupal</span> <span class="chip">Anónimo</span> <span class="chip">Chat</span> <span class="chip">Grupos de 3</span>`;
+    const card = `<div class="box card"><h4>Esta fase <span class="sub">▾</span></h4>${narrow ? "" : `<div>${chips}</div>`}<div style="margin-top:6px"><span class="sub">Preguntas</span>${items}</div></div>`;
+    const ai = phase === 2 ? use("tpl-ai").outerHTML : "";
+    return nav + card + ai + use("tpl-activity").outerHTML;
+  }
+
+  function itemsFrame(hostId, { width, height, appNav, layout, phase, build, toolbar = {}, showFull = false, notes = [], measure }) {
+    const host = document.getElementById(hostId);
+    const wrap = document.createElement("div");
+    wrap.className = "frame-wrap";
+    const f = document.createElement("div");
+    f.className = "frame wf";
+    f.style.width = width + "px";
+    f.style.height = height + 420 + "px";
+    f.insertAdjacentHTML("beforeend", `<div class="appbar"><span style="font-size:26px">☰</span><span class="lbl" style="font-size:28px;color:var(--accent)">EthicApp</span><span style="flex:1"></span><span class="sub">Docente 650</span></div>`);
+    if (appNav) f.insertAdjacentHTML("beforeend", '<div class="appnav"><div class="ph"></div><div class="ph"></div><div class="ph" style="outline:2px solid var(--accent)"></div><div class="ph"></div><div class="ph"></div></div>');
+
+    const content = document.createElement("div");
+    content.className = "content";
+    content.style.left = (appNav ? 244 : 0) + "px";
+    if (showFull) content.style.bottom = "auto";
+    const bar = use("tpl-bar");
+    bar.innerHTML = bar.innerHTML.replace("👥 28", "👥 24");
+    if (layout !== "two") bar.classList.add("compact");
+    content.appendChild(bar);
+
+    const view = toolbar.view || "Por ítem";
+    const main = document.createElement("div");
+    main.innerHTML = `<div class="tabs"><span class="tab on">Respuestas</span><span class="tab">Caso</span><span class="tab">Diseño</span><span class="tab">Participantes (24)</span></div>`
+      + `<div class="toolbar"><span class="lbl" style="font-size:18px">${phase === 1 ? "Fase 1 · Individual" : "Fase 2 · Grupal"}</span>`
+      + `<span class="chip">${phase === 1 ? "24 de 24" : "21 de 24"} respondieron</span>${segOf(["Por ítem", "Por participante"], view, false)}`
+      + (toolbar.filter ? `<span class="chip filter" data-role="filter">${toolbar.filter} ✕</span><span class="back">Mostrar solo estos</span>` : "")
+      + `<span class="grow" style="flex:1"></span>${view === "Por participante" ? '<span class="box search"></span>' : ""}<span class="chip names">◐ Ocultar nombres</span></div>`
+      + build();
+
+    if (layout === "one") {
+      content.insertAdjacentHTML("beforeend", `<div class="pills"><span class="pill${phase === 1 ? " on" : ""}">✓ Fase 1</span><span class="pill${phase === 2 ? " on" : ""}">● Fase 2 · 21/24</span><span class="pill">Fase 3</span></div>`);
+      content.appendChild(main);
+      content.insertAdjacentHTML("beforeend", '<div class="rail" style="margin-top:16px"><div class="box acc"><span class="lbl">Esta fase</span><span class="sub">características, instrucciones, preguntas ▸</span></div><div class="box acc"><span class="lbl">Servicios de IA</span><span class="sub">2 servicios ▸</span></div>' + use("tpl-activity").outerHTML + "</div>");
+    } else {
+      const cols = document.createElement("div");
+      cols.className = "cols";
+      cols.style.gridTemplateColumns = `${layout === "two-narrow" ? 260 : 320}px minmax(0, 1fr)`;
+      const rail = document.createElement("div");
+      rail.className = "rail";
+      rail.innerHTML = railCards(phase, layout === "two-narrow");
+      cols.appendChild(rail);
+      cols.appendChild(main);
+      content.appendChild(cols);
+    }
+    f.appendChild(content);
+    const fold = document.createElement("div");
+    fold.className = "fold";
+    fold.style.top = height + "px";
+    fold.dataset.label = `fold · ${width} × ${height}`;
+    f.appendChild(fold);
+    wrap.appendChild(f);
+    host.appendChild(wrap);
+
+    const scaleOf = () => Math.min(1, wrap.clientWidth / width);
+    const place = () => {
+      const s = scaleOf();
+      f.style.transform = `scale(${s})`;
+      const shown = showFull ? content.scrollHeight + 68 + 24 : height + 120;
+      f.style.height = Math.max(shown, height + 120) + "px";
+      wrap.style.height = Math.round(Math.max(shown, height + 120) * s) + "px";
+    };
+    place();
+    window.addEventListener("resize", place);
+    const s = scaleOf();
+    const origin = f.getBoundingClientRect();
+    const box = (el) => {
+      const r = el.getBoundingClientRect();
+      return { left: (r.left - origin.left) / s, top: (r.top - origin.top) / s, width: r.width / s, height: r.height / s };
+    };
+    for (const [selector, number, dx = 0] of notes) {
+      const el = f.querySelector(selector);
+      if (!el) continue;
+      const r = box(el);
+      const n = document.createElement("span");
+      n.className = "n";
+      n.textContent = number;
+      n.style.left = Math.max(0, r.left - 14 + dx) + "px";
+      n.style.top = Math.max(0, r.top - 14) + "px";
+      f.appendChild(n);
+    }
+    const out = document.querySelector(`[data-metrics="${hostId}"]`);
+    if (out && measure) out.innerHTML = measure(f, box, height);
+  }
+
+  // How many panels end above the fold, and where the first one starts.
+  const panelMetrics = (f, box, height) => {
+    const panels = [...f.querySelectorAll(".ip")];
+    const first = Math.round(box(panels[0]).top);
+    const whole = panels.filter((p) => box(p).top + box(p).height <= height).length;
+    return `First panel at <b>${first} px</b>; <b>${whole} of ${panels.length}</b> panels whole on the first screen.`;
+  };
+
+  itemsFrame("G", {
+    width: 1920, height: 1080, appNav: true, layout: "two", phase: 1,
+    build: () => panelsPhase1({ cols: 2 }),
+    notes: [[".toolbar .seg", 1], ["[data-role=sd] .ip-body", 2], ["[data-role=mc] .ip-body", 3], ["[data-role=open] .ip-body", 4]],
+    measure: panelMetrics,
+  });
+  itemsFrame("H", {
+    width: 1920, height: 1080, appNav: true, layout: "two", phase: 2,
+    build: rankExpanded,
+    notes: [[".ip-head .back", 1, -24], ["[data-role=heat]", 2, -24], ["[data-role=orders]", 3, -24], [".ord.sel .who", 4, -24]],
+    measure: (f, box) => {
+      const h = box(f.querySelector("[data-role=heat]"));
+      return `Grid of 4 × 4 cells at <b>${Math.round(h.top)} px</b>; all <b>${rankStats(p2rank).distinct.length}</b> distinct orders listed beside it.`;
+    },
+  });
+  itemsFrame("I", {
+    width: 1920, height: 1080, appNav: true, layout: "two", phase: 2,
+    toolbar: { view: "Por participante", filter: "Í1 · orden To › Se › Co › Pr · 4" },
+    build: () => table2("TSCP"),
+    notes: [["[data-role=filter]", 1, -24], ["table tbody tr:nth-child(5) td:nth-child(3)", 2, -24], ["table tbody tr.grp td:nth-child(3)", 3, -24]],
+    measure: (f, box, height) => {
+      const row = box(f.querySelector("table tbody tr"));
+      return `First response row at <b>${Math.round(row.top)} px</b>; about <b>${Math.floor((height - row.top) / row.height)} rows</b> on the first screen.`;
+    },
+  });
+  itemsFrame("J", {
+    width: 1366, height: 768, appNav: true, layout: "two-narrow", phase: 2,
+    build: () => panelsPhase2({ cols: 1, rankView: "Por grupo", sdView: "Por grupo" }),
+    notes: [[".ipanels", 1], ["[data-role=rank] .ip-body", 2], ["[data-role=sd] .ip-body", 3]],
+    measure: panelMetrics,
+  });
+  itemsFrame("K", {
+    width: 1024, height: 768, appNav: false, layout: "one", phase: 2, showFull: true,
+    build: () => panelsPhase2({ cols: 1, rankView: "Órdenes", sdView: "Distribución" }),
+    notes: [["[data-role=rank] .seg", 1], ["[data-role=sd] .seg", 2]],
+    measure: panelMetrics,
   });
 </script>
 </body>
