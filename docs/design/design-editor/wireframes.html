@@ -37,6 +37,11 @@
   .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted); margin: 8px 0 0; }
   .legend span::before { content: ""; display: inline-block; width: 18px; height: 0; border-top: 2px dashed var(--fold); vertical-align: middle; margin-right: 6px; }
   .legend span.n::before { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--note); }
+  .decided { background: var(--paper); border-left: 4px solid var(--ok); border-radius: 6px; padding: 10px 16px; font-size: 14px; margin: 12px 0 0; }
+  .decided ul { margin: 4px 0 0; padding-left: 20px; }
+  .banner { position: absolute; left: 0; right: 0; top: 64px; z-index: 7; background: var(--warn-fill); border-bottom: 2px solid var(--warn); padding: 10px 20px; display: flex; gap: 14px; align-items: center; }
+  .banner .msg { flex: 1; font-size: 15px; }
+  .readonly { opacity: .55; }
   .open-q { background: var(--paper); border-left: 4px solid var(--note); border-radius: 6px; padding: 10px 16px; font-size: 14px; margin: 12px 0 0; }
   .open-q ul { margin: 4px 0 0; padding-left: 20px; }
   .notes { background: var(--paper); border-radius: 6px; padding: 12px 18px 12px 36px; margin: 12px 0 0; font-size: 14px; }
@@ -220,24 +225,25 @@
   <p class="lede">Low fidelity, for discussing the layout of the React design editor (#1497, roadmap #904 epic 5): phases that mix item types, quick movement between phases, and the phase and item operations within reach. Each frame is drawn at its real viewport size and scaled down; the dashed line is the fold. Labels are in Spanish, as a teacher sees them in es-CL. The design and its texts are fictional.</p>
   <div class="legend"><span>fold (bottom of the viewport)</span><span class="n">numbered notes, explained under each frame</span></div>
 
-  <div class="open-q"><b>Open for the first review</b> (also in the README):
+  <div class="decided"><b>Decided on 2026-12-28, after the first review:</b>
     <ul>
-      <li>Three areas (outline, phase, inspector) from 1200 px, or two, with the settings inside the phase?</li>
-      <li>Explicit "Guardar" with an unsaved-changes indicator, as today, or saving as the teacher types?</li>
-      <li>Drag and drop for phases and items, the menus, or both?</li>
-      <li>A participant preview of the phase ("Vista previa"): in this epic, or later?</li>
-      <li>The teacher app's side menu shrinks to icons in the editor below 1600 px. Acceptable, or keep it as on every page?</li>
+      <li>Three areas from 1200 px: the outline at the left, the phase in the middle, the inspector at the right.</li>
+      <li>The editor saves as the teacher types; there is no "Guardar" button. A save refused because the design changed elsewhere (409 <code>DESIGN_CHANGED</code>, #1438) stops the saving and asks to reload (frame I).</li>
+      <li>Phases and questions reorder both by dragging and from the menus.</li>
+      <li>A participant preview of the phase ("Vista previa") is part of epic 5.</li>
+      <li>The teacher app's side menu shrinks to icons in the editor.</li>
+      <li>Questions do not move between phases for now. The editor's model keeps that move possible later: questions keep their stable keys, and a move is one operation, not a delete and an add.</li>
     </ul>
   </div>
 
   <h2>A. 1920 × 1080: a team phase with two item types, an item selected</h2>
   <div id="A"></div>
   <ol class="notes">
-    <li><b>Editor bar</b>, always in view: back to "Diseños", the title, the save state ("Guardado" or "Cambios sin guardar"), the problems counter (frame F), "Vista previa" and "Guardar".</li>
+    <li><b>Editor bar</b>, always in view: back to "Diseños", the title, the save state ("Guardando…", "Guardado"; the editor saves as the teacher types), the problems counter (frame F) and "Vista previa", the participant's view of the selected phase.</li>
     <li><b>Estructura</b>: the design in one column. "Datos del diseño" (title, case, language, tags; frame H), then one row per phase with its mode, duration, number of questions and a red mark when it has problems. The selected phase lists its questions, so a click jumps to any question. Rows are dragged by their handle to reorder; the "⋯" menu has the same operations (frames D and E).</li>
     <li><b>Phase header</b>: the phase's name and the actions on the whole phase, duplicate, move and delete, without opening anything. The chips under it summarize the settings; a click on any of them opens the phase's settings in the inspector (frame B).</li>
     <li><b>Instructions</b>, with the Markdown toolbar of today's editor. The checkbox is #1491: a phase may go without instructions.</li>
-    <li><b>Questions</b> as cards: code (Í1, Í2…), type and text, and per-question actions: duplicate, delete, and "⋯" for moving up or down or to another phase. The selected card opens what the participant reads: the question and the type's content (here, the list's elements). The others stay collapsed to one line.</li>
+    <li><b>Questions</b> as cards: code (Í1, Í2…), type and text, and per-question actions: duplicate, delete, and "⋯" for moving up or down within the phase. The selected card opens what the participant reads: the question and the type's content (here, the list's elements). The others stay collapsed to one line.</li>
     <li><b>Inspector</b>: the settings of the selection. With a question selected, its type's settings (here, which elements ask for a justification and its minimum length); the "Fase" tab holds the phase's settings.</li>
     <li><b>"Agregar pregunta"</b> opens the picker of item types (frame C).</li>
   </ol>
@@ -265,7 +271,7 @@
   <div id="D"></div>
   <ol class="notes">
     <li>The "⋯" menu of a phase row: duplicate, move up, move down, move to a given position, delete. The copy goes right after the original and is selected.</li>
-    <li>The same reorder by dragging the row by its handle, with the drop position marked between rows; questions drag the same way inside a phase and onto another phase's row.</li>
+    <li>The same reorder by dragging the row by its handle, with the drop position marked between rows; questions drag the same way, within their phase.</li>
     <li>The same actions in the phase header, for the selected phase.</li>
   </ol>
 
@@ -274,16 +280,16 @@
   <ol class="notes">
     <li>Deleting a phase asks first, from the menu or the header. Deleting a question asks only when it is referenced elsewhere (an AI service's context).</li>
     <li>The dialog says what goes with the phase and what changes elsewhere: here, phase 3 shows the responses of phase 2, and that reference goes too; the later phases renumber.</li>
-    <li>After a delete, duplicate or move, a notice with "Deshacer" for a few seconds. Nothing reaches the server until "Guardar".</li>
+    <li>After a delete, duplicate or move, a notice with "Deshacer" for a few seconds. The change is saved at once, like any other; "Deshacer" saves the design as it was.</li>
   </ol>
 
-  <h2>F. 1366 × 768: problems before saving</h2>
+  <h2>F. 1366 × 768: the problems list</h2>
   <div id="F"></div>
   <ol class="notes">
     <li>The problems counter opens the list, grouped by phase, with the same messages as today's error summary. "Ir" selects the phase or question and focuses the field.</li>
     <li>The outline marks the phases and questions with problems.</li>
     <li>The field with the problem, outlined, with its message under it.</li>
-    <li>"Guardar" still saves an incomplete design, as today; the designs list shows it "Con errores" and it cannot be launched.</li>
+    <li>An incomplete design is saved as the teacher types, as today's "Guardar" saves it; the designs list shows it "Con errores" and it cannot be launched.</li>
   </ol>
 
   <h2>G. 1024 × 768: two areas, the inspector as a drawer</h2>
@@ -300,6 +306,13 @@
     <li>"Datos del diseño" is the first row of the outline, so the title, description, case, language and tags are one click away from any phase.</li>
     <li>Today's lock: once an activity uses the design, the case and language cannot change.</li>
     <li>The design's summary: phases, questions by type, the planned duration and the AI services used.</li>
+  </ol>
+  <h2>I. 1366 × 768: a save refused because the design changed elsewhere</h2>
+  <div id="I"></div>
+  <ol class="notes">
+    <li>The server refused the last save (409 <code>DESIGN_CHANGED</code>, #1438): the design was saved meanwhile in another tab or by a co-author. The editor stops saving and says so in the bar.</li>
+    <li>The banner names what was not saved, from the change log of the session, and offers the only safe way on: "Recargar el diseño", which loads the stored version and drops those changes. "Copiar mis cambios" puts them on the clipboard as text first.</li>
+    <li>Until the reload, the editor is read-only, so nothing else is lost.</li>
   </ol>
 </div>
 
@@ -359,15 +372,20 @@
     return 0;
   }
 
-  function editorBar({ dirty = false, problems = 0, compact = false }) {
+  // The editor saves as the teacher types; the bar only reports it.
+  function editorBar({ save = "saved", problems = 0, compact = false }) {
+    const state = {
+      saved: `<span class="saved">✓ Guardado</span>`,
+      saving: `<span class="saved">↻ Guardando…</span>`,
+      stopped: `<span class="saved dirty">⚠ Sin guardar</span>`,
+    }[save];
     return `<div class="ebar">
       <span class="crumb">← Diseños</span><span class="sub">/</span>
       <span class="title">Sebastián y la prueba filtrada</span>
-      <span class="saved ${dirty ? "dirty" : ""}">${dirty ? "● Cambios sin guardar" : "✓ Guardado hace 1 min"}</span>
+      ${state}
       <span class="grow"></span>
       ${problems ? `<span class="btn warn" data-role="problems">⚠ ${problems} problemas</span>` : `<span class="btn ghost" data-role="problems">✓ Sin problemas</span>`}
-      ${compact ? "" : `<span class="btn">👁 Vista previa</span>`}
-      <span class="btn pri">Guardar</span>
+      <span class="btn" data-role="preview">👁 Vista previa</span>
     </div>`;
   }
 
@@ -687,7 +705,7 @@
         <ul><li>sus instrucciones y sus 2 preguntas (Í1 lista ordenable, Í2 diferencial semántico);</li><li>la configuración del agente de discusión.</li></ul>
         <p style="margin:0">Y cambia:</p>
         <ul><li>la fase 3 deja de mostrar las respuestas de la fase 2;</li><li>la fase 3 pasa a ser la fase 2.</li></ul>
-        <div class="help">El cambio queda en el diseño al guardar. Hasta entonces, "Deshacer" lo revierte.</div>
+        <div class="help">El cambio se guarda al confirmar. Durante unos segundos podrás deshacerlo.</div>
         <div class="acts"><span class="btn">Cancelar</span><span class="btn danger solid">Eliminar fase</span></div></div>`);
     },
   });
@@ -695,12 +713,12 @@
   // F: 1366 × 768, problems.
   frame("F", {
     width: 1366, height: 768, nav: "icons",
-    notes: [[".problems .ph", 1, -30], ["[data-role=phase-1] .err-dot", 2, 20], ["[data-role=grouping]", 3], [".ebar .btn.pri", 4, -20]],
+    notes: [[".problems .ph", 1, -30], ["[data-role=phase-1] .err-dot", 2, 20], ["[data-role=grouping]", 3], [".ebar .saved", 4, -20]],
     build(content) {
       const p = { ...phases[1], algo: "—" };
       const g = threeCols(content, {
         widths: "250px minmax(0, 1fr) 340px",
-        left: { bar: editorBar({ dirty: true, problems: 3 }), html: outline({ selectedPhase: 2, errors: { 1: { items: [0] }, 2: { items: [] } }, foot: false }) },
+        left: { bar: editorBar({ save: "saving", problems: 3 }), html: outline({ selectedPhase: 2, errors: { 1: { items: [0] }, 2: { items: [] } }, foot: false }) },
         main: canvas(p, {}),
         right: inspectorTabs("phase") + `<div class="col-body">${phaseSettings(p, { errGrouping: true, full: false })}</div>`,
       });
@@ -739,6 +757,24 @@
       drawer.style.height = 768 - 68 - 64 + "px";
       drawer.innerHTML = `<div class="col-head">Ajustes <span style="flex:1"></span><span class="btn icon ghost">✕</span></div>${inspectorTabs("item", "Pregunta Í2")}<div class="col-body">${itemSettings(p.items[1], "Í2")}</div>`;
       content.appendChild(drawer);
+    },
+  });
+
+  // I: 1366 × 768, the save conflict.
+  frame("I", {
+    width: 1366, height: 768, nav: "icons",
+    notes: [[".ebar .saved", 1, -24], [".banner .msg", 2, -24], ["[data-role=phase] .canvas", 3, 0, 60]],
+    build(content) {
+      const p = phases[1];
+      const g = threeCols(content, {
+        widths: "250px minmax(0, 1fr) 340px",
+        left: { bar: editorBar({ save: "stopped" }), html: outline({ selectedPhase: 2, selectedItem: 1, foot: false }) },
+        main: canvas(p, { selectedItem: 1 }),
+        right: inspectorTabs("item", "Pregunta Í2") + `<div class="col-body">${itemSettings(p.items[1], "Í2")}</div>`,
+      });
+      g.style.top = "118px";
+      g.classList.add("readonly");
+      content.insertAdjacentHTML("beforeend", `<div class="banner"><span class="msg"><b>Este diseño cambió en otra pestaña o por otra persona.</b> No se guardaron tus últimos cambios: Í2, texto de la pregunta; Í2, largo mínimo de la justificación.</span><span class="btn">Copiar mis cambios</span><span class="btn pri">Recargar el diseño</span></div>`);
     },
   });
 

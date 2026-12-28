@@ -12,7 +12,8 @@ Files:
   - F shows the problems list before saving, at 1366 × 768.
   - G shows the editor in two areas at 1024 × 768, with the inspector as a drawer.
   - H shows the design's data at 1366 × 768.
-  - `wireframes.html?frame=A`, and likewise for B to H, renders one frame alone at its real size; `&theme=light` or `&theme=dark` forces a theme.
+  - I shows a save refused because the design changed elsewhere, at 1366 × 768.
+  - `wireframes.html?frame=A`, and likewise for B to I, renders one frame alone at its real size; `&theme=light` or `&theme=dark` forces a theme.
 - `frames/` holds each frame rendered as a PNG (light theme).
 
 Screenshots and measurements of today's editor (`current/`) are still to be taken on the local stack.
@@ -32,6 +33,17 @@ What that costs a teacher:
 - **Operations are scattered.** Duplicating and deleting a phase are icons in its heading; moving it is a control at the bottom of the open panel, under all its questions; moving a question is a control under the question.
 - **Settings and content are mixed.** A phase's settings come before its instructions and questions, so every phase starts with a block of switches, and with an AI service the questions start far down.
 - **One item type.** The questions are `sd-item-editor` components: the editor cannot add, show or edit another type. A design holding another type is refused with a notice (#1329).
+
+## Decisions
+
+Taken on 2026-12-28, in the first review:
+
+1. **Layout.** Three areas from 1200 px: the outline ("Estructura") at the left, the selected phase in the middle, the inspector at the right.
+2. **Saving.** The editor saves as the teacher types; there is no "Guardar" button. Concurrent edits are rare, but every save carries the design's content revision, and a save refused with 409 `DESIGN_CHANGED` (#1438) stops the saving and asks the teacher to reload (frame I).
+3. **Reordering.** Phases and questions reorder both by dragging and from the menus.
+4. **Participant preview.** "Vista previa", the participant's view of a phase, is part of epic 5.
+5. **Side menu.** The teacher app's side menu shrinks to icons in the editor.
+6. **Questions stay in their phase** for now. Moving a question to another phase is desirable but not a priority, so the editor's model keeps it possible: questions keep their stable keys, and a move is one operation of the model, not a delete followed by an add, so adding the cross-phase move later does not rework the editor.
 
 ## Proposal
 
@@ -59,21 +71,21 @@ Below 1200 px (frame G), two areas: the outline becomes a strip of phase pills a
 
 ### Editor bar
 
-Back to "Diseños", the title, the save state ("Guardado hace 1 min" or "Cambios sin guardar"), the problems counter, "Vista previa" and "Guardar". It never scrolls out of view.
+Back to "Diseños", the title, the save state ("Guardando…", "Guardado", or "Sin guardar" after a refused save), the problems counter and "Vista previa". It never scrolls out of view.
 
 ### Outline (frames A, D)
 
 - "Datos del diseño" first (frame H): title, description, tags, case and language, with today's lock on the case and language once an activity uses the design.
 - One row per phase: its mode, duration, number of questions, an AI mark, and a red mark when it has problems.
 - The selected phase lists its questions by code, type and text; a click selects the question.
-- Rows reorder by dragging their handle; the "⋯" menu duplicates, moves up, down or to a position, and deletes.
+- Rows reorder by dragging their handle; the "⋯" menu duplicates, moves up, down or to a position, and deletes. Questions reorder the same way, within their phase.
 
 ### Phase and questions (frames A, C)
 
 - The phase header names the phase and holds its actions: duplicate, move up, move down, delete.
 - Under it, chips summarize the settings (mode and groups, chat and anonymity, duration, previous phases, AI services). A click on a chip opens the phase's settings in the inspector.
 - The instructions keep today's Markdown editor, with the checkbox of #1491.
-- Questions are cards with a code (Í1, Í2…), a type tag, the text and their own actions: duplicate, delete and "⋯" (move up, down or to another phase). The selected card opens its content; the others stay collapsed to one line.
+- Questions are cards with a code (Í1, Í2…), a type tag, the text and their own actions: duplicate, delete and "⋯" (move up or down within the phase). The selected card opens its content; the others stay collapsed to one line.
 - "Agregar pregunta" opens a picker of item types. Types not yet available show "Próximamente" and cannot be chosen.
 
 ### What goes in the card and what goes in the inspector
@@ -102,32 +114,30 @@ In the order of today's editor: individual or team; for a team phase, the groupi
 | Jump to a phase | scroll and open its panel | click its row in the outline, or its pill below 1200 px |
 | Add a question | "Agregar pregunta" in the panel | "Agregar pregunta", then a type (frame C) |
 | Duplicate, delete a question | `item-duplicator`, `item-deleter` under the question | the card's actions |
-| Move a question | `item-mover` under the question | the card's "⋯" menu, dragging the card, including onto another phase |
+| Move a question | `item-mover` under the question | the card's "⋯" menu and dragging the card, within its phase |
 | Edit settings | inline, before the instructions | inspector, "Fase" or "Pregunta" tab |
 | See problems | error summary at the top, messages in place | problems counter and list with "Ir" (frame F), marks in the outline, messages in place |
-| Save | "Guardar" at the top | "Guardar" in the editor bar, with the save state |
+| Save | "Guardar" at the top | automatic, as the teacher types; the editor bar shows the state |
 | Planned duration | line above the phases | outline footer, and the design summary (frame H) |
 
-### Problems and saving (frame F)
+### Problems (frame F)
 
-The problems are today's completeness errors, from the server's stored errors and the client's checks. The counter opens a list grouped by phase; "Ir" selects the phase or question and focuses the field. Saving an incomplete design still works, as today: the designs list shows it "Con errores" and it cannot be launched.
+The problems are today's completeness errors, from the server's stored errors and the client's checks. The counter opens a list grouped by phase; "Ir" selects the phase or question and focuses the field. An incomplete design is saved like any other, as today's "Guardar" saves it: the designs list shows it "Con errores" and it cannot be launched.
 
-Duplicating, deleting and moving show a notice with "Deshacer" for a few seconds. Nothing reaches the server until "Guardar".
+### Saving (frame I)
+
+- Every change is saved shortly after the teacher stops typing, and at once for structural changes (adding, duplicating, moving or deleting a phase or a question). One save is in flight at a time, as in today's editor (#1438).
+- Duplicating, deleting and moving show a notice with "Deshacer" for a few seconds; "Deshacer" saves the design as it was.
+- A save refused with 409 `DESIGN_CHANGED`, because the design was saved meanwhile in another tab or by someone else, stops the saving. The bar says "Sin guardar"; a banner lists the changes that were not saved and offers "Recargar el diseño", which loads the stored version, and "Copiar mis cambios", which puts that list on the clipboard first. The editor is read-only until the reload.
+- A failed save for another reason (network, server error) retries, and the bar says so; leaving the page with unsaved changes asks first.
 
 ## Open questions
 
-For the maintainer to decide in the first review:
-
-1. **Three areas or two** from 1200 px: an inspector, or the settings inside the phase, between the header and the instructions?
-2. **Saving:** explicit "Guardar" with an unsaved-changes indicator, as today, or saving as the teacher types? Autosave would need the conflict handling of #1438 (409 `DESIGN_CHANGED`) on every change.
-3. **Reordering:** drag and drop, the menus, or both? Both is proposed; dragging needs a library and keyboard support.
-4. **Participant preview** ("Vista previa"): in epic 5, or later?
-5. **The side menu** shrinks to icons in the editor below 1600 px. Acceptable, or keep it as on every other page?
-6. **Moving a question to another phase:** allowed? It changes the question's phase and, with it, the AI services' context of both phases.
-7. **Multiple choice:** which settings (correct answer, shuffling) it needs is for its own epic; the table above is only a placeholder.
+1. **Multiple choice:** which settings it needs (a correct answer, shuffling) is for its own epic; the table above is only a placeholder.
+2. **Participant preview:** a panel over the inspector, a separate tab, or a modal? To be drawn in the next iteration.
 
 ## Next steps
 
 - Screenshots and measurements of today's editor in `current/`.
-- The decisions of the first review, recorded here and in `wireframes.html`.
+- Frames for the participant preview.
 - Frames for corrections to a running activity (#1414), whose item editors the new editor should share.
