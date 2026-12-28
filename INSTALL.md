@@ -569,7 +569,7 @@ The repository can build and publish these project images:
 | `ethicapp` | repository root (`ethicapp/Dockerfile`) | `ghcr.io/<owner>/ethicapp:<tag>` |
 | `external-mock-service` | `external-mock-service/` | `ghcr.io/<owner>/ethicapp-external-mock-service:<tag>` |
 | `auth-backend` | `auth-backend/` | `ghcr.io/<owner>/ethicapp-auth-backend:<tag>` |
-| `ethicapp-student` | `ethicapp-student/` | `ghcr.io/<owner>/ethicapp-student:<tag>` |
+| `ethicapp-student` | repository root (`ethicapp-student/Dockerfile`) | `ghcr.io/<owner>/ethicapp-student:<tag>` |
 | `management-console` | `management-console/` | `ghcr.io/<owner>/ethicapp-management-console:<tag>` |
 | `nginx` | `nginx/` | `ghcr.io/<owner>/ethicapp-nginx:<tag>` |
 | `db-migrations` | `database/` | `ghcr.io/<owner>/ethicapp-db-migrations:<tag>` |

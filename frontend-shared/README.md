@@ -1,0 +1,60 @@
+# frontend-shared
+
+Frontend code that more than one EthicApp app uses (#1508, epic #1501): plain ES modules and React components, with their tests. Today `ethicapp-student/frontend` uses it; the React teacher app (`ethicapp/teacher-app/`) is the next consumer.
+
+The folder has no `package.json` and no `node_modules`. Each consuming app imports it through an alias, installs the packages it needs, and runs its tests.
+
+## Layout
+
+| Folder | Contents |
+| --- | --- |
+| `rich-text/` | `RichText.jsx`, which renders teacher-written text by content type; `richText.js`, the parser bound to markdown-it; `richTextElements.js`, the tree-to-elements mapping (#764, #766, #786). |
+| `videos/` | `VideoFacade.jsx`, the YouTube facade; `videoFacade.js`, its pure helpers; `CaseVideosContext.jsx`, the case's video metadata by id (#786). |
+| `case-material/` | `CaseDocumentViewer.jsx` and `caseDocument.js`, the rendered case pages with the protected PDF as fallback; `CaseMaterial.jsx` and `caseMaterial.js`, the case's videos and Google documents (#788, #794). |
+| `i18n/` | `translator.js`, the catalog translator (`t(key, params)`, `{{ name }}` placeholders); `i18nContext.js`, the `{ locale, t }` context the components read. |
+| `tooling/` | `shared-config.mjs`, the aliases and peer dependencies; `node-test-aliases.mjs`, the same aliases for the Node test runner. |
+
+Tests sit in `__tests__/` beside the code, named `*.node-test.mjs` as `TESTING.md` requires. Pure logic lives in `.js` modules so the Node test runner can check it without a browser or a JSX transform. Component rendering tests arrive with Vitest (#1512).
+
+## Aliases
+
+| Alias | Folder |
+| --- | --- |
+| `@ethicapp/shared/...` | `frontend-shared/` |
+| `@ethicapp/common/...` | `ethicapp/common/modules/` |
+
+The rich text parser (`rich-text.js`) and the URL modules (`youtube-urls.js`, `google-document-urls.js`) stay in `ethicapp/common/modules/` because the backend and the AngularJS teacher app import them too. Shared code imports them through `@ethicapp/common`, and imports its own files with relative paths. `tooling/shared-config.mjs` defines both aliases once, as absolute paths computed from its own location.
+
+## Package resolution
+
+Shared files import `react` and `markdown-it`, but no `node_modules` sits above `frontend-shared/`, so a lookup that starts from a shared file finds nothing, or finds an unrelated copy at the repository root. Each tool is told to resolve those imports from the consuming app:
+
+- **Vite.** `resolve.alias` maps the aliases, and `resolve.dedupe` lists the peer dependencies, so Vite resolves them from the app's root and the bundle holds one React. `server.fs.allow` adds both folders, so the dev server serves them and nothing else outside the app.
+- **Node test runner.** The app's `npm test` loads a setup file with `node --import`, which calls `registerSharedAliases` from `tooling/node-test-aliases.mjs` with the app's `package.json`. Its `module.registerHooks` resolve hook maps the aliases, and resolves a bare import made from a shared file as if the app had made it. Node propagates `--import` to the processes that run each test file.
+
+The tooling modules use the `.mjs` extension so that Node and Vite's config loader read them as ES modules where no `package.json` declares `"type": "module"`, as inside the image build stages.
+
+## Peer dependencies
+
+Each consuming app declares these in its `dependencies`:
+
+| Package | Version |
+| --- | --- |
+| `markdown-it` | `^15.0.3` |
+| `react` | `^19.2.4` |
+
+`SHARED_PEER_DEPENDENCIES` in `tooling/shared-config.mjs` is the list the tooling and the checks read; change it together with this table. `sharedDependencyProblems(packageJson)` reports each package an app leaves out or declares with another major version or a lower minimum, and each app runs it on its own `package.json` in a test.
+
+## What the components expect from the app
+
+- **Translations.** `RichText` and `VideoFacade` read `t` from `I18nContext` (`i18n/i18nContext.js`), so the app provides that context with its own translator. `CaseDocumentViewer` and `CaseMaterial` take `t` as a prop. The keys they use are under `sessionDetail.` (search the folder for `sessionDetail.` to list them), and each app's catalogs must hold them in `es_CL` and `en_US`.
+- **Video metadata.** `VideoFacade` reads durations and availability from `CaseVideosProvider` (`videos/CaseVideosContext.jsx`); outside a provider, no video has metadata.
+- **Styles.** The components use Bootstrap 5 classes and the `rich-text`, `video-facade*`, `case-material*` and `case-document-*` classes, whose rules are still in `ethicapp-student/frontend/src/styles/student.css`. A second app needs those rules too, until they move here.
+
+## Using it from an app
+
+1. **Vite.** In `vite.config.js`, import `SHARED_ALIASES` and `SHARED_PEER_DEPENDENCIES` from `tooling/shared-config.mjs` with a relative path, and set `resolve.alias`, `resolve.dedupe` and `server.fs.allow` as `ethicapp-student/frontend/vite.config.js` does.
+2. **Tests.** Add a setup file that calls `registerSharedAliases(new URL('../package.json', import.meta.url))`, as `ethicapp-student/frontend/test/register-shared-aliases.mjs` does. Load it with `node --import` in the `test` script, and add the shared tests to the glob: `"<relative path>/frontend-shared/**/*.node-test.mjs"`.
+3. **Dependencies.** Declare the peer dependencies above, and add a test that asserts `sharedDependencyProblems(packageJson)` is empty, as `ethicapp-student/frontend/src/__tests__/sharedFrontendDependencies.node-test.mjs` does.
+4. **Image.** The images build from the repository root. Keep the repository layout in the build stage, `COPY frontend-shared` to the same relative path, and copy only the modules of `ethicapp/common/modules/` that shared code imports, as `ethicapp-student/Dockerfile` does. The shared tests also read `canonical-schemas/rich-text`.
+5. **Development container.** A dev container that mounts only the app's folder must also mount `frontend-shared/` and `ethicapp/common/modules/` at the same paths relative to the app.
