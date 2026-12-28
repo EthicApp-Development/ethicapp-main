@@ -80,7 +80,7 @@ test('keeps unavailable videos, whose facade shows the notice', () => {
   assert.equal(video.description, '');
 });
 
-test("builds the watch link from the id and leaves out invalid ids", () => {
+test('builds the watch link from the id and leaves out invalid ids', () => {
   const videos = [
     { ...caseVideo(ID_A, 0), url: 'javascript:alert(1)' },
     caseVideo('"><script>', 1),
