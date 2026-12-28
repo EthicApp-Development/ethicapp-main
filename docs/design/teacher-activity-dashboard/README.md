@@ -180,12 +180,12 @@ The Respuestas tab gets a switch in its toolbar: **Por ítem**, the panels (fram
 | Item type | Panel | Views | Table cell | Group row of the table |
 | --- | --- | --- | --- | --- |
 | Semantic differential | narrow | Distribución: a bar per point with its count, the poles, the mean as a dashed line, and mean, standard deviation, coefficient of variation and justifications under it. Por grupo: each member's value as a dot on the scale and the group mean as a tick, with the coefficient of variation; over 0,5 it is marked. | the value, 📝 when justified (today) | mean and coefficient of variation (today) |
-| Multiple choice | narrow | Distribución: a bar per option, in the order of the definition, with count and share. Por grupo: a stacked bar per group. | the option's letter | the most chosen option and how many chose it |
+| Multiple choice | narrow | Distribución: a bar per option, in the order of the definition, with count and share; the correct option, when the item has one, is marked, and the footer gives the share of correct answers. Por grupo: a stacked bar per group. | the option's letter, with ✓ or ✗ when the item has a correct option | the most chosen option, or the share of correct answers when the item has a correct option |
 | Rankable list | wide | Posiciones: the version 1 grid. Órdenes: the distinct orders and how many gave each. Por grupo: each group's order and its agreement. | the order as short labels, the first one marked, and "=n", the participants with the same order | the group's order by mean position, and how many members gave the most common order |
 | Open response | wide | Respuestas: cards with author, word count and time, three lines each, most recent first; expanded, all of them with a search. | the word count and the first words | how many members answered |
 | Without a view | narrow | answers out of participants | "no disponible" (today) | none |
 
-Multiple choice has no definition schema yet, so its views assume one answer per participant among listed options.
+Multiple choice has no definition schema yet. Its views assume one answer per participant among listed options, and an optional correct option that the teacher marks in the editor (decision of 2026-12-28), which the multiple choice epic adds to the definition. An item without a correct option, such as an opinion question, shows only the distribution.
 
 ### Rankable list
 
@@ -228,13 +228,6 @@ Panels show counts and charts, which name nobody. Names appear only in the open 
 - **Drawing.** Bars, grids, dots and lists are plain SVG and CSS; no chart library is needed for these views. The colour of the grid is one sequential scale of the accent colour, with the count printed in each cell.
 - **A new item type** adds its definition and response schemas (#1294), its statistics module and its views. It gets the fallback panel until its views exist.
 
-### Open questions
-
-1. **Which view opens by default.** Proposal: the teacher's last choice, kept in the browser; the first time, Por ítem in a phase that has a rankable list or an open response, and Por participante otherwise.
-2. **Agreement measures for rankable lists.** The proposal counts identical orders, as version 1 did. A rank agreement coefficient (Kendall's W) or the mean distance between orders would also describe near agreement, at the cost of a number teachers have to learn.
-3. **Correct options in multiple choice.** If its epic lets the teacher mark a correct option, the Distribución view marks it and the footer gives the share of correct answers; version 1's selection activity also asked for a confidence level.
-4. **Open responses and the AI services.** Grouping open responses by theme or argument would need an AI service and is left out here; the cards view does not depend on it.
-
 ## Decisions
 
 - **2026-10-30: the layout of frames A to C is approved as implementable.** That includes the main tabs Respuestas, Caso, Diseño and Participantes, and the phases above them as a navigator, or as pills in one column, with the current phase marked.
@@ -249,9 +242,14 @@ Panels show counts and charts, which name nobody. Names appear only in the open 
 - **2026-10-30: with names hidden, a phase with groups shows the group letters; a phase without groups shows the numbers.** This holds whether the group phase is anonymous for the students or not.
   - The letters are the ones students see in anonymous chats, and they last a single phase.
   - Numbers never appear next to letters. So they cannot link the chat rooms of different group phases, and teammates who know each other's names cannot learn a number that would identify them in later phases.
+- **2026-12-28: the view that opens is the teacher's last choice,** kept in the browser. The first time, Por ítem opens in a phase with a rankable list or an open response, and Por participante otherwise.
+- **2026-12-28: agreement in a rankable list is the count of identical orders,** as in version 1. No rank agreement coefficient is shown.
+- **2026-12-28: a multiple choice item can have a correct option,** marked by the teacher. The Distribución view marks it and gives the share of correct answers, the table cell shows ✓ or ✗, and the group row gives the group's share of correct answers.
+- **2026-12-28: AI services in the teacher dashboard,** such as grouping open responses by theme, belong to another roadmap. It extends the external services architecture with the hooks and changes the teacher dashboard needs.
 
 ## Out of scope
 
 - Phones: the dashboard is used on laptops and projectors; below 1024 px the one-column layout keeps working but is not optimized.
 - The student app, and the responses report and its CSV files.
 - A participant's response history (roadmap #1294, decision 4), which has its own epic in the React dashboard.
+- AI services that work on the dashboard's data, such as grouping open responses by theme: another roadmap extends the external services architecture for the teacher dashboard (decision of 2026-12-28).

@@ -277,6 +277,13 @@
           <li>Numbers last the whole activity. Next to a letter, they would link the chat rooms of different phases. In a phase that is not anonymous, teammates who know each other's names could learn a number that identifies a classmate in every later phase.</li>
         </ul></li>
     </ul>
+    <b>Results by item type, decided on 2026-12-28 (frames G to K):</b>
+    <ul>
+      <li>The view that opens is the teacher's last choice. The first time, Por ítem opens in a phase with a rankable list or an open response, and Por participante otherwise.</li>
+      <li>Agreement in a rankable list is the count of identical orders, as in version 1.</li>
+      <li>A multiple choice item can have a correct option, marked by the teacher.</li>
+      <li>AI services in the dashboard, such as grouping open responses by theme, belong to another roadmap that extends the external services architecture.</li>
+    </ul>
   </div>
 
   <h2>Today</h2>
@@ -390,7 +397,7 @@
   <ol class="notes">
     <li><b>"Por ítem" and "Por participante"</b>, a switch in the toolbar of the Respuestas tab. The teacher is reviewing phase 1 while phase 2 runs.</li>
     <li><b>Semantic differential: the distribution.</b> One bar per point of the scale, with its count, the poles under the ends and the mean as a dashed line. Under it: mean, standard deviation, coefficient of variation and how many justified, the figures the registry's <code>responseStatistics</code> already computes.</li>
-    <li><b>Multiple choice: one bar per option</b>, in the order of the definition, with its count and share. Whether an option can be marked correct is open question 3.</li>
+    <li><b>Multiple choice: one bar per option</b>, in the order of the definition, with its count and share. The teacher can mark a correct option in the editor: the panel marks it and the footer gives the share of correct answers. An item without one, such as an opinion question, shows only the distribution.</li>
     <li><b>Open response: the answers as cards</b>, most recent first, with the author and the word count, clamped to three lines. "Ver las 22" lists them all in the expanded panel, with a search; a card opens the participant's response in the side panel.</li>
   </ol>
 
@@ -913,7 +920,7 @@
 
   const phase1 = [
     { code: "Í1", type: "sd", text: "¿Debía Sebastián avisar al profesor de la prueba filtrada?", max: 7, left: "Debía avisar", right: "No debía avisar", justify: true },
-    { code: "Í2", type: "mc", text: "¿Qué debería hacer Sebastián primero?", options: ["Hablar primero con Tomás", "Avisar al profesor", "No hacer nada", "Contarlo al curso"] },
+    { code: "Í2", type: "mc", text: "Según el caso, ¿quién compartió la prueba filtrada?", options: ["Sebastián", "Su amigo Tomás", "El profesor", "Un estudiante de otro curso"], correct: 2 },
     { code: "Í3", type: "open", text: "¿Qué harías tú en el lugar de Sebastián? Explica por qué." },
   ];
   const phase2 = [
@@ -927,7 +934,7 @@
     return roster.map((_, i) => flat[(i * step) % flat.length]);
   };
   const p1sd = spread([3, 6, 5, 4, 3, 2, 1], 5);
-  const p1mc = spread([10, 7, 3, 4], 7);
+  const p1mc = spread([3, 17, 1, 3], 7);
   const openTexts = [
     "Primero hablaría con Tomás para que él mismo le cuente al profesor. Si no lo hace, avisaría yo, porque el resto del curso estudió.",
     "Avisaría al profesor sin dar nombres. Me importa la amistad, pero así la prueba deja de medir lo que aprendimos.",
@@ -1011,7 +1018,8 @@
     const n = choices.filter(Boolean).length;
     return item.options.map((o, k) => {
       const c = choices.filter((x) => x === k + 1).length;
-      return `<div class="hbar"><span class="k">${"ABCD"[k]}</span><span class="t">${o}</span><span class="v">${c} · ${Math.round(100 * c / n)} %</span><span class="track"><i style="width:${100 * c / n}%"></i></span></div>`;
+      const right = item.correct === k + 1;
+      return `<div class="hbar"><span class="k">${"ABCD"[k]}</span><span class="t">${o}${right ? ' <span class="chip live" style="font-size:12px">✓ correcta</span>' : ""}</span><span class="v">${c} · ${Math.round(100 * c / n)} %</span><span class="track"><i style="width:${100 * c / n}%"></i></span></div>`;
     }).join("");
   }
 
@@ -1058,7 +1066,7 @@
     const answeredOpen = p1open.filter(Boolean).length;
     return `<div class="ipanels${cols === 1 ? " one" : ""}">`
       + `<div class="ip" data-role="sd">${head(sd, 24, 24)}<div class="ip-body">${sdDistribution(sd, p1sd)}</div>${sdFoot(sd, p1sd, 21)}</div>`
-      + `<div class="ip" data-role="mc">${head(mc, 24, 24)}<div class="ip-body" style="padding-top:18px">${mcBars(mc, p1mc)}</div><div class="ip-foot"><span>Una opción por participante</span></div></div>`
+      + `<div class="ip" data-role="mc">${head(mc, 24, 24)}<div class="ip-body" style="padding-top:18px">${mcBars(mc, p1mc)}</div><div class="ip-foot"><span><b>${p1mc.filter((x) => x === mc.correct).length} de 24</b> correctas · ${Math.round(100 * p1mc.filter((x) => x === mc.correct).length / 24)} %</span><span>Una opción por participante</span></div></div>`
       + `<div class="ip wide" data-role="open">${head(open, answeredOpen, 24)}<div class="ip-body">${openCards(p1open, cols === 1 ? 4 : 6, cols === 1 ? 2 : 3)}</div>`
       + `<div class="ip-foot"><span>mediana <b>58</b> palabras</span><span class="back">Ver las ${answeredOpen} →</span></div></div>`
       + `</div>`;
