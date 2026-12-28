@@ -133,6 +133,36 @@ These tests should be a separate CI/release step, not part of service Dockerfile
 
 `npm run test:nginx-config` is the static counterpart for internal-only routes. It parses both configurations without Docker and checks that the location NGINX selects for each internal `/api/admin/` route is the blocking `location ^~ /api/admin/`, and likewise for auth-backend's internal `/api/auth/admin/users` routes (#889, #1170), with and without a trailing slash. It also checks the Vite plugin that serves `nginx/static` under `vite` and `vite preview` (#999, `<spa>/vite/nginx-static-assets.js`): the copies of the three SPAs and of the teacher app (`ethicapp/teacher-app`, #1507) are identical, both configurations serve every file of `nginx/static/{fonts,favicon,logos}` from the same place as the plugin, at the root and under each SPA prefix (`/teacher` included, which the plugin's copies do not serve yet), and the plugin refuses paths that leave those directories. `teacher-app.node-test.mjs` checks that both configurations put `/teacher/` and its client routes, assets and Vite paths behind the same session check as `/home`, proxied to `ethicapp` in production and to the Vite dev server on `ethicapp:5176` in `dev.conf`, with the WebSocket upgrade for HMR. `moved-notice.node-test.mjs` covers the notice of an installation that has moved (#1333): the validation of `NGINX_MOVED_TO_URL` (`nginx/lib/moved-to-url.sh`, run with `sh`), the location of `/` in the production template and in maintenance mode with and without the notice, and the notice page, which has no script and no refresh. The parsing and location selection the suites use live in `nginx/__tests__/nginx-locations.mjs`, which replaces the include of `location = /` with the file the entrypoint writes there.
 
+#### Teacher Browser Suite
+
+`npm run test:e2e:teacher` runs a Playwright suite of the teacher app against a running Compose stack, through NGINX at `http://localhost` (#1513, epic #1501). No Dockerfile runs it, and it changes nothing in the stack's configuration. It lives in `e2e/teacher/`, a package of its own at the repository root: it drives the sign-in page of `auth-backend`, the teacher app and API of `ethicapp` and the join API of `ethicapp-student`, so it belongs to no single service, and Playwright stays out of every service's dependencies and image.
+
+It holds two kinds of tests:
+
+- Smoke (`tests/smoke.spec.js`): a teacher signs in on the sign-in page and lands on the teacher home; the home, Activities, Designs, Cases and profile pages load through the navigation without console errors. The only failed load it accepts is `/institution/logo`, which answers 404 on an installation without a logo of its own.
+- Characterization of today's activity dashboard (`tests/dashboard.spec.js`), which the React dashboard of roadmap #904 is ported against: launching an activity from the launch wizard; the activity bar and its hold-to-confirm controls (a press released at 2.4 s does nothing, one held 2.5 s starts the phase once, on a fake clock); starting the next phase, which moves the bar, the phase navigator and the responses to it; a participant's response reaching the table without a reload; the response detail panel (opened by a row, replaced by another, closed by Escape and ×); "Hide names" (group letters in a team phase, chat authors included, and numbers in an individual phase); a group's chat, read live and written by the teacher; and ending the activity.
+
+Tests find elements by role and accessible name, and compare texts with the teacher app's own catalogs (`ethicapp/frontend/assets/locales/`, and the auth frontend's for the sign-in page), so the same tests can run against the React page. Where today's markup gives them no role or name to rely on, a comment beside the locator says so.
+
+How it runs:
+
+- Data. The setup project signs the seeded teacher (`profesor@test`) and three students (`alumno1@test` to `alumno3@test`, `auth-backend/scripts/seed-users.js`) in through the auth API and keeps their signed-in states in `e2e/teacher/.auth/` (git-ignored). Each test creates its own design (an individual phase, then a team phase with chat that groups three participants, no case and no AI services) and launches an activity of it through the API; the students join with its code through `POST /student/api/sessions/join` and answer and chat through the API. The suite deletes nothing, and no test depends on what an earlier one left.
+- Locales. Two projects, `es_CL` and `en_US`, set the browser's language. `POST /users/profile` needs a reCAPTCHA token while `RECAPTCHA_ENABLED` is true, the default of `.env.shared.example`, so the suite does not change the seeded teacher's `preferred_locale`: it answers the browser's `GET /users/profile` with the project's locale (`support/fixtures.js`).
+- One test at a time (`workers: 1`), because the tests share the seeded accounts, and no retries, so a flaky test fails.
+- Browser. The installed Google Chrome, headless (`channel: "chrome"`), so a developer host downloads no browser. Where Chrome is absent, such as a CI runner, `E2E_BROWSER=chromium` uses Playwright's Chromium after `npx playwright install chromium` (add `--with-deps` on Linux).
+- Variables. `E2E_BASE_URL` (default `http://localhost`), and `E2E_TEACHER_USERNAME`, `E2E_TEACHER_PASSWORD`, `E2E_STUDENT1_USERNAME` to `E2E_STUDENT3_PASSWORD` for other accounts. They belong to the test runner, not to any service.
+
+```bash
+docker compose up --build --detach            # wait until flyway has exited and http://localhost/ answers
+npm --prefix e2e/teacher ci
+npm run test:e2e:teacher                      # both locales
+npm run test:e2e:teacher -- --project=es_CL   # one locale
+E2E_BROWSER=chromium npm run test:e2e:teacher # Playwright's Chromium
+npm --prefix e2e/teacher run report           # the HTML report of the last run
+```
+
+A failed test keeps its trace and screenshot under `e2e/teacher/test-results/` (git-ignored). The round trip between the AngularJS pages and the React shell joins the suite with sub-issue 05 of epic #1501 (#1511).
+
 ## 2. Docker Image Build Policy
 
 Some service Dockerfiles include a test stage (`backend-test`, and `frontend-test` in `ethicapp-student`) that runs lightweight tests before building the final runtime image.
@@ -238,6 +268,8 @@ Current guardrail coverage includes:
 - The React teacher app's route (#1507, epic #1501): in `ethicapp/backend`, `controllers/__tests__/teacher-app.node-test.mjs`, an in-memory Express app with a fake session over a temporary build directory: `index.html` at `/teacher/` and at client routes, with `Cache-Control: no-store`; the trailing slash added to `/teacher`; hashed files under `assets/` with `public, max-age=31536000, immutable` and other build files with `no-cache`; 404 for a missing asset, a dotfile, a path that leaves the build, a write, and every path while the app is not built; and, compared with the real `/home` router, the sign-in redirect without a session and the redirect to `/` of every role other than `P`.
 
 The broader integration regression layer is not yet consistently implemented; `ethicapp/backend` has a first suite (section 1.2). Until it exists for a touched area, changes that rely on real database behavior should be manually verified against the local Docker Compose stack and should document that limitation in PR verification notes.
+
+In the end-to-end layer, `npm run test:nginx-edge` and `npm run test:nginx-config` check the edge (section 1.3), and the teacher browser suite checks the teacher app in a browser against the Compose stack (section 1.3, "Teacher Browser Suite", #1513).
 
 ## 5. Adding or Changing Tests
 

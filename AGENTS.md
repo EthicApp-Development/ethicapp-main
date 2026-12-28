@@ -25,6 +25,7 @@ This repository is a multi-project workspace. Important areas:
 - `nginx/`: NGINX configuration for development and production environments.
 - `database/`: Flyway PostgreSQL migrations and related seed assets shared by all applications.
 - `canonical-schemas/`: JSON Schemas for portable EthicApp objects, including legacy activity designs and canonical rendered case-document representations.
+- `e2e/`: browser test suites, run against the Compose stack and never by an image build. `e2e/teacher/` is the teacher app's Playwright suite: smoke tests and characterization tests of the activity dashboard (`TESTING.md`, section 1.3).
 - `scripts/`: deployment and environment automation scripts. Many are exposed from root `package.json` scripts.
 
 > Note: some directories may appear with repository-specific names (for example `dev-ops/`, `web-nginx/`, or `postgres-db/`) depending on branch/history. Prefer existing on-disk names when implementing changes.
@@ -81,6 +82,13 @@ The legacy teacher frontend has its own `node:test` suite for helpers, services 
 
 ```bash
 cd ethicapp/frontend && npm test
+```
+
+The teacher browser suite (Playwright, `e2e/teacher/`) runs against a running Compose stack, in `es_CL` and `en_US`. No image build runs it (`TESTING.md`, section 1.3):
+
+```bash
+npm --prefix e2e/teacher ci
+npm run test:e2e:teacher
 ```
 
 Common repository-level commands (run from repository root when available):

@@ -7,12 +7,12 @@
     "node": ">=26 <27"
   },
   "scripts": {
-    "lint-js": "npx eslint './ethicapp/**/*.js' ./ethicapp/backend/ethicapp",
+    "lint-js": "npx eslint './ethicapp/**/*.js' ./ethicapp/backend/ethicapp './e2e/**/*.js' --ignore-pattern '**/playwright-report/**' --ignore-pattern '**/test-results/**'",
     "lint-html": "npx htmlhint './ethicapp/frontend/assets/static/**/*.html'",
     "lint-css": "npx stylelint './ethicapp/frontend/assets/css/**/*.css'",
     "audit:teacher-css": "node ./scripts/audit-teacher-css.mjs",
     "lint-sql": "sqlfluff lint ./database/",
-    "fix-js": "npx eslint --fix './ethicapp/**/*.js' ./ethicapp/backend/ethicapp",
+    "fix-js": "npx eslint --fix './ethicapp/**/*.js' ./ethicapp/backend/ethicapp './e2e/**/*.js' --ignore-pattern '**/playwright-report/**' --ignore-pattern '**/test-results/**'",
     "fix-css": "npx stylelint --fix './ethicapp/frontend/assets/css/**/*.css'",
     "fix-sql": "sqlfluff fix --show-lint-violations --force ./database/",
     "db:migrate": "docker compose run --rm flyway migrate",
@@ -30,6 +30,7 @@
     "test:nginx-edge": "./scripts/test-nginx-edge.sh",
     "test:nginx-config": "node --test \"nginx/**/*.node-test.mjs\"",
     "test:schemas": "node --test \"canonical-schemas/**/*.node-test.mjs\"",
+    "test:e2e:teacher": "npm --prefix e2e/teacher test --",
     "publish:ghcr": "./scripts/ghcr-build-push.sh"
   },
   "devDependencies": {
