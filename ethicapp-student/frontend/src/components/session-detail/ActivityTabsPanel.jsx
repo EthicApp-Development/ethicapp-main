@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import CaseDocumentViewer from './CaseDocumentViewer.jsx';
-import CaseMaterial from './CaseMaterial.jsx';
+import CaseDocumentViewer from '@ethicapp/shared/case-material/CaseDocumentViewer.jsx';
+import CaseMaterial from '@ethicapp/shared/case-material/CaseMaterial.jsx';
 import ExternalServiceResultPanel from './external-services/ExternalServiceResultPanel.jsx';
 import PhaseView from './phases/PhaseView.jsx';
 

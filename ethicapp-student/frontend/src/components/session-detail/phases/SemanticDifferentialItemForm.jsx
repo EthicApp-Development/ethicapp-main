@@ -1,4 +1,4 @@
-import RichText from '../../common/RichText.jsx';
+import RichText from '@ethicapp/shared/rich-text/RichText.jsx';
 import { countWords, minimumJustificationWords, scalePoints } from '../../../utils/semanticDifferentialAnswer.js';
 
 const DRAFT_NOTE_STYLES = {

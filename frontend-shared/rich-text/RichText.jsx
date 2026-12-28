@@ -1,8 +1,8 @@
 import { createElement, useMemo } from 'react';
-import { useI18n } from '../../app/providers.jsx';
-import { parseRichText } from '../../utils/richText.js';
-import { renderRichTextTree } from '../../utils/richTextElements.js';
-import VideoFacade from './VideoFacade.jsx';
+import { useI18n } from '../i18n/i18nContext.js';
+import { parseRichText } from './richText.js';
+import { renderRichTextTree } from './richTextElements.js';
+import VideoFacade from '../videos/VideoFacade.jsx';
 
 // A teacher-written text, rendered by its content type (#766): text/markdown as
 // the CommonMark subset, anything else as plain text that keeps its line breaks.

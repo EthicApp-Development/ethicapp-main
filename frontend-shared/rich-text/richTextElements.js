@@ -3,8 +3,8 @@
 // an integer `start` on numbered lists, links with a fixed target and rel, and
 // video blocks as the video facade built from the validated id only. `h` is
 // React's createElement, injected so the mapping is testable without React.
-import { isYoutubeVideoId } from './youtubeUrls.js';
-import { safeLinkHref } from './videoFacade.js';
+import { isYoutubeVideoId } from '@ethicapp/common/youtube-urls.js';
+import { safeLinkHref } from '../videos/videoFacade.js';
 
 const INLINE_ELEMENTS = { strong: 'strong', emphasis: 'em' };
 

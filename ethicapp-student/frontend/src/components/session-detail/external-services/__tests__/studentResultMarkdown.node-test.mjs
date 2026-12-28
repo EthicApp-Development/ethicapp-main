@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { renderRichTextTree } from '../../../../utils/richTextElements.js';
+import { renderRichTextTree } from '@ethicapp/shared/rich-text/richTextElements.js';
 import { parseStudentResultMarkdown } from '../student-result/studentResultMarkdown.js';
 import { EXAMPLE_NAMES, studentResultExample } from './fixtures.mjs';
 

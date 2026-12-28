@@ -1,4 +1,4 @@
-import RichText from '../../common/RichText.jsx';
+import RichText from '@ethicapp/shared/rich-text/RichText.jsx';
 import { phaseInstructions } from '../../../utils/phaseInstructions.js';
 
 // The phase's instructions above its tasks (#766). The label sits on its own

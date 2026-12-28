@@ -1,61 +1,7 @@
-function getContentRepresentation(caseDocument) {
-  if (!caseDocument || !Array.isArray(caseDocument.representations)) {
-    return null;
-  }
+import { buildPdfFallbackUrl, getPdfUrl, getRenderedImages } from './caseDocument.js';
 
-  return caseDocument.representations.find((representation) => representation.rel === 'content') ?? null;
-}
-
-function getPdfUrl(caseDocument, fallbackUrl) {
-  const contentUrl = getContentRepresentation(caseDocument)?.href ?? '';
-  return contentUrl || fallbackUrl || '';
-}
-
-function getRenderedImages(caseDocument) {
-  const documentImages = caseDocument?.documentRepresentation?.content?.images;
-  const renderedImages = Array.isArray(documentImages) ? documentImages : caseDocument?.renderedImages;
-
-  if (Array.isArray(renderedImages) && renderedImages.length > 0) {
-    return renderedImages
-      .map((image, index) => ({
-        ...image,
-        sequenceNumber: image.sequenceNumber || image.pageNumber || index + 1,
-        src: image.url || image.dataUri || ''
-      }))
-      .filter((image) => image.src)
-      .sort((left, right) => left.sequenceNumber - right.sequenceNumber);
-  }
-
-  if (!Array.isArray(caseDocument?.representations)) {
-    return [];
-  }
-
-  return caseDocument.representations
-    .filter((representation) => (
-      representation.rel === 'rendered-image' && /^image\//.test(representation.mediaType ?? '')
-    ))
-    .map((representation, index) => ({
-      sequenceNumber: representation.sequenceNumber || representation.pageNumber || index + 1,
-      pageNumber: representation.pageNumber,
-      contentType: representation.mediaType,
-      src: representation.href,
-      width: representation.width,
-      height: representation.height
-    }))
-    .filter((image) => image.src)
-    .sort((left, right) => left.sequenceNumber - right.sequenceNumber);
-}
-
-function buildPdfFallbackUrl(pdfUrl) {
-  if (typeof pdfUrl !== 'string' || pdfUrl.trim().length === 0) {
-    return '';
-  }
-
-  const normalizedPdfUrl = pdfUrl.trim();
-  const hash = '#toolbar=0&navpanes=0&scrollbar=1';
-  return normalizedPdfUrl.includes('#') ? normalizedPdfUrl : `${normalizedPdfUrl}${hash}`;
-}
-
+// The case document: its rendered page images when they exist, otherwise a
+// notice while rendering is pending or failed, and the protected PDF.
 export default function CaseDocumentViewer({ caseDocument, caseDocumentUrl, t }) {
   const renderedImages = getRenderedImages(caseDocument);
   const pdfUrl = getPdfUrl(caseDocument, caseDocumentUrl);

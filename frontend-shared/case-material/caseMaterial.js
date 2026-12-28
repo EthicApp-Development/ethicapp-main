@@ -5,8 +5,8 @@ import {
   canonicalGoogleDocumentUrl,
   googleDocumentKey,
   parseGoogleDocumentUrl
-} from './googleDocumentUrls.js';
-import { canonicalYoutubeUrl, isYoutubeVideoId } from './youtubeUrls.js';
+} from '@ethicapp/common/google-document-urls.js';
+import { canonicalYoutubeUrl, isYoutubeVideoId } from '@ethicapp/common/youtube-urls.js';
 
 const LONG_DESCRIPTION_LINES = 4;
 const LONG_DESCRIPTION_CHARACTERS = 280;

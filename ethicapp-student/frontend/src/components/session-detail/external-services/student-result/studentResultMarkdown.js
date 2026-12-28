@@ -3,10 +3,11 @@
 // numbered lists and backslash escapes. Everything else (headings, links,
 // autolinks, images, code, blockquotes, tables, rules, HTML tags and entities)
 // stays literal text. The text becomes the same tree as teacher-written rich
-// text (utils/richTextCore.js), so utils/richTextElements.js renders it, and no
-// HTML string is ever produced.
+// text (ethicapp/common/modules/rich-text.js), so
+// frontend-shared/rich-text/richTextElements.js renders it, and no HTML string
+// is ever produced.
 import MarkdownIt from 'markdown-it';
-import { parseRichText } from '../../../../utils/richText.js';
+import { parseRichText } from '@ethicapp/shared/rich-text/richText.js';
 
 // The contract's setup: the 'zero' preset keeps only paragraphs and text, and
 // leaves html, linkify and typographer off. breaks: a single line feed inside

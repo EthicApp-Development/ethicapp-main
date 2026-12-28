@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo } from 'react';
-import { indexCaseVideos } from '../utils/videoFacade.js';
+import { indexCaseVideos } from './videoFacade.js';
 
 // The activity case's videos (#786), so a video facade anywhere in the
 // activity can show its duration and availability. Outside a provider, or

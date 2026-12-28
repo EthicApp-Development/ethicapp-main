@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { useI18n } from '../../app/providers.jsx';
-import { useCaseVideoMetadata } from '../../context/CaseVideosContext.jsx';
-import { describeVideo, VIDEO_PLAYER_ALLOW, videoPlayerUrl } from '../../utils/videoFacade.js';
+import { useI18n } from '../i18n/i18nContext.js';
+import { useCaseVideoMetadata } from './CaseVideosContext.jsx';
+import { describeVideo, VIDEO_PLAYER_ALLOW, videoPlayerUrl } from './videoFacade.js';
 
 // A YouTube video in teacher-written text (#786, epic #779). Until the student
 // taps it, it is a generic EthicApp card that requests nothing from YouTube or
