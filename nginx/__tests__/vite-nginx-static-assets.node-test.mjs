@@ -1,7 +1,8 @@
 // The Vite plugin that serves nginx/static under `vite` and `vite preview`
 // (#999) must agree with NGINX, and must serve nothing else:
 //
-// - the three SPAs keep byte-identical copies of the plugin;
+// - the SPAs keep byte-identical copies of the plugin; the teacher app
+//   (#1507) loads the files at their root paths, so its prefix is not listed;
 // - for every file in nginx/static/{fonts,favicon,logos}, at the root and
 //   under each SPA prefix, both NGINX configurations select a location that
 //   serves the same file the plugin does, so a pattern added on one side only
@@ -21,7 +22,12 @@ import { CONFIGS, selectLocation, serverLocations } from "./nginx-locations.mjs"
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const STATIC_ROOT = path.join(REPO_ROOT, "nginx/static");
 const NGINX_STATIC_ROOT = "/usr/share/nginx/html/static";
-const SPAS = ["auth-backend/frontend", "management-console/frontend", "ethicapp-student/frontend"];
+const SPAS = [
+    "auth-backend/frontend",
+    "management-console/frontend",
+    "ethicapp-student/frontend",
+    "ethicapp/teacher-app",
+];
 const PLUGIN_PATHS = SPAS.map(spa => path.join(REPO_ROOT, spa, "vite/nginx-static-assets.js"));
 const PREFIXES = ["", "/auth", "/student", "/mng"];
 
@@ -118,14 +124,14 @@ function request(middleware, url, method = "GET") {
 }
 
 describe("the Vite plugin for nginx/static (#999)", () => {
-    it("is identical in the three SPAs", () => {
+    it("is identical in every SPA", () => {
         const [first, ...others] = PLUGIN_PATHS.map(file => fs.readFileSync(file, "utf8"));
         for (const [index, other] of others.entries()) {
             assert.equal(other, first, `${PLUGIN_PATHS[index + 1]} differs from ${PLUGIN_PATHS[0]}`);
         }
     });
 
-    it("is wired into the three SPAs' Vite configurations", () => {
+    it("is wired into every SPA's Vite configuration", () => {
         for (const spa of SPAS) {
             const config = fs.readFileSync(path.join(REPO_ROOT, spa, "vite.config.js"), "utf8");
             assert.match(config, /import nginxStaticAssets from '\.\/vite\/nginx-static-assets\.js';/u, spa);

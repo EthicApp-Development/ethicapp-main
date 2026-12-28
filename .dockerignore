@@ -12,5 +12,6 @@ management-console/frontend/dist/
 # Built inside the image; local copies may hold stale bundles.
 ethicapp/frontend/assets/js/dist/
 ethicapp/frontend/assets/css/dist/
+ethicapp/teacher-app/dist/
 
 npm-debug.log*

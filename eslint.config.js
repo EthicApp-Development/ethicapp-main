@@ -10,6 +10,9 @@ export default [
             "ethicapp/frontend/assets/libs/*.js",
             "ethicapp/frontend/assets/js/assets-bundle.js",
             "**/*.ejs",
+            // The React teacher app follows the React frontends' style (#1507);
+            // its lint configuration comes with #1512.
+            "ethicapp/teacher-app/**",
         ],
     },
     js.configs.recommended,

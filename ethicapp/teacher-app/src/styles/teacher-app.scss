@@ -1,0 +1,12 @@
+// Bootstrap 5 with its default theme. The teacher app's own variables and
+// overrides go before and after it as the shell takes shape (#1511).
+@use 'bootstrap/scss/bootstrap';
+
+:root {
+  // Nunito comes from nginx/static (index.html).
+  --bs-body-font-family: 'Nunito', var(--bs-font-sans-serif);
+}
+
+.teacher-app-logo {
+  height: 3rem;
+}
