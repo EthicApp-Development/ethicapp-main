@@ -1,15 +1,6 @@
-import { useSyncExternalStore } from 'react';
 import { useI18n } from '@ethicapp/shared/i18n/i18nContext.js';
 import { sessionExpiry } from './sessionExpiry.js';
-
-/**
- * `{ requestId }` once the session expired, null before; re-renders when the
- * flow starts.
- * @param {ReturnType<import('./sessionExpiry.js').createSessionExpiryFlow>} [flow]
- */
-export function useSessionExpiry(flow = sessionExpiry) {
-  return useSyncExternalStore(flow.subscribe, flow.getSnapshot, flow.getSnapshot);
-}
+import { useSessionExpiry } from './useSessionExpiry.js';
 
 /**
  * The notice shown while the redirect to sign-in is pending, with the
