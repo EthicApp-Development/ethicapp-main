@@ -228,8 +228,11 @@ The newer frontends use React + Vite:
 - `auth-backend/frontend`
 - `ethicapp-student/frontend`
 - `management-console/frontend`
+- `ethicapp/teacher-app`, the React teacher frontend (epic #1501), served under `/teacher/`
 
 In the Docker development flow, Vite is started by the root `docker-compose.yml`. For focused work inside a subproject, use that subproject's local npm scripts.
+
+The teacher app has no service of its own. The `ethicapp` image builds it (`npm run build` in `ethicapp/teacher-app`, in a stage of `ethicapp/Dockerfile`), and the `ethicapp` backend serves the build under `/teacher/` to role `P`, with the same session as `/home`. In development, the `ethicapp` container's entrypoint starts its Vite dev server on port 5176, and NGINX proxies `/teacher/` to it (`nginx/conf.d/dev.conf`), so `http://localhost/teacher/` updates through HMR as you edit `ethicapp/teacher-app/src/`. NGINX checks the session there; the role check belongs to the backend, which serves only the build.
 
 ## 8. Tests
 

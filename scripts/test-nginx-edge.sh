@@ -140,6 +140,22 @@ run_cases() {
   check "backend outage, POST navigation" 502 text/html "$page" \
     "${nav[@]}" "${valid[@]}" --request POST "$base/sessions/join/abc123"
 
+  # The teacher app (#1507): behind the session check in both configurations
+  # (the general location in production, its own in dev.conf), then proxied
+  # (to ethicapp or its Vite dev server, both down here), HMR socket included.
+  local hmr=(--header 'Connection: Upgrade' --header 'Upgrade: websocket'
+    --header 'Sec-Fetch-Mode: websocket')
+  check "teacher app, expired session, navigation" 302 text/html 'Location: /auth/login' \
+    "${nav[@]}" "$base/teacher/"
+  check "teacher app client route, expired session, API call" 401 application/json \
+    '{"status":"expired"}' "${api[@]}" "$base/teacher/activities/42"
+  check "teacher app HMR socket, expired session" 401 application/json '{"status":"expired"}' \
+    "${hmr[@]}" "$base/teacher/?token=abc"
+  check "teacher app, backend outage, navigation" 502 text/html "$page" \
+    "${nav[@]}" "${valid[@]}" "$base/teacher/activities/42"
+  check "teacher app HMR socket, backend outage" 502 application/json '{"status":"unavailable"}' \
+    "${hmr[@]}" "${valid[@]}" "$base/teacher/?token=abc"
+
   check "auth check outage, API call" 500 application/json '{"status":"unavailable"}' \
     "${api[@]}" "${broken[@]}" "$base/student/api/session"
   check "auth check outage, navigation" 500 text/html "$page" \
@@ -207,9 +223,11 @@ run_cases() {
     "${api[@]}" "${valid[@]}" --request POST "$base/api/admin/impersonation/stop"
   # Shared assets from nginx/static (#999), without a session, at the root and
   # under each SPA prefix. The `^~` locations of /auth/ and /mng/ used to send
-  # their logo URLs to the SPA, which answered with its index.html.
+  # their logo URLs to the SPA, which answered with its index.html. Vite's
+  # dev server requests them under /teacher/ for the teacher app (#1507),
+  # whose dev.conf location would otherwise answer with its index.html.
   local prefix
-  for prefix in "" /auth /student /mng; do
+  for prefix in "" /auth /student /mng /teacher; do
     check "logo at ${prefix}/images/logos/" 200 image/svg+xml 'svg' \
       "$base$prefix/images/logos/ethicapp-logo.svg"
     check "logo at ${prefix}/assets/images/logos/" 200 image/png 'Content-Length' \

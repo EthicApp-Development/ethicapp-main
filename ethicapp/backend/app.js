@@ -12,6 +12,7 @@ import assetVersions from "express-asset-versions";
 import { getLegacySessionMiddleware } from "./config/session.config.js";
 
 import teacherHome from "./controllers/teacher-home.js";
+import teacherApp from "./controllers/teacher-app.js";
 import user_profile from "./controllers/users/user-profile.js";
 import impersonation from "./controllers/users/impersonation.js";
 import aiServicesAdmin from "./controllers/admin/ai-services.js";
@@ -139,6 +140,8 @@ app.locals.ETHICAPP_BUILD_HASH = ETHICAPP_BUILD_HASH;
 await externalServicesRegistry.initialize();
 
 app.use("/", requireLegacyAuth, teacherHome);
+// The React teacher app under /teacher/, for role "P" as /home (#1507).
+app.use("/", requireLegacyAuth, teacherApp);
 app.use("/", requireLegacyAuth, user_profile);
 app.use("/", requireLegacyAuth, impersonation);
 app.use("/", requireLegacyAuth, aiServicesAdmin);

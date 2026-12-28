@@ -31,6 +31,17 @@ COPY database/seeds/canonical-activities/manifest.json /database/seeds/canonical
 # the build if a test leaves a handle open that keeps the run alive (#1340).
 RUN timeout 1800 npm test && touch /tmp/backend-tests-passed
 
+# The React teacher app (#1507, epic #1501), built with Vite. The final image
+# keeps only its build, which the backend serves under /teacher/
+# (backend/controllers/teacher-app.js).
+FROM node:26 AS teacher-app-build
+
+WORKDIR /app/teacher-app
+COPY ethicapp/teacher-app/package*.json ./
+RUN npm ci --no-audit --no-fund
+COPY ethicapp/teacher-app ./
+RUN npm run build
+
 FROM node:26
 
 ARG DEBIAN_FRONTEND=noninteractive
@@ -60,6 +71,7 @@ COPY ethicapp/backend /app/backend
 COPY ethicapp/common /app/common
 COPY ethicapp/frontend /app/frontend
 COPY ethicapp/scripts /app/scripts
+COPY --from=teacher-app-build /app/teacher-app/dist /app/teacher-app/dist
 COPY database/seeds /database/seeds
 # The copies of ethicapp-ai-additions' student result schemas, against which
 # documents published to students are validated (#1131). The backend reads

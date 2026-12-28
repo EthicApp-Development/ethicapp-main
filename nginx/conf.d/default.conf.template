@@ -108,6 +108,15 @@ server {
         access_log off;
     }
 
+    # The teacher app (#1507): Vite's dev server prefixes the root paths of its
+    # index.html with the base, /teacher/; its build keeps them at the root.
+    location ^~ /teacher/static/fonts/ {
+        alias /usr/share/nginx/html/static/fonts/;
+        expires 30d;
+        add_header Cache-Control "public, max-age=2592000";
+        access_log off;
+    }
+
     # ---------------------------------------
     # Shared public favicon assets
     # ---------------------------------------
@@ -118,14 +127,14 @@ server {
         access_log off;
     }
 
-    location ~ ^/(auth|student|mng)/favicon/(.+)$ {
+    location ~ ^/(auth|student|mng|teacher)/favicon/(.+)$ {
         alias /usr/share/nginx/html/static/favicon/$2;
         expires 30d;
         add_header Cache-Control "public, max-age=2592000";
         access_log off;
     }
 
-    location ~ ^/(auth|student|mng)/(favicon\.ico|favicon\.svg|apple-touch-icon\.png|site\.webmanifest)$ {
+    location ~ ^/(auth|student|mng|teacher)/(favicon\.ico|favicon\.svg|apple-touch-icon\.png|site\.webmanifest)$ {
         alias /usr/share/nginx/html/static/favicon/$2;
         expires 30d;
         add_header Cache-Control "public, max-age=2592000";
@@ -226,7 +235,7 @@ server {
         access_log off;
     }
 
-    location ~ ^/(auth|student|mng)/(images|assets/images)/logos/(.+)$ {
+    location ~ ^/(auth|student|mng|teacher)/(images|assets/images)/logos/(.+)$ {
         alias /usr/share/nginx/html/static/logos/$3;
         expires 30d;
         add_header Cache-Control "public, max-age=2592000";

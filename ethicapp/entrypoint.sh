@@ -72,6 +72,15 @@ start_asset_watcher() {
   WATCH_PIDS="$WATCH_PIDS $!"
 }
 
+# The React teacher app's Vite dev server (#1507), on the port, base and host
+# of teacher-app/vite.config.js (5176, /teacher/). NGINX proxies /teacher/ to
+# it in development (nginx/conf.d/dev.conf), HMR included.
+start_teacher_app_dev_server() {
+  echo "Starting EthicApp teacher app dev server..."
+  (cd /app/teacher-app && exec ./node_modules/.bin/vite) &
+  WATCH_PIDS="$WATCH_PIDS $!"
+}
+
 # Runs the canonical activity seed when ETHICAPP_SEED_CANONICAL_ACTIVITIES is
 # exactly "true". The first argument is the value an unset or empty variable
 # takes: a development start seeds unless the variable turns it off, and a
@@ -165,6 +174,9 @@ if [ "$NODE_ENV" = "development" ]; then
   else
     echo "EthicApp frontend asset watcher disabled."
   fi
+
+  install_dependencies /app/teacher-app node_modules/vite
+  start_teacher_app_dev_server
 fi
 
 cd /app/backend
