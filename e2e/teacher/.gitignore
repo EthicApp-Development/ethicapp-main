@@ -1,0 +1,6 @@
+# Signed-in browser states written by the setup project
+/.auth/
+# Playwright's results, reports and traces
+/test-results/
+/playwright-report/
+/blob-report/
