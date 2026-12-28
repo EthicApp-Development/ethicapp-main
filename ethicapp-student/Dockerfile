@@ -1,21 +1,25 @@
 # Build context: the repository root (`docker build -f ethicapp-student/Dockerfile .`),
-# because the frontend tests compare this service's copies of shared code with
-# their sources elsewhere in the repository (#1274).
+# because the frontend imports code from frontend-shared/ and
+# ethicapp/common/modules/ (#1508), and its tests read contracts kept elsewhere
+# in the repository.
 
 # -----------------------------
 # Stage 1: run frontend tests
 # -----------------------------
 FROM node:26-alpine AS frontend-test
 
-# Same layout as the repository, so the tests find the shared files at the
-# same path relative to themselves.
+# Same layout as the repository, so the frontend finds the shared folders at
+# the same paths relative to itself (vite.config.js, package.json "test").
 WORKDIR /repo/ethicapp-student/frontend
 COPY ethicapp-student/frontend/package*.json ./
 RUN npm ci
 COPY ethicapp-student/frontend ./
 # Rich text fixtures (#764).
 COPY canonical-schemas/rich-text /repo/canonical-schemas/rich-text
-# Shared modules this frontend keeps a copy of.
+# Shared frontend code and its tests, run by `npm test` (#1508).
+COPY frontend-shared /repo/frontend-shared
+# The modules of ethicapp/common/modules/ that frontend-shared/ imports through
+# the `@ethicapp/common` alias.
 COPY ethicapp/common/modules/rich-text.js \
      ethicapp/common/modules/youtube-urls.js \
      ethicapp/common/modules/google-document-urls.js \
