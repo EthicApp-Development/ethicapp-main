@@ -39,6 +39,12 @@ FROM node:26 AS teacher-app-build
 WORKDIR /app/teacher-app
 COPY ethicapp/teacher-app/package*.json ./
 RUN npm ci --no-audit --no-fund
+# What the app imports from outside its folder, at the same paths relative to
+# it as in the repository: the shared frontend code (#1508), the common
+# modules it imports, and the teacher catalogs (vite.config.js aliases).
+COPY frontend-shared /frontend-shared
+COPY ethicapp/common/modules /ethicapp/common/modules
+COPY ethicapp/frontend/assets/locales /app/frontend/assets/locales
 COPY ethicapp/teacher-app ./
 RUN npm run build
 

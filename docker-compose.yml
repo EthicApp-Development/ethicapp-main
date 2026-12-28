@@ -63,6 +63,10 @@ services:
       - ethicapp_backend_node_modules:/app/backend/node_modules
       - ethicapp_frontend_node_modules:/app/frontend/node_modules
       - ethicapp_teacher_app_node_modules:/app/teacher-app/node_modules
+      # Shared frontend code for the teacher app's dev server, at the same
+      # paths relative to it as in the repository (#1508, epic #1501).
+      - ./frontend-shared:/frontend-shared:ro
+      - ./ethicapp/common/modules:/ethicapp/common/modules:ro
       - uploads:/app/backend/uploads
     depends_on:
       flyway:

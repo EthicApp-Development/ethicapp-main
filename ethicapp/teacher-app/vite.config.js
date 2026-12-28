@@ -1,21 +1,44 @@
-import { defineConfig } from 'vite';
+import { fileURLToPath } from 'node:url';
+import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import react from '@vitejs/plugin-react';
 import nginxStaticAssets from './vite/nginx-static-assets.js';
+import { SHARED_ALIASES, SHARED_PEER_DEPENDENCIES } from '../../frontend-shared/tooling/shared-config.mjs';
 
 // The teacher app (#1507, epic #1501). The ethicapp backend serves the build
 // under /teacher/ (backend/controllers/teacher-app.js); in development the
 // ethicapp container runs this dev server (entrypoint.sh) and NGINX proxies
 // /teacher/ to it (nginx/conf.d/dev.conf), WebSocket upgrade included for HMR.
 
+// The teacher translation catalogs, shared with the AngularJS app during the
+// migration (epic #1501, #1509): ethicapp/frontend/assets/locales/.
+export const TEACHER_LOCALES_DIR = fileURLToPath(new URL('../frontend/assets/locales', import.meta.url));
+
+// Import aliases: the shared frontend code (#1508) and the teacher catalogs.
+export const TEACHER_APP_ALIASES = Object.freeze({
+  ...SHARED_ALIASES,
+  '@ethicapp/teacher-locales': TEACHER_LOCALES_DIR
+});
+
 export default defineConfig({
   // The shared logo, favicons, manifest and font from nginx/static, under
   // `vite` and `vite preview` only (#999).
   plugins: [react(), nginxStaticAssets()],
   base: '/teacher/',
+  resolve: {
+    // `@ethicapp/shared/...`, `@ethicapp/common/...` and
+    // `@ethicapp/teacher-locales/...`. Bare imports of shared files resolve
+    // from this app, so the bundle holds a single React and markdown-it.
+    alias: TEACHER_APP_ALIASES,
+    dedupe: Object.keys(SHARED_PEER_DEPENDENCIES)
+  },
   server: {
     host: '0.0.0.0',
     port: 5176,
-    strictPort: true
+    strictPort: true,
+    fs: {
+      // The dev server serves files outside this app only from these folders.
+      allow: [searchForWorkspaceRoot(process.cwd()), ...Object.values(TEACHER_APP_ALIASES)]
+    }
   },
   preview: {
     host: '0.0.0.0',
