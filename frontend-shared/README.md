@@ -11,7 +11,7 @@ The folder has no `package.json` and no `node_modules`. Each consuming app impor
 | `rich-text/` | `RichText.jsx`, which renders teacher-written text by content type; `richText.js`, the parser bound to markdown-it; `richTextElements.js`, the tree-to-elements mapping (#764, #766, #786). |
 | `videos/` | `VideoFacade.jsx`, the YouTube facade; `videoFacade.js`, its pure helpers; `CaseVideosContext.jsx`, the case's video metadata by id (#786). |
 | `case-material/` | `CaseDocumentViewer.jsx` and `caseDocument.js`, the rendered case pages with the protected PDF as fallback; `CaseMaterial.jsx` and `caseMaterial.js`, the case's videos and Google documents (#788, #794). |
-| `i18n/` | `translator.js`, the catalog translator (`t(key, params)`, `{{ name }}` placeholders); `i18nContext.js`, the `{ locale, t }` context the components read. |
+| `i18n/` | `translator.js`, the catalog translator (`t(key, params)`, `{{ name }}` placeholders); `i18nContext.js`, the `{ locale, t }` context the components read; `locales.js`, the canonical locale rule (`es`, `es_*` → `es_CL`, else `en_US`) and the browser's preference under it; `catalogs.js`, catalog helpers (`mergeCatalogs`, `catalogText`, `placeholdersOf`); `componentCatalogs.js`, the shared components' own texts in both locales (#1509). |
 | `tooling/` | `shared-config.mjs`, the aliases and peer dependencies; `node-test-aliases.mjs`, the same aliases for the Node test runner. |
 
 Tests sit in `__tests__/` beside the code. Pure logic lives in `.js` modules, tested in `*.node-test.mjs` files that the Node test runner checks without a browser or a JSX transform; `ethicapp-student/frontend` runs them. Component rendering tests are `*.test.jsx` files, which the teacher app's Vitest suite runs with Testing Library on happy-dom (#1512, `TESTING.md` section 1.1).
@@ -47,7 +47,7 @@ Each consuming app declares these in its `dependencies`:
 
 ## What the components expect from the app
 
-- **Translations.** `RichText` and `VideoFacade` read `t` from `I18nContext` (`i18n/i18nContext.js`), so the app provides that context with its own translator. `CaseDocumentViewer` and `CaseMaterial` take `t` as a prop. The keys they use are under `sessionDetail.` (search the folder for `sessionDetail.` to list them), and each app's catalogs must hold them in `es_CL` and `en_US`.
+- **Translations.** `RichText` and `VideoFacade` read `t` from `I18nContext` (`i18n/i18nContext.js`), so the app provides that context with its own translator. `CaseDocumentViewer` and `CaseMaterial` take `t` as a prop. The keys they use are under `sessionDetail.`, and `i18n/componentCatalogs.js` holds their texts in `es_CL` and `en_US`; a test checks that every `sessionDetail.` key a shared file uses is there, and that it holds no other. An app whose catalogs lack them merges `COMPONENT_CATALOGS` under its own with `mergeCatalogs`, as the teacher app does (`ethicapp/teacher-app/src/i18n/catalogs.js`). The student app's catalogs still hold their own copy of these texts.
 - **Video metadata.** `VideoFacade` reads durations and availability from `CaseVideosProvider` (`videos/CaseVideosContext.jsx`); outside a provider, no video has metadata.
 - **Styles.** The components use Bootstrap 5 classes and the `rich-text`, `video-facade*`, `case-material*` and `case-document-*` classes, whose rules are still in `ethicapp-student/frontend/src/styles/student.css`. A second app needs those rules too, until they move here.
 
