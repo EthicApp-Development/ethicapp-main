@@ -71,11 +71,7 @@ export function twoPhaseDesign(title) {
 /** Saves `design` as a design of the teacher's; resolves with its id. */
 export async function createDesign(teacher, design) {
     const body = await json(await teacher.post("/designs", { data: { design } }), "POST /designs");
-    const id = body.id ?? body.result?.id ?? body.design?.id;
-    if (!id) {
-        throw new Error(`POST /designs answered without an id: ${JSON.stringify(body)}`);
-    }
-    return id;
+    return body.id;
 }
 
 /**
@@ -100,10 +96,14 @@ export async function joinActivity(student, code) {
     }), "POST /student/api/sessions/join");
 }
 
-/** The teacher starts the activity's next phase (`expectedPhaseNumber`). */
-export async function startNextPhase(teacher, sessionId, expectedPhaseNumber) {
+/**
+ * The teacher starts the activity's next phase. `currentPhaseNumber` is the
+ * number of the phase in progress, 0 before the first: the server refuses
+ * the start if another request moved the activity first.
+ */
+export async function startNextPhase(teacher, sessionId, currentPhaseNumber) {
     return json(await teacher.post(`/activities/${sessionId}/phases/next`, {
-        data: { expectedPhaseNumber },
+        data: { expectedPhaseNumber: currentPhaseNumber },
     }), "POST /activities/:id/phases/next");
 }
 
@@ -113,7 +113,11 @@ export async function studentId(student) {
     return body.uid;
 }
 
-/** The phase in progress as the student sees it (`current_phase_state`). */
+/**
+ * The phase in progress as the student sees it (`current_phase_state`): its
+ * item instances (`tasks`) and, in a phase with chat, the student's group's
+ * room (`chatRoomId`).
+ */
 export async function currentPhase(student, sessionId) {
     const body = await json(await student.get(`/activities/${sessionId}/current_phase_state`, {
         params: { invalidate: true },
@@ -127,12 +131,6 @@ export async function submitResponse(student, sessionId, { itemInstanceId, value
     return json(await student.post(`/activities/${sessionId}/response`, {
         data: { itemInstanceId, body: responseBody },
     }), "POST /activities/:id/response");
-}
-
-/** The student's group in a phase, with its chat room. */
-export async function studentGroup(student, phaseId, userId) {
-    return json(await student.get(`/phases/${phaseId}/user_group/${userId}`),
-        "GET /phases/:id/user_group/:user_id");
 }
 
 /** A participant writes in a chat room. */
