@@ -140,6 +140,22 @@ run_cases() {
   check "backend outage, POST navigation" 502 text/html "$page" \
     "${nav[@]}" "${valid[@]}" --request POST "$base/sessions/join/abc123"
 
+  # The teacher app (#1507): behind the session check in both configurations
+  # (the general location in production, its own in dev.conf), then proxied
+  # (to ethicapp or its Vite dev server, both down here), HMR socket included.
+  local hmr=(--header 'Connection: Upgrade' --header 'Upgrade: websocket'
+    --header 'Sec-Fetch-Mode: websocket')
+  check "teacher app, expired session, navigation" 302 text/html 'Location: /auth/login' \
+    "${nav[@]}" "$base/teacher/"
+  check "teacher app client route, expired session, API call" 401 application/json \
+    '{"status":"expired"}' "${api[@]}" "$base/teacher/activities/42"
+  check "teacher app HMR socket, expired session" 401 application/json '{"status":"expired"}' \
+    "${hmr[@]}" "$base/teacher/?token=abc"
+  check "teacher app, backend outage, navigation" 502 text/html "$page" \
+    "${nav[@]}" "${valid[@]}" "$base/teacher/activities/42"
+  check "teacher app HMR socket, backend outage" 502 application/json '{"status":"unavailable"}' \
+    "${hmr[@]}" "${valid[@]}" "$base/teacher/?token=abc"
+
   check "auth check outage, API call" 500 application/json '{"status":"unavailable"}' \
     "${api[@]}" "${broken[@]}" "$base/student/api/session"
   check "auth check outage, navigation" 500 text/html "$page" \
