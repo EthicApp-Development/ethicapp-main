@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { legacyUserApi, studentApi } from '../../../api/studentApi.js';
-import { createRealtimeConnectionMonitor } from '../../../services/realtimeConnectionMonitor.js';
+import { createRealtimeConnectionMonitor } from '@ethicapp/shared/realtime/realtimeConnectionMonitor.js';
+import { classifyApiError } from '../../../api/apiErrors.js';
 import { getStudentSocket } from '../../../services/studentSocket.js';
 import { createActivityChangeSync } from '../activityChanges.js';
 import { joinActivityRooms } from '../activitySocketRooms.js';
@@ -85,6 +86,7 @@ export function useActivityRealtimeSync({
     const activeSessionId = Number(selectedSession.id);
     const connectionMonitor = createRealtimeConnectionMonitor({
       checkSession: () => studentApi.get('session'),
+      classifyError: classifyApiError,
       onIssue: (issue) => {
         if (!isUnmounted) setRealtimeIssue(issue);
       },

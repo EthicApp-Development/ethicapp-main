@@ -1,16 +1,12 @@
 // Classifies failed API calls so the UI can tell an expired session, an outage
 // and an application refusal apart. The NGINX edge answers API calls with
 // 401 {"status":"expired"} and {"status":"unavailable"} for its own failures,
-// and sends X-Request-Id on every response.
+// and sends X-Request-Id on every response. The kinds are shared with the
+// teacher app and the realtime connection monitor (frontend-shared/api/).
 
-export const API_ERROR_KINDS = Object.freeze({
-  EXPIRED: 'expired',
-  FORBIDDEN: 'forbidden',
-  UNAVAILABLE: 'unavailable',
-  NETWORK: 'network',
-  TIMEOUT: 'timeout',
-  APPLICATION: 'application'
-});
+import { API_ERROR_KINDS } from '@ethicapp/shared/api/apiErrorKinds.js';
+
+export { API_ERROR_KINDS };
 
 const TIMEOUT_CODES = new Set(['ECONNABORTED', 'ETIMEDOUT']);
 const GATEWAY_STATUSES = new Set([502, 503, 504]);
