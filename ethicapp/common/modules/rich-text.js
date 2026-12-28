@@ -6,8 +6,8 @@
 // This module imports nothing: callers pass the markdown-it class and the
 // YouTube URL functions of ethicapp/common/modules/youtube-urls.js, so the
 // backend, the teacher frontend and ethicapp-student each resolve their own.
-// ethicapp-student builds separately and keeps a byte-identical copy of this
-// file (src/utils/richTextCore.js), which its tests compare with this one.
+// ethicapp-student and frontend-shared/ import this file through the
+// `@ethicapp/common` alias (frontend-shared/README.md, #1508).
 
 const TEXT_MARKDOWN = "text/markdown";
 

@@ -5,9 +5,8 @@
 // URLs are the ones spike #790 chose: /preview for link-shared files, and
 // Google's own published form for documents published to the web.
 //
-// This module imports nothing. ethicapp-student builds separately and keeps a
-// byte-identical copy (src/utils/googleDocumentUrls.js), which its tests
-// compare with this one.
+// This module imports nothing. ethicapp-student and frontend-shared/ import
+// it through the `@ethicapp/common` alias (frontend-shared/README.md, #1508).
 
 /** How a document is shared: a Drive file id, or a "published to the web" id. */
 export const GOOGLE_DOCUMENT_KINDS = Object.freeze(["drive_file", "published"]);

@@ -1,6 +1,6 @@
 // Pure helpers for rich text links and the video facade (#786, epic #779).
 // Kept free of React so the node tests can check them directly.
-import { canonicalYoutubeUrl, isYoutubeVideoId, youtubeEmbedUrl } from './youtubeUrls.js';
+import { canonicalYoutubeUrl, isYoutubeVideoId, youtubeEmbedUrl } from '@ethicapp/common/youtube-urls.js';
 
 // What the parser already guarantees for a link's href (an http or https URL
 // with a host), checked again so a renderer never emits anything else.

@@ -15,6 +15,8 @@ This repository is a multi-project workspace. Important areas:
   - Owns the password strength rule (`services/password-policy.js`), published read-only at `GET /api/auth/password-policy` for the frontends' checklists.
   - `POST /api/auth/admin/users` (an administrator creates a student or teacher account, active and confirmed, and auth-backend sends a welcome email without the password, #1170) and `POST /api/auth/admin/users/:id/password` (an administrator sets a student's or teacher's password, #889) are internal: they require the internal service token and a role `S` session, only `management-console` calls them, and NGINX answers 404 for `/api/auth/admin/users` and everything under it at the edge in any letter case.
 - `ethicapp-student/`: new student-focused application under active development (Vite + React 19 (JS) + Express).
+  - Its frontend imports shared code through the `@ethicapp/shared` (`frontend-shared/`) and `@ethicapp/common` (`ethicapp/common/modules/`) aliases, in `vite.config.js` and in its `npm test` setup (`test/register-shared-aliases.mjs`).
+- `frontend-shared/`: frontend code that more than one app uses (rich text, the video facade, the case document viewer and material, the translator), with its tests. It has no package of its own: each consuming app aliases it, installs the packages it needs (`markdown-it`, `react`) and runs its tests. Its `README.md` explains how an app adopts it.
 - `management-console/`: super-admin management application for single-tenant operations (React + Vite + Bootstrap 5 frontend, Express backend, PostgreSQL access, and i18n aligned with `auth-backend`).
   - Base path is `/mng` (by design, avoid predictable `/admin` paths).
   - Uses auth proxy headers (`X-User-Id`, `X-User-Role`) and requires role `S`.
@@ -262,7 +264,7 @@ those images.
 | --- | --- | --- |
 | `ethicapp` | `ethicapp` | `ethicapp/`, `canonical-schemas/`, `database/seeds/`, `external-mock-service/student-result.js` |
 | `auth-backend` | `ethicapp-auth-backend` | `auth-backend/` |
-| `ethicapp-student` | `ethicapp-student` | `ethicapp-student/` |
+| `ethicapp-student` | `ethicapp-student` | `ethicapp-student/`, `frontend-shared/`, the `ethicapp/common/modules/` files it imports |
 | `management-console` | `ethicapp-management-console` | `management-console/` |
 | `nginx` | `ethicapp-nginx` | `nginx/` |
 | `db-migrations` | `ethicapp-db-migrations` | `database/` (`database/migrations/`) |

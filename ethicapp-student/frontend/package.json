@@ -10,7 +10,7 @@
     "dev": "vite --host 0.0.0.0 --port 5174",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4174",
-    "test": "node --test \"src/**/*.node-test.mjs\""
+    "test": "node --import ./test/register-shared-aliases.mjs --test \"src/**/*.node-test.mjs\" \"../../frontend-shared/**/*.node-test.mjs\""
   },
   "dependencies": {
     "@popperjs/core": "^2.11.8",

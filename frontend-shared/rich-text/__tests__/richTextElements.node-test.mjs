@@ -4,7 +4,7 @@ import test from 'node:test';
 import { parseRichText } from '../richText.js';
 import { renderRichTextTree } from '../richTextElements.js';
 
-const ROOT = new URL('../../../../../', import.meta.url);
+const ROOT = new URL('../../../', import.meta.url);
 const { cases } = JSON.parse(readFileSync(new URL('canonical-schemas/rich-text/fixtures.json', ROOT), 'utf8'));
 const ALLOWED_TAGS = new Set(['p', 'ul', 'ol', 'li', 'strong', 'em', 'br', 'a', 'span']);
 const LINK_PROPS = { target: '_blank', rel: 'noopener noreferrer' };

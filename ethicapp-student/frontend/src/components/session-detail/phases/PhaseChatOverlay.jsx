@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { legacyUserApi } from '../../../api/studentApi.js';
 import { useComposingNotices } from '../../../pages/session-detail/hooks/useComposingNotices.js';
 import { useComposingSignal } from '../../../pages/session-detail/hooks/useComposingSignal.js';
-import RichText from '../../common/RichText.jsx';
+import RichText from '@ethicapp/shared/rich-text/RichText.jsx';
 import AtsFeedbackBubble from './AtsFeedbackBubble.jsx';
 import ChatComposingNotice from './ChatComposingNotice.jsx';
 import { MARKDOWN, chatMessageRequest, chatRoomMessages, chatSendErrorMessage } from '../../../utils/chatRoomMessages.js';

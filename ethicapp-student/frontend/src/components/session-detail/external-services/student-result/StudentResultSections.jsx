@@ -1,5 +1,5 @@
 import { createElement, useMemo } from 'react';
-import { renderRichTextTree } from '../../../../utils/richTextElements.js';
+import { renderRichTextTree } from '@ethicapp/shared/rich-text/richTextElements.js';
 import { comparisonTrendKey } from './studentResultDocument.js';
 import { disclosureKeyAction } from './disclosure.js';
 import { parseStudentResultMarkdown } from './studentResultMarkdown.js';

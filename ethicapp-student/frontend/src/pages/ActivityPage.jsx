@@ -10,7 +10,7 @@ import DeadlineDraftNotice from '../components/session-detail/DeadlineDraftNotic
 import PhaseTimer from '../components/session-detail/PhaseTimer.jsx';
 import SessionMetadata from '../components/session-detail/SessionMetadata.jsx';
 import WaitingStatePanel from '../components/session-detail/WaitingStatePanel.jsx';
-import { CaseVideosProvider } from '../context/CaseVideosContext.jsx';
+import { CaseVideosProvider } from '@ethicapp/shared/videos/CaseVideosContext.jsx';
 import { useStudentActivityState } from '../context/StudentActivityStateContext.jsx';
 import { errorLogDetails } from '../utils/logDetails.js';
 import { useActivityChangeNotices } from './session-detail/hooks/useActivityChangeNotices.js';

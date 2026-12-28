@@ -1,10 +1,10 @@
 import { useId, useMemo, useState } from 'react';
-import VideoFacade from '../common/VideoFacade.jsx';
+import VideoFacade from '../videos/VideoFacade.jsx';
 import {
   CASE_DOCUMENT_DISPLAY,
   caseMaterialDocuments,
   caseMaterialVideos
-} from '../../utils/caseMaterial.js';
+} from './caseMaterial.js';
 
 const DOCUMENT_TYPE_KEYS = Object.freeze({
   document: 'sessionDetail.attachedDocumentTypeDocument',

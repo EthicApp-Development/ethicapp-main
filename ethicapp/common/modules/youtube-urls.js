@@ -2,9 +2,8 @@
 // and building the only URLs EthicApp itself uses. Every URL EthicApp shows or
 // embeds is rebuilt from a validated 11-character id, never taken as typed.
 //
-// This module imports nothing. ethicapp-student builds separately and keeps a
-// byte-identical copy (src/utils/youtubeUrls.js), which its tests compare with
-// this one.
+// This module imports nothing. ethicapp-student and frontend-shared/ import
+// it through the `@ethicapp/common` alias (frontend-shared/README.md, #1508).
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/u;
 
