@@ -17,7 +17,7 @@ Files:
   - `wireframes.html?frame=A`, and likewise for B to K, renders one frame alone at its real size; `&theme=light` or `&theme=dark` forces a theme.
 - `frames/` holds each frame rendered as a PNG (light theme).
 
-Screenshots and measurements of today's editor (`current/`) are still to be taken on the local stack.
+- `current/` holds screenshots of today's editor at 1920 × 1080, 1366 × 768 and 1024 × 768 (first screen and whole page). They were taken on the local stack, in es-CL, with the canonical design "Caso Sebastián (Cinco Fases, con servicios mock de IA)": five phases with one semantic differential question each.
 
 ## Today's editor
 
@@ -27,6 +27,34 @@ The page is one Bootstrap 3 `.container`, the same fixed width at every viewport
 2. the error summary, "Agregar fase" and "Guardar";
 3. the planned duration;
 4. one accordion panel per phase. Each panel holds, in this order: the mode, anonymity, chat and duration switches; the grouping method and group size; "Mostrar respuestas de fases anteriores"; the AI services, each with its settings form, and the picker of the questions the agents receive; the instructions; the questions, each with its delete, duplicate and move controls; and a phase mover at the bottom of the panel.
+
+### The problem, measured
+
+Measured with headless Chrome on that design, with every phase open, as the editor loads it:
+
+| Block, top to bottom | Top, in px |
+| --- | --- |
+| Title "Editar Diseño" | 120 |
+| "Título del diseño" | 275 |
+| "Caso asociado" | 497 |
+| "Resumen de Validaciones" | 655 |
+| "Agregar fase", "Guardar diseño" | 778 |
+| Fase 1: heading | 865 |
+| Fase 1: instructions | 1,216 |
+| Fase 1: its question | 1,504 |
+| Fase 1: the control that moves the phase | 1,859 |
+| Fase 2: heading | 1,901 |
+| Fase 5: heading | 5,525 |
+| Fase 5: its question | 6,163 |
+| End of the page | 6,715 |
+
+The numbers are the same at 1920 and 1366 px wide, because the column does not grow: it is 1,050 px at both, which leaves 626 px of the content area empty at 1920. At 1024 the column is 896 px and the page 6,835 px long.
+
+- **A phase with one question takes about 1,040 px**, and about 350 px of it are settings ("Características", "Duración", "Servicios externos") before the instructions. More questions or an AI service's settings make it longer.
+- **"Guardar diseño" is at 778 px**, so it leaves the screen as soon as the teacher scrolls to the first phase; saving after editing phase 5 means scrolling back about 5,500 px.
+- **Moving a phase** is a single arrow ("▾") at the bottom right of its open panel, about 1,000 px under its heading.
+- **The pole fields have a fixed width**, so a long pole is cut: "Lo ayudo a contestar el exame…" in the first question.
+- **AI services are listed by their catalog label and description**, which on the development stack are the mock services' technical ids, in English.
 
 What that costs a teacher:
 
@@ -148,5 +176,4 @@ The problems are today's completeness errors, from the server's stored errors an
 
 ## Next steps
 
-- Screenshots and measurements of today's editor in `current/`.
 - Frames for corrections to a running activity (#1414), whose item editors the new editor should share.
