@@ -232,7 +232,7 @@ The newer frontends use React + Vite:
 
 In the Docker development flow, Vite is started by the root `docker-compose.yml`. For focused work inside a subproject, use that subproject's local npm scripts.
 
-The teacher app has no service of its own. The `ethicapp` image builds it (`npm run build` in `ethicapp/teacher-app`, in a stage of `ethicapp/Dockerfile`), and the `ethicapp` backend serves the build under `/teacher/` to role `P`, with the same session as `/home`. In development, the `ethicapp` container's entrypoint starts its Vite dev server on port 5176, and NGINX proxies `/teacher/` to it (`nginx/conf.d/dev.conf`), so `http://localhost/teacher/` updates through HMR as you edit `ethicapp/teacher-app/src/`. NGINX checks the session there; the role check belongs to the backend, which serves only the build.
+The teacher app has no service of its own. The `ethicapp` image runs its component tests and builds it (`npm test`, then `npm run build`, in `ethicapp/teacher-app`, in stages of `ethicapp/Dockerfile`), and the `ethicapp` backend serves the build under `/teacher/` to role `P`, with the same session as `/home`. In development, the `ethicapp` container's entrypoint starts its Vite dev server on port 5176, and NGINX proxies `/teacher/` to it (`nginx/conf.d/dev.conf`), so `http://localhost/teacher/` updates through HMR as you edit `ethicapp/teacher-app/src/`. NGINX checks the session there; the role check belongs to the backend, which serves only the build.
 
 ## 8. Tests
 
@@ -294,7 +294,8 @@ The root [`package.json`](./package.json) includes helper scripts for developmen
 
 | Script | Description |
 | --- | --- |
-| `lint-js` | Runs JavaScript lint checks for the legacy app scope configured in the root package. |
+| `lint-js` | Runs JavaScript lint checks for the legacy app, `e2e/`, the React teacher app and `frontend-shared/`, configured in the root `eslint.config.js`. |
+| `lint-js:react` | Runs the JavaScript and JSX lint checks of the React teacher app and `frontend-shared/` only. |
 | `lint-html` | Runs HTML lint checks for configured legacy templates. |
 | `lint-css` | Runs CSS lint checks for configured legacy styles. |
 | `lint-sql` | Runs SQL lint checks. |

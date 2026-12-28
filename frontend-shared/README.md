@@ -14,7 +14,7 @@ The folder has no `package.json` and no `node_modules`. Each consuming app impor
 | `i18n/` | `translator.js`, the catalog translator (`t(key, params)`, `{{ name }}` placeholders); `i18nContext.js`, the `{ locale, t }` context the components read. |
 | `tooling/` | `shared-config.mjs`, the aliases and peer dependencies; `node-test-aliases.mjs`, the same aliases for the Node test runner. |
 
-Tests sit in `__tests__/` beside the code, named `*.node-test.mjs` as `TESTING.md` requires. Pure logic lives in `.js` modules so the Node test runner can check it without a browser or a JSX transform. Component rendering tests arrive with Vitest (#1512).
+Tests sit in `__tests__/` beside the code. Pure logic lives in `.js` modules, tested in `*.node-test.mjs` files that the Node test runner checks without a browser or a JSX transform; `ethicapp-student/frontend` runs them. Component rendering tests are `*.test.jsx` files, which the teacher app's Vitest suite runs with Testing Library on happy-dom (#1512, `TESTING.md` section 1.1).
 
 ## Aliases
 
@@ -54,7 +54,7 @@ Each consuming app declares these in its `dependencies`:
 ## Using it from an app
 
 1. **Vite.** In `vite.config.js`, import `SHARED_ALIASES` and `SHARED_PEER_DEPENDENCIES` from `tooling/shared-config.mjs` with a relative path, and set `resolve.alias`, `resolve.dedupe` and `server.fs.allow` as `ethicapp-student/frontend/vite.config.js` does.
-2. **Tests.** Add a setup file that calls `registerSharedAliases(new URL('../package.json', import.meta.url))`, as `ethicapp-student/frontend/test/register-shared-aliases.mjs` does. Load it with `node --import` in the `test` script, and add the shared tests to the glob: `"<relative path>/frontend-shared/**/*.node-test.mjs"`.
+2. **Tests.** For the Node tests, add a setup file that calls `registerSharedAliases(new URL('../package.json', import.meta.url))`, as `ethicapp-student/frontend/test/register-shared-aliases.mjs` does. Load it with `node --import` in the `test` script, and add the shared tests to the glob: `"<relative path>/frontend-shared/**/*.node-test.mjs"`. For the component tests, extend the app's Vite config with Vitest, add `<relative path>/frontend-shared/**/*.test.{js,jsx}` to `test.include`, and list the testing packages in `resolve.dedupe`, as `ethicapp/teacher-app/vitest.config.js` does.
 3. **Dependencies.** Declare the peer dependencies above, and add a test that asserts `sharedDependencyProblems(packageJson)` is empty, as `ethicapp-student/frontend/src/__tests__/sharedFrontendDependencies.node-test.mjs` does.
 4. **Image.** The images build from the repository root. Keep the repository layout in the build stage, `COPY frontend-shared` to the same relative path, and copy only the modules of `ethicapp/common/modules/` that shared code imports, as `ethicapp-student/Dockerfile` does. The shared tests also read `canonical-schemas/rich-text`.
 5. **Development container.** A dev container that mounts only the app's folder must also mount `frontend-shared/` and `ethicapp/common/modules/` at the same paths relative to the app.

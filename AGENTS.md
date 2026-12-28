@@ -63,7 +63,7 @@ docker compose build
 
 Some service image builds run backend tests as part of their Dockerfile stages. In particular:
 
-- `docker compose build ethicapp` runs `npm test` in `ethicapp/backend`, and builds the teacher app (`npm run build` in `ethicapp/teacher-app`), before building the final image.
+- `docker compose build ethicapp` runs `npm test` in `ethicapp/backend`, runs the teacher app's component tests and builds it (`npm test`, then `npm run build`, in `ethicapp/teacher-app`), before building the final image.
 - `docker compose build auth-backend` runs `npm test` in `auth-backend` before building the final image.
 - `docker compose build management-console` runs `npm test` in `management-console/backend` before building the final image.
 - `docker compose build ethicapp-student` runs `npm test` in `ethicapp-student/frontend` and in `ethicapp-student/backend` before building the final image.
@@ -76,6 +76,12 @@ cd auth-backend && npm test
 cd management-console/backend && npm test
 cd ethicapp-student/backend && npm test
 cd ethicapp-student/frontend && npm test
+```
+
+The React teacher app's component tests use Vitest with Testing Library on happy-dom (`ethicapp/teacher-app/vitest.config.js`, `TESTING.md` section 1.1), and also run the component tests of `frontend-shared/` (`*.test.jsx`). The `ethicapp` image build runs them:
+
+```bash
+cd ethicapp/teacher-app && npm test
 ```
 
 The legacy teacher frontend has its own `node:test` suite for helpers, services and component controllers, run with fakes and no browser. The `ethicapp` image build does not run it:
@@ -95,6 +101,7 @@ Common repository-level commands (run from repository root when available):
 
 ```bash
 npm run lint-js
+npm run lint-js:react
 npm run lint-html
 npm run lint-css
 npm run lint-sql
@@ -102,6 +109,8 @@ npm run fix-js
 npm run fix-css
 npm run fix-sql
 ```
+
+`npm run lint-js` lints the legacy `ethicapp` code, `e2e/`, the React teacher app and `frontend-shared/` with the root `eslint.config.js`. The React folders have their own block in it: JSX, the React hooks rules, the fast refresh rule, and the React frontends' style (two spaces, single quotes). `npm run lint-js:react` lints only those two folders, which is the check to run when changing them while the legacy code still has lint errors of its own.
 
 If a subproject has its own scripts, run its local build/test/lint commands from that subproject directory.
 
@@ -308,6 +317,7 @@ The React teacher app (`ethicapp/teacher-app/`, epic #1501) sits beside the Angu
 - Its sources are `src/main.jsx`, `src/App.jsx` and the router in `src/router/`, with `base: '/teacher/'` in `vite.config.js`. It loads the shared logo, favicons and font from `nginx/static` at their root paths, which NGINX serves; Vite's dev server prefixes the paths of `index.html` with `/teacher/`, and both NGINX configurations serve them there too, as for `/student/` and `/mng/`; `vite/nginx-static-assets.js` is the SPAs' shared plugin (#999), a byte-identical copy.
 - In production, `/teacher/` reaches `ethicapp` through NGINX's general location, so it needs no production NGINX change. In development, `nginx/conf.d/dev.conf` proxies `/teacher/` to the Vite dev server on `ethicapp:5176`, behind the same session check as `/home`; the dev server does not check the role.
 - `dist/` and `node_modules/` are not committed. `cd ethicapp/teacher-app && npm ci && npm run build` builds it on the host.
+- Component tests sit in `__tests__/` beside the code, named `*.test.js` or `*.test.jsx`, and run with `npm test` (Vitest, `TESTING.md` section 1.1); the `teacher-app-test` stage of `ethicapp/Dockerfile` runs them before the build.
 
 When adding teacher-facing features in legacy EthicApp:
 
