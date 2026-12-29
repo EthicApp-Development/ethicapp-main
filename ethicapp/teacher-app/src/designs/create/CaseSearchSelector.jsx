@@ -13,9 +13,11 @@ import { useSearchResults } from './useSearchResults.js';
  * case is optional.
  *
  * - `selectedCase`, `onSelect(caseItem)`, `onClear()`;
- * - `search(query)`: casesApi.search.
+ * - `search(query)`: casesApi.search;
+ * - `disabled`: shows the case without changing it (the design editor while
+ *   it is read-only, #1555).
  */
-export default function CaseSearchSelector({ selectedCase, onSelect, onClear, search }) {
+export default function CaseSearchSelector({ selectedCase, onSelect, onClear, search, disabled = false }) {
   const { t } = useTranslation();
   const inputId = useId();
   const listId = useId();
@@ -72,6 +74,7 @@ export default function CaseSearchSelector({ selectedCase, onSelect, onClear, se
           autoComplete="off"
           placeholder={t('design_associated_case_placeholder')}
           value={text}
+          disabled={disabled}
           aria-autocomplete="list"
           aria-controls={showList ? listId : undefined}
           aria-activedescendant={showList && activeIndex >= 0 ? optionId(activeIndex) : undefined}
@@ -117,6 +120,7 @@ export default function CaseSearchSelector({ selectedCase, onSelect, onClear, se
           <button
             type="button"
             className="btn btn-link btn-sm p-0 align-baseline"
+            disabled={disabled}
             onClick={() => {
               setText('');
               onClear();

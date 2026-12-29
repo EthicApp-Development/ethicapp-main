@@ -11,9 +11,11 @@ import { useSearchResults } from './useSearchResults.js';
  * characters) whose suggestions add a tag, up to MAX_DESIGN_TAGS.
  *
  * - `tags`, `onChange(tags)`;
- * - `search(query)`: tagsApi.search for the design scope.
+ * - `search(query)`: tagsApi.search for the design scope;
+ * - `disabled`: shows the tags without changing them (the design editor
+ *   while it is read-only, #1555).
  */
-export default function TagSelector({ tags, onChange, search }) {
+export default function TagSelector({ tags, onChange, search, disabled = false }) {
   const { t } = useTranslation();
   const inputId = useId();
   const [text, setText] = useState('');
@@ -44,6 +46,7 @@ export default function TagSelector({ tags, onChange, search }) {
                 type="button"
                 className="btn-close btn-close-sm ms-1 design-tag-chip-remove"
                 aria-label={`${t('remove_tag')}: ${tag.label}`}
+                disabled={disabled}
                 onClick={() => remove(tag)}
               />
             </li>
@@ -57,7 +60,7 @@ export default function TagSelector({ tags, onChange, search }) {
         autoComplete="off"
         placeholder={t('tag_search_placeholder')}
         value={text}
-        disabled={!canAddMore}
+        disabled={disabled || !canAddMore}
         onChange={(event) => setText(event.target.value)}
       />
       <p className={`form-text${canAddMore ? '' : ' text-body-secondary'}`}>
