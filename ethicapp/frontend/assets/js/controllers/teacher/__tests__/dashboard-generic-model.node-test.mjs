@@ -88,7 +88,7 @@ async function createDashboard({ getPhaseStats = async phaseId => ({ phaseId }) 
     const $translate = Object.assign(async key => key, { instant: key => (key === "group_label" ? "Grupo" : key) });
     const vm = {};
     DashboardController.call(vm, $scope, { id: "10" }, {}, $translate, fn => fn(),
-        ActivityStateService, { takeLaunchNotice: () => [] },
+        ActivityStateService, { getLaunchNotice: async () => [] },
         // The listed design was edited after the launch (decision D).
         { getDesignById: async () => ({ id: 7, design: { schemaVersion: "ethicapp-design/v2", phases: [] } }) },
         { getCaseByDesignId: async () => null }, null,

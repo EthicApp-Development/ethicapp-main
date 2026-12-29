@@ -60,7 +60,7 @@ async function createDashboard() {
     const vm = {};
     const $http = {};
     DashboardController.call(vm, $scope, { id: String(SESSION_ID) }, $http,
-        $translate, fn => fn(), ActivityStateService, { takeLaunchNotice: () => [] },
+        $translate, fn => fn(), ActivityStateService, { getLaunchNotice: async () => [] },
         { getDesignById: async () => ({ id: 7, design: state.descriptor.design }) },
         { getCaseByDesignId: async () => null }, null,
         { innerWidth: 1920, document: { title: "EthicApp" } },
@@ -210,7 +210,7 @@ describe("DashboardController corrections and restarts (#1423)", () => {
         DashboardController.call(vm, { navigateTo() {}, $on() {}, $applyAsync: fn => fn() }, { id: "abc" },
             {}, { instant: key => key }, fn => fn(),
             { ...ActivityStateService, subscribeToActivityEvents: () => () => {}, registerListener() {} },
-            { takeLaunchNotice: () => [] }, {}, {}, null, { innerWidth: 1920, document: { title: "" } }, null);
+            { getLaunchNotice: async () => [] }, {}, {}, null, { innerWidth: 1920, document: { title: "" } }, null);
         vm.activityState = dashboard.state;
         const phaseData = await vm.loadDashboardPhaseData(41);
         assert.deepEqual(phaseData.chatMessageCount, [{ chatRoomId: 3, userId: 1, messageCount: 2 }]);

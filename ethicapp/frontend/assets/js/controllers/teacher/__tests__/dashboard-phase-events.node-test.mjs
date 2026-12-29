@@ -87,7 +87,7 @@ async function createDashboard({ localNow = LOCAL_NOW } = {}) {
     DashboardController.call(vm, $scope, { id: String(SESSION_ID) }, $http,
         $translate, fn => fn(),
         ActivityStateService,
-        { takeLaunchNotice: () => [] },
+        { getLaunchNotice: async () => [] },
         {
             // A listed design (#1326): the document under `design`.
             getDesignById: async () => ({
