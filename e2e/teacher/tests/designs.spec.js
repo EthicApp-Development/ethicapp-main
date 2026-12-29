@@ -1,0 +1,697 @@
+// Characterization tests of the designs area: the library, creating a
+// design, the viewer and the editor, as a teacher uses them on the AngularJS
+// pages (epic #966). Sub-issue 13 of epic #1505 points support/designs.js at
+// the React pages, so these tests show the port keeps the behavior.
+//
+// Each test makes its own designs and cases through the API, with titles
+// unique to the run and the project, and finds them by title: it does not
+// depend on what else the stack holds, and what it leaves does not disturb
+// the other specs.
+import { test, expect } from "../support/fixtures.js";
+import * as activityApi from "../support/activity-api.js";
+import * as api from "../support/design-api.js";
+import { TeacherDesigns, retype } from "../support/designs.js";
+
+// A title unique to this run, project and test.
+function uniqueTitle(testInfo, label) {
+    return `E2E ${label} ${testInfo.project.name} ${Date.now().toString(36)}`;
+}
+
+// A complete two-phase design: an individual phase, then a team phase, each
+// with one question.
+function completeDesign(title) {
+    return api.designDocument(title, [
+        api.individualPhase("Answer on your own.", [
+            api.semanticDifferentialItem("First phase question"),
+        ]),
+        api.teamPhase("Discuss with your group.", [
+            api.semanticDifferentialItem("Second phase question"),
+        ]),
+    ]);
+}
+
+// The teacher's newest design whose `field` is `sourceId`, once the server
+// has it: the copy an action in the browser just made.
+async function newestCopy(teacherApi, field, sourceId) {
+    const find = async () => (await api.listDesigns(teacherApi))
+        .filter(design => design.userOwned === true && design[field] === sourceId)
+        .sort((left, right) => right.id - left.id)[0] ?? null;
+    await expect.poll(find).not.toBeNull();
+    return find();
+}
+
+function newestCopyOf(teacherApi, sourceId) {
+    return newestCopy(teacherApi, "originalDesignId", sourceId);
+}
+
+function importedCopyOf(teacherApi, sourceId) {
+    return newestCopy(teacherApi, "importedFromDesignId", sourceId);
+}
+
+test.describe("designs library", () => {
+    test("its tabs count the teacher's, the shared and the archived designs", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const title = uniqueTitle(testInfo, "tabs");
+        const archivedTitle = uniqueTitle(testInfo, "tabs archived");
+        await api.createDesign(teacherApi, completeDesign(title));
+        const archivedId = await api.createDesign(teacherApi, completeDesign(archivedTitle));
+        await api.setDesignArchived(teacherApi, archivedId, true);
+
+        // What each tab lists, by the API's account.
+        const listed = await api.listDesigns(teacherApi);
+        const own = listed.filter(design => design.userOwned === true);
+        const sharedByOthers = listed.filter(design => design.userOwned === false
+            && design.visibility === "public" && design.complete === true && !design.archived);
+        const counts = {
+            designs_tab_mine:     own.filter(design => !design.archived).length,
+            designs_tab_shared:   sharedByOthers.length,
+            designs_tab_archived: own.filter(design => design.archived).length,
+        };
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openLibrary();
+        for (const [key, count] of Object.entries(counts)) {
+            await designs.expectTabCount(key, count);
+        }
+        await expect(designs.tab("designs_tab_mine")).toHaveAttribute("aria-current", "page");
+        await expect(designs.rowLink(title)).toBeVisible();
+        await expect(designs.rowLink(archivedTitle)).toBeHidden();
+
+        // Each tab lives in the URL.
+        await designs.selectTab("designs_tab_shared");
+        await designs.expectLibraryQuery({ tab: "shared" });
+        await expect(page.getByText(t("designs_shared_banner_copy"), { exact: true }))
+            .toBeVisible();
+
+        await designs.selectTab("designs_tab_archived");
+        await designs.expectLibraryQuery({ tab: "archived" });
+        await expect(designs.rowLink(archivedTitle)).toBeVisible();
+        await expect(designs.rowAction(archivedTitle, "designs_action_restore")).toBeVisible();
+        await expect(designs.rowLink(title)).toBeHidden();
+
+        await designs.selectTab("designs_tab_mine");
+        await designs.expectLibraryQuery({});
+        await expect(designs.rowLink(title)).toBeVisible();
+    });
+
+    test("the search and status chips live in the URL and survive opening a design", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const stamp = uniqueTitle(testInfo, "filters");
+        const readyTitle = `${stamp} ready`;
+        const errorsTitle = `${stamp} errors`;
+        await api.createDesign(teacherApi, completeDesign(readyTitle));
+        // A phase without instructions leaves the design incomplete.
+        await api.createDesign(teacherApi, api.designDocument(errorsTitle, [
+            api.individualPhase("", [api.semanticDifferentialItem("A question")]),
+        ]));
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openLibrary();
+        await designs.searchBox.fill(stamp);
+        await designs.expectLibraryQuery({ q: stamp });
+        await expect(designs.rowLink(readyTitle)).toBeVisible();
+        await expect(designs.rowLink(errorsTitle)).toBeVisible();
+        await expect(designs.row(readyTitle)).toContainText(t("designs_status_ready"));
+        await expect(designs.row(errorsTitle)).toContainText(t("designs_status_errors"));
+
+        await designs.statusChip("designs_filter_errors").click();
+        await designs.expectLibraryQuery({ q: stamp, status: "errors" });
+        await expect(designs.statusChip("designs_filter_errors"))
+            .toHaveAttribute("aria-pressed", "true");
+        await expect(designs.rowLink(errorsTitle)).toBeVisible();
+        await expect(designs.rowLink(readyTitle)).toBeHidden();
+
+        // Opening a design and coming back restores the search and the chip.
+        await designs.rowLink(errorsTitle).click();
+        await expect(designs.viewerHeading).toBeVisible();
+        await designs.expectViewerTitle(errorsTitle);
+        await page.goBack();
+        await designs.expectLibraryQuery({ q: stamp, status: "errors" });
+        await expect(designs.searchBox).toHaveValue(stamp);
+        await expect(designs.statusChip("designs_filter_errors"))
+            .toHaveAttribute("aria-pressed", "true");
+        await expect(designs.rowLink(errorsTitle)).toBeVisible();
+        await expect(designs.rowLink(readyTitle)).toBeHidden();
+
+        // A URL with both opens the list filtered.
+        await designs.openLibrary({ q: stamp, status: "ready" });
+        await expect(designs.searchBox).toHaveValue(stamp);
+        await expect(designs.statusChip("designs_filter_ready"))
+            .toHaveAttribute("aria-pressed", "true");
+        await expect(designs.rowLink(readyTitle)).toBeVisible();
+        await expect(designs.rowLink(errorsTitle)).toBeHidden();
+    });
+
+    test("the share switch shares a design without a case, and stops sharing it", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const title = uniqueTitle(testInfo, "share");
+        const designId = await api.createDesign(teacherApi, completeDesign(title));
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openLibrary({ q: title });
+        const shareSwitch = designs.shareSwitch(title);
+        await expect(shareSwitch).not.toBeChecked();
+
+        await shareSwitch.click();
+        await expect(shareSwitch).toBeChecked();
+        await expect.poll(async () => (await api.getDesign(teacherApi, designId)).visibility)
+            .toBe("public");
+
+        await shareSwitch.click();
+        await expect(shareSwitch).not.toBeChecked();
+        await expect.poll(async () => (await api.getDesign(teacherApi, designId)).visibility)
+            .toBe("private");
+    });
+
+    test("sharing a design whose case is private asks to publish the case first", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const title = uniqueTitle(testInfo, "share private case");
+        const caseId = await api.createCase(teacherApi, uniqueTitle(testInfo, "private case"));
+        const designId = await api.createDesign(teacherApi, completeDesign(title), { caseId });
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openLibrary({ q: title });
+        const shareSwitch = designs.shareSwitch(title);
+        const dialog = designs.casePublicationDialog;
+
+        // Cancelling leaves the design and its case private.
+        await shareSwitch.click();
+        await expect(dialog).toBeVisible();
+        await designs.cancelCasePublication();
+        await expect(dialog).toBeHidden();
+        await expect(shareSwitch).not.toBeChecked();
+        expect((await api.getDesign(teacherApi, designId)).visibility).toBe("private");
+        expect((await api.getCase(teacherApi, caseId)).visibility).toBe("private");
+
+        // Making the case public in the dialog shares both.
+        await shareSwitch.click();
+        await expect(dialog).toBeVisible();
+        await designs.publishCaseAndShare();
+        await expect(dialog).toBeHidden();
+        await expect(shareSwitch).toBeChecked();
+        await expect.poll(async () => (await api.getDesign(teacherApi, designId)).visibility)
+            .toBe("public");
+        expect((await api.getCase(teacherApi, caseId)).visibility).toBe("public");
+
+        // Stop sharing the design, so the other specs' lists stay as they were.
+        await shareSwitch.click();
+        await expect(shareSwitch).not.toBeChecked();
+    });
+
+    test("duplicating a design names the copy, whose notice offers to edit it", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const title = uniqueTitle(testInfo, "duplicate");
+        const designId = await api.createDesign(teacherApi, completeDesign(title));
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openLibrary({ q: title });
+        await designs.runRowMenuAction(title, "designs_action_duplicate");
+
+        const copy = await newestCopyOf(teacherApi, designId);
+        const copyTitle = copy.design.title;
+        expect(copyTitle).not.toBe(title);
+        expect(copy.visibility).toBe("private");
+        const message = t("designs_notice_duplicated", { title: copyTitle });
+        await expect(designs.notice(message)).toContainText(message);
+
+        await designs.noticeAction(message, "designs_notice_edit_copy").click();
+        await designs.expectEditorOf(copy.id);
+        await expect(designs.titleField).toHaveValue(copyTitle);
+    });
+
+    test("importing a design another teacher shares makes a private copy", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        // The development seed has one teacher, so the library is shown a
+        // public design of this teacher's as another teacher's: the page
+        // lists, imports and marks it as it would one shared by someone
+        // else, and the import is the server's (POST /designs/:id/duplicate).
+        const title = uniqueTitle(testInfo, "import");
+        const author = "E2E Another Teacher";
+        const sharedId = await api.createDesign(teacherApi, completeDesign(title));
+        await api.toggleDesignShared(teacherApi, sharedId);
+        const shared = await api.getDesign(teacherApi, sharedId);
+        expect(shared.visibility).toBe("public");
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.showAsSharedByAnotherTeacher(sharedId, author);
+        try {
+            await designs.openLibrary({ tab: "shared" });
+            await designs.sharedSearchBox.fill(title);
+            await expect(designs.row(title)).toContainText(author);
+            await expect(designs.row(title)).toContainText(shared.licenseCode);
+            await designs.importButton(title).click();
+
+            const copy = await importedCopyOf(teacherApi, sharedId);
+            expect(copy.visibility).toBe("private");
+            const message = t("designs_notice_imported", { title: copy.design.title });
+            await expect(designs.notice(message)).toContainText(message);
+            await expect(designs.noticeAction(message, "designs_notice_edit_copy")).toBeVisible();
+            await expect(designs.row(title)).toContainText(t("designs_imported"));
+            await expect(designs.viewCopyLink(title)).toBeVisible();
+
+            await designs.noticeAction(message, "designs_show_in_mine").click();
+            await designs.expectLibraryQuery({});
+            await designs.searchBox.fill(copy.design.title);
+            await expect(designs.rowLink(copy.design.title)).toBeVisible();
+        } finally {
+            // Stop sharing it, so the other specs' lists stay as they were.
+            await api.toggleDesignShared(teacherApi, sharedId);
+        }
+    });
+
+    test("archiving moves a design to Archived, with undo, and restoring returns it", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const title = uniqueTitle(testInfo, "archive");
+        const designId = await api.createDesign(teacherApi, completeDesign(title));
+        const archivedNotice = t("designs_notice_archived", { title });
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openLibrary({ q: title });
+        await designs.runRowMenuAction(title, "designs_action_archive");
+        await expect(designs.notice(archivedNotice)).toContainText(archivedNotice);
+        await expect(designs.rowLink(title)).toBeHidden();
+        await expect.poll(async () => (await api.getDesign(teacherApi, designId)).archived)
+            .toBe(true);
+
+        // "Undo" restores it at once.
+        await designs.noticeAction(archivedNotice, "designs_notice_undo").click();
+        await expect(designs.rowLink(title)).toBeVisible();
+        await expect.poll(async () => (await api.getDesign(teacherApi, designId)).archived)
+            .toBe(false);
+
+        await designs.runRowMenuAction(title, "designs_action_archive");
+        await expect(designs.notice(archivedNotice)).toContainText(archivedNotice);
+        await designs.selectTab("designs_tab_archived");
+        await designs.rowAction(title, "designs_action_restore").click();
+        const restoredNotice = t("designs_notice_restored", { title });
+        await expect(designs.notice(restoredNotice)).toContainText(restoredNotice);
+        await expect(designs.rowLink(title)).toBeHidden();
+        await expect.poll(async () => (await api.getDesign(teacherApi, designId)).archived)
+            .toBe(false);
+    });
+
+    test("deleting asks first, can archive instead, and deletes for good", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const title = uniqueTitle(testInfo, "delete");
+        const designId = await api.createDesign(teacherApi, completeDesign(title));
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openLibrary({ q: title });
+        const dialog = designs.deleteDialog(title);
+        const archiveInstead = dialog.getByRole("button", {
+            name: t("designs_delete_dialog_archive"), exact: true,
+        });
+        const confirmDelete = dialog.getByRole("button", {
+            name: t("designs_delete_dialog_confirm"), exact: true,
+        });
+
+        // Cancel keeps it.
+        await designs.runRowMenuAction(title, "designs_action_delete");
+        await expect(dialog).toBeVisible();
+        await expect(dialog).toContainText(t("designs_delete_dialog_body"));
+        await expect(dialog.getByRole("button", { name: t("cancel"), exact: true }).last())
+            .toBeFocused();
+        await dialog.getByRole("button", { name: t("cancel"), exact: true }).last().click();
+        await expect(dialog).toBeHidden();
+        await expect(designs.rowLink(title)).toBeVisible();
+        expect(await api.getDesign(teacherApi, designId)).toMatchObject({ archived: false });
+
+        // "Archive instead" archives it.
+        await designs.runRowMenuAction(title, "designs_action_delete");
+        await archiveInstead.click();
+        await expect(dialog).toBeHidden();
+        const archivedNotice = t("designs_notice_archived", { title });
+        await expect(designs.notice(archivedNotice)).toContainText(archivedNotice);
+        await expect.poll(async () => (await api.getDesign(teacherApi, designId)).archived)
+            .toBe(true);
+
+        // An archived design's dialog does not offer to archive; deleting
+        // removes it.
+        await designs.selectTab("designs_tab_archived");
+        await designs.runRowMenuAction(title, "designs_action_delete");
+        await expect(dialog).toBeVisible();
+        await expect(archiveInstead).toBeHidden();
+        await confirmDelete.click();
+        const deletedNotice = t("designs_notice_deleted", { title });
+        await expect(designs.notice(deletedNotice)).toContainText(deletedNotice);
+        await expect(designs.rowLink(title)).toBeHidden();
+        await expect.poll(() => api.getDesign(teacherApi, designId)).toBeNull();
+    });
+
+    test("a design an activity uses shows it, and cannot be deleted", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const title = uniqueTitle(testInfo, "in use");
+        const designId = await api.createDesign(teacherApi, completeDesign(title));
+        await activityApi.launchActivity(teacherApi, {
+            designId, name: title, description: testInfo.project.name,
+        });
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openLibrary({ q: title });
+        await expect(designs.row(title))
+            .toContainText(t("designs_status_in_use_one", { count: 1 }));
+        await expect(designs.rowAction(title, "designs_action_edit")).toBeVisible();
+
+        const deleteEntry = await designs.openRowMenu(title, "designs_action_delete");
+        await expect(deleteEntry).toHaveAttribute("aria-disabled", "true");
+        await expect(deleteEntry).toContainText(t("designs_delete_in_use_one", { count: 1 }));
+        // Choosing it anyway does nothing.
+        await deleteEntry.click({ force: true });
+        await expect(designs.deleteDialog(title)).toBeHidden();
+        expect(await api.getDesign(teacherApi, designId)).toMatchObject({ inUse: true });
+    });
+});
+
+test.describe("creating a design", () => {
+    test("a link preselects its case, a title is required, and creating opens the editor", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const caseTitle = uniqueTitle(testInfo, "create case");
+        const caseId = await api.createCase(teacherApi, caseTitle);
+        const title = uniqueTitle(testInfo, "create");
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openNewDesign({ caseId });
+        await expect(designs.selectedCase(caseTitle)).toBeVisible();
+
+        const creations = [];
+        page.on("request", request => {
+            if (request.method() === "POST" && new URL(request.url()).pathname === "/designs") {
+                creations.push(request);
+            }
+        });
+        await designs.submitNewDesign();
+        await expect(designs.titleRequiredError).toBeVisible();
+        expect(creations).toHaveLength(0);
+
+        await designs.titleField.fill(title);
+        await designs.submitNewDesign();
+        const designId = await designs.expectEditorOfNewDesign();
+        await expect(designs.titleField).toHaveValue(title);
+        await expect(designs.selectedCase(caseTitle)).toBeVisible();
+
+        const stored = await api.getDesign(teacherApi, designId);
+        expect(stored).toMatchObject({ caseId, visibility: "private", archived: false });
+        expect(stored.design.title).toBe(title);
+        expect(stored.design.phases).toHaveLength(1);
+    });
+
+    test("a design can be created without a case", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const title = uniqueTitle(testInfo, "create without case");
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openNewDesign();
+        await expect(designs.noCaseNote).toBeVisible();
+        await designs.titleField.fill(title);
+        await designs.submitNewDesign();
+        const designId = await designs.expectEditorOfNewDesign();
+
+        const stored = await api.getDesign(teacherApi, designId);
+        expect(stored.caseId).toBeNull();
+        expect(stored.design.title).toBe(title);
+    });
+});
+
+test.describe("design viewer", () => {
+    test("shows phases, questions and AI services, and links to launch and edit", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const title = uniqueTitle(testInfo, "viewer");
+        const designId = await api.createDesign(teacherApi, api.designDocument(title, [
+            api.withAiService(api.individualPhase("Read the case and answer alone.", [
+                api.semanticDifferentialItem("Would you tell the truth?", {
+                    left: "Always", right: "Never",
+                }),
+            ]), "mock-ai-response-review"),
+            api.teamPhase("Agree with your group.", [
+                api.semanticDifferentialItem("Would your group tell the truth?", {
+                    left: "Surely", right: "Hardly",
+                }),
+            ]),
+        ]));
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openDesign(designId);
+        await designs.expectViewerTitle(title);
+
+        const first = designs.phase(1);
+        await expect(first.region).toContainText("Read the case and answer alone.");
+        await expect(first.questionRow("Would you tell the truth?")).toContainText("Always");
+        await expect(first.questionRow("Would you tell the truth?")).toContainText("Never");
+        await expect(first.aiServicesHeading).toBeVisible();
+        // The development mock service has no name of its own.
+        await expect(first.region).toContainText(t("service_summary_unnamed_service"));
+
+        const second = designs.phase(2);
+        await expect(second.region).toContainText("Agree with your group.");
+        await expect(second.questionRow("Would your group tell the truth?"))
+            .toContainText("Surely");
+        await expect(second.aiServicesHeading).toBeHidden();
+        await expect(designs.phase(3).region).toHaveCount(0);
+
+        await designs.launchButton.click();
+        await designs.expectLaunchWizardFor(designId);
+        await page.goBack();
+        await designs.expectViewerOf(designId);
+        await designs.editButton.click();
+        await designs.expectEditorOf(designId);
+    });
+});
+
+test.describe("design editor", () => {
+    test("saves edits to the title, instructions, a question and its poles", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const title = uniqueTitle(testInfo, "edit");
+        const designId = await api.createDesign(teacherApi, completeDesign(title));
+        const edited = {
+            title:        `${title} edited`,
+            instructions: "Read the case twice, then answer.",
+            question:     "Should Ana report her friend?",
+            left:         "Report",
+            right:        "Stay silent",
+        };
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openEditor(designId);
+        // A design no activity uses can change its case and language.
+        await expect(designs.languageSelect).toBeEnabled();
+        await expect(designs.caseSearchField).toBeVisible();
+        await expect(designs.columnsLockedNote).toBeHidden();
+
+        const phase = designs.phase(1);
+        const question = phase.question(1);
+        await designs.titleField.fill(edited.title);
+        await retype(phase.instructionsField, edited.instructions);
+        await retype(question.textField, edited.question);
+        await question.leftPoleField.fill(edited.left);
+        await question.rightPoleField.fill(edited.right);
+        await designs.saveChanges();
+
+        const stored = await api.getDesign(teacherApi, designId);
+        expect(stored.design.title).toBe(edited.title);
+        expect(stored.design.phases[0].instructions).toBe(edited.instructions);
+        expect(stored.design.phases[0].items[0].definition).toMatchObject({
+            q_text: edited.question, l_pole: edited.left, r_pole: edited.right,
+        });
+        // The second phase is as it was.
+        expect(stored.design.phases[1].instructions).toBe("Discuss with your group.");
+
+        await page.reload();
+        await designs.expectEditorLoaded();
+        await expect(designs.titleField).toHaveValue(edited.title);
+        await expect(phase.instructionsField).toHaveText(edited.instructions);
+        await expect(question.textField).toHaveText(edited.question);
+        await expect(question.leftPoleField).toHaveValue(edited.left);
+        await expect(question.rightPoleField).toHaveValue(edited.right);
+    });
+
+    test("adds, duplicates and moves phases", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const title = uniqueTitle(testInfo, "phases");
+        const document = completeDesign(title);
+        const [phaseA, phaseB] = document.phases;
+        const designId = await api.createDesign(teacherApi, document);
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openEditor(designId);
+        await expect(designs.phaseRegions).toHaveCount(2);
+
+        // A, B → A, A', B: the copy comes right after its phase.
+        await designs.phase(1).duplicate();
+        await expect(designs.phaseRegions).toHaveCount(3);
+        await expect(designs.phase(2).instructionsField).toHaveText(phaseA.instructions);
+        // A, A', B → A, B, A'
+        await designs.phase(3).moveUp();
+        await expect(designs.phase(2).instructionsField).toHaveText(phaseB.instructions);
+        // A, B, A' → B, A, A'
+        await designs.phase(1).moveDown();
+        await expect(designs.phase(1).instructionsField).toHaveText(phaseB.instructions);
+        // B, A, A' → B, A, A', new: a new phase comes last, without instructions.
+        await designs.addPhaseButton.click();
+        await expect(designs.phaseRegions).toHaveCount(4);
+        await expect(designs.phase(4).instructionsField).toHaveText("");
+        await designs.saveChanges();
+
+        const { phases } = (await api.getDesign(teacherApi, designId)).design;
+        expect(phases.map(phase => phase.instructions))
+            .toEqual([phaseB.instructions, phaseA.instructions, phaseA.instructions, ""]);
+        expect(phases[0].key).toBe(phaseB.key);
+        expect(phases[1].key).toBe(phaseA.key);
+        // The copy has its own keys, for the phase and for its questions.
+        expect(phases[2].key).not.toBe(phaseA.key);
+        expect(phases[2].items[0].definition.q_text).toBe("First phase question");
+        expect(phases[2].items[0].key).not.toBe(phaseA.items[0].key);
+
+        await page.reload();
+        await designs.expectEditorLoaded();
+        await expect(designs.phaseRegions).toHaveCount(4);
+        await expect(designs.phase(1).instructionsField).toHaveText(phaseB.instructions);
+        await expect(designs.phase(3).instructionsField).toHaveText(phaseA.instructions);
+    });
+
+    test("deletes a phase once the teacher confirms", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        // Today's AngularJS editor registers its phase delete icon without
+        // `$window`, so confirming throws and the phase stays. This test
+        // records the intended behavior and is expected to fail until the
+        // React editor replaces it (sub-issue 13 removes this mark).
+        test.fail(true, "The AngularJS phase delete icon throws instead of asking.");
+        const title = uniqueTitle(testInfo, "delete phase");
+        const document = completeDesign(title);
+        const [phaseA, phaseB] = document.phases;
+        const designId = await api.createDesign(teacherApi, document);
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openEditor(designId);
+        await designs.phase(1).delete();
+        await expect(designs.phaseRegions).toHaveCount(1);
+        await expect(designs.phase(1).instructionsField).toHaveText(phaseB.instructions);
+        await designs.saveChanges();
+
+        const { phases } = (await api.getDesign(teacherApi, designId)).design;
+        expect(phases.map(phase => phase.key)).toEqual([phaseB.key]);
+        expect(phases.map(phase => phase.key)).not.toContain(phaseA.key);
+    });
+
+    test("adds, duplicates, moves and deletes questions, up to the phase's limit", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const title = uniqueTitle(testInfo, "questions");
+        const document = api.designDocument(title, [
+            api.individualPhase("Answer on your own.", [
+                api.semanticDifferentialItem("Question one"),
+                api.semanticDifferentialItem("Question two"),
+            ]),
+        ]);
+        const [one, two] = document.phases[0].items;
+        const designId = await api.createDesign(teacherApi, document);
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openEditor(designId);
+        const phase = designs.phase(1);
+        await expect(phase.questionCards).toHaveCount(2);
+
+        // 1, 2 → 1, 1', 2: the copy comes right after its question.
+        await phase.question(1).duplicate();
+        await expect(phase.questionCards).toHaveCount(3);
+        await expect(phase.question(2).textField).toHaveText("Question one");
+        // A phase holds at most three semantic differential questions.
+        await expect(phase.addQuestionButton).toBeDisabled();
+        await expect(phase.region).toContainText(
+            t("design_item_limit_semantic_differential", { limit: 3 }));
+        // 1, 1', 2 → 1, 2, 1'
+        await phase.question(3).moveUp();
+        await expect(phase.question(2).textField).toHaveText("Question two");
+        // 1, 2, 1' → 2, 1'
+        await phase.question(1).delete();
+        await expect(phase.questionCards).toHaveCount(2);
+        // 2, 1' → 2, 1', new: a new question comes last, empty.
+        await phase.addQuestionButton.click();
+        await expect(phase.questionCards).toHaveCount(3);
+        await expect(phase.question(3).textField).toHaveText("");
+        await designs.saveChanges();
+
+        const { items } = (await api.getDesign(teacherApi, designId)).design.phases[0];
+        expect(items.map(item => item.definition.q_text))
+            .toEqual(["Question two", "Question one", ""]);
+        expect(items[0].key).toBe(two.key);
+        expect(items[1].key).not.toBe(one.key);
+        expect(items.map(item => item.key)).not.toContain(one.key);
+
+        await page.reload();
+        await designs.expectEditorLoaded();
+        await expect(phase.questionCards).toHaveCount(3);
+        await expect(phase.question(1).textField).toHaveText("Question two");
+        await expect(phase.question(2).textField).toHaveText("Question one");
+    });
+
+    test("the case and the language cannot change once an activity uses the design", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const title = uniqueTitle(testInfo, "locked");
+        const caseTitle = uniqueTitle(testInfo, "locked case");
+        const caseId = await api.createCase(teacherApi, caseTitle);
+        const designId = await api.createDesign(teacherApi, completeDesign(title), { caseId });
+        await activityApi.launchActivity(teacherApi, {
+            designId, name: title, description: testInfo.project.name,
+        });
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openEditor(designId);
+        await expect(designs.columnsLockedNote).toBeVisible();
+        await expect(designs.languageSelect).toBeDisabled();
+        await expect(designs.caseSearchField).toBeHidden();
+        await expect(designs.selectedCase(caseTitle)).toBeVisible();
+
+        // The rest of the design can still be edited and saved.
+        await designs.titleField.fill(`${title} edited`);
+        await designs.saveChanges();
+        const stored = await api.getDesign(teacherApi, designId);
+        expect(stored).toMatchObject({ caseId, inUse: true });
+        expect(stored.design.title).toBe(`${title} edited`);
+    });
+
+    test("refuses a save when the design was saved elsewhere since it was opened", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const title = uniqueTitle(testInfo, "conflict");
+        const designId = await api.createDesign(teacherApi, completeDesign(title));
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openEditor(designId);
+
+        // Another tab saves the design with its then-current revision.
+        const loaded = await api.getDesign(teacherApi, designId);
+        const elsewhere = `${title} saved elsewhere`;
+        await api.saveDesign(teacherApi, designId, { ...loaded.design, title: elsewhere }, {
+            expectedContentRevision: loaded.contentRevision,
+        });
+
+        await designs.titleField.fill(`${title} edited here`);
+        const response = await designs.attemptSave();
+        expect(response.status()).toBe(409);
+        expect((await response.json()).code).toBe("DESIGN_CHANGED");
+        await expect(designs.designChangedAlert).toBeVisible();
+        await expect(designs.saveRefusedMessage("save_design_changed")).toBeVisible();
+        expect((await api.getDesign(teacherApi, designId)).design.title).toBe(elsewhere);
+
+        // Reloading shows the stored design, and discards the change.
+        await designs.reloadStoredDesignButton.click();
+        await expect(designs.designChangedAlert).toBeHidden();
+        await expect(designs.titleField).toHaveValue(elsewhere);
+    });
+});
