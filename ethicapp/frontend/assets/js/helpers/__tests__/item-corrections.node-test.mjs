@@ -15,6 +15,7 @@ import {
     correctionRules,
     isCorrectableType,
     itemsWithDefinition,
+    normalizeJustification,
     phaseCorrectionStatus,
     sameValue,
     structureEditable,
@@ -161,5 +162,29 @@ describe("phases and plans", () => {
         assert.notEqual(corrected[0], items[0]);
         assert.equal(items[1].definition.points, 7, "the snapshot's items are not touched");
         assert.deepEqual(itemsWithDefinition(null, "a", {}), []);
+    });
+});
+
+describe("a semantic differential's justification settings", () => {
+    it("drop the minimum length without a justification", () => {
+        assert.deepEqual(normalizeJustification({ points: 7, just_required: false,
+            justification_minimum_length_required: true, min_just_length: 20 }),
+        { points: 7, just_required: false, justification_minimum_length_required: false,
+            min_just_length: 0 });
+    });
+
+    it("start a minimum that is turned on at five words, and keep a longer one", () => {
+        assert.equal(normalizeJustification({ just_required: true,
+            justification_minimum_length_required: true, min_just_length: 0 }).min_just_length, 5);
+        assert.equal(normalizeJustification({ just_required: true,
+            justification_minimum_length_required: true, min_just_length: 12 }).min_just_length, 12);
+        assert.equal(normalizeJustification({ just_required: true,
+            justification_minimum_length_required: false, min_just_length: 12 }).min_just_length, 0);
+    });
+
+    it("return a copy", () => {
+        const definition = { just_required: false, min_just_length: 3 };
+        normalizeJustification(definition);
+        assert.equal(definition.min_just_length, 3);
     });
 });

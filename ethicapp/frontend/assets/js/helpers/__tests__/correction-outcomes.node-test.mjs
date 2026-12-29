@@ -14,7 +14,9 @@ import {
     DESIGN_SKIP_REASON_KEYS,
     DIALOG_STEPS,
     GENERIC_ERROR_KEY,
+    REFUSAL_STEPS,
     correctionErrorDetails,
+    correctionRefusalStep,
     correctionErrorView,
     correctionResult,
     correctionSavedKey,
@@ -22,6 +24,7 @@ import {
     designEditUrl,
     designTargetLabel,
     requestFailure,
+    restartRefusal,
 } from "../correction-outcomes.js";
 
 const locale = name => JSON.parse(readFileSync(new URL(`../../../locales/${name}.json`, import.meta.url), "utf8"));
@@ -178,5 +181,48 @@ describe("a saved correction", () => {
         { status: "unchanged", restarted: false, phaseId: null, phaseNumber: 3,
             savedKey: "corrections_saved_unchanged" });
         assert.deepEqual(Object.values(DIALOG_STEPS), ["edit", "confirm-restart", "result"]);
+    });
+});
+
+describe("a refused correction", () => {
+    const refused = (code, data = null) => ({ ok: false, status: 409, code, data });
+
+    it("confirms the restart of the phase in progress when a text correction is structural", () => {
+        assert.deepEqual(correctionRefusalStep({ outcome: refused("STRUCTURAL_CHANGE"),
+            action: "text-instance", restart: false, phaseStatus: "current" }),
+        { step: REFUSAL_STEPS.CONFIRM_RESTART, phaseId: null });
+    });
+
+    it("sends a later phase's text correction again as structural", () => {
+        assert.deepEqual(correctionRefusalStep({ outcome: refused("STRUCTURAL_CHANGE"),
+            action: "text-snapshot", restart: false, phaseStatus: "pending" }),
+        { step: REFUSAL_STEPS.RETRY_STRUCTURAL });
+    });
+
+    it("says a finished phase's structural change, and a structural one's refusal", () => {
+        assert.equal(correctionRefusalStep({ outcome: refused("STRUCTURAL_CHANGE"),
+            action: "text-instance", restart: false, phaseStatus: "finished" }).error.key,
+        "corrections_error_structural_change");
+        assert.equal(correctionRefusalStep({ outcome: refused("STRUCTURAL_CHANGE"),
+            action: "structural", restart: false, phaseStatus: "pending" }).step, REFUSAL_STEPS.ERROR);
+    });
+
+    it("confirms a restart the server asks for, naming its phase, unless it was sent", () => {
+        assert.deepEqual(correctionRefusalStep({ outcome: refused("RESTART_REQUIRED", { phaseId: 42 }),
+            action: "structural", restart: false, phaseStatus: "pending" }),
+        { step: REFUSAL_STEPS.CONFIRM_RESTART, phaseId: 42 });
+        assert.equal(correctionRefusalStep({ outcome: refused("RESTART_REQUIRED"),
+            action: "structural", restart: true, phaseStatus: "current" }).error.key,
+        "corrections_error_restart_required");
+    });
+
+    it("says a restart refused with PHASE_RESTARTED was not applied", () => {
+        assert.equal(correctionRefusalStep({ outcome: refused("PHASE_RESTARTED"),
+            action: "structural", restart: true, phaseStatus: "current" }).error.key,
+        "corrections_error_restarted_not_applied");
+        assert.equal(correctionRefusalStep({ outcome: refused("PHASE_RESTARTED"),
+            action: "structural", restart: false, phaseStatus: "current" }).error.key,
+        "corrections_error_phase_restarted");
+        assert.deepEqual(restartRefusal(refused("ITEM_SUPERSEDED")), refused("ITEM_SUPERSEDED"));
     });
 });

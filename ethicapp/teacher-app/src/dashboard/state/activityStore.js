@@ -36,6 +36,7 @@ import { isSessionEvent, nextPhaseClock } from '@ethicapp/teacher-helpers/phase-
 import { reachedDeadline } from '@ethicapp/teacher-helpers/phase-deadline-notice.js';
 import {
   TRANSITION_ACTIONS,
+  TRANSITION_REASONS,
   isRestart,
   phaseTransitionAction,
   phaseTransitionNotice
@@ -595,6 +596,42 @@ export function createActivityStore({
     });
   }
 
+  /**
+   * Follows a correction or a restart this dashboard made (epic #1414,
+   * ActivityStateService followCorrection), without waiting for its socket
+   * event, which may come from another process or not at all; the event,
+   * when it arrives, reads the same again. A correction reads the activity
+   * again as `onItemsCorrected` does and notifies ITEMS_CORRECTED. A restart
+   * of phase `restartedPhaseId` also reads the clock and that phase's chat
+   * counts again, then notifies PHASE_TRANSITION with reason "restart" and
+   * `own: true`; when the activity moved on meanwhile, the notice has reason
+   * null, as after a reconnect.
+   * @param {{ phaseId?: number|null, phaseNumber?: number|null,
+   *     restartedPhaseId?: number|null }} correction
+   * @returns {Promise<void>}
+   */
+  function followCorrection({ phaseId = null, phaseNumber = null, restartedPhaseId = null } = {}) {
+    const restarted = positiveId(restartedPhaseId);
+
+    if (restarted === null) {
+      return handleItemsCorrected({ sessionId, phaseId, phaseNumber, items: [], instructionsCorrected: false });
+    }
+
+    return enqueueSync(async () => {
+      if (!state.descriptor) {
+        return;
+      }
+      await reloadPhaseState({ refreshExtras: [restarted] });
+      await refreshClock();
+      const stillCurrent = sameId(state.descriptor?.currentPhase?.id, restarted);
+      const reason = stillCurrent ? TRANSITION_REASONS.RESTART : null;
+      const notice = phaseTransitionNotice(sessionId, state.descriptor, reason);
+      if (notice) {
+        emitNotice(ACTIVITY_NOTICES.PHASE_TRANSITION, { ...notice, own: true });
+      }
+    });
+  }
+
   function handleDeadlineReached(event) {
     const reached = reachedDeadline(event, state.clock, sessionId);
 
@@ -890,6 +927,7 @@ export function createActivityStore({
     refreshPhase,
     refreshClock,
     acceptPhaseClock,
+    followCorrection,
     loadPseudonyms,
     followPseudonyms
   };

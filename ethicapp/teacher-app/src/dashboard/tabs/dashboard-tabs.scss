@@ -380,6 +380,33 @@ $accent-dark: #071c78;
     font-size: 13px;
     margin: 8px 0 0;
   }
+
+  // The change actions of a running activity (11/12): "Edit questions" at
+  // the end of the phase's heading, "Edit" beside the instructions' title
+  // and under each item.
+  .dashboard-design-edit-questions {
+    margin-left: auto;
+  }
+
+  .dashboard-design-section-heading {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+    margin: 14px 0 6px;
+
+    .dashboard-design-section-title {
+      margin: 0;
+    }
+  }
+
+  .dashboard-design-phase-help {
+    font-size: 13px;
+  }
+
+  .dashboard-design-item-action {
+    margin-top: 4px;
+  }
 }
 
 // Participantes: the table's sortable headers read as headers.

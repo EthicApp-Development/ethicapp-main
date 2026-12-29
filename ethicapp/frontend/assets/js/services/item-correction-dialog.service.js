@@ -18,15 +18,19 @@
 import {
     CORRECTION_ACTIONS,
     PHASE_STATUS,
+    SCALE_POINTS,
     classifyDefinitionChange,
     correctionPlan,
     itemsWithDefinition,
+    normalizeJustification,
     structureEditable,
     textEditorKind,
 } from "../helpers/item-corrections.js";
 import {
     DIALOG_STEPS,
+    REFUSAL_STEPS,
     correctionErrorView,
+    correctionRefusalStep,
     correctionResult,
     designCarryView,
 } from "../helpers/correction-outcomes.js";
@@ -43,9 +47,6 @@ import {
 const TEMPLATE_URL =
     "/assets/static/views/teacher/fragments/item-correction-modal.template.html";
 
-const MIN_POINTS = 2;
-const MAX_POINTS = 10;
-
 export function ItemCorrectionModalController($scope, $uibModalInstance, dialog) {
     const $ctrl = this;
     const { service, sessionId, phase, item } = dialog;
@@ -60,8 +61,8 @@ export function ItemCorrectionModalController($scope, $uibModalInstance, dialog)
     // A phase not started stores no reason (the snapshot route keeps none).
     $ctrl.takesReason = phase.status !== PHASE_STATUS.PENDING;
     $ctrl.reasonMaxLength = RESTART_REASON_MAX_LENGTH;
-    $ctrl.minPoints = MIN_POINTS;
-    $ctrl.maxPoints = MAX_POINTS;
+    $ctrl.minPoints = SCALE_POINTS.MIN;
+    $ctrl.maxPoints = SCALE_POINTS.MAX;
     $ctrl.minJustificationLength = MIN_JUSTIFICATION_LENGTH;
     $ctrl.form = { reason: "", applyToDesign: false };
     $ctrl.step = DIALOG_STEPS.EDIT;
@@ -88,15 +89,6 @@ export function ItemCorrectionModalController($scope, $uibModalInstance, dialog)
         $ctrl.step = DIALOG_STEPS.EDIT;
         $ctrl.error = correctionErrorView({ status: 409, code: "RESTARTED_MEANWHILE" });
         return true;
-    }
-
-    // The server found the phase restarted since the start the dialog sent
-    // (409 PHASE_RESTARTED): said as a restart made meanwhile, whose request
-    // was sent and not applied (#1440).
-    function restartedMeanwhile(outcome) {
-        return outcome.code === "PHASE_RESTARTED"
-            ? { ...outcome, code: "RESTARTED_NOT_APPLIED" }
-            : outcome;
     }
 
     function confirmRestartStep(phaseId = null) {
@@ -132,21 +124,9 @@ export function ItemCorrectionModalController($scope, $uibModalInstance, dialog)
 
     // As the design editor: without justification there is no minimum
     // length; with one, a minimum that is turned on starts at five words.
+    // (helpers/item-corrections.js normalizeJustification).
     $ctrl.normalizeJustification = function() {
-        const definition = $ctrl.definition;
-        if (!definition.just_required) {
-            definition.justification_minimum_length_required = false;
-            definition.min_just_length = 0;
-            return;
-        }
-        if (definition.justification_minimum_length_required
-            && !(Number.isInteger(definition.min_just_length)
-                && definition.min_just_length >= MIN_JUSTIFICATION_LENGTH)) {
-            definition.min_just_length = MIN_JUSTIFICATION_LENGTH;
-        }
-        if (!definition.justification_minimum_length_required) {
-            definition.min_just_length = 0;
-        }
+        Object.assign($ctrl.definition, normalizeJustification($ctrl.definition));
     };
 
     function reason() {
@@ -195,24 +175,21 @@ export function ItemCorrectionModalController($scope, $uibModalInstance, dialog)
                 finish(outcome.data);
                 return;
             }
-            // The server found a structural change in a text correction.
-            if (outcome.code === "STRUCTURAL_CHANGE" && action !== CORRECTION_ACTIONS.STRUCTURAL) {
-                if (phase.status === PHASE_STATUS.CURRENT) {
-                    confirmRestartStep();
-                    return;
-                }
-                if (structureEditable(phase.status)) {
-                    await submit(CORRECTION_ACTIONS.STRUCTURAL, false);
-                    return;
-                }
+            // A structural change in a text correction, or a phase in
+            // progress that the correction restarts
+            // (helpers/correction-outcomes.js correctionRefusalStep).
+            const next = correctionRefusalStep({ outcome, action, restart,
+                phaseStatus: phase.status });
+            if (next.step === REFUSAL_STEPS.CONFIRM_RESTART) {
+                confirmRestartStep(next.phaseId);
+                return;
             }
-            // The phase is in progress: the correction restarts it.
-            if (outcome.code === "RESTART_REQUIRED" && !restart) {
-                confirmRestartStep(outcome.data?.phaseId ?? null);
+            if (next.step === REFUSAL_STEPS.RETRY_STRUCTURAL) {
+                await submit(CORRECTION_ACTIONS.STRUCTURAL, false);
                 return;
             }
             $ctrl.step = DIALOG_STEPS.EDIT;
-            $ctrl.error = correctionErrorView(restart ? restartedMeanwhile(outcome) : outcome);
+            $ctrl.error = next.error;
         } finally {
             $ctrl.submitting = false;
             $scope.$applyAsync();

@@ -22,10 +22,12 @@ import {
     removeDraftItem,
     ADDED_ITEM_TYPE,
 } from "../helpers/phase-item-corrections.js";
-import { PHASE_STATUS } from "../helpers/item-corrections.js";
+import { CORRECTION_ACTIONS, PHASE_STATUS } from "../helpers/item-corrections.js";
 import {
     DIALOG_STEPS,
+    REFUSAL_STEPS,
     correctionErrorView,
+    correctionRefusalStep,
     correctionResult,
     designCarryView,
 } from "../helpers/correction-outcomes.js";
@@ -80,15 +82,6 @@ export function PhaseItemsModalController($scope, $uibModalInstance, dialog) {
         $ctrl.step = DIALOG_STEPS.EDIT;
         $ctrl.error = correctionErrorView({ status: 409, code: "RESTARTED_MEANWHILE" });
         return true;
-    }
-
-    // The server found the phase restarted since the start the dialog sent
-    // (409 PHASE_RESTARTED): said as a restart made meanwhile, whose request
-    // was sent and not applied (#1440).
-    function restartedMeanwhile(outcome) {
-        return outcome.code === "PHASE_RESTARTED"
-            ? { ...outcome, code: "RESTARTED_NOT_APPLIED" }
-            : outcome;
     }
 
     function confirmRestartStep(phaseId = null) {
@@ -167,13 +160,20 @@ export function PhaseItemsModalController($scope, $uibModalInstance, dialog) {
                 finish(outcome.data);
                 return;
             }
-            // The phase is in progress (it may have started meanwhile).
-            if (outcome.code === "RESTART_REQUIRED" && !restart) {
-                confirmRestartStep(outcome.data?.phaseId ?? null);
+            // The phase is in progress (it may have started meanwhile)
+            // (helpers/correction-outcomes.js correctionRefusalStep).
+            const next = correctionRefusalStep({
+                outcome,
+                action:      CORRECTION_ACTIONS.STRUCTURAL,
+                restart,
+                phaseStatus: phase.status,
+            });
+            if (next.step === REFUSAL_STEPS.CONFIRM_RESTART) {
+                confirmRestartStep(next.phaseId);
                 return;
             }
             $ctrl.step = DIALOG_STEPS.EDIT;
-            $ctrl.error = correctionErrorView(restart ? restartedMeanwhile(outcome) : outcome);
+            $ctrl.error = next.error;
         } finally {
             $ctrl.submitting = false;
             $scope.$applyAsync();

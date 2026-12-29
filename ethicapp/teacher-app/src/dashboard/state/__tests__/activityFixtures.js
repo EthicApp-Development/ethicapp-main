@@ -137,7 +137,8 @@ export function refusal(status, body = null, kind = API_ERROR_KINDS.APPLICATION)
 }
 
 /**
- * A fake API client over `server`. `handlers['POST /path']` (or 'GET ...')
+ * A fake API client over `server`. `handlers['POST /path']` (or 'GET ...',
+ * 'PUT ...', 'PATCH ...')
  * answers a call in place of the server: a function of the body, whose
  * result is the answer and whose throw is the refusal. `calls` lists every
  * call as 'GET /path'.
@@ -182,7 +183,9 @@ export function createFakeApiClient(server) {
     calls,
     handlers,
     get: (url) => request('GET', url),
-    post: (url, body) => request('POST', url, body)
+    post: (url, body) => request('POST', url, body),
+    put: (url, body) => request('PUT', url, body),
+    patch: (url, body) => request('PATCH', url, body)
   };
 }
 

@@ -47,12 +47,18 @@ function PhaseParameters({ parameters }) {
  * `phase` is an entry of activityDesignView's `phases`
  * (helpers/activity-design-view.js). Items of a type the dashboard cannot
  * show yet are counted instead, as in the AngularJS tab.
+ *
+ * With `actions` (DesignTab), the phase says what it takes while the
+ * activity runs, and shows "Edit questions", "Edit" on its instructions and
+ * on each item, each only when the phase or the item carries the capability.
  */
-export default function DesignPhase({ phase, showStatus = true }) {
+export default function DesignPhase({ phase, showStatus = true, actions = null }) {
   const { t } = useTranslation();
   const titleId = useId();
   const items = phase.items.filter((item) => item.available);
   const statusClass = showStatus ? ` is-${phase.status}` : '';
+  const canEditInstructions = Boolean(actions) && phase.capabilities?.instructions === true;
+  const canEditQuestions = Boolean(actions) && phase.capabilities?.questions === true;
 
   return (
     <article className={`card dashboard-design-phase${statusClass}`} aria-labelledby={titleId}>
@@ -67,14 +73,43 @@ export default function DesignPhase({ phase, showStatus = true }) {
             {t(phase.statusKey)}
           </span>
         )}
+        {canEditQuestions && (
+          <button
+            type="button"
+            className="btn btn-outline-secondary btn-sm dashboard-design-edit-questions"
+            aria-label={t('corrections_edit_items_label', { number: phase.number })}
+            onClick={() => actions.onEditQuestions(phase)}
+          >
+            <i className="fa-solid fa-list-ol me-1" aria-hidden="true" />
+            {t('corrections_edit_items')}
+          </button>
+        )}
       </header>
       <div className="card-body">
+        {actions && phase.helpKey && (
+          // corrections_phase_help_current, corrections_phase_help_pending,
+          // corrections_phase_help_finished
+          <p className="form-text mt-0 dashboard-design-phase-help">{t(phase.helpKey)}</p>
+        )}
         <h5 className="dashboard-design-section-title">{t('features_title_text')}</h5>
         <PhaseParameters parameters={phase.parameters} />
 
-        {phase.instructions && (
+        {(phase.instructions || canEditInstructions) && (
           <>
-            <h5 className="dashboard-design-section-title">{t('phase_instructions_title')}</h5>
+            <div className="dashboard-design-section-heading">
+              <h5 className="dashboard-design-section-title">{t('phase_instructions_title')}</h5>
+              {canEditInstructions && (
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm dashboard-design-edit-instructions"
+                  aria-label={t('corrections_edit_instructions_label', { number: phase.number })}
+                  onClick={() => actions.onEditInstructions(phase)}
+                >
+                  <i className="fa-solid fa-pen me-1" aria-hidden="true" />
+                  {t('corrections_edit_instructions')}
+                </button>
+              )}
+            </div>
             <div className="dashboard-design-instructions">
               <RichText text={phase.instructions} contentType={phase.instructionsContentType} />
             </div>
@@ -84,7 +119,14 @@ export default function DesignPhase({ phase, showStatus = true }) {
         <h5 className="dashboard-design-section-title">{t('corrections_items_title')}</h5>
         {items.length > 0 && (
           <ol className="dashboard-design-item-list">
-            {items.map((item) => <DesignItem key={item.key ?? item.number} item={item} />)}
+            {items.map((item) => (
+              <DesignItem
+                key={item.key ?? item.number}
+                item={item}
+                phaseNumber={phase.number}
+                onEdit={actions ? (edited) => actions.onEditItem(phase, edited) : null}
+              />
+            ))}
           </ol>
         )}
         {phase.unavailableItemCount > 0 && (

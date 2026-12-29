@@ -47,6 +47,7 @@ A started phase's data is `{ descriptor, items, state, chatMessageCount }`, the 
 - `finishActivity()`: resolves to `{ ok, data | error }`; the activity is read again once.
 - `refreshPhase(phaseId)`: reads a team phase's groups and chat counts again.
 - `acceptPhaseClock(clock)` and `refreshClock()`: for the phase timer's "+1 min".
+- `followCorrection({ phaseId, phaseNumber, restartedPhaseId })`: reads the activity again after a correction or a restart this dashboard made (11/12, `src/dashboard/corrections/`), without waiting for its socket event, as `ActivityStateService.followCorrection` does. A correction notifies `ITEMS_CORRECTED`; a restart of `restartedPhaseId` also reads the clock and that phase's chat counts, then notifies `PHASE_TRANSITION` with reason `restart` and `own: true` (reason null when the activity moved on meanwhile). The socket event, when it arrives, reads the same again.
 - `followPseudonyms()` and `loadPseudonyms()`.
 - `resync()` and `reload()`: read everything again.
 
