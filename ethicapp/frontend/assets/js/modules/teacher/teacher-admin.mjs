@@ -1,3 +1,7 @@
+// No template uses ngAnimate directly, but angular-ui-bootstrap waits on it
+// for Bootstrap's CSS transitions: the accordion of the design editor and
+// viewer expands and collapses in height, and modals fade out on close.
+// Without it both happen at once (#1514).
 import 'angular-animate';
 import "angular-toggle-switch";
 import { ActivityStateService } from "../../services/activity-state.service.js";
@@ -46,9 +50,9 @@ import {
 } from "../../services/session-expiry.service.js";
 
 var app = angular.module("TeacherApp", ["ngSanitize",
-    "ui.bootstrap", "timer", "ngFileUpload",
-    "tableSort", "pascalprecht.translate",
-    "ngRoute", "checklist-model", "toggle-switch",
+    "ui.bootstrap", "ngFileUpload",
+    "pascalprecht.translate",
+    "ngRoute", "toggle-switch",
     'ngAnimate']
 );
 
