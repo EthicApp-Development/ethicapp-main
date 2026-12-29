@@ -1,0 +1,34 @@
+// The selection's chip in the responses toolbar (#1533, epic #1502), frame I
+// of docs/design/teacher-activity-dashboard/.
+
+.responses-selection {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.responses-selection-chip {
+  align-items: center;
+  display: inline-flex;
+  font-size: 0.875rem;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px 6px 4px 10px;
+}
+
+// A long label, such as an order of a rankable list, ends in an ellipsis;
+// the title gives the names.
+.responses-selection-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.responses-selection-clear {
+  flex: none;
+  font-size: 0.625rem;
+}

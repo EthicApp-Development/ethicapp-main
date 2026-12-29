@@ -183,11 +183,11 @@ describe('ResponsesView rows', () => {
     expect(row('Ana')).toHaveAttribute('tabindex', '0');
   });
 
-  it('are not interactive without a handler, and take the highlight of the selection', async () => {
-    await renderView({ phaseId: 40, highlightedParticipantIds: [3] });
+  // The selection's highlight has its own tests (src/dashboard/selection/__tests__/).
+  it('are not interactive without a handler', async () => {
+    await renderView({ phaseId: 40 });
 
     expect(row('Ana')).not.toHaveAttribute('tabindex');
-    expect(row('Carla')).toHaveClass('responses-row-highlighted');
     expect(row('Ana')).not.toHaveClass('responses-row-highlighted');
   });
 });

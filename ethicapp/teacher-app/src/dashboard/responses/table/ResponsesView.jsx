@@ -1,11 +1,12 @@
 // The Respuestas tab (#1529, epic #1502): the responses toolbar and, under
 // it, the selected phase's "Por participante" table, frames A to C of the
 // dashboard proposal (docs/design/teacher-activity-dashboard/), or its "Por
-// ítem" panels, frames G to K (#1532, ../../itemViews/). The table ports the
-// AngularJS toolbar of activity.view.html and the `individual-phase-table`
-// and `group-phase-table` directives. Both follow the dashboard state
-// (src/dashboard/state/) live; the names come from the page's
-// HiddenNamesProvider (../hiddenNames.jsx).
+// ítem" panels, frames G to K (#1532, ../../itemViews/), with the selection
+// from the panels to the table, frame I (#1533, ../../selection/). The table
+// ports the AngularJS toolbar of activity.view.html and the
+// `individual-phase-table` and `group-phase-table` directives. Both follow
+// the dashboard state (src/dashboard/state/) live; the names come from the
+// page's HiddenNamesProvider (../hiddenNames.jsx).
 import { useDeferredValue, useMemo, useState } from 'react';
 import {
   filterRowsByParticipant,
@@ -16,6 +17,9 @@ import {
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import ItemPanels from '../../itemViews/ItemPanels.jsx';
 import { DASHBOARD_LAYOUTS } from '../../page/useDashboardLayout.js';
+import SelectionChip from '../../selection/SelectionChip.jsx';
+import { selectedNames, selectedRows } from '../../selection/selectionRows.js';
+import { useItemSelection } from '../../selection/useItemSelection.js';
 import { LOAD_STATUS } from '../../state/activityStore.js';
 import { useActivitySnapshot, usePhaseData, useStartedPhases } from '../../state/hooks.js';
 import { useHiddenNames } from '../hiddenNames.jsx';
@@ -26,26 +30,22 @@ import './responses.scss';
 
 const NO_IDS = new Set();
 
-// The item panels' marks select nothing until the selection exists (#1533).
-function ignoreSelection() {}
-
-function idSet(ids) {
-  if (!ids) {
-    return NO_IDS;
-  }
-  return new Set([...ids].map(Number).filter((id) => Number.isInteger(id) && id > 0));
+function idSet(selection) {
+  return selection ? new Set(selection.participantIds) : NO_IDS;
 }
 
 /**
  * The toolbar and the table, or the item panels, of the phase `phaseId`,
  * inside a HiddenNamesProvider. The toolbar's switch chooses between them,
- * and the browser keeps the teacher's choice (useResultsView.js).
+ * and the browser keeps the teacher's choice (useResultsView.js). A bar or a
+ * group of a panel selects its participants (useItemSelection): the
+ * toolbar's chip names the selection, the table highlights its rows, and
+ * "Mostrar solo estos" leaves only them, together with the search.
  * @param {{
  *   store: object,
  *   phaseId: number|null,
  *   layout?: 'wide'|'narrow',
  *   onOpenRow?: (target: { kind: 'participant'|'group', id: number|null }) => void,
- *   highlightedParticipantIds?: Iterable<number>,
  *   openDetail?: object|null
  * }} props
  *     - `store`: the activity store (useActivityStore);
@@ -55,8 +55,6 @@ function idSet(ids) {
  *       their own under the heading;
  *     - `onOpenRow`: opens a row in the side panel (#1531); rows are not
  *       interactive without it;
- *     - `highlightedParticipantIds`: participants whose rows are highlighted,
- *       such as the selection from the item panels (#1533);
  *     - `openDetail`: what the side panel shows (useResponseDetail
  *       `selection`, #1531), whose rows are marked as current.
  */
@@ -65,7 +63,6 @@ export default function ResponsesView({
   phaseId,
   layout = DASHBOARD_LAYOUTS.WIDE,
   onOpenRow,
-  highlightedParticipantIds,
   openDetail = null
 }) {
   const { t } = useTranslation();
@@ -75,8 +72,9 @@ export default function ResponsesView({
   const { namesHidden, setNamesHidden, displayRows } = useHiddenNames();
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
-  const highlighted = useMemo(() => idSet(highlightedParticipantIds), [highlightedParticipantIds]);
   const [resultsView, setResultsView] = useResultsView(phase);
+  const { selection, select, clear, onlySelected, setOnlySelected } = useItemSelection(store, phaseId);
+  const highlighted = useMemo(() => idSet(selection), [selection]);
 
   if (!phase) {
     // Before the first phase starts, as the AngularJS dashboard says.
@@ -85,11 +83,16 @@ export default function ResponsesView({
     ) : null;
   }
 
+  const team = phase.descriptor?.mode === 'team';
   const rows = displayRows(phase);
-  const shownRows = filterRowsByParticipant(rows, deferredQuery);
+  // "Mostrar solo estos" leaves the selected participants, without the group
+  // rows; the search then looks among them. The side panel's ↑ ↓ still go
+  // through every row of the phase, as they do while searching.
+  const searchedRows = onlySelected ? selectedRows(rows, highlighted) : rows;
+  const shownRows = filterRowsByParticipant(searchedRows, deferredQuery);
   const searching = deferredQuery.trim() !== '';
   const byParticipant = resultsView === RESULTS_VIEWS.PARTICIPANTS;
-  const noMatch = byParticipant && searching && participantMatchCount({ state: rows }, deferredQuery) === 0;
+  const noMatch = byParticipant && searching && participantMatchCount({ state: searchedRows }, deferredQuery) === 0;
 
   return (
     <div className={`responses-view responses-view-${layout === DASHBOARD_LAYOUTS.NARROW ? 'narrow' : 'wide'}`}>
@@ -102,10 +105,22 @@ export default function ResponsesView({
         onQueryChange={setQuery}
         namesHidden={namesHidden}
         onNamesHiddenChange={setNamesHidden}
+        selection={selection && (
+          <SelectionChip
+            selection={selection}
+            names={selectedNames(rows, highlighted, { team, groupLabel: t('group_label') })}
+            onClear={clear}
+            showFilter={byParticipant}
+            onlySelected={onlySelected}
+            onOnlySelectedChange={setOnlySelected}
+          />
+        )}
       />
       {noMatch && (
         <p className="small text-body-secondary responses-search-empty" role="status">
-          {t('dashboard_participant_search_no_match', { query: deferredQuery })}
+          {t(onlySelected ? 'dashboard_selection_search_no_match' : 'dashboard_participant_search_no_match', {
+            query: deferredQuery
+          })}
           <button type="button" className="btn btn-outline-secondary btn-sm ms-2" onClick={() => setQuery('')}>
             {t('dashboard_participant_search_clear')}
           </button>
@@ -120,8 +135,8 @@ export default function ResponsesView({
           store={store}
           phaseId={phaseId}
           phase={phase}
-          selection={null}
-          onSelect={ignoreSelection}
+          selection={selection}
+          onSelect={select}
         />
       )}
       {rows.length > 0 && byParticipant && (
