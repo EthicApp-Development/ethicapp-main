@@ -1,3 +1,8 @@
+import {
+    REACT_ROUTE_REDIRECTS,
+    registerReactRouteRedirects,
+} from "../../helpers/react-route-redirects.js";
+
 function TeacherRouter($routeProvider) {
     $routeProvider
         .when('/', {
@@ -84,6 +89,11 @@ function TeacherRouter($routeProvider) {
         .otherwise({
             redirectTo: '/error/404'
         });
+
+    // Routes ported to the React teacher app leave for /teacher/ (#1511).
+    // Registered last, so that each replaces the AngularJS route of its path.
+    registerReactRouteRedirects($routeProvider, REACT_ROUTE_REDIRECTS,
+        (url) => window.location.replace(url));
 };
 
 export { TeacherRouter };
