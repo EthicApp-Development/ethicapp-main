@@ -11,113 +11,23 @@
 // any, the toolbar offers "Insert a case video", which opens a dialog to
 // choose one. Video cards show their duration from it, and warn about videos
 // it does not hold. Leave it unset where the case is unknown.
+//
+// The editor's schema, commands, toolbar buttons and Markdown conversion are
+// in frontend-shared/rich-text-editor/, which the React RichTextEditor uses
+// too (#1550).
 
-import { EditorState } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
-import { baseKeymap, toggleMark } from "prosemirror-commands";
-import { keymap } from "prosemirror-keymap";
-import { history, redo, undo } from "prosemirror-history";
-import { liftListItem, sinkListItem, splitListItem, wrapInList } from "prosemirror-schema-list";
 
-import { richTextSchema as schema } from "@ethicapp/shared/rich-text-editor/richTextEditorSchema.js";
-import { docFromText, markdownFromDoc } from "@ethicapp/shared/rich-text-editor/richTextMarkdown.js";
+import { TEXT_MARKDOWN } from "../../../../common/modules/text-content-types.js";
+import { markdownFromDoc } from "@ethicapp/shared/rich-text-editor/richTextMarkdown.js";
 import {
-    VideoCardView, insertVideo, trailingParagraphPlugin, withTrailingParagraph,
+    EDITOR_COMMANDS, TOOLBAR_GROUPS, contentAttributes, createEditorState, shortcutPrefix,
+    toolbarState,
+} from "@ethicapp/shared/rich-text-editor/richTextEditorState.js";
+import {
+    VideoCardView, insertVideo,
 } from "@ethicapp/shared/rich-text-editor/richTextEditorVideo.js";
 import { embeddedVideoStatus } from "../helpers/case-video-embeds.js";
-
-const TEXT_MARKDOWN = "text/markdown";
-const {
-    bullet_list: bulletList, ordered_list: orderedList, list_item: listItem, hard_break: hardBreak,
-} = schema.nodes;
-
-function enclosingList(state) {
-    const { $from } = state.selection;
-    for (let depth = $from.depth; depth > 0; depth -= 1) {
-        const node = $from.node(depth);
-        if (node.type === bulletList || node.type === orderedList) {
-            return { node, position: $from.before(depth) };
-        }
-    }
-    return null;
-}
-
-// Wraps the selection in a list of `type`, lifts it out of one, or switches
-// the enclosing list's kind.
-function toggleList(type) {
-    return (state, dispatch) => {
-        const list = enclosingList(state);
-        if (!list) {
-            return wrapInList(type)(state, dispatch);
-        }
-        if (list.node.type === type) {
-            return liftListItem(listItem)(state, dispatch);
-        }
-        if (dispatch) {
-            const attrs = type === orderedList ? { order: 1 } : null;
-            dispatch(state.tr.setNodeMarkup(list.position, type, attrs));
-        }
-        return true;
-    };
-}
-
-function clearFormatting(state, dispatch) {
-    const { from, to, empty } = state.selection;
-    if (dispatch) {
-        const tr = empty ? state.tr.setStoredMarks([]) : state.tr;
-        if (!empty) {
-            Object.values(schema.marks).forEach(mark => tr.removeMark(from, to, mark));
-        }
-        dispatch(tr);
-    }
-    return true;
-}
-
-function insertHardBreak(state, dispatch) {
-    if (dispatch) {
-        dispatch(state.tr.replaceSelectionWith(hardBreak.create()).scrollIntoView());
-    }
-    return true;
-}
-
-function isMarkActive(state, type) {
-    const { from, to, empty, $from } = state.selection;
-    if (empty) {
-        return Boolean(type.isInSet(state.storedMarks || $from.marks()));
-    }
-    return state.doc.rangeHasMark(from, to, type);
-}
-
-const COMMANDS = {
-    bold:         toggleMark(schema.marks.strong),
-    italic:       toggleMark(schema.marks.em),
-    bulletList:   toggleList(bulletList),
-    numberedList: toggleList(orderedList),
-    clear:        clearFormatting,
-};
-
-function createState(text, contentType) {
-    return EditorState.create({
-        doc:     withTrailingParagraph(docFromText(schema, text, contentType)),
-        plugins: [
-            trailingParagraphPlugin,
-            history(),
-            keymap({
-                "Mod-b":       COMMANDS.bold,
-                "Mod-i":       COMMANDS.italic,
-                "Mod-z":       undo,
-                "Shift-Mod-z": redo,
-                "Mod-y":       redo,
-                "Shift-Enter": insertHardBreak,
-                "Enter":       splitListItem(listItem),
-                // Only inside lists: elsewhere Tab keeps moving the focus.
-                "Tab":         sinkListItem(listItem),
-                "Shift-Tab":   liftListItem(listItem),
-            }),
-            keymap(baseKeymap),
-        ],
-    });
-}
 
 function RichTextEditorController($element, $scope, $rootScope, $translate,
     CaseVideoPickerService) {
@@ -129,7 +39,7 @@ function RichTextEditorController($element, $scope, $rootScope, $translate,
     let hasCursor = false;
 
     vm.active = {};
-    vm.shortcutKey = /Mac|iPhone|iPad/u.test(globalThis.navigator?.platform ?? "") ? "⌘" : "Ctrl+";
+    vm.shortcutKey = shortcutPrefix();
 
     // A new object each time, so that setting it redraws every video card.
     function nodeViews() {
@@ -144,34 +54,18 @@ function RichTextEditorController($element, $scope, $rootScope, $translate,
     }
 
     function attributes(state) {
-        const { firstChild } = state.doc;
-        const isEmpty = state.doc.childCount === 1 && firstChild.isTextblock
-            && firstChild.content.size === 0;
-        const emptyClass = isEmpty ? " is-empty" : "";
-        return {
-            "class":            `form-control rich-text-editor-content${emptyClass}`,
-            "role":             "textbox",
-            "aria-multiline":   "true",
-            "aria-label":       vm.label || "",
-            "data-placeholder": vm.placeholder || "",
-        };
+        return contentAttributes(state, { label: vm.label, placeholder: vm.placeholder });
     }
 
     function refreshToolbar(state) {
-        const list = enclosingList(state);
-        vm.active = {
-            bold:         isMarkActive(state, schema.marks.strong),
-            italic:       isMarkActive(state, schema.marks.em),
-            bulletList:   list?.node.type === bulletList,
-            numberedList: list?.node.type === orderedList,
-        };
+        vm.active = toolbarState(state);
     }
 
     vm.run = function(name) {
         if (!view) {
             return;
         }
-        COMMANDS[name](view.state, view.dispatch, view);
+        EDITOR_COMMANDS[name](view.state, view.dispatch, view);
         view.focus();
     };
 
@@ -203,7 +97,7 @@ function RichTextEditorController($element, $scope, $rootScope, $translate,
     vm.$postLink = function() {
         lastEmitted = vm.text;
         view = new EditorView($element[0].querySelector(".rich-text-editor-host"), {
-            state:           createState(vm.text, vm.contentType),
+            state:           createEditorState(vm.text, vm.contentType),
             nodeViews:       nodeViews(),
             attributes,
             handleDOMEvents: {
@@ -242,7 +136,7 @@ function RichTextEditorController($element, $scope, $rootScope, $translate,
         if (changes.text && changes.text.currentValue !== lastEmitted) {
             lastEmitted = changes.text.currentValue;
             hasCursor = false;
-            view.updateState(createState(vm.text, vm.contentType));
+            view.updateState(createEditorState(vm.text, vm.contentType));
             refreshToolbar(view.state);
         }
         if (changes.label || changes.placeholder) {
@@ -260,20 +154,11 @@ function RichTextEditorController($element, $scope, $rootScope, $translate,
     };
 }
 
-const BUTTONS = [
-    { name: "bold", icon: "fa-bold", label: "rich_text_bold", shortcut: "B" },
-    { name: "italic", icon: "fa-italic", label: "rich_text_italic", shortcut: "I" },
-    { name: "bulletList", icon: "fa-list-ul", label: "rich_text_bullet_list" },
-    { name: "numberedList", icon: "fa-list-ol", label: "rich_text_numbered_list" },
-    { name: "clear", icon: "fa-eraser", label: "rich_text_clear_formatting" },
-];
-
-function toolbarButton({ name, icon, label, shortcut }) {
+function toolbarButton({ name, icon, label, shortcut, pressable }) {
     const title = shortcut
         ? `{{ '${label}' | translate }} ({{ $ctrl.shortcutKey }}${shortcut})`
         : `{{ '${label}' | translate }}`;
-    // "Clear formatting" is an action, not a state: it has no pressed state.
-    const pressed = name === "clear"
+    const pressed = !pressable
         ? ""
         : `aria-pressed="{{ $ctrl.active.${name} ? 'true' : 'false' }}"
                 ng-class="{ active: $ctrl.active.${name} }"`;
@@ -301,12 +186,9 @@ const richTextEditorComponent = {
     <div class="rich-text-editor" ng-class="{ 'rich-text-editor-invalid': $ctrl.invalid }">
         <div class="btn-toolbar rich-text-editor-toolbar" role="toolbar"
             aria-label="{{ 'rich_text_toolbar_label' | translate }}">
-            <div class="btn-group" role="group">${BUTTONS.slice(0, 2).map(toolbarButton).join("")}
-            </div>
-            <div class="btn-group" role="group">${BUTTONS.slice(2, 4).map(toolbarButton).join("")}
-            </div>
-            <div class="btn-group" role="group">${BUTTONS.slice(4).map(toolbarButton).join("")}
-            </div>
+${TOOLBAR_GROUPS.map(group => `
+            <div class="btn-group" role="group">${group.map(toolbarButton).join("")}
+            </div>`).join("")}
             <div class="btn-group" role="group" ng-if="$ctrl.hasVideos()">
                 <button type="button" class="btn btn-default btn-sm rich-text-editor-insert-video"
                     aria-haspopup="dialog"

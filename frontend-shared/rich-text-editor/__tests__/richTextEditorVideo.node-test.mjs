@@ -5,7 +5,7 @@ import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { richTextSchema as schema } from '../richTextEditorSchema.js';
 import { docFromText, markdownFromDoc } from '../richTextMarkdown.js';
 import {
-  VideoCardView, insertVideo, trailingParagraphPlugin, withTrailingParagraph,
+  VIDEO_CARD_CLASSES, VideoCardView, insertVideo, trailingParagraphPlugin, withTrailingParagraph,
 } from '../richTextEditorVideo.js';
 
 const MARKDOWN = 'text/markdown';
@@ -189,15 +189,30 @@ const byClass = name => element => element.classList?.contains(name);
 describe('the video card (#787)', () => {
   const translate = key => `<${key}>`;
 
-  function cardFor(title, status) {
+  function cardFor(title, status, classes) {
     const document = doc.create(null, [p(text('Uno')),
       video.create({ videoId: ID, title }), p()]);
     const view = fakeView(EditorState.create({ doc: document }));
     const position = document.child(0).nodeSize;
     const card = new VideoCardView(document.child(1), view, () => position,
-      { translate, status: () => status });
+      { translate, status: () => status, classes });
     return { card, view, position };
   }
+
+  it('uses Bootstrap 3 classes unless the editor gives others (#1550)', () => {
+    const { card: angularCard } = cardFor('Intro', { duration: '', warningKey: null });
+    const [angularInput] = findAll(angularCard.dom, byClass('rich-text-editor-video-title'));
+    assert.equal(angularInput.className, `${VIDEO_CARD_CLASSES.titleInput} rich-text-editor-video-title`);
+    assert.equal(findAll(angularCard.dom, byClass('label-default')).length, 1);
+
+    const { card } = cardFor('Intro', { duration: '', warningKey: null },
+      { titleInput: 'form-control form-control-sm', sourceLabel: 'badge text-bg-secondary' });
+    const [input] = findAll(card.dom, byClass('rich-text-editor-video-title'));
+    assert.equal(input.className, 'form-control form-control-sm rich-text-editor-video-title');
+    assert.equal(findAll(card.dom, byClass('badge')).length, 1);
+    const [remove] = findAll(card.dom, byClass('rich-text-editor-video-remove'));
+    assert.equal(remove.className, `${VIDEO_CARD_CLASSES.removeButton} rich-text-editor-video-remove`);
+  });
 
   it('shows the title, the source, the duration and the warning', () => {
     const { card } = cardFor('Intro', { duration: '3:05', warningKey: 'warn_key' });

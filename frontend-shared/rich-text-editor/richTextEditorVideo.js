@@ -128,9 +128,22 @@ function icon(document, className) {
 }
 
 /**
+ * The Bootstrap classes of the card's parts. These are Bootstrap 3's, for the
+ * AngularJS editor; the React editor passes Bootstrap 5's (#1550).
+ */
+export const VIDEO_CARD_CLASSES = Object.freeze({
+  titleInput:   'form-control input-sm',
+  meta:         'text-muted',
+  sourceLabel:  'label label-default',
+  warning:      'text-warning',
+  removeButton: 'btn btn-default btn-sm',
+});
+
+/**
  * The node view of a video. `context.translate(key)` gives translated labels,
  * and `context.status(videoId)` what `embeddedVideoStatus` of
  * ethicapp/frontend/assets/js/helpers/case-video-embeds.js reports for it.
+ * `context.classes` replaces some of VIDEO_CARD_CLASSES.
  */
 export class VideoCardView {
   constructor(node, view, getPos, context) {
@@ -138,6 +151,7 @@ export class VideoCardView {
     this.view = view;
     this.getPos = getPos;
     this.context = context;
+    const classes = { ...VIDEO_CARD_CLASSES, ...context.classes };
 
     const document = view.dom.ownerDocument;
     this.dom = element(document, 'div', 'rich-text-editor-video');
@@ -147,19 +161,19 @@ export class VideoCardView {
 
     const body = element(document, 'div', 'rich-text-editor-video-body');
     this.titleInput = element(document, 'input',
-      'form-control input-sm rich-text-editor-video-title');
+      `${classes.titleInput} rich-text-editor-video-title`);
     this.titleInput.type = 'text';
     this.titleInput.addEventListener('change', () => this.commitTitle());
     this.titleInput.addEventListener('keydown', event => this.onTitleKeydown(event));
     body.appendChild(this.titleInput);
 
-    const meta = element(document, 'div', 'text-muted rich-text-editor-video-meta');
-    this.sourceLabel = element(document, 'span', 'label label-default');
+    const meta = element(document, 'div', `${classes.meta} rich-text-editor-video-meta`);
+    this.sourceLabel = element(document, 'span', classes.sourceLabel);
     this.duration = element(document, 'span', 'rich-text-editor-video-duration');
     meta.append(this.sourceLabel, this.duration);
     body.appendChild(meta);
 
-    this.warning = element(document, 'p', 'text-warning rich-text-editor-video-warning');
+    this.warning = element(document, 'p', `${classes.warning} rich-text-editor-video-warning`);
     this.warningText = element(document, 'span');
     this.warning.append(icon(document, 'fa-solid fa-triangle-exclamation'), ' ',
       this.warningText);
@@ -167,7 +181,7 @@ export class VideoCardView {
     this.dom.appendChild(body);
 
     this.removeButton = element(document, 'button',
-      'btn btn-default btn-sm rich-text-editor-video-remove');
+      `${classes.removeButton} rich-text-editor-video-remove`);
     this.removeButton.type = 'button';
     this.removeButton.appendChild(icon(document, 'fa-solid fa-trash text-danger'));
     this.removeButton.addEventListener('click', () => this.remove());
