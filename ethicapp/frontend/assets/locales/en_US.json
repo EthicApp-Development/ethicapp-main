@@ -635,6 +635,7 @@
 	"design_viewer_load_failed": "Could not load the design.",
 	"design_viewer_retry": "Retry",
 	"design_viewer_restore_failed": "Could not restore the design. Try again.",
+	"design_viewer_notice_dismiss": "Dismiss",
 	"design_archive_error": "Could not update the design archive status.",
 	"design_delete_in_use": "This design cannot be deleted because an activity uses it. You can archive it instead.",
 	"design_delete_failed": "Could not delete the design. Please try again in a few minutes.",

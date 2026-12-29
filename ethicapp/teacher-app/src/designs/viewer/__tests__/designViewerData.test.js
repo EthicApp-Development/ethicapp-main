@@ -9,7 +9,6 @@ import {
   formatDate,
   languageLabel
 } from '../designViewerData.js';
-import { designLinks, isLegacyLink } from '../designLinks.js';
 import { ownDesign, sharedDesign } from './viewerFixtures.js';
 
 describe('designIdOf', () => {
@@ -139,17 +138,5 @@ describe('designSummary', () => {
 
     expect(designSummary(ownDesign(), { associatedCase }).caseInfo).toEqual({ id: 3, label: 'El informe, revisado' });
     expect(designSummary(ownDesign({ caseId: null, associatedCase: null })).caseInfo).toBeNull();
-  });
-});
-
-describe('designLinks', () => {
-  it('lead to the AngularJS editor, launch wizard, library and case, and to this route for another design', () => {
-    expect(designLinks.editor(7)).toBe('/home#!/designs/7/edit');
-    expect(designLinks.launch(7)).toBe('/home#!/activities/new/7');
-    expect(designLinks.library()).toBe('/home#!/designs');
-    expect(designLinks.case(3)).toBe('/home#!/cases/3');
-    expect(designLinks.viewer(4)).toBe('/designs/4');
-    expect(isLegacyLink(designLinks.editor(7))).toBe(true);
-    expect(isLegacyLink(designLinks.viewer(4))).toBe(false);
   });
 });

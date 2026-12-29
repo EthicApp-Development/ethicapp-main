@@ -1,13 +1,15 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { CaseVideosProvider } from '@ethicapp/shared/videos/CaseVideosContext.jsx';
 import { activitiesApi as defaultActivitiesApi } from '../api/activitiesApi.js';
+import { casesApi as defaultCasesApi } from '../api/casesApi.js';
 import { designAnalysesApi as defaultAnalysesApi } from '../api/designAnalysesApi.js';
 import { designsApi as defaultDesignsApi } from '../api/designsApi.js';
 import { externalServicesApi as defaultExternalServicesApi } from '../api/externalServicesApi.js';
 import DesignTab from '../../dashboard/tabs/DesignTab.jsx';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import { designLinks } from './designLinks.js';
+import { designsLibraryTarget, followTarget } from '../designLinks.js';
+import DesignShareSwitch from '../share/DesignShareSwitch.jsx';
 import DesignSummary from './DesignSummary.jsx';
 import { designIdOf, designSummary } from './designViewerData.js';
 import PhaseServicesSummary from './PhaseServicesSummary.jsx';
@@ -17,13 +19,13 @@ import { caseAnalysisApi as defaultCaseAnalysisApi } from './typology/caseAnalys
 import TutorPhaseNote from './typology/TutorPhaseNote.jsx';
 import { useClaimTypology } from './typology/useClaimTypology.js';
 import { useDesignViewer, VIEWER_STATUS } from './useDesignViewer.js';
-import { useOpenLink } from './useOpenLink.js';
 import { createViewerServicesApi } from './viewerServicesApi.js';
 import './design-viewer.scss';
 
 const DEFAULT_APIS = Object.freeze({
   designsApi: defaultDesignsApi,
   activitiesApi: defaultActivitiesApi,
+  casesApi: defaultCasesApi,
   analysesApi: defaultAnalysesApi,
   caseAnalysisApi: defaultCaseAnalysisApi,
   externalServicesApi: defaultExternalServicesApi
@@ -54,13 +56,27 @@ function DesignUnavailable({ onBack }) {
   );
 }
 
-function DesignViewerContent({ viewer, apis, openLink, onBack, shareControl }) {
+// What the viewer says after an action: a notice of design-action-feedback.js
+// (`{ messageKey, params, tone }`), shown above the summary.
+function ViewerNotice({ notice, onDismiss }) {
   const { t } = useTranslation();
-  const { design, activities, languages, designCase, reload } = viewer;
+
+  return (
+    <div className={`alert alert-${notice.tone} alert-dismissible`} role="alert">
+      {/* design_viewer_restore_failed, and the share switch's designs_share_* notices */}
+      {t(notice.messageKey, notice.params)}
+      <button type="button" className="btn-close" aria-label={t('design_viewer_notice_dismiss')} onClick={onDismiss} />
+    </div>
+  );
+}
+
+function DesignViewerContent({ viewer, apis, openLink, onBack }) {
+  const { t } = useTranslation();
+  const { design, activities, languages, designCase, reload, replaceDesign } = viewer;
   const typology = useClaimTypology(design, { analysesApi: apis.analysesApi, caseAnalysisApi: apis.caseAnalysisApi });
   const [servicesApi] = useState(() => createViewerServicesApi(apis.externalServicesApi));
   const [restoring, setRestoring] = useState(false);
-  const [restoreFailed, setRestoreFailed] = useState(false);
+  const [notice, setNotice] = useState(null);
   const panelRef = useRef(null);
   const summary = useMemo(
     () => designSummary(design, { activities, associatedCase: designCase }),
@@ -69,12 +85,12 @@ function DesignViewerContent({ viewer, apis, openLink, onBack, shareControl }) {
 
   const restore = useCallback(async () => {
     setRestoring(true);
-    setRestoreFailed(false);
+    setNotice(null);
     try {
       await apis.designsApi.setArchived(design.id, false);
       reload();
     } catch {
-      setRestoreFailed(true);
+      setNotice({ messageKey: 'design_viewer_restore_failed', params: {}, tone: 'danger' });
     } finally {
       setRestoring(false);
     }
@@ -120,14 +136,24 @@ function DesignViewerContent({ viewer, apis, openLink, onBack, shareControl }) {
         </h2>
         <BackButton onBack={onBack} />
       </header>
-      {restoreFailed && <div className="alert alert-danger" role="alert">{t('design_viewer_restore_failed')}</div>}
+      {notice && <ViewerNotice notice={notice} onDismiss={() => setNotice(null)} />}
       <DesignSummary
         summary={summary}
         languages={languages}
         onOpen={openLink}
         onRestore={restore}
         restoring={restoring}
-        shareControl={shareControl}
+        shareControl={summary.own ? (
+          // The share switch of src/designs/share/ (#1553).
+          <DesignShareSwitch
+            design={design}
+            title={summary.title}
+            onChanged={({ visibility }) => replaceDesign({ visibility, public: visibility === 'public' })}
+            onNotice={setNotice}
+            designsApi={apis.designsApi}
+            casesApi={apis.casesApi}
+          />
+        ) : null}
       />
       <ClaimTypologyPanel typology={typology} ref={panelRef} />
       <CaseVideosProvider videos={designCase?.videos}>
@@ -149,22 +175,22 @@ function DesignViewerContent({ viewer, apis, openLink, onBack, shareControl }) {
  * the dashboard's DesignTab, each phase closing with its AI services and
  * each tutor question followed by its claim typology.
  *
+ * The owner's summary carries the share switch of src/designs/share/
+ * (#1553); its failures show in the viewer's notice, above the summary.
+ *
  * - `apis`: the designs area's APIs (src/designs/api/), the page's by default.
- * - `assignLocation(url)`: the full navigation to an AngularJS page, for tests.
- * - `shareControl(viewer)`: the share switch of sub-issue 05 (#1553,
- *   src/designs/share/), given the viewer's read (`design`, `replaceDesign`,
- *   `reload`); none until it is mounted.
  */
-export function DesignViewer({ designId, apis = DEFAULT_APIS, assignLocation, shareControl = null }) {
+export function DesignViewer({ designId, apis = DEFAULT_APIS }) {
   const { t } = useTranslation();
   const viewer = useDesignViewer(designId, apis);
-  const openLink = useOpenLink(assignLocation);
+  const navigate = useNavigate();
+  const openLink = useCallback((target) => followTarget(target, navigate), [navigate]);
 
   const goBack = useCallback(() => {
     if (window.history.length > 1) {
       window.history.back();
     } else {
-      openLink(designLinks.library());
+      openLink(designsLibraryTarget());
     }
   }, [openLink]);
 
@@ -189,7 +215,6 @@ export function DesignViewer({ designId, apis = DEFAULT_APIS, assignLocation, sh
         apis={apis}
         openLink={openLink}
         onBack={goBack}
-        shareControl={shareControl ? shareControl(viewer) : null}
       />
     );
   }
@@ -202,8 +227,6 @@ export default function DesignViewerPage() {
   const { id } = useParams();
   const designId = designIdOf(id);
 
-  // TODO(#1553): mount the share switch of src/designs/share/ here, as
-  // `shareControl={(viewer) => <... design={viewer.design} onChange={viewer.replaceDesign} />}`.
   // Another design gets a new read.
   return <DesignViewer key={designId ?? 'none'} designId={designId} />;
 }

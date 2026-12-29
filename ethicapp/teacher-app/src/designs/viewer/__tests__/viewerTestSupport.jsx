@@ -2,12 +2,13 @@
 // designs area's APIs as objects of spies, and the page in Spanish inside a
 // router.
 import { render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { vi } from 'vitest';
 import { I18nContext } from '@ethicapp/shared/i18n/i18nContext.js';
 import { createCatalogTranslator } from '@ethicapp/shared/i18n/translator.js';
 import { ApiError } from '../../../api/apiError.js';
 import { TEACHER_CATALOGS } from '../../../i18n/catalogs.js';
+import { browserLocation } from '../../designLinks.js';
 import { DesignViewer } from '../DesignViewerPage.jsx';
 import { ownDesign } from './viewerFixtures.js';
 
@@ -39,9 +40,11 @@ export function fakeApis({
       languages: vi.fn(async () => languages),
       designCase: vi.fn(async () => designCase),
       get: vi.fn(async (id) => ({ id, completenessErrors: [] })),
-      setArchived: vi.fn(async (id, archived) => ({ id, archived }))
+      setArchived: vi.fn(async (id, archived) => ({ id, archived })),
+      togglePublic: vi.fn(async (id) => ({ id, visibility: 'public', public: true, caseId: 3 }))
     },
     activitiesApi: { list: vi.fn(async () => activities) },
+    casesApi: { updateSharing: vi.fn(async () => ({})) },
     analysesApi: {
       get: vi.fn(async () => analysis),
       generate: vi.fn(async () => ({ status: 'requested' }))
@@ -54,13 +57,23 @@ export function fakeApis({
   };
 }
 
-/** Renders the viewer of `designId`, in Spanish, with `apis`. */
-export function renderViewer({ designId = 7, apis = fakeApis(), shareControl = null } = {}) {
-  const assignLocation = vi.fn();
+/**
+ * Renders the viewer of `designId`, in Spanish, with `apis`, at
+ * `/designs/:id`, beside a stand-in library at `/designs`. Full
+ * navigations (AngularJS pages) go to `assignLocation`.
+ */
+export function renderViewer({ designId = 7, apis = fakeApis() } = {}) {
+  const assignLocation = vi.spyOn(browserLocation, 'assign').mockImplementation(() => {});
+  // The router's path, for the tests of in-app navigation.
+  const LocationProbe = () => <output data-testid="location">{useLocation().pathname}</output>;
   const view = render(
     <I18nContext.Provider value={SPANISH}>
       <MemoryRouter initialEntries={[`/designs/${designId}`]}>
-        <DesignViewer designId={designId} apis={apis} assignLocation={assignLocation} shareControl={shareControl} />
+        <Routes>
+          <Route path="designs" element={<p>Biblioteca</p>} />
+          <Route path="designs/:id" element={<DesignViewer designId={designId} apis={apis} />} />
+        </Routes>
+        <LocationProbe />
       </MemoryRouter>
     </I18nContext.Provider>
   );

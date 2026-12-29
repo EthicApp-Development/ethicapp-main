@@ -3,10 +3,11 @@
 //
 // Every link to the viewer, the editor and the launch wizard goes through
 // these targets, so that one place decides whether a page is React or
-// AngularJS. The viewer (#1554) and the editor (#1555) land in parallel with
-// the library; until they merge, their flags below are false and the links
-// are the AngularJS hash routes. Turning a flag on points every link at the
-// React route. The launch wizard stays in AngularJS until its own epic.
+// AngularJS. The viewer (#1554) is a React route; the editor (#1555) lands in
+// parallel with the library, and until it merges its flag below is false
+// and its links are the AngularJS hash route. Turning a flag on points every
+// link at the React route. The launch wizard stays in AngularJS until its own
+// epic.
 //
 // A target is `{ kind: 'react', to }`, a router path below /teacher/, or
 // `{ kind: 'angular', href }`, a full navigation, as the shell's
@@ -16,7 +17,7 @@ import { angularHref } from '../shell/navigation.js';
 
 /** Which of the area's pages are React routes; the others are AngularJS. */
 export const REACT_DESIGN_PAGES = Object.freeze({
-  viewer: false,
+  viewer: true,
   editor: false,
   launchWizard: false
 });

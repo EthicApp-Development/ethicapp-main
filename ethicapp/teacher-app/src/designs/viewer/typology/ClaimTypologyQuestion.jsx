@@ -1,6 +1,7 @@
 import { TUTOR_MODE_ACTIONS } from '@ethicapp/teacher-helpers/tutor-modes.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
-import { designLinks } from '../designLinks.js';
+import DesignLink from '../../DesignLink.jsx';
+import { casePageTarget } from '../../designLinks.js';
 import { stanceBadgeClass } from './typologyView.js';
 
 // Whether the tutor will evaluate the question in the enhanced mode, and
@@ -39,9 +40,9 @@ function TutorModeNote({ question, caseId, canGenerate, onGenerate }) {
         </span>
       )}
       {offersCase && (
-        <a className="ms-2" href={designLinks.case(caseId)} data-testid="tutor-mode-open-case">
+        <DesignLink className="ms-2" target={casePageTarget(caseId)} data-testid="tutor-mode-open-case">
           {t('tutor_mode_open_case')}
-        </a>
+        </DesignLink>
       )}
       {offersGenerate && (
         <button

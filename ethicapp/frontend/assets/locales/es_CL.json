@@ -632,6 +632,7 @@
 	"design_viewer_load_failed": "No se pudo cargar el diseño.",
 	"design_viewer_retry": "Reintentar",
 	"design_viewer_restore_failed": "No se pudo restaurar el diseño. Inténtalo de nuevo.",
+	"design_viewer_notice_dismiss": "Cerrar aviso",
 	"design_archive_error": "No se pudo actualizar el estado de archivo del diseño.",
 	"design_delete_in_use": "No se puede eliminar este diseño porque una actividad lo usa. Puedes archivarlo.",
 	"design_delete_failed": "No se pudo eliminar el diseño. Inténtalo nuevamente en unos minutos.",

@@ -2,7 +2,7 @@
 // `#!/designs/:id`, its summary and actions, and the design phase by phase
 // with each phase's AI services.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeApis, renderViewer } from './viewerTestSupport.jsx';
 import { ownDesign, sharedDesign } from './viewerFixtures.js';
 
@@ -16,6 +16,10 @@ function summaryValue(label) {
 }
 
 describe('DesignViewer', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('titles the page with the design and summarizes it', async () => {
     renderViewer();
 
@@ -98,11 +102,30 @@ describe('DesignViewer', () => {
     expect(within(summary()).queryByRole('button')).toBeNull();
   });
 
-  it('leaves a place for the share switch in the owner\'s actions', async () => {
-    renderViewer({ shareControl: (viewer) => <span>{`Interruptor de ${viewer.design.id}`}</span> });
+  it('gives the owner the share switch, which shares the design', async () => {
+    // A public, licensed case: sharing needs no publication dialog.
+    const publicCase = { id: 3, title: 'El informe', visibility: 'public', licenseCode: 'CC-BY-4.0' };
+    const apis = fakeApis({
+      designs: [ownDesign({ associatedCase: publicCase })],
+      designCase: { ...publicCase, videos: [] }
+    });
+    renderViewer({ apis });
     await heading();
 
-    expect(within(summary()).getByText('Interruptor de 7')).toBeInTheDocument();
+    const toggle = within(summary()).getByRole('switch', { name: /Decir la verdad$/ });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+
+    await waitFor(() => expect(apis.designsApi.togglePublic).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(summaryValue('Visibilidad')).toHaveTextContent('Público'));
+    expect(within(summary()).getByRole('switch', { name: /Decir la verdad$/ })).toBeChecked();
+  });
+
+  it('gives no share switch on another teacher\'s design', async () => {
+    renderViewer({ designId: 9, apis: fakeApis({ designs: [sharedDesign()] }) });
+    await heading();
+
+    expect(screen.queryByRole('switch')).toBeNull();
   });
 
   it('shows each phase with its items, and the AI services of the phases that enable them', async () => {
@@ -149,7 +172,9 @@ describe('DesignViewer', () => {
 
     expect(await screen.findByRole('heading', { name: 'Diseño no disponible' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Volver a la página anterior' }));
-    expect(assignLocation).toHaveBeenCalledWith('/home#!/designs');
+    expect(await screen.findByText('Biblioteca')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/designs$/);
+    expect(assignLocation).not.toHaveBeenCalled();
   });
 
   it('says an id that is none is unavailable, without asking the server', () => {

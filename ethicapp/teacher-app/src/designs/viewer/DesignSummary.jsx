@@ -1,8 +1,13 @@
 import { useId } from 'react';
-import { Link } from 'react-router';
 import { ROW_ACTION_RESTORE } from '@ethicapp/teacher-helpers/designs-table.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import { designLinks } from './designLinks.js';
+import DesignLink from '../DesignLink.jsx';
+import {
+  casePageTarget,
+  designEditorTarget,
+  designViewerTarget,
+  launchWizardTarget
+} from '../designLinks.js';
 import { formatDate, languageLabel } from './designViewerData.js';
 
 // What the status chip's sentence says: why a design cannot be edited or
@@ -36,7 +41,7 @@ function OriginalDesign({ original }) {
   const { t } = useTranslation();
   const title = original.title || t('unknown');
 
-  return original.id ? <Link to={designLinks.viewer(original.id)}>{title}</Link> : title;
+  return original.id ? <DesignLink target={designViewerTarget(original.id)}>{title}</DesignLink> : title;
 }
 
 function SummaryActions({ summary, onOpen, onRestore, restoring }) {
@@ -47,7 +52,7 @@ function SummaryActions({ summary, onOpen, onRestore, restoring }) {
   return (
     <div className="design-viewer-actions" role="group" aria-label={t('design_viewer_actions_label')}>
       {launch && (
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpen(designLinks.launch(summary.id))}>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpen(launchWizardTarget(summary.id))}>
           <i className="fa-solid fa-rocket me-1" aria-hidden="true" />
           {t('launch_activity_button_text')}
         </button>
@@ -57,7 +62,7 @@ function SummaryActions({ summary, onOpen, onRestore, restoring }) {
         <button
           type="button"
           className="btn btn-outline-secondary btn-sm"
-          onClick={() => onOpen(designLinks.editor(summary.id))}
+          onClick={() => onOpen(designEditorTarget(summary.id))}
         >
           <i className={`${primary.icon} me-1`} aria-hidden="true" />
           {t(primary.key)}
@@ -84,10 +89,10 @@ function SummaryActions({ summary, onOpen, onRestore, restoring }) {
  *
  * - `summary`: designViewerData.js designSummary().
  * - `languages`: GET /languages, for the language's name.
- * - `onOpen(url)`: opens a link of designLinks.js (useOpenLink).
+ * - `onOpen(target)`: goes to a target of src/designs/designLinks.js.
  * - `onRestore()`: restores an archived design; `restoring` while it runs.
- * - `shareControl`: the share switch, which sub-issue 05 (#1553,
- *   src/designs/share/) provides; nothing until it is mounted.
+ * - `shareControl`: the owner's share switch (src/designs/share/, #1553),
+ *   drawn at the end of the actions.
  */
 export default function DesignSummary({
   summary,
@@ -123,7 +128,7 @@ export default function DesignSummary({
           )}
           <SummaryRow label={t('design_associated_case_label')}>
             {summary.caseInfo
-              ? <a href={designLinks.case(summary.caseInfo.id)}>{summary.caseInfo.label}</a>
+              ? <DesignLink target={casePageTarget(summary.caseInfo.id)}>{summary.caseInfo.label}</DesignLink>
               : <span className="text-body-secondary">{t('design_no_case_associated')}</span>}
           </SummaryRow>
           <SummaryRow label={t('language')}>{languageLabel(summary.languageCode, languages)}</SummaryRow>
