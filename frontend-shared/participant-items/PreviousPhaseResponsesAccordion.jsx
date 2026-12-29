@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { previousPhasesForItem } from '../../../utils/phaseItems.js';
-import { savedAnswer } from '../../../utils/semanticDifferentialAnswer.js';
+import { previousPhasesForItem } from './phaseItems.js';
+import { savedAnswer } from './semanticDifferentialAnswer.js';
 
 function resolveAuthorLabel(response, useAnonymousLabels, t) {
   if (response?.isSelf === true) {
@@ -16,8 +16,20 @@ function resolveAuthorLabel(response, useAnonymousLabels, t) {
   return authorName.length > 0 ? authorName : t('sessionDetail.chatPeerAuthor');
 }
 
-// The group's answers to a semantic differential item in the same place of
-// earlier phases (#1377): each response's body read as an answer.
+/**
+ * The group's answers to a semantic differential item in the same place of
+ * earlier phases (#1377): each response's body read as an answer. It shows
+ * the data it receives and calls no API (#1551).
+ *
+ * @param {object} props
+ * @param {{ phases?: Array<object> }|null} props.previousResponses What GET
+ *   /phases/:id/user_group/:user_id/previous_responses returns.
+ * @param {{ itemType: string, order: number }} props.item The item instance.
+ * @param {boolean} [props.useAnonymousLabels] Show each author's mask instead of their name.
+ * @param {boolean} [props.loading]
+ * @param {string} [props.errorMessage]
+ * @param {(key: string, params?: object) => string} props.t
+ */
 export default function PreviousPhaseResponsesAccordion({
   previousResponses,
   item,

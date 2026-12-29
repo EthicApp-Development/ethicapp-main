@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getStudentSocket } from '../../../services/studentSocket.js';
 import { errorLogDetails } from '../../../utils/logDetails.js';
 import { createDraftOutcomeStore, unsentDrafts } from '../../../utils/phaseDrafts.js';
-import { itemInstanceIdOf, phaseItems } from '../../../utils/phaseItems.js';
+import { itemInstanceIdOf, phaseItems } from '@ethicapp/shared/participant-items/phaseItems.js';
 import { isPhaseRestart } from '../activityChanges.js';
 import {
   createDeadlineDraftSender,

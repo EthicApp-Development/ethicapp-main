@@ -1,5 +1,5 @@
 import { DRAFT_OUTCOMES, sanitizeOutcomes } from '../../utils/phaseDrafts.js';
-import { itemInstanceIdOf, phaseItems } from '../../utils/phaseItems.js';
+import { itemInstanceIdOf, phaseItems } from '@ethicapp/shared/participant-items/phaseItems.js';
 
 export { DRAFT_OUTCOMES };
 

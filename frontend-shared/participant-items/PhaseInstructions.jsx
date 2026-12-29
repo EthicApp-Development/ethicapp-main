@@ -1,8 +1,10 @@
-import RichText from '@ethicapp/shared/rich-text/RichText.jsx';
-import { phaseInstructions } from '../../../utils/phaseInstructions.js';
+import RichText from '../rich-text/RichText.jsx';
+import { phaseInstructions } from './phaseInstructions.js';
 
 // The phase's instructions above its tasks (#766). The label sits on its own
-// line, so lists and paragraphs render as blocks.
+// line, so lists and paragraphs render as blocks. `phase` needs only
+// `instructions`, `instructionsContentType` and the legacy `question`
+// (phaseInstructions.js).
 export default function PhaseInstructions({ phase, t }) {
   const { text, contentType } = phaseInstructions(phase);
   if (text.trim().length === 0) {

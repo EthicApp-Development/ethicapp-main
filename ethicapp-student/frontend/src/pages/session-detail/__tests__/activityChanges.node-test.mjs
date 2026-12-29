@@ -12,12 +12,12 @@ import {
   withActivityNotices,
   withoutActivityNotice
 } from '../activityChanges.js';
-import { phaseItemViews } from '../../../components/session-detail/phases/itemRenderers.js';
+import { phaseItemViews } from '@ethicapp/shared/participant-items/itemRenderers.js';
+import { phaseInstructions } from '@ethicapp/shared/participant-items/phaseInstructions.js';
+import { savedResponsesByItemInstanceId } from '@ethicapp/shared/participant-items/phaseItems.js';
+import { effectiveAnswer, savedAnswer } from '@ethicapp/shared/participant-items/semanticDifferentialAnswer.js';
 import { createTranslator } from '../../../i18n/translator.js';
 import { draftsOfPhaseItems, unsentDrafts } from '../../../utils/phaseDrafts.js';
-import { phaseInstructions } from '../../../utils/phaseInstructions.js';
-import { savedResponsesByItemInstanceId } from '../../../utils/phaseItems.js';
-import { effectiveAnswer, savedAnswer } from '../../../utils/semanticDifferentialAnswer.js';
 
 const es = createTranslator('es_CL');
 const en = createTranslator('en_US');

@@ -1,4 +1,4 @@
-import { itemInstanceIdOf } from '../../utils/phaseItems.js';
+import { itemInstanceIdOf } from '@ethicapp/shared/participant-items/phaseItems.js';
 
 /**
  * Corrections and restarts of a running activity in the student app (epic

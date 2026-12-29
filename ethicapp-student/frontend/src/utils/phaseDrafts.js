@@ -1,5 +1,5 @@
-import * as semanticDifferentialAnswers from './semanticDifferentialAnswer.js';
-import { itemInstanceIdOf, phaseItems, savedResponsesByItemInstanceId } from './phaseItems.js';
+import * as semanticDifferentialAnswers from '@ethicapp/shared/participant-items/semanticDifferentialAnswer.js';
+import { itemInstanceIdOf, phaseItems, savedResponsesByItemInstanceId } from '@ethicapp/shared/participant-items/phaseItems.js';
 
 /**
  * The answers a participant has typed but not submitted, kept on the device
