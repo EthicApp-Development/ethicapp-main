@@ -40,14 +40,46 @@ $wide-rail-min-width: 1600px;
   }
 }
 
-// The response detail panel (08/12) adds its column; the folded rail is a
-// 48 px strip of phase dots.
+// The response detail panel (08/12) adds its column: 600 px from 1600 px,
+// next to the 320 px rail; from 1200 px, 480 px, and the open panel folds
+// the rail into a 48 px strip of phase dots (useDashboardLayout).
 .activity-dashboard-grid.activity-dashboard-two-columns.activity-dashboard-with-panel {
-  grid-template-columns: 260px minmax(0, 1fr) auto;
+  grid-template-columns: 260px minmax(0, 1fr) 480px;
+}
+
+@media (min-width: $wide-rail-min-width) {
+  .activity-dashboard-grid.activity-dashboard-two-columns.activity-dashboard-with-panel {
+    grid-template-columns: 320px minmax(0, 1fr) 600px;
+  }
 }
 
 .activity-dashboard-grid.activity-dashboard-two-columns.activity-dashboard-rail-folded {
-  grid-template-columns: 48px minmax(0, 1fr) auto;
+  grid-template-columns: 48px minmax(0, 1fr) 480px;
+}
+
+// Not modal: the table stays live next to the panel, which sticks under the
+// activity bar, as tall as the window, and scrolls on its own.
+.activity-dashboard-panel-slot {
+  min-width: 0;
+}
+
+.activity-dashboard-two-columns > .activity-dashboard-panel-slot {
+  height: calc(100vh - var(--activity-dashboard-sticky-top) - 24px);
+  position: sticky;
+  top: calc(var(--activity-dashboard-sticky-top) + 12px);
+}
+
+// Below 1200 px: 470 px over the right part of the table, under the
+// activity bar, without a backdrop.
+.activity-dashboard-one-column > .activity-dashboard-panel-slot {
+  bottom: 0;
+  box-shadow: -8px 0 24px rgb(7 28 120 / 12%);
+  max-width: 100%;
+  position: fixed;
+  right: 0;
+  top: var(--activity-dashboard-sticky-top);
+  width: 470px;
+  z-index: 990;
 }
 
 .activity-dashboard-rail,

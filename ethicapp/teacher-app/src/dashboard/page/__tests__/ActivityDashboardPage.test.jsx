@@ -151,6 +151,54 @@ describe('ActivityDashboardPage', () => {
     await waitFor(() => expect(within(responses).getByRole('cell', { name: 'group_label 1' })).toBeInTheDocument());
   });
 
+  it('opens a row in the side panel next to the live table, folding the rail at 1366 px', async () => {
+    installMatchMedia(1366);
+    const { container, server, socket, client } = renderPage();
+    client.handlers['GET /chat_rooms/88/messages'] = () => ({ chat_messages: [] });
+    const responses = screen.getByRole('tabpanel', { name: 'responses_title_text' });
+    const table = await within(responses).findByRole('table');
+    act(() => socket.simulateConnect());
+    const grid = container.querySelector('.activity-dashboard-grid');
+    expect(screen.getByRole('complementary', { name: 'dashboard_rail_label' }))
+      .toContainElement(screen.getByRole('region', { name: 'dashboard_phases_title' }));
+
+    fireEvent.click(within(table).getByRole('cell', { name: 'Ana' }).closest('tr'));
+
+    expect(screen.getByRole('complementary', { name: 'answerOf Ana' })).toBeInTheDocument();
+    expect(grid).toHaveClass('activity-dashboard-with-panel', 'activity-dashboard-rail-folded');
+    expect(screen.getByRole('navigation', { name: 'dashboard_phases_title' })).toBeInTheDocument();
+    expect(table).toBeInTheDocument();
+
+    // The group's panel, then the next phase, which closes it.
+    fireEvent.click(within(table).getByRole('cell', { name: 'group_label 1' }).closest('tr'));
+    expect(screen.getByRole('complementary', { name: 'group_label 1 · dashboard_phase_pill' })).toBeInTheDocument();
+    server.startPhase3();
+    act(() => socket.serverEmit('onPhaseTransition', {
+      sessionId: 10, phaseId: 42, phaseNumber: 3, reason: 'teacher'
+    }));
+
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: /dashboard_phase_pill/ })).toBeNull());
+    expect(grid).not.toHaveClass('activity-dashboard-with-panel');
+    expect(grid).not.toHaveClass('activity-dashboard-rail-folded');
+  });
+
+  it('keeps the rail next to the side panel from 1600 px, and closes the panel on another tab', async () => {
+    const { container } = renderPage();
+    const responses = screen.getByRole('tabpanel', { name: 'responses_title_text' });
+    const table = await within(responses).findByRole('table');
+    const grid = container.querySelector('.activity-dashboard-grid');
+
+    fireEvent.click(within(table).getByRole('cell', { name: 'Beto' }).closest('tr'));
+    expect(screen.getByRole('complementary', { name: 'answerOf Beto' })).toBeInTheDocument();
+    expect(grid).toHaveClass('activity-dashboard-with-panel');
+    expect(grid).not.toHaveClass('activity-dashboard-rail-folded');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'activity_design_tab_title' }));
+    expect(screen.queryByRole('complementary', { name: 'answerOf Beto' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'responses_title_text' }));
+    expect(screen.queryByRole('complementary', { name: 'answerOf Beto' })).toBeNull();
+  });
+
   it('shows the phases as pills above the tabs and the cards as sections below 1200 px', async () => {
     installMatchMedia(1024);
     renderPage();

@@ -7,6 +7,8 @@ import ActivityBar from '../bar/ActivityBar.jsx';
 import DashboardToasts from '../bar/DashboardToasts.jsx';
 import LastPhaseDeadlineNotice from '../bar/LastPhaseDeadlineNotice.jsx';
 import { TOAST_TIMEOUTS_MS, useDashboardToasts } from '../bar/useDashboardToasts.js';
+import ResponseDetailPanel from '../detail/ResponseDetailPanel.jsx';
+import { useResponseDetail } from '../detail/useResponseDetail.js';
 import DashboardRail from '../rail/DashboardRail.jsx';
 import PhasePills from '../rail/PhasePills.jsx';
 import { HiddenNamesProvider } from '../responses/hiddenNames.jsx';
@@ -61,7 +63,10 @@ function ActivityDashboard({ sessionId }) {
   // The phase the navigator, the pills and the table show (05/12, 06/12):
   // the navigator's choice, moved to each new phase when it starts.
   const phaseSelection = useSelectedPhase(store);
-  const { layout, railFolded } = useDashboardLayout();
+  // The response detail side panel (08/12): the row it shows, in the
+  // selected phase, while the Respuestas tab is open.
+  const detail = useResponseDetail(store, phaseSelection.selectedPhaseId);
+  const { layout, railFolded } = useDashboardLayout({ panelOpen: detail.target !== null });
   const [mainTab, setMainTab] = useState(DEFAULT_DASHBOARD_TAB);
   const { toasts, showToast, dismissToast } = useDashboardToasts();
   const descriptor = selectDescriptor(state);
@@ -70,10 +75,21 @@ function ActivityDashboard({ sessionId }) {
   // The design's case (07/12): the Caso tab shows it, and is left out without one.
   const activityCase = useActivityCase(store);
 
+  // Another tab closes the panel, as in the AngularJS dashboard.
+  const { close: closeDetail, closeOnPhaseTransition: closeDetailOnTransition } = detail;
+  const selectMainTab = useCallback((tab) => {
+    setMainTab(tab);
+    if (tab !== DEFAULT_DASHBOARD_TAB) {
+      closeDetail();
+    }
+  }, [closeDetail]);
+
   // Starting the next phase always shows its responses, whoever started it
   // (decision of 2026-10-30); a restart keeps the tab. A phase that the
-  // deadline started is also told in a toast.
+  // deadline started is also told in a toast. Either closes the side panel,
+  // a restart only the panel of the restarted phase.
   useActivityNotice(store, ACTIVITY_NOTICES.PHASE_TRANSITION, useCallback((notice) => {
+    closeDetailOnTransition(notice);
     if (isRestart(notice)) {
       return;
     }
@@ -86,7 +102,7 @@ function ActivityDashboard({ sessionId }) {
         timeout: TOAST_TIMEOUTS_MS.DEADLINE_ADVANCE
       });
     }
-  }, [showToast]));
+  }, [showToast, closeDetailOnTransition]));
 
   if (state.status === LOAD_STATUS.FAILED && !descriptor) {
     if (NOT_FOUND_STATUSES.has(state.error?.status)) {
@@ -133,17 +149,27 @@ function ActivityDashboard({ sessionId }) {
         tabs={(
           <DashboardTabs
             selectedTab={mainTab}
-            onSelectTab={setMainTab}
+            onSelectTab={selectMainTab}
             participantCount={selectStudentCount(state)}
             // The selected phase's toolbar and table (06/12); before the
             // first phase, how to start the activity.
-            responses={<ResponsesView store={store} phaseId={phaseSelection.selectedPhaseId} layout={layout} />}
+            responses={(
+              <ResponsesView
+                store={store}
+                phaseId={phaseSelection.selectedPhaseId}
+                layout={layout}
+                onOpenRow={detail.open}
+                openDetail={detail.selection}
+              />
+            )}
             caseMaterial={activityCase ? <CaseTab caseId={activityCase.id} /> : null}
             design={<ActivityDesignTab store={store} />}
             participants={<ParticipantsTab store={store} />}
           />
         )}
-        panel={null}
+        panel={detail.target && mainTab === DEFAULT_DASHBOARD_TAB ? (
+          <ResponseDetailPanel store={store} target={detail.target} onNavigate={detail.open} onClose={detail.close} />
+        ) : null}
       />
     </HiddenNamesProvider>
   );

@@ -45,7 +45,8 @@ function idSet(ids) {
  *   phaseId: number|null,
  *   layout?: 'wide'|'narrow',
  *   onOpenRow?: (target: { kind: 'participant'|'group', id: number|null }) => void,
- *   highlightedParticipantIds?: Iterable<number>
+ *   highlightedParticipantIds?: Iterable<number>,
+ *   openDetail?: object|null
  * }} props
  *     - `store`: the activity store (useActivityStore);
  *     - `phaseId`: the selected phase (useSelectedPhase);
@@ -55,14 +56,17 @@ function idSet(ids) {
  *     - `onOpenRow`: opens a row in the side panel (#1531); rows are not
  *       interactive without it;
  *     - `highlightedParticipantIds`: participants whose rows are highlighted,
- *       such as the selection from the item panels (#1533).
+ *       such as the selection from the item panels (#1533);
+ *     - `openDetail`: what the side panel shows (useResponseDetail
+ *       `selection`, #1531), whose rows are marked as current.
  */
 export default function ResponsesView({
   store,
   phaseId,
   layout = DASHBOARD_LAYOUTS.WIDE,
   onOpenRow,
-  highlightedParticipantIds
+  highlightedParticipantIds,
+  openDetail = null
 }) {
   const { t } = useTranslation();
   const state = useActivitySnapshot(store);
@@ -127,6 +131,7 @@ export default function ResponsesView({
           participantCount={rows.filter(isParticipantRow).length}
           onOpenRow={onOpenRow}
           highlighted={highlighted}
+          openDetail={openDetail}
         />
       )}
     </div>

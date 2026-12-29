@@ -43,6 +43,36 @@ describe('useDashboardLayout', () => {
     expect(result.current).toEqual({ layout, railFolded: false });
   });
 
+  it.each([
+    [1920, false],
+    [1600, false],
+    [1599, true],
+    [1366, true],
+    [1200, true],
+    [1199, false],
+    [1024, false]
+  ])('folds the rail while the side panel is open at %i px: %s', (width, folded) => {
+    installMatchMedia(width);
+    const { result, rerender } = renderHook(({ panelOpen }) => useDashboardLayout({ panelOpen }), {
+      initialProps: { panelOpen: true }
+    });
+
+    expect(result.current.railFolded).toBe(folded);
+    rerender({ panelOpen: false });
+    expect(result.current.railFolded).toBe(false);
+  });
+
+  it('unfolds the rail when the window grows to 1600 px with the panel open', () => {
+    const viewport = installMatchMedia(1366);
+    const { result } = renderHook(() => useDashboardLayout({ panelOpen: true }));
+
+    expect(result.current).toEqual({ layout: 'wide', railFolded: true });
+    act(() => viewport.resize(1920));
+    expect(result.current).toEqual({ layout: 'wide', railFolded: false });
+    act(() => viewport.resize(1024));
+    expect(result.current).toEqual({ layout: 'narrow', railFolded: false });
+  });
+
   it('follows the window across 1200 px', () => {
     const viewport = installMatchMedia(1366);
     const { result } = renderHook(() => useDashboardLayout());

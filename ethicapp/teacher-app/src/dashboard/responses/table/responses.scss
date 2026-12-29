@@ -113,12 +113,15 @@ $shell-topbar-height-narrow: 62px;
     outline-offset: -2px;
   }
 
-  // Rows the selection highlights (#1533).
-  > tbody > tr.responses-row-highlighted > td {
+  // Rows the selection highlights (#1533), and the rows the side panel
+  // shows (#1531).
+  > tbody > tr.responses-row-highlighted > td,
+  > tbody > tr.responses-row-in-detail > td {
     --bs-table-bg-state: var(--bs-primary-bg-subtle);
   }
 
-  > tbody > tr.responses-row-highlighted > td:first-child {
+  > tbody > tr.responses-row-highlighted > td:first-child,
+  > tbody > tr.responses-row-in-detail > td:first-child {
     box-shadow: inset 3px 0 0 var(--bs-primary);
   }
 }
