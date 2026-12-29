@@ -55,6 +55,9 @@ function scrollRowIntoView(key) {
  *   chat.
  * - While names are hidden, a participant's heading also names their group,
  *   since a letter only means something in it.
+ * - It stays open when the Respuestas tab switches to "Por ítem" (#1532),
+ *   which has no rows: the panel works from both views (dashboard proposal,
+ *   "Two views of the responses"), and ↑ ↓ still follow the phase's rows.
  * @param {{
  *   store: object,
  *   target: { kind: 'participant'|'group', id: number, phaseId: number, initialTab: 'answers'|'chat' },

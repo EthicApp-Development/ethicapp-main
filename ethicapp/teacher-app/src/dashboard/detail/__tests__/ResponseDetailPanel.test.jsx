@@ -8,8 +8,10 @@ import { I18nContext } from '@ethicapp/shared/i18n/i18nContext.js';
 import { createCatalogTranslator } from '@ethicapp/shared/i18n/translator.js';
 import { TEACHER_CATALOGS } from '../../../i18n/catalogs.js';
 import { TeacherRealtimeContext } from '../../../realtime/TeacherRealtimeContext.js';
+import { storageWithResultsView } from '../../responses/__tests__/fakeStorage.js';
 import { HiddenNamesProvider } from '../../responses/hiddenNames.jsx';
 import ResponsesView from '../../responses/table/ResponsesView.jsx';
+import { RESULTS_VIEWS } from '../../responses/table/useResultsView.js';
 import { ACTIVITY_NOTICES, LOAD_STATUS } from '../../state/activityStore.js';
 import { createServer, item, response, setupStore } from '../../state/__tests__/activityFixtures.js';
 import { useActivityNotice, useSelectedPhase } from '../../state/hooks.js';
@@ -117,6 +119,9 @@ async function showPhase1() {
 
 describe('ResponseDetailPanel', () => {
   beforeEach(() => {
+    // The table, Por participante: the team phase of the fixtures, with a
+    // rankable list, would first open on Por ítem (#1532).
+    vi.stubGlobal('localStorage', storageWithResultsView(RESULTS_VIEWS.PARTICIPANTS));
     // The design's case, which the rail and the panel read for its videos.
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'ok', result: null }), {
       status: 200,
@@ -370,6 +375,27 @@ describe('ResponseDetailPanel', () => {
       expect(within(group).getByText('I1 4 · 2')).toBeInTheDocument();
       // A type the dashboard cannot show has no values to digest.
       expect(within(group).queryByText(/^I2 /)).toBeNull();
+    });
+  });
+
+  describe('Por ítem', () => {
+    it('keeps the panel open on the item panels, still moving through the phase\'s rows', async () => {
+      await renderPanel();
+      fireEvent.click(row('Ana'));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Por ítem' }));
+
+      expect(screen.queryByRole('table')).toBeNull();
+      const heading = () => within(screen.getByRole('complementary')).getByRole('heading', { level: 3 });
+      expect(heading()).toHaveTextContent('Respuesta de Ana');
+      fireEvent.keyDown(heading(), { key: 'ArrowDown' });
+      expect(panel('Respuesta de Beto')).toBeInTheDocument();
+
+      // Back on the table, the panel's row is marked again.
+      fireEvent.click(screen.getByRole('button', { name: 'Por participante' }));
+      expect(row('Beto')).toHaveAttribute('aria-current', 'true');
+      fireEvent.keyDown(heading(), { key: 'Escape' });
+      expect(screen.queryByRole('complementary')).toBeNull();
     });
   });
 
