@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeSocket } from '../../../realtime/__tests__/fakeSocket.js';
 import { TeacherRealtimeContext } from '../../../realtime/TeacherRealtimeContext.js';
 import { createTeacherRealtime } from '../../../realtime/teacherRealtime.js';
-import { createFakeApiClient, createServer, refusal } from '../../state/__tests__/activityFixtures.js';
+import { createFakeApiClient, createServer, refusal, response } from '../../state/__tests__/activityFixtures.js';
 import ActivityDashboardPage from '../ActivityDashboardPage.jsx';
 import { installMatchMedia } from './fakeMatchMedia.js';
 
@@ -86,6 +86,30 @@ describe('ActivityDashboardPage', () => {
 
     await waitFor(() => expect(screen.getByRole('tabpanel', { name: 'responses_title_text' }))
       .toHaveTextContent('start_activity_instructions_text'));
+  });
+
+  it('shows the selected phase\'s responses as they arrive, and pseudonyms while names are hidden', async () => {
+    const { socket } = renderPage();
+    const responses = screen.getByRole('tabpanel', { name: 'responses_title_text' });
+    const table = await within(responses).findByRole('table');
+    const row = (name) => within(table).getByRole('cell', { name }).closest('tr');
+
+    // The current phase, a team phase: its members, then its group's row.
+    expect(within(responses).getByRole('heading', { level: 3, name: 'dashboard_phase_name' })).toBeInTheDocument();
+    expect(row('group_label 1')).toBeInTheDocument();
+    expect(within(row('Beto')).getByText('2')).toBeInTheDocument();
+
+    act(() => socket.serverEmit('onResponseSubmitted', { ...response(90, 2, 5), phaseId: 41 }));
+    await waitFor(() => expect(within(row('Beto')).getByText('5')).toBeInTheDocument());
+
+    const hideNames = within(responses).getByRole('switch', { name: 'dashboard_hide_names' });
+    expect(hideNames).not.toBeChecked();
+    fireEvent.click(hideNames);
+
+    await waitFor(() => expect(within(table).getAllByRole('cell', { name: 'dashboard_hidden_name_member' }))
+      .toHaveLength(2));
+    expect(within(table).queryByRole('cell', { name: 'Ana' })).toBeNull();
+    expect(row('group_label 1')).toBeInTheDocument();
   });
 
   it('goes back to the responses, and says so, when the deadline starts the next phase', async () => {

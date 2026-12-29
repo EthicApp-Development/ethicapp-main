@@ -7,6 +7,8 @@ import ActivityBar from '../bar/ActivityBar.jsx';
 import DashboardToasts from '../bar/DashboardToasts.jsx';
 import LastPhaseDeadlineNotice from '../bar/LastPhaseDeadlineNotice.jsx';
 import { TOAST_TIMEOUTS_MS, useDashboardToasts } from '../bar/useDashboardToasts.js';
+import { HiddenNamesProvider } from '../responses/hiddenNames.jsx';
+import ResponsesView from '../responses/table/ResponsesView.jsx';
 import { ACTIVITY_NOTICES, LOAD_STATUS } from '../state/activityStore.js';
 import {
   useActivityNotice,
@@ -88,37 +90,38 @@ function ActivityDashboard({ sessionId }) {
     );
   }
 
-  const noPhaseYet = state.status === LOAD_STATUS.READY && !phaseSelection.selectedPhase;
-
+  // "Ocultar nombres" is page-level state (06/12): the table, and later the
+  // side panel, the chat and the Participantes tab, name participants
+  // through it. It starts off on every load.
   return (
-    <DashboardLayout
-      layout={layout}
-      railFolded={railFolded}
-      bar={(
-        <>
-          <ActivityBar store={store} sessionId={sessionId} onToast={showToast} />
-          <LastPhaseDeadlineNotice store={store} isFinished={selectIsFinished(state) || state.pending.finish} />
-          <DashboardToasts toasts={toasts} onDismiss={dismissToast} />
-        </>
-      )}
-      rail={<DashboardSlotPlaceholder />}
-      phasePills={null}
-      tabs={(
-        <DashboardTabs
-          selectedTab={mainTab}
-          onSelectTab={setMainTab}
-          participantCount={selectStudentCount(state)}
-          responses={(
-            <DashboardSlotPlaceholder>
-              {noPhaseYet ? t('start_activity_instructions_text') : null}
-            </DashboardSlotPlaceholder>
-          )}
-          caseMaterial={<DashboardSlotPlaceholder />}
-          design={<DashboardSlotPlaceholder />}
-          participants={<DashboardSlotPlaceholder />}
-        />
-      )}
-      panel={null}
-    />
+    <HiddenNamesProvider store={store}>
+      <DashboardLayout
+        layout={layout}
+        railFolded={railFolded}
+        bar={(
+          <>
+            <ActivityBar store={store} sessionId={sessionId} onToast={showToast} />
+            <LastPhaseDeadlineNotice store={store} isFinished={selectIsFinished(state) || state.pending.finish} />
+            <DashboardToasts toasts={toasts} onDismiss={dismissToast} />
+          </>
+        )}
+        rail={<DashboardSlotPlaceholder />}
+        phasePills={null}
+        tabs={(
+          <DashboardTabs
+            selectedTab={mainTab}
+            onSelectTab={setMainTab}
+            participantCount={selectStudentCount(state)}
+            // The selected phase's toolbar and table (06/12); before the
+            // first phase, how to start the activity.
+            responses={<ResponsesView store={store} phaseId={phaseSelection.selectedPhaseId} layout={layout} />}
+            caseMaterial={<DashboardSlotPlaceholder />}
+            design={<DashboardSlotPlaceholder />}
+            participants={<DashboardSlotPlaceholder />}
+          />
+        )}
+        panel={null}
+      />
+    </HiddenNamesProvider>
   );
 }
