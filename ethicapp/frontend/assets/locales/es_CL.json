@@ -1697,5 +1697,8 @@
 	"corrections_error_invalid_phase_design": "El diseño de la fase ya no se puede iniciar. Revisa sus preguntas.",
 	"corrections_error_no_phase_clock": "No se pudo leer la hora de inicio de la fase. Recarga la página e inténtalo nuevamente.",
 	"corrections_error_restarted_not_applied": "La fase se reinició mientras esta ventana estaba abierta, así que el cambio no se aplicó. Ciérrala y revisa las preguntas de la fase antes de editarla de nuevo.",
-	"corrections_error_restarted_meanwhile": "La fase se reinició mientras esta ventana estaba abierta, así que no se envió nada. Ciérrala y revisa las preguntas de la fase antes de editarla de nuevo."
+	"corrections_error_restarted_meanwhile": "La fase se reinició mientras esta ventana estaba abierta, así que no se envió nada. Ciérrala y revisa las preguntas de la fase antes de editarla de nuevo.",
+	"teacher_app_placeholder_preview": "Vista previa de la aplicación para docentes.",
+	"teacher_app_placeholder_route": "Ruta:",
+	"teacher_app_placeholder_back": "Volver a EthicApp"
 }

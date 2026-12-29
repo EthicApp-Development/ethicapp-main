@@ -389,6 +389,12 @@ Use this policy for all new i18n-related changes in this repository.
 - Legacy teacher AngularJS app starts from browser preferences (`$translateProvider.determinePreferredLanguage()`, fallback `en_US`), then switches to the profile's `preferred_locale` once it loads (`run` block in `teacher-admin.mjs`).
 - User locale persistence uses `preferred_locale` at database level (not legacy `lang`).
 - When reading/updating user locale in backend controllers/helpers, use `preferred_locale` and apply the same normalization rule (`es_*` => `es_CL`, else `en_US`).
+- The React teacher app (`ethicapp/teacher-app/`, #1509) reads the same catalogs as AngularJS: `src/i18n/catalogs.js` bundles `ethicapp/frontend/assets/locales/{es_CL,en_US}.json` at build time through the `@ethicapp/teacher-locales` alias, so those files stay the single source of truth for both frontends. Keys are flat, without dots, and use `{{name}}` placeholders.
+  - `TeacherI18nProvider` (`src/i18n/TeacherI18nProvider.jsx`, mounted in `src/App.jsx`) starts from the browser's preference under the canonical rule (`frontend-shared/i18n/locales.js`), then switches to the profile's `preferred_locale` once `GET /users/profile` answers. The profile read is the `loadProfileLocale` prop (default `fetchProfileLocale`, `src/i18n/profileLocale.js`).
+  - Components call `useTranslation()` (`src/i18n/useTranslation.js`) for `{ locale, t, setLocale }`; it is the same context the shared components read with `useI18n`. `setLocale(locale)` calls the `persistLocale` prop first, when given, and switches once it resolves; without it, the switch applies to the React page only. AngularJS persists the locale only through the profile form (`POST /users/profile`, which requires a reCAPTCHA token and the other profile fields), so the React app has no default persistence yet.
+  - Each locale also holds the shared components' texts (`sessionDetail.`, `frontend-shared/i18n/componentCatalogs.js`), and a key missing from `es_CL` shows its `en_US` text, as angular-translate's `fallbackLanguage` does.
+  - React renders translations as text. A key whose value holds HTML needs a React form (for example, separate keys around an element) before a React page uses it; the catalog key test fails on markup in a key the app uses.
+  - `src/i18n/__tests__/catalogKeys.test.js` checks that every key passed to `t` as a literal in `src/` has a text in both catalogs, with the same placeholders. A key built at run time is not found by that scan and needs its own test.
 
 ### Translation change checklist
 
