@@ -485,6 +485,81 @@ describe('finishActivity', () => {
   });
 });
 
+describe('followCorrection', () => {
+  it('reads a correction this dashboard made at once and notifies it', async () => {
+    const { store, client, server, notices } = await startLoaded();
+    server.descriptor = {
+      ...server.descriptor,
+      phases: server.descriptor.phases.map((phase) => (phase.id === 41
+        ? { ...phase, items: phase.items.map((entry) => (entry.itemInstanceId === 90 ? { ...entry, revision: 2 } : entry)) }
+        : phase))
+    };
+
+    await store.followCorrection({ phaseId: 41, phaseNumber: 2 });
+
+    expect(client.calls).toEqual([
+      'GET /activities/10/phases',
+      'GET /activities/10/descriptor',
+      'GET /activities/10/responses',
+      'GET /phases/41/groups',
+      'GET /phases/41/message_count'
+    ]);
+    expect(notices).toEqual([{
+      type: ACTIVITY_NOTICES.ITEMS_CORRECTED,
+      sessionId: SESSION_ID,
+      phaseId: 41,
+      phaseNumber: 2,
+      items: [],
+      instructionsCorrected: false
+    }]);
+    expect(selectPhaseData(store.getState(), 41, translate).items.find((entry) => entry.itemInstanceId === 90).revision).toBe(2);
+  });
+
+  it('reads a restart this dashboard made with the clock, and notifies the restart as its own', async () => {
+    const { store, client, server, notices } = await startLoaded();
+    // The restarted run has new instances and no responses yet.
+    server.descriptor = {
+      ...server.descriptor,
+      phases: server.descriptor.phases.map((phase) => (phase.id === 41
+        ? { ...phase, items: phase.items.map((entry) => ({ ...entry, itemInstanceId: entry.itemInstanceId + 100 })) }
+        : phase))
+    };
+    server.responses = server.responses.map((entry) => (entry.phaseId === 41 ? { ...entry, responses: [] } : entry));
+    server.clock = clock(41, 2, '2026-12-29T10:06:00.000Z', { startedAt: '2026-12-29T10:06:00.000Z' });
+
+    await store.followCorrection({ restartedPhaseId: 41 });
+
+    expect(client.calls).toEqual([
+      'GET /activities/10/phases',
+      'GET /activities/10/descriptor',
+      'GET /activities/10/responses',
+      'GET /phases/41/groups',
+      'GET /phases/41/message_count',
+      'GET /activities/10/clock'
+    ]);
+    expect(notices).toEqual([{
+      type: ACTIVITY_NOTICES.PHASE_TRANSITION,
+      sessionId: SESSION_ID,
+      phaseId: 41,
+      phaseNumber: 2,
+      reason: 'restart',
+      own: true
+    }]);
+    expect(store.getState().clock.startedAt).toBe('2026-12-29T10:06:00.000Z');
+    expect(selectPhaseData(store.getState(), 41, translate).items.map((phaseItem) => phaseItem.itemInstanceId)).toEqual([190, 191]);
+    expect(participantRows(store, 41).map((row) => [row.userId, row.r1])).toEqual([[1, null], [2, null]]);
+  });
+
+  it('notifies a move, not a restart, when the activity moved on meanwhile', async () => {
+    const { store, server, notices } = await startLoaded();
+    server.startPhase3();
+
+    await store.followCorrection({ restartedPhaseId: 41 });
+
+    expect(notices).toEqual([expect.objectContaining({ phaseId: 42, reason: null, own: true })]);
+  });
+});
+
 describe('refreshPhase', () => {
   it('reads a team phase\'s groups and counts once more when asked while reading', async () => {
     const { store, client } = await startLoaded();
