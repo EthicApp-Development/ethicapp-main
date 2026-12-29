@@ -1700,5 +1700,8 @@
 	"corrections_error_restarted_meanwhile": "La fase se reinició mientras esta ventana estaba abierta, así que no se envió nada. Ciérrala y revisa las preguntas de la fase antes de editarla de nuevo.",
 	"teacher_app_placeholder_preview": "Vista previa de la aplicación para docentes.",
 	"teacher_app_placeholder_route": "Ruta:",
-	"teacher_app_placeholder_back": "Volver a EthicApp"
+	"teacher_app_placeholder_back": "Volver a EthicApp",
+	"teacher_shell_navigation": "Navegación docente",
+	"teacher_shell_toggle_navigation": "Mostrar u ocultar la navegación",
+	"teacher_shell_react_preview": "Vista previa en React"
 }
