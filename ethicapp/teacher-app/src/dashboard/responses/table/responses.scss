@@ -120,9 +120,14 @@ $shell-topbar-height-narrow: 62px;
     --bs-table-bg-state: var(--bs-primary-bg-subtle);
   }
 
+  // Bootstrap paints a cell's background as a box shadow
+  // (`inset 0 0 0 9999px var(--bs-table-bg-state, ...)`), so the first
+  // cell's mark keeps that shadow under it, or the cell stays white.
   > tbody > tr.responses-row-highlighted > td:first-child,
   > tbody > tr.responses-row-in-detail > td:first-child {
-    box-shadow: inset 3px 0 0 var(--bs-primary);
+    box-shadow:
+      inset 3px 0 0 var(--bs-primary),
+      inset 0 0 0 9999px var(--bs-table-bg-state, var(--bs-table-bg-type, var(--bs-table-accent-bg)));
   }
 }
 

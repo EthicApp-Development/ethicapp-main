@@ -23,17 +23,30 @@
 // - `panel`: `{ width, views }`, where `width` is PANEL_WIDTHS.NARROW (two
 //   panels to a row) or PANEL_WIDTHS.WIDE (the whole row), and `views` the
 //   type's views, in the order its switch lists them, each `{ key, label,
-//   groups, component, table }`: `label` a translation key, `groups` true
-//   when the view only fits a phase with groups ("Por grupo"), `component`
-//   the drawing and `table` the same data as a plain table ("▦"). Both are
-//   components of `{ definition, statistics, selection, onSelect }`:
+//   groups, component, table, mark }`: `label` a translation key, `groups`
+//   true when the view only fits a phase with groups ("Por grupo"),
+//   `component` the drawing and `table` the same data as a plain table
+//   ("▦"). Both are components of `{ definition, statistics, selection,
+//   onSelect }`:
 //   - `definition`: the item as phaseItems() describes it (`number`,
 //     `itemKey`, `text`, `plainText`, `leftPole`, `rightPole`, `range`,
 //     `justify`, ...);
 //   - `statistics`: what `statistics()` returned;
-//   - `selection`: the dashboard's selection, `{ itemKey, label,
-//     participantIds }` or null (#1533);
-//   - `onSelect(selection)`: selects the participants behind a mark.
+//   - `selection`: the dashboard's selection when it is a mark of this item
+//     in this view, `{ itemKey, itemInstanceId, viewKey, markKey, label,
+//     participantIds }`, else null (#1533); a mark is pressed when its key
+//     is `selection.markKey` (selection.js isSelected);
+//   - `onSelect({ itemKey, markKey })`: selects a mark, by a key that stays
+//     the same while responses arrive, such as a point's value or a group's
+//     id. The panel adds the item and the view.
+//
+//   `mark(markKey, { definition, statistics, t })`, for a view whose marks
+//   select, gives the mark's `{ label, participantIds }` from the current
+//   statistics, or null once the mark is gone (an item correction changed
+//   the scale, a group left). The dashboard calls it on each render, so the
+//   selection follows new responses and the page's language; `label` names
+//   the item and the mark (selection.js selectionLabel, "I1 · 3"). A view
+//   without marks leaves it out.
 //
 // The panel container (ItemPanel.jsx) owns the header, the switch, "⤢", "▦"
 // and the widths; a view only draws its statistics. A type without an entry,
@@ -50,6 +63,7 @@ import ByGroupTable from './semanticDifferential/ByGroupTable.jsx';
 import { MeanAndVariation } from './semanticDifferential/cells.jsx';
 import Distribution from './semanticDifferential/Distribution.jsx';
 import DistributionTable from './semanticDifferential/DistributionTable.jsx';
+import { distributionMark, groupMark } from './semanticDifferential/marks.js';
 import { semanticDifferentialPanelStatistics } from './semanticDifferential/statistics.js';
 
 /** A panel's width: two narrow panels to a row, a wide one per row. */
@@ -91,14 +105,16 @@ const semanticDifferentialEntry = Object.freeze({
         label: 'dashboard_item_view_distribution',
         groups: false,
         component: Distribution,
-        table: DistributionTable
+        table: DistributionTable,
+        mark: distributionMark
       }),
       Object.freeze({
         key: 'groups',
         label: 'dashboard_item_view_groups',
         groups: true,
         component: ByGroup,
-        table: ByGroupTable
+        table: ByGroupTable,
+        mark: groupMark
       })
     ])
   })

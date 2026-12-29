@@ -32,9 +32,11 @@ describe('the item view registry', () => {
     expect(Object.values(PANEL_WIDTHS)).toContain(entry.panel.width);
     expect(entry.panel.views.length).toBeGreaterThan(0);
     for (const view of entry.panel.views) {
-      expect(Object.keys(view).sort()).toEqual(['component', 'groups', 'key', 'label', 'table']);
+      // `mark` is optional: only views whose marks select have it.
+      expect(Object.keys(view).filter((key) => key !== 'mark').sort()).toEqual(['component', 'groups', 'key', 'label', 'table']);
       expect(typeof view.component).toBe('function');
       expect(typeof view.table).toBe('function');
+      expect(['undefined', 'function']).toContain(typeof view.mark);
     }
   });
 

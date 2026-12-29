@@ -10,9 +10,9 @@ const RESULTS_VIEW_OPTIONS = Object.freeze([
 /**
  * The responses toolbar: the phase heading ("Fase 1 · Individual"), how many
  * participants answered everything, the switch between "Por ítem" and "Por
- * participante" (#1532), the participant search (Por participante only: the
- * item panels count answers and name nobody) and the "Ocultar nombres"
- * switch.
+ * participante" (#1532), the selection's chip (#1533), the participant
+ * search (Por participante only: the item panels count answers and name
+ * nobody) and the "Ocultar nombres" switch.
  * @param {{
  *   phase: object,
  *   counts: { answered: number, participants: number },
@@ -21,8 +21,11 @@ const RESULTS_VIEW_OPTIONS = Object.freeze([
  *   query: string,
  *   onQueryChange: (query: string) => void,
  *   namesHidden: boolean,
- *   onNamesHiddenChange: (hidden: boolean) => void
- * }} props - `resultsView` is one of RESULTS_VIEWS (useResultsView.js).
+ *   onNamesHiddenChange: (hidden: boolean) => void,
+ *   selection?: import('react').ReactNode
+ * }} props - `resultsView` is one of RESULTS_VIEWS (useResultsView.js);
+ *     `selection` the selection's chip (../../selection/SelectionChip.jsx),
+ *     after the switch, or nothing.
  */
 export default function ResponsesToolbar({
   phase,
@@ -32,7 +35,8 @@ export default function ResponsesToolbar({
   query,
   onQueryChange,
   namesHidden,
-  onNamesHiddenChange
+  onNamesHiddenChange,
+  selection = null
 }) {
   const { t } = useTranslation();
   const searchId = useId();
@@ -58,6 +62,7 @@ export default function ResponsesToolbar({
           </button>
         ))}
       </div>
+      {selection}
       <div className="responses-tools">
         {resultsView === RESULTS_VIEWS.PARTICIPANTS && (
           <div className="responses-search">

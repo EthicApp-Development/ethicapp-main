@@ -1,6 +1,7 @@
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { figure } from '../figures.js';
-import { selectionLabel, isSelected } from '../selection.js';
+import { isSelected } from '../selection.js';
+import { distributionMarkKey } from './marks.js';
 import SemanticDifferentialFigures from './SemanticDifferentialFigures.jsx';
 
 /**
@@ -35,15 +36,14 @@ export default function Distribution({ definition, statistics, selection, onSele
           </div>
         )}
         {distribution.map((point) => {
-          const label = selectionLabel(t, definition, String(point.value));
-          const participantIds = [...point.participantIds];
-          const select = () => onSelect({ itemKey: definition.itemKey, label, participantIds });
+          const markKey = distributionMarkKey(point.value);
+          const select = () => onSelect({ itemKey: definition.itemKey ?? null, markKey });
           return (
             <button
               type="button"
               key={point.value}
               className="item-sd-bar"
-              aria-pressed={isSelected(selection, definition, label)}
+              aria-pressed={isSelected(selection, definition, markKey)}
               aria-label={t('dashboard_sd_point_button', { value: point.value, count: point.count })}
               onClick={select}
             >
