@@ -1,4 +1,4 @@
-import { isRowActivationKey } from '@ethicapp/teacher-helpers/response-detail.js';
+import { detailRowKey, isRowActivationKey, isRowInDetail } from '@ethicapp/teacher-helpers/response-detail.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import ItemColumnHeader from './ItemColumnHeader.jsx';
 import { GroupItemCell, ParticipantItemCell } from './itemCells.jsx';
@@ -27,6 +27,8 @@ function rowInteraction(row, onOpenRow) {
   const open = () => onOpenRow(rowTarget(row));
   return {
     tabIndex: 0,
+    // The side panel gives the focus back to the row it showed.
+    'data-detail-key': detailRowKey(row) ?? undefined,
     onClick: open,
     onKeyDown: (event) => {
       if (isRowActivationKey(event)) {
@@ -34,6 +36,16 @@ function rowInteraction(row, onOpenRow) {
         open();
       }
     }
+  };
+}
+
+// The rows the side panel shows (#1531): the participant's row, or every
+// row of the group, marked as the current ones.
+function detailRowProps(row, openDetail, className) {
+  const inDetail = isRowInDetail(openDetail, row);
+  return {
+    className: [className, inDetail && 'responses-row-in-detail'].filter(Boolean).join(' ') || undefined,
+    'aria-current': inDetail ? 'true' : undefined
   };
 }
 
@@ -55,12 +67,14 @@ function ChatCount({ count }) {
  *   rows: Array<object>,
  *   participantCount: number,
  *   onOpenRow?: (target: { kind: 'participant'|'group', id: number|null }) => void,
- *   highlighted: Set<number>
+ *   highlighted: Set<number>,
+ *   openDetail?: object|null
  * }} props - `phase` is the started phase's data (its descriptor and
  *     items); `rows` are the rows to draw, already named, ordered and
- *     filtered.
+ *     filtered; `openDetail` what the side panel shows
+ *     (response-detail.js isRowInDetail), or null.
  */
-export default function ResponsesTable({ phase, rows, participantCount, onOpenRow, highlighted }) {
+export default function ResponsesTable({ phase, rows, participantCount, onOpenRow, highlighted, openDetail = null }) {
   const { t } = useTranslation();
   const team = phase.descriptor?.mode === 'team';
   const items = Array.isArray(phase.items) ? phase.items : [];
@@ -84,7 +98,11 @@ export default function ResponsesTable({ phase, rows, participantCount, onOpenRo
       </thead>
       <tbody>
         {rows.map((row, index) => (row.groupStatistics ? (
-          <tr key={rowKey(row, index)} className="table-secondary responses-group-row" {...rowInteraction(row, onOpenRow)}>
+          <tr
+            key={rowKey(row, index)}
+            {...detailRowProps(row, openDetail, 'table-secondary responses-group-row')}
+            {...rowInteraction(row, onOpenRow)}
+          >
             <td><strong>{row.groupName ?? `${t('group_label')} ${row.groupNumber}`}</strong></td>
             <td><strong>{row.groupNumber}</strong></td>
             {items.map((item) => (
@@ -98,7 +116,7 @@ export default function ResponsesTable({ phase, rows, participantCount, onOpenRo
         ) : (
           <tr
             key={rowKey(row, index)}
-            className={highlighted.has(Number(row.userId)) ? 'responses-row-highlighted' : undefined}
+            {...detailRowProps(row, openDetail, highlighted.has(Number(row.userId)) && 'responses-row-highlighted')}
             data-highlighted={highlighted.has(Number(row.userId)) ? 'true' : undefined}
             {...rowInteraction(row, onOpenRow)}
           >
