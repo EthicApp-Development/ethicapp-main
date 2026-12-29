@@ -46,9 +46,9 @@ import {
 } from "../../services/session-expiry.service.js";
 
 var app = angular.module("TeacherApp", ["ngSanitize",
-    "ui.bootstrap", "timer", "ngFileUpload",
-    "tableSort", "pascalprecht.translate",
-    "ngRoute", "checklist-model", "toggle-switch",
+    "ui.bootstrap", "ngFileUpload",
+    "pascalprecht.translate",
+    "ngRoute", "toggle-switch",
     'ngAnimate']
 );
 

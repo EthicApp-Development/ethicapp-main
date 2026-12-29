@@ -4,7 +4,4 @@ import 'angular-ui-bootstrap';
 import 'angular-sanitize';
 import 'angular-translate';
 import 'angular-translate-loader-static-files';
-import 'angular-timer';
-import 'angular-tablesort';
 import 'ng-file-upload';
-import 'checklist-model';
