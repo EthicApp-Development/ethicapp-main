@@ -1,0 +1,373 @@
+// The response detail side panel (#1531, epic #1502), frames D to F of
+// docs/design/teacher-activity-dashboard/, after the AngularJS panel's rules
+// (ethicapp/frontend/assets/css/main.css, #896). The page's grid places it
+// and gives its width (page/dashboard-page.scss): 600 px from 1600 px, 480 px
+// from 1200 px, and 470 px over the right of the table below. The panel
+// fills that slot: a header, a line of facts and a body that scrolls on its
+// own; a group's answers and chat share the body's height.
+
+$panel-border: #d5dbe8;
+$panel-accent: #2649ec;
+
+.response-detail-panel {
+  background: var(--bs-body-bg, #fff);
+  border: 1px solid $panel-border;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  height: 100%;
+  overflow: hidden;
+}
+
+.activity-dashboard-one-column .response-detail-panel {
+  border-radius: 0;
+}
+
+.response-detail-header {
+  align-items: center;
+  border-bottom: 1px solid $panel-border;
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.response-detail-heading {
+  flex: 1 1 auto;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $panel-accent;
+    outline-offset: 2px;
+  }
+}
+
+.response-detail-actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.response-detail-meta {
+  align-items: center;
+  color: var(--bs-secondary-color);
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 12px;
+}
+
+.response-detail-chat-state {
+  color: var(--bs-secondary-color);
+  font-weight: 400;
+}
+
+.response-detail-chat-live {
+  border-color: var(--bs-success) !important;
+  color: var(--bs-success);
+}
+
+.response-detail-group-link {
+  padding: 0;
+}
+
+// The content: a participant's answers scroll; a group's parts share the
+// height.
+.response-detail-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 12px 12px;
+}
+
+.response-detail-body.response-detail-body-group {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+.response-detail-group {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.response-detail-part {
+  min-height: 0;
+}
+
+.response-detail-answers {
+  flex: 1 1 0;
+  overflow-y: auto;
+}
+
+.response-detail-group-answers-only .response-detail-answers {
+  padding-bottom: 12px;
+}
+
+.response-detail-chat {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 140px;
+  padding-bottom: 12px;
+}
+
+.response-detail-group-tabs .response-detail-answers,
+.response-detail-group-tabs .response-detail-chat {
+  padding-top: 8px;
+}
+
+.response-detail-part-title {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 8px 0;
+}
+
+.response-detail-part-count {
+  color: var(--bs-secondary-color);
+  font-weight: 400;
+}
+
+.response-detail-splitter {
+  align-items: center;
+  border-top: 1px solid $panel-border;
+  cursor: row-resize;
+  display: flex;
+  flex: none;
+  height: 12px;
+  justify-content: center;
+  touch-action: none;
+
+  &:focus-visible {
+    outline: 2px solid $panel-accent;
+    outline-offset: -2px;
+  }
+}
+
+.response-detail-splitter-grip {
+  background: #c8cfdc;
+  border-radius: 2px;
+  height: 4px;
+  width: 40px;
+}
+
+.response-detail-tabs {
+  flex: none;
+  margin-top: 4px;
+
+  .nav-link {
+    font-size: 13px;
+    padding: 6px 12px;
+  }
+}
+
+.response-detail-digest {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 0 0 8px;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.response-detail-digest-item {
+  flex: none;
+  font-weight: 400;
+}
+
+// The answers, as in the modals they come from, fitted to the panel.
+.response-detail-question {
+  margin: 8px 0;
+
+  > .card-header,
+  > .card-body {
+    padding: 8px 10px;
+  }
+}
+
+.response-detail-question-title {
+  font-size: 13px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.response-detail-member + .response-detail-member {
+  border-top: 1px solid var(--bs-border-color);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
+.response-detail-member-name {
+  display: block;
+}
+
+.response-detail-scale {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 6px 0;
+}
+
+.response-detail-scale-options {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+
+  // The answer, not a control: the disabled scale keeps its contrast.
+  .btn-check:disabled + .btn {
+    min-width: 28px;
+    opacity: 1;
+    padding: 1px 6px;
+  }
+}
+
+.response-detail-justification > p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+// The group's chat fills the rest of its part: the transcript scrolls and
+// the composer stays at the bottom.
+.group-chat {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.group-chat-empty {
+  flex: 1 1 auto;
+}
+
+.group-chat-transcript {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.5em;
+}
+
+.group-chat-message {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0.75em;
+}
+
+.group-chat-message-peer {
+  align-items: flex-start;
+}
+
+.group-chat-message-own {
+  align-items: flex-end;
+}
+
+.group-chat-message-meta {
+  display: block;
+  line-height: 1.35;
+  margin-bottom: 0.2em;
+  max-width: 85%;
+}
+
+.group-chat-bubble {
+  border: 1px solid var(--bs-border-color);
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 7.5%);
+  display: block;
+  line-height: 1.4;
+  max-width: 85%;
+  overflow-wrap: anywhere;
+  padding: 0.35em 0.6em;
+  white-space: pre-wrap;
+
+  .rich-text {
+    white-space: normal;
+  }
+
+  .rich-text > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+.group-chat-bubble-peer {
+  background-color: var(--bs-body-bg, #fff);
+}
+
+.group-chat-bubble-own {
+  background-color: #deffcf;
+  color: #212529;
+}
+
+.group-chat-bubble-agent {
+  background-color: #fdf6c3;
+  color: #212529;
+}
+
+.group-chat-reply-context {
+  border-left: 2px solid #bbb;
+  color: var(--bs-secondary-color);
+  font-size: 12px;
+  line-height: 1.35;
+  margin-bottom: 0.25em;
+  max-width: 85%;
+  padding: 0.2em 0.5em;
+}
+
+.group-chat-message-own .group-chat-reply-context {
+  border-left: 0;
+  border-right: 2px solid #bbb;
+  text-align: right;
+}
+
+.group-chat-reply-button {
+  font-size: 12px;
+  line-height: 1.35;
+  padding: 0;
+}
+
+.group-chat-error {
+  margin: 0.75em 0 0;
+  padding: 6px 10px;
+}
+
+.group-chat-composer {
+  border-top: 1px solid var(--bs-border-color);
+  flex: none;
+  margin-top: 0.75em;
+  padding-top: 0.75em;
+}
+
+.group-chat-reply-preview {
+  border-left: 2px solid #bbb;
+  color: var(--bs-secondary-color);
+  font-size: 12px;
+  line-height: 1.35;
+  margin-bottom: 0.5em;
+  padding: 0.35em 0.5em;
+}
+
+.group-chat-reply-preview-content {
+  color: var(--bs-body-color);
+  display: block;
+  margin-top: 0.15em;
+}
+
+.group-chat-read-only {
+  flex: none;
+  margin: 0.75em 0 0;
+}
