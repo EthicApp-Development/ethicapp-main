@@ -18,7 +18,7 @@
 // - "time-up": hard mode after 00:00 on the last phase, which stays open
 //   until the teacher finishes the activity.
 
-import { serverTimeMs } from "./phase-clock-state.js";
+import { serverTimeMs } from "../state/phaseClockState.js";
 
 export const TIMER_STATES = Object.freeze([
     "none", "running", "warning", "overtime", "advancing", "time-up",

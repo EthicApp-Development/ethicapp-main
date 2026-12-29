@@ -7,8 +7,8 @@
 // `id` the participant's or the group's id, `phaseId` the phase whose table
 // row opened it and `initialTab` the tab a group opens on when the panel has
 // tabs, 'answers' unless a participant's link to the group's chat opened it.
-import { findDetailRow } from '@ethicapp/teacher-helpers/response-detail.js';
-import { hiddenChatAuthorName } from '@ethicapp/teacher-helpers/hidden-names.js';
+import { findDetailRow } from './responseDetail.js';
+import { hiddenChatAuthorName } from '../responses/hiddenNameRules.js';
 import { selectCurrentPhaseId, selectDesign, selectIsFinished } from '../state/selectors.js';
 
 export const DETAIL_KINDS = Object.freeze({ PARTICIPANT: 'participant', GROUP: 'group' });

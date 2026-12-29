@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useParams } from 'react-router';
-import { hiddenNamePhase } from '@ethicapp/teacher-helpers/hidden-names.js';
+import { hiddenNamePhase } from '../dashboard/responses/hiddenNameRules.js';
 import { isApiError } from '../api/apiError.js';
 import {
   useActivityNotice,

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { RESTART_REASON_MAX_LENGTH } from '@ethicapp/teacher-helpers/phase-restart.js';
+import { RESTART_REASON_MAX_LENGTH } from './phaseRestartRules.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { angularHref } from '../../shell/navigation.js';
 

@@ -1,6 +1,6 @@
 // The structural correction of a phase's item list (epic #1414, #1423).
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     ADDED_ITEM_TYPE,
@@ -11,9 +11,9 @@ import {
     moveDraftItem,
     phaseItemsChange,
     removeDraftItem,
-} from "../phase-item-corrections.js";
-import { isKey } from "../../../../../common/modules/item-keys.js";
-import { itemLimitPerPhase } from "../../../../../common/modules/item-type-limits.js";
+} from "../phaseItemCorrections.js";
+import { isKey } from "@ethicapp/common/item-keys.js";
+import { itemLimitPerPhase } from "@ethicapp/common/item-type-limits.js";
 
 const DEFINITION = Object.freeze({
     q_text: "Q", l_pole: "L", r_pole: "R", points: 7, just_required: false,

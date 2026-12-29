@@ -54,7 +54,7 @@
 // of participants. Each item type epic of roadmap #1294 adds its entry here,
 // with its views under itemViews/<type>/.
 import { SEMANTIC_DIFFERENTIAL_TYPE } from '@ethicapp/common/design-templates/sd.template.js';
-import { UNAVAILABLE_ITEM_VIEW, itemView } from '@ethicapp/teacher-helpers/dashboard-item-views.js';
+import { UNAVAILABLE_ITEM_VIEW, itemView } from './dashboardItemViews.js';
 import { AnswerValue, NoFigures, Unavailable } from './cells.jsx';
 import FallbackAnswers from './fallback/FallbackAnswers.jsx';
 import FallbackAnswersTable from './fallback/FallbackAnswersTable.jsx';

@@ -2,7 +2,7 @@
 // through and their order, the highlighted rows, split or tabs, the Chat
 // tab's unread count, the group's digest and the keys it answers to.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     DIGEST_NO_VALUE,
@@ -27,7 +27,7 @@ import {
     scaleOptions,
     studentGroupRow,
     unreadMessageCount,
-} from "../response-detail.js";
+} from "../responseDetail.js";
 
 const student = (userId, userName, groupId = null, groupNumber = null, answers = {}) =>
     ({ userId, userName, groupId, groupNumber, ...answers });

@@ -1,4 +1,4 @@
-import { aiServicesTurnedOff } from '@ethicapp/teacher-helpers/activity-dashboard.js';
+import { aiServicesTurnedOff } from '../state/activityDashboard.js';
 import { phaseEnabledServiceIds } from '@ethicapp/teacher-helpers/service-configuration-summary.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { useActivitySnapshot, usePhaseData } from '../state/hooks.js';

@@ -3,7 +3,7 @@
 // store: the launch notice, the tutor modes, the phase's AI services and the
 // design's case.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { phaseNavigatorRows } from '@ethicapp/teacher-helpers/activity-dashboard.js';
+import { phaseNavigatorRows } from '../state/activityDashboard.js';
 import { activityTutorModeNotices, announcesTutorSession } from '@ethicapp/teacher-helpers/tutor-modes.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { useActivitySnapshot, useStartedPhases } from '../state/hooks.js';

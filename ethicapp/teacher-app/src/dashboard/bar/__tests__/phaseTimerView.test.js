@@ -2,7 +2,7 @@
 // time left from the server's offset, how it reads, the timer's states,
 // the thresholds announced, the tick delay and the refusal messages.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     crossedThreshold,
@@ -13,7 +13,7 @@ import {
     timerState,
     timerView,
     WARNING_MS,
-} from "../phase-timer.js";
+} from "../phaseTimerView.js";
 
 const LOCAL_NOW = Date.parse("2026-11-11T12:00:00.000Z");
 

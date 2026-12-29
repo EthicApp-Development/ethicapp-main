@@ -2,8 +2,8 @@
 // display rule (group letters in a group phase, numbers otherwise and in the
 // Participants tab), the order by pseudonym, and the labels in both locales.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
+import { TEACHER_SOURCE_CATALOGS } from "../../../i18n/catalogs.js";
 
 import {
     HIDDEN_NAME_KEYS,
@@ -17,11 +17,10 @@ import {
     participantPseudonym,
     pseudonymLabel,
     pseudonymNumberMap,
-} from "../hidden-names.js";
-import { filterRowsByParticipant, participantMatchCount } from "../activity-dashboard.js";
+} from "../hiddenNameRules.js";
+import { filterRowsByParticipant, participantMatchCount } from "../../state/activityDashboard.js";
 
-const locale = name => JSON.parse(readFileSync(
-    new URL(`../../../locales/${name}.json`, import.meta.url), "utf8"));
+const locale = name => TEACHER_SOURCE_CATALOGS[name];
 
 // A `translate(key, params)` over a real catalog, as $translate.instant does.
 function translator(name) {

@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     createDismissibleTipState,
     createEscapeListeners,
     isEscapeKey,
-} from "../dismissible-tip.js";
-import { fakeKeyTarget } from "./fake-dismissible-tip.mjs";
+} from "../dismissibleTip.js";
+import { fakeKeyTarget } from "./fakeDismissibleTip.js";
 
 describe("isEscapeKey", () => {
     it("tells Escape from the other keys", () => {

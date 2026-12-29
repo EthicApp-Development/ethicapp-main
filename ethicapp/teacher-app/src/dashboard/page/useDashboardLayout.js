@@ -3,7 +3,7 @@ import {
   isOneColumnLayout,
   watchOneColumnLayout,
   WIDE_RAIL_MIN_WIDTH
-} from '@ethicapp/teacher-helpers/activity-dashboard.js';
+} from '../state/activityDashboard.js';
 
 /** The dashboard's layouts: two columns from 1200 px wide, one below. */
 export const DASHBOARD_LAYOUTS = Object.freeze({

@@ -2,8 +2,8 @@
 // semantic differential is implemented, any other type gets the unavailable
 // view, and a phase may mix types (decision J).
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
+import { TEACHER_SOURCE_CATALOGS } from "../../../i18n/catalogs.js";
 
 import {
     ITEM_VIEWS,
@@ -13,10 +13,10 @@ import {
     itemGroupsFigures,
     itemView,
     phaseItems,
-} from "../dashboard-item-views.js";
+} from "../dashboardItemViews.js";
 
-const readAsset = path => readFileSync(new URL(path, import.meta.url), "utf8");
-const locale = name => JSON.parse(readAsset(`../../../locales/${name}.json`));
+// The teacher catalogs, as the AngularJS app and this app read them.
+const locale = name => TEACHER_SOURCE_CATALOGS[name];
 
 const SD_DEFINITION = {
     q_text:                                "¿Es **justo** publicar\nlos datos?",

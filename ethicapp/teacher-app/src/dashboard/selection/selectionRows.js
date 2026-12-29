@@ -1,7 +1,7 @@
 // The table rows the selection from the item panels picks (#1533, epic
 // #1502), and their names for the chip.
-import { isParticipantRow } from '@ethicapp/teacher-helpers/activity-dashboard.js';
-import { participantId } from '@ethicapp/teacher-helpers/hidden-names.js';
+import { isParticipantRow } from '../state/activityDashboard.js';
+import { participantId } from '../responses/hiddenNameRules.js';
 
 /**
  * The participants' rows among `rows` whose participant is in `ids`, in the

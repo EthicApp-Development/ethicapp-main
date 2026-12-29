@@ -6,7 +6,7 @@
 import {
   TEACHER_MESSAGE_CONTENT_TYPE,
   normalizeChatMessage
-} from '@ethicapp/teacher-helpers/group-chat-messages.js';
+} from './chat/groupChatMessages.js';
 import { teacherApi } from '../../api/teacherApi.js';
 
 function positiveId(value) {

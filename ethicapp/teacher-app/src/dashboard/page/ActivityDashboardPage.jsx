@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useParams } from 'react-router';
-import { DEFAULT_DASHBOARD_TAB } from '@ethicapp/teacher-helpers/activity-dashboard.js';
-import { isDeadlineAdvance, isRestart } from '@ethicapp/teacher-helpers/phase-transition-sync.js';
+import { DEFAULT_DASHBOARD_TAB } from '../state/activityDashboard.js';
+import { isDeadlineAdvance, isRestart } from '../state/phaseTransitionSync.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import ActivityBar from '../bar/ActivityBar.jsx';
 import DashboardToasts from '../bar/DashboardToasts.jsx';

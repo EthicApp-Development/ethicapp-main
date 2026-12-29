@@ -6,7 +6,7 @@
 // GET /phases/:id/stats. A student without a group in the phase belongs to
 // no group: they get no group figures and no summary row.
 
-import { itemGroupsFigures } from "./dashboard-item-views.js";
+import { itemGroupsFigures } from "./dashboardItemViews.js";
 
 function hasGroup(row) {
     return row?.groupNumber !== null && row?.groupNumber !== undefined && row?.groupNumber !== "";

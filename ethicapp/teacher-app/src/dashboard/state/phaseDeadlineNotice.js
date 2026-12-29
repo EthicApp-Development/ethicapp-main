@@ -14,7 +14,7 @@
 // - once the teacher closes it, it stays closed for that deadline; a later
 //   deadline of the same phase shows it again.
 
-import { deadlinePassed, isSessionEvent } from "./phase-clock-state.js";
+import { deadlinePassed, isSessionEvent } from "./phaseClockState.js";
 
 /**
  * The deadline that `onPhaseDeadlineReached` reports, or null when the

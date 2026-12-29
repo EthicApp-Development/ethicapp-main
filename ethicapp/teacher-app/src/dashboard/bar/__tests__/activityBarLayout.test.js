@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     MIN_SINGLE_ROW_NAME_WIDTH,
@@ -7,8 +7,8 @@ import {
     layOutActivityBar,
     shouldStackActivityBar,
     watchActivityBarLayout,
-} from "../activity-bar-layout.js";
-import { fakeActivityBar, fakeLayoutWindow } from "./fake-activity-bar.mjs";
+} from "../activityBarLayout.js";
+import { fakeActivityBar, fakeLayoutWindow } from "./fakeActivityBar.js";
 
 // The 130-character name of the issue, about 1100 px on one line at 20 px.
 const LONG_NAME_WIDTH = 1100;

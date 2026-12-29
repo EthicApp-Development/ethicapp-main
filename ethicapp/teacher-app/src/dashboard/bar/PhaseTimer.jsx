@@ -6,7 +6,7 @@ import {
   nextTickDelayMs,
   timerView,
   WARNING_MS
-} from '@ethicapp/teacher-helpers/phase-timer.js';
+} from './phaseTimerView.js';
 import { teacherApi } from '../../api/teacherApi.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { useActivitySnapshot } from '../state/hooks.js';

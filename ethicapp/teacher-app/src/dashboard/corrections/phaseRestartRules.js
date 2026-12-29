@@ -16,7 +16,7 @@
 //
 // Plain ES module with no AngularJS.
 
-import { phaseResponses } from "./submitted-responses.js";
+import { phaseResponses } from "../state/submittedResponses.js";
 
 function positiveId(value) {
     const id = Number(value);

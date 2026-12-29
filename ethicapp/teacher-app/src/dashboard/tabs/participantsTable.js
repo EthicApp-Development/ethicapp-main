@@ -2,7 +2,7 @@
 // AngularJS `connected-users` directive builds and orders them, over the
 // helpers of hidden-names.js (#897). Plain functions; ParticipantsTab.jsx
 // hands them the store's users and the page's hidden names.
-import { hiddenNameUsers } from '@ethicapp/teacher-helpers/hidden-names.js';
+import { hiddenNameUsers } from '../responses/hiddenNameRules.js';
 
 /** The columns the table orders by. */
 export const PARTICIPANT_SORT_FIELDS = Object.freeze({

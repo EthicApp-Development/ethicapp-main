@@ -3,17 +3,17 @@
 // bodies, and the chat counts per room. No legacy field (`did`, `sel`,
 // `comment`, `uid`, `tmid`, `questionId`, `teamId`) is read.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
-import { phaseResponseCounts } from "../activity-dashboard.js";
+import { phaseResponseCounts } from "../activityDashboard.js";
 import {
     addParticipantGroupInfo,
     buildPhaseState,
     chatMessageTotals,
     joinPhaseData,
     updateGroupStatistics,
-} from "../dashboard-data-joiners.js";
-import { phaseItems } from "../dashboard-item-views.js";
+} from "../dashboardDataJoiners.js";
+import { phaseItems } from "../../itemViews/dashboardItemViews.js";
 
 function sdItem(itemInstanceId, position, definition = {}) {
     return {

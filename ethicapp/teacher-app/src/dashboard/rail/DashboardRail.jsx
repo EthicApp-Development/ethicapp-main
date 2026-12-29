@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { defaultPhaseContextExpanded } from '@ethicapp/teacher-helpers/activity-dashboard.js';
+import { defaultPhaseContextExpanded } from '../state/activityDashboard.js';
 import { CaseVideosProvider } from '@ethicapp/shared/videos/CaseVideosContext.jsx';
 import { useActivitySnapshot } from '../state/hooks.js';
 import { selectDescriptor } from '../state/selectors.js';

@@ -5,7 +5,7 @@ import {
   groupMemberRows,
   groupValueDigest,
   unreadMessageCount
-} from '@ethicapp/teacher-helpers/response-detail.js';
+} from './responseDetail.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import GroupChat from './chat/GroupChat.jsx';
 import { useGroupChat } from './chat/useGroupChat.js';

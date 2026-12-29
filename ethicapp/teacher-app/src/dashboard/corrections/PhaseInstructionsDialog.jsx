@@ -4,7 +4,7 @@ import {
   correctionErrorView,
   correctionResult,
   designCarryView
-} from '@ethicapp/teacher-helpers/correction-outcomes.js';
+} from './correctionOutcomes.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import {
   ApplyToDesignField,

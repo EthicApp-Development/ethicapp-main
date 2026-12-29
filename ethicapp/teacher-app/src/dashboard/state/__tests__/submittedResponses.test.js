@@ -1,13 +1,13 @@
 // The dashboard's copy of an activity's responses and the responses the
 // teacher's `onResponseSubmitted` notice brings (#1378, epic #1364).
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     mergeSubmittedResponse,
     phaseResponses,
     submittedResponse,
-} from "../submitted-responses.js";
+} from "../submittedResponses.js";
 
 function notice(overrides = {}) {
     return {

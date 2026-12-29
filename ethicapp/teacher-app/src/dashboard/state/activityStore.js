@@ -30,18 +30,18 @@
 // finish event. A participant who joins, or a response that arrives, while
 // the activity is being read is applied again on top of what the read
 // returns, so it is never lost to a read that started before it.
-import { currentPhaseIdOf } from '@ethicapp/teacher-helpers/activity-dashboard.js';
+import { currentPhaseIdOf } from './activityDashboard.js';
 import { isMissingCaseInputsError } from '@ethicapp/teacher-helpers/design-case-inputs.js';
-import { isSessionEvent, nextPhaseClock } from '@ethicapp/teacher-helpers/phase-clock-state.js';
-import { reachedDeadline } from '@ethicapp/teacher-helpers/phase-deadline-notice.js';
+import { isSessionEvent, nextPhaseClock } from './phaseClockState.js';
+import { reachedDeadline } from './phaseDeadlineNotice.js';
 import {
   TRANSITION_ACTIONS,
   TRANSITION_REASONS,
   isRestart,
   phaseTransitionAction,
   phaseTransitionNotice
-} from '@ethicapp/teacher-helpers/phase-transition-sync.js';
-import { mergeSubmittedResponse, submittedResponse } from '@ethicapp/teacher-helpers/submitted-responses.js';
+} from './phaseTransitionSync.js';
+import { mergeSubmittedResponse, submittedResponse } from './submittedResponses.js';
 import { API_ERROR_KINDS, isApiError } from '../../api/apiError.js';
 import { TEACHER_ROOMS, TEACHER_SOCKET_EVENTS } from '../../realtime/teacherSocketEvents.js';
 

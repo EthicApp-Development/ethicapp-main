@@ -1,13 +1,13 @@
 // The restart of the phase in progress (epic #1414, #1423, contract 26).
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     RESTART_REASON_MAX_LENGTH,
     restartExpectedStartedAt,
     restartImpact,
     restartReason,
-} from "../phase-restart.js";
+} from "../phaseRestartRules.js";
 
 describe("restartImpact", () => {
     it("counts the phase's responses, who gave them and its rooms' messages", () => {

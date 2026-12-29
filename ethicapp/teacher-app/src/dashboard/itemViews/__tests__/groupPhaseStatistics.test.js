@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
-import { addGroupItemStatistics, membersByGroup } from "../group-phase-statistics.js";
+import { addGroupItemStatistics, membersByGroup } from "../groupPhaseStatistics.js";
 
 // Two semantic differential columns of seven points, as phaseItems() numbers
 // them. The statistics module counts only values on the item's scale, so

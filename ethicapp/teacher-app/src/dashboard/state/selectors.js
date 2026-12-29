@@ -17,12 +17,12 @@
 // stay the same, so components can pass them to memoized children and
 // useSyncExternalStore. `translate` is the page's `t` (useTranslation); the
 // rows use it for the groups' names.
-import { currentPhaseIdOf } from '@ethicapp/teacher-helpers/activity-dashboard.js';
+import { currentPhaseIdOf } from './activityDashboard.js';
 import { activityStatus, connectedStudentCount } from '@ethicapp/teacher-helpers/activity-bar.js';
-import { buildPhaseState, chatMessageTotals } from '@ethicapp/teacher-helpers/dashboard-data-joiners.js';
-import { phaseItems } from '@ethicapp/teacher-helpers/dashboard-item-views.js';
-import { pseudonymNumberMap } from '@ethicapp/teacher-helpers/hidden-names.js';
-import { lastPhaseDeadlineNotice } from '@ethicapp/teacher-helpers/phase-deadline-notice.js';
+import { buildPhaseState, chatMessageTotals } from './dashboardDataJoiners.js';
+import { phaseItems } from '../itemViews/dashboardItemViews.js';
+import { pseudonymNumberMap } from '../responses/hiddenNameRules.js';
+import { lastPhaseDeadlineNotice } from './phaseDeadlineNotice.js';
 import { descriptorPhase } from './activityStore.js';
 
 const EMPTY_MAP = new Map();

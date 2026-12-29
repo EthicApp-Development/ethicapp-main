@@ -8,8 +8,8 @@
 // group's values. Each item shows through its type's view
 // (helpers/dashboard-item-views.js, #1378).
 
-import { filterRowsByParticipant, isParticipantRow } from "./activity-dashboard.js";
-import { itemAnswer, phaseItems } from "./dashboard-item-views.js";
+import { filterRowsByParticipant, isParticipantRow } from "../state/activityDashboard.js";
+import { itemAnswer, phaseItems } from "../itemViews/dashboardItemViews.js";
 
 // What the panel shows: one student's answers or one group's answers and chat.
 export const DETAIL_KINDS = Object.freeze(["student", "group"]);

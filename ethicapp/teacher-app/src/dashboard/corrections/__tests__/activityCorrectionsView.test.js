@@ -2,9 +2,9 @@
 // the dashboard's Design tab lists (#1444). The tab's phases are tested in
 // activity-design-view.node-test.mjs.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
-import { correctionHistoryEntries } from "../activity-corrections-view.js";
+import { correctionHistoryEntries } from "../activityCorrectionsView.js";
 
 const SD = "semantic-differential";
 const definition = (text, extra = {}) => ({

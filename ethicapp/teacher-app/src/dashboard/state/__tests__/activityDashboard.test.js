@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     DASHBOARD_TABS,
@@ -25,8 +25,8 @@ import {
     scrollLeftToReveal,
     selectedPhaseData,
     watchOneColumnLayout,
-} from "../activity-dashboard.js";
-import { fakeMediaWindow, fakeResizeWindow } from "./fake-windows.mjs";
+} from "../activityDashboard.js";
+import { fakeMediaWindow, fakeResizeWindow } from "./fakeWindows.js";
 
 // A started phase as the dashboard keeps it: its descriptor and its table.
 function startedPhase(id, number, mode, state = []) {

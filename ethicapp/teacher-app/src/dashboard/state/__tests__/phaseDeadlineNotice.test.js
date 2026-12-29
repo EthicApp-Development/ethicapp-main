@@ -1,8 +1,8 @@
 // The notice for the last phase's deadline in a hard-mode activity (#1116).
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
-import { lastPhaseDeadlineNotice, reachedDeadline } from "../phase-deadline-notice.js";
+import { lastPhaseDeadlineNotice, reachedDeadline } from "../phaseDeadlineNotice.js";
 
 const SESSION_ID = 10;
 const LOCAL_NOW = Date.parse("2026-11-11T12:00:00.000Z");

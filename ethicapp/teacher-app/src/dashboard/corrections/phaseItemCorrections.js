@@ -10,12 +10,12 @@
 //
 // Plain ES module with no AngularJS.
 
-import { fitsAnotherItemOfType } from "../../../../common/modules/item-type-limits.js";
+import { fitsAnotherItemOfType } from "@ethicapp/common/item-type-limits.js";
 import {
     SEMANTIC_DIFFERENTIAL_TYPE,
     newSemanticDifferentialItem,
-} from "../../../../common/modules/design-templates/sd.template.js";
-import { classifyDefinitionChange } from "./item-corrections.js";
+} from "@ethicapp/common/design-templates/sd.template.js";
+import { classifyDefinitionChange } from "@ethicapp/teacher-helpers/item-corrections.js";
 
 /** The type of the questions a correction adds, as the design editor adds. */
 export const ADDED_ITEM_TYPE = SEMANTIC_DIFFERENTIAL_TYPE;

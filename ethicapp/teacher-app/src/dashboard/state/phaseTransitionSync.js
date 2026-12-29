@@ -18,7 +18,7 @@
 // - "apply": a phase the dashboard does not know yet started, or the phase it
 //   shows as current restarted.
 
-import { isSessionEvent } from "./phase-clock-state.js";
+import { isSessionEvent } from "./phaseClockState.js";
 
 export const TRANSITION_ACTIONS = Object.freeze({
     IGNORE: "ignore",

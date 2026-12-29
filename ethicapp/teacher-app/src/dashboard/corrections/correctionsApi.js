@@ -12,7 +12,7 @@
 // (status 0 when the request did not reach the server), as the AngularJS
 // service does, so the shared helpers of correction-outcomes.js read both.
 // None throws.
-import { requestFailure } from '@ethicapp/teacher-helpers/correction-outcomes.js';
+import { requestFailure } from './correctionOutcomes.js';
 import { teacherApi } from '../../api/teacherApi.js';
 
 function phaseReference(phaseRef) {

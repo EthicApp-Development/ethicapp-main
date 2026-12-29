@@ -5,7 +5,7 @@
 //
 // Plain ES module with no AngularJS.
 
-import { toPlainText } from "./rich-text.js";
+import { toPlainText } from "@ethicapp/teacher-helpers/rich-text.js";
 
 function plainLine(text, contentType) {
     return toPlainText(typeof text === "string" ? text : "", contentType ?? null)

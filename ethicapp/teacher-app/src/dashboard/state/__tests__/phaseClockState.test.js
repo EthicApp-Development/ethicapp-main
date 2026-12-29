@@ -1,7 +1,7 @@
 // The phase clock the dashboard keeps (#1116): its server offset, and the
 // late clocks it ignores.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     clockOffsetMs,
@@ -9,7 +9,7 @@ import {
     isSessionEvent,
     nextPhaseClock,
     serverTimeMs,
-} from "../phase-clock-state.js";
+} from "../phaseClockState.js";
 
 const SESSION_ID = 10;
 const LOCAL_NOW = Date.parse("2026-11-11T12:00:00.000Z");

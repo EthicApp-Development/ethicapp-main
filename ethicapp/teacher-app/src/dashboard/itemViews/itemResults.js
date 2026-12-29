@@ -5,10 +5,10 @@
 // (helpers/submitted-responses.js) and builds the phase's data again, so the
 // panels follow it live and agree with the table, which reads the same
 // responses (selectors.js selectPhaseData).
-import { isParticipantRow } from '@ethicapp/teacher-helpers/activity-dashboard.js';
-import { membersByGroup } from '@ethicapp/teacher-helpers/group-phase-statistics.js';
+import { isParticipantRow } from '../state/activityDashboard.js';
+import { membersByGroup } from './groupPhaseStatistics.js';
 import { toPlainText } from '@ethicapp/teacher-helpers/rich-text.js';
-import { phaseResponses } from '@ethicapp/teacher-helpers/submitted-responses.js';
+import { phaseResponses } from '../state/submittedResponses.js';
 import { itemViewEntry } from './registry.js';
 
 function positiveId(value) {

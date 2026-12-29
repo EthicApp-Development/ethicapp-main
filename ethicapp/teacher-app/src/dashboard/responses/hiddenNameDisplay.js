@@ -14,7 +14,7 @@ import {
   participantId,
   participantPseudonym,
   pseudonymLabel
-} from '@ethicapp/teacher-helpers/hidden-names.js';
+} from './hiddenNameRules.js';
 
 function positiveId(value) {
   const id = Number(value);

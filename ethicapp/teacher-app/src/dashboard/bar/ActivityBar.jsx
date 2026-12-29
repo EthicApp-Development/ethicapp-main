@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { activityStatus, currentPhaseSummary } from '@ethicapp/teacher-helpers/activity-bar.js';
-import { watchActivityBarLayout } from '@ethicapp/teacher-helpers/activity-bar-layout.js';
+import { watchActivityBarLayout } from './activityBarLayout.js';
 import { activityTitleParts, activityTitleText } from '@ethicapp/teacher-helpers/activity-title.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import PhaseRestartButton from '../corrections/PhaseRestartButton.jsx';

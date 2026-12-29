@@ -3,7 +3,7 @@
 // and every refusal correction-outcomes.js maps, with the AngularJS text.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { CORRECTION_ERROR_KEYS } from '@ethicapp/teacher-helpers/correction-outcomes.js';
+import { CORRECTION_ERROR_KEYS } from '../correctionOutcomes.js';
 import PhaseInstructionsDialog from '../PhaseInstructionsDialog.jsx';
 import PhaseItemsDialog from '../PhaseItemsDialog.jsx';
 import { ENGLISH, SPANISH, designView, refuse, renderIn, setupCorrections } from './correctionsTestSupport.jsx';

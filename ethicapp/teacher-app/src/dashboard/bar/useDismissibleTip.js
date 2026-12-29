@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createDismissibleTipState, createEscapeListeners } from '@ethicapp/teacher-helpers/dismissible-tip.js';
+import { createDismissibleTipState, createEscapeListeners } from './dismissibleTip.js';
 
 // One Escape listener on the document for every tooltip of the page, as the
 // AngularJS `dismissible-tip` directive keeps it (#956).

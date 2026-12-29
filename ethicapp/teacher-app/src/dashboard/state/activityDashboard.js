@@ -5,7 +5,7 @@
 // response tables. Plain functions over the dashboard's phase data
 // (`{ descriptor, items, state }` per started phase) and the design's phases.
 
-import { phaseModeKey } from "./activity-bar.js";
+import { phaseModeKey } from "@ethicapp/teacher-helpers/activity-bar.js";
 
 export const DASHBOARD_TABS = Object.freeze([
     "responses", "case", "design", "participants",

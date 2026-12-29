@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { activityDesignView } from '@ethicapp/teacher-helpers/activity-design-view.js';
+import { activityDesignView } from './activityDesignView.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import DesignPhase from './DesignPhase.jsx';
 import './dashboard-tabs.scss';

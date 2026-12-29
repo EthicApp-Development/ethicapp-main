@@ -25,8 +25,8 @@
 // per item (helpers/group-phase-statistics.js).
 
 
-import { itemAnswer } from "./dashboard-item-views.js";
-import { addGroupItemStatistics } from "./group-phase-statistics.js";
+import { itemAnswer } from "../itemViews/dashboardItemViews.js";
+import { addGroupItemStatistics } from "../itemViews/groupPhaseStatistics.js";
 
 function positiveId(value) {
     const id = Number(value);

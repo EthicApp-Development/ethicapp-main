@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { phasePillMarker, scrollLeftToReveal } from '@ethicapp/teacher-helpers/activity-dashboard.js';
+import { phasePillMarker, scrollLeftToReveal } from '../state/activityDashboard.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { usePhaseName, usePhaseNavigatorRows } from './hooks.js';
 import PhaseRowStatus from './PhaseRowStatus.jsx';

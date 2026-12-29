@@ -1,4 +1,4 @@
-import { detailRowKey, isRowActivationKey, isRowInDetail } from '@ethicapp/teacher-helpers/response-detail.js';
+import { detailRowKey, isRowActivationKey, isRowInDetail } from '../../detail/responseDetail.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import ItemColumnHeader from './ItemColumnHeader.jsx';
 import { GroupItemCell, ParticipantItemCell } from './itemCells.jsx';

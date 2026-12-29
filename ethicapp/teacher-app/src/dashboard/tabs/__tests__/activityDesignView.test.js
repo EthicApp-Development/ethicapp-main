@@ -2,9 +2,9 @@
 // activity's snapshot with its status, parameters, instructions and items,
 // and the edit capabilities each element carries.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
-import { STRUCTURE_CHANGE, activityDesignView } from "../activity-design-view.js";
+import { STRUCTURE_CHANGE, activityDesignView } from "../activityDesignView.js";
 
 const SD = "semantic-differential";
 const definition = (text, extra = {}) => ({

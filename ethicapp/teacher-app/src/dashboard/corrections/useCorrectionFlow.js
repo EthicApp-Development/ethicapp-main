@@ -26,9 +26,9 @@ import {
   correctionRefusalStep,
   correctionResult,
   designCarryView
-} from '@ethicapp/teacher-helpers/correction-outcomes.js';
+} from './correctionOutcomes.js';
 import { CORRECTION_ACTIONS, PHASE_STATUS } from '@ethicapp/teacher-helpers/item-corrections.js';
-import { restartExpectedStartedAt, restartedSince } from '@ethicapp/teacher-helpers/phase-restart.js';
+import { restartExpectedStartedAt, restartedSince } from './phaseRestartRules.js';
 
 function positiveId(value) {
   const id = Number(value);

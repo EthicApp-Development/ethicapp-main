@@ -3,7 +3,7 @@
 // the participants behind a bar, an option or a group of a panel, which the
 // toolbar's chip names and the table highlights.
 import { useCallback, useMemo, useState } from 'react';
-import { isRestart } from '@ethicapp/teacher-helpers/phase-transition-sync.js';
+import { isRestart } from '../state/phaseTransitionSync.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { ACTIVITY_NOTICES } from '../state/activityStore.js';
 import { useActivityNotice } from '../state/hooks.js';

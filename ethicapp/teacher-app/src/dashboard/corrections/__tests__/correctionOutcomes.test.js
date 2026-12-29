@@ -5,8 +5,8 @@
 // library design is described by reason.
 /* global URL */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
+import { TEACHER_SOURCE_CATALOGS } from "../../../i18n/catalogs.js";
 
 import {
     CORRECTION_ERROR_KEYS,
@@ -25,9 +25,9 @@ import {
     designTargetLabel,
     requestFailure,
     restartRefusal,
-} from "../correction-outcomes.js";
+} from "../correctionOutcomes.js";
 
-const locale = name => JSON.parse(readFileSync(new URL(`../../../locales/${name}.json`, import.meta.url), "utf8"));
+const locale = name => TEACHER_SOURCE_CATALOGS[name];
 
 // The correction routes' codes (CORRECTION_CODES in
 // backend/controllers/activities/corrections.js, #1433).

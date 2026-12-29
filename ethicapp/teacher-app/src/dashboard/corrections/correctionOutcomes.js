@@ -14,13 +14,13 @@
 //
 // Plain ES module with no AngularJS.
 
-import { designErrorMessage } from "./design-error-view.js";
+import { designErrorMessage } from "@ethicapp/teacher-helpers/design-error-view.js";
 import {
     CORRECTION_ACTIONS,
     PHASE_STATUS,
     structureEditable,
-} from "./item-corrections.js";
-import { toPlainText } from "./rich-text.js";
+} from "@ethicapp/teacher-helpers/item-corrections.js";
+import { toPlainText } from "@ethicapp/teacher-helpers/rich-text.js";
 
 /** The steps of a correction dialog: editing, confirming a restart, the result. */
 export const DIALOG_STEPS = Object.freeze({

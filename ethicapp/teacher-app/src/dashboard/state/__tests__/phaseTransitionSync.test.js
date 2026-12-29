@@ -1,7 +1,7 @@
 // What the dashboard does with an `onPhaseTransition` (#1116): it reads
 // the phases once per phase it does not know yet.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     TRANSITION_ACTIONS,
@@ -9,7 +9,7 @@ import {
     isRestart,
     phaseTransitionAction,
     phaseTransitionNotice,
-} from "../phase-transition-sync.js";
+} from "../phaseTransitionSync.js";
 
 const SESSION_ID = 10;
 const event = (overrides = {}) => ({

@@ -5,7 +5,7 @@
 // 768 px one the tabs. The panel's widths are the style sheet's
 // (detail.scss, page/dashboard-page.scss).
 import { useSyncExternalStore } from 'react';
-import { detailPanelHeight, detailUsesTabs } from '@ethicapp/teacher-helpers/response-detail.js';
+import { detailPanelHeight, detailUsesTabs } from './responseDetail.js';
 
 function subscribe(onChange) {
   if (typeof window === 'undefined') {

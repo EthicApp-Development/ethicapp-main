@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { correctionErrorView } from '@ethicapp/teacher-helpers/correction-outcomes.js';
-import { RESTART_REASON_MAX_LENGTH, restartReason } from '@ethicapp/teacher-helpers/phase-restart.js';
-import { isRestart } from '@ethicapp/teacher-helpers/phase-transition-sync.js';
+import { correctionErrorView } from './correctionOutcomes.js';
+import { RESTART_REASON_MAX_LENGTH, restartReason } from './phaseRestartRules.js';
+import { isRestart } from '../state/phaseTransitionSync.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { ACTIVITY_NOTICES } from '../state/activityStore.js';
 import { useActivityNotice } from '../state/hooks.js';

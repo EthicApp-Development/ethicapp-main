@@ -3,8 +3,8 @@
 // its parts, which read it with the hooks below and the selectors of
 // selectors.js.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { resolveSelectedPhaseId, selectedPhaseData } from '@ethicapp/teacher-helpers/activity-dashboard.js';
-import { isRestart } from '@ethicapp/teacher-helpers/phase-transition-sync.js';
+import { resolveSelectedPhaseId, selectedPhaseData } from './activityDashboard.js';
+import { isRestart } from './phaseTransitionSync.js';
 import { teacherApi } from '../../api/teacherApi.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { useTeacherRealtime } from '../../realtime/hooks.js';

@@ -4,8 +4,8 @@
 // follows its new messages while the teacher can write, and sends the
 // teacher's messages.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { normalizeChatMessage } from '@ethicapp/teacher-helpers/group-chat-messages.js';
-import { mergeChatMessages } from '@ethicapp/teacher-helpers/response-detail.js';
+import { normalizeChatMessage } from './groupChatMessages.js';
+import { mergeChatMessages } from '../responseDetail.js';
 import {
   useTeacherRoom,
   useTeacherSocketEvent,

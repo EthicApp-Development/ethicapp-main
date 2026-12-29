@@ -23,9 +23,9 @@
 // reuse it.
 import {
     SEMANTIC_DIFFERENTIAL_TYPE,
-} from "../../../../common/modules/design-templates/sd.template.js";
-import { itemTypeStatistics } from "../../../../common/modules/item-statistics/index.js";
-import { toPlainText } from "./rich-text.js";
+} from "@ethicapp/common/design-templates/sd.template.js";
+import { itemTypeStatistics } from "@ethicapp/common/item-statistics/index.js";
+import { toPlainText } from "@ethicapp/teacher-helpers/rich-text.js";
 
 
 function hasValue(value) {
