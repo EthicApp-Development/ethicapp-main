@@ -1,4 +1,7 @@
+import * as config from "../config/database.config.js";
+import * as rpg2 from "../db/rest-pg-2.js";
 import externalServicesRegistry from "../services/external-services.service.js";
+import { sessionAiServicesEnabled } from "./session-ai-services.js";
 import { phaseExternalServices, unionEnabledServiceIds } from "./phase-external-services.js";
 
 /**
@@ -106,4 +109,51 @@ export async function servicesNotRunningAtLaunch(
         logger.error("[external-services] Could not list the services that will not run.", error);
         return [];
     }
+}
+
+// $1 session id. What the launch notice of the session's activity is computed
+// from: the document the activity runs (`activity.design_snapshot`, #1368),
+// the AI service policy version the launch pinned and the AI services switch
+// (#970). No row when the session has no activity.
+export const ACTIVITY_LAUNCH_NOTICE_SQL = `
+    SELECT a.design_snapshot AS design,
+           s.ai_service_policy_version_id,
+           s.ai_services_enabled
+    FROM sessions AS s
+    INNER JOIN activity AS a
+        ON a.session = s.id
+    WHERE s.id = $1
+`;
+
+function positiveIdOrNull(value) {
+    const number = Number(value);
+    return value !== null && Number.isSafeInteger(number) && number > 0 ? number : null;
+}
+
+/**
+ * The launch of the activity of session `sessionId`, as
+ * servicesNotRunningAtLaunch takes it, for GET /activities/:id/launch-notice
+ * (#1524): the dashboard asks for the notice again on every load, so it
+ * survives a reload and reaches a page other than the launch wizard.
+ *
+ * @param {number} sessionId
+ * @param {{ query?: Function }} [dependencies] rpg2.execSQL's contract.
+ * @returns {Promise<{ design: object|string|null, policyVersionId: number|null,
+ *          aiServicesEnabled: boolean }|null>} null when the session has no activity.
+ */
+export async function readActivityLaunch(sessionId, { query = rpg2.execSQL } = {}) {
+    const rows = await query({
+        dbcon:     config.dbconnString,
+        sql:       ACTIVITY_LAUNCH_NOTICE_SQL,
+        sqlParams: [rpg2.param("plain", sessionId)],
+    });
+    if (!Array.isArray(rows) || rows.length === 0) {
+        return null;
+    }
+    const [row] = rows;
+    return {
+        design:            row.design ?? null,
+        policyVersionId:   positiveIdOrNull(row.ai_service_policy_version_id),
+        aiServicesEnabled: sessionAiServicesEnabled(row),
+    };
 }
