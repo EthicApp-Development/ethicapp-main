@@ -13,9 +13,7 @@
 //   none for a type that has none; `statisticsDefinition(item)` and
 //   `answerBody(answer)` give that module the item's definition and the
 //   members' response bodies back from a phaseItems() entry and the table's
-//   answers;
-// - `detailTemplate`: the fragment that shows one item and its answers in the
-//   response detail.
+//   answers.
 //
 // A type the dashboard has no view for, such as a rankable list until its
 // own epic, gets UNAVAILABLE_ITEM_VIEW: its column and its detail say that
@@ -29,7 +27,6 @@ import {
 import { itemTypeStatistics } from "../../../../common/modules/item-statistics/index.js";
 import { toPlainText } from "./rich-text.js";
 
-const FRAGMENTS = "/assets/static/views/teacher/fragments";
 
 function hasValue(value) {
     return value !== null && value !== undefined && value !== "";
@@ -53,9 +50,8 @@ function meanAndVariation(group) {
 }
 
 const semanticDifferentialView = Object.freeze({
-    type:           SEMANTIC_DIFFERENTIAL_TYPE,
-    available:      true,
-    detailTemplate: `${FRAGMENTS}/item-detail-semantic-differential.template.html`,
+    type:      SEMANTIC_DIFFERENTIAL_TYPE,
+    available: true,
 
     // canonical-schemas/items/semantic-differential/definition-v1.schema.json
     describe(definition) {
@@ -94,10 +90,9 @@ const semanticDifferentialView = Object.freeze({
 
 /** The view of an item type the dashboard cannot show yet. */
 export const UNAVAILABLE_ITEM_VIEW = Object.freeze({
-    type:           null,
-    available:      false,
-    detailTemplate: `${FRAGMENTS}/item-detail-unavailable.template.html`,
-    describe:       () => ({
+    type:      null,
+    available: false,
+    describe:  () => ({
         text: "", contentType: null, leftPole: null, rightPole: null, range: 0, justify: false,
     }),
     answer:               () => ({ value: null, comment: null }),
@@ -132,8 +127,8 @@ function revisionOf(item) {
  * order: the descriptor's item instances by position, numbered from 1 as the
  * tables' columns. Each is
  *
- *     { number, itemInstanceId, itemKey, itemType, available, detailTemplate,
- *       text, contentType, plainText, leftPole, rightPole, range, justify,
+ *     { number, itemInstanceId, itemKey, itemType, available, text,
+ *       contentType, plainText, leftPole, rightPole, range, justify,
  *       revision }
  *
  * where `plainText` is the text on one line, for the column header's tip,
@@ -159,7 +154,6 @@ export function phaseItems(phaseDescriptor) {
                 itemKey:        item.itemKey ?? null,
                 itemType:       item.itemType ?? null,
                 available:      view.available,
-                detailTemplate: view.detailTemplate,
                 ...described,
                 plainText:      toPlainText(described.text, described.contentType)
                     .replace(/\s+/gu, " ")

@@ -17,8 +17,6 @@ import {
 
 const readAsset = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const locale = name => JSON.parse(readAsset(`../../../locales/${name}.json`));
-const FRAGMENT_ROOT = "../../../static/views/teacher/fragments";
-const fragment = url => readAsset(`${FRAGMENT_ROOT}/${url.split("/").at(-1)}`);
 
 const SD_DEFINITION = {
     q_text:                                "¿Es **justo** publicar\nlos datos?",
@@ -40,11 +38,7 @@ describe("itemView", () => {
         }
     });
 
-    it("has a detail template for every view, and the unavailable one is translated", () => {
-        const templates = [...Object.values(ITEM_VIEWS), UNAVAILABLE_ITEM_VIEW]
-            .map(view => fragment(view.detailTemplate));
-        assert.match(templates[0], /\$ctrl\.itemAnswers\(item\)/u);
-        assert.match(templates.at(-1), /'dashboard_item_type_unavailable'/u);
+    it("translates the unavailable view's texts", () => {
         for (const name of ["es_CL", "en_US"]) {
             const catalog = locale(name);
             assert.equal(typeof catalog.dashboard_item_type_unavailable, "string");
@@ -70,13 +64,12 @@ describe("phaseItems", () => {
 
         assert.deepEqual(items.map(item => [item.number, item.itemInstanceId, item.available]),
             [[1, 20, true], [2, 21, false], [3, 22, true]]);
-        assert.deepEqual({ ...items[0], detailTemplate: undefined }, {
+        assert.deepEqual(items[0], {
             number:         1,
             itemInstanceId: 20,
             itemKey:        "a",
             itemType:       "semantic-differential",
             available:      true,
-            detailTemplate: undefined,
             text:           SD_DEFINITION.q_text,
             contentType:    "text/markdown",
             plainText:      "¿Es justo publicar los datos?",

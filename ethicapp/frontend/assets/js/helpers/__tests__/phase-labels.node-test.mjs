@@ -26,10 +26,7 @@ describe("phase label keys", () => {
     });
 
     it("is what the phase descriptions translate, never the stored value", () => {
-        const templates = [
-            "sd-phase-description.template.html",
-            "phase-context-features.template.html",
-        ];
+        const templates = ["sd-phase-description.template.html"];
         for (const name of templates) {
             const source = readFileSync(new URL(name, FRAGMENTS), "utf8");
 

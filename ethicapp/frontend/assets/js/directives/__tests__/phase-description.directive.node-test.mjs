@@ -1,7 +1,6 @@
-// The phase description follows its inputs (epic #1414, #1423): the
-// activity dashboard's "This phase" card passes the activity's design
-// snapshot, which a correction or a restart replaces, and the card shows the
-// corrected questions without a reload.
+// The phase description follows its inputs (epic #1414, #1423): when the
+// design it is given is replaced, it shows the new questions without a
+// reload.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 

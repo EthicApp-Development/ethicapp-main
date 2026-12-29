@@ -278,7 +278,6 @@ describe("response detail items (#1378)", () => {
             [1, "¿Avisar?", "No", "Sí", 4, true, true],
             [2, "", null, null, 0, false, false],
         ]);
-        assert.match(items[1].detailTemplate, /item-detail-unavailable\.template\.html$/u);
         assert.deepEqual(scaleOptions(items[0]), [1, 2, 3, 4]);
         assert.deepEqual(scaleOptions({}), []);
         assert.deepEqual(detailItems(null), []);

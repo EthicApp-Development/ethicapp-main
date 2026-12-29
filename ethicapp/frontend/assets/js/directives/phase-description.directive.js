@@ -1,6 +1,5 @@
-import phaseDescriptionTemplatesRegistry, {
-    compactPhaseDescriptionTemplatesRegistry,
-} from "./templates/dashboard/phase-description-templates.registry.js";
+import phaseDescriptionTemplatesRegistry
+    from "./templates/dashboard/phase-description-templates.registry.js";
 import { groupingAlgorithmLabelKey, phaseModeLabelKey } from "../helpers/phase-labels.js";
 import {
     phaseDescriptionType,
@@ -29,11 +28,6 @@ const phaseDescriptionDirective = function() {
             // The case's videos (#785), when the view has the case: durations
             // and availability for the videos in the texts.
             caseVideos:   "<",
-            // The condensed variant for the activity dashboard's rail (#894):
-            // the external services go to their own card, and `expanded`
-            // shows the features and instructions above the questions.
-            compact:      "<?",
-            expanded:     "<?",
         },
         bindToController: true,
         controllerAs: 'ctrl',
@@ -41,9 +35,7 @@ const phaseDescriptionDirective = function() {
             const ctrl = this;
         
             // Works out what the template shows from the phase's number and
-            // the design. It runs again whenever either changes: the
-            // activity dashboard passes the activity's design snapshot,
-            // which a correction or a restart replaces (epic #1414, #1423).
+            // the design. It runs again whenever either changes.
             function render() {
                 const phaseNumber = ctrl.phaseNumber;
                 if (!phaseNumber) {
@@ -94,11 +86,8 @@ const phaseDescriptionDirective = function() {
                     return '/assets/static/views/teacher/fragments/default-phase-description.html';
                 }
 
-                const registry = ctrl.compact
-                    ? compactPhaseDescriptionTemplatesRegistry
-                    : phaseDescriptionTemplatesRegistry;
-                const templateUrl = Object.hasOwn(registry, designType)
-                    ? registry[designType]
+                const templateUrl = Object.hasOwn(phaseDescriptionTemplatesRegistry, designType)
+                    ? phaseDescriptionTemplatesRegistry[designType]
                     : null;
                 if (!templateUrl) {
                     console.error(`[phaseDescription] No template found for design type: ${designType}`);
@@ -108,11 +97,9 @@ const phaseDescriptionDirective = function() {
             };            
         },
         // Every phase description lists the phase's external services and their
-        // settings (#757): the design view, and the activity's design and
-        // progress tabs. The compact variant leaves them to the dashboard's
-        // AI services card.
+        // settings (#757).
         template: '<div ng-include="ctrl.getTemplateUrl()"></div>'
-            + '<phase-external-services-summary ng-if="ctrl.phaseDetails && !ctrl.compact"'
+            + '<phase-external-services-summary ng-if="ctrl.phaseDetails"'
             + ' phase="ctrl.phaseDetails"></phase-external-services-summary>'
     };
 };
