@@ -1,6 +1,6 @@
 # frontend-shared
 
-Frontend code that more than one EthicApp app uses (#1508, epic #1501): plain ES modules and React components, with their tests. Today `ethicapp-student/frontend` uses it; the React teacher app (`ethicapp/teacher-app/`) is the next consumer.
+Frontend code that more than one EthicApp app uses (#1508, epic #1501): plain ES modules and React components, with their tests. `ethicapp-student/frontend` and the React teacher app (`ethicapp/teacher-app/`) use it.
 
 The folder has no `package.json` and no `node_modules`. Each consuming app imports it through an alias, installs the packages it needs, and runs its tests.
 
@@ -12,6 +12,8 @@ The folder has no `package.json` and no `node_modules`. Each consuming app impor
 | `videos/` | `VideoFacade.jsx`, the YouTube facade; `videoFacade.js`, its pure helpers; `CaseVideosContext.jsx`, the case's video metadata by id (#786). |
 | `case-material/` | `CaseDocumentViewer.jsx` and `caseDocument.js`, the rendered case pages with the protected PDF as fallback; `CaseMaterial.jsx` and `caseMaterial.js`, the case's videos and Google documents (#788, #794). |
 | `i18n/` | `translator.js`, the catalog translator (`t(key, params)`, `{{ name }}` placeholders); `i18nContext.js`, the `{ locale, t }` context the components read; `locales.js`, the canonical locale rule (`es`, `es_*` → `es_CL`, else `en_US`) and the browser's preference under it; `catalogs.js`, catalog helpers (`mergeCatalogs`, `catalogText`, `placeholdersOf`); `componentCatalogs.js`, the shared components' own texts in both locales (#1509). |
+| `api/` | `apiErrorKinds.js`, the kinds of failed API call (`expired`, `forbidden`, `unavailable`, `network`, `timeout`, `application`) that each app's own error classifier returns (#626, #1510). |
+| `realtime/` | `realtimeConnectionMonitor.js`, which turns Socket.IO connection failures into a realtime issue after an HTTP session check, with the app's error classifier injected (#1510). |
 | `tooling/` | `shared-config.mjs`, the aliases and peer dependencies; `node-test-aliases.mjs`, the same aliases for the Node test runner. |
 
 Tests sit in `__tests__/` beside the code. Pure logic lives in `.js` modules, tested in `*.node-test.mjs` files that the Node test runner checks without a browser or a JSX transform; `ethicapp-student/frontend` runs them. Component rendering tests are `*.test.jsx` files, which the teacher app's Vitest suite runs with Testing Library on happy-dom (#1512, `TESTING.md` section 1.1).
