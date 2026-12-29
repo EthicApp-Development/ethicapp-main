@@ -42,10 +42,12 @@ COPY ethicapp/teacher-app/package*.json ./
 RUN npm ci --no-audit --no-fund
 # What the app imports from outside its folder, at the same paths relative to
 # it as in the repository: the shared frontend code (#1508), the common
-# modules it imports, and the teacher catalogs (vite.config.js aliases).
+# modules it imports, the teacher catalogs and the AngularJS app's Font
+# Awesome, which the shell's icons use (vite.config.js aliases).
 COPY frontend-shared /frontend-shared
 COPY ethicapp/common/modules /ethicapp/common/modules
 COPY ethicapp/frontend/assets/locales /app/frontend/assets/locales
+COPY ethicapp/frontend/assets/fontawesome /app/frontend/assets/fontawesome
 COPY ethicapp/teacher-app ./
 # Vitest fails a test after 5 s; this bound fails the build if something keeps
 # the run alive after the tests (#1340).

@@ -1,12 +1,9 @@
-// Bootstrap 5 with its default theme. The teacher app's own variables and
-// overrides go before and after it as the shell takes shape (#1511).
+// Bootstrap 5 with its default theme, then the teacher shell (#1511), a copy
+// of the AngularJS shell's rules.
 @use 'bootstrap/scss/bootstrap';
+@use '../shell/teacher-shell';
 
 :root {
   // Nunito comes from nginx/static (index.html).
   --bs-body-font-family: 'Nunito', var(--bs-font-sans-serif);
-}
-
-.teacher-app-logo {
-  height: 3rem;
 }
