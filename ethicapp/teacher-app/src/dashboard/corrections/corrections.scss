@@ -1,0 +1,157 @@
+// The dashboard's change and restart dialogs and the history of changes
+// (#1534, epic #1502), after the AngularJS rules of
+// ethicapp/frontend/assets/css/main.css (`.correction-*`,
+// `.activity-design-history*`). The dialogs are the browser's <dialog>,
+// drawn with Bootstrap's modal content.
+
+$chip-border: #c8cfdc;
+
+.dashboard-modal {
+  background: transparent;
+  border: 0;
+  max-height: calc(100vh - 2rem);
+  max-width: none;
+  overflow: visible;
+  padding: 0;
+  width: min(800px, calc(100vw - 2rem));
+
+  &::backdrop {
+    background: rgba(0, 0, 0, 0.5);
+  }
+
+  &.phase-restart-dialog,
+  &.phase-instructions-dialog {
+    width: min(560px, calc(100vw - 2rem));
+  }
+
+  .modal-content {
+    max-height: calc(100vh - 2rem);
+  }
+
+  .modal-body {
+    overflow-y: auto;
+  }
+
+  .modal-footer {
+    gap: 8px;
+  }
+
+  .dashboard-chip {
+    border: 1px solid $chip-border;
+    border-radius: 999px;
+    display: inline-block;
+    font-size: 12px;
+    line-height: 1.4;
+    padding: 1px 8px;
+    white-space: nowrap;
+  }
+}
+
+.correction-fieldset {
+  border-top: 1px solid var(--bs-border-color);
+  margin-bottom: 1rem;
+  padding-top: 0.75rem;
+
+  legend {
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+  }
+
+  &:disabled {
+    opacity: 0.75;
+  }
+}
+
+.correction-points {
+  max-width: 220px;
+}
+
+.correction-change-summary {
+  font-size: 14px;
+  margin: 0.5rem 0 1rem;
+}
+
+.correction-restart-effects {
+  margin-bottom: 1rem;
+}
+
+.correction-items-list {
+  margin: 0 0 1rem;
+
+  .correction-items-entry {
+    border-top: 1px solid var(--bs-border-color);
+    padding: 8px 0;
+  }
+
+  .correction-items-row {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+  }
+
+  .correction-items-number {
+    font-weight: 600;
+  }
+
+  .correction-items-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .correction-items-new {
+    margin-right: auto;
+  }
+
+  .correction-items-actions {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 4px;
+  }
+
+  .correction-items-new-editor {
+    margin: 8px 0 0 2rem;
+  }
+}
+
+.correction-history {
+  border-top: 1px solid var(--bs-border-color);
+  margin-top: 16px;
+  padding-top: 8px;
+
+  .correction-history-heading {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+  }
+
+  .correction-history-toggle {
+    font-weight: 600;
+    padding-left: 0;
+    text-decoration: none;
+  }
+
+  .correction-history-entry {
+    border-top: 1px solid #eee;
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 14px;
+    gap: 4px 10px;
+    padding: 6px 0;
+  }
+
+  .correction-history-time {
+    min-width: 110px;
+  }
+
+  .correction-history-reason {
+    font-style: italic;
+  }
+
+  .dashboard-chip {
+    border: 1px solid $chip-border;
+    border-radius: 999px;
+    font-size: 12px;
+    padding: 1px 8px;
+  }
+}
