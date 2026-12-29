@@ -2,7 +2,7 @@
 // #1502), as DashboardController kept `detail`: which row the panel shows,
 // and when it closes.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isRestart } from '@ethicapp/teacher-helpers/phase-transition-sync.js';
+import { isRestart } from '../state/phaseTransitionSync.js';
 import { usePhaseData } from '../state/hooks.js';
 import { detailSelection, detailTarget, detailTargetKey, targetRow } from './detailData.js';
 

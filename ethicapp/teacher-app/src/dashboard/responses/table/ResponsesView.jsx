@@ -13,7 +13,7 @@ import {
   isParticipantRow,
   participantMatchCount,
   phaseResponseCounts
-} from '@ethicapp/teacher-helpers/activity-dashboard.js';
+} from '../../state/activityDashboard.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import ItemPanels from '../../itemViews/ItemPanels.jsx';
 import { selectPhaseItemResults } from '../../itemViews/itemResults.js';

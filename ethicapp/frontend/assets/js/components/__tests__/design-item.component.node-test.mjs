@@ -24,7 +24,7 @@ function designItemAttributes(html) {
 }
 
 describe("design-item", () => {
-    const users = ["design.view.html", "activity.view.html"];
+    const users = ["design.view.html"];
 
     it("declares every binding its templates pass", () => {
         const bindings = Object.keys(designItemComponent.bindings);

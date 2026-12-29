@@ -2,8 +2,8 @@
 // #1501): one socket per page, opened on first use, with its rooms, its event
 // subscriptions and its connection state.
 //
-// The socket authenticates as the AngularJS app's (services/socket.service.js)
-// does: it connects to /teacher on the page's origin, at Socket.IO's default
+// The socket authenticates as the AngularJS dashboard's did (its
+// SocketService, removed in #1535): it connects to /teacher on the page's origin, at Socket.IO's default
 // path (/socket.io/), and the browser sends the session cookie with the
 // handshake. The server runs the Express session on every Engine.IO request
 // and admits only role "P" (backend/config/socket.config.js), so an

@@ -1,8 +1,14 @@
-// The activity dashboard as a teacher sees it (`#!/activities/:id`), found by
-// role and accessible name in the project's locale, so that the same tests
-// can run against the React page that replaces it (roadmap #904, epic 2).
-// Where today's markup gives no role or name, the locator says so.
+// The activity dashboard as a teacher sees it: the React page
+// `/teacher/activities/:id` (epic #1502, #1535), which replaced the AngularJS
+// `/home#!/activities/:id`, now a redirect to it. Found by role and
+// accessible name in the project's locale, as the tests were first written
+// against the AngularJS page.
 import { expect } from "@playwright/test";
+
+/** The React dashboard's path for an activity. */
+export function dashboardPath(sessionId) {
+    return `/teacher/activities/${sessionId}`;
+}
 
 export class TeacherDashboard {
     constructor(page, t) {
@@ -11,7 +17,7 @@ export class TeacherDashboard {
     }
 
     async open(sessionId) {
-        await this.page.goto(`/home#!/activities/${sessionId}`);
+        await this.page.goto(dashboardPath(sessionId));
         await expect(this.bar.getByRole("heading", { level: 2 })).toBeVisible();
     }
 
@@ -62,11 +68,7 @@ export class TeacherDashboard {
         return this.page.getByRole("switch", { name: this.t("dashboard_hide_names") });
     }
 
-    /**
-     * Turns "Hide names" on or off by clicking its label, as a teacher does.
-     * Today the switch's input sits under a decorative track that takes the
-     * pointer, so the input itself cannot be clicked.
-     */
+    /** Turns "Hide names" on or off by clicking its label, as a teacher does. */
     async setNamesHidden(hidden) {
         const label = this.page.getByText(this.t("dashboard_hide_names"), { exact: true });
         if (await this.hideNamesSwitch.isChecked() !== hidden) {

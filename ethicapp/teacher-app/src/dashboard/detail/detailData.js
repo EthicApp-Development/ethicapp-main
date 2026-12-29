@@ -1,14 +1,14 @@
 // What the response detail panel (#1531, epic #1502) reads from the
-// dashboard state, over the AngularJS helpers of response-detail.js and
-// hidden-names.js. Plain functions.
+// dashboard state, over responseDetail.js and hiddenNameRules.js. Plain
+// functions.
 //
 // The panel opens on a target, `{ kind, id, phaseId, initialTab }`: `kind`
 // is 'participant' or 'group' as the response table's `onOpenRow` names it,
 // `id` the participant's or the group's id, `phaseId` the phase whose table
 // row opened it and `initialTab` the tab a group opens on when the panel has
 // tabs, 'answers' unless a participant's link to the group's chat opened it.
-import { findDetailRow } from '@ethicapp/teacher-helpers/response-detail.js';
-import { hiddenChatAuthorName } from '@ethicapp/teacher-helpers/hidden-names.js';
+import { findDetailRow } from './responseDetail.js';
+import { hiddenChatAuthorName } from '../responses/hiddenNameRules.js';
 import { selectCurrentPhaseId, selectDesign, selectIsFinished } from '../state/selectors.js';
 
 export const DETAIL_KINDS = Object.freeze({ PARTICIPANT: 'participant', GROUP: 'group' });
@@ -52,7 +52,7 @@ export function rowDetailTarget(row, phaseId, options) {
 
 /**
  * The key the table and the helpers know the target's row by
- * (response-detail.js detailRowKey): `student:<id>` or `group:<id>`.
+ * (responseDetail.js detailRowKey): `student:<id>` or `group:<id>`.
  */
 export function detailTargetKey(target) {
   if (!target) {
@@ -68,7 +68,7 @@ export function targetRow(rows, target) {
 
 /**
  * What the response table needs to mark the rows the panel shows
- * (response-detail.js isRowInDetail): the participant's row, or every row
+ * (responseDetail.js isRowInDetail): the participant's row, or every row
  * of the group.
  */
 export function detailSelection(target) {

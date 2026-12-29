@@ -44,8 +44,9 @@ RUN npm ci --no-audit --no-fund
 # it as in the repository: the shared frontend code (#1508), the common
 # modules it imports, the teacher catalogs, the AngularJS app's Font
 # Awesome, which the shell's icons use, and the AngularJS helpers the React
-# dashboard reuses (#1526), with the common modules they import by a path
-# relative to their own folder (vite.config.js aliases).
+# dashboard shares with the remaining AngularJS pages (#1526, #1535), with
+# the common modules they import by a path relative to their own folder
+# (vite.config.js aliases).
 COPY frontend-shared /frontend-shared
 COPY ethicapp/common/modules /ethicapp/common/modules
 COPY ethicapp/frontend/assets/locales /app/frontend/assets/locales

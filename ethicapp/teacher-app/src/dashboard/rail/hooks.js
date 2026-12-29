@@ -3,7 +3,7 @@
 // store: the launch notice, the tutor modes, the phase's AI services and the
 // design's case.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { phaseNavigatorRows } from '@ethicapp/teacher-helpers/activity-dashboard.js';
+import { phaseNavigatorRows } from '../state/activityDashboard.js';
 import { activityTutorModeNotices, announcesTutorSession } from '@ethicapp/teacher-helpers/tutor-modes.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { useActivitySnapshot, useStartedPhases } from '../state/hooks.js';
@@ -62,7 +62,7 @@ function dismissLaunchNotice(store) {
 }
 
 /**
- * One row per phase of the design (helpers/activity-dashboard.js
+ * One row per phase of the design (dashboard/state/activityDashboard.js
  * phaseNavigatorRows): `{ number, mode, modeKey, phaseId, started, current,
  * answered, participants, progress }`. Phases not started have no id.
  */

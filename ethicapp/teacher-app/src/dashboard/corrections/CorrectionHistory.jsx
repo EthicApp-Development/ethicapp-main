@@ -1,7 +1,7 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
-import { correctionHistoryEntries } from '@ethicapp/teacher-helpers/activity-corrections-view.js';
+import { correctionHistoryEntries } from './activityCorrectionsView.js';
 import { createActivityDateFormatter } from '@ethicapp/teacher-helpers/activity-dates.js';
-import { isRestart } from '@ethicapp/teacher-helpers/phase-transition-sync.js';
+import { isRestart } from '../state/phaseTransitionSync.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { ACTIVITY_NOTICES } from '../state/activityStore.js';
 import { useActivityNotice, useActivitySnapshot } from '../state/hooks.js';

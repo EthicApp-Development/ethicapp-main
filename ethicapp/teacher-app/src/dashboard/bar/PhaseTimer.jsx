@@ -6,7 +6,7 @@ import {
   nextTickDelayMs,
   timerView,
   WARNING_MS
-} from '@ethicapp/teacher-helpers/phase-timer.js';
+} from './phaseTimerView.js';
 import { teacherApi } from '../../api/teacherApi.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { useActivitySnapshot } from '../state/hooks.js';
@@ -31,7 +31,7 @@ const STATE_ICONS = Object.freeze({
  * AngularJS `phase-timer` component (#1115) on the store's clock.
  *
  * The time left is always worked out from the deadline and the server's
- * offset (helpers/phase-timer.js); a tick lands just after each shown second
+ * offset (dashboard/bar/phaseTimerView.js); a tick lands just after each shown second
  * changes, and again when the clock changes or the tab becomes visible.
  * The digits are hidden from screen readers, which read the time left in
  * whole minutes; a polite live region announces only the last minute, the

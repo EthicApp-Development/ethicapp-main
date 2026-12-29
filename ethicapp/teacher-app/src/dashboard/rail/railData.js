@@ -1,7 +1,7 @@
 // What the rail's cards show of the activity (#1528, epic #1502), as plain
 // functions over the descriptor, its design snapshot and a started phase's
 // data. The labels and the reading of a design phase come from the AngularJS
-// helpers (`@ethicapp/teacher-helpers`), as the AngularJS rail uses them.
+// helpers (`@ethicapp/teacher-helpers`), which the design view still uses.
 import { groupingAlgorithmLabelKey } from '@ethicapp/teacher-helpers/phase-labels.js';
 import { previousPhaseNumbers } from '@ethicapp/teacher-helpers/phase-description-view.js';
 

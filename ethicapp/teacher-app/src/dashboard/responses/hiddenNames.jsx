@@ -67,7 +67,7 @@ export function HiddenNamesProvider({ store, children }) {
  *   named by it while names are hidden, the phase's rows otherwise; the same
  *   array until the phase, the numbers or the language change;
  * - `numbers`: the pseudonym numbers (a Map from student id to number), for
- *   hidden-names.js `hiddenNameUsers`.
+ *   hiddenNameRules.js `hiddenNameUsers`.
  * @returns {{
  *   namesHidden: boolean,
  *   setNamesHidden: (hidden: boolean) => void,

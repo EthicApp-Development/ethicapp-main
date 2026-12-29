@@ -1,4 +1,4 @@
-import { detailRowKey, isRowActivationKey, isRowInDetail } from '@ethicapp/teacher-helpers/response-detail.js';
+import { detailRowKey, isRowActivationKey, isRowInDetail } from '../../detail/responseDetail.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import ItemColumnHeader from './ItemColumnHeader.jsx';
 import { GroupItemCell, ParticipantItemCell } from './itemCells.jsx';
@@ -72,7 +72,7 @@ function ChatCount({ count }) {
  * }} props - `phase` is the started phase's data (its descriptor and
  *     items); `rows` are the rows to draw, already named, ordered and
  *     filtered; `openDetail` what the side panel shows
- *     (response-detail.js isRowInDetail), or null.
+ *     (responseDetail.js isRowInDetail), or null.
  */
 export default function ResponsesTable({ phase, rows, participantCount, onOpenRow, highlighted, openDetail = null }) {
   const { t } = useTranslation();

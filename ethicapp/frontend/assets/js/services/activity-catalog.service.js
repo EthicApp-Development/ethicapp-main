@@ -18,49 +18,10 @@ let ActivityCatalogService = ($http) => {
         activities: [],
         listeners: {}, // Subscribed listeners
 
-        // The services the design of session `sessionId`'s activity enables
-        // that will not run in it (#815), as the server computes them on
-        // every read (GET /activities/:id/launch-notice, #1524), so the
-        // dashboard shows them after a reload too. Resolves with
-        // `[{ id, ui: { translations } }]`, in design order; a failure
-        // rejects with the $http rejection.
-        async getLaunchNotice(sessionId) {
-            const response = await $http({
-                url:    `/activities/${Number(sessionId)}/launch-notice`,
-                method: "GET",
-            });
-            const services = response.data?.servicesNotRunning;
-            return Array.isArray(services) ? services : [];
-        },
-        
         getActivities() {
             return service.activities;
         },
         
-        async getActivityBySessionId(sessionId, retry = true) {
-            const normalizedSessionId = Number(sessionId);
-            // Search locally
-            const activity = service.activities.find((activityItem) => {
-                return Number(activityItem.sessionId) === normalizedSessionId;
-            });
-
-            // If the activity was not found, and retrying is requested, reload and
-            // then find again.
-            if (!activity && retry) {
-                try {
-                    await service.loadActivities();
-                    return service.activities.find((activityItem) => {
-                        return Number(activityItem.sessionId) === normalizedSessionId;
-                    }) || null;
-                } catch (error) {
-                    console.error(`Error fetching activity by sessionId: ${sessionId}`, error);
-                    throw new Error("Error fetching activity by session ID");
-                }
-            }
-
-            return activity || null;
-        },
-
         // Launches an activity from `design`: POST /sessions with the
         // design's title and `description`, then POST /activities. With
         // `aiServices: false` the activity runs without the design's AI

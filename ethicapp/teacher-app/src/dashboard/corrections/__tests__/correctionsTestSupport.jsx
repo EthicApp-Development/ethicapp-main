@@ -6,7 +6,7 @@ import { render, waitFor } from '@testing-library/react';
 import { expect } from 'vitest';
 import { I18nContext } from '@ethicapp/shared/i18n/i18nContext.js';
 import { createCatalogTranslator } from '@ethicapp/shared/i18n/translator.js';
-import { activityDesignView } from '@ethicapp/teacher-helpers/activity-design-view.js';
+import { activityDesignView } from '../../tabs/activityDesignView.js';
 import { TEACHER_CATALOGS } from '../../../i18n/catalogs.js';
 import { createServer, refusal, setupStore } from '../../state/__tests__/activityFixtures.js';
 import { LOAD_STATUS } from '../../state/activityStore.js';

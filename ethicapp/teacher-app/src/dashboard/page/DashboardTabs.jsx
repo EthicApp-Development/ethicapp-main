@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { DEFAULT_DASHBOARD_TAB, dashboardTab } from '@ethicapp/teacher-helpers/activity-dashboard.js';
+import { DEFAULT_DASHBOARD_TAB, dashboardTab } from '../state/activityDashboard.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 
 /**

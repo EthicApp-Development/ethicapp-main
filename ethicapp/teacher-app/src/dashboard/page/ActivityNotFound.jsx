@@ -3,7 +3,7 @@ import { useTranslation } from '../../i18n/useTranslation.js';
 /**
  * The dashboard of an activity the teacher cannot open: an id that is not a
  * number, an activity that does not exist, or another teacher's, which the
- * server answers alike (404, #923). The AngularJS route sends an id that is
+ * server answers alike (404, #923). The AngularJS route sent an id that was
  * not a number to its "page not found" (`#!/error/404`) and left the
  * dashboard empty for the others; here all of them get that page's texts.
  */

@@ -6,12 +6,14 @@ import {
     COLUMN_CODE,
     tableColumns,
 } from "../helpers/activities-table.js";
+import { activityDashboardUrl } from "../helpers/react-route-redirects.js";
 
 // The table of one tab of Actividades (#1095, epic #1093): "En curso",
 // "Terminadas" or "Archivadas", with the rows `buildActivityTables` builds
 // (`helpers/activities-table.js`). Each row has its title and case, status,
 // participants, the code in "En curso" only, the launch or the end, one
-// visible action and a "⋯" menu. Below 1200 px the rows become compact rows.
+// visible action and a "⋯" menu. The title links to the activity's dashboard,
+// the React page under /teacher/ (#1535). Below 1200 px the rows become compact rows.
 //
 // It reads only its bindings, so the Actividades page and the home can both
 // show it. The page around it keeps the filters, the footer, "Mostrar más"
@@ -60,6 +62,11 @@ function ActivitiesTableController() {
     // click does not repeat it.
     vm.isBusy = function(row) {
         return Boolean(row && vm.busy?.[row.id]);
+    };
+
+    // The React dashboard of the row's activity.
+    vm.dashboardUrl = function(row) {
+        return activityDashboardUrl(row.id);
     };
 
     vm.runAction = function(row, action) {

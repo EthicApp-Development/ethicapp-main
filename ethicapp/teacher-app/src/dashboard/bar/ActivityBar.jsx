@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { activityStatus, currentPhaseSummary } from '@ethicapp/teacher-helpers/activity-bar.js';
-import { watchActivityBarLayout } from '@ethicapp/teacher-helpers/activity-bar-layout.js';
+import { watchActivityBarLayout } from './activityBarLayout.js';
 import { activityTitleParts, activityTitleText } from '@ethicapp/teacher-helpers/activity-title.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import PhaseRestartButton from '../corrections/PhaseRestartButton.jsx';
@@ -49,7 +49,7 @@ function useFinishState(store, descriptorFinished) {
  * the controls, all read from the activity store.
  *
  * A long title moves to a row of its own above the chips and the controls,
- * and its tooltip shows it whole (helpers/activity-bar-layout.js, #951). The
+ * and its tooltip shows it whole (dashboard/bar/activityBarLayout.js, #951). The
  * bar publishes its height as `--activity-bar-height` on its parent, the
  * dashboard page, so what sticks under it can follow a taller bar.
  *
@@ -157,7 +157,11 @@ export default function ActivityBar({ store, sessionId, onToast, api, now }) {
 
         {descriptor?.code && (
           <span className="activity-bar-chip activity-bar-code">
-            {t('activity_bar_access_code')}
+            {/* A real space after the label, so the text reads "Code k00108" to
+                screen readers, copy and paste and the characterization tests; the
+                chip's flex gap draws it, and the space adds no width at the end of
+                the label's flex item. */}
+            {t('activity_bar_access_code')}{' '}
             <span className="activity-bar-code-value">{descriptor.code}</span>
             <CopyCodeButton code={descriptor.code} />
           </span>

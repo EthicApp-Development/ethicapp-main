@@ -2,8 +2,8 @@
 // #1502): a port of ActivityStateService.restartExpectation and restartPhase
 // (ethicapp/frontend/assets/js/services/activity-state.service.js) over the
 // activity's store, and the restart's impact as the server reports it, on
-// the shared helpers of helpers/phase-restart.js.
-import { restartExpectedStartedAt, restartImpact } from '@ethicapp/teacher-helpers/phase-restart.js';
+// the shared helpers of dashboard/corrections/phaseRestartRules.js.
+import { restartExpectedStartedAt, restartImpact } from './phaseRestartRules.js';
 
 /** The codes after which the activity is read again, as the phase changed. */
 const PHASE_CHANGED_CODES = new Set(['PHASE_RESTARTED', 'PHASE_NOT_CURRENT']);

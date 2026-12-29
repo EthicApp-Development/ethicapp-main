@@ -8,21 +8,21 @@
 //     { descriptor, items, state, chatMessageCount }
 //
 // `descriptor` is the descriptor's entry of the phase, `items` its
-// phaseItems() (helpers/dashboard-item-views.js), `state` its table rows
-// (helpers/dashboard-data-joiners.js buildPhaseState) and `chatMessageCount`
-// a team phase's counts, or null. The helpers of activity-dashboard.js,
-// hidden-names.js and response-detail.js take this shape.
+// phaseItems() (dashboard/itemViews/dashboardItemViews.js), `state` its table rows
+// (dashboard/state/dashboardDataJoiners.js buildPhaseState) and `chatMessageCount`
+// a team phase's counts, or null. The helpers of activityDashboard.js,
+// hiddenNameRules.js and responseDetail.js take this shape.
 //
 // Selectors that build objects return the same object while their inputs
 // stay the same, so components can pass them to memoized children and
 // useSyncExternalStore. `translate` is the page's `t` (useTranslation); the
 // rows use it for the groups' names.
-import { currentPhaseIdOf } from '@ethicapp/teacher-helpers/activity-dashboard.js';
+import { currentPhaseIdOf } from './activityDashboard.js';
 import { activityStatus, connectedStudentCount } from '@ethicapp/teacher-helpers/activity-bar.js';
-import { buildPhaseState, chatMessageTotals } from '@ethicapp/teacher-helpers/dashboard-data-joiners.js';
-import { phaseItems } from '@ethicapp/teacher-helpers/dashboard-item-views.js';
-import { pseudonymNumberMap } from '@ethicapp/teacher-helpers/hidden-names.js';
-import { lastPhaseDeadlineNotice } from '@ethicapp/teacher-helpers/phase-deadline-notice.js';
+import { buildPhaseState, chatMessageTotals } from './dashboardDataJoiners.js';
+import { phaseItems } from '../itemViews/dashboardItemViews.js';
+import { pseudonymNumberMap } from '../responses/hiddenNameRules.js';
+import { lastPhaseDeadlineNotice } from './phaseDeadlineNotice.js';
 import { descriptorPhase } from './activityStore.js';
 
 const EMPTY_MAP = new Map();
@@ -96,7 +96,7 @@ export function selectPseudonymNumbers(state) {
 }
 
 /**
- * The phase clock (helpers/phase-clock-state.js): the server's fields plus
+ * The phase clock (dashboard/state/phaseClockState.js): the server's fields plus
  * `offsetMs` and `receivedAt`, or null before it is read.
  */
 export function selectPhaseClock(state) {
@@ -105,7 +105,7 @@ export function selectPhaseClock(state) {
 
 /**
  * The notice for the last phase's deadline in a hard-mode activity
- * (helpers/phase-deadline-notice.js), or null; never once finished.
+ * (dashboard/state/phaseDeadlineNotice.js), or null; never once finished.
  * @param {object} state
  * @param {{ localNowMs: number, dismissedKey?: string|null }} options
  */

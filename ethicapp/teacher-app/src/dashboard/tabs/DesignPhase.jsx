@@ -45,7 +45,7 @@ function PhaseParameters({ parameters }) {
  * where it stands (finished, in progress, not started) when `showStatus`,
  * its parameters, its instructions and its items, corrected items marked.
  * `phase` is an entry of activityDesignView's `phases`
- * (helpers/activity-design-view.js). Items of a type the dashboard cannot
+ * (dashboard/tabs/activityDesignView.js). Items of a type the dashboard cannot
  * show yet are counted instead, as in the AngularJS tab.
  *
  * With `actions` (DesignTab), the phase says what it takes while the

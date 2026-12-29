@@ -26,22 +26,22 @@
 // As in ActivityStateService, the reads that follow a phase transition, a
 // correction, a finish or a reconnect run one at a time, so each new phase
 // is read once; this dashboard's own phase start holds the transition event
-// it causes (helpers/phase-transition-sync.js), and its own finish holds the
+// it causes (dashboard/state/phaseTransitionSync.js), and its own finish holds the
 // finish event. A participant who joins, or a response that arrives, while
 // the activity is being read is applied again on top of what the read
 // returns, so it is never lost to a read that started before it.
-import { currentPhaseIdOf } from '@ethicapp/teacher-helpers/activity-dashboard.js';
+import { currentPhaseIdOf } from './activityDashboard.js';
 import { isMissingCaseInputsError } from '@ethicapp/teacher-helpers/design-case-inputs.js';
-import { isSessionEvent, nextPhaseClock } from '@ethicapp/teacher-helpers/phase-clock-state.js';
-import { reachedDeadline } from '@ethicapp/teacher-helpers/phase-deadline-notice.js';
+import { isSessionEvent, nextPhaseClock } from './phaseClockState.js';
+import { reachedDeadline } from './phaseDeadlineNotice.js';
 import {
   TRANSITION_ACTIONS,
   TRANSITION_REASONS,
   isRestart,
   phaseTransitionAction,
   phaseTransitionNotice
-} from '@ethicapp/teacher-helpers/phase-transition-sync.js';
-import { mergeSubmittedResponse, submittedResponse } from '@ethicapp/teacher-helpers/submitted-responses.js';
+} from './phaseTransitionSync.js';
+import { mergeSubmittedResponse, submittedResponse } from './submittedResponses.js';
 import { API_ERROR_KINDS, isApiError } from '../../api/apiError.js';
 import { TEACHER_ROOMS, TEACHER_SOCKET_EVENTS } from '../../realtime/teacherSocketEvents.js';
 
@@ -147,7 +147,7 @@ function withJoinedUser(users, joined) {
   }];
 }
 
-// The responses with a submitted one merged (helpers/submitted-responses.js),
+// The responses with a submitted one merged (dashboard/state/submittedResponses.js),
 // without touching the responses the previous state holds: the phase's entry
 // and its responses are copied first. The same array when it is not kept.
 function withSubmittedResponse(responses, phases, notice) {
@@ -561,7 +561,7 @@ export function createActivityStore({
 
   /**
    * Keeps `clock` as the phase clock unless it is another activity's or
-   * older than the one kept (helpers/phase-clock-state.js). Returns whether
+   * older than the one kept (dashboard/state/phaseClockState.js). Returns whether
    * it was kept. The phase timer's "+1 min" (#1115) hands its answer here.
    */
   function acceptPhaseClock(clock) {

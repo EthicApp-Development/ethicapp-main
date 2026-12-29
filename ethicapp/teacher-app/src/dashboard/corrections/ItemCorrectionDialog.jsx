@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { DIALOG_STEPS } from '@ethicapp/teacher-helpers/correction-outcomes.js';
+import { DIALOG_STEPS } from './correctionOutcomes.js';
 import {
   CORRECTION_ACTIONS,
   PHASE_STATUS,
@@ -8,7 +8,7 @@ import {
   itemsWithDefinition,
   structureEditable
 } from '@ethicapp/teacher-helpers/item-corrections.js';
-import { restartReason } from '@ethicapp/teacher-helpers/phase-restart.js';
+import { restartReason } from './phaseRestartRules.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import {
   ApplyToDesignField,

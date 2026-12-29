@@ -5,7 +5,7 @@ import {
   groupMemberRows,
   groupValueDigest,
   unreadMessageCount
-} from '@ethicapp/teacher-helpers/response-detail.js';
+} from './responseDetail.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import GroupChat from './chat/GroupChat.jsx';
 import { useGroupChat } from './chat/useGroupChat.js';
@@ -19,7 +19,7 @@ import {
 import ItemDetailList from './itemDetails/ItemDetailList.jsx';
 
 // The splitter between the answers and the chat: dragged with the pointer,
-// or moved with the arrow keys (helpers/response-detail.js).
+// or moved with the arrow keys (dashboard/detail/responseDetail.js).
 function useSplitter({ groupRef, answersRef, splitterRef }) {
   const [answersHeight, setAnswersHeight] = useState(null);
   const [ratio, setRatio] = useState(50);

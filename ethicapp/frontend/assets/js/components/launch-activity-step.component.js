@@ -17,13 +17,15 @@
 // The launch keeps today's flow: GET /designs/:id/valid, POST /sessions,
 // POST /activities (with `aiServices: false` when turned off, #970, and the
 // `timeMode` when the time card is shown, #1109), the design marked in use
-// locally, then the activity's dashboard.
+// locally, then the activity's dashboard, the React page under /teacher/
+// (#1535), opened with a full navigation.
 
 import {
     isActivityDescriptionValid,
     normalizeActivityDescription,
 } from "../../../../common/modules/activity-description.js";
 import { activityTitleParts } from "../helpers/activity-title.js";
+import { activityDashboardUrl } from "../helpers/react-route-redirects.js";
 import {
     AI_SERVICES_STATE,
     launchAiServicesFlag,
@@ -248,7 +250,7 @@ function LaunchActivityStepController($scope, $rootScope, $timeout, $window,
             DesignCatalogService.markDesignInUse(vm.designId);
 
             launched = true;
-            $rootScope.navigateTo(`/activities/${sessionId}`);
+            $window.location.assign(activityDashboardUrl(sessionId));
         } catch (error) {
             console.error("[launchActivityStep] Could not launch the activity.", error);
             vm.error = launchErrorKey(error);

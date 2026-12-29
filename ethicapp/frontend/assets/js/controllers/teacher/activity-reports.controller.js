@@ -3,11 +3,14 @@ import {
     itemTypeLabelKey,
     responsesReportUrl,
 } from "../../helpers/activity-report-downloads.js";
+import { activityDashboardUrl } from "../../helpers/react-route-redirects.js";
 
 // The activity reports page (#1375): once the teacher accepts the notice,
 // one responses download per item type present in the activity, and the
 // chat transcript. "Include replaced answers and closed rooms" (epic #1414,
 // #1423) adds what phase restarts superseded to both; it starts off.
+// "Back" returns to the page before, usually the activity's dashboard, or
+// opens that dashboard, the React page under /teacher/ (#1535).
 export function ActivityReportsController($scope, $routeParams, $window, ActivityReportsService) {
     const vm = this;
 
@@ -31,7 +34,7 @@ export function ActivityReportsController($scope, $routeParams, $window, Activit
         }
 
         if (vm.isValidSession()) {
-            $scope.navigateTo(`/activities/${vm.sessionId}`);
+            $window.location.assign(activityDashboardUrl(vm.sessionId));
             return;
         }
 

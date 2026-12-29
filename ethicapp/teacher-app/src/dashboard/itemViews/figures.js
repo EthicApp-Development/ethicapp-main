@@ -1,6 +1,6 @@
 // How the item panels write their figures (#1532): two decimals, as the
 // response table's group rows write a mean and a coefficient of variation
-// (helpers/dashboard-item-views.js `groupFigures`), so the panels and the
+// (dashboard/itemViews/dashboardItemViews.js `groupFigures`), so the panels and the
 // table show the same numbers.
 
 /** A figure to two decimals, or "-" without one. */

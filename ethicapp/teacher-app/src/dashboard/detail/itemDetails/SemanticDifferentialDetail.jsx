@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import RichText from '@ethicapp/shared/rich-text/RichText.jsx';
-import { scaleOptions } from '@ethicapp/teacher-helpers/response-detail.js';
+import { scaleOptions } from '../responseDetail.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 
 /**

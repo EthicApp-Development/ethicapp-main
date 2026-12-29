@@ -1,12 +1,12 @@
 // The statistics a semantic differential's panel draws (#1532, epic #1502),
 // from the shared module (common/modules/item-statistics/semantic-differential.js)
 // over the responses the dashboard state holds. Each body goes through the
-// item view's `answer()` and `answerBody()` (helpers/dashboard-item-views.js)
+// item view's `answer()` and `answerBody()` (dashboard/itemViews/dashboardItemViews.js)
 // first, as the response table's rows and group figures do, so the panel and
 // the table count the same answers.
 import { SEMANTIC_DIFFERENTIAL_TYPE } from '@ethicapp/common/design-templates/sd.template.js';
 import { semanticDifferentialStatistics } from '@ethicapp/common/item-statistics/index.js';
-import { itemView } from '@ethicapp/teacher-helpers/dashboard-item-views.js';
+import { itemView } from '../dashboardItemViews.js';
 
 const view = itemView(SEMANTIC_DIFFERENTIAL_TYPE);
 

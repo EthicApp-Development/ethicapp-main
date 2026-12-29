@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import RichText from '@ethicapp/shared/rich-text/RichText.jsx';
 import { createComposingSignal } from '@ethicapp/teacher-helpers/composing-signal.js';
-import { rendersAsMarkdown } from '@ethicapp/teacher-helpers/group-chat-messages.js';
+import { rendersAsMarkdown } from './groupChatMessages.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { useTeacherRealtime } from '../../../realtime/hooks.js';
 import { CONNECTION_STATUS } from '../../../realtime/teacherRealtime.js';

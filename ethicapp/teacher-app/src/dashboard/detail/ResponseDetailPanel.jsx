@@ -4,14 +4,14 @@
 // table opens it next to the table, which stays visible and live; it shows
 // one participant's answers, or one group's answers and chat.
 import { useEffect, useId, useRef } from 'react';
-import { phaseResponseCounts } from '@ethicapp/teacher-helpers/activity-dashboard.js';
+import { phaseResponseCounts } from '../state/activityDashboard.js';
 import {
   adjacentDetailRow,
   detailKeyAction,
   detailRows,
   groupMemberRows,
   studentGroupRow
-} from '@ethicapp/teacher-helpers/response-detail.js';
+} from './responseDetail.js';
 import { CaseVideosProvider } from '@ethicapp/shared/videos/CaseVideosContext.jsx';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { useHiddenNames } from '../responses/hiddenNames.jsx';

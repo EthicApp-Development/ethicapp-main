@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useParams } from 'react-router';
-import { hiddenNamePhase } from '@ethicapp/teacher-helpers/hidden-names.js';
+import { hiddenNamePhase } from '../dashboard/responses/hiddenNameRules.js';
 import { isApiError } from '../api/apiError.js';
 import {
   useActivityNotice,
@@ -25,8 +25,8 @@ import { useTeacherConnectionState } from '../realtime/hooks.js';
 // only when import.meta.env.DEV, so it is not in the production build. It
 // shows the dashboard state of an activity (src/dashboard/state/) as it
 // follows the activity's events, so that the store can be checked on the
-// Compose stack against the AngularJS dashboard, as /teacher/dev/realtime
-// does for the socket. Its text is English and not translated because it
+// Compose stack against the dashboard page, as /teacher/dev/realtime does
+// for the socket. Its text is English and not translated because it
 // never ships.
 
 const MAX_NOTICES = 30;
@@ -144,7 +144,7 @@ export default function ActivityStateDevPage() {
       <h1 className="h4">Activity state test page</h1>
       <p className="text-body-secondary small">
         Development only. Open a running activity of yours, then act on it from another browser (a participant
-        joins, answers, chats) or from the AngularJS dashboard (start a phase, add a minute) and watch this
+        joins, answers, chats) or from its dashboard (start a phase, add a minute) and watch this
         state follow.
       </p>
 

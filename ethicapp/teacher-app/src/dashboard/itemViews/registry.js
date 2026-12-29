@@ -1,9 +1,9 @@
 // The React dashboard's item views, by item type (#1532, epic #1502): how the
 // Respuestas tab shows each item of a phase, in the table (Por participante)
 // and in its panel (Por ítem). It builds on the descriptive registry of
-// helpers/dashboard-item-views.js (`describe`, `answer`, `groupFigures`,
-// reached through `@ethicapp/teacher-helpers`), which both dashboards share
-// until the AngularJS one is removed, and adds what only React draws.
+// dashboardItemViews.js (`describe`, `answer`, `groupFigures`), which the
+// AngularJS dashboard shared until it was removed (#1535), and adds what
+// only React draws.
 //
 // An entry, `ITEM_VIEW_REGISTRY[itemType]`, declares:
 //
@@ -54,7 +54,7 @@
 // of participants. Each item type epic of roadmap #1294 adds its entry here,
 // with its views under itemViews/<type>/.
 import { SEMANTIC_DIFFERENTIAL_TYPE } from '@ethicapp/common/design-templates/sd.template.js';
-import { UNAVAILABLE_ITEM_VIEW, itemView } from '@ethicapp/teacher-helpers/dashboard-item-views.js';
+import { UNAVAILABLE_ITEM_VIEW, itemView } from './dashboardItemViews.js';
 import { AnswerValue, NoFigures, Unavailable } from './cells.jsx';
 import FallbackAnswers from './fallback/FallbackAnswers.jsx';
 import FallbackAnswersTable from './fallback/FallbackAnswersTable.jsx';
@@ -162,7 +162,7 @@ export const FALLBACK_ITEM_VIEW = Object.freeze({
 /**
  * The entry of an item, a phaseItems() entry: its type's, or
  * FALLBACK_ITEM_VIEW for a type without one or that the dashboard cannot
- * show yet (`available` false, helpers/dashboard-item-views.js).
+ * show yet (`available` false, dashboard/itemViews/dashboardItemViews.js).
  * @param {{ itemType?: string, available?: boolean }} item
  */
 export function itemViewEntry(item) {

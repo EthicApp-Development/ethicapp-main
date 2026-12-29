@@ -2,11 +2,11 @@
 // teacher app's API client (src/api/apiClient.js): what the AngularJS
 // TeacherGroupChatService and ActivityStateService.getGroupResponses read
 // and post. A group has one chat room per phase (#1373); the messages are
-// read as the shared helper reads them (helpers/group-chat-messages.js).
+// read as the shared helper reads them (dashboard/detail/chat/groupChatMessages.js).
 import {
   TEACHER_MESSAGE_CONTENT_TYPE,
   normalizeChatMessage
-} from '@ethicapp/teacher-helpers/group-chat-messages.js';
+} from './chat/groupChatMessages.js';
 import { teacherApi } from '../../api/teacherApi.js';
 
 function positiveId(value) {
