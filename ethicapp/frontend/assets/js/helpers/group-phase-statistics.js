@@ -1,10 +1,12 @@
 // The group-phase table's per-group figures (#919, #1378): for each item
 // whose type has group figures (helpers/dashboard-item-views.js), such as the
 // average and the coefficient of variation of a semantic differential, over
-// the values of the group's members. A student without a group in the phase
-// belongs to no group: they get no group figures and no summary row.
+// the values of the group's members. The item type's statistics module
+// computes them (common/modules/item-statistics/, #1525), as it does for
+// GET /phases/:id/stats. A student without a group in the phase belongs to
+// no group: they get no group figures and no summary row.
 
-import { itemGroupFigures } from "./dashboard-item-views.js";
+import { itemGroupsFigures } from "./dashboard-item-views.js";
 
 function hasGroup(row) {
     return row?.groupNumber !== null && row?.groupNumber !== undefined && row?.groupNumber !== "";
@@ -29,16 +31,16 @@ export function membersByGroup(rows) {
     return groups;
 }
 
-function itemStatistics(members, items) {
-    const stats = {};
-    items.forEach(item => {
-        const figures = itemGroupFigures(item, members.map(member => member[`r${item.number}`]));
-        if (figures) {
-            stats[`averageR${item.number}`] = figures.average;
-            stats[`cvR${item.number}`] = figures.cv;
-        }
-    });
-    return stats;
+// Each group's members with their answer under an item, from its column.
+function membersAnswers(groups, item) {
+    return [...groups].map(([groupNumber, members]) => ({
+        groupId: groupNumber,
+        members: members.map(row => ({
+            participantId: row.userId,
+            value:         row[`r${item.number}`] ?? null,
+            comment:       row[`commentR${item.number}`] ?? null,
+        })),
+    }));
 }
 
 /**
@@ -52,14 +54,25 @@ function itemStatistics(members, items) {
  */
 export function addGroupItemStatistics(rows, items) {
     const columns = Array.isArray(items) ? items : [];
-    membersByGroup(rows).forEach((members, groupNumber) => {
+    const groups = membersByGroup(rows);
+    const summaries = new Map();
+    groups.forEach((members, groupNumber) => {
         let summary = rows.find(row =>
             row.groupStatistics && Number(row.groupNumber) === groupNumber);
         if (!summary) {
             summary = { groupStatistics: true, groupNumber };
             rows.push(summary);
         }
-        Object.assign(summary, itemStatistics(members, columns));
+        summaries.set(groupNumber, summary);
+    });
+    columns.forEach(item => {
+        const figures = itemGroupsFigures(item, membersAnswers(groups, item));
+        figures?.forEach(({ average, cv }, groupNumber) => {
+            Object.assign(summaries.get(groupNumber), {
+                [`averageR${item.number}`]: average,
+                [`cvR${item.number}`]:      cv,
+            });
+        });
     });
     return rows;
 }

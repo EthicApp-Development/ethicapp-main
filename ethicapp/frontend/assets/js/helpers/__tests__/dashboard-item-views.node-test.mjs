@@ -10,6 +10,7 @@ import {
     UNAVAILABLE_ITEM_VIEW,
     itemAnswer,
     itemGroupFigures,
+    itemGroupsFigures,
     itemView,
     phaseItems,
 } from "../dashboard-item-views.js";
@@ -116,5 +117,23 @@ describe("answers and group figures", () => {
         assert.deepEqual(itemGroupFigures(sd, [2, 4, null]), { average: "3.00", cv: "0.33" });
         assert.deepEqual(itemGroupFigures(sd, [null, undefined]), { average: "-", cv: "-" });
         assert.equal(itemGroupFigures(other, [1, 2]), null);
+    });
+
+    it("gives each group's figures from the statistics module, by group id (#1525)", () => {
+        const figures = itemGroupsFigures(sd, [
+            { groupId: 7, members: [
+                { participantId: 1, value: 2, comment: "Porque" },
+                { participantId: 2, value: 4, comment: null },
+            ] },
+            { groupId: 8, members: [{ participantId: 3, value: null, comment: null }] },
+            { groupId: 9, members: [] },
+        ]);
+
+        assert.deepEqual([...figures], [
+            [7, { average: "3.00", cv: "0.33" }],
+            [8, { average: "-", cv: "-" }],
+            [9, { average: "-", cv: "-" }],
+        ]);
+        assert.equal(itemGroupsFigures(other, [{ groupId: 1, members: [] }]), null);
     });
 });
