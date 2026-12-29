@@ -8,8 +8,12 @@
 // - `describe(definition)`: the item's text, poles, scale and whether it asks
 //   for a justification, for the column headers and the detail;
 // - `answer(body)`: a response body as the table shows it, `{ value, comment }`;
-// - `groupFigures(values)`: a group's figures over its members' values, or
-//   none for a type that has none;
+// - `groupFigures(group)`: a group's figures as its summary row shows them,
+//   from its type's statistics module (common/modules/item-statistics/), or
+//   none for a type that has none; `statisticsDefinition(item)` and
+//   `answerBody(answer)` give that module the item's definition and the
+//   members' response bodies back from a phaseItems() entry and the table's
+//   answers;
 // - `detailTemplate`: the fragment that shows one item and its answers in the
 //   response detail.
 //
@@ -22,6 +26,7 @@
 import {
     SEMANTIC_DIFFERENTIAL_TYPE,
 } from "../../../../common/modules/design-templates/sd.template.js";
+import { itemTypeStatistics } from "../../../../common/modules/item-statistics/index.js";
 import { toPlainText } from "./rich-text.js";
 
 const FRAGMENTS = "/assets/static/views/teacher/fragments";
@@ -34,21 +39,17 @@ function nonEmptyString(value) {
     return typeof value === "string" && value !== "" ? value : null;
 }
 
-// The mean and the coefficient of variation of a group's values, as the
-// group's summary row shows them: two decimals, or "-" without values.
-function meanAndVariation(values) {
-    const numbers = (Array.isArray(values) ? values : [])
-        .filter(hasValue)
-        .map(Number)
-        .filter(Number.isFinite);
-    if (numbers.length === 0) {
+// A group's figures as its summary row shows them, from the statistics
+// module's group: the mean and the coefficient of variation to two
+// decimals, or "-" without values.
+function meanAndVariation(group) {
+    if (!group || group.mean === null) {
         return { average: "-", cv: "-" };
     }
-    const average = numbers.reduce((sum, value) => sum + value, 0) / numbers.length;
-    const variance = numbers.reduce((sum, value) => sum + (value - average) ** 2, 0)
-        / numbers.length;
-    const cv = average !== 0 ? Math.sqrt(variance) / average : 0;
-    return { average: average.toFixed(2), cv: cv.toFixed(2) };
+    return {
+        average: group.mean.toFixed(2),
+        cv:      group.coefficientOfVariation.toFixed(2),
+    };
 }
 
 const semanticDifferentialView = Object.freeze({
@@ -78,6 +79,16 @@ const semanticDifferentialView = Object.freeze({
         };
     },
 
+    // The definition the statistics module reads, from describe()'s fields.
+    statisticsDefinition(item) {
+        return { points: item?.range, just_required: item?.justify === true };
+    },
+
+    // The response body behind one of answer()'s results.
+    answerBody({ value, comment } = {}) {
+        return hasValue(comment) ? { value, justification: comment } : { value };
+    },
+
     groupFigures: meanAndVariation,
 });
 
@@ -89,8 +100,10 @@ export const UNAVAILABLE_ITEM_VIEW = Object.freeze({
     describe:       () => ({
         text: "", contentType: null, leftPole: null, rightPole: null, range: 0, justify: false,
     }),
-    answer:       () => ({ value: null, comment: null }),
-    groupFigures: null,
+    answer:               () => ({ value: null, comment: null }),
+    statisticsDefinition: null,
+    answerBody:           null,
+    groupFigures:         null,
 });
 
 /** The dashboard's item views, by item type. */
@@ -167,12 +180,45 @@ export function itemAnswer(item, response) {
 }
 
 /**
- * A group's figures for an item over its members' values, or null for an
- * item type that has none.
- * @param {{ itemType: string }} item
+ * Each group's figures for an item, from its type's statistics module
+ * (common/modules/item-statistics/), keyed by group id: `{ average, cv }`
+ * over the answers of its members, every group given getting an entry. Null
+ * for an item type that has none.
+ *
+ * @param {{ itemType: string }} item A phaseItems() entry.
+ * @param {Array<{ groupId: unknown, members: Array<{ participantId: unknown,
+ *     value: unknown, comment?: unknown }> }>} groups Each group's members
+ *     with their answer under the item, as itemAnswer() gives it.
+ * @returns {Map<unknown, { average: string, cv: string }>|null}
+ */
+export function itemGroupsFigures(item, groups) {
+    const view = itemView(item?.itemType);
+    const statistics = itemTypeStatistics(item?.itemType);
+    if (typeof view.groupFigures !== "function" || statistics === null) {
+        return null;
+    }
+    const given = Array.isArray(groups) ? groups : [];
+    const members = group => (Array.isArray(group?.members) ? group.members : []);
+    const responses = given.flatMap(group => members(group).map(member => ({
+        participantId: member.participantId,
+        body:          view.answerBody(member),
+    })));
+    const { groups: computed } = statistics(view.statisticsDefinition(item), responses,
+        given.map(group => ({
+            groupId:        group.groupId,
+            participantIds: members(group).map(member => member.participantId),
+        })));
+    return new Map(computed.map(group => [group.groupId, view.groupFigures(group)]));
+}
+
+/**
+ * One group's figures for an item over its members' values, or null for an
+ * item type that has none: itemGroupsFigures() for a single group.
+ * @param {{ itemType: string }} item A phaseItems() entry.
  * @param {Array<unknown>} values
  */
 export function itemGroupFigures(item, values) {
-    const figures = itemView(item?.itemType).groupFigures;
-    return typeof figures === "function" ? figures(values) : null;
+    const members = (Array.isArray(values) ? values : [])
+        .map((value, index) => ({ participantId: index, value }));
+    return itemGroupsFigures(item, [{ groupId: 0, members }])?.get(0) ?? null;
 }

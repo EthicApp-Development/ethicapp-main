@@ -3,11 +3,12 @@ import { describe, it } from "node:test";
 
 import { addGroupItemStatistics, membersByGroup } from "../group-phase-statistics.js";
 
-// Two semantic differential columns, as phaseItems() numbers them, and an
-// item of a type the dashboard cannot show.
+// Two semantic differential columns of seven points, as phaseItems() numbers
+// them. The statistics module counts only values on the item's scale, so
+// each column carries the `range` phaseItems() gives it (#1525).
 const ITEMS = [
-    { number: 1, itemType: "semantic-differential", available: true },
-    { number: 2, itemType: "semantic-differential", available: true },
+    { number: 1, itemType: "semantic-differential", available: true, range: 7 },
+    { number: 2, itemType: "semantic-differential", available: true, range: 7 },
 ];
 
 describe("membersByGroup (#919)", () => {
@@ -95,5 +96,18 @@ describe("addGroupItemStatistics (#919, #1378)", () => {
             { groupStatistics, groupNumber, averageR1, averageR2 },
             { groupStatistics: true, groupNumber: 3, averageR1: "6.00", averageR2: "-" },
         );
+    });
+
+    it("computes the figures over the values on the item's scale only (#1525)", () => {
+        const rows = [
+            { userId: 1, groupNumber: 1, r1: 2, commentR1: "why" },
+            { userId: 2, groupNumber: 1, r1: 4, commentR1: null },
+            { userId: 3, groupNumber: 1, r1: 9, commentR1: null },
+        ];
+
+        addGroupItemStatistics(rows, [ITEMS[0]]);
+
+        const { averageR1, cvR1 } = rows[3];
+        assert.deepEqual({ averageR1, cvR1 }, { averageR1: "3.00", cvR1: "0.33" });
     });
 });
