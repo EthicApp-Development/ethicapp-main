@@ -17,6 +17,10 @@ if (import.meta.env.DEV) {
     // The /teacher socket and the API client, on the stack (#1510).
     path: 'dev/realtime',
     lazy: async () => ({ Component: (await import('../dev/RealtimeDevPage.jsx')).default })
+  }, {
+    // An activity's dashboard state as it follows the activity (#1526).
+    path: 'dev/activity/:id',
+    lazy: async () => ({ Component: (await import('../dev/ActivityStateDevPage.jsx')).default })
   });
 }
 
