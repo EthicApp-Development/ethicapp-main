@@ -1,9 +1,10 @@
-// Characterization tests of today's activity dashboard (AngularJS,
-// `#!/activities/:id`): what a teacher sees and does while an activity runs.
-// The React dashboard of roadmap #904, epic 2, is ported against them.
+// Characterization tests of the activity dashboard: what a teacher sees and
+// does while an activity runs. Written against the AngularJS dashboard
+// (`/home#!/activities/:id`, epic #1501), they now run against the React page
+// that replaced it (`/teacher/activities/:id`, epic #1502, #1535).
 import { test, expect } from "../support/fixtures.js";
 import * as api from "../support/activity-api.js";
-import { TeacherDashboard, escapeRegExp } from "../support/dashboard.js";
+import { TeacherDashboard, dashboardPath, escapeRegExp } from "../support/dashboard.js";
 
 const HOLD_MS = 2500;
 
@@ -39,8 +40,8 @@ test.describe("activity dashboard", () => {
             .fill(description);
         await page.getByRole("button", { name: t("launch_wizard_launch"), exact: true }).click();
 
-        await expect(page).toHaveURL(/#!\/activities\/\d+$/);
-        const sessionId = Number(new URL(page.url()).hash.match(/(\d+)$/)[1]);
+        await expect(page).toHaveURL(/\/teacher\/activities\/\d+$/);
+        const sessionId = Number(new URL(page.url()).pathname.match(/(\d+)$/)[1]);
         const { descriptor } = await api.activityDescriptor(teacherApi, sessionId);
 
         const dashboard = new TeacherDashboard(page, t);
@@ -58,6 +59,27 @@ test.describe("activity dashboard", () => {
         // Before the first phase, the responses tab explains how to start.
         await expect(page.getByRole("tabpanel").getByRole("alert"))
             .toContainText(t("start_activity_instructions_text"));
+    });
+
+    test("the AngularJS dashboard's URL opens the React dashboard", async ({
+        page, t, launchActivity,
+    }) => {
+        const activity = await launchActivity();
+
+        // Bookmarks and links of the AngularJS dashboard keep working. The
+        // redirect replaces the history entry, so "Back" returns to the page
+        // before it.
+        await page.goto("/home#!/activities");
+        await expect(page.getByRole("main")
+            .getByRole("heading", { level: 2, name: t("activities_page_title") })).toBeVisible();
+        await page.goto(`/home#!/activities/${activity.sessionId}`);
+        const reactUrl = new RegExp(`${escapeRegExp(dashboardPath(activity.sessionId))}$`);
+        await expect(page).toHaveURL(reactUrl);
+        const dashboard = new TeacherDashboard(page, t);
+        await expect(dashboard.bar.getByRole("heading", { level: 2 })).toBeVisible();
+
+        await page.goBack();
+        await expect(page).toHaveURL(/\/home#!\/activities$/);
     });
 
     test("the activity bar's controls act only once held for 2.5 s", async ({
