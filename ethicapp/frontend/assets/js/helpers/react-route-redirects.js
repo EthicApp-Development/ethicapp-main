@@ -10,15 +10,20 @@
 
 export const TEACHER_APP_BASE_PATH = "/teacher";
 
+// The activity dashboard (epic #1502, #1535), in React since 12/12.
+export const ACTIVITY_DASHBOARD_ROUTE = "/activities/:id";
+
 /**
  * The ported routes, as `{ angularRoute, reactRoute }`:
  * - `angularRoute`: the ngRoute path, as in teacher-routes.js
  *   (`/designs/:id`);
  * - `reactRoute`: the React route below /teacher/, with the same named
  *   parameters (`/designs/:id`).
- * The query of the AngularJS URL is kept. No route is ported yet.
+ * The query of the AngularJS URL is kept.
  */
-export const REACT_ROUTE_REDIRECTS = Object.freeze([]);
+export const REACT_ROUTE_REDIRECTS = Object.freeze([
+    Object.freeze({ angularRoute: ACTIVITY_DASHBOARD_ROUTE, reactRoute: ACTIVITY_DASHBOARD_ROUTE }),
+]);
 
 // `:name`, and ngRoute's `:name?` and `:name*`.
 const ROUTE_PARAMETER = /:(\w+)[?*]?/g;
@@ -58,6 +63,16 @@ export function buildReactUrl(reactRoute, pathParams = {}, search = {}) {
     const query = params.toString();
 
     return `${TEACHER_APP_BASE_PATH}${path}${query ? `?${query}` : ""}`;
+}
+
+/**
+ * The React dashboard of an activity: `/teacher/activities/42`. The AngularJS
+ * pages open it with a full navigation, not through the redirect.
+ * @param {number | string} sessionId
+ * @returns {string}
+ */
+export function activityDashboardUrl(sessionId) {
+    return buildReactUrl(ACTIVITY_DASHBOARD_ROUTE, { id: sessionId });
 }
 
 /**

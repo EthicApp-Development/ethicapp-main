@@ -46,9 +46,6 @@ function TeacherRouter($routeProvider) {
         .when('/activities/:session_id/reports', {
             templateUrl: 'static/views/teacher/activity.reports.html',
         })
-        .when('/activities/:id', {
-            templateUrl: 'static/views/teacher/activity.view.html',
-        })                  
         .when('/profile', {
             templateUrl: 'static/views/teacher/profile.html',
         })  
@@ -90,8 +87,11 @@ function TeacherRouter($routeProvider) {
             redirectTo: '/error/404'
         });
 
-    // Routes ported to the React teacher app leave for /teacher/ (#1511).
-    // Registered last, so that each replaces the AngularJS route of its path.
+    // Routes ported to the React teacher app leave for /teacher/ (#1511):
+    // the activity dashboard, `/activities/:id` (#1535). Registered last, so
+    // that each replaces the AngularJS route of its path, and so that ngRoute,
+    // which takes the first route that matches, still gives
+    // `/activities/new` to the launch wizard.
     registerReactRouteRedirects($routeProvider, REACT_ROUTE_REDIRECTS,
         (url) => window.location.replace(url));
 };

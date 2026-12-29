@@ -34,9 +34,19 @@ function SectionLink({ section, active, onNavigate }) {
     </>
   );
 
-  // A section still in AngularJS is a full navigation to /home#!<route>.
+  // A section still in AngularJS is a full navigation to /home#!<route>. It
+  // is active on its React pages (`reactPages`).
   if (target.kind === 'angular') {
-    return <a href={target.href} title={label}>{content}</a>;
+    return (
+      <a
+        href={target.href}
+        title={label}
+        className={active ? 'active' : undefined}
+        aria-current={active ? 'page' : undefined}
+      >
+        {content}
+      </a>
+    );
   }
 
   return (

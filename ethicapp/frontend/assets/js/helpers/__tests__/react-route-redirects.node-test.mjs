@@ -1,12 +1,13 @@
 // Redirects from AngularJS hash routes to the React teacher app (#1511, epic
 // #1501): the React URL of a ported route, its registration as an ngRoute
-// route that leaves the page, and the AngularJS routes, of which none is
-// ported yet.
+// route that leaves the page, and the AngularJS routes, of which the activity
+// dashboard is ported (#1535).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
     REACT_ROUTE_REDIRECTS,
+    activityDashboardUrl,
     buildReactUrl,
     registerReactRouteRedirects,
 } from "../react-route-redirects.js";
@@ -29,6 +30,27 @@ function fakeRouteProvider() {
         },
     };
     return provider;
+}
+
+// The route ngRoute gives `path`: the first one, in the order they were
+// first registered, whose pattern matches.
+function routeFor(provider, path) {
+    for (const [pattern, route] of provider.routes) {
+        if (pattern === null) {
+            continue;
+        }
+        const names = [];
+        const source = pattern.replace(/:(\w+)/g, (match, name) => {
+            names.push(name);
+            return "([^/]+)";
+        });
+        const match = new RegExp(`^${source}$`).exec(path);
+        if (match) {
+            const params = Object.fromEntries(names.map((name, index) => [name, match[index + 1]]));
+            return { pattern, route, params };
+        }
+    }
+    return null;
 }
 
 // What ngRoute does with a route's function `redirectTo` on a route change.
@@ -111,35 +133,56 @@ describe("registerReactRouteRedirects", () => {
     });
 });
 
+describe("activityDashboardUrl", () => {
+    it("is the React dashboard of the activity", () => {
+        assert.equal(activityDashboardUrl(42), "/teacher/activities/42");
+        assert.equal(activityDashboardUrl("7"), "/teacher/activities/7");
+    });
+});
+
 describe("the teacher routes", () => {
-    it("port no route to React yet", () => {
-        assert.deepEqual(REACT_ROUTE_REDIRECTS, []);
+    it("port the activity dashboard to React", () => {
+        assert.deepEqual(REACT_ROUTE_REDIRECTS,
+            [{ angularRoute: "/activities/:id", reactRoute: "/activities/:id" }]);
         assert.ok(Object.isFrozen(REACT_ROUTE_REDIRECTS));
+        assert.ok(REACT_ROUTE_REDIRECTS.every(entry => Object.isFrozen(entry)));
 
         const provider = fakeRouteProvider();
         TeacherRouter(provider);
 
         const redirected = [...provider.routes]
-            .filter(([, route]) => typeof route.redirectTo === "function")
+            .filter(([, route]) => typeof route?.redirectTo === "function")
             .map(([path]) => path);
-        assert.deepEqual(redirected, []);
+        assert.deepEqual(redirected, ["/activities/:id"]);
         assert.ok(provider.routes.get("/designs").templateUrl);
     });
 
-    it("take a ported route through the redirect map", () => {
+    it("send /home#!/activities/:id to the React dashboard, with its query", () => {
+        const provider = fakeRouteProvider();
+        const visited = [];
+        // The navigation of the real router, `window.location.replace`, is
+        // swapped for a recorder.
+        registerReactRouteRedirects(provider, REACT_ROUTE_REDIRECTS, url => visited.push(url));
+
+        followRoute(provider.routes.get("/activities/:id"), { id: "42" });
+        followRoute(provider.routes.get("/activities/:id"), { id: "42" }, { tab: "design" });
+        assert.deepEqual(visited, ["/teacher/activities/42", "/teacher/activities/42?tab=design"]);
+    });
+
+    it("keep the launch wizard and the reports page in AngularJS", () => {
         const provider = fakeRouteProvider();
         TeacherRouter(provider);
-        const visited = [];
 
-        // A test-only entry, as a port will add one to REACT_ROUTE_REDIRECTS.
-        registerReactRouteRedirects(
-            provider,
-            [{ angularRoute: "/activities/:session_id/reports", reactRoute: "/activities/:session_id/reports" }],
-            (url) => visited.push(url)
-        );
+        assert.equal(routeFor(provider, "/activities/new").route.templateUrl,
+            "static/views/teacher/activity.new.html");
+        assert.equal(routeFor(provider, "/activities/new/3").route.templateUrl,
+            "static/views/teacher/activity.new.html");
+        assert.equal(routeFor(provider, "/activities/12/reports").route.templateUrl,
+            "static/views/teacher/activity.reports.html");
 
-        followRoute(provider.routes.get("/activities/:session_id/reports"), { session_id: "12" });
-        assert.deepEqual(visited, ["/teacher/activities/12/reports"]);
-        assert.ok(provider.routes.get("/activities/:id").templateUrl);
+        const dashboard = routeFor(provider, "/activities/12");
+        assert.equal(dashboard.pattern, "/activities/:id");
+        assert.deepEqual(dashboard.params, { id: "12" });
+        assert.equal(typeof dashboard.route.redirectTo, "function");
     });
 });

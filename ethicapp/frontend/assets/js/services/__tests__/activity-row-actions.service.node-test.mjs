@@ -116,6 +116,12 @@ function createService({ catalog = {}, clipboard = null, onTimeout = null } = {}
     };
     const $translate = { use: () => "es_CL", instant: sanitizingInstant };
     const $window = {
+        // The React dashboard opens with a full navigation (#1535).
+        location: {
+            assign(url) {
+                calls.navigated.push(url);
+            },
+        },
         navigator: {
             clipboard: clipboard || {
                 writeText: async (text) => {
@@ -201,7 +207,7 @@ describe("activity row actions, actions", () => {
         await actions.run(finished, finished.primary);
         await actions.run(finished, entryOf(finished, "launch-again"));
         assert.deepEqual(fixture.calls.navigated, [
-            "/activities/1", "/activities/1/reports", "/designs/41", "/cases/7",
+            "/teacher/activities/1", "/activities/1/reports", "/designs/41", "/cases/7",
             "/activities/4/reports", "/activities/new/44",
         ]);
         assert.deepEqual(actions.busy, {});

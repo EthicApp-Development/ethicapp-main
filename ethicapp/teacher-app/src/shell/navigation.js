@@ -7,10 +7,16 @@
 //   links it through the router, and the AngularJS route redirects to it
 //   (REACT_ROUTE_REDIRECTS in
 //   ethicapp/frontend/assets/js/helpers/react-route-redirects.js).
+// - `reactPages`: React routes of pages inside a section whose own page is
+//   still in AngularJS, on which the sidebar marks the section, as the
+//   AngularJS sidebar does: the activity dashboard, `/activities/:id`
+//   (#1535), inside Activities.
 //
-// Every section is still in AngularJS. Labels are keys of the teacher
-// catalogs; icons are the AngularJS sidebar's Font Awesome classes
+// Every section's own page is still in AngularJS. Labels are keys of the
+// teacher catalogs; icons are the AngularJS sidebar's Font Awesome classes
 // (ethicapp/backend/views/home.ejs).
+
+import { matchPath } from 'react-router';
 
 export const ANGULAR_APP_PATH = '/home';
 export const LOGOUT_PATH = '/logout';
@@ -49,7 +55,8 @@ export const TEACHER_SECTIONS = Object.freeze([
     labelKey: 'nav_pill_title_activities',
     iconClass: 'fa-solid fa-drum',
     angularRoute: '/activities',
-    reactRoute: null
+    reactRoute: null,
+    reactPages: Object.freeze(['/activities/:id'])
   },
   {
     id: 'designs',
@@ -96,12 +103,18 @@ function routeHolds(route, pathname) {
 /**
  * The id of the section whose React route holds `pathname` (a router path,
  * below /teacher/), as the AngularJS sidebar marks its active entry: the
- * longest route wins, so `/activities/new` is not also `/activities`. A
- * section still in AngularJS is never active on a React page. Null when no
- * section holds the path.
+ * longest route wins, so `/activities/new` is not also `/activities`. When
+ * no React route holds it, the section with a React page at `pathname`
+ * (`reactPages`). Null when no section holds the path.
  */
 export function activeSectionId(sections, pathname) {
   const holders = sections.filter((section) => section.reactRoute && routeHolds(section.reactRoute, pathname));
   holders.sort((first, second) => second.reactRoute.length - first.reactRoute.length);
-  return holders[0]?.id ?? null;
+  if (holders.length > 0) {
+    return holders[0].id;
+  }
+  const withPage = sections.find((section) => (
+    section.reactPages?.some((page) => matchPath({ path: page, end: true }, pathname))
+  ));
+  return withPage?.id ?? null;
 }

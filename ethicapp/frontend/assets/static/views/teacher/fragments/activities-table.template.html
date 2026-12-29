@@ -16,7 +16,7 @@
     <tbody>
         <tr class="cases-row activities-row" ng-repeat="row in $ctrl.rows | limitTo:$ctrl.limit track by row.id" data-session-id="{{ row.id }}">
             <td class="cases-cell activities-cell-activity">
-                <a class="cases-row-title activities-row-title" ng-href="#!/activities/{{ row.id }}"><span
+                <a class="cases-row-title activities-row-title" ng-href="{{ $ctrl.dashboardUrl(row) }}"><span
                     class="activities-row-name">{{ row.title.name }}</span><span
                     class="activities-row-description" ng-if="row.title.description"><span
                     ng-if="row.title.name"> &middot; </span>{{ row.title.description }}</span></a>

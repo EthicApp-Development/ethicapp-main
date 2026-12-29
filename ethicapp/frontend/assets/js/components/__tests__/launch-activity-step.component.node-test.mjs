@@ -40,12 +40,17 @@ function createStep({
     const $scope = { $applyAsync() {} };
     const $rootScope = {
         $on: () => () => {},
-        navigateTo(path) {
-            calls.navigated = path;
-        },
+        navigateTo: () => assert.fail("the dashboard is not an AngularJS route"),
     };
     const $timeout = fn => fn();
-    const $window = { document: { getElementById: () => null } };
+    const $window = {
+        document: { getElementById: () => null },
+        location: {
+            assign(url) {
+                calls.navigated = url;
+            },
+        },
+    };
 
     const designs = {
         async getDesignAiServices(id) {
@@ -306,7 +311,7 @@ describe("launch step, launch", () => {
         assert.deepEqual(calls.created,
             [[DESIGN, "Sección 3", { aiServices: undefined, timeMode: undefined }]]);
         assert.deepEqual(calls.markedInUse, [7], "the listed design is marked in use");
-        assert.equal(calls.navigated, "/activities/41");
+        assert.equal(calls.navigated, "/teacher/activities/41", "the React dashboard");
         assert.equal(vm.launching, true, "it stays busy until the dashboard opens");
     });
 

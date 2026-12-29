@@ -72,4 +72,22 @@ describe('activeSectionId', () => {
     expect(activeSectionId(ported, '/cases')).toBeNull();
     expect(activeSectionId(TEACHER_SECTIONS, '/')).toBeNull();
   });
+
+  // The activity dashboard (#1535) is a React page inside Activities, whose
+  // own page is still in AngularJS.
+  it('marks Activities on the React activity dashboard', () => {
+    expect(activeSectionId(TEACHER_SECTIONS, '/activities/42')).toBe('activities');
+    expect(activeSectionId(TEACHER_SECTIONS, '/activities')).toBeNull();
+    expect(activeSectionId(TEACHER_SECTIONS, '/activities/42/reports')).toBeNull();
+    expect(activeSectionId(TEACHER_SECTIONS, '/dev/activity/42')).toBeNull();
+  });
+
+  it('prefers a React route to a React page', () => {
+    const sections = [
+      { id: 'launch-activity', reactRoute: '/activities/new' },
+      { id: 'activities', reactRoute: null, reactPages: ['/activities/:id'] }
+    ];
+    expect(activeSectionId(sections, '/activities/new')).toBe('launch-activity');
+    expect(activeSectionId(sections, '/activities/42')).toBe('activities');
+  });
 });

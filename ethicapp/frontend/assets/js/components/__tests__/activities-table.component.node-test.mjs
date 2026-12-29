@@ -44,6 +44,15 @@ describe("activities table, bindings", () => {
     });
 });
 
+describe("activities table, title link", () => {
+    it("opens the React dashboard of the row's activity (#1535)", () => {
+        const { vm } = createTable({ tab: "ongoing" });
+        assert.equal(vm.dashboardUrl({ id: 12 }), "/teacher/activities/12");
+        assert.ok(template.includes('ng-href="{{ $ctrl.dashboardUrl(row) }}"'));
+        assert.ok(!template.includes("#!/activities/{{"));
+    });
+});
+
 describe("activities table, columns", () => {
     it("gives each tab its columns", () => {
         assert.deepEqual(columnIds(createTable({ tab: "ongoing" }).vm),

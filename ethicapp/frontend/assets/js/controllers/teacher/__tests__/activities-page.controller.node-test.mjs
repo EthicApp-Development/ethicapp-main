@@ -101,6 +101,12 @@ function createPage({
         },
     };
     const $window = {
+        // The React dashboard opens with a full navigation (#1535).
+        location: {
+            assign(url) {
+                calls.navigated.push(url);
+            },
+        },
         navigator: {
             clipboard: clipboard || {
                 writeText: async (text) => {
@@ -309,7 +315,7 @@ describe("activities page, row actions", () => {
         const ongoing = rowOf(vm, 2, "ongoing");
         await vm.runAction(ongoing, ongoing.primary);
         await vm.runAction(ongoing, entryOf(ongoing, "view-case"));
-        assert.deepEqual(calls.navigated, ["/activities/2", "/cases/7"]);
+        assert.deepEqual(calls.navigated, ["/teacher/activities/2", "/cases/7"]);
 
         const finished = rowOf(vm, 4, "finished");
         await vm.runAction(finished, entryOf(finished, "archive"));

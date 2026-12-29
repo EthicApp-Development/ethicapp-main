@@ -22,8 +22,9 @@ function createPage({ sessionId = "12", listItemTypes = async () => ["semantic-d
         $applyAsync: () => { calls.applies += 1; },
     };
     const $window = {
-        history: { length: 1, back: () => assert.fail("no history") },
-        open:    (...args) => opened.push(args),
+        history:  { length: 1, back: () => assert.fail("no history") },
+        location: { assign: url => navigated.push(url) },
+        open:     (...args) => opened.push(args),
     };
     const service = {
         listItemTypes: async id => {
@@ -99,6 +100,20 @@ describe("ActivityReportsController (#1375)", () => {
         assert.deepEqual(invalid.opened, []);
         invalid.vm.goBack();
         assert.deepEqual(invalid.navigated, ["/activities"]);
+    });
+
+    it("goes back, or opens the activity's React dashboard without history (#1535)", () => {
+        const opened = createPage();
+        opened.vm.goBack();
+        assert.deepEqual(opened.navigated, ["/teacher/activities/12"]);
+
+        const backs = [];
+        const $scope = { navigateTo: () => assert.fail("no route"), $applyAsync() {} };
+        const $window = { history: { length: 3, back: () => backs.push("back") } };
+        const vm = new ActivityReportsController($scope, { session_id: "12" }, $window,
+            { listItemTypes: async () => [] });
+        vm.goBack();
+        assert.deepEqual(backs, ["back"]);
     });
 
     it("names each item type through a translation key", () => {

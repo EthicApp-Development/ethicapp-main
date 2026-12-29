@@ -102,6 +102,24 @@ describe('TeacherShell', () => {
     await screen.findByRole('link', { name: 'Profesor Demo' });
   });
 
+  it('marks Activities, still an AngularJS link, on the activity dashboard (#1535)', () => {
+    const router = createMemoryRouter([{
+      path: '*',
+      element: <TeacherSidebar id="sidebar" hidden={false} onNavigate={() => {}} />
+    }], { initialEntries: ['/activities/42'] });
+    render(
+      <TeacherI18nProvider loadProfileLocale={async () => null} initialLocale={() => 'en_US'}>
+        <RouterProvider router={router} />
+      </TeacherI18nProvider>
+    );
+
+    const activities = screen.getByRole('link', { name: 'Activities' });
+    expect(activities).toHaveAttribute('href', '/home#!/activities');
+    expect(activities).toHaveAttribute('aria-current', 'page');
+    expect(activities).toHaveClass('active');
+    expect(screen.getByRole('link', { name: 'Launch Activity' })).not.toHaveAttribute('aria-current');
+  });
+
   it('links a ported section through the router, and marks it on its pages', async () => {
     const user = userEvent.setup();
     const onNavigate = vi.fn();
