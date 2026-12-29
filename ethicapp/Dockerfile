@@ -31,15 +31,28 @@ COPY database/seeds/canonical-activities/manifest.json /database/seeds/canonical
 # the build if a test leaves a handle open that keeps the run alive (#1340).
 RUN timeout 1800 npm test && touch /tmp/backend-tests-passed
 
-# The React teacher app (#1507, epic #1501), built with Vite. The final image
-# keeps only its build, which the backend serves under /teacher/
-# (backend/controllers/teacher-app.js).
-FROM node:26 AS teacher-app-build
+# The React teacher app (#1507, epic #1501): its component tests with Vitest
+# (#1512), then its Vite build, which starts from this stage, so a failing
+# test stops the image build. The final image keeps only the build, which the
+# backend serves under /teacher/ (backend/controllers/teacher-app.js).
+FROM node:26 AS teacher-app-test
 
 WORKDIR /app/teacher-app
 COPY ethicapp/teacher-app/package*.json ./
 RUN npm ci --no-audit --no-fund
+# What the app imports from outside its folder, at the same paths relative to
+# it as in the repository: the shared frontend code (#1508), the common
+# modules it imports, and the teacher catalogs (vite.config.js aliases).
+COPY frontend-shared /frontend-shared
+COPY ethicapp/common/modules /ethicapp/common/modules
+COPY ethicapp/frontend/assets/locales /app/frontend/assets/locales
 COPY ethicapp/teacher-app ./
+# Vitest fails a test after 5 s; this bound fails the build if something keeps
+# the run alive after the tests (#1340).
+RUN timeout 600 npm test
+
+FROM teacher-app-test AS teacher-app-build
+
 RUN npm run build
 
 FROM node:26

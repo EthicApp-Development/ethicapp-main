@@ -29,8 +29,8 @@ function serialize(node) {
   return node.type === 'br' ? '<br>' : `<${node.type}${attributes}>${node.children.map(serialize).join('')}</${node.type}>`;
 }
 
-const render = (text, contentType, options = OPTIONS) => renderRichTextTree(parseRichText(text, contentType), h, options)
-  .map(serialize).join('');
+const render = (text, contentType, options = OPTIONS) =>
+  renderRichTextTree(parseRichText(text, contentType), h, options).map(serialize).join('');
 
 function eachElement(node, visit) {
   if (typeof node === 'string') {

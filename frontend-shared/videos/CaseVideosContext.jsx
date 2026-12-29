@@ -13,6 +13,9 @@ export function CaseVideosProvider({ videos, children }) {
 }
 
 /** The case's metadata for a video id, or null when unknown. */
+// The hook stays beside its provider; editing this file reloads the page in
+// Vite's dev server instead of refreshing the components in place.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useCaseVideoMetadata(videoId) {
   return useContext(CaseVideosContext).get(videoId) ?? null;
 }

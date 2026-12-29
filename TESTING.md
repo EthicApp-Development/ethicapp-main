@@ -33,6 +33,19 @@ Examples of appropriate guardrail assertions:
 
 These tests are intentionally not a substitute for database integration coverage.
 
+#### React Component Tests
+
+The React teacher app (`ethicapp/teacher-app/`) tests its components with Vitest, Testing Library and happy-dom, as `management-console/frontend` does (#1512, epic #1501). They are guardrail tests too, and the `ethicapp` image build runs them.
+
+- Configuration. `vitest.config.js` extends `vite.config.js` with `mergeConfig`, so tests resolve the same aliases as the app (`@ethicapp/shared`, `@ethicapp/common`, `@ethicapp/teacher-locales`). The environment is `happy-dom`. `src/test/setup.js` registers the jest-dom matchers (`@testing-library/jest-dom/vitest`) and unmounts what Testing Library rendered after each test.
+- Files. Tests sit in `__tests__/` beside the code, named `*.test.js` or `*.test.jsx`, and import `describe`, `it`, `expect` and `vi` from `vitest`; there are no globals. Vitest picks up `src/**/*.test.{js,jsx}` and `frontend-shared/**/*.test.{js,jsx}`. The `*.node-test.mjs` files of `frontend-shared/` stay on the Node test runner, which `ethicapp-student/frontend` runs; a test of a shared React component is a `.test.jsx` file there, and only the teacher app's suite runs it. The testing packages it imports resolve from the teacher app, as React and markdown-it do (`resolve.dedupe`).
+- A test with no DOM can declare `// @vitest-environment node`. A test that imports a module building paths with `new URL(..., import.meta.url)`, such as `frontend-shared/tooling/shared-config.mjs`, must: in DOM mode Vite rewrites that expression into a served asset URL.
+- Bounds. Vitest fails a test after 5 s, and the image's `teacher-app-test` stage runs `npm test` under `timeout 600` (#1340).
+
+```bash
+cd ethicapp/teacher-app && npm ci && npm test
+```
+
 Canonical schemas (`canonical-schemas/`) have their own guardrail tests at the repository root: `npm run test:schemas` validates example and seed documents against the JSON Schemas with `@cfworker/json-schema`, including the examples of the `student-result/v1` schema copied from ethicapp-ai-additions (`canonical-schemas/ai-additions/`). They run on the host, outside image builds. The `ethicapp` image ships only `canonical-schemas/ai-additions/`, which the backend reads at runtime to validate the documents published to students (#1131), and its backend tests validate those examples too.
 
 ### 1.2. Integration Regression Tests
@@ -169,7 +182,7 @@ Some service Dockerfiles include a test stage (`backend-test`, and `frontend-tes
 
 Current image build guardrails:
 
-- `docker compose build ethicapp` runs `npm test` in `ethicapp/backend`, then builds the teacher app (`npm run build` in `ethicapp/teacher-app`) in a stage of its own; a build failure fails the image. The teacher app has no tests of its own yet (#1512 adds them).
+- `docker compose build ethicapp` runs `npm test` in `ethicapp/backend`. In stages of their own, it runs the teacher app's component tests (`npm test` in `ethicapp/teacher-app`, `teacher-app-test`) and then builds the app (`npm run build`, `teacher-app-build`, which starts from the test stage); a failing test or build fails the image (#1512). Those stages copy `frontend-shared/`, `ethicapp/common/modules/` and the teacher catalogs (`ethicapp/frontend/assets/locales/`) to the same paths relative to the app as in the repository; a test that reads another file outside `ethicapp/teacher-app/` must add its `COPY` to the test stage. The legacy teacher frontend's `node:test` suite is not run by the build.
 - `docker compose build auth-backend` runs `npm test` in `auth-backend`. Its glob also picks up the auth frontend's helper tests (`frontend/src/**/*.node-test.mjs`), some of which import frontend dependencies (`markdown-it`, `react-dom`), so the stage copies the frontend's `node_modules` from the frontend build stage. On the host, run `npm ci` in `auth-backend/frontend` before `npm test` in `auth-backend`.
 - `docker compose build management-console` runs `npm test` in `management-console/backend`.
 - `docker compose build ethicapp-student` runs `npm test` in `ethicapp-student/frontend` and in `ethicapp-student/backend`. The frontend suite also runs the tests of `frontend-shared/`, imports the modules of `ethicapp/common/modules/` that shared code uses, and reads `canonical-schemas/rich-text`, so the build context is the repository root and the `frontend-test` stage copies those files to the same relative paths (#1508). A new test that reads another file outside `ethicapp-student/` must add its `COPY` to that stage.
@@ -268,6 +281,8 @@ Current guardrail coverage includes:
 - The React teacher app's route (#1507, epic #1501): in `ethicapp/backend`, `controllers/__tests__/teacher-app.node-test.mjs`, an in-memory Express app with a fake session over a temporary build directory: `index.html` at `/teacher/` and at client routes, with `Cache-Control: no-store`; the trailing slash added to `/teacher`; hashed files under `assets/` with `public, max-age=31536000, immutable` and other build files with `no-cache`; 404 for a missing asset, a dotfile, a path that leaves the build, a write, and every path while the app is not built; and, compared with the real `/home` router, the sign-in redirect without a session and the redirect to `/` of every role other than `P`.
 
 The broader integration regression layer is not yet consistently implemented; `ethicapp/backend` has a first suite (section 1.2). Until it exists for a touched area, changes that rely on real database behavior should be manually verified against the local Docker Compose stack and should document that limitation in PR verification notes.
+
+- The React teacher app's test setup (#1512, epic #1501): in `ethicapp/teacher-app`, with Vitest on happy-dom: the placeholder page rendered inside a router, with the current route and the link back to `/home` (`src/pages/__tests__/PlaceholderPage.test.jsx`), and the app's `package.json` declaring `frontend-shared/`'s peer dependencies (`src/__tests__/sharedFrontendDependencies.test.js`); and the shared `RichText` rendering markdown with links that open in a new tab, and other content types as plain text (`frontend-shared/rich-text/__tests__/RichText.test.jsx`).
 
 In the end-to-end layer, `npm run test:nginx-edge` and `npm run test:nginx-config` check the edge (section 1.3), and the teacher browser suite checks the teacher app in a browser against the Compose stack (section 1.3, "Teacher Browser Suite", #1513).
 
