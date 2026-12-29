@@ -1,7 +1,9 @@
 // Bootstrap 5 with its default theme, then the teacher shell (#1511), a copy
-// of the AngularJS shell's rules.
+// of the AngularJS shell's rules, and the activity dashboard (#1527).
 @use 'bootstrap/scss/bootstrap';
 @use '../shell/teacher-shell';
+@use '../dashboard/page/dashboard-page';
+@use '../dashboard/bar/activity-bar';
 
 :root {
   // Nunito comes from nginx/static (index.html).

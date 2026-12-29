@@ -32,6 +32,11 @@ export const teacherRoutes = [
     children: [
       ...devRoutes,
       {
+        // The activity dashboard (#1527, epic #1502).
+        path: 'activities/:id',
+        lazy: async () => ({ Component: (await import('../dashboard/page/ActivityDashboardPage.jsx')).default })
+      },
+      {
         path: '*',
         element: <PlaceholderPage />
       }
