@@ -18,17 +18,19 @@ let ActivityCatalogService = ($http) => {
         activities: [],
         listeners: {}, // Subscribed listeners
 
-        // Session id -> services that will not run, from the launch response
-        // (#815). The activity dashboard shows them once.
-        launchNotices: new Map(),
-
-        // The services the launched design enables that will not run in this
-        // activity (#815), once: the notice is consumed when read.
-        takeLaunchNotice(sessionId) {
-            const key = Number(sessionId);
-            const services = service.launchNotices.get(key) || [];
-            service.launchNotices.delete(key);
-            return services;
+        // The services the design of session `sessionId`'s activity enables
+        // that will not run in it (#815), as the server computes them on
+        // every read (GET /activities/:id/launch-notice, #1524), so the
+        // dashboard shows them after a reload too. Resolves with
+        // `[{ id, ui: { translations } }]`, in design order; a failure
+        // rejects with the $http rejection.
+        async getLaunchNotice(sessionId) {
+            const response = await $http({
+                url:    `/activities/${Number(sessionId)}/launch-notice`,
+                method: "GET",
+            });
+            const services = response.data?.servicesNotRunning;
+            return Array.isArray(services) ? services : [];
         },
         
         getActivities() {
@@ -107,13 +109,6 @@ let ActivityCatalogService = ($http) => {
                     // Add the new activity to the local list
                     service.activities.push(response.data.activity);
 
-                    const servicesNotRunning = Array.isArray(response.data.servicesNotRunning)
-                        ? response.data.servicesNotRunning
-                        : [];
-                    if (servicesNotRunning.length > 0) {
-                        service.launchNotices.set(Number(sessionId), servicesNotRunning);
-                    }
-        
                     // Notify subscribers of the updated activities list
                     service.notifyListeners("onActivityCatalogUpdated", { 
                         response: null });

@@ -44,7 +44,7 @@ function createDashboard() {
     DashboardController.call(vm, $scope, { id: "12" }, null,
         async key => key, null,
         ActivityStateService,
-        { takeLaunchNotice: () => [] },
+        { getLaunchNotice: async () => [] },
         { getDesignById: async () => ({ id: 7, phases: [] }) },
         { getCaseByDesignId: async () => null }, null, $window);
 

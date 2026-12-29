@@ -26,7 +26,7 @@ function createDashboard() {
     };
     const vm = {};
     DashboardController.call(vm, $scope, {}, null, null, () => {}, {},
-        { takeLaunchNotice: () => [] }, null, null, null, { innerWidth: 1920 });
+        { getLaunchNotice: async () => [] }, null, null, null, { innerWidth: 1920 });
 
     vm.designObj = {
         schemaVersion: "ethicapp-design/v2",

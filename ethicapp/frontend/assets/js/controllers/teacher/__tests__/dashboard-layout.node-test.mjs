@@ -22,7 +22,7 @@ function createDashboard($window) {
     };
     const vm = {};
     DashboardController.call(vm, $scope, {}, null, null, null, {},
-        { takeLaunchNotice: () => [] }, null, null, null, $window);
+        { getLaunchNotice: async () => [] }, null, null, null, $window);
     return { vm, destroy: () => destroyHandlers.forEach(handler => handler()) };
 }
 

@@ -74,7 +74,7 @@ function createDashboard({ pseudonyms = [], failRead = false } = {}) {
     const { $window, read } = recordingWindow();
     const vm = {};
     DashboardController.call(vm, $scope, {}, null, fakeTranslate(), () => {}, ActivityStateService,
-        { takeLaunchNotice: () => [] }, null, null, null, $window);
+        { getLaunchNotice: async () => [] }, null, null, null, $window);
 
     vm.sessionId = SESSION_ID;
     const items = itemInstanceId => [{

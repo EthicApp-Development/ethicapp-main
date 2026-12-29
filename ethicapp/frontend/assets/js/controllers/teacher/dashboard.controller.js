@@ -111,9 +111,12 @@ export function DashboardController($scope, $routeParams, $http,
     // phase data, numbers and language so the tables' bindings settle.
     const hiddenNamePhases = new WeakMap();
 
-    // Services the design enables that will not run in this activity, shown
-    // once right after launch (#815).
+    // Services the design enables that will not run in this activity (#815),
+    // read from the server each time the dashboard opens (#1524), so they
+    // show after a reload too. Once the teacher dismisses them they stay
+    // hidden until the page is left.
     vm.servicesNotRunning = [];
+    let servicesNotRunningDismissed = false;
 
     // Titles the browser tab by the activity once the dashboard knows it.
     let documentTitle = null;
@@ -136,7 +139,25 @@ export function DashboardController($scope, $routeParams, $http,
             || service?.id;
     };
 
+    // Reads the services that will not run. A failed read shows none.
+    vm.loadServicesNotRunning = async function() {
+        const sessionId = vm.sessionId;
+        try {
+            const services = await ActivityCatalogService.getLaunchNotice(sessionId);
+            $scope.$applyAsync(() => {
+                if (!servicesNotRunningDismissed && sessionId === vm.sessionId) {
+                    vm.servicesNotRunning = services;
+                }
+            });
+        } catch (error) {
+            console.error(
+                "[DashboardController::loadServicesNotRunning] Cannot read the launch notice.",
+                error);
+        }
+    };
+
     vm.dismissServicesNotRunning = function() {
+        servicesNotRunningDismissed = true;
         vm.servicesNotRunning = [];
     };
 
@@ -481,7 +502,7 @@ export function DashboardController($scope, $routeParams, $http,
         // The responses come first (#894).
         vm.mainTab = DEFAULT_DASHBOARD_TAB;
 
-        vm.servicesNotRunning = ActivityCatalogService.takeLaunchNotice(vm.sessionId);
+        vm.loadServicesNotRunning();
 
         // The browser tab shows the activity's name and description while
         // the dashboard is open (#973), and its own title again after.
