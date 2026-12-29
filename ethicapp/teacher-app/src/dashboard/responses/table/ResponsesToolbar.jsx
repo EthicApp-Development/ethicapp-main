@@ -1,20 +1,39 @@
 import { useId } from 'react';
 import { useTranslation } from '../../../i18n/useTranslation.js';
+import { RESULTS_VIEWS } from './useResultsView.js';
+
+const RESULTS_VIEW_OPTIONS = Object.freeze([
+  { view: RESULTS_VIEWS.ITEMS, label: 'dashboard_results_by_item' },
+  { view: RESULTS_VIEWS.PARTICIPANTS, label: 'dashboard_results_by_participant' }
+]);
 
 /**
  * The responses toolbar: the phase heading ("Fase 1 · Individual"), how many
- * participants answered everything, the participant search and the
- * "Ocultar nombres" switch.
+ * participants answered everything, the switch between "Por ítem" and "Por
+ * participante" (#1532), the participant search (Por participante only: the
+ * item panels count answers and name nobody) and the "Ocultar nombres"
+ * switch.
  * @param {{
  *   phase: object,
  *   counts: { answered: number, participants: number },
+ *   resultsView: string,
+ *   onResultsViewChange: (view: string) => void,
  *   query: string,
  *   onQueryChange: (query: string) => void,
  *   namesHidden: boolean,
  *   onNamesHiddenChange: (hidden: boolean) => void
- * }} props
+ * }} props - `resultsView` is one of RESULTS_VIEWS (useResultsView.js).
  */
-export default function ResponsesToolbar({ phase, counts, query, onQueryChange, namesHidden, onNamesHiddenChange }) {
+export default function ResponsesToolbar({
+  phase,
+  counts,
+  resultsView,
+  onResultsViewChange,
+  query,
+  onQueryChange,
+  namesHidden,
+  onNamesHiddenChange
+}) {
   const { t } = useTranslation();
   const searchId = useId();
   const switchId = useId();
@@ -26,22 +45,37 @@ export default function ResponsesToolbar({ phase, counts, query, onQueryChange, 
       <span className="badge rounded-pill border text-body bg-body-tertiary fw-normal responses-count">
         {t('dashboard_answered_count', counts)}
       </span>
+      <div className="btn-group btn-group-sm responses-results-view" role="group" aria-label={t('dashboard_results_view_label')}>
+        {RESULTS_VIEW_OPTIONS.map(({ view, label }) => (
+          <button
+            type="button"
+            key={view}
+            className={`btn ${resultsView === view ? 'btn-primary' : 'btn-outline-secondary'}`}
+            aria-pressed={resultsView === view}
+            onClick={() => onResultsViewChange(view)}
+          >
+            {t(label)}
+          </button>
+        ))}
+      </div>
       <div className="responses-tools">
-        <div className="responses-search">
-          <label className="visually-hidden" htmlFor={searchId}>
-            {t(namesHidden ? 'dashboard_participant_search_label_hidden' : 'dashboard_participant_search_label')}
-          </label>
-          <i className="fa-solid fa-magnifying-glass responses-search-icon" aria-hidden="true" />
-          <input
-            type="search"
-            id={searchId}
-            className="form-control form-control-sm"
-            value={query}
-            onChange={(event) => onQueryChange(event.target.value)}
-            placeholder={t('dashboard_participant_search_placeholder')}
-            autoComplete="off"
-          />
-        </div>
+        {resultsView === RESULTS_VIEWS.PARTICIPANTS && (
+          <div className="responses-search">
+            <label className="visually-hidden" htmlFor={searchId}>
+              {t(namesHidden ? 'dashboard_participant_search_label_hidden' : 'dashboard_participant_search_label')}
+            </label>
+            <i className="fa-solid fa-magnifying-glass responses-search-icon" aria-hidden="true" />
+            <input
+              type="search"
+              id={searchId}
+              className="form-control form-control-sm"
+              value={query}
+              onChange={(event) => onQueryChange(event.target.value)}
+              placeholder={t('dashboard_participant_search_placeholder')}
+              autoComplete="off"
+            />
+          </div>
+        )}
         {/* "Ocultar nombres" (#897): pseudonyms instead of the participants'
             names, to share or project the screen. Off on every load. */}
         <div className="form-check form-switch mb-0 responses-hide-names" title={t('dashboard_hide_names_hint')}>
