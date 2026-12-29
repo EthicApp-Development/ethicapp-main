@@ -13,6 +13,7 @@ import {
   phaseResponseCounts
 } from '@ethicapp/teacher-helpers/activity-dashboard.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
+import { DASHBOARD_LAYOUTS } from '../../page/useDashboardLayout.js';
 import { LOAD_STATUS } from '../../state/activityStore.js';
 import { useActivitySnapshot, usePhaseData, useStartedPhases } from '../../state/hooks.js';
 import { useHiddenNames } from '../hiddenNames.jsx';
@@ -35,20 +36,27 @@ function idSet(ids) {
  * @param {{
  *   store: object,
  *   phaseId: number|null,
- *   layout?: 'two-columns'|'one-column',
+ *   layout?: 'wide'|'narrow',
  *   onOpenRow?: (target: { kind: 'participant'|'group', id: number|null }) => void,
  *   highlightedParticipantIds?: Iterable<number>
  * }} props
  *     - `store`: the activity store (useActivityStore);
  *     - `phaseId`: the selected phase (useSelectedPhase);
- *     - `layout`: the page's layout; in one column the search and the switch
- *       take a line of their own under the heading;
+ *     - `layout`: the page's layout (useDashboardLayout, DASHBOARD_LAYOUTS);
+ *       'narrow', one column, puts the search and the switch on a line of
+ *       their own under the heading;
  *     - `onOpenRow`: opens a row in the side panel (#1531); rows are not
  *       interactive without it;
  *     - `highlightedParticipantIds`: participants whose rows are highlighted,
  *       such as the selection from the item panels (#1533).
  */
-export default function ResponsesView({ store, phaseId, layout = 'two-columns', onOpenRow, highlightedParticipantIds }) {
+export default function ResponsesView({
+  store,
+  phaseId,
+  layout = DASHBOARD_LAYOUTS.WIDE,
+  onOpenRow,
+  highlightedParticipantIds
+}) {
   const { t } = useTranslation();
   const state = useActivitySnapshot(store);
   const startedPhases = useStartedPhases(store);
@@ -71,7 +79,7 @@ export default function ResponsesView({ store, phaseId, layout = 'two-columns', 
   const noMatch = searching && participantMatchCount({ state: rows }, deferredQuery) === 0;
 
   return (
-    <div className={`responses-view responses-view-${layout === 'one-column' ? 'one-column' : 'two-columns'}`}>
+    <div className={`responses-view responses-view-${layout === DASHBOARD_LAYOUTS.NARROW ? 'narrow' : 'wide'}`}>
       <ResponsesToolbar
         phase={phase}
         counts={phaseResponseCounts(phase)}

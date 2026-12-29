@@ -2,12 +2,14 @@
 // rules of ethicapp/frontend/assets/css/main.css (`.dashboard-responses-*`,
 // `.dashboard-item*`, the phase-state table's sticky header).
 //
-// The table's header sticks under whatever the page keeps at the top of the
-// window: by default the shell's fixed top bar (68 px, 62 px below 768 px, as
-// in src/shell/teacher-shell.scss); the dashboard page sets
-// `--dashboard-sticky-top` to the bottom of its sticky activity bar (#1527).
-// No ancestor of the table may scroll on its own, or the header would stick
-// to that ancestor instead of the page.
+// The table's header sticks under what the page keeps at the top of the
+// window: on the dashboard page, the shell's top bar and the sticky activity
+// bar, whose bottom the page publishes as `--activity-dashboard-sticky-top`
+// (dashboard/page/dashboard-page.scss, #1527). Elsewhere, such as the
+// development route, only the shell's fixed top bar (68 px, 62 px below
+// 768 px, as in src/shell/teacher-shell.scss). No ancestor of the table may
+// scroll on its own, or the header would stick to that ancestor instead of
+// the page.
 
 $shell-topbar-height: 68px;
 $shell-topbar-height-narrow: 62px;
@@ -63,7 +65,7 @@ $shell-topbar-height-narrow: 62px;
 }
 
 // In one column, and on narrow screens, the tools take a line of their own.
-.responses-view-one-column .responses-tools {
+.responses-view-narrow .responses-tools {
   flex: 1 1 100%;
   justify-content: flex-start;
   margin-left: 0;
@@ -93,12 +95,12 @@ $shell-topbar-height-narrow: 62px;
     background: var(--bs-body-bg);
     box-shadow: inset 0 -2px 0 var(--bs-border-color);
     position: sticky;
-    top: var(--dashboard-sticky-top, #{$shell-topbar-height});
+    top: var(--activity-dashboard-sticky-top, #{$shell-topbar-height});
     white-space: nowrap;
     z-index: 2;
 
     @media (max-width: 767px) {
-      top: var(--dashboard-sticky-top, #{$shell-topbar-height-narrow});
+      top: var(--activity-dashboard-sticky-top, #{$shell-topbar-height-narrow});
     }
   }
 

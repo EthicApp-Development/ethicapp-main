@@ -22,7 +22,7 @@ if (import.meta.env.DEV) {
     path: 'dev/activity/:id',
     lazy: async () => ({ Component: (await import('../dev/ActivityStateDevPage.jsx')).default })
   }, {
-    // The response table and hiding names, until the dashboard page mounts them (#1529).
+    // The response table with a phase selector, until the page has the navigator (#1529).
     path: 'dev/activity/:id/responses',
     lazy: async () => ({ Component: (await import('../dashboard/responses/dev/ResponsesDevPage.jsx')).default })
   });
