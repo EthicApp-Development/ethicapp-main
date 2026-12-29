@@ -1,3 +1,6 @@
+import {
+    semanticDifferentialStatistics as itemStatistics,
+} from "../../../common/modules/item-statistics/semantic-differential.js";
 import { plainTextOf } from "../../helpers/rich-text-helper.js";
 import { RESPONSE_ERROR_CODES } from "./item-type-errors.js";
 
@@ -110,14 +113,13 @@ export function normalizeSemanticDifferentialResponse(body) {
         : { value: body.value, justification };
 }
 
-function onScale(value, points) {
-    return Number.isInteger(value) && value >= 1 && value <= points;
-}
-
 /**
- * The statistics of the responses to one semantic differential item. Pass
- * each participant's current response once (the latest iteration); a body
- * whose value is not on the scale is left out.
+ * The statistics of the responses to one semantic differential item, as
+ * GET /phases/:id/stats gives them: the aggregate of the shared module
+ * (common/modules/item-statistics/semantic-differential.js), which the
+ * teacher dashboards read too, without the participants behind each point.
+ * Pass each participant's current response body once (the latest
+ * iteration); a body whose value is not on the scale is left out.
  *
  * - `count`: the responses counted;
  * - `completeCount`: those with a justification when the definition requires
@@ -125,48 +127,24 @@ function onScale(value, points) {
  *   each question;
  * - `distribution`: how many responses picked each point, from 1 to `points`;
  * - `mean`, `standardDeviation` (population) and `coefficientOfVariation`
- *   (standard deviation over mean), as the dashboard's group statistics
- *   compute them (ethicapp/frontend/assets/js/helpers/group-phase-statistics.js),
- *   unrounded; null without responses.
+ *   (standard deviation over mean), unrounded; null without responses.
  *
  * @param {object} definition
  * @param {Array<{ value: number, justification?: string }>} responses
  */
 export function semanticDifferentialStatistics(definition, responses) {
-    const points = definition.points;
-    const counted = (responses ?? []).filter(body => onScale(body?.value, points));
-    const distribution = Array.from({ length: points }, (_, index) => ({
-        value: index + 1,
-        count: 0,
-    }));
-    for (const { value } of counted) {
-        distribution[value - 1].count += 1;
-    }
-    const completeCount = definition.just_required
-        ? counted.filter(body => normalizedJustification(body.justification) !== null).length
-        : counted.length;
-
-    if (counted.length === 0) {
-        return {
-            count:                  0,
-            completeCount:          0,
-            distribution,
-            mean:                   null,
-            standardDeviation:      null,
-            coefficientOfVariation: null,
-        };
-    }
-    const mean = counted.reduce((sum, { value }) => sum + value, 0) / counted.length;
-    const variance = counted.reduce((sum, { value }) => sum + (value - mean) ** 2, 0)
-        / counted.length;
-    const standardDeviation = Math.sqrt(variance);
+    const statistics = itemStatistics(
+        definition,
+        (responses ?? []).map(body => ({ participantId: null, body })),
+    );
+    const distribution = statistics.distribution.map(({ value, count }) => ({ value, count }));
     return {
-        count:                  counted.length,
-        completeCount,
+        count:                  statistics.count,
+        completeCount:          statistics.completeCount,
         distribution,
-        mean,
-        standardDeviation,
-        coefficientOfVariation: standardDeviation / mean,
+        mean:                   statistics.mean,
+        standardDeviation:      statistics.standardDeviation,
+        coefficientOfVariation: statistics.coefficientOfVariation,
     };
 }
 
