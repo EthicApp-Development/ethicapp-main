@@ -686,6 +686,7 @@
 	"questionText": "Question's text",
 	"questions": "Questions",
 	"random": "Random",
+	"preserve": "Previous groups",
 	"empty_designs_message": "There are no designs yet, but you can",
 	"empty_designs_link": "create your first design",
 	"empty_archived_designs_message": "There are no archived designs yet.",
