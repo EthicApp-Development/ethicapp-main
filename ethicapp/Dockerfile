@@ -53,6 +53,9 @@ COPY ethicapp/frontend/assets/locales /app/frontend/assets/locales
 COPY ethicapp/frontend/assets/fontawesome /app/frontend/assets/fontawesome
 COPY ethicapp/frontend/assets/js/helpers /app/frontend/assets/js/helpers
 COPY ethicapp/common/modules /app/common/modules
+# The shared rich text fixtures, which the rich text editor's component test
+# loads (#1550).
+COPY canonical-schemas/rich-text /canonical-schemas/rich-text
 COPY ethicapp/teacher-app ./
 # Vitest fails a test after 5 s; this bound fails the build if something keeps
 # the run alive after the tests (#1340).
@@ -91,6 +94,10 @@ COPY ethicapp/backend /app/backend
 COPY ethicapp/common /app/common
 COPY ethicapp/frontend /app/frontend
 COPY ethicapp/scripts /app/scripts
+# The rich text editor's ProseMirror helpers (#1550), which the AngularJS
+# bundle imports from the shared frontend code; build-frontend-assets.sh
+# reads them at /frontend-shared, where the development container mounts them.
+COPY frontend-shared /frontend-shared
 COPY --from=teacher-app-build /app/teacher-app/dist /app/teacher-app/dist
 COPY database/seeds /database/seeds
 # The copies of ethicapp-ai-additions' student result schemas, against which

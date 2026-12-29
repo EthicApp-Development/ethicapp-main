@@ -64,7 +64,9 @@ services:
       - ethicapp_frontend_node_modules:/app/frontend/node_modules
       - ethicapp_teacher_app_node_modules:/app/teacher-app/node_modules
       # Shared frontend code for the teacher app's dev server, at the same
-      # paths relative to it as in the repository (#1508, epic #1501).
+      # paths relative to it as in the repository (#1508, epic #1501), and
+      # for the AngularJS asset watcher, which bundles the rich text editor's
+      # helpers from /frontend-shared (#1550).
       - ./frontend-shared:/frontend-shared:ro
       - ./ethicapp/common/modules:/ethicapp/common/modules:ro
       - uploads:/app/backend/uploads

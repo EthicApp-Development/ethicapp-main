@@ -2,7 +2,11 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import react from '@vitejs/plugin-react';
 import nginxStaticAssets from './vite/nginx-static-assets.js';
-import { SHARED_ALIASES, SHARED_PEER_DEPENDENCIES } from '../../frontend-shared/tooling/shared-config.mjs';
+import {
+  RICH_TEXT_EDITOR_PEER_DEPENDENCIES,
+  SHARED_ALIASES,
+  SHARED_PEER_DEPENDENCIES
+} from '../../frontend-shared/tooling/shared-config.mjs';
 
 // The teacher app (#1507, epic #1501). The ethicapp backend serves the build
 // under /teacher/ (backend/controllers/teacher-app.js); in development the
@@ -49,9 +53,9 @@ export default defineConfig({
     // `@ethicapp/teacher-locales/...`, `@ethicapp/teacher-fontawesome/...`
     // and `@ethicapp/teacher-helpers/...`.
     // Bare imports of shared files resolve from this app, so the bundle holds
-    // a single React and markdown-it.
+    // a single React, markdown-it and ProseMirror (the rich text editor, #1550).
     alias: TEACHER_APP_ALIASES,
-    dedupe: Object.keys(SHARED_PEER_DEPENDENCIES)
+    dedupe: [...Object.keys(SHARED_PEER_DEPENDENCIES), ...Object.keys(RICH_TEXT_EDITOR_PEER_DEPENDENCIES)]
   },
   server: {
     host: '0.0.0.0',

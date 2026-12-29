@@ -29,7 +29,8 @@ export default mergeConfig(
       environment: 'happy-dom',
       // The app's tests, and the component tests of frontend-shared/. The
       // shared `*.node-test.mjs` files stay on the Node test runner, run by
-      // ethicapp-student/frontend.
+      // ethicapp-student/frontend, and by ethicapp/frontend for those of
+      // rich-text-editor/ (#1550).
       include: ['src/**/*.test.{js,jsx}', '../../frontend-shared/**/*.test.{js,jsx}'],
       setupFiles: ['./src/test/setup.js'],
       // Tests import describe, it, expect and vi from 'vitest'.
