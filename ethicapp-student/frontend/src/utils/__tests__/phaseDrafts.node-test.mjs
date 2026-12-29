@@ -14,7 +14,7 @@ import {
   sanitizeTaskDrafts,
   unsentDrafts
 } from '../phaseDrafts.js';
-import { ANSWER_PROBLEMS } from '../semanticDifferentialAnswer.js';
+import { ANSWER_PROBLEMS } from '@ethicapp/shared/participant-items/semanticDifferentialAnswer.js';
 
 const HOUR = 60 * 60 * 1000;
 const SCOPE = { userId: 5, sessionId: 7, phaseId: 31 };

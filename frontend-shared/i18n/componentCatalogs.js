@@ -1,16 +1,40 @@
 // The texts of the shared components (#1509): `RichText`, `VideoFacade`,
-// `CaseDocumentViewer` and `CaseMaterial` read these keys, under
-// `sessionDetail.`, the group where the student app first kept them.
+// `CaseDocumentViewer`, `CaseMaterial` and the participant item views of
+// participant-items/ (#1551) read these keys, under `sessionDetail.`, the
+// group where the student app first kept them.
 //
-// An app whose catalogs lack them merges these under its own (mergeCatalogs
-// in catalogs.js), as the teacher app does (ethicapp/teacher-app/src/i18n/).
-// The student app's catalogs still hold their own copy of these texts.
+// Each app merges these under its own catalogs (mergeCatalogs in
+// catalogs.js), as the teacher app (ethicapp/teacher-app/src/i18n/) and the
+// student app (ethicapp-student/frontend/src/i18n/translations.js) do. The
+// student app's catalogs still hold their own copy of the texts of the
+// components shared before #1551, and of the keys its own views also use.
 // `__tests__/componentCatalogs.node-test.mjs` checks that every key a shared
 // file uses is here in both locales.
 import { SUPPORTED_LOCALES } from './locales.js';
 
 const enUS = {
   sessionDetail: {
+    // The participant item views (participant-items/, #1551).
+    chatAnonymousAuthor: 'Anonymous teammate',
+    chatPeerAuthor: 'Teammate',
+    externalResponseProcessingButton: 'Waiting for external feedback...',
+    instructionsLabel: 'Instructions',
+    itemUnavailable: 'This item cannot be shown in this version of the app.',
+    justificationLabel: 'Written justification',
+    justificationPlaceholder: 'Write your justification here',
+    justificationWordCountLabel: 'Current words',
+    justificationWordMinimumLabel: 'Minimum words',
+    phaseN: 'Phase',
+    previousResponsesDescription: 'These are responses submitted by your group in earlier phases.',
+    previousResponsesEmpty: 'No responses are available for this item.',
+    previousResponsesLoading: 'Loading previous phase responses...',
+    previousResponsesNoJustification: 'No written justification.',
+    previousResponsesOwnLabel: 'Your response',
+    previousResponsesSelectionLabel: 'Selected value',
+    previousResponsesTitle: 'Responses from previous phases',
+    submitResponse: 'Submit response',
+    submittingResponse: 'Submitting...',
+    // The components shared before #1551.
     attachedDocumentList: 'Attached documents',
     attachedDocumentTypeDocument: 'Google Docs document',
     attachedDocumentTypeFile: 'Google Drive file',
@@ -41,6 +65,27 @@ const enUS = {
 
 const esCL = {
   sessionDetail: {
+    // The participant item views (participant-items/, #1551).
+    chatAnonymousAuthor: 'Integrante anónimo',
+    chatPeerAuthor: 'Integrante',
+    externalResponseProcessingButton: 'Esperando retroalimentación externa...',
+    instructionsLabel: 'Instrucciones',
+    itemUnavailable: 'Este ítem no se puede mostrar en esta versión de la aplicación.',
+    justificationLabel: 'Justificación escrita',
+    justificationPlaceholder: 'Escribe tu justificación aquí',
+    justificationWordCountLabel: 'Palabras actuales',
+    justificationWordMinimumLabel: 'Mínimo de palabras',
+    phaseN: 'Fase',
+    previousResponsesDescription: 'Estas son respuestas enviadas por tu grupo en fases anteriores.',
+    previousResponsesEmpty: 'No hay respuestas disponibles para este ítem.',
+    previousResponsesLoading: 'Cargando respuestas de fases anteriores...',
+    previousResponsesNoJustification: 'Sin justificación escrita.',
+    previousResponsesOwnLabel: 'Tu respuesta',
+    previousResponsesSelectionLabel: 'Valor seleccionado',
+    previousResponsesTitle: 'Respuestas de fases anteriores',
+    submitResponse: 'Enviar respuesta',
+    submittingResponse: 'Enviando...',
+    // The components shared before #1551.
     attachedDocumentList: 'Documentos anexos',
     attachedDocumentTypeDocument: 'Documento de Google Docs',
     attachedDocumentTypeFile: 'Archivo de Google Drive',

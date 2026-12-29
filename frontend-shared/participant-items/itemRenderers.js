@@ -6,11 +6,13 @@
  * a type the server registers but this version of the app does not render,
  * gets the unavailable-item notice, so the phase's other items still show.
  *
- * Every function here is pure; PhaseView.jsx maps the renderer ids to
- * components.
+ * Every function here is pure. Each app maps the renderer ids to its own
+ * components: the student app's PhaseView.jsx to the views that keep drafts
+ * and submit, the design editor's participant preview to views that only
+ * show (#1551).
  */
-import { SEMANTIC_DIFFERENTIAL_ITEM_TYPE } from '../../../utils/semanticDifferentialAnswer.js';
-import { itemInstanceIdOf, phaseItems } from '../../../utils/phaseItems.js';
+import { SEMANTIC_DIFFERENTIAL_ITEM_TYPE } from './semanticDifferentialAnswer.js';
+import { itemInstanceIdOf, phaseItems } from './phaseItems.js';
 
 export const ITEM_RENDERERS = Object.freeze({
   semanticDifferential: 'semantic-differential'

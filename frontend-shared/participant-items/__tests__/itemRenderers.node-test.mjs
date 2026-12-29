@@ -44,7 +44,8 @@ test('a phase renders its items in order, mixing types, the first one marked', (
     ]
   };
 
-  assert.deepEqual(phaseItemViews(phase).map(({ itemInstanceId, renderer, first }) => [itemInstanceId, renderer, first]), [
+  const views = phaseItemViews(phase).map(({ itemInstanceId, renderer, first }) => [itemInstanceId, renderer, first]);
+  assert.deepEqual(views, [
     [10, ITEM_RENDERERS.semanticDifferential, true],
     [11, null, false],
     [12, ITEM_RENDERERS.semanticDifferential, false]

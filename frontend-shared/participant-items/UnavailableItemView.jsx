@@ -1,7 +1,7 @@
 // An item this version of the app cannot show (itemRenderers.js, #1377): a
 // type without a renderer, or a definition its renderer does not read. The
 // phase's other items still show, and the first item's place keeps the
-// phase's chat button.
+// phase's chat button, which the app passes as `chatAction`.
 export default function UnavailableItemView({ chatAction, t }) {
   return (
     <article>

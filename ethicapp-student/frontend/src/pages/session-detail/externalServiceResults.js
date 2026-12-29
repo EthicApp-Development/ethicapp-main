@@ -1,4 +1,4 @@
-import { itemInstanceIdOf, phaseItems } from '../../utils/phaseItems.js';
+import { itemInstanceIdOf, phaseItems } from '@ethicapp/shared/participant-items/phaseItems.js';
 
 /**
  * The external-service results a student sees in an activity (epic #1123,

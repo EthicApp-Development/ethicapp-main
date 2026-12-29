@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import PreviousPhaseResponsesAccordion from './PreviousPhaseResponsesAccordion.jsx';
-import SemanticDifferentialItemForm from './SemanticDifferentialItemForm.jsx';
-import { draftNoteFor } from '../../../utils/phaseDrafts.js';
+import SemanticDifferentialItemForm from '@ethicapp/shared/participant-items/SemanticDifferentialItemForm.jsx';
 import {
   ANSWER_PROBLEMS,
   effectiveAnswer,
   responseBody,
   savedAnswer
-} from '../../../utils/semanticDifferentialAnswer.js';
+} from '@ethicapp/shared/participant-items/semanticDifferentialAnswer.js';
+import { draftNoteFor } from '../../../utils/phaseDrafts.js';
 
 // The note under the item about its draft (draftNoteFor): by kind, and for
 // a draft that was not sent, by the reason the server would refuse it.
@@ -37,11 +36,12 @@ const FEEDBACK_MS = 2600;
  * about its draft once time ran out (#1118), and the group's answers to the
  * item in the same place of earlier phases.
  *
- * Receives the props every item renderer gets from PhaseView.jsx.
+ * Receives the props every item renderer gets from PhaseView.jsx. The form
+ * and the answer rules are shared (frontend-shared/participant-items/, #1551);
+ * this view keeps the draft and submits.
  */
 export default function SemanticDifferentialItemView({
   item,
-  itemInstanceId,
   savedResponse,
   draft,
   onDraftChange,
@@ -92,34 +92,16 @@ export default function SemanticDifferentialItemView({
 
   return (
     <SemanticDifferentialItemForm
-      itemInstanceId={itemInstanceId}
-      definition={item.definition}
-      disabled={disabled}
-      selectedValue={value}
-      justification={justification}
-      feedback={feedback}
-      draftNote={draftNote}
+      item={item}
+      answer={{ value, justification }}
+      onAnswerChange={(change) => onDraftChange?.(change)}
+      onSubmit={submit}
+      readOnly={disabled}
       submitting={submitting}
       externalResponseProcessing={Boolean(externalResponseProcessing)}
-      previousResponsesContent={
-        previousResponses?.enabled ? (
-          <>
-            <br />
-            <hr />
-            <PreviousPhaseResponsesAccordion
-              previousResponses={previousResponses.data}
-              item={item}
-              useAnonymousLabels={previousResponses.useAnonymousLabels}
-              loading={previousResponses.loading}
-              errorMessage={previousResponses.error}
-              t={t}
-            />
-          </>
-        ) : null
-      }
-      onValueChange={(nextValue) => onDraftChange?.({ value: nextValue })}
-      onJustificationChange={(nextJustification) => onDraftChange?.({ justification: nextJustification })}
-      onSubmit={submit}
+      feedback={feedback}
+      draftNote={draftNote}
+      previousResponses={previousResponses}
       chatAction={chatAction}
       t={t}
     />

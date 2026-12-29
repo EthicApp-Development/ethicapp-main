@@ -17,7 +17,7 @@ import {
 } from '../deadlineDraftSender.js';
 import { HIDDEN_TIMER_SNAPSHOT } from '../phaseClockTracker.js';
 import { createDraftOutcomeStore, draftNoteFor, unsentDrafts } from '../../../utils/phaseDrafts.js';
-import { ANSWER_PROBLEMS } from '../../../utils/semanticDifferentialAnswer.js';
+import { ANSWER_PROBLEMS } from '@ethicapp/shared/participant-items/semanticDifferentialAnswer.js';
 
 const T0 = Date.parse('2026-11-11T15:00:00.000Z');
 const SECOND = 1000;

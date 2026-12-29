@@ -1,5 +1,7 @@
-import RichText from '@ethicapp/shared/rich-text/RichText.jsx';
-import { countWords, minimumJustificationWords, scalePoints } from '../../../utils/semanticDifferentialAnswer.js';
+import RichText from '../rich-text/RichText.jsx';
+import PreviousPhaseResponsesAccordion from './PreviousPhaseResponsesAccordion.jsx';
+import { itemInstanceIdOf } from './phaseItems.js';
+import { countWords, minimumJustificationWords, scalePoints } from './semanticDifferentialAnswer.js';
 
 const DRAFT_NOTE_STYLES = {
   sending: { className: 'text-secondary', iconClass: 'fa-solid fa-paper-plane' },
@@ -8,28 +10,50 @@ const DRAFT_NOTE_STYLES = {
   open: { className: 'text-info-emphasis', iconClass: 'fa-solid fa-pen-to-square' }
 };
 
-// The form of a semantic differential item (#1377): its question, the scale
-// between its poles, the justification when the definition asks for one,
-// and the submit button. `definition` is the item instance's
-// `semantic-differential/v1` definition.
+/**
+ * The form of a semantic differential item (#1377): its question, the scale
+ * between its poles, the justification when the definition asks for one, the
+ * submit button, and the group's answers to the item in earlier phases. It
+ * keeps no state and calls no API: the app passes the answer to show and
+ * stores what the participant changes (#1551).
+ *
+ * @param {object} props
+ * @param {{ itemInstanceId: number, definition: object, order?: number }} props.item
+ *   The item instance; `definition` is its `semantic-differential/v1` definition.
+ * @param {{ value: number|null, justification: string }} [props.answer] What the form shows.
+ * @param {(change: { value: number }|{ justification: string }) => void} [props.onAnswerChange]
+ *   Called with the field the participant changed.
+ * @param {() => void} [props.onSubmit] Called by the submit button.
+ * @param {boolean} [props.readOnly] Locks the scale, the justification and the submit button.
+ * @param {boolean} [props.submitDisabled] Locks only the submit button.
+ * @param {boolean} [props.submitting] The answer is being sent.
+ * @param {boolean} [props.externalResponseProcessing] An external service is processing the answer.
+ * @param {{ type: string, message: string }|null} [props.feedback] A Bootstrap alert beside the button.
+ * @param {{ kind: string, text: string }|null} [props.draftNote] The note about the item's draft.
+ * @param {{ enabled: boolean, loading?: boolean, error?: string, data?: object|null,
+ *   useAnonymousLabels?: boolean }|null} [props.previousResponses] The group's earlier answers.
+ * @param {import('react').ReactNode} [props.chatAction] A control shown left of the submit button.
+ * @param {(key: string, params?: object) => string} props.t
+ */
 export default function SemanticDifferentialItemForm({
-  itemInstanceId,
-  definition,
-  disabled,
-  selectedValue,
-  justification,
-  feedback,
-  draftNote,
-  submitting,
-  externalResponseProcessing,
-  previousResponsesContent,
-  onValueChange,
-  onJustificationChange,
+  item,
+  answer,
+  onAnswerChange,
   onSubmit,
-  chatAction,
+  readOnly = false,
+  submitDisabled = false,
+  submitting = false,
+  externalResponseProcessing = false,
+  feedback = null,
+  draftNote = null,
+  previousResponses = null,
+  chatAction = null,
   t
 }) {
-  const fieldId = `item-${itemInstanceId}`;
+  const definition = item?.definition;
+  const selectedValue = answer?.value ?? null;
+  const justification = answer?.justification ?? '';
+  const fieldId = `item-${itemInstanceIdOf(item)}`;
   const points = scalePoints(definition);
   const wordCount = countWords(justification);
   const minimumWords = minimumJustificationWords(definition);
@@ -55,8 +79,8 @@ export default function SemanticDifferentialItemForm({
                   name={`${fieldId}-scale`}
                   className="form-check-input"
                   checked={selectedValue === scaleValue}
-                  disabled={disabled}
-                  onChange={() => onValueChange(scaleValue)}
+                  disabled={readOnly}
+                  onChange={() => onAnswerChange?.({ value: scaleValue })}
                 />
                 <label htmlFor={radioId} className="form-check-label ms-1">
                   {scaleValue}
@@ -80,8 +104,8 @@ export default function SemanticDifferentialItemForm({
             className="form-control"
             rows={3}
             value={justification}
-            readOnly={disabled}
-            onChange={(event) => onJustificationChange(event.target.value)}
+            readOnly={readOnly}
+            onChange={(event) => onAnswerChange?.({ justification: event.target.value })}
             placeholder={t('sessionDetail.justificationPlaceholder')}
           />
           <div className="d-flex justify-content-between align-items-center mt-2 gap-2 flex-wrap">
@@ -119,7 +143,7 @@ export default function SemanticDifferentialItemForm({
         <button
           type="button"
           className="btn btn-primary btn-sm"
-          disabled={disabled || submitting || externalResponseProcessing}
+          disabled={readOnly || submitDisabled || submitting || externalResponseProcessing}
           onClick={onSubmit}
         >
           <span className="d-inline-flex align-items-center gap-2">
@@ -139,7 +163,20 @@ export default function SemanticDifferentialItemForm({
         </button>
       </div>
 
-      {previousResponsesContent}
+      {previousResponses?.enabled ? (
+        <>
+          <br />
+          <hr />
+          <PreviousPhaseResponsesAccordion
+            previousResponses={previousResponses.data}
+            item={item}
+            useAnonymousLabels={previousResponses.useAnonymousLabels}
+            loading={previousResponses.loading}
+            errorMessage={previousResponses.error}
+            t={t}
+          />
+        </>
+      ) : null}
 
       <hr className="my-3" />
     </article>

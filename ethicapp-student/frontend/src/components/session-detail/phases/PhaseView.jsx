@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
+import PhaseInstructions from '@ethicapp/shared/participant-items/PhaseInstructions.jsx';
+import UnavailableItemView from '@ethicapp/shared/participant-items/UnavailableItemView.jsx';
+import { ITEM_RENDERERS, phaseItemViews } from '@ethicapp/shared/participant-items/itemRenderers.js';
+import { savedResponsesByItemInstanceId } from '@ethicapp/shared/participant-items/phaseItems.js';
 import { legacyUserApi } from '../../../api/studentApi.js';
 import PhaseChatOverlay from './PhaseChatOverlay.jsx';
-import PhaseInstructions from './PhaseInstructions.jsx';
 import SemanticDifferentialItemView from './SemanticDifferentialItemView.jsx';
-import UnavailableItemView from './UnavailableItemView.jsx';
-import { ITEM_RENDERERS, phaseItemViews } from './itemRenderers.js';
 import { isPhaseAnonymous } from '../../../utils/phaseAnonymity.js';
 import { unsentDrafts } from '../../../utils/phaseDrafts.js';
-import { savedResponsesByItemInstanceId } from '../../../utils/phaseItems.js';
 
-// The component of each renderer id of itemRenderers.js, which holds the
-// registry of item types. An item without a renderer gets
-// UnavailableItemView.
+// The component of each renderer id of itemRenderers.js
+// (frontend-shared/participant-items/), which holds the registry of item
+// types. An item without a renderer gets UnavailableItemView.
 const ITEM_RENDERER_COMPONENTS = {
   [ITEM_RENDERERS.semanticDifferential]: SemanticDifferentialItemView
 };
