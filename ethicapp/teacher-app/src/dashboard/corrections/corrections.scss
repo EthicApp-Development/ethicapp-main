@@ -7,8 +7,34 @@
 $chip-border: #c8cfdc;
 
 .dashboard-modal {
+  // Bootstrap 5.3 defines the modal's custom properties on `.modal`, which
+  // a <dialog> has no use for: they are set here, with the values Bootstrap
+  // compiles for `.modal`, so `.modal-content`, `.modal-header`,
+  // `.modal-body` and `.modal-footer` draw as in any Bootstrap modal and
+  // follow the theme's `--bs-*` properties.
+  --bs-modal-padding: 1rem;
+  --bs-modal-color: var(--bs-body-color);
+  --bs-modal-bg: var(--bs-body-bg);
+  --bs-modal-border-color: var(--bs-border-color-translucent);
+  --bs-modal-border-width: var(--bs-border-width);
+  --bs-modal-border-radius: var(--bs-border-radius-lg);
+  --bs-modal-box-shadow: var(--bs-box-shadow);
+  --bs-modal-inner-border-radius: calc(var(--bs-border-radius-lg) - (var(--bs-border-width)));
+  --bs-modal-header-padding-x: 1rem;
+  --bs-modal-header-padding-y: 1rem;
+  --bs-modal-header-padding: 1rem 1rem;
+  --bs-modal-header-border-color: var(--bs-border-color);
+  --bs-modal-header-border-width: var(--bs-border-width);
+  --bs-modal-title-line-height: 1.5;
+  --bs-modal-footer-gap: 0.5rem;
+  --bs-modal-footer-bg: transparent;
+  --bs-modal-footer-border-color: var(--bs-border-color);
+  --bs-modal-footer-border-width: var(--bs-border-width);
+
+  // The <dialog> itself only places the content: it draws nothing.
   background: transparent;
   border: 0;
+  color: var(--bs-modal-color);
   max-height: calc(100vh - 2rem);
   max-width: none;
   overflow: visible;
@@ -24,16 +50,21 @@ $chip-border: #c8cfdc;
     width: min(560px, calc(100vw - 2rem));
   }
 
+  // A dialog taller than the window scrolls in its body; the header and the
+  // footer stay in view.
   .modal-content {
+    box-shadow: var(--bs-modal-box-shadow);
     max-height: calc(100vh - 2rem);
   }
 
-  .modal-body {
-    overflow-y: auto;
+  .modal-header,
+  .modal-footer {
+    flex-shrink: 0;
   }
 
-  .modal-footer {
-    gap: 8px;
+  .modal-body {
+    min-height: 0;
+    overflow-y: auto;
   }
 
   .dashboard-chip {
@@ -60,6 +91,12 @@ $chip-border: #c8cfdc;
   &:disabled {
     opacity: 0.75;
   }
+}
+
+// The header's border already separates the first fieldset.
+.modal-body > .correction-fieldset:first-child {
+  border-top: 0;
+  padding-top: 0;
 }
 
 .correction-points {
