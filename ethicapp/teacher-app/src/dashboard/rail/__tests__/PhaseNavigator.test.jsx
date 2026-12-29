@@ -97,8 +97,8 @@ describe('the phase pills', () => {
 describe('the folded rail', () => {
   it('is a strip of phase dots, with nothing else', async () => {
     const user = userEvent.setup();
-    await renderRail({ railFolded: true });
-    const rail = screen.getByRole('complementary', { name: 'Phases and phase context' });
+    const view = await renderRail({ railFolded: true });
+    const rail = view.container.querySelector('.dashboard-rail');
     const dots = within(rail).getByRole('navigation', { name: 'Phases' });
 
     expect(rail).toHaveClass('dashboard-rail-folded');

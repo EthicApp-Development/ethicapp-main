@@ -31,6 +31,9 @@ function renderPage({ path = '/activities/10', change = () => {} } = {}) {
   server.descriptor = { ...server.descriptor, name: 'Ética en la práctica', description: 'Sección 3', code: 'k00211' };
   change(server);
   const client = createFakeApiClient(server);
+  // The rail's reads besides the store (05/12).
+  client.handlers['GET /activities/10/launch-notice'] = () => ({ servicesNotRunning: [] });
+  client.handlers['GET /designs/7/case'] = () => ({ status: 'ok', result: null });
   stubFetch(client);
   const socket = createFakeSocket();
   const realtime = createTeacherRealtime({
@@ -110,6 +113,75 @@ describe('ActivityDashboardPage', () => {
       .toHaveLength(2));
     expect(within(table).queryByRole('cell', { name: 'Ana' })).toBeNull();
     expect(row('group_label 1')).toBeInTheDocument();
+  });
+
+  it('moves the table to the phase selected in the navigator, and to each new phase', async () => {
+    const { server, socket } = renderPage();
+    const responses = screen.getByRole('tabpanel', { name: 'responses_title_text' });
+    const table = await within(responses).findByRole('table');
+    expect(within(table).getByRole('cell', { name: 'group_label 1' })).toBeInTheDocument();
+    act(() => socket.simulateConnect());
+
+    const navigator = within(screen.getByRole('complementary', { name: 'dashboard_rail_label' }))
+      .getByRole('region', { name: 'dashboard_phases_title' });
+    const phases = () => within(navigator).getAllByRole('button');
+    expect(phases()).toHaveLength(3);
+    expect(phases()[1]).toHaveAttribute('aria-current', 'true');
+    expect(phases()[2]).toBeDisabled();
+
+    // Phase 1, an individual phase: no group rows, Ana's earlier answer.
+    fireEvent.click(phases()[0]);
+    await waitFor(() => expect(within(responses).queryByRole('cell', { name: 'group_label 1' })).toBeNull());
+    expect(phases()[0]).toHaveAttribute('aria-current', 'true');
+    const anaRow = within(responses).getByRole('cell', { name: 'Ana' }).closest('tr');
+    expect(within(anaRow).getByText('2')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'dashboard_phases_title' })).toBeNull();
+
+    // A phase start selects the new phase, here a team phase again.
+    server.startPhase3();
+    act(() => socket.serverEmit('onPhaseTransition', {
+      sessionId: 10, phaseId: 42, phaseNumber: 3, reason: 'teacher'
+    }));
+    await waitFor(() => expect(phases()[2]).toHaveAttribute('aria-current', 'true'));
+    expect(phases()[2]).toBeEnabled();
+    await waitFor(() => expect(within(responses).getByRole('cell', { name: 'group_label 1' })).toBeInTheDocument());
+  });
+
+  it('shows the phases as pills above the tabs and the cards as sections below 1200 px', async () => {
+    installMatchMedia(1024);
+    renderPage();
+    const responses = screen.getByRole('tabpanel', { name: 'responses_title_text' });
+    await within(responses).findByRole('table');
+
+    const pills = screen.getByRole('navigation', { name: 'dashboard_phases_title' });
+    expect(pills.compareDocumentPosition(screen.getByRole('tablist'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.queryByRole('region', { name: 'dashboard_phases_title' })).toBeNull();
+    const sections = screen.getByRole('complementary', { name: 'dashboard_sections_label' });
+    expect(within(sections).getByRole('button', { name: /^dashboard_this_phase_title/ }))
+      .toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(within(pills).getAllByRole('button')[0]);
+    await waitFor(() => expect(within(responses).queryByRole('cell', { name: 'group_label 1' })).toBeNull());
+    expect(within(pills).getAllByRole('button')[0]).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('keeps the rail\'s cards as they were when the window crosses 1200 px', async () => {
+    const media = installMatchMedia(1920);
+    renderPage();
+    await within(screen.getByRole('tabpanel', { name: 'responses_title_text' })).findByRole('table');
+    const activityCard = () => screen.getByRole('button', { name: /^dashboard_activity_card_title/ });
+
+    fireEvent.click(activityCard());
+    expect(activityCard()).toHaveAttribute('aria-expanded', 'true');
+
+    act(() => media.resize(1024));
+    const sections = screen.getByRole('complementary', { name: 'dashboard_sections_label' });
+    expect(within(sections).getByRole('button', { name: /^dashboard_activity_card_title/ }))
+      .toHaveAttribute('aria-expanded', 'true');
+
+    act(() => media.resize(1920));
+    expect(screen.getByRole('complementary', { name: 'dashboard_rail_label' })).toBeInTheDocument();
+    expect(activityCard()).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('goes back to the responses, and says so, when the deadline starts the next phase', async () => {

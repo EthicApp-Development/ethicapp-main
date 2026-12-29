@@ -132,8 +132,8 @@ describe('the "This phase" card', () => {
 
   it('is a collapsed section below 1200 px that opens whole', async () => {
     const user = userEvent.setup();
-    await renderRail({ layout: 'narrow', prepare: prepareSecondPhase });
-    const sections = screen.getByRole('complementary', { name: 'Phase and activity context' });
+    const view = await renderRail({ layout: 'narrow', prepare: prepareSecondPhase });
+    const sections = view.container.querySelector('.dashboard-rail-sections');
     const card = within(sections).getByRole('region', { name: /This phase/ });
     const disclosure = within(card).getByRole('button', { name: /This phase/ });
 

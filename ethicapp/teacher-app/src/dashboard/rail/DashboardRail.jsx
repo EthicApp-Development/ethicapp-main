@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { defaultPhaseContextExpanded } from '@ethicapp/teacher-helpers/activity-dashboard.js';
 import { CaseVideosProvider } from '@ethicapp/shared/videos/CaseVideosContext.jsx';
-import { useTranslation } from '../../i18n/useTranslation.js';
 import { useActivitySnapshot } from '../state/hooks.js';
 import { selectDescriptor } from '../state/selectors.js';
 import ActivityCard from './ActivityCard.jsx';
@@ -20,6 +19,9 @@ function viewportWidth() {
 
 /**
  * The activity dashboard's rail (#1528, epic #1502).
+ *
+ * The page's DashboardLayout places it and names its landmark: the left
+ * column from 1200 px, under the main area below.
  *
  * - `layout="wide"` (from 1200 px): the left column, with the phase
  *   navigator and the cards "This phase", "AI services" and "Activity". "This
@@ -41,7 +43,6 @@ export default function DashboardRail({
   railFolded = false,
   api = railApi
 }) {
-  const { t } = useTranslation();
   const state = useActivitySnapshot(store);
   const descriptor = selectDescriptor(state);
   const designCase = useDesignCase(store, api, descriptor?.designId);
@@ -53,17 +54,14 @@ export default function DashboardRail({
 
   if (!narrow && railFolded) {
     return (
-      <aside className="dashboard-rail dashboard-rail-folded" aria-label={t('dashboard_rail_label')}>
+      <div className="dashboard-rail dashboard-rail-folded">
         <PhaseDots store={store} selectedPhaseId={selectedPhaseId} onSelectPhase={onSelectPhase} />
-      </aside>
+      </div>
     );
   }
 
   return (
-    <aside
-      className={narrow ? 'dashboard-rail-sections' : 'dashboard-rail'}
-      aria-label={t(narrow ? 'dashboard_sections_label' : 'dashboard_rail_label')}
-    >
+    <div className={narrow ? 'dashboard-rail-sections' : 'dashboard-rail'}>
       {!narrow && <PhaseNavigator store={store} selectedPhaseId={selectedPhaseId} onSelectPhase={onSelectPhase} />}
       <CaseVideosProvider videos={designCase?.videos}>
         <ThisPhaseCard
@@ -90,6 +88,6 @@ export default function DashboardRail({
         open={openSections.activity}
         onToggle={toggleSection('activity')}
       />
-    </aside>
+    </div>
   );
 }
