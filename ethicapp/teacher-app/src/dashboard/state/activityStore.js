@@ -624,7 +624,8 @@ export function createActivityStore({
       await reloadPhaseState({ refreshExtras: [restarted] });
       await refreshClock();
       const stillCurrent = sameId(state.descriptor?.currentPhase?.id, restarted);
-      const notice = phaseTransitionNotice(sessionId, state.descriptor, stillCurrent ? TRANSITION_REASONS.RESTART : null);
+      const reason = stillCurrent ? TRANSITION_REASONS.RESTART : null;
+      const notice = phaseTransitionNotice(sessionId, state.descriptor, reason);
       if (notice) {
         emitNotice(ACTIVITY_NOTICES.PHASE_TRANSITION, { ...notice, own: true });
       }

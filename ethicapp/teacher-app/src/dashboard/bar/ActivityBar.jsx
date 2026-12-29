@@ -3,6 +3,7 @@ import { activityStatus, currentPhaseSummary } from '@ethicapp/teacher-helpers/a
 import { watchActivityBarLayout } from '@ethicapp/teacher-helpers/activity-bar-layout.js';
 import { activityTitleParts, activityTitleText } from '@ethicapp/teacher-helpers/activity-title.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
+import PhaseRestartButton from '../corrections/PhaseRestartButton.jsx';
 import { NEXT_PHASE_OUTCOMES } from '../state/activityStore.js';
 import { useActivitySnapshot } from '../state/hooks.js';
 import {
@@ -183,6 +184,13 @@ export default function ActivityBar({ store, sessionId, onToast, api, now }) {
               focusReports={focusReports}
               onStartNextPhase={startNextPhase}
               onEndActivity={endActivity}
+              restartControl={(
+                <PhaseRestartButton
+                  store={store}
+                  onToast={onToast}
+                  disabled={Boolean(state.pending.nextPhase || state.pending.finish)}
+                />
+              )}
             />
           )}
         </div>

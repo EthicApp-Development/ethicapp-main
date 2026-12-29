@@ -163,7 +163,7 @@ function ActivityDashboard({ sessionId }) {
               />
             )}
             caseMaterial={activityCase ? <CaseTab caseId={activityCase.id} /> : null}
-            design={<ActivityDesignTab store={store} />}
+            design={<ActivityDesignTab store={store} onToast={showToast} />}
             participants={<ParticipantsTab store={store} />}
           />
         )}

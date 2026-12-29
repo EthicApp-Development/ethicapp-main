@@ -8,8 +8,9 @@ import HoldToConfirmButton from './HoldToConfirmButton.jsx';
  * `activity-controls` directive: while the activity runs, start the next
  * phase (not on the last one) and end the activity, both held for 2.5 s;
  * once it is finished, "Activity reports", which leads to the AngularJS
- * reports page as today. Restarting a phase comes with the corrections
- * (11/12 of the epic).
+ * reports page as today. `restartControl`, "Restart phase" (11/12 of the
+ * epic, src/dashboard/corrections/PhaseRestartButton.jsx), sits between
+ * them while the activity runs.
  *
  * `focusReports` moves the focus to the reports button when it appears, as
  * after the teacher ended the activity from the keyboard.
@@ -21,6 +22,7 @@ export default function ActivityControls({
   pending = {},
   onStartNextPhase,
   onEndActivity,
+  restartControl = null,
   focusReports = false,
   navigate = (url) => window.location.assign(url)
 }) {
@@ -64,6 +66,7 @@ export default function ActivityControls({
           {t('start_next_phase_button')}
         </HoldToConfirmButton>
       )}
+      {restartControl}
       <HoldToConfirmButton
         tone="danger"
         iconClassName="fa-solid fa-stop-circle"

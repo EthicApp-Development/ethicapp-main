@@ -34,8 +34,10 @@ function ItemDetails({ item }) {
  * (I1, I2… as the response table's columns), its text and its details, and
  * "Edited" when the activity corrected it (epic #1414). `item` is an entry
  * of activityDesignView's `phase.items` (helpers/activity-design-view.js).
+ * With `onEdit` (11/12), "Edit" opens its change dialog when the item
+ * carries the capability; `phaseNumber` names it for screen readers.
  */
-export default function DesignItem({ item }) {
+export default function DesignItem({ item, phaseNumber = null, onEdit = null }) {
   const { t } = useTranslation();
 
   return (
@@ -57,6 +59,17 @@ export default function DesignItem({ item }) {
         )}
       </div>
       <ItemDetails item={item} />
+      {onEdit && item.capabilities?.text && (
+        <button
+          type="button"
+          className="btn btn-outline-secondary btn-sm dashboard-design-item-action"
+          aria-label={t('corrections_correct_item_label', { number: item.number, phase: phaseNumber })}
+          onClick={() => onEdit(item)}
+        >
+          <i className="fa-solid fa-pen me-1" aria-hidden="true" />
+          {t('corrections_correct_item')}
+        </button>
+      )}
     </li>
   );
 }

@@ -491,7 +491,10 @@ describe('followCorrection', () => {
     server.descriptor = {
       ...server.descriptor,
       phases: server.descriptor.phases.map((phase) => (phase.id === 41
-        ? { ...phase, items: phase.items.map((entry) => (entry.itemInstanceId === 90 ? { ...entry, revision: 2 } : entry)) }
+        ? {
+          ...phase,
+          items: phase.items.map((entry) => (entry.itemInstanceId === 90 ? { ...entry, revision: 2 } : entry))
+        }
         : phase))
     };
 
@@ -512,7 +515,9 @@ describe('followCorrection', () => {
       items: [],
       instructionsCorrected: false
     }]);
-    expect(selectPhaseData(store.getState(), 41, translate).items.find((entry) => entry.itemInstanceId === 90).revision).toBe(2);
+    const { items } = selectPhaseData(store.getState(), 41, translate);
+    const corrected = items.find((entry) => entry.itemInstanceId === 90);
+    expect(corrected.revision).toBe(2);
   });
 
   it('reads a restart this dashboard made with the clock, and notifies the restart as its own', async () => {
@@ -546,7 +551,8 @@ describe('followCorrection', () => {
       own: true
     }]);
     expect(store.getState().clock.startedAt).toBe('2026-12-29T10:06:00.000Z');
-    expect(selectPhaseData(store.getState(), 41, translate).items.map((phaseItem) => phaseItem.itemInstanceId)).toEqual([190, 191]);
+    const items = selectPhaseData(store.getState(), 41, translate).items;
+    expect(items.map((phaseItem) => phaseItem.itemInstanceId)).toEqual([190, 191]);
     expect(participantRows(store, 41).map((row) => [row.userId, row.r1])).toEqual([[1, null], [2, null]]);
   });
 
