@@ -24,7 +24,6 @@
 // true`) with the messages of its room, `totalChatCount`, and its figures
 // per item (helpers/group-phase-statistics.js).
 
-import Enumerable from "linq";
 
 import { itemAnswer } from "./dashboard-item-views.js";
 import { addGroupItemStatistics } from "./group-phase-statistics.js";
@@ -185,13 +184,15 @@ export function updateGroupStatistics(data, translator, chatMessageCount = null,
     const { byGroup } = chatMessageTotals(chatMessageCount, chatRooms);
     const filteredData = data.filter(user => !user.groupStatistics);
 
-    const groupedData = Enumerable.from(filteredData)
-        .groupBy(
-            user => user.groupId,
-            user => user,
-            (groupId, users) => ({ groupId, users: users.toArray() })
-        )
-        .toArray();
+    // Groups in the order their id first appears.
+    const usersByGroup = new Map();
+    filteredData.forEach(user => {
+        if (!usersByGroup.has(user.groupId)) {
+            usersByGroup.set(user.groupId, []);
+        }
+        usersByGroup.get(user.groupId).push(user);
+    });
+    const groupedData = Array.from(usersByGroup, ([groupId, users]) => ({ groupId, users }));
 
     return groupedData.flatMap(({ groupId, users }) => {
         if (groupId === null || groupId === undefined) {

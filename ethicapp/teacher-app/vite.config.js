@@ -38,15 +38,6 @@ export const TEACHER_APP_ALIASES = Object.freeze({
   '@ethicapp/teacher-helpers': TEACHER_HELPERS_DIR
 });
 
-// Packages the helpers import that the teacher app does not install, each
-// replaced by a module of the app that does what the helpers use of it.
-// dashboard-data-joiners.js groups rows with `linq`; the AngularJS app
-// installs it, and the shim covers its `from(...).groupBy(...).toArray()`.
-// Drop an entry when its helper no longer imports the package.
-export const HELPER_PACKAGE_SHIMS = Object.freeze({
-  linq: fileURLToPath(new URL('./src/dashboard/state/linqShim.js', import.meta.url))
-});
-
 export default defineConfig({
   // The shared logo, favicons, manifest and font from nginx/static, under
   // `vite` and `vite preview` only (#999).
@@ -55,10 +46,10 @@ export default defineConfig({
   resolve: {
     // `@ethicapp/shared/...`, `@ethicapp/common/...`,
     // `@ethicapp/teacher-locales/...`, `@ethicapp/teacher-fontawesome/...`
-    // and `@ethicapp/teacher-helpers/...`, plus the helpers' package shims.
+    // and `@ethicapp/teacher-helpers/...`.
     // Bare imports of shared files resolve from this app, so the bundle holds
     // a single React and markdown-it.
-    alias: { ...TEACHER_APP_ALIASES, ...HELPER_PACKAGE_SHIMS },
+    alias: TEACHER_APP_ALIASES,
     dedupe: Object.keys(SHARED_PEER_DEPENDENCIES)
   },
   server: {

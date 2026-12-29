@@ -10,7 +10,6 @@ It ports `ActivityStateService` and the loading and event handling of `Dashboard
 - `activityStore.js`: `createActivityStore`, one store per open activity.
 - `selectors.js`: what components read from a store's state.
 - `hooks.js`: the React hooks.
-- `linqShim.js`: the part of `linq` that `dashboard-data-joiners.js` uses; `vite.config.js` resolves `linq` to it.
 
 ## Using it
 
