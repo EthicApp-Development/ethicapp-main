@@ -1,9 +1,10 @@
-// The "Por participante" view of the Respuestas tab (#1529, epic #1502): the
-// responses toolbar and the selected phase's table, frames A to C of the
-// dashboard proposal (docs/design/teacher-activity-dashboard/). It ports the
+// The Respuestas tab (#1529, epic #1502): the responses toolbar and, under
+// it, the selected phase's "Por participante" table, frames A to C of the
+// dashboard proposal (docs/design/teacher-activity-dashboard/), or its "Por
+// ítem" panels, frames G to K (#1532, ../../itemViews/). The table ports the
 // AngularJS toolbar of activity.view.html and the `individual-phase-table`
-// and `group-phase-table` directives. The rows come from the dashboard state
-// (src/dashboard/state/) and follow it live; the names come from the page's
+// and `group-phase-table` directives. Both follow the dashboard state
+// (src/dashboard/state/) live; the names come from the page's
 // HiddenNamesProvider (../hiddenNames.jsx).
 import { useDeferredValue, useMemo, useState } from 'react';
 import {
@@ -13,15 +14,20 @@ import {
   phaseResponseCounts
 } from '@ethicapp/teacher-helpers/activity-dashboard.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
+import ItemPanels from '../../itemViews/ItemPanels.jsx';
 import { DASHBOARD_LAYOUTS } from '../../page/useDashboardLayout.js';
 import { LOAD_STATUS } from '../../state/activityStore.js';
 import { useActivitySnapshot, usePhaseData, useStartedPhases } from '../../state/hooks.js';
 import { useHiddenNames } from '../hiddenNames.jsx';
 import ResponsesTable from './ResponsesTable.jsx';
 import ResponsesToolbar from './ResponsesToolbar.jsx';
+import { RESULTS_VIEWS, useResultsView } from './useResultsView.js';
 import './responses.scss';
 
 const NO_IDS = new Set();
+
+// The item panels' marks select nothing until the selection exists (#1533).
+function ignoreSelection() {}
 
 function idSet(ids) {
   if (!ids) {
@@ -31,8 +37,9 @@ function idSet(ids) {
 }
 
 /**
- * The toolbar and the table of the phase `phaseId`, inside a
- * HiddenNamesProvider.
+ * The toolbar and the table, or the item panels, of the phase `phaseId`,
+ * inside a HiddenNamesProvider. The toolbar's switch chooses between them,
+ * and the browser keeps the teacher's choice (useResultsView.js).
  * @param {{
  *   store: object,
  *   phaseId: number|null,
@@ -65,6 +72,7 @@ export default function ResponsesView({
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
   const highlighted = useMemo(() => idSet(highlightedParticipantIds), [highlightedParticipantIds]);
+  const [resultsView, setResultsView] = useResultsView(phase);
 
   if (!phase) {
     // Before the first phase starts, as the AngularJS dashboard says.
@@ -76,13 +84,16 @@ export default function ResponsesView({
   const rows = displayRows(phase);
   const shownRows = filterRowsByParticipant(rows, deferredQuery);
   const searching = deferredQuery.trim() !== '';
-  const noMatch = searching && participantMatchCount({ state: rows }, deferredQuery) === 0;
+  const byParticipant = resultsView === RESULTS_VIEWS.PARTICIPANTS;
+  const noMatch = byParticipant && searching && participantMatchCount({ state: rows }, deferredQuery) === 0;
 
   return (
     <div className={`responses-view responses-view-${layout === DASHBOARD_LAYOUTS.NARROW ? 'narrow' : 'wide'}`}>
       <ResponsesToolbar
         phase={phase}
         counts={phaseResponseCounts(phase)}
+        resultsView={resultsView}
+        onResultsViewChange={setResultsView}
         query={query}
         onQueryChange={setQuery}
         namesHidden={namesHidden}
@@ -96,9 +107,20 @@ export default function ResponsesView({
           </button>
         </p>
       )}
-      {rows.length === 0 ? (
-        <p className="text-body-secondary">{t('waiting_for_responses_text')}</p>
-      ) : (
+      {rows.length === 0 && <p className="text-body-secondary">{t('waiting_for_responses_text')}</p>}
+      {rows.length > 0 && !byParticipant && (
+        // Keyed by phase: the expanded panel and each panel's view start
+        // over in another phase.
+        <ItemPanels
+          key={phaseId}
+          store={store}
+          phaseId={phaseId}
+          phase={phase}
+          selection={null}
+          onSelect={ignoreSelection}
+        />
+      )}
+      {rows.length > 0 && byParticipant && (
         <ResponsesTable
           phase={phase}
           rows={shownRows}

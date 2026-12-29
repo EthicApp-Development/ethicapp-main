@@ -2,7 +2,7 @@
 // fake server and socket (src/dashboard/state/__tests__/activityFixtures.js),
 // with the teacher catalogs in Spanish.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nContext } from '@ethicapp/shared/i18n/i18nContext.js';
 import { createCatalogTranslator } from '@ethicapp/shared/i18n/translator.js';
 import { TEACHER_CATALOGS } from '../../../i18n/catalogs.js';
@@ -10,6 +10,18 @@ import { LOAD_STATUS } from '../../state/activityStore.js';
 import { createServer, response, setupStore } from '../../state/__tests__/activityFixtures.js';
 import { HiddenNamesProvider } from '../hiddenNames.jsx';
 import ResponsesView from '../table/ResponsesView.jsx';
+import { RESULTS_VIEWS } from '../table/useResultsView.js';
+import { storageWithResultsView } from './fakeStorage.js';
+
+// These tests read the table: the teacher chose Por participante (#1532).
+// The item panels have their own tests (src/dashboard/itemViews/__tests__/).
+beforeEach(() => {
+  vi.stubGlobal('localStorage', storageWithResultsView(RESULTS_VIEWS.PARTICIPANTS));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const SPANISH = Object.freeze({ locale: 'es_CL', t: createCatalogTranslator(TEACHER_CATALOGS, 'es_CL', 'en_US') });
 const ENGLISH = Object.freeze({ locale: 'en_US', t: createCatalogTranslator(TEACHER_CATALOGS, 'en_US', 'en_US') });

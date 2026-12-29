@@ -5,6 +5,8 @@ import { createFakeSocket } from '../../../realtime/__tests__/fakeSocket.js';
 import { TeacherRealtimeContext } from '../../../realtime/TeacherRealtimeContext.js';
 import { createTeacherRealtime } from '../../../realtime/teacherRealtime.js';
 import { createFakeApiClient, createServer, refusal, response } from '../../state/__tests__/activityFixtures.js';
+import { storageWithResultsView } from '../../responses/__tests__/fakeStorage.js';
+import { RESULTS_VIEWS } from '../../responses/table/useResultsView.js';
 import ActivityDashboardPage from '../ActivityDashboardPage.jsx';
 import { installMatchMedia } from './fakeMatchMedia.js';
 
@@ -59,6 +61,8 @@ describe('ActivityDashboardPage', () => {
   beforeEach(() => {
     document.title = 'EthicApp';
     installMatchMedia(1920);
+    // These tests read the table: the teacher chose Por participante (#1532).
+    vi.stubGlobal('localStorage', storageWithResultsView(RESULTS_VIEWS.PARTICIPANTS));
   });
 
   afterEach(() => {
