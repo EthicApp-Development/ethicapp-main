@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "node --test \"assets/js/**/*.node-test.mjs\""
+    "test": "node --import ./test/register-shared-aliases.mjs --test \"assets/js/**/*.node-test.mjs\" \"../../frontend-shared/rich-text-editor/**/*.node-test.mjs\""
   },
   "keywords": [],
   "author": "",

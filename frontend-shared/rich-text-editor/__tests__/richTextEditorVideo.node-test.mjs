@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { EditorState, NodeSelection, TextSelection } from "prosemirror-state";
 
-import { richTextSchema as schema } from "../rich-text-editor-schema.js";
-import { docFromText, markdownFromDoc } from "../rich-text-markdown.js";
+import { richTextSchema as schema } from "../richTextEditorSchema.js";
+import { docFromText, markdownFromDoc } from "../richTextMarkdown.js";
 import {
     VideoCardView, insertVideo, trailingParagraphPlugin, withTrailingParagraph,
-} from "../rich-text-editor-video.js";
+} from "../richTextEditorVideo.js";
 
 const MARKDOWN = "text/markdown";
 const ID = "M7lc1UVf-VE";

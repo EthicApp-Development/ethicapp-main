@@ -2,14 +2,14 @@
 // the plugin that keeps a paragraph after the last video, and the node view
 // that draws a video as a card.
 //
-// A video is a top-level atom block (rich-text-editor-schema.js). Its card
+// A video is a top-level atom block (richTextEditorSchema.js). Its card
 // shows an editable title, the "YouTube" label, the duration when the case
 // knows it, a warning when the case does not hold the video or YouTube reports
 // it unavailable, and a remove button. Keyboard users can also select the card
 // with the arrow keys and delete it with Backspace or Delete.
 
 import { NodeSelection, Plugin, Selection } from "prosemirror-state";
-import { canonicalYoutubeUrl, isYoutubeVideoId } from "../../../../common/modules/youtube-urls.js";
+import { canonicalYoutubeUrl, isYoutubeVideoId } from "@ethicapp/common/youtube-urls.js";
 
 // ─── Commands ───────────────────────────────────────────────────────────────
 
@@ -130,7 +130,7 @@ function icon(document, className) {
 /**
  * The node view of a video. `context.translate(key)` gives translated labels,
  * and `context.status(videoId)` what `embeddedVideoStatus` of
- * case-video-embeds.js reports for it.
+ * ethicapp/frontend/assets/js/helpers/case-video-embeds.js reports for it.
  */
 export class VideoCardView {
     constructor(node, view, getPos, context) {

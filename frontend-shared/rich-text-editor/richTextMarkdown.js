@@ -7,10 +7,10 @@
 //   its meaning if more CommonMark constructs are enabled later;
 // - a video (#787) is its own paragraph holding only a link to it.
 
-import { parseRichText } from "./rich-text.js";
+import { parseRichText } from "../rich-text/richText.js";
 import {
     canonicalYoutubeUrl, isYoutubeVideoId,
-} from "../../../../common/modules/youtube-urls.js";
+} from "@ethicapp/common/youtube-urls.js";
 
 // ─── Loading ────────────────────────────────────────────────────────────────
 

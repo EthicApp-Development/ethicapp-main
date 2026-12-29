@@ -8,7 +8,7 @@
 // `toDOM` and `parseDOM` only carry it through copy and paste.
 
 import { Schema } from "prosemirror-model";
-import { isYoutubeVideoId } from "../../../../common/modules/youtube-urls.js";
+import { isYoutubeVideoId } from "@ethicapp/common/youtube-urls.js";
 
 const BOLD_WEIGHT = /^(bold(er)?|[5-9]\d{2,})$/u;
 const VIDEO_ID_ATTRIBUTE = "data-rich-text-editor-video-id";

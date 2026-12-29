@@ -19,11 +19,11 @@ import { keymap } from "prosemirror-keymap";
 import { history, redo, undo } from "prosemirror-history";
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from "prosemirror-schema-list";
 
-import { richTextSchema as schema } from "../helpers/rich-text-editor-schema.js";
-import { docFromText, markdownFromDoc } from "../helpers/rich-text-markdown.js";
+import { richTextSchema as schema } from "@ethicapp/shared/rich-text-editor/richTextEditorSchema.js";
+import { docFromText, markdownFromDoc } from "@ethicapp/shared/rich-text-editor/richTextMarkdown.js";
 import {
     VideoCardView, insertVideo, trailingParagraphPlugin, withTrailingParagraph,
-} from "../helpers/rich-text-editor-video.js";
+} from "@ethicapp/shared/rich-text-editor/richTextEditorVideo.js";
 import { embeddedVideoStatus } from "../helpers/case-video-embeds.js";
 
 const TEXT_MARKDOWN = "text/markdown";
