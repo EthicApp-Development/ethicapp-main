@@ -19,9 +19,12 @@ import {
   useSelectedPhase
 } from '../state/hooks.js';
 import { selectDescriptor, selectIsFinished, selectStudentCount } from '../state/selectors.js';
+import ActivityDesignTab from '../tabs/ActivityDesignTab.jsx';
+import CaseTab from '../tabs/CaseTab.jsx';
+import { useActivityCase } from '../tabs/hooks.js';
+import ParticipantsTab from '../tabs/ParticipantsTab.jsx';
 import ActivityNotFound from './ActivityNotFound.jsx';
 import DashboardLayout from './DashboardLayout.jsx';
-import DashboardSlotPlaceholder from './DashboardSlotPlaceholder.jsx';
 import DashboardTabs from './DashboardTabs.jsx';
 import { useActivityDocumentTitle } from './useActivityDocumentTitle.js';
 import { useDashboardLayout } from './useDashboardLayout.js';
@@ -64,6 +67,8 @@ function ActivityDashboard({ sessionId }) {
   const descriptor = selectDescriptor(state);
 
   useActivityDocumentTitle(descriptor);
+  // The design's case (07/12): the Caso tab shows it, and is left out without one.
+  const activityCase = useActivityCase(store);
 
   // Starting the next phase always shows its responses, whoever started it
   // (decision of 2026-10-30); a restart keeps the tab. A phase that the
@@ -133,9 +138,9 @@ function ActivityDashboard({ sessionId }) {
             // The selected phase's toolbar and table (06/12); before the
             // first phase, how to start the activity.
             responses={<ResponsesView store={store} phaseId={phaseSelection.selectedPhaseId} layout={layout} />}
-            caseMaterial={<DashboardSlotPlaceholder />}
-            design={<DashboardSlotPlaceholder />}
-            participants={<DashboardSlotPlaceholder />}
+            caseMaterial={activityCase ? <CaseTab caseId={activityCase.id} /> : null}
+            design={<ActivityDesignTab store={store} />}
+            participants={<ParticipantsTab store={store} />}
           />
         )}
         panel={null}
