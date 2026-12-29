@@ -1372,6 +1372,8 @@
 	"dashboard_activity_card_summary": "descripción, diseño, caso, inicio",
 	"dashboard_main_tabs_label": "Vistas de la actividad",
 	"dashboard_participants_tab": "Participantes ({{count}})",
+	"dashboard_participants_empty": "Todavía no se ha unido ningún participante a la actividad.",
+	"dashboard_participants_role_participant": "Participante",
 	"dashboard_slot_pending": "Esta parte del panel todavía no está disponible aquí.",
 	"dashboard_load_failed": "No se pudo cargar la actividad. Recarga la página para intentarlo de nuevo.",
 	"dashboard_participant_search_label": "Buscar participante por nombre",

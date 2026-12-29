@@ -1372,6 +1372,8 @@
 	"dashboard_activity_card_summary": "description, design, case, launch",
 	"dashboard_main_tabs_label": "Activity views",
 	"dashboard_participants_tab": "Participants ({{count}})",
+	"dashboard_participants_empty": "No participant has joined the activity yet.",
+	"dashboard_participants_role_participant": "Participant",
 	"dashboard_slot_pending": "This part of the dashboard is not available here yet.",
 	"dashboard_load_failed": "The activity could not be loaded. Reload the page to try again.",
 	"dashboard_participant_search_label": "Search participants by name",
