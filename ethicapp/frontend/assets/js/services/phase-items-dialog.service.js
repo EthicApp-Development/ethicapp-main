@@ -162,8 +162,12 @@ export function PhaseItemsModalController($scope, $uibModalInstance, dialog) {
             }
             // The phase is in progress (it may have started meanwhile)
             // (helpers/correction-outcomes.js correctionRefusalStep).
-            const next = correctionRefusalStep({ outcome, action: CORRECTION_ACTIONS.STRUCTURAL,
-                restart, phaseStatus: phase.status });
+            const next = correctionRefusalStep({
+                outcome,
+                action:      CORRECTION_ACTIONS.STRUCTURAL,
+                restart,
+                phaseStatus: phase.status,
+            });
             if (next.step === REFUSAL_STEPS.CONFIRM_RESTART) {
                 confirmRestartStep(next.phaseId);
                 return;
