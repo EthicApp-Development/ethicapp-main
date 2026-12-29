@@ -1,0 +1,429 @@
+// The activity bar of the dashboard (#1527, epic #1502): a copy of the
+// AngularJS bar's rules (ethicapp/frontend/assets/css/main.css, #893, #951,
+// #973, #1115) with the same class names, so helpers/activity-bar-layout.js
+// lays both out alike. Changes to one should be made to the other while both
+// exist.
+//
+// Differences: Bootstrap 5's buttons and alerts, and a hold button that
+// fills from left to right across its whole height (the AngularJS one draws
+// a 4 px line).
+
+$focus-ring: 2px solid #2649ec;
+$tip-background: #222;
+
+// Sticky under the shell's top bar, over the page content and under the
+// sidebar, the top bar (1030) and Bootstrap's modals.
+.activity-bar-host {
+  margin-bottom: 12px;
+  position: sticky;
+  top: var(--activity-bar-top, 68px);
+  z-index: 1000;
+}
+
+.activity-bar {
+  align-items: center;
+  background: #fff;
+  border-bottom: 1px solid #d5dbe8;
+  box-shadow: 0 4px 12px rgb(7 28 120 / 6%);
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 12px;
+}
+
+// The title, the name followed by the description, holds one line while
+// the bar has one row; it stacks the bar when it cannot show 280 px.
+.activity-bar-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  position: relative;
+}
+
+.activity-bar-name {
+  display: block;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &:focus-visible {
+    outline: $focus-ring;
+    outline-offset: 2px;
+  }
+}
+
+.activity-bar-name-line {
+  align-items: baseline;
+  display: flex;
+  min-width: 0;
+}
+
+.activity-bar-name-text,
+.activity-bar-description {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-bar-name-text {
+  flex: 0 1 auto;
+}
+
+// The description gives up its width long before the name does.
+.activity-bar-description {
+  color: #555;
+  flex: 0 100000 auto;
+  font-size: 0.8em;
+  font-weight: 400;
+}
+
+.activity-bar-separator {
+  margin: 0 0.4em;
+}
+
+.activity-bar.activity-bar-stacked {
+  flex-wrap: wrap;
+  row-gap: 6px;
+
+  .activity-bar-title {
+    flex: 1 0 100%;
+  }
+
+  .activity-bar-name {
+    -webkit-box-orient: vertical;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .activity-bar-name-line {
+    display: block;
+  }
+
+  .activity-bar-name-text,
+  .activity-bar-description {
+    display: inline;
+    white-space: normal;
+  }
+
+  .activity-bar-controls {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .activity-controls {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
+// The tooltip of a cut title, on hover and keyboard focus.
+.activity-bar-name-tip {
+  display: none;
+  left: 0;
+  max-width: 100%;
+  padding-top: 6px;
+  position: absolute;
+  top: 100%;
+  width: max-content;
+  z-index: 3;
+}
+
+.activity-bar-name-truncated .activity-bar-title:hover .activity-bar-name-tip,
+.activity-bar-name-truncated .activity-bar-name:focus-visible + .activity-bar-name-tip {
+  display: block;
+}
+
+.activity-bar-name-truncated .activity-bar-title.activity-bar-title-tip-dismissed .activity-bar-name-tip {
+  display: none;
+}
+
+.activity-bar-name-tip-body,
+.activity-hold-tip-body {
+  background: $tip-background;
+  border-radius: 6px;
+  color: #fff;
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  padding: 8px 10px;
+  white-space: normal;
+}
+
+.activity-bar-chip {
+  align-items: center;
+  border: 1px solid #c8cfdc;
+  border-radius: 999px;
+  display: inline-flex;
+  flex: none;
+  font-size: 13px;
+  gap: 4px;
+  line-height: 1.4;
+  padding: 2px 10px;
+  white-space: nowrap;
+}
+
+.activity-bar-status-in_progress {
+  border-color: #3c763d;
+  color: #3c763d;
+}
+
+.activity-bar-status-finished,
+.activity-bar-status-initiated {
+  color: #555;
+}
+
+.activity-bar-status-dot {
+  font-size: 9px;
+}
+
+.activity-bar-code-value {
+  background: #222;
+  border-radius: 4px;
+  color: #fff;
+  font-family: var(--bs-font-monospace);
+  font-weight: 700;
+  padding: 0 6px;
+}
+
+.activity-bar-copy {
+  color: inherit;
+  line-height: 1;
+  padding: 0 2px;
+}
+
+.activity-bar-controls {
+  flex: none;
+  margin-left: auto;
+}
+
+.activity-controls {
+  display: flex;
+  gap: 8px;
+}
+
+// Hold-to-confirm: the fill grows from the left while the button is held.
+.hold-button {
+  overflow: hidden;
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+
+  > :not(.hold-progress) {
+    position: relative;
+  }
+
+  &[aria-disabled='true'] {
+    opacity: 0.65;
+  }
+}
+
+.hold-button-icon {
+  margin-right: 4px;
+}
+
+.hold-progress {
+  bottom: 0;
+  left: 0;
+  position: absolute;
+  top: 0;
+  transition-property: width;
+  transition-timing-function: linear;
+  width: 0%;
+}
+
+.hold-button.holding .hold-progress {
+  width: 100%;
+}
+
+// Bootstrap's button variables, so hover, focus and the pressed state keep
+// the button's colours while it is held.
+@mixin hold-button-tone($name) {
+  --bs-btn-bg: #fff;
+  --bs-btn-color: var(--bs-#{$name}-text-emphasis);
+  --bs-btn-border-color: var(--bs-#{$name});
+  --bs-btn-hover-bg: var(--bs-#{$name}-bg-subtle);
+  --bs-btn-hover-color: var(--bs-#{$name}-text-emphasis);
+  --bs-btn-hover-border-color: var(--bs-#{$name});
+  --bs-btn-active-bg: var(--bs-#{$name}-bg-subtle);
+  --bs-btn-active-color: var(--bs-#{$name}-text-emphasis);
+  --bs-btn-active-border-color: var(--bs-#{$name});
+  --bs-btn-focus-shadow-rgb: var(--bs-#{$name}-rgb);
+
+  .hold-progress {
+    background: rgba(var(--bs-#{$name}-rgb), 0.25);
+  }
+}
+
+.hold-button-success {
+  @include hold-button-tone(success);
+}
+
+.hold-button-danger {
+  @include hold-button-tone(danger);
+}
+
+.activity-hold {
+  display: inline-block;
+  position: relative;
+}
+
+// The tooltip of a hold button, on hover and keyboard focus. Its
+// transparent padding bridges the gap to the button.
+.activity-hold-tip {
+  display: none;
+  padding-top: 10px;
+  position: absolute;
+  right: 0;
+  top: 100%;
+  width: 300px;
+  z-index: 3;
+}
+
+.activity-hold:hover .activity-hold-tip,
+.activity-hold:focus-within .activity-hold-tip {
+  display: block;
+}
+
+.activity-hold.activity-hold-tip-dismissed .activity-hold-tip {
+  display: none;
+}
+
+.activity-hold-tip-body {
+  position: relative;
+
+  &::before {
+    border: 7px solid transparent;
+    border-bottom-color: $tip-background;
+    border-top: 0;
+    content: '';
+    position: absolute;
+    right: 32px;
+    top: -7px;
+  }
+}
+
+// Below 1600 px the bar keeps one line: the phase chip and the "connected"
+// label give way.
+@media (max-width: 1599.98px) {
+  .activity-bar-phase,
+  .activity-bar-connected-label {
+    display: none;
+  }
+}
+
+// Below 1200 px the name gives up some size, so the bar keeps one line with
+// the controls, the code and the connected count (#895).
+@media (max-width: 1199.98px) {
+  .activity-bar-name {
+    font-size: 18px;
+  }
+}
+
+// The phase clock and "+1 min" (#1115). The digits use tabular numerals at
+// a fixed width, so the chip keeps its width while it counts.
+.phase-timer-chip {
+  gap: 6px;
+}
+
+.phase-timer-text {
+  align-items: baseline;
+  display: inline-flex;
+  gap: 0.3em;
+}
+
+.phase-timer-digits {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  min-width: 5ch;
+  text-align: right;
+}
+
+.phase-timer-marker {
+  align-items: baseline;
+  display: inline-flex;
+  font-size: 12px;
+  gap: 0.3em;
+}
+
+.phase-timer-warning {
+  background: #fcf8e3;
+  border-color: #c79a3b;
+  color: #8a6d3b;
+}
+
+.phase-timer-overtime,
+.phase-timer-time-up {
+  background: #f2dede;
+  border-color: #a94442;
+  color: #a94442;
+}
+
+.phase-timer-advancing {
+  background: #d9edf7;
+  border-color: #31708f;
+  color: #31708f;
+}
+
+.phase-timer-extend {
+  flex: none;
+}
+
+// The leads shorten with the bar: the whole sentence from 1600 px, a short
+// one from 1200 px, the time alone below.
+@media (max-width: 1599.98px) {
+  .phase-timer-wide {
+    display: none;
+  }
+}
+
+@media (min-width: 1600px), (max-width: 1199.98px) {
+  .phase-timer-medium {
+    display: none;
+  }
+}
+
+@media (max-width: 1199.98px) {
+  .phase-timer-from-1200 {
+    display: none;
+  }
+}
+
+@media (min-width: 1200px) {
+  .phase-timer-narrow {
+    display: none;
+  }
+}
+
+// The last phase's deadline passed in a hard-mode activity (#1116).
+.activity-deadline-notice {
+  margin-bottom: 12px;
+
+  p {
+    margin-bottom: 0;
+  }
+
+  .activity-deadline-notice-title {
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+}
+
+// The toasts, fixed under the bar over the content.
+.activity-dashboard-toasts {
+  max-width: min(420px, calc(100vw - 32px));
+  position: fixed;
+  right: 16px;
+  top: calc(var(--activity-dashboard-sticky-top, 124px) + 8px);
+  z-index: 1020;
+}
