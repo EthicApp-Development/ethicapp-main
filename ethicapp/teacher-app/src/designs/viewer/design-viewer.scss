@@ -1,0 +1,225 @@
+// The design viewer (#1554, epic #1505): its header, the summary card, the
+// claim typology panel, and what the viewer adds to the dashboard's Diseño
+// tab (dashboard/tabs/dashboard-tabs.scss): each phase's AI services and
+// each question's claim typology.
+
+$viewer-border: #dee2e6;
+$chip-border: #c8cfdc;
+$muted: #6c757d;
+
+.design-viewer {
+  .design-viewer-header {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .design-viewer-title {
+    font-size: 1.5rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .design-viewer-summary,
+  .design-viewer-typology {
+    margin-bottom: 16px;
+  }
+
+  // The status: a chip, then the sentence that explains it.
+  .design-viewer-status {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .design-viewer-status-chip {
+    border: 1px solid $chip-border;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    padding: 1px 10px;
+    white-space: nowrap;
+
+    &.is-ready {
+      background: var(--bs-success-bg-subtle);
+      border-color: var(--bs-success-border-subtle);
+      color: var(--bs-success-text-emphasis);
+    }
+
+    &.is-errors {
+      background: var(--bs-warning-bg-subtle);
+      border-color: var(--bs-warning-border-subtle);
+      color: var(--bs-warning-text-emphasis);
+    }
+
+    &.is-in-use {
+      background: var(--bs-primary-bg-subtle);
+      border-color: var(--bs-primary-border-subtle);
+      color: var(--bs-primary-text-emphasis);
+    }
+
+    &.is-unavailable,
+    &.is-archived {
+      background: var(--bs-secondary-bg);
+      color: var(--bs-secondary-color);
+    }
+  }
+
+  // Label and value pairs: one pair per line, two from 992 px.
+  .design-viewer-summary-list {
+    display: grid;
+    gap: 6px 16px;
+    grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr);
+    margin: 0;
+
+    @media (min-width: 992px) {
+      grid-template-columns: repeat(2, minmax(8rem, max-content) minmax(0, 1fr));
+    }
+  }
+
+  .design-viewer-summary-row {
+    display: contents;
+
+    dt {
+      color: $muted;
+      font-weight: 600;
+    }
+
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .design-viewer-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .design-viewer-tag {
+    background: var(--bs-secondary-bg);
+    border-radius: 999px;
+    font-size: 12px;
+    padding: 1px 8px;
+  }
+
+  // The owner's actions, then the share switch.
+  .design-viewer-summary-footer {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    justify-content: space-between;
+  }
+
+  .design-viewer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .design-viewer-typology-header {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin-bottom: 8px;
+  }
+
+  .design-viewer-typology-generate {
+    margin-left: auto;
+  }
+
+  // A phase's AI services, under its items.
+  .design-viewer-phase-services {
+    border-top: 1px solid $viewer-border;
+    margin-top: 12px;
+    padding-top: 4px;
+  }
+
+  .phase-external-services-summary {
+    margin: 0;
+  }
+
+  .phase-external-service {
+    padding: 4px 0;
+
+    + .phase-external-service {
+      border-top: 1px solid #e5e5e5;
+    }
+  }
+
+  .phase-external-service-name {
+    margin: 0;
+  }
+
+  .phase-external-service-digest {
+    color: $muted;
+  }
+
+  .phase-external-service-details-toggle {
+    font-size: 12px;
+    margin-left: 4px;
+    padding: 0;
+    vertical-align: baseline;
+  }
+
+  .phase-external-service-settings {
+    margin: 4px 0;
+    padding-left: 18px;
+  }
+
+  .phase-external-service-raw {
+    margin: 4px 0;
+    overflow-wrap: anywhere;
+  }
+
+  .service-configuration-lifecycle {
+    color: #8a6d3b;
+    margin: 2px 0;
+  }
+
+  // A tutor question's claim typology, under its item.
+  .design-viewer-question-typology {
+    border-left: 3px solid var(--bs-primary-border-subtle);
+    font-size: 13px;
+    margin-top: 8px;
+    padding-left: 10px;
+  }
+
+  .design-viewer-question-typology-title {
+    font-size: 13px;
+    font-weight: 600;
+    margin: 0 0 4px;
+  }
+
+  .design-viewer-tutor-mode {
+    margin-bottom: 4px;
+  }
+
+  .design-viewer-claim-types {
+    margin: 0;
+  }
+
+  .design-viewer-claim-type {
+    padding: 6px 0;
+
+    + .design-viewer-claim-type {
+      border-top: 1px solid #eee;
+    }
+  }
+
+  .design-viewer-claim-evidence {
+    margin: 2px 0 0;
+    padding-left: 18px;
+  }
+}

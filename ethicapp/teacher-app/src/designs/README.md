@@ -1,6 +1,6 @@
 # Designs area
 
-The React designs area of epic #1505. This folder holds the API client and the editor's document model (#1552, sub-issue 04), the library and the create page (#1553, sub-issue 05), and the share switch that the library and the viewer mount.
+The React designs area of epic #1505. This folder holds the API client and the editor's document model (#1552, sub-issue 04), the library and the create page (#1553, sub-issue 05), the share switch that the library and the viewer mount, and the viewer (#1554, sub-issue 06).
 
 ## Links (`designLinks.js`, `DesignLink.jsx`)
 
@@ -106,3 +106,13 @@ Each change is plain data the UI turns into text with a translation key per `kin
 - Saving: read `savePoint(history)` when a save starts and pass it to `markSaved(history, point)` when it succeeds. Changes made while the save was in flight stay unsaved.
 - `unsavedChanges(history)` lists the changes since the last save, for the banner of a save refused with `DESIGN_CHANGED`; `hasUnsavedChanges(history)` compares the present snapshot with the saved one.
 - After a reload, start again with `createHistory(storedSnapshot)`.
+
+## Viewer (`viewer/`)
+
+The route `designs/:id` (#1554), the port of the AngularJS `#!/designs/:id`. `DesignViewerPage` reads the design from GET /designs, as the AngularJS viewer does, so the summary has its tags, author, lineage and case; an id it does not list is "unavailable".
+
+- `designViewerData.js` builds the summary: the status and its label (`design-status.js`, `designs-table.js` through `@ethicapp/teacher-helpers`) and the owner's actions, "Launch activity" for a complete, available design that is not archived, and the library's action for the state ("Edit", "Fix" or "Restore"; "View" is left out).
+- `designLinks.js` holds every link the viewer opens. The editor, the launch wizard, the library and the cases are AngularJS pages for now; `useOpenLink` opens those with a full navigation and React routes with the router.
+- The phases are the dashboard's `DesignTab` with two render props, `renderPhaseFooter(phase)` and `renderItemFooter(phase, item)`: each phase closes with its AI services (`PhaseServicesSummary`, over the rail's reader and `PhaseServiceList` with `expandReady`), and each tutor question is followed by its claim typology. Without the props the dashboard's tab is unchanged.
+- `typology/` is the claim typology: `useClaimTypology(design)` reads the analysis and the case's evidence inventory, polls while a generation is in flight and asks for a new one after the teacher confirms; `ClaimTypologyPanel` shows its state; `ClaimTypologyQuestion` goes under the question's item (a unit's id is its item's key).
+- The share switch of sub-issue 05 goes in `DesignSummary`'s `shareControl`; `DesignViewer` takes it as `shareControl(viewer)`, with `viewer.design`, `viewer.replaceDesign(fields)` and `viewer.reload()`.

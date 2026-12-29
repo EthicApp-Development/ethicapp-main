@@ -137,6 +137,32 @@ describe('DesignTab', () => {
     expect(screen.queryByText('sin iniciar')).toBeNull();
   });
 
+  it('adds what the design viewer gives at the end of each phase and under each item', () => {
+    const renderPhaseFooter = vi.fn((phase) => <p>{`Pie de la fase ${phase.number}`}</p>);
+    const renderItemFooter = vi.fn((phase, item) => <span>{`Tipología de ${item.key} en la fase ${phase.number}`}</span>);
+    renderDesign({ design: DESIGN, renderPhaseFooter, renderItemFooter });
+    const [first, second, third] = phaseCards();
+
+    expect(first.querySelector('.card-body').lastElementChild).toHaveTextContent('Pie de la fase 1');
+    expect(second).toHaveTextContent('Pie de la fase 2');
+    expect(third).toHaveTextContent('Pie de la fase 3');
+    expect(within(first).getByRole('listitem')).toHaveTextContent('Tipología de k80 en la fase 1');
+    expect(within(third).getByRole('listitem')).toHaveTextContent('Tipología de s1 en la fase 3');
+    expect(renderPhaseFooter).toHaveBeenCalledWith(expect.objectContaining({ number: 2, key: 'p2', designPhase: DESIGN.phases[1] }));
+    expect(renderItemFooter).toHaveBeenCalledWith(
+      expect.objectContaining({ number: 1 }),
+      expect.objectContaining({ key: 'k80', number: 1 })
+    );
+  });
+
+  it('adds nothing to the phases and items without the viewer\'s footers', () => {
+    renderDesign({ design: DESIGN });
+    const [first] = phaseCards();
+
+    expect(first.querySelector('.card-body').lastElementChild).toHaveClass('dashboard-design-item-list');
+    expect(within(first).getByRole('listitem').lastElementChild).toHaveClass('dashboard-design-item-details');
+  });
+
   it('says it is loading before the design arrives', () => {
     renderDesign({ design: null });
 

@@ -36,8 +36,10 @@ function ItemDetails({ item }) {
  * of activityDesignView's `phase.items` (dashboard/tabs/activityDesignView.js).
  * With `onEdit` (11/12), "Edit" opens its change dialog when the item
  * carries the capability; `phaseNumber` names it for screen readers.
+ * `footer` follows the item's details, as the design viewer's claim typology
+ * of the question (#1554).
  */
-export default function DesignItem({ item, phaseNumber = null, onEdit = null }) {
+export default function DesignItem({ item, phaseNumber = null, onEdit = null, footer = null }) {
   const { t } = useTranslation();
 
   return (
@@ -70,6 +72,7 @@ export default function DesignItem({ item, phaseNumber = null, onEdit = null }) 
           {t('corrections_correct_item')}
         </button>
       )}
+      {footer}
     </li>
   );
 }

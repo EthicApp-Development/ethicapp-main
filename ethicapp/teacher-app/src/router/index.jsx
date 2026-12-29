@@ -45,7 +45,9 @@ export const teacherRoutes = [
         path: 'designs',
         children: [
           { index: true, lazy: async () => ({ Component: (await import('../designs/library/DesignsLibraryPage.jsx')).default }) },
-          { path: 'new', lazy: async () => ({ Component: (await import('../designs/create/NewDesignPage.jsx')).default }) }
+          { path: 'new', lazy: async () => ({ Component: (await import('../designs/create/NewDesignPage.jsx')).default }) },
+          // The design viewer (#1554, epic #1505).
+          { path: ':id', lazy: async () => ({ Component: (await import('../designs/viewer/DesignViewerPage.jsx')).default }) }
         ]
       },
       {
