@@ -30,8 +30,10 @@ function panelKey(item) {
  * }} props
  *     - `store`: the activity store (useActivityStore);
  *     - `phase`: the phase's data (usePhaseData);
- *     - `selection` and `onSelect`: the dashboard's selection (#1533),
- *       `{ itemKey, label, participantIds }` or null, and what sets it.
+ *     - `selection` and `onSelect`: the dashboard's selection (#1533,
+ *       useItemSelection), `{ itemKey, itemInstanceId, viewKey, markKey,
+ *       label, participantIds }` or null, and what selects a mark, called
+ *       with `{ itemKey, itemInstanceId, viewKey, markKey }`.
  */
 export default function ItemPanels({ store, phaseId, phase, selection = null, onSelect }) {
   const { t } = useTranslation();

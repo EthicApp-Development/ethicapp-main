@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { PANEL_WIDTHS, fittingViews, itemTypeLabelKey } from './registry.js';
+import { isSelectionOf } from './selection.js';
 
 // The type's name in the header: the entry's, else a known type's, else the
 // type as the descriptor names it.
@@ -35,7 +36,11 @@ function typeLabel(t, result) {
  *     - `result`: the item's results (itemResults.js);
  *     - `team`: whether the phase has groups;
  *     - `viewKey`: the view the teacher chose, the first that fits otherwise;
- *     - `oneColumn`: whether the main column is under ONE_COLUMN_BELOW_PX.
+ *     - `oneColumn`: whether the main column is under ONE_COLUMN_BELOW_PX;
+ *     - `selection` and `onSelect`: the dashboard's selection (#1533). The
+ *       view gets the selection only when it is a mark of this item in this
+ *       view, and its `onSelect({ itemKey, markKey })` reaches `onSelect`
+ *       with the item's instance and the view's key added.
  */
 export default function ItemPanel({
   result,
@@ -69,6 +74,13 @@ export default function ItemPanel({
   }, [expanded]);
 
   const Body = asTable ? view?.table : view?.component;
+  const viewSelection = view && isSelectionOf(selection, item) && selection.viewKey === view.key ? selection : null;
+  const selectMark = ({ markKey }) => onSelect({
+    itemKey: item.itemKey ?? null,
+    itemInstanceId: item.itemInstanceId,
+    viewKey: view.key,
+    markKey
+  });
 
   return (
     <section
@@ -133,7 +145,7 @@ export default function ItemPanel({
         </button>
       </div>
       <div className="card-body item-panel-body">
-        {Body && <Body definition={item} statistics={statistics} selection={selection} onSelect={onSelect} />}
+        {Body && <Body definition={item} statistics={statistics} selection={viewSelection} onSelect={selectMark} />}
       </div>
     </section>
   );

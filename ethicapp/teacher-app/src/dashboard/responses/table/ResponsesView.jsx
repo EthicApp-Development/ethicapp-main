@@ -16,6 +16,7 @@ import {
 } from '@ethicapp/teacher-helpers/activity-dashboard.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import ItemPanels from '../../itemViews/ItemPanels.jsx';
+import { selectPhaseItemResults } from '../../itemViews/itemResults.js';
 import { DASHBOARD_LAYOUTS } from '../../page/useDashboardLayout.js';
 import SelectionChip from '../../selection/SelectionChip.jsx';
 import { selectedNames, selectedRows } from '../../selection/selectionRows.js';
@@ -73,7 +74,10 @@ export default function ResponsesView({
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
   const [resultsView, setResultsView] = useResultsView(phase);
-  const { selection, select, clear, onlySelected, setOnlySelected } = useItemSelection(store, phaseId);
+  // The panels' statistics, from which the selection takes its label and
+  // participants on each render (the same results the panels draw).
+  const itemResults = selectPhaseItemResults(state, phaseId, phase);
+  const { selection, select, clear, onlySelected, setOnlySelected } = useItemSelection(store, phaseId, itemResults);
   const highlighted = useMemo(() => idSet(selection), [selection]);
 
   if (!phase) {

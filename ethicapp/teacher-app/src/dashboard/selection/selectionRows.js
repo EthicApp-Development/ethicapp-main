@@ -1,37 +1,7 @@
-// The selection from the item panels (#1533, epic #1502) as plain data:
-// `{ itemKey, label, participantIds }`, what a view hands to `onSelect`
-// (itemViews/selection.js), and the table rows it picks.
+// The table rows the selection from the item panels picks (#1533, epic
+// #1502), and their names for the chip.
 import { isParticipantRow } from '@ethicapp/teacher-helpers/activity-dashboard.js';
 import { participantId } from '@ethicapp/teacher-helpers/hidden-names.js';
-import { isSelected } from '../itemViews/selection.js';
-
-function positiveId(value) {
-  const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? id : null;
-}
-
-/**
- * A view's selection as the dashboard keeps it, its participant ids valid
- * and once each, or null when it names no mark.
- * @param {{ itemKey?: string|null, label?: string, participantIds?: Iterable<unknown> }|null} selection
- * @returns {{ itemKey: string|null, label: string, participantIds: number[] }|null}
- */
-export function normalizeSelection(selection) {
-  if (!selection || typeof selection.label !== 'string' || selection.label === '') {
-    return null;
-  }
-  const ids = [...(selection.participantIds ?? [])].map(positiveId).filter((id) => id !== null);
-  return {
-    itemKey: selection.itemKey ?? null,
-    label: selection.label,
-    participantIds: [...new Set(ids)]
-  };
-}
-
-/** Whether two selections are the same mark of the same item. */
-export function sameSelection(left, right) {
-  return Boolean(right) && isSelected(left, { itemKey: right.itemKey }, right.label);
-}
 
 /**
  * The participants' rows among `rows` whose participant is in `ids`, in the

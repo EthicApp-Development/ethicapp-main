@@ -7,7 +7,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nContext } from '@ethicapp/shared/i18n/i18nContext.js';
 import { LOAD_STATUS } from '../../state/activityStore.js';
-import { setupStore } from '../../state/__tests__/activityFixtures.js';
+import { response, setupStore } from '../../state/__tests__/activityFixtures.js';
 import { HiddenNamesProvider } from '../../responses/hiddenNames.jsx';
 import ResponsesView from '../../responses/table/ResponsesView.jsx';
 import { RESULTS_VIEW_STORAGE_KEY, RESULTS_VIEWS } from '../../responses/table/useResultsView.js';
@@ -33,8 +33,8 @@ afterEach(() => {
 async function renderSelection({ phaseId, server = itemsServer(), i18n = SPANISH } = {}) {
   const setup = setupStore({ server });
   setup.store.start();
-  const tree = (id) => (
-    <I18nContext.Provider value={i18n}>
+  const tree = (id, language = i18n) => (
+    <I18nContext.Provider value={language}>
       <HiddenNamesProvider store={setup.store}>
         <ResponsesView store={setup.store} phaseId={id} />
       </HiddenNamesProvider>
@@ -43,7 +43,12 @@ async function renderSelection({ phaseId, server = itemsServer(), i18n = SPANISH
   const view = render(tree(phaseId));
   await waitFor(() => expect(setup.store.getState().status).toBe(LOAD_STATUS.READY));
   await screen.findByRole('region', { name: i18n === ENGLISH ? 'Responses by item' : 'Respuestas por ítem' });
-  return { ...setup, ...view, showPhase: (id) => view.rerender(tree(id)) };
+  return {
+    ...setup,
+    ...view,
+    showPhase: (id) => view.rerender(tree(id)),
+    showLanguage: (language) => view.rerender(tree(phaseId, language))
+  };
 }
 
 const bar = (name) => within(panel('I1')).getByRole('button', { name });
@@ -185,6 +190,95 @@ describe('clearing the selection with the phase', () => {
     await screen.findByRole('heading', { level: 3, name: 'Fase 1 · Individual' });
     expect(chip()).toBeNull();
     expect(bar('Valor 2: 2 participantes')).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+describe('following the activity', () => {
+  it('follows a response that arrives after the click, in the chip, the highlight and the filter', async () => {
+    const { socket } = await renderSelection({ phaseId: 40 });
+    fireEvent.click(bar('Valor 2: 2 participantes'));
+    byParticipant();
+    fireEvent.click(showOnly());
+    expect(rowNames()).toEqual(['Ana', 'Beto']);
+
+    // Dani picks 2, and Beto changes to 4.
+    act(() => socket.serverEmit('onResponseSubmitted', { ...response(80, 4, 2), phaseId: 40 }));
+    act(() => socket.serverEmit('onResponseSubmitted', { ...response(80, 2, 4), phaseId: 40 }));
+
+    await waitFor(() => expect(chipText()).toBe('I1 · 2 · 22 participantes'));
+    await waitFor(() => expect(rowNames()).toEqual(['Ana', 'Dani']));
+    expect(highlightedNames()).toEqual(['Ana', 'Dani']);
+
+    fireEvent.click(showOnly());
+    expect(highlightedNames()).toEqual(['Ana', 'Dani']);
+    byItem();
+    expect(bar('Valor 2: 2 participantes')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('follows a new member\'s answer behind a dot of Por grupo', async () => {
+    const { socket } = await renderSelection({ phaseId: 41 });
+    byGroup();
+    fireEvent.click(within(panel('I1')).getByRole('button', { name: 'Grupo 1, valor 4: 1 integrantes' }));
+    expect(chipText()).toBe('I1 · Grupo 1 · 4 · 11 participante');
+
+    act(() => socket.serverEmit('onResponseSubmitted', { ...response(90, 2, 4), phaseId: 41 }));
+
+    await waitFor(() => expect(chipText()).toBe('I1 · Grupo 1 · 4 · 22 participantes'));
+    expect(within(panel('I1')).getByRole('button', { name: 'Grupo 1, valor 4: 2 integrantes' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps the mark pressed and names it in the new language', async () => {
+    const { showLanguage } = await renderSelection({ phaseId: 41 });
+    byGroup();
+    fireEvent.click(within(panel('I1')).getByRole('button', { name: 'Grupo 1' }));
+
+    showLanguage(ENGLISH);
+
+    expect(within(panel('I1')).getByRole('button', { name: 'Group 1' })).toHaveAttribute('aria-pressed', 'true');
+    const group = screen.getByRole('group', { name: 'Selected participants' });
+    expect(group.querySelector('.responses-selection-text').textContent).toBe('I1 · Group 1 · 22 participants');
+  });
+
+  describe('after an item correction', () => {
+    // I1 of phase 40 gets a scale of `points` (5 before).
+    async function correctPoints(setup, points) {
+      const { server, socket, notices } = setup;
+      const before = notices.length;
+      const [phase1, ...others] = server.descriptor.phases;
+      const [first, ...rest] = phase1.items;
+      server.descriptor = {
+        ...server.descriptor,
+        phases: [{ ...phase1, items: [{ ...first, definition: { ...first.definition, points } }, ...rest] }, ...others]
+      };
+      act(() => socket.serverEmit('onItemsCorrected', { sessionId: 10, phaseId: 40, phaseNumber: 1, items: [] }));
+      await waitFor(() => expect(notices.slice(before)).toContainEqual(expect.objectContaining({ type: 'itemsCorrected' })));
+    }
+
+    it('clears the selection when its mark is gone', async () => {
+      const setup = await renderSelection({ phaseId: 40 });
+      fireEvent.click(bar('Valor 4: 1 participantes'));
+
+      await correctPoints(setup, 3);
+
+      await waitFor(() => expect(chip()).toBeNull());
+      expect(within(panel('I1')).queryByRole('button', { name: /^Valor 4/u })).not.toBeInTheDocument();
+
+      // Cleared, not only hidden: the point coming back does not bring it back.
+      await correctPoints(setup, 5);
+      await waitFor(() => expect(bar('Valor 4: 1 participantes')).toHaveAttribute('aria-pressed', 'false'));
+      expect(chip()).toBeNull();
+    });
+
+    it('keeps the selection when its mark still exists', async () => {
+      const setup = await renderSelection({ phaseId: 40 });
+      fireEvent.click(bar('Valor 2: 2 participantes'));
+
+      await correctPoints(setup, 3);
+
+      await waitFor(() => expect(within(panel('I1')).queryByRole('button', { name: /^Valor 4/u })).not.toBeInTheDocument());
+      expect(chipText()).toBe('I1 · 2 · 22 participantes');
+      expect(bar('Valor 2: 2 participantes')).toHaveAttribute('aria-pressed', 'true');
+    });
   });
 });
 

@@ -1,7 +1,8 @@
 import { useTranslation } from '../../../i18n/useTranslation.js';
-import { isSelected, selectionLabel } from '../selection.js';
+import { isSelected } from '../selection.js';
 import GroupFiguresText from './GroupFiguresText.jsx';
 import { groupDots, groupName } from './groupFigures.js';
+import { groupDotMarkKey, groupMarkKey } from './marks.js';
 
 // Where a value sits on a group's track, from 0 % (1) to 100 % (the last
 // point).
@@ -26,11 +27,7 @@ export default function ByGroup({ definition, statistics, selection, onSelect })
   const { t } = useTranslation();
   const range = statistics.distribution.length;
 
-  const select = (label, participantIds) => onSelect({
-    itemKey: definition.itemKey,
-    label,
-    participantIds: [...participantIds]
-  });
+  const select = (markKey) => onSelect({ itemKey: definition.itemKey ?? null, markKey });
 
   return (
     <figure className="item-sd-groups mb-0">
@@ -46,14 +43,14 @@ export default function ByGroup({ definition, statistics, selection, onSelect })
       <ul className="list-unstyled mb-0">
         {statistics.groups.map((group) => {
           const name = groupName(t, group);
-          const groupLabel = selectionLabel(t, definition, name);
+          const groupKey = groupMarkKey(group);
           return (
             <li className="item-sd-group-row" key={group.groupId ?? group.groupNumber}>
               <button
                 type="button"
                 className="btn btn-link btn-sm p-0 text-start item-sd-group-name"
-                aria-pressed={isSelected(selection, definition, groupLabel)}
-                onClick={() => select(groupLabel, group.participantIds)}
+                aria-pressed={isSelected(selection, definition, groupKey)}
+                onClick={() => select(groupKey)}
               >
                 {name}
               </button>
@@ -62,16 +59,16 @@ export default function ByGroup({ definition, statistics, selection, onSelect })
                   <span className="item-sd-group-tick" style={{ left: `${position(group.mean, range)}%` }} aria-hidden="true" />
                 )}
                 {groupDots(group).map((dot) => {
-                  const label = selectionLabel(t, definition, `${name} · ${dot.value}`);
+                  const dotKey = groupDotMarkKey(group, dot.value);
                   return (
                     <button
                       type="button"
                       key={dot.value}
                       className="item-sd-group-dot"
                       style={{ left: `${position(dot.value, range)}%` }}
-                      aria-pressed={isSelected(selection, definition, label)}
+                      aria-pressed={isSelected(selection, definition, dotKey)}
                       aria-label={t('dashboard_sd_group_dot', { group: name, value: dot.value, count: dot.participantIds.length })}
-                      onClick={() => select(label, dot.participantIds)}
+                      onClick={() => select(dotKey)}
                     >
                       {dot.value}
                       {dot.participantIds.length > 1 && (

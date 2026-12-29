@@ -328,16 +328,16 @@ describe('the marks of the semantic differential views', () => {
     );
   }
 
-  it('select the participants behind a bar', async () => {
+  it('select a bar by its point', async () => {
     const onSelect = vi.fn();
     await renderPanels(onSelect, 40);
 
     fireEvent.click(within(panel('I1')).getByRole('button', { name: 'Valor 2: 2 participantes' }));
 
-    expect(onSelect).toHaveBeenCalledWith({ itemKey: 'k80', label: 'I1 · 2', participantIds: [1, 2] });
+    expect(onSelect).toHaveBeenCalledWith({ itemKey: 'k80', itemInstanceId: 80, viewKey: 'distribution', markKey: '2' });
   });
 
-  it('select a group\'s members, or those behind a dot', async () => {
+  it('select a group by its id, or a dot by its group and point', async () => {
     const onSelect = vi.fn();
     await renderPanels(onSelect, 41);
     const sd = panel('I1');
@@ -347,8 +347,8 @@ describe('the marks of the semantic differential views', () => {
     fireEvent.click(within(sd).getByRole('button', { name: 'Grupo 2, valor 5: 1 integrantes' }));
 
     expect(onSelect.mock.calls).toEqual([
-      [{ itemKey: 'k90', label: 'I1 · Grupo 2', participantIds: [3, 4] }],
-      [{ itemKey: 'k90', label: 'I1 · Grupo 2 · 5', participantIds: [4] }]
+      [{ itemKey: 'k90', itemInstanceId: 90, viewKey: 'groups', markKey: 'group:9' }],
+      [{ itemKey: 'k90', itemInstanceId: 90, viewKey: 'groups', markKey: 'group:9:5' }]
     ]);
   });
 });
