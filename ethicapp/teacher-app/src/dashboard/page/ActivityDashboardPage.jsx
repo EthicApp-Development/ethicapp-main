@@ -7,6 +7,8 @@ import ActivityBar from '../bar/ActivityBar.jsx';
 import DashboardToasts from '../bar/DashboardToasts.jsx';
 import LastPhaseDeadlineNotice from '../bar/LastPhaseDeadlineNotice.jsx';
 import { TOAST_TIMEOUTS_MS, useDashboardToasts } from '../bar/useDashboardToasts.js';
+import DashboardRail from '../rail/DashboardRail.jsx';
+import PhasePills from '../rail/PhasePills.jsx';
 import { HiddenNamesProvider } from '../responses/hiddenNames.jsx';
 import ResponsesView from '../responses/table/ResponsesView.jsx';
 import { ACTIVITY_NOTICES, LOAD_STATUS } from '../state/activityStore.js';
@@ -54,7 +56,7 @@ function ActivityDashboard({ sessionId }) {
   const store = useActivityStore(sessionId);
   const state = useActivitySnapshot(store);
   // The phase the navigator, the pills and the table show (05/12, 06/12):
-  // `selectedPhaseId`, `selectedPhase` and `selectPhase`.
+  // the navigator's choice, moved to each new phase when it starts.
   const phaseSelection = useSelectedPhase(store);
   const { layout, railFolded } = useDashboardLayout();
   const [mainTab, setMainTab] = useState(DEFAULT_DASHBOARD_TAB);
@@ -105,8 +107,24 @@ function ActivityDashboard({ sessionId }) {
             <DashboardToasts toasts={toasts} onDismiss={dismissToast} />
           </>
         )}
-        rail={<DashboardSlotPlaceholder />}
-        phasePills={null}
+        // The phase navigator and the context cards (05/12); below 1200 px
+        // the navigator is the pills, above the main tabs.
+        rail={(
+          <DashboardRail
+            store={store}
+            selectedPhaseId={phaseSelection.selectedPhaseId}
+            onSelectPhase={phaseSelection.selectPhase}
+            layout={layout}
+            railFolded={railFolded}
+          />
+        )}
+        phasePills={(
+          <PhasePills
+            store={store}
+            selectedPhaseId={phaseSelection.selectedPhaseId}
+            onSelectPhase={phaseSelection.selectPhase}
+          />
+        )}
         tabs={(
           <DashboardTabs
             selectedTab={mainTab}

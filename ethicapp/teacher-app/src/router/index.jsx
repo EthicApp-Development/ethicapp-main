@@ -21,10 +21,6 @@ if (import.meta.env.DEV) {
     // An activity's dashboard state as it follows the activity (#1526).
     path: 'dev/activity/:id',
     lazy: async () => ({ Component: (await import('../dev/ActivityStateDevPage.jsx')).default })
-  }, {
-    // The response table with a phase selector, until the page has the navigator (#1529).
-    path: 'dev/activity/:id/responses',
-    lazy: async () => ({ Component: (await import('../dashboard/responses/dev/ResponsesDevPage.jsx')).default })
   });
 }
 
