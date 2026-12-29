@@ -157,7 +157,11 @@ export default function ActivityBar({ store, sessionId, onToast, api, now }) {
 
         {descriptor?.code && (
           <span className="activity-bar-chip activity-bar-code">
-            {t('activity_bar_access_code')}
+            {/* A real space after the label, so the text reads "Code k00108" to
+                screen readers, copy and paste and the characterization tests; the
+                chip's flex gap draws it, and the space adds no width at the end of
+                the label's flex item. */}
+            {t('activity_bar_access_code')}{' '}
             <span className="activity-bar-code-value">{descriptor.code}</span>
             <CopyCodeButton code={descriptor.code} />
           </span>
