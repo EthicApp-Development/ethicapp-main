@@ -1,0 +1,82 @@
+// The activity dashboard's page layout (#1527, epic #1502), frames A to C of
+// docs/design/teacher-activity-dashboard/, after the AngularJS dashboard's
+// rules (ethicapp/frontend/assets/css/main.css, #894 and #895).
+//
+// The page holds the sticky activity bar and the grid. The bar sticks under
+// the shell's top bar (68 px, 62 px below 768 px) and publishes its height
+// as --activity-bar-height on the page; 56 px, its one-row height, until it
+// does. What sticks under the bar (the table's header, the side panel) uses
+// --activity-dashboard-sticky-top.
+
+$wide-rail-min-width: 1600px;
+
+.activity-dashboard-page {
+  --activity-bar-top: 68px;
+  --activity-dashboard-sticky-top: calc(var(--activity-bar-top) + var(--activity-bar-height, 56px));
+}
+
+@media (max-width: 767px) {
+  .activity-dashboard-page {
+    --activity-bar-top: 62px;
+  }
+}
+
+// Two columns from 1200 px: the rail, 260 px (320 px from 1600 px), and the
+// main column. Below, one column: the main area, then the rail's cards.
+.activity-dashboard-grid {
+  align-items: start;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.activity-dashboard-grid.activity-dashboard-two-columns {
+  grid-template-columns: 260px minmax(0, 1fr);
+}
+
+@media (min-width: $wide-rail-min-width) {
+  .activity-dashboard-grid.activity-dashboard-two-columns {
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
+}
+
+// The response detail panel (08/12) adds its column; the folded rail is a
+// 48 px strip of phase dots.
+.activity-dashboard-grid.activity-dashboard-two-columns.activity-dashboard-with-panel {
+  grid-template-columns: 260px minmax(0, 1fr) auto;
+}
+
+.activity-dashboard-grid.activity-dashboard-two-columns.activity-dashboard-rail-folded {
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+}
+
+.activity-dashboard-rail,
+.activity-dashboard-sections {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  gap: 12px;
+  min-width: 0;
+}
+
+.activity-dashboard-main {
+  min-width: 0;
+}
+
+.activity-dashboard-tab-list {
+  margin-bottom: 12px;
+}
+
+.activity-dashboard-tab-panel:focus-visible {
+  outline: 2px solid #2649ec;
+  outline-offset: 2px;
+}
+
+.activity-dashboard-placeholder {
+  background: #fff;
+  border: 1px dashed #c8cfdc;
+  border-radius: 8px;
+  color: var(--bs-secondary-color);
+  font-size: 14px;
+  padding: 16px;
+}

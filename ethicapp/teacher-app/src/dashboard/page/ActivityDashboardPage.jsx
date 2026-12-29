@@ -1,0 +1,124 @@
+import { useCallback, useState } from 'react';
+import { useParams } from 'react-router';
+import { DEFAULT_DASHBOARD_TAB } from '@ethicapp/teacher-helpers/activity-dashboard.js';
+import { isDeadlineAdvance, isRestart } from '@ethicapp/teacher-helpers/phase-transition-sync.js';
+import { useTranslation } from '../../i18n/useTranslation.js';
+import ActivityBar from '../bar/ActivityBar.jsx';
+import DashboardToasts from '../bar/DashboardToasts.jsx';
+import LastPhaseDeadlineNotice from '../bar/LastPhaseDeadlineNotice.jsx';
+import { TOAST_TIMEOUTS_MS, useDashboardToasts } from '../bar/useDashboardToasts.js';
+import { ACTIVITY_NOTICES, LOAD_STATUS } from '../state/activityStore.js';
+import {
+  useActivityNotice,
+  useActivitySnapshot,
+  useActivityStore,
+  useSelectedPhase
+} from '../state/hooks.js';
+import { selectDescriptor, selectIsFinished, selectStudentCount } from '../state/selectors.js';
+import ActivityNotFound from './ActivityNotFound.jsx';
+import DashboardLayout from './DashboardLayout.jsx';
+import DashboardSlotPlaceholder from './DashboardSlotPlaceholder.jsx';
+import DashboardTabs from './DashboardTabs.jsx';
+import { useActivityDocumentTitle } from './useActivityDocumentTitle.js';
+import { useDashboardLayout } from './useDashboardLayout.js';
+
+// The server answers 404 for an activity the teacher cannot open (#923);
+// a refusal (403) means the same here.
+const NOT_FOUND_STATUSES = new Set([403, 404]);
+
+function sessionIdOf(param) {
+  const id = Number(param);
+  return /^\d+$/.test(String(param ?? '')) && Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+/**
+ * The activity dashboard (#1527, epic #1502), route `activities/:id`: the
+ * React port of the AngularJS `#!/activities/:id`. It opens the activity's
+ * store (src/dashboard/state/) and lays out its parts with DashboardLayout.
+ */
+export default function ActivityDashboardPage() {
+  const { id } = useParams();
+  const sessionId = sessionIdOf(id);
+
+  if (sessionId === null) {
+    return <ActivityNotFound />;
+  }
+  // Another activity gets a new store and starts on its own defaults.
+  return <ActivityDashboard key={sessionId} sessionId={sessionId} />;
+}
+
+function ActivityDashboard({ sessionId }) {
+  const { t } = useTranslation();
+  const store = useActivityStore(sessionId);
+  const state = useActivitySnapshot(store);
+  // The phase the navigator, the pills and the table show (05/12, 06/12):
+  // `selectedPhaseId`, `selectedPhase` and `selectPhase`.
+  const phaseSelection = useSelectedPhase(store);
+  const { layout, railFolded } = useDashboardLayout();
+  const [mainTab, setMainTab] = useState(DEFAULT_DASHBOARD_TAB);
+  const { toasts, showToast, dismissToast } = useDashboardToasts();
+  const descriptor = selectDescriptor(state);
+
+  useActivityDocumentTitle(descriptor);
+
+  // Starting the next phase always shows its responses, whoever started it
+  // (decision of 2026-10-30); a restart keeps the tab. A phase that the
+  // deadline started is also told in a toast.
+  useActivityNotice(store, ACTIVITY_NOTICES.PHASE_TRANSITION, useCallback((notice) => {
+    if (isRestart(notice)) {
+      return;
+    }
+    setMainTab(DEFAULT_DASHBOARD_TAB);
+    if (isDeadlineAdvance(notice)) {
+      showToast({
+        type: 'info',
+        messageKey: 'dashboard_phase_deadline_advanced_toast',
+        params: { number: notice.phaseNumber },
+        timeout: TOAST_TIMEOUTS_MS.DEADLINE_ADVANCE
+      });
+    }
+  }, [showToast]));
+
+  if (state.status === LOAD_STATUS.FAILED && !descriptor) {
+    if (NOT_FOUND_STATUSES.has(state.error?.status)) {
+      return <ActivityNotFound />;
+    }
+    return (
+      <div className="alert alert-danger m-3" role="alert">{t('dashboard_load_failed')}</div>
+    );
+  }
+
+  const noPhaseYet = state.status === LOAD_STATUS.READY && !phaseSelection.selectedPhase;
+
+  return (
+    <DashboardLayout
+      layout={layout}
+      railFolded={railFolded}
+      bar={(
+        <>
+          <ActivityBar store={store} sessionId={sessionId} onToast={showToast} />
+          <LastPhaseDeadlineNotice store={store} isFinished={selectIsFinished(state) || state.pending.finish} />
+          <DashboardToasts toasts={toasts} onDismiss={dismissToast} />
+        </>
+      )}
+      rail={<DashboardSlotPlaceholder />}
+      phasePills={null}
+      tabs={(
+        <DashboardTabs
+          selectedTab={mainTab}
+          onSelectTab={setMainTab}
+          participantCount={selectStudentCount(state)}
+          responses={(
+            <DashboardSlotPlaceholder>
+              {noPhaseYet ? t('start_activity_instructions_text') : null}
+            </DashboardSlotPlaceholder>
+          )}
+          caseMaterial={<DashboardSlotPlaceholder />}
+          design={<DashboardSlotPlaceholder />}
+          participants={<DashboardSlotPlaceholder />}
+        />
+      )}
+      panel={null}
+    />
+  );
+}
