@@ -21,6 +21,10 @@ if (import.meta.env.DEV) {
     // An activity's dashboard state as it follows the activity (#1526).
     path: 'dev/activity/:id',
     lazy: async () => ({ Component: (await import('../dev/ActivityStateDevPage.jsx')).default })
+  }, {
+    // The shared rich text editor with a made-up case (#1550).
+    path: 'dev/rich-text',
+    lazy: async () => ({ Component: (await import('../dev/RichTextEditorDevPage.jsx')).default })
   });
 }
 

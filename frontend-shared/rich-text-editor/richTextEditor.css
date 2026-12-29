@@ -1,0 +1,115 @@
+/* The React rich text editor (#1550), on Bootstrap 5: a toolbar over an
+   editable area styled as a form control, and the cards of case videos. The
+   AngularJS editor's rules are in ethicapp/frontend/assets/css/main.css. The
+   .ProseMirror rules are the editor's required base styles, from
+   prosemirror-view/style/prosemirror.css (MIT). */
+.rich-text-editor .ProseMirror {
+  position: relative;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  white-space: break-spaces;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
+}
+
+.rich-text-editor .ProseMirror li {
+  position: relative;
+}
+
+.rich-text-editor .ProseMirror-hideselection *::selection {
+  background: transparent;
+}
+
+.rich-text-editor .ProseMirror-hideselection {
+  caret-color: transparent;
+}
+
+.rich-text-editor .ProseMirror-selectednode {
+  outline: 2px solid var(--bs-primary);
+}
+
+.rich-text-editor img.ProseMirror-separator {
+  display: inline !important;
+  margin: 0 !important;
+  border: none !important;
+}
+
+.rich-text-editor-toolbar {
+  gap: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+
+.rich-text-editor .rich-text-editor-content {
+  height: auto;
+  min-height: 5.5em;
+}
+
+.rich-text-editor .rich-text-editor-content p {
+  margin-bottom: 0.375rem;
+}
+
+.rich-text-editor .rich-text-editor-content > :last-child {
+  margin-bottom: 0;
+}
+
+.rich-text-editor .rich-text-editor-content ul,
+.rich-text-editor .rich-text-editor-content ol {
+  margin-bottom: 0.375rem;
+  padding-left: 1.5em;
+}
+
+.rich-text-editor .rich-text-editor-content.is-empty::before {
+  position: absolute;
+  color: var(--bs-secondary-color);
+  content: attr(data-placeholder);
+  pointer-events: none;
+}
+
+.rich-text-editor-invalid .rich-text-editor-content {
+  border-color: var(--bs-warning);
+  background-color: var(--bs-warning-bg-subtle);
+}
+
+.rich-text-editor .rich-text-editor-video {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  margin-bottom: 0.375rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  background-color: var(--bs-tertiary-bg);
+  white-space: normal;
+}
+
+.rich-text-editor .rich-text-editor-video.has-warning {
+  border-color: var(--bs-warning);
+}
+
+.rich-text-editor-video-icon {
+  margin-top: 0.375rem;
+  color: var(--bs-secondary-color);
+  font-size: 1.4em;
+}
+
+.rich-text-editor-video-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rich-text-editor-video-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.25rem;
+  font-size: 90%;
+}
+
+.rich-text-editor .rich-text-editor-video .rich-text-editor-video-warning {
+  margin: 0.375rem 0 0;
+}
+
+.rich-text-editor-video-remove {
+  flex: 0 0 auto;
+}

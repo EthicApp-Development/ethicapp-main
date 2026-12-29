@@ -16,7 +16,7 @@ This repository is a multi-project workspace. Important areas:
   - `POST /api/auth/admin/users` (an administrator creates a student or teacher account, active and confirmed, and auth-backend sends a welcome email without the password, #1170) and `POST /api/auth/admin/users/:id/password` (an administrator sets a student's or teacher's password, #889) are internal: they require the internal service token and a role `S` session, only `management-console` calls them, and NGINX answers 404 for `/api/auth/admin/users` and everything under it at the edge in any letter case.
 - `ethicapp-student/`: new student-focused application under active development (Vite + React 19 (JS) + Express).
   - Its frontend imports shared code through the `@ethicapp/shared` (`frontend-shared/`) and `@ethicapp/common` (`ethicapp/common/modules/`) aliases, in `vite.config.js` and in its `npm test` setup (`test/register-shared-aliases.mjs`).
-- `frontend-shared/`: frontend code that more than one app uses (rich text, the video facade, the case document viewer and material, the translator, the API error kinds and the realtime connection monitor), with its tests. It has no package of its own: each consuming app aliases it, installs the packages it needs (`markdown-it`, `react`) and runs its tests. Its `README.md` explains how an app adopts it.
+- `frontend-shared/`: frontend code that more than one app uses (rich text, the rich text editor, the video facade, the case document viewer and material, the translator, the API error kinds and the realtime connection monitor), with its tests. It has no package of its own: each consuming app aliases it, installs the packages it needs (`markdown-it`, `react`, and the `prosemirror-*` packages for the rich text editor) and runs its tests. Its `README.md` explains how an app adopts it. The AngularJS teacher bundle imports the rich text editor's ProseMirror helpers from it too (#1550).
 - `management-console/`: super-admin management application for single-tenant operations (React + Vite + Bootstrap 5 frontend, Express backend, PostgreSQL access, and i18n aligned with `auth-backend`).
   - Base path is `/mng` (by design, avoid predictable `/admin` paths).
   - Uses auth proxy headers (`X-User-Id`, `X-User-Role`) and requires role `S`.
@@ -84,7 +84,7 @@ The React teacher app's component tests use Vitest with Testing Library on happy
 cd ethicapp/teacher-app && npm test
 ```
 
-The legacy teacher frontend has its own `node:test` suite for helpers, services and component controllers, run with fakes and no browser. The `ethicapp` image build does not run it:
+The legacy teacher frontend has its own `node:test` suite for helpers, services and component controllers, run with fakes and no browser; it also runs the tests of the rich text editor's helpers in `frontend-shared/rich-text-editor/`, which need its ProseMirror packages (#1550). The `ethicapp` image build does not run it:
 
 ```bash
 cd ethicapp/frontend && npm test
@@ -279,7 +279,7 @@ those images.
 
 | `--service` | GHCR package | Built from |
 | --- | --- | --- |
-| `ethicapp` | `ethicapp` | `ethicapp/`, `canonical-schemas/`, `database/seeds/`, `external-mock-service/student-result.js` |
+| `ethicapp` | `ethicapp` | `ethicapp/`, `frontend-shared/`, `canonical-schemas/`, `database/seeds/`, `external-mock-service/student-result.js` |
 | `auth-backend` | `ethicapp-auth-backend` | `auth-backend/` |
 | `ethicapp-student` | `ethicapp-student` | `ethicapp-student/`, `frontend-shared/`, the `ethicapp/common/modules/` files it imports |
 | `management-console` | `ethicapp-management-console` | `management-console/` |
@@ -329,7 +329,7 @@ The React teacher app (`ethicapp/teacher-app/`, epic #1501) sits beside the Angu
   - the AngularJS pages that open a dashboard (the launch wizard, the row actions and titles of Actividades and the home, the reports page's "Back") go straight to it with a full navigation, through `activityDashboardUrl` in `react-route-redirects.js`;
   - the reports page (`#!/activities/:session_id/reports`) stays in AngularJS, and the bar's "Activity reports" leads there;
   - the plain modules only the dashboard uses live beside its components. The `@ethicapp/teacher-helpers` alias (`vite.config.js`, the `teacher-app-test` stage of `ethicapp/Dockerfile`) still imports the AngularJS helpers that the remaining AngularJS pages share with it, and `composing-signal.js` and `item-corrections.js`, whose `node:test` suites check them against the backend's copies.
-- Development-only pages are registered in `src/router/index.jsx` only when `import.meta.env.DEV`, so the production build leaves them out: `/teacher/dev/realtime` (`src/dev/RealtimeDevPage.jsx`) shows the socket's state, joins session and group rooms, lists the last events and checks the session through the API client; `/teacher/dev/activity/:id` (`src/dev/ActivityStateDevPage.jsx`) shows an activity's dashboard state as it follows the activity.
+- Development-only pages are registered in `src/router/index.jsx` only when `import.meta.env.DEV`, so the production build leaves them out: `/teacher/dev/realtime` (`src/dev/RealtimeDevPage.jsx`) shows the socket's state, joins session and group rooms, lists the last events and checks the session through the API client; `/teacher/dev/activity/:id` (`src/dev/ActivityStateDevPage.jsx`) shows an activity's dashboard state as it follows the activity. `/teacher/dev/rich-text` (`src/dev/RichTextEditorDevPage.jsx`) drives the shared rich text editor with a made-up case's videos and shows the Markdown it reports (#1550).
 - `dist/` and `node_modules/` are not committed. `cd ethicapp/teacher-app && npm ci && npm run build` builds it on the host.
 - Component tests sit in `__tests__/` beside the code, named `*.test.js` or `*.test.jsx`, and run with `npm test` (Vitest, `TESTING.md` section 1.1); the `teacher-app-test` stage of `ethicapp/Dockerfile` runs them before the build.
 

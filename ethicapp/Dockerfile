@@ -53,6 +53,9 @@ COPY ethicapp/frontend/assets/locales /app/frontend/assets/locales
 COPY ethicapp/frontend/assets/fontawesome /app/frontend/assets/fontawesome
 COPY ethicapp/frontend/assets/js/helpers /app/frontend/assets/js/helpers
 COPY ethicapp/common/modules /app/common/modules
+# The shared rich text fixtures, which the rich text editor's component test
+# loads (#1550).
+COPY canonical-schemas/rich-text /canonical-schemas/rich-text
 COPY ethicapp/teacher-app ./
 # Vitest fails a test after 5 s; this bound fails the build if something keeps
 # the run alive after the tests (#1340).

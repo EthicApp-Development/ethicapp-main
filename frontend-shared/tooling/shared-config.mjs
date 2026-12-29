@@ -28,6 +28,23 @@ export const SHARED_PEER_DEPENDENCIES = Object.freeze({
   react: '^19.2.4'
 });
 
+/**
+ * Packages the rich text editor (rich-text-editor/) imports, on top of
+ * SHARED_PEER_DEPENDENCIES (#1550). Only an app that uses the editor installs
+ * them, with the versions the AngularJS teacher app had when the editor's
+ * helpers moved here (ethicapp/frontend/package.json), so both bundles hold
+ * one ProseMirror each.
+ */
+export const RICH_TEXT_EDITOR_PEER_DEPENDENCIES = Object.freeze({
+  'prosemirror-commands': '^1.7.2',
+  'prosemirror-history': '^1.5.1',
+  'prosemirror-keymap': '^1.2.3',
+  'prosemirror-model': '^1.25.12',
+  'prosemirror-schema-list': '^1.5.1',
+  'prosemirror-state': '^1.4.4',
+  'prosemirror-view': '^1.42.7'
+});
+
 const VERSION_RANGE = /^[\^~]?(\d+)\.(\d+)\.(\d+)$/u;
 
 function parseRange(range) {

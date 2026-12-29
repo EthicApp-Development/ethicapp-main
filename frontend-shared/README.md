@@ -1,6 +1,6 @@
 # frontend-shared
 
-Frontend code that more than one EthicApp app uses (#1508, epic #1501): plain ES modules and React components, with their tests. `ethicapp-student/frontend` and the React teacher app (`ethicapp/teacher-app/`) use it.
+Frontend code that more than one EthicApp app uses (#1508, epic #1501): plain ES modules and React components, with their tests. `ethicapp-student/frontend` and the React teacher app (`ethicapp/teacher-app/`) use it, and the AngularJS teacher app (`ethicapp/frontend/`) imports the rich text editor's ProseMirror helpers (#1550).
 
 The folder has no `package.json` and no `node_modules`. Each consuming app imports it through an alias, installs the packages it needs, and runs its tests.
 
@@ -9,6 +9,7 @@ The folder has no `package.json` and no `node_modules`. Each consuming app impor
 | Folder | Contents |
 | --- | --- |
 | `rich-text/` | `RichText.jsx`, which renders teacher-written text by content type; `richText.js`, the parser bound to markdown-it; `richTextElements.js`, the tree-to-elements mapping (#764, #766, #786). |
+| `rich-text-editor/` | `RichTextEditor.jsx`, the React editor of teacher-written texts, and its stylesheet `richTextEditor.css`; the ProseMirror modules it shares with the AngularJS editor (`ethicapp/frontend/assets/js/components/rich-text-editor.component.js`): `richTextEditorSchema.js`, the document model; `richTextMarkdown.js`, loading text by content type and saving it as Markdown; `richTextEditorVideo.js`, case videos (insertion, the trailing paragraph, the card); `richTextEditorState.js`, the state, commands, shortcuts, toolbar and the editable area's attributes (#767, #787, #1550). |
 | `videos/` | `VideoFacade.jsx`, the YouTube facade; `videoFacade.js`, its pure helpers; `CaseVideosContext.jsx`, the case's video metadata by id (#786). |
 | `case-material/` | `CaseDocumentViewer.jsx` and `caseDocument.js`, the rendered case pages with the protected PDF as fallback; `CaseMaterial.jsx` and `caseMaterial.js`, the case's videos and Google documents (#788, #794). |
 | `i18n/` | `translator.js`, the catalog translator (`t(key, params)`, `{{ name }}` placeholders); `i18nContext.js`, the `{ locale, t }` context the components read; `locales.js`, the canonical locale rule (`es`, `es_*` → `es_CL`, else `en_US`) and the browser's preference under it; `catalogs.js`, catalog helpers (`mergeCatalogs`, `catalogText`, `placeholdersOf`); `componentCatalogs.js`, the shared components' own texts in both locales (#1509). |
@@ -16,7 +17,7 @@ The folder has no `package.json` and no `node_modules`. Each consuming app impor
 | `realtime/` | `realtimeConnectionMonitor.js`, which turns Socket.IO connection failures into a realtime issue after an HTTP session check, with the app's error classifier injected (#1510). |
 | `tooling/` | `shared-config.mjs`, the aliases and peer dependencies; `node-test-aliases.mjs`, the same aliases for the Node test runner. |
 
-Tests sit in `__tests__/` beside the code. Pure logic lives in `.js` modules, tested in `*.node-test.mjs` files that the Node test runner checks without a browser or a JSX transform; `ethicapp-student/frontend` runs them. Component rendering tests are `*.test.jsx` files, which the teacher app's Vitest suite runs with Testing Library on happy-dom (#1512, `TESTING.md` section 1.1).
+Tests sit in `__tests__/` beside the code. Pure logic lives in `.js` modules, tested in `*.node-test.mjs` files that the Node test runner checks without a browser or a JSX transform; `ethicapp-student/frontend` runs them, except those of `rich-text-editor/`, which import ProseMirror, which the student app does not install: `ethicapp/frontend` runs those. Component rendering tests are `*.test.jsx` files, which the teacher app's Vitest suite runs with Testing Library on happy-dom (#1512, `TESTING.md` section 1.1).
 
 ## Aliases
 
@@ -34,6 +35,8 @@ Shared files import `react` and `markdown-it`, but no `node_modules` sits above 
 - **Vite.** `resolve.alias` maps the aliases, and `resolve.dedupe` lists the peer dependencies, so Vite resolves them from the app's root and the bundle holds one React. `server.fs.allow` adds both folders, so the dev server serves them and nothing else outside the app.
 - **Node test runner.** The app's `npm test` loads a setup file with `node --import`, which calls `registerSharedAliases` from `tooling/node-test-aliases.mjs` with the app's `package.json`. Its `module.registerHooks` resolve hook maps the aliases, and resolves a bare import made from a shared file as if the app had made it. Node propagates `--import` to the processes that run each test file.
 
+- **esbuild (the AngularJS bundle).** `ethicapp/scripts/build-frontend-assets.sh` and `watch-frontend-assets.sh` pass `--alias:@ethicapp/shared=/frontend-shared` and `--alias:@ethicapp/common=/app/common/modules`, and set `NODE_PATH` to the app's `node_modules`, where esbuild looks for a bare import that finds no `node_modules` above the importing file. Those are the container paths: the image's final stage copies `frontend-shared/` to `/frontend-shared`, where the development container mounts it, and `scripts/build-ethicapp-assets.sh` mounts it there too.
+
 The tooling modules use the `.mjs` extension so that Node and Vite's config loader read them as ES modules where no `package.json` declares `"type": "module"`, as inside the image build stages.
 
 ## Peer dependencies
@@ -45,11 +48,26 @@ Each consuming app declares these in its `dependencies`:
 | `markdown-it` | `^15.0.3` |
 | `react` | `^19.2.4` |
 
-`SHARED_PEER_DEPENDENCIES` in `tooling/shared-config.mjs` is the list the tooling and the checks read; change it together with this table. `sharedDependencyProblems(packageJson)` reports each package an app leaves out or declares with another major version or a lower minimum, and each app runs it on its own `package.json` in a test.
+An app that uses the rich text editor (`rich-text-editor/`) also declares these, which are `RICH_TEXT_EDITOR_PEER_DEPENDENCIES`, with the versions of the AngularJS teacher app (`ethicapp/frontend/package.json`):
+
+| Package | Version |
+| --- | --- |
+| `prosemirror-commands` | `^1.7.2` |
+| `prosemirror-history` | `^1.5.1` |
+| `prosemirror-keymap` | `^1.2.3` |
+| `prosemirror-model` | `^1.25.12` |
+| `prosemirror-schema-list` | `^1.5.1` |
+| `prosemirror-state` | `^1.4.4` |
+| `prosemirror-view` | `^1.42.7` |
+
+ProseMirror breaks with two copies of `prosemirror-model` in one bundle, so the app lists them in `resolve.dedupe` too, as `ethicapp/teacher-app/vite.config.js` does.
+
+`SHARED_PEER_DEPENDENCIES` and `RICH_TEXT_EDITOR_PEER_DEPENDENCIES` in `tooling/shared-config.mjs` are the lists the tooling and the checks read; change them together with these tables. `sharedDependencyProblems(packageJson)` reports each package an app leaves out or declares with another major version or a lower minimum, and each app runs it on its own `package.json` in a test.
 
 ## What the components expect from the app
 
 - **Translations.** `RichText` and `VideoFacade` read `t` from `I18nContext` (`i18n/i18nContext.js`), so the app provides that context with its own translator. `CaseDocumentViewer` and `CaseMaterial` take `t` as a prop. The keys they use are under `sessionDetail.`, and `i18n/componentCatalogs.js` holds their texts in `es_CL` and `en_US`; a test checks that every `sessionDetail.` key a shared file uses is there, and that it holds no other. An app whose catalogs lack them merges `COMPONENT_CATALOGS` under its own with `mergeCatalogs`, as the teacher app does (`ethicapp/teacher-app/src/i18n/catalogs.js`). The student app's catalogs still hold their own copy of these texts.
+- **The rich text editor.** `RichTextEditor` reads `t` from `I18nContext`, with the teacher catalogs' keys that the AngularJS editor uses (`rich_text_*`, `rich_text_editor_video_*`, `case_videos_source_youtube`, `case_videos_duration`), so an app other than the teacher app would need those texts; `ethicapp/teacher-app/src/i18n/__tests__/richTextEditorKeys.test.js` checks them. It imports its own stylesheet (Bootstrap 5 variables) and uses Font Awesome icons. The case's videos come from the app: `pickVideo()` opens the app's picker and resolves with `{ videoId, title }` or null, and `videoStatus(videoId)` gives each card's `{ duration, warningKey }`, which the teacher app takes from `embeddedVideoStatus` of the AngularJS helpers (`@ethicapp/teacher-helpers/case-video-embeds.js`). The component's JSDoc lists its props.
 - **Video metadata.** `VideoFacade` reads durations and availability from `CaseVideosProvider` (`videos/CaseVideosContext.jsx`); outside a provider, no video has metadata.
 - **Styles.** The components use Bootstrap 5 classes and the `rich-text`, `video-facade*`, `case-material*` and `case-document-*` classes, whose rules are still in `ethicapp-student/frontend/src/styles/student.css`. A second app needs those rules too, until they move here.
 
@@ -57,6 +75,6 @@ Each consuming app declares these in its `dependencies`:
 
 1. **Vite.** In `vite.config.js`, import `SHARED_ALIASES` and `SHARED_PEER_DEPENDENCIES` from `tooling/shared-config.mjs` with a relative path, and set `resolve.alias`, `resolve.dedupe` and `server.fs.allow` as `ethicapp-student/frontend/vite.config.js` does.
 2. **Tests.** For the Node tests, add a setup file that calls `registerSharedAliases(new URL('../package.json', import.meta.url))`, as `ethicapp-student/frontend/test/register-shared-aliases.mjs` does. Load it with `node --import` in the `test` script, and add the shared tests to the glob: `"<relative path>/frontend-shared/**/*.node-test.mjs"`. For the component tests, extend the app's Vite config with Vitest, add `<relative path>/frontend-shared/**/*.test.{js,jsx}` to `test.include`, and list the testing packages in `resolve.dedupe`, as `ethicapp/teacher-app/vitest.config.js` does.
-3. **Dependencies.** Declare the peer dependencies above, and add a test that asserts `sharedDependencyProblems(packageJson)` is empty, as `ethicapp-student/frontend/src/__tests__/sharedFrontendDependencies.node-test.mjs` does.
+3. **Dependencies.** Declare the peer dependencies above, and add a test that asserts `sharedDependencyProblems(packageJson)` is empty, as `ethicapp-student/frontend/src/__tests__/sharedFrontendDependencies.node-test.mjs` does. An app that uses the rich text editor also checks `sharedDependencyProblems(packageJson, RICH_TEXT_EDITOR_PEER_DEPENDENCIES)`, as `ethicapp/teacher-app/src/__tests__/sharedFrontendDependencies.test.js` does.
 4. **Image.** The images build from the repository root. Keep the repository layout in the build stage, `COPY frontend-shared` to the same relative path, and copy only the modules of `ethicapp/common/modules/` that shared code imports, as `ethicapp-student/Dockerfile` does. The shared tests also read `canonical-schemas/rich-text`.
 5. **Development container.** A dev container that mounts only the app's folder must also mount `frontend-shared/` and `ethicapp/common/modules/` at the same paths relative to the app.
