@@ -18,10 +18,10 @@
 // - "time-up": hard mode after 00:00 on the last phase, which stays open
 //   until the teacher finishes the activity.
 
-import { serverTimeMs } from "../state/phaseClockState.js";
+import { serverTimeMs } from '../state/phaseClockState.js';
 
 export const TIMER_STATES = Object.freeze([
-    "none", "running", "warning", "overtime", "advancing", "time-up",
+  'none', 'running', 'warning', 'overtime', 'advancing', 'time-up',
 ]);
 
 // The last minute, in ms.
@@ -32,18 +32,18 @@ export const WARNING_MS = 60 * 1000;
 export const ANNOUNCED_THRESHOLDS_MS = Object.freeze([WARNING_MS, 0]);
 
 // U+2212, the minus sign.
-const MINUS = "−";
+const MINUS = '−';
 
 // A tick lands this long after the second changes, so it never reads the
 // second before.
 const TICK_MARGIN_MS = 25;
 
 function timeMs(value) {
-    if (typeof value !== "string" || value === "") {
-        return null;
-    }
-    const ms = Date.parse(value);
-    return Number.isNaN(ms) ? null : ms;
+  if (typeof value !== 'string' || value === '') {
+    return null;
+  }
+  const ms = Date.parse(value);
+  return Number.isNaN(ms) ? null : ms;
 }
 
 /**
@@ -55,19 +55,19 @@ function timeMs(value) {
  * @returns {number|null}
  */
 export function remainingMs(phaseClock, localNowMs) {
-    const endsAt = timeMs(phaseClock?.endsAt);
-    return endsAt === null ? null : endsAt - serverTimeMs(phaseClock, localNowMs);
+  const endsAt = timeMs(phaseClock?.endsAt);
+  return endsAt === null ? null : endsAt - serverTimeMs(phaseClock, localNowMs);
 }
 
 // The whole seconds the clock shows for `ms` left: rounded up, so 00:00
 // shows at the deadline and the count goes negative a second later.
 function shownSeconds(ms) {
-    const seconds = Math.ceil(ms / 1000);
-    // Math.ceil(-0.3) is -0, which reads as 0.
-    return seconds === 0 ? 0 : seconds;
+  const seconds = Math.ceil(ms / 1000);
+  // Math.ceil(-0.3) is -0, which reads as 0.
+  return seconds === 0 ? 0 : seconds;
 }
 
-const twoDigits = value => String(value).padStart(2, "0");
+const twoDigits = value => String(value).padStart(2, '0');
 
 /**
  * The clock as the bar shows it: "12:34", "1:02:03" from one hour, and
@@ -78,18 +78,18 @@ const twoDigits = value => String(value).padStart(2, "0");
  * @returns {string}
  */
 export function formatClock(ms) {
-    if (typeof ms !== "number" || !Number.isFinite(ms)) {
-        return "--:--";
-    }
-    const seconds = shownSeconds(ms);
-    const sign = seconds < 0 ? MINUS : "";
-    const total = Math.abs(seconds);
-    const hours = Math.floor(total / 3600);
-    const minutes = Math.floor((total % 3600) / 60);
-    const rest = total % 60;
-    return hours > 0
-        ? `${sign}${hours}:${twoDigits(minutes)}:${twoDigits(rest)}`
-        : `${sign}${twoDigits(minutes)}:${twoDigits(rest)}`;
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) {
+    return '--:--';
+  }
+  const seconds = shownSeconds(ms);
+  const sign = seconds < 0 ? MINUS : '';
+  const total = Math.abs(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = total % 60;
+  return hours > 0
+    ? `${sign}${hours}:${twoDigits(minutes)}:${twoDigits(rest)}`
+    : `${sign}${twoDigits(minutes)}:${twoDigits(rest)}`;
 }
 
 /**
@@ -103,18 +103,18 @@ export function formatClock(ms) {
  * @returns {string}
  */
 export function timerState(phaseClock, { localNowMs, isFinished = false }) {
-    const left = remainingMs(phaseClock, localNowMs);
-    if (isFinished || !phaseClock || phaseClock.finished === true || !Number(phaseClock.phaseId)
-        || !["soft", "hard"].includes(phaseClock.timeMode) || left === null) {
-        return "none";
-    }
-    if (shownSeconds(left) > 0) {
-        return left > WARNING_MS ? "running" : "warning";
-    }
-    if (phaseClock.timeMode === "soft") {
-        return "overtime";
-    }
-    return phaseClock.isLastPhase === true ? "time-up" : "advancing";
+  const left = remainingMs(phaseClock, localNowMs);
+  if (isFinished || !phaseClock || phaseClock.finished === true || !Number(phaseClock.phaseId)
+        || !['soft', 'hard'].includes(phaseClock.timeMode) || left === null) {
+    return 'none';
+  }
+  if (shownSeconds(left) > 0) {
+    return left > WARNING_MS ? 'running' : 'warning';
+  }
+  if (phaseClock.timeMode === 'soft') {
+    return 'overtime';
+  }
+  return phaseClock.isLastPhase === true ? 'time-up' : 'advancing';
 }
 
 /**
@@ -128,12 +128,12 @@ export function timerState(phaseClock, { localNowMs, isFinished = false }) {
  * @returns {number|null}
  */
 export function crossedThreshold(previousMs, currentMs) {
-    if (typeof previousMs !== "number" || typeof currentMs !== "number") {
-        return null;
-    }
-    const crossed = ANNOUNCED_THRESHOLDS_MS.filter(threshold => previousMs > threshold
+  if (typeof previousMs !== 'number' || typeof currentMs !== 'number') {
+    return null;
+  }
+  const crossed = ANNOUNCED_THRESHOLDS_MS.filter(threshold => previousMs > threshold
         && currentMs <= threshold);
-    return crossed.length > 0 ? crossed.at(-1) : null;
+  return crossed.length > 0 ? crossed.at(-1) : null;
 }
 
 /**
@@ -143,38 +143,38 @@ export function crossedThreshold(previousMs, currentMs) {
  * @returns {number}
  */
 export function nextTickDelayMs(ms) {
-    if (typeof ms !== "number" || !Number.isFinite(ms)) {
-        return 1000;
-    }
-    // The shown second s covers ((s - 1) * 1000, s * 1000]; it changes
-    // once the time left reaches (s - 1) * 1000.
-    const untilNext = ms - (Math.ceil(ms / 1000) - 1) * 1000;
-    return Math.min(1000, Math.max(0, untilNext)) + TICK_MARGIN_MS;
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) {
+    return 1000;
+  }
+  // The shown second s covers ((s - 1) * 1000, s * 1000]; it changes
+  // once the time left reaches (s - 1) * 1000.
+  const untilNext = ms - (Math.ceil(ms / 1000) - 1) * 1000;
+  return Math.min(1000, Math.max(0, untilNext)) + TICK_MARGIN_MS;
 }
 
 // What a screen reader reads for the timer, in whole minutes: the minutes
 // left rounded up, or the minutes past the deadline rounded down.
 function spokenTime(state, left, nextPhaseNumber) {
-    if (state === "running" || state === "warning") {
-        const count = Math.max(1, Math.ceil(left / WARNING_MS));
-        const key = count === 1 ? "phase_timer_sr_remaining_one" : "phase_timer_sr_remaining_other";
-        return { key, params: { count } };
+  if (state === 'running' || state === 'warning') {
+    const count = Math.max(1, Math.ceil(left / WARNING_MS));
+    const key = count === 1 ? 'phase_timer_sr_remaining_one' : 'phase_timer_sr_remaining_other';
+    return { key, params: { count } };
+  }
+  if (state === 'overtime') {
+    const count = Math.floor(-left / WARNING_MS);
+    if (count === 0) {
+      return { key: 'phase_timer_sr_time_up', params: {} };
     }
-    if (state === "overtime") {
-        const count = Math.floor(-left / WARNING_MS);
-        if (count === 0) {
-            return { key: "phase_timer_sr_time_up", params: {} };
-        }
-        const key = count === 1 ? "phase_timer_sr_overtime_one" : "phase_timer_sr_overtime_other";
-        return { key, params: { count } };
-    }
-    if (state === "advancing") {
-        return { key: "phase_timer_sr_advancing", params: { number: nextPhaseNumber } };
-    }
-    if (state === "time-up") {
-        return { key: "phase_timer_sr_time_up", params: {} };
-    }
-    return null;
+    const key = count === 1 ? 'phase_timer_sr_overtime_one' : 'phase_timer_sr_overtime_other';
+    return { key, params: { count } };
+  }
+  if (state === 'advancing') {
+    return { key: 'phase_timer_sr_advancing', params: { number: nextPhaseNumber } };
+  }
+  if (state === 'time-up') {
+    return { key: 'phase_timer_sr_time_up', params: {} };
+  }
+  return null;
 }
 
 /**
@@ -199,51 +199,51 @@ function spokenTime(state, left, nextPhaseNumber) {
  * @returns {Object}
  */
 export function timerView(phaseClock, { localNowMs, isFinished = false }) {
-    const state = timerState(phaseClock, { localNowMs, isFinished });
-    if (state === "none") {
-        return {
-            state,
-            deadline:        null,
-            remainingMs:     null,
-            automatic:       false,
-            nextPhaseNumber: null,
-            showDigits:      false,
-            canExtend:       false,
-            spoken:          null,
-            key:             "none",
-        };
-    }
-
-    const left = remainingMs(phaseClock, localNowMs);
-    const automatic = phaseClock.timeMode === "hard" && phaseClock.isLastPhase !== true;
-    const phaseNumber = Number(phaseClock.phaseNumber);
-    const nextPhaseNumber = automatic && Number.isInteger(phaseNumber) ? phaseNumber + 1 : null;
-    const spoken = spokenTime(state, left, nextPhaseNumber);
-    const view = {
-        state,
-        deadline:    `${Number(phaseClock.phaseId)}|${phaseClock.endsAt}`,
-        remainingMs: left,
-        automatic,
-        nextPhaseNumber,
-        showDigits:  ["running", "warning", "overtime"].includes(state),
-        // A hard deadline that passed with a next phase is the runner's to
-        // handle; the server refuses to move it (DEADLINE_PASSED).
-        canExtend:   state !== "advancing",
-        spoken,
+  const state = timerState(phaseClock, { localNowMs, isFinished });
+  if (state === 'none') {
+    return {
+      state,
+      deadline:        null,
+      remainingMs:     null,
+      automatic:       false,
+      nextPhaseNumber: null,
+      showDigits:      false,
+      canExtend:       false,
+      spoken:          null,
+      key:             'none',
     };
-    view.key = [view.state, view.deadline, view.automatic, view.nextPhaseNumber,
-        spoken?.key, JSON.stringify(spoken?.params ?? {})].join("#");
-    return view;
+  }
+
+  const left = remainingMs(phaseClock, localNowMs);
+  const automatic = phaseClock.timeMode === 'hard' && phaseClock.isLastPhase !== true;
+  const phaseNumber = Number(phaseClock.phaseNumber);
+  const nextPhaseNumber = automatic && Number.isInteger(phaseNumber) ? phaseNumber + 1 : null;
+  const spoken = spokenTime(state, left, nextPhaseNumber);
+  const view = {
+    state,
+    deadline:    `${Number(phaseClock.phaseId)}|${phaseClock.endsAt}`,
+    remainingMs: left,
+    automatic,
+    nextPhaseNumber,
+    showDigits:  ['running', 'warning', 'overtime'].includes(state),
+    // A hard deadline that passed with a next phase is the runner's to
+    // handle; the server refuses to move it (DEADLINE_PASSED).
+    canExtend:   state !== 'advancing',
+    spoken,
+  };
+  view.key = [view.state, view.deadline, view.automatic, view.nextPhaseNumber,
+    spoken?.key, JSON.stringify(spoken?.params ?? {})].join('#');
+  return view;
 }
 
 // The message for each refusal of "+1 min" (409 codes of POST
 // /activities/:id/phases/:phaseId/clock/extend).
 const REFUSAL_MESSAGE_KEYS = Object.freeze({
-    DEADLINE_CHANGED:  "phase_timer_extend_deadline_changed",
-    PHASE_NOT_CURRENT: "phase_timer_extend_phase_changed",
-    ACTIVITY_FINISHED: "phase_timer_extend_finished",
-    NO_DEADLINE:       "phase_timer_extend_no_deadline",
-    DEADLINE_PASSED:   "phase_timer_extend_deadline_passed",
+  DEADLINE_CHANGED:  'phase_timer_extend_deadline_changed',
+  PHASE_NOT_CURRENT: 'phase_timer_extend_phase_changed',
+  ACTIVITY_FINISHED: 'phase_timer_extend_finished',
+  NO_DEADLINE:       'phase_timer_extend_no_deadline',
+  DEADLINE_PASSED:   'phase_timer_extend_deadline_passed',
 });
 
 /**
@@ -259,8 +259,8 @@ const REFUSAL_MESSAGE_KEYS = Object.freeze({
  * @returns {string}
  */
 export function extendRefusalMessageKey(code, { isLastPhase = false } = {}) {
-    if (code === "DEADLINE_PASSED" && isLastPhase) {
-        return "phase_timer_extend_retry";
-    }
-    return REFUSAL_MESSAGE_KEYS[code] ?? "phase_timer_extend_failed";
+  if (code === 'DEADLINE_PASSED' && isLastPhase) {
+    return 'phase_timer_extend_retry';
+  }
+  return REFUSAL_MESSAGE_KEYS[code] ?? 'phase_timer_extend_failed';
 }

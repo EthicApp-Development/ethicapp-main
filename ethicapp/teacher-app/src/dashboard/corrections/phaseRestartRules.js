@@ -16,18 +16,18 @@
 //
 // Plain ES module with no AngularJS.
 
-import { phaseResponses } from "../state/submittedResponses.js";
+import { phaseResponses } from '../state/submittedResponses.js';
 
 function positiveId(value) {
-    const id = Number(value);
-    return Number.isInteger(id) && id > 0 ? id : null;
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 // How many iterations a participant's latest response to an item stands
 // for: its `iteration`, or 1 when it has none.
 function iterationCount(response) {
-    const iteration = Number(response?.iteration);
-    return Number.isInteger(iteration) && iteration > 0 ? iteration : 1;
+  const iteration = Number(response?.iteration);
+  return Number.isInteger(iteration) && iteration > 0 ? iteration : 1;
 }
 
 /**
@@ -41,15 +41,15 @@ function iterationCount(response) {
  * @returns {{ responses: number, participants: number, messages: number }}
  */
 export function restartImpact(phaseData, activityResponses) {
-    const phaseId = positiveId(phaseData?.descriptor?.id);
-    const responses = phaseId === null ? [] : phaseResponses(activityResponses, phaseId);
-    const participants = new Set(responses
-        .map(response => positiveId(response?.userId))
-        .filter(userId => userId !== null));
-    const messages = (Array.isArray(phaseData?.chatMessageCount) ? phaseData.chatMessageCount : [])
-        .reduce((total, count) => total + (Number(count?.messageCount) || 0), 0);
-    const iterations = responses.reduce((total, response) => total + iterationCount(response), 0);
-    return { responses: iterations, participants: participants.size, messages };
+  const phaseId = positiveId(phaseData?.descriptor?.id);
+  const responses = phaseId === null ? [] : phaseResponses(activityResponses, phaseId);
+  const participants = new Set(responses
+    .map(response => positiveId(response?.userId))
+    .filter(userId => userId !== null));
+  const messages = (Array.isArray(phaseData?.chatMessageCount) ? phaseData.chatMessageCount : [])
+    .reduce((total, count) => total + (Number(count?.messageCount) || 0), 0);
+  const iterations = responses.reduce((total, response) => total + iterationCount(response), 0);
+  return { responses: iterations, participants: participants.size, messages };
 }
 
 /**
@@ -62,12 +62,12 @@ export function restartImpact(phaseData, activityResponses) {
  * @returns {string|null}
  */
 export function restartExpectedStartedAt(clock, phaseId) {
-    if (!clock || clock.finished === true || positiveId(clock.phaseId) !== positiveId(phaseId)) {
-        return null;
-    }
-    return typeof clock.startedAt === "string" && !Number.isNaN(Date.parse(clock.startedAt))
-        ? clock.startedAt
-        : null;
+  if (!clock || clock.finished === true || positiveId(clock.phaseId) !== positiveId(phaseId)) {
+    return null;
+  }
+  return typeof clock.startedAt === 'string' && !Number.isNaN(Date.parse(clock.startedAt))
+    ? clock.startedAt
+    : null;
 }
 
 /**
@@ -86,11 +86,11 @@ export function restartExpectedStartedAt(clock, phaseId) {
  * @returns {boolean}
  */
 export function restartedSince(expectedStartedAt, clock, phaseId) {
-    if (typeof expectedStartedAt !== "string") {
-        return false;
-    }
-    const current = restartExpectedStartedAt(clock, phaseId);
-    return current !== null && Date.parse(current) !== Date.parse(expectedStartedAt);
+  if (typeof expectedStartedAt !== 'string') {
+    return false;
+  }
+  const current = restartExpectedStartedAt(clock, phaseId);
+  return current !== null && Date.parse(current) !== Date.parse(expectedStartedAt);
 }
 
 /** The longest reason the restart and structural correction routes store. */
@@ -103,9 +103,9 @@ export const RESTART_REASON_MAX_LENGTH = 500;
  * @returns {string|null}
  */
 export function restartReason(reason) {
-    if (typeof reason !== "string") {
-        return null;
-    }
-    const trimmed = reason.trim();
-    return trimmed === "" ? null : trimmed.slice(0, RESTART_REASON_MAX_LENGTH);
+  if (typeof reason !== 'string') {
+    return null;
+  }
+  const trimmed = reason.trim();
+  return trimmed === '' ? null : trimmed.slice(0, RESTART_REASON_MAX_LENGTH);
 }

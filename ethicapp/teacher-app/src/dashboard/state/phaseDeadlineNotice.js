@@ -14,7 +14,7 @@
 // - once the teacher closes it, it stays closed for that deadline; a later
 //   deadline of the same phase shows it again.
 
-import { deadlinePassed, isSessionEvent } from "./phaseClockState.js";
+import { deadlinePassed, isSessionEvent } from './phaseClockState.js';
 
 /**
  * The deadline that `onPhaseDeadlineReached` reports, or null when the
@@ -27,13 +27,13 @@ import { deadlinePassed, isSessionEvent } from "./phaseClockState.js";
  * @returns {{ phaseId: number, endsAt: string|null }|null}
  */
 export function reachedDeadline(event, phaseClock, sessionId) {
-    if (!isSessionEvent(event, sessionId) || event.isLastPhase !== true || !Number(event.phaseId)) {
-        return null;
-    }
-    if (phaseClock && Number(phaseClock.phaseId) !== Number(event.phaseId)) {
-        return null;
-    }
-    return { phaseId: Number(event.phaseId), endsAt: phaseClock?.endsAt ?? null };
+  if (!isSessionEvent(event, sessionId) || event.isLastPhase !== true || !Number(event.phaseId)) {
+    return null;
+  }
+  if (phaseClock && Number(phaseClock.phaseId) !== Number(event.phaseId)) {
+    return null;
+  }
+  return { phaseId: Number(event.phaseId), endsAt: phaseClock?.endsAt ?? null };
 }
 
 /**
@@ -49,23 +49,23 @@ export function reachedDeadline(event, phaseClock, sessionId) {
  * @returns {{ key: string, phaseId: number, endsAt: string }|null}
  */
 export function lastPhaseDeadlineNotice(phaseClock, {
-    localNowMs,
-    reached = null,
-    dismissedKey = null,
+  localNowMs,
+  reached = null,
+  dismissedKey = null,
 }) {
-    if (!phaseClock || phaseClock.finished === true || phaseClock.timeMode !== "hard"
+  if (!phaseClock || phaseClock.finished === true || phaseClock.timeMode !== 'hard'
         || phaseClock.isLastPhase !== true || !Number(phaseClock.phaseId) || !phaseClock.endsAt) {
-        return null;
-    }
+    return null;
+  }
 
-    const phaseId = Number(phaseClock.phaseId);
-    const endsAt = phaseClock.endsAt;
-    const reportedReached = Boolean(reached) && Number(reached.phaseId) === phaseId
+  const phaseId = Number(phaseClock.phaseId);
+  const endsAt = phaseClock.endsAt;
+  const reportedReached = Boolean(reached) && Number(reached.phaseId) === phaseId
         && reached.endsAt === endsAt;
-    if (!reportedReached && !deadlinePassed(phaseClock, localNowMs)) {
-        return null;
-    }
+  if (!reportedReached && !deadlinePassed(phaseClock, localNowMs)) {
+    return null;
+  }
 
-    const key = `${phaseId}|${endsAt}`;
-    return key === dismissedKey ? null : { key, phaseId, endsAt };
+  const key = `${phaseId}|${endsAt}`;
+  return key === dismissedKey ? null : { key, phaseId, endsAt };
 }

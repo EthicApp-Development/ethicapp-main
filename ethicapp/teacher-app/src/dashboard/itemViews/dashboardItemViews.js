@@ -22,88 +22,88 @@
 // Plain ES module with no AngularJS, so the React dashboard of #904 can
 // reuse it.
 import {
-    SEMANTIC_DIFFERENTIAL_TYPE,
-} from "@ethicapp/common/design-templates/sd.template.js";
-import { itemTypeStatistics } from "@ethicapp/common/item-statistics/index.js";
-import { toPlainText } from "@ethicapp/teacher-helpers/rich-text.js";
+  SEMANTIC_DIFFERENTIAL_TYPE,
+} from '@ethicapp/common/design-templates/sd.template.js';
+import { itemTypeStatistics } from '@ethicapp/common/item-statistics/index.js';
+import { toPlainText } from '@ethicapp/teacher-helpers/rich-text.js';
 
 
 function hasValue(value) {
-    return value !== null && value !== undefined && value !== "";
+  return value !== null && value !== undefined && value !== '';
 }
 
 function nonEmptyString(value) {
-    return typeof value === "string" && value !== "" ? value : null;
+  return typeof value === 'string' && value !== '' ? value : null;
 }
 
 // A group's figures as its summary row shows them, from the statistics
 // module's group: the mean and the coefficient of variation to two
 // decimals, or "-" without values.
 function meanAndVariation(group) {
-    if (!group || group.mean === null) {
-        return { average: "-", cv: "-" };
-    }
-    return {
-        average: group.mean.toFixed(2),
-        cv:      group.coefficientOfVariation.toFixed(2),
-    };
+  if (!group || group.mean === null) {
+    return { average: '-', cv: '-' };
+  }
+  return {
+    average: group.mean.toFixed(2),
+    cv:      group.coefficientOfVariation.toFixed(2),
+  };
 }
 
 const semanticDifferentialView = Object.freeze({
-    type:      SEMANTIC_DIFFERENTIAL_TYPE,
-    available: true,
+  type:      SEMANTIC_DIFFERENTIAL_TYPE,
+  available: true,
 
-    // canonical-schemas/items/semantic-differential/definition-v1.schema.json
-    describe(definition) {
-        const points = Number(definition?.points);
-        return {
-            text:        typeof definition?.q_text === "string" ? definition.q_text : "",
-            contentType: nonEmptyString(definition?.q_text_content_type),
-            leftPole:    nonEmptyString(definition?.l_pole),
-            rightPole:   nonEmptyString(definition?.r_pole),
-            range:       Number.isInteger(points) && points > 0 ? points : 0,
-            justify:     definition?.just_required === true,
-        };
-    },
+  // canonical-schemas/items/semantic-differential/definition-v1.schema.json
+  describe(definition) {
+    const points = Number(definition?.points);
+    return {
+      text:        typeof definition?.q_text === 'string' ? definition.q_text : '',
+      contentType: nonEmptyString(definition?.q_text_content_type),
+      leftPole:    nonEmptyString(definition?.l_pole),
+      rightPole:   nonEmptyString(definition?.r_pole),
+      range:       Number.isInteger(points) && points > 0 ? points : 0,
+      justify:     definition?.just_required === true,
+    };
+  },
 
-    // semantic-differential-response/v1: `{ value, justification? }`.
-    answer(body) {
-        const value = Number(body?.value);
-        return {
-            value:   Number.isInteger(value) && value > 0 ? value : null,
-            comment: nonEmptyString(body?.justification),
-        };
-    },
+  // semantic-differential-response/v1: `{ value, justification? }`.
+  answer(body) {
+    const value = Number(body?.value);
+    return {
+      value:   Number.isInteger(value) && value > 0 ? value : null,
+      comment: nonEmptyString(body?.justification),
+    };
+  },
 
-    // The definition the statistics module reads, from describe()'s fields.
-    statisticsDefinition(item) {
-        return { points: item?.range, just_required: item?.justify === true };
-    },
+  // The definition the statistics module reads, from describe()'s fields.
+  statisticsDefinition(item) {
+    return { points: item?.range, just_required: item?.justify === true };
+  },
 
-    // The response body behind one of answer()'s results.
-    answerBody({ value, comment } = {}) {
-        return hasValue(comment) ? { value, justification: comment } : { value };
-    },
+  // The response body behind one of answer()'s results.
+  answerBody({ value, comment } = {}) {
+    return hasValue(comment) ? { value, justification: comment } : { value };
+  },
 
-    groupFigures: meanAndVariation,
+  groupFigures: meanAndVariation,
 });
 
 /** The view of an item type the dashboard cannot show yet. */
 export const UNAVAILABLE_ITEM_VIEW = Object.freeze({
-    type:      null,
-    available: false,
-    describe:  () => ({
-        text: "", contentType: null, leftPole: null, rightPole: null, range: 0, justify: false,
-    }),
-    answer:               () => ({ value: null, comment: null }),
-    statisticsDefinition: null,
-    answerBody:           null,
-    groupFigures:         null,
+  type:      null,
+  available: false,
+  describe:  () => ({
+    text: '', contentType: null, leftPole: null, rightPole: null, range: 0, justify: false,
+  }),
+  answer:               () => ({ value: null, comment: null }),
+  statisticsDefinition: null,
+  answerBody:           null,
+  groupFigures:         null,
 });
 
 /** The dashboard's item views, by item type. */
 export const ITEM_VIEWS = Object.freeze({
-    [SEMANTIC_DIFFERENTIAL_TYPE]: semanticDifferentialView,
+  [SEMANTIC_DIFFERENTIAL_TYPE]: semanticDifferentialView,
 });
 
 /**
@@ -111,15 +111,15 @@ export const ITEM_VIEWS = Object.freeze({
  * @param {unknown} itemType
  */
 export function itemView(itemType) {
-    return typeof itemType === "string" && Object.hasOwn(ITEM_VIEWS, itemType)
-        ? ITEM_VIEWS[itemType]
-        : UNAVAILABLE_ITEM_VIEW;
+  return typeof itemType === 'string' && Object.hasOwn(ITEM_VIEWS, itemType)
+    ? ITEM_VIEWS[itemType]
+    : UNAVAILABLE_ITEM_VIEW;
 }
 
 // An instance's revision, 1 when it has none.
 function revisionOf(item) {
-    const revision = Number(item?.revision);
-    return Number.isInteger(revision) && revision > 0 ? revision : 1;
+  const revision = Number(item?.revision);
+  return Number.isInteger(revision) && revision > 0 ? revision : 1;
 }
 
 /**
@@ -139,28 +139,28 @@ function revisionOf(item) {
  * @returns {Array<Object>}
  */
 export function phaseItems(phaseDescriptor) {
-    const items = Array.isArray(phaseDescriptor?.items) ? phaseDescriptor.items : [];
-    return items
-        .filter(item => item && typeof item === "object")
-        .map((item, index) => ({ item, index }))
-        .sort((left, right) => (Number(left.item.position) - Number(right.item.position))
+  const items = Array.isArray(phaseDescriptor?.items) ? phaseDescriptor.items : [];
+  return items
+    .filter(item => item && typeof item === 'object')
+    .map((item, index) => ({ item, index }))
+    .sort((left, right) => (Number(left.item.position) - Number(right.item.position))
             || left.index - right.index)
-        .map(({ item }, index) => {
-            const view = itemView(item.itemType);
-            const described = view.describe(item.definition);
-            return {
-                number:         index + 1,
-                itemInstanceId: Number(item.itemInstanceId),
-                itemKey:        item.itemKey ?? null,
-                itemType:       item.itemType ?? null,
-                available:      view.available,
-                ...described,
-                plainText:      toPlainText(described.text, described.contentType)
-                    .replace(/\s+/gu, " ")
-                    .trim(),
-                revision: revisionOf(item),
-            };
-        });
+    .map(({ item }, index) => {
+      const view = itemView(item.itemType);
+      const described = view.describe(item.definition);
+      return {
+        number:         index + 1,
+        itemInstanceId: Number(item.itemInstanceId),
+        itemKey:        item.itemKey ?? null,
+        itemType:       item.itemType ?? null,
+        available:      view.available,
+        ...described,
+        plainText:      toPlainText(described.text, described.contentType)
+          .replace(/\s+/gu, ' ')
+          .trim(),
+        revision: revisionOf(item),
+      };
+    });
 }
 
 /**
@@ -170,7 +170,7 @@ export function phaseItems(phaseDescriptor) {
  * @param {{ body?: Object }|null} response
  */
 export function itemAnswer(item, response) {
-    return itemView(item?.itemType).answer(response?.body ?? null);
+  return itemView(item?.itemType).answer(response?.body ?? null);
 }
 
 /**
@@ -186,23 +186,23 @@ export function itemAnswer(item, response) {
  * @returns {Map<unknown, { average: string, cv: string }>|null}
  */
 export function itemGroupsFigures(item, groups) {
-    const view = itemView(item?.itemType);
-    const statistics = itemTypeStatistics(item?.itemType);
-    if (typeof view.groupFigures !== "function" || statistics === null) {
-        return null;
-    }
-    const given = Array.isArray(groups) ? groups : [];
-    const members = group => (Array.isArray(group?.members) ? group.members : []);
-    const responses = given.flatMap(group => members(group).map(member => ({
-        participantId: member.participantId,
-        body:          view.answerBody(member),
+  const view = itemView(item?.itemType);
+  const statistics = itemTypeStatistics(item?.itemType);
+  if (typeof view.groupFigures !== 'function' || statistics === null) {
+    return null;
+  }
+  const given = Array.isArray(groups) ? groups : [];
+  const members = group => (Array.isArray(group?.members) ? group.members : []);
+  const responses = given.flatMap(group => members(group).map(member => ({
+    participantId: member.participantId,
+    body:          view.answerBody(member),
+  })));
+  const { groups: computed } = statistics(view.statisticsDefinition(item), responses,
+    given.map(group => ({
+      groupId:        group.groupId,
+      participantIds: members(group).map(member => member.participantId),
     })));
-    const { groups: computed } = statistics(view.statisticsDefinition(item), responses,
-        given.map(group => ({
-            groupId:        group.groupId,
-            participantIds: members(group).map(member => member.participantId),
-        })));
-    return new Map(computed.map(group => [group.groupId, view.groupFigures(group)]));
+  return new Map(computed.map(group => [group.groupId, view.groupFigures(group)]));
 }
 
 /**
@@ -212,7 +212,7 @@ export function itemGroupsFigures(item, groups) {
  * @param {Array<unknown>} values
  */
 export function itemGroupFigures(item, values) {
-    const members = (Array.isArray(values) ? values : [])
-        .map((value, index) => ({ participantId: index, value }));
-    return itemGroupsFigures(item, [{ groupId: 0, members }])?.get(0) ?? null;
+  const members = (Array.isArray(values) ? values : [])
+    .map((value, index) => ({ participantId: index, value }));
+  return itemGroupsFigures(item, [{ groupId: 0, members }])?.get(0) ?? null;
 }

@@ -5,33 +5,33 @@
 //
 // Plain ES module with no AngularJS.
 
-import { toPlainText } from "@ethicapp/teacher-helpers/rich-text.js";
+import { toPlainText } from '@ethicapp/teacher-helpers/rich-text.js';
 
 function plainLine(text, contentType) {
-    return toPlainText(typeof text === "string" ? text : "", contentType ?? null)
-        .replace(/\s+/gu, " ")
-        .trim();
+  return toPlainText(typeof text === 'string' ? text : '', contentType ?? null)
+    .replace(/\s+/gu, ' ')
+    .trim();
 }
 
 // A question of design phase `phaseNumber` by its key: its number in the
 // phase and its text on one line, or null once it left the phase.
 function itemLabel(design, phaseNumber, itemKey) {
-    const phase = (Array.isArray(design?.phases) ? design.phases : [])[phaseNumber - 1];
-    const items = Array.isArray(phase?.items) ? phase.items : [];
-    const index = items.findIndex(item => item?.key === itemKey);
-    if (index < 0) {
-        return null;
-    }
-    const definition = items[index].definition;
-    return {
-        number: index + 1,
-        text:   plainLine(definition?.q_text, definition?.q_text_content_type),
-    };
+  const phase = (Array.isArray(design?.phases) ? design.phases : [])[phaseNumber - 1];
+  const items = Array.isArray(phase?.items) ? phase.items : [];
+  const index = items.findIndex(item => item?.key === itemKey);
+  if (index < 0) {
+    return null;
+  }
+  const definition = items[index].definition;
+  return {
+    number: index + 1,
+    text:   plainLine(definition?.q_text, definition?.q_text_content_type),
+  };
 }
 
 function timeOf(value) {
-    const time = Date.parse(value);
-    return Number.isNaN(time) ? 0 : time;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? 0 : time;
 }
 
 /**
@@ -50,30 +50,30 @@ function timeOf(value) {
  * @returns {Array<Object>}
  */
 export function correctionHistoryEntries(history, design) {
-    const revisions = (Array.isArray(history?.items) ? history.items : []).map(entry => ({
-        kind:        "revision",
-        id:          `revision-${entry.itemInstanceId}-${entry.revision}`,
-        time:        entry.correctedAt ?? null,
-        phaseNumber: Number(entry.phaseNumber),
-        item:        itemLabel(design, Number(entry.phaseNumber), entry.itemKey),
-        revision:    Number(entry.revision),
-        reason:      entry.reason ?? null,
-        superseded:  entry.superseded === true,
-    }));
-    const restarts = (Array.isArray(history?.restarts) ? history.restarts : []).map(entry => ({
-        kind:                 "restart",
-        id:                   `restart-${entry.id}`,
-        time:                 entry.restartedAt ?? null,
-        phaseNumber:          Number(entry.phaseNumber),
-        reason:               entry.reason ?? null,
-        structuralCorrection: entry.structuralCorrection === true,
-        supersededInstances:  Number(entry.supersededInstances) || 0,
-        closedRooms:          Number(entry.closedRooms) || 0,
-        cancelledJobs:        Number(entry.cancelledJobs) || 0,
-    }));
-    return [...revisions, ...restarts]
-        .map((entry, index) => ({ entry, index }))
-        .sort((left, right) => (timeOf(right.entry.time) - timeOf(left.entry.time))
+  const revisions = (Array.isArray(history?.items) ? history.items : []).map(entry => ({
+    kind:        'revision',
+    id:          `revision-${entry.itemInstanceId}-${entry.revision}`,
+    time:        entry.correctedAt ?? null,
+    phaseNumber: Number(entry.phaseNumber),
+    item:        itemLabel(design, Number(entry.phaseNumber), entry.itemKey),
+    revision:    Number(entry.revision),
+    reason:      entry.reason ?? null,
+    superseded:  entry.superseded === true,
+  }));
+  const restarts = (Array.isArray(history?.restarts) ? history.restarts : []).map(entry => ({
+    kind:                 'restart',
+    id:                   `restart-${entry.id}`,
+    time:                 entry.restartedAt ?? null,
+    phaseNumber:          Number(entry.phaseNumber),
+    reason:               entry.reason ?? null,
+    structuralCorrection: entry.structuralCorrection === true,
+    supersededInstances:  Number(entry.supersededInstances) || 0,
+    closedRooms:          Number(entry.closedRooms) || 0,
+    cancelledJobs:        Number(entry.cancelledJobs) || 0,
+  }));
+  return [...revisions, ...restarts]
+    .map((entry, index) => ({ entry, index }))
+    .sort((left, right) => (timeOf(right.entry.time) - timeOf(left.entry.time))
             || right.index - left.index)
-        .map(({ entry }) => entry);
+    .map(({ entry }) => entry);
 }

@@ -10,12 +10,12 @@
 //
 // Plain ES module with no AngularJS.
 
-import { fitsAnotherItemOfType } from "@ethicapp/common/item-type-limits.js";
+import { fitsAnotherItemOfType } from '@ethicapp/common/item-type-limits.js';
 import {
-    SEMANTIC_DIFFERENTIAL_TYPE,
-    newSemanticDifferentialItem,
-} from "@ethicapp/common/design-templates/sd.template.js";
-import { classifyDefinitionChange } from "@ethicapp/teacher-helpers/item-corrections.js";
+  SEMANTIC_DIFFERENTIAL_TYPE,
+  newSemanticDifferentialItem,
+} from '@ethicapp/common/design-templates/sd.template.js';
+import { classifyDefinitionChange } from '@ethicapp/teacher-helpers/item-corrections.js';
 
 /** The type of the questions a correction adds, as the design editor adds. */
 export const ADDED_ITEM_TYPE = SEMANTIC_DIFFERENTIAL_TYPE;
@@ -26,14 +26,14 @@ export const ADDED_ITEM_TYPE = SEMANTIC_DIFFERENTIAL_TYPE;
  * @returns {Array<Object>}
  */
 export function itemsDraft(snapshotItems) {
-    return (Array.isArray(snapshotItems) ? snapshotItems : [])
-        .filter(item => item && typeof item === "object")
-        .map(item => structuredClone(item));
+  return (Array.isArray(snapshotItems) ? snapshotItems : [])
+    .filter(item => item && typeof item === 'object')
+    .map(item => structuredClone(item));
 }
 
 /** Whether the phase has room for one more question of ADDED_ITEM_TYPE. */
 export function canAddDraftItem(draft) {
-    return fitsAnotherItemOfType({ items: Array.isArray(draft) ? draft : [] }, ADDED_ITEM_TYPE);
+  return fitsAnotherItemOfType({ items: Array.isArray(draft) ? draft : [] }, ADDED_ITEM_TYPE);
 }
 
 /**
@@ -41,33 +41,33 @@ export function canAddDraftItem(draft) {
  * the phase holds the limit of its type.
  */
 export function addDraftItem(draft) {
-    if (!Array.isArray(draft) || !canAddDraftItem(draft)) {
-        return null;
-    }
-    const item = newSemanticDifferentialItem();
-    draft.push(item);
-    return item;
+  if (!Array.isArray(draft) || !canAddDraftItem(draft)) {
+    return null;
+  }
+  const item = newSemanticDifferentialItem();
+  draft.push(item);
+  return item;
 }
 
 /** Removes the item at `index` and returns it, or null. */
 export function removeDraftItem(draft, index) {
-    if (!Array.isArray(draft) || !Number.isInteger(index) || index < 0 || index >= draft.length) {
-        return null;
-    }
-    return draft.splice(index, 1)[0];
+  if (!Array.isArray(draft) || !Number.isInteger(index) || index < 0 || index >= draft.length) {
+    return null;
+  }
+  return draft.splice(index, 1)[0];
 }
 
 /** Swaps the item at `fromIndex` with the one at `toIndex`. */
 export function moveDraftItem(draft, fromIndex, toIndex) {
-    if (!Array.isArray(draft) || fromIndex === toIndex || !draft[fromIndex] || !draft[toIndex]) {
-        return false;
-    }
-    [draft[fromIndex], draft[toIndex]] = [draft[toIndex], draft[fromIndex]];
-    return true;
+  if (!Array.isArray(draft) || fromIndex === toIndex || !draft[fromIndex] || !draft[toIndex]) {
+    return false;
+  }
+  [draft[fromIndex], draft[toIndex]] = [draft[toIndex], draft[fromIndex]];
+  return true;
 }
 
 function keysOf(items) {
-    return (Array.isArray(items) ? items : []).map(item => item?.key);
+  return (Array.isArray(items) ? items : []).map(item => item?.key);
 }
 
 /**
@@ -84,34 +84,34 @@ function keysOf(items) {
  *   changed: Array<{ key: string, kind: string }> }}
  */
 export function phaseItemsChange(before, after) {
-    const beforeKeys = keysOf(before);
-    const afterKeys = keysOf(after);
-    const added = afterKeys.filter(key => !beforeKeys.includes(key));
-    const removed = beforeKeys.filter(key => !afterKeys.includes(key));
-    const keptBefore = beforeKeys.filter(key => afterKeys.includes(key));
-    const keptAfter = afterKeys.filter(key => beforeKeys.includes(key));
-    const reordered = keptBefore.some((key, index) => key !== keptAfter[index]);
+  const beforeKeys = keysOf(before);
+  const afterKeys = keysOf(after);
+  const added = afterKeys.filter(key => !beforeKeys.includes(key));
+  const removed = beforeKeys.filter(key => !afterKeys.includes(key));
+  const keptBefore = beforeKeys.filter(key => afterKeys.includes(key));
+  const keptAfter = afterKeys.filter(key => beforeKeys.includes(key));
+  const reordered = keptBefore.some((key, index) => key !== keptAfter[index]);
 
-    const changed = (Array.isArray(after) ? after : [])
-        .filter(item => beforeKeys.includes(item?.key))
-        .map(item => {
-            const previous = before.find(candidate => candidate?.key === item.key);
-            const change = classifyDefinitionChange(item.type, previous?.definition,
-                item.definition);
-            const typeChanged = previous?.type !== item.type
+  const changed = (Array.isArray(after) ? after : [])
+    .filter(item => beforeKeys.includes(item?.key))
+    .map(item => {
+      const previous = before.find(candidate => candidate?.key === item.key);
+      const change = classifyDefinitionChange(item.type, previous?.definition,
+        item.definition);
+      const typeChanged = previous?.type !== item.type
                 || previous?.definitionSchema !== item.definitionSchema;
-            return { key: item.key, kind: typeChanged ? "structural" : change.kind };
-        })
-        .filter(entry => entry.kind !== "none");
+      return { key: item.key, kind: typeChanged ? 'structural' : change.kind };
+    })
+    .filter(entry => entry.kind !== 'none');
 
-    let kind = "none";
-    if (added.length > 0 || removed.length > 0 || reordered
-        || changed.some(entry => entry.kind === "structural")) {
-        kind = "structural";
-    } else if (changed.length > 0) {
-        kind = "text";
-    }
-    return { kind, added, removed, reordered, changed };
+  let kind = 'none';
+  if (added.length > 0 || removed.length > 0 || reordered
+        || changed.some(entry => entry.kind === 'structural')) {
+    kind = 'structural';
+  } else if (changed.length > 0) {
+    kind = 'text';
+  }
+  return { kind, added, removed, reordered, changed };
 }
 
 /**
@@ -121,6 +121,6 @@ export function phaseItemsChange(before, after) {
  * @param {Array<Object>} after
  */
 export function canSubmitItemsChange(before, after) {
-    return Array.isArray(after) && after.length > 0
-        && phaseItemsChange(before, after).kind !== "none";
+  return Array.isArray(after) && after.length > 0
+        && phaseItemsChange(before, after).kind !== 'none';
 }

@@ -23,9 +23,9 @@
 // The narrowest a cut name may get on the single row.
 export const MIN_SINGLE_ROW_NAME_WIDTH = 280;
 
-export const STACKED_CLASS = "activity-bar-stacked";
-export const NAME_TRUNCATED_CLASS = "activity-bar-name-truncated";
-export const BAR_HEIGHT_PROPERTY = "--activity-bar-height";
+export const STACKED_CLASS = 'activity-bar-stacked';
+export const NAME_TRUNCATED_CLASS = 'activity-bar-name-truncated';
+export const BAR_HEIGHT_PROPERTY = '--activity-bar-height';
 
 // Whether the name moves to a row of its own, from its widths on the single
 // row: `shownWidth`, what the row leaves it, and `naturalWidth`, the whole
@@ -33,23 +33,23 @@ export const BAR_HEIGHT_PROPERTY = "--activity-bar-height";
 // is; a cut one needs at least `minWidth`. Widths come rounded to pixels, so
 // one pixel short still counts as shown.
 export function shouldStackActivityBar(
-    shownWidth,
-    naturalWidth,
-    minWidth = MIN_SINGLE_ROW_NAME_WIDTH,
+  shownWidth,
+  naturalWidth,
+  minWidth = MIN_SINGLE_ROW_NAME_WIDTH,
 ) {
-    const shown = Number(shownWidth);
-    const natural = Number(naturalWidth);
-    if (!Number.isFinite(shown) || !Number.isFinite(natural) || natural <= 0) {
-        return false;
-    }
+  const shown = Number(shownWidth);
+  const natural = Number(naturalWidth);
+  if (!Number.isFinite(shown) || !Number.isFinite(natural) || natural <= 0) {
+    return false;
+  }
 
-    return shown + 1 < Math.min(natural, minWidth);
+  return shown + 1 < Math.min(natural, minWidth);
 }
 
 // Whether an element cuts its text: an ellipsis on one line, or more lines
 // than its line clamp shows.
 export function isTextTruncated(element) {
-    return Boolean(element)
+  return Boolean(element)
         && (element.scrollWidth > element.clientWidth + 1
             || element.scrollHeight > element.clientHeight + 1);
 }
@@ -58,33 +58,33 @@ export function isTextTruncated(element) {
 // the heading (`name`) and, inside it, the name's text and the description,
 // which is missing for an activity without one.
 function barParts(host) {
-    const bar = host?.querySelector?.(".activity-bar");
-    const name = bar?.querySelector(".activity-bar-name");
-    if (!bar || !name) {
-        return null;
-    }
-    return {
-        bar,
-        name,
-        nameText:    bar.querySelector(".activity-bar-name-text"),
-        description: bar.querySelector(".activity-bar-description"),
-        controls:    bar.querySelector(".activity-bar-controls"),
-    };
+  const bar = host?.querySelector?.('.activity-bar');
+  const name = bar?.querySelector('.activity-bar-name');
+  if (!bar || !name) {
+    return null;
+  }
+  return {
+    bar,
+    name,
+    nameText:    bar.querySelector('.activity-bar-name-text'),
+    description: bar.querySelector('.activity-bar-description'),
+    controls:    bar.querySelector('.activity-bar-controls'),
+  };
 }
 
 // The title's parts that cut their own text on the single row.
 function titlePieces(parts) {
-    return [parts.nameText, parts.description].filter(Boolean);
+  return [parts.nameText, parts.description].filter(Boolean);
 }
 
 // How wide the whole title is on one line. On the single row each part cuts
 // its own text, so the heading does not overflow and the parts are added up.
 function naturalTitleWidth(parts) {
-    const pieces = titlePieces(parts);
-    if (pieces.length === 0) {
-        return parts.name.scrollWidth;
-    }
-    return pieces.reduce((width, piece) => width + piece.scrollWidth, 0);
+  const pieces = titlePieces(parts);
+  if (pieces.length === 0) {
+    return parts.name.scrollWidth;
+  }
+  return pieces.reduce((width, piece) => width + piece.scrollWidth, 0);
 }
 
 // Lays the bar out for its current width and content: the stacked class, the
@@ -93,28 +93,28 @@ function naturalTitleWidth(parts) {
 // content next to the bar reads it. Returns what it decided, or null before
 // the template is in.
 export function layOutActivityBar(host) {
-    const parts = barParts(host);
-    if (!parts) {
-        return null;
-    }
+  const parts = barParts(host);
+  if (!parts) {
+    return null;
+  }
 
-    const { bar, name } = parts;
-    bar.classList.remove(STACKED_CLASS);
-    const stacked = shouldStackActivityBar(name.clientWidth, naturalTitleWidth(parts));
-    bar.classList.toggle(STACKED_CLASS, stacked);
+  const { bar, name } = parts;
+  bar.classList.remove(STACKED_CLASS);
+  const stacked = shouldStackActivityBar(name.clientWidth, naturalTitleWidth(parts));
+  bar.classList.toggle(STACKED_CLASS, stacked);
 
-    // Stacked, the heading clamps its lines; on one row, a part cuts itself.
-    const truncated = isTextTruncated(name) || titlePieces(parts).some(isTextTruncated);
-    bar.classList.toggle(NAME_TRUNCATED_CLASS, truncated);
-    if (truncated) {
-        name.setAttribute("tabindex", "0");
-    } else {
-        name.removeAttribute("tabindex");
-    }
+  // Stacked, the heading clamps its lines; on one row, a part cuts itself.
+  const truncated = isTextTruncated(name) || titlePieces(parts).some(isTextTruncated);
+  bar.classList.toggle(NAME_TRUNCATED_CLASS, truncated);
+  if (truncated) {
+    name.setAttribute('tabindex', '0');
+  } else {
+    name.removeAttribute('tabindex');
+  }
 
-    const height = bar.getBoundingClientRect().height;
-    host.parentElement?.style.setProperty(BAR_HEIGHT_PROPERTY, `${height}px`);
-    return { stacked, truncated, height };
+  const height = bar.getBoundingClientRect().height;
+  host.parentElement?.style.setProperty(BAR_HEIGHT_PROPERTY, `${height}px`);
+  return { stacked, truncated, height };
 }
 
 // Keeps the bar laid out while the window, the name or the controls change
@@ -123,46 +123,46 @@ export function layOutActivityBar(host) {
 // layout per animation frame at most. `stop()` stops watching and takes the
 // published height back.
 export function watchActivityBarLayout(host, win) {
-    const requestFrame = typeof win?.requestAnimationFrame === "function"
-        ? callback => win.requestAnimationFrame(callback)
-        : callback => setTimeout(callback, 0);
-    let pending = false;
-    let stopped = false;
+  const requestFrame = typeof win?.requestAnimationFrame === 'function'
+    ? callback => win.requestAnimationFrame(callback)
+    : callback => setTimeout(callback, 0);
+  let pending = false;
+  let stopped = false;
 
-    function refresh() {
-        if (pending || stopped) {
-            return;
-        }
-        pending = true;
-        requestFrame(() => {
-            pending = false;
-            if (!stopped) {
-                layOutActivityBar(host);
-            }
-        });
+  function refresh() {
+    if (pending || stopped) {
+      return;
     }
+    pending = true;
+    requestFrame(() => {
+      pending = false;
+      if (!stopped) {
+        layOutActivityBar(host);
+      }
+    });
+  }
 
-    let stopWatching = () => {};
-    const parts = barParts(host);
-    if (typeof win?.ResizeObserver === "function" && parts) {
-        const observer = new win.ResizeObserver(refresh);
-        [parts.bar, parts.name, parts.controls]
-            .filter(Boolean)
-            .forEach(element => observer.observe(element));
-        stopWatching = () => observer.disconnect();
-    } else if (typeof win?.addEventListener === "function") {
-        win.addEventListener("resize", refresh);
-        stopWatching = () => win.removeEventListener("resize", refresh);
-    }
+  let stopWatching = () => {};
+  const parts = barParts(host);
+  if (typeof win?.ResizeObserver === 'function' && parts) {
+    const observer = new win.ResizeObserver(refresh);
+    [parts.bar, parts.name, parts.controls]
+      .filter(Boolean)
+      .forEach(element => observer.observe(element));
+    stopWatching = () => observer.disconnect();
+  } else if (typeof win?.addEventListener === 'function') {
+    win.addEventListener('resize', refresh);
+    stopWatching = () => win.removeEventListener('resize', refresh);
+  }
 
-    refresh();
+  refresh();
 
-    return {
-        refresh,
-        stop() {
-            stopped = true;
-            stopWatching();
-            host.parentElement?.style.removeProperty(BAR_HEIGHT_PROPERTY);
-        },
-    };
+  return {
+    refresh,
+    stop() {
+      stopped = true;
+      stopWatching();
+      host.parentElement?.style.removeProperty(BAR_HEIGHT_PROPERTY);
+    },
+  };
 }

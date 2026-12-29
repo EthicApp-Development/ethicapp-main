@@ -18,18 +18,18 @@
 // - "apply": a phase the dashboard does not know yet started, or the phase it
 //   shows as current restarted.
 
-import { isSessionEvent } from "./phaseClockState.js";
+import { isSessionEvent } from './phaseClockState.js';
 
 export const TRANSITION_ACTIONS = Object.freeze({
-    IGNORE: "ignore",
-    DEFER:  "defer",
-    APPLY:  "apply",
+  IGNORE: 'ignore',
+  DEFER:  'defer',
+  APPLY:  'apply',
 });
 
 export const TRANSITION_REASONS = Object.freeze({
-    TEACHER:  "teacher",
-    DEADLINE: "deadline",
-    RESTART:  "restart",
+  TEACHER:  'teacher',
+  DEADLINE: 'deadline',
+  RESTART:  'restart',
 });
 
 /**
@@ -43,26 +43,26 @@ export const TRANSITION_REASONS = Object.freeze({
  * @returns {"ignore"|"defer"|"apply"}
  */
 export function phaseTransitionAction(event, { sessionId, descriptor, ownStartPending }) {
-    if (!isSessionEvent(event, sessionId) || !Number(event.phaseId)) {
-        return TRANSITION_ACTIONS.IGNORE;
-    }
-    if (!descriptor || descriptor.status === "finished") {
-        return TRANSITION_ACTIONS.IGNORE;
-    }
-    if (ownStartPending) {
-        return TRANSITION_ACTIONS.DEFER;
-    }
+  if (!isSessionEvent(event, sessionId) || !Number(event.phaseId)) {
+    return TRANSITION_ACTIONS.IGNORE;
+  }
+  if (!descriptor || descriptor.status === 'finished') {
+    return TRANSITION_ACTIONS.IGNORE;
+  }
+  if (ownStartPending) {
+    return TRANSITION_ACTIONS.DEFER;
+  }
 
-    const current = descriptor.currentPhase;
-    if (current && Number(current.id) === Number(event.phaseId)) {
-        // A restart keeps the phase's id: its instances and rooms changed.
-        return isRestart(event) ? TRANSITION_ACTIONS.APPLY : TRANSITION_ACTIONS.IGNORE;
-    }
-    const eventNumber = Number(event.phaseNumber);
-    if (current && Number.isFinite(eventNumber) && eventNumber <= Number(current.number)) {
-        return TRANSITION_ACTIONS.IGNORE;
-    }
-    return TRANSITION_ACTIONS.APPLY;
+  const current = descriptor.currentPhase;
+  if (current && Number(current.id) === Number(event.phaseId)) {
+    // A restart keeps the phase's id: its instances and rooms changed.
+    return isRestart(event) ? TRANSITION_ACTIONS.APPLY : TRANSITION_ACTIONS.IGNORE;
+  }
+  const eventNumber = Number(event.phaseNumber);
+  if (current && Number.isFinite(eventNumber) && eventNumber <= Number(current.number)) {
+    return TRANSITION_ACTIONS.IGNORE;
+  }
+  return TRANSITION_ACTIONS.APPLY;
 }
 
 /**
@@ -79,16 +79,16 @@ export function phaseTransitionAction(event, { sessionId, descriptor, ownStartPe
  *   reason: string|null }|null}
  */
 export function phaseTransitionNotice(sessionId, descriptor, reason) {
-    const current = descriptor?.currentPhase;
-    if (!current || !Number(current.id)) {
-        return null;
-    }
-    return {
-        sessionId:   Number(sessionId),
-        phaseId:     Number(current.id),
-        phaseNumber: Number(current.number),
-        reason:      reason ?? null,
-    };
+  const current = descriptor?.currentPhase;
+  if (!current || !Number(current.id)) {
+    return null;
+  }
+  return {
+    sessionId:   Number(sessionId),
+    phaseId:     Number(current.id),
+    phaseNumber: Number(current.number),
+    reason:      reason ?? null,
+  };
 }
 
 /**
@@ -98,7 +98,7 @@ export function phaseTransitionNotice(sessionId, descriptor, reason) {
  * @returns {boolean}
  */
 export function isRestart(event) {
-    return event?.reason === TRANSITION_REASONS.RESTART;
+  return event?.reason === TRANSITION_REASONS.RESTART;
 }
 
 /**
@@ -110,5 +110,5 @@ export function isRestart(event) {
  * @returns {boolean}
  */
 export function isDeadlineAdvance(notice) {
-    return notice?.reason === TRANSITION_REASONS.DEADLINE;
+  return notice?.reason === TRANSITION_REASONS.DEADLINE;
 }

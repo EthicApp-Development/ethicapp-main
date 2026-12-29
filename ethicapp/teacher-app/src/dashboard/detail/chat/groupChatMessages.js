@@ -7,11 +7,11 @@
 // messages go out as `text/plain`. An AI agent's message may be
 // `text/markdown`, which `contentType` tells.
 
-export const TEACHER_MESSAGE_CONTENT_TYPE = "text/plain";
+export const TEACHER_MESSAGE_CONTENT_TYPE = 'text/plain';
 
 function positiveId(value) {
-    const id = Number(value);
-    return Number.isInteger(id) && id > 0 ? id : null;
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 /**
@@ -24,26 +24,26 @@ function positiveId(value) {
  *     phaseId: number|null }}
  */
 export function normalizeChatMessage(message) {
-    const id = Number(message?.id);
-    const uid = Number(message?.uid ?? message?.user_id);
-    const parentId = Number(message?.parent_id ?? message?.parentId);
-    const contentType = message?.content_type ?? message?.contentType;
+  const id = Number(message?.id);
+  const uid = Number(message?.uid ?? message?.user_id);
+  const parentId = Number(message?.parent_id ?? message?.parentId);
+  const contentType = message?.content_type ?? message?.contentType;
 
-    return {
-        id:          Number.isInteger(id) ? id : Date.now() + Math.random(),
-        uid:         Number.isInteger(uid) ? uid : null,
-        authorRole:  message?.author_role || message?.authorRole || null,
-        authorName:  message?.author_name || message?.authorName || "",
-        content:     typeof message?.content === "string" ? message.content.trim() : "",
-        contentType: typeof contentType === "string" && contentType !== ""
-            ? contentType
-            : TEACHER_MESSAGE_CONTENT_TYPE,
-        stime:      message?.stime || message?.created_at || message?.createdAt || null,
-        parentId:   Number.isInteger(parentId) ? parentId : null,
-        chatRoomId: positiveId(message?.chatRoomId ?? message?.chat_room_id),
-        groupId:    positiveId(message?.groupId ?? message?.group_id),
-        phaseId:    positiveId(message?.phaseId ?? message?.phase_id),
-    };
+  return {
+    id:          Number.isInteger(id) ? id : Date.now() + Math.random(),
+    uid:         Number.isInteger(uid) ? uid : null,
+    authorRole:  message?.author_role || message?.authorRole || null,
+    authorName:  message?.author_name || message?.authorName || '',
+    content:     typeof message?.content === 'string' ? message.content.trim() : '',
+    contentType: typeof contentType === 'string' && contentType !== ''
+      ? contentType
+      : TEACHER_MESSAGE_CONTENT_TYPE,
+    stime:      message?.stime || message?.created_at || message?.createdAt || null,
+    parentId:   Number.isInteger(parentId) ? parentId : null,
+    chatRoomId: positiveId(message?.chatRoomId ?? message?.chat_room_id),
+    groupId:    positiveId(message?.groupId ?? message?.group_id),
+    phaseId:    positiveId(message?.phaseId ?? message?.phase_id),
+  };
 }
 
 /**
@@ -53,5 +53,5 @@ export function normalizeChatMessage(message) {
  * @param {{ authorRole?: string|null, contentType?: string }} message
  */
 export function rendersAsMarkdown(message) {
-    return message?.authorRole === "external_service" && message?.contentType === "text/markdown";
+  return message?.authorRole === 'external_service' && message?.contentType === 'text/markdown';
 }

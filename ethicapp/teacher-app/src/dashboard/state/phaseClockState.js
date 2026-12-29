@@ -21,11 +21,11 @@
 // `onPhaseClock` of a "+1 min".
 
 function timeMs(value) {
-    if (typeof value !== "string" || value === "") {
-        return null;
-    }
-    const ms = Date.parse(value);
-    return Number.isNaN(ms) ? null : ms;
+  if (typeof value !== 'string' || value === '') {
+    return null;
+  }
+  const ms = Date.parse(value);
+  return Number.isNaN(ms) ? null : ms;
 }
 
 /**
@@ -37,8 +37,8 @@ function timeMs(value) {
  * @returns {number}
  */
 export function clockOffsetMs(serverNow, localNowMs) {
-    const serverMs = timeMs(serverNow);
-    return serverMs === null ? 0 : serverMs - localNowMs;
+  const serverMs = timeMs(serverNow);
+  return serverMs === null ? 0 : serverMs - localNowMs;
 }
 
 /**
@@ -50,8 +50,8 @@ export function clockOffsetMs(serverNow, localNowMs) {
  * @returns {number}
  */
 export function serverTimeMs(phaseClock, localNowMs) {
-    const offset = Number(phaseClock?.offsetMs);
-    return localNowMs + (Number.isFinite(offset) ? offset : 0);
+  const offset = Number(phaseClock?.offsetMs);
+  return localNowMs + (Number.isFinite(offset) ? offset : 0);
 }
 
 /**
@@ -63,19 +63,19 @@ export function serverTimeMs(phaseClock, localNowMs) {
  * @returns {boolean}
  */
 export function isSessionEvent(payload, sessionId) {
-    const eventSession = Number(payload?.sessionId);
-    return Number.isInteger(eventSession) && eventSession > 0
+  const eventSession = Number(payload?.sessionId);
+  return Number.isInteger(eventSession) && eventSession > 0
         && eventSession === Number(sessionId);
 }
 
 // How far the activity has gone: its phase number, 0 before the first
 // phase, and past every phase once finished.
 function progress(clock) {
-    if (clock.finished === true) {
-        return Number.POSITIVE_INFINITY;
-    }
-    const number = Number(clock.phaseNumber);
-    return Number.isFinite(number) ? number : 0;
+  if (clock.finished === true) {
+    return Number.POSITIVE_INFINITY;
+  }
+  const number = Number(clock.phaseNumber);
+  return Number.isFinite(number) ? number : 0;
 }
 
 /**
@@ -90,33 +90,33 @@ function progress(clock) {
  * @returns {{ accepted: boolean, clock: Object|null }}
  */
 export function nextPhaseClock(current, incoming, { sessionId, localNowMs }) {
-    const rejected = { accepted: false, clock: current ?? null };
-    if (!incoming || typeof incoming !== "object" || !isSessionEvent(incoming, sessionId)) {
-        return rejected;
-    }
+  const rejected = { accepted: false, clock: current ?? null };
+  if (!incoming || typeof incoming !== 'object' || !isSessionEvent(incoming, sessionId)) {
+    return rejected;
+  }
 
-    if (current) {
-        const incomingProgress = progress(incoming);
-        const currentProgress = progress(current);
-        if (incomingProgress < currentProgress) {
-            return rejected;
-        }
-        const incomingRead = timeMs(incoming.serverNow);
-        const currentRead = timeMs(current.serverNow);
-        if (incomingProgress === currentProgress && incomingRead !== null
+  if (current) {
+    const incomingProgress = progress(incoming);
+    const currentProgress = progress(current);
+    if (incomingProgress < currentProgress) {
+      return rejected;
+    }
+    const incomingRead = timeMs(incoming.serverNow);
+    const currentRead = timeMs(current.serverNow);
+    if (incomingProgress === currentProgress && incomingRead !== null
             && currentRead !== null && incomingRead < currentRead) {
-            return rejected;
-        }
+      return rejected;
     }
+  }
 
-    return {
-        accepted: true,
-        clock:    {
-            ...incoming,
-            offsetMs:   clockOffsetMs(incoming.serverNow, localNowMs),
-            receivedAt: localNowMs,
-        },
-    };
+  return {
+    accepted: true,
+    clock:    {
+      ...incoming,
+      offsetMs:   clockOffsetMs(incoming.serverNow, localNowMs),
+      receivedAt: localNowMs,
+    },
+  };
 }
 
 /**
@@ -128,6 +128,6 @@ export function nextPhaseClock(current, incoming, { sessionId, localNowMs }) {
  * @returns {boolean}
  */
 export function deadlinePassed(phaseClock, localNowMs) {
-    const endsAt = timeMs(phaseClock?.endsAt);
-    return endsAt !== null && endsAt <= serverTimeMs(phaseClock, localNowMs);
+  const endsAt = timeMs(phaseClock?.endsAt);
+  return endsAt !== null && endsAt <= serverTimeMs(phaseClock, localNowMs);
 }
