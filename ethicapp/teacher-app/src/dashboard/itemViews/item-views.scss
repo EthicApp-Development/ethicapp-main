@@ -1,0 +1,294 @@
+// The item panels of the Respuestas tab's "Por ítem" view (#1532, epic
+// #1502), frames G to K of docs/design/teacher-activity-dashboard/. Charts
+// are plain CSS: one sequential scale of the accent colour (Bootstrap's
+// primary), with a number on every mark.
+
+// The accent colour mixed with the background: `--item-share` 0 gives the
+// lightest step, 1 the full colour.
+@function accent-step($share-variable) {
+  @return color-mix(in srgb, var(--bs-primary) calc(35% + 65% * var(#{$share-variable}, 1)), var(--bs-body-bg));
+}
+
+$item-mean-color: var(--bs-danger-text-emphasis);
+
+// Two panels to a row; a wide or expanded panel, and every panel below
+// 900 px of main column (useOneColumn.js), take the row.
+.item-panels {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.item-panels-one-column {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+// The slot only wraps a panel for the focus; the panel is the grid's item.
+.item-panel-slot {
+  display: contents;
+}
+
+.item-panel {
+  min-width: 0;
+}
+
+.item-panel-wide {
+  grid-column: 1 / -1;
+}
+
+.item-panel-header {
+  align-items: center;
+  background: var(--bs-body-bg);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.item-panel-heading {
+  align-items: baseline;
+  display: flex;
+  flex: 1 1 12rem;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+}
+
+.item-panel-code {
+  flex: none;
+  font-weight: 700;
+}
+
+// The item's text on one line; its title gives all of it on hover.
+.item-panel-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-panel-type,
+.item-panel-answered {
+  flex: none;
+}
+
+.item-panel-tool {
+  line-height: 1;
+  min-width: 2rem;
+}
+
+.item-panel-back {
+  flex: none;
+  text-decoration: none;
+}
+
+.item-panel-footer {
+  border-top: 1px solid var(--bs-border-color-translucent);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 12px;
+  padding-top: 8px;
+}
+
+.item-panel-table {
+  font-variant-numeric: tabular-nums;
+}
+
+// The fallback panel.
+.item-fallback-count {
+  font-size: 1.125rem;
+}
+
+// Selected marks (#1533).
+%item-mark-selected {
+  outline: 2px solid var(--bs-emphasis-color);
+  outline-offset: 2px;
+}
+
+// Semantic differential, Distribución: a column per point, its count above
+// its bar and its value under the baseline; the mean is a dashed line.
+.item-sd-plot {
+  display: grid;
+  grid-template-columns: repeat(var(--item-sd-points, 1), minmax(0, 1fr));
+  // Room for the mean's label above the counts of the tallest bars.
+  padding-top: 2.5rem;
+  position: relative;
+}
+
+.item-sd-bar {
+  align-items: stretch;
+  background: none;
+  border: 0;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+  padding: 0 3px;
+
+  &:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 1px;
+  }
+
+  &[aria-pressed='true'] .item-sd-bar-fill {
+    @extend %item-mark-selected;
+  }
+}
+
+.item-sd-bar-track {
+  border-bottom: 2px solid var(--bs-border-color);
+  display: flex;
+  flex-direction: column;
+  height: 140px;
+  justify-content: flex-end;
+}
+
+// The count sits on top of its bar, in the plot's top padding for the
+// tallest one.
+// It hides the mean's line where they cross.
+.item-sd-bar-count {
+  background: var(--bs-body-bg);
+  bottom: 100%;
+  font-size: 0.8125rem;
+  left: 50%;
+  line-height: 1.4;
+  padding: 0 3px;
+  position: absolute;
+  transform: translateX(-50%);
+  z-index: 2;
+}
+
+.item-sd-bar-fill {
+  --item-share: 0;
+  background-color: accent-step(--item-share);
+  border-radius: 2px 2px 0 0;
+  display: block;
+  flex: none;
+  position: relative;
+}
+
+.item-sd-bar:hover .item-sd-bar-fill {
+  background-color: var(--bs-primary);
+}
+
+.item-sd-bar-value {
+  font-size: 0.8125rem;
+  padding-top: 2px;
+  text-align: center;
+}
+
+.item-sd-mean {
+  border-left: 2px dashed $item-mean-color;
+  bottom: 1.4rem;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  z-index: 1;
+}
+
+.item-sd-mean-label {
+  color: $item-mean-color;
+  font-size: 0.75rem;
+  left: 4px;
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+
+.item-sd-poles {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+// Semantic differential, Por grupo: a row per group, its members' values as
+// dots on the scale and its mean as a tick, then its figures. Every row has
+// the same columns, so the tracks line up under the scale.
+.item-sd-group-row {
+  align-items: center;
+  border-bottom: 1px solid var(--bs-border-color-translucent);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 5.5rem minmax(0, 1fr) 9rem;
+  min-height: 2.25rem;
+  padding: 2px 0;
+}
+
+.item-sd-group-scale {
+  border-bottom: 0;
+  min-height: 0;
+}
+
+.item-sd-group-poles {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin: 0 0.75rem;
+}
+
+.item-sd-group-name {
+  white-space: nowrap;
+
+  &[aria-pressed='true'] {
+    font-weight: 700;
+  }
+}
+
+.item-sd-group-track {
+  border-top: 1px solid var(--bs-border-color);
+  height: 0;
+  margin: 0 0.75rem;
+  position: relative;
+}
+
+.item-sd-group-tick {
+  border-left: 2px solid $item-mean-color;
+  height: 1.5rem;
+  position: absolute;
+  top: -0.75rem;
+  transform: translateX(-1px);
+}
+
+.item-sd-group-dot {
+  align-items: center;
+  background-color: var(--bs-primary);
+  border: 2px solid var(--bs-body-bg);
+  border-radius: 50%;
+  color: var(--bs-white);
+  display: flex;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  height: 1.5rem;
+  justify-content: center;
+  padding: 0;
+  position: absolute;
+  top: -0.75rem;
+  transform: translateX(-50%);
+  width: 1.5rem;
+
+  &:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 2px;
+  }
+
+  &[aria-pressed='true'] {
+    @extend %item-mark-selected;
+  }
+}
+
+.item-sd-group-dot-count {
+  color: var(--bs-body-color);
+  font-weight: 400;
+  left: 100%;
+  margin-left: 2px;
+  position: absolute;
+  white-space: nowrap;
+}
+
+.item-sd-group-figures {
+  font-size: 0.875rem;
+  text-align: right;
+}
