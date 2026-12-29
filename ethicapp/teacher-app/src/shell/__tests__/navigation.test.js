@@ -82,6 +82,17 @@ describe('activeSectionId', () => {
     expect(activeSectionId(TEACHER_SECTIONS, '/dev/activity/42')).toBeNull();
   });
 
+  // The designs pages of epic #1505 are React pages inside Designs, whose
+  // sidebar entry stays on AngularJS until #1561.
+  it('marks Designs on the React designs pages', () => {
+    for (const path of ['/designs', '/designs/new', '/designs/7', '/designs/7/edit']) {
+      expect(activeSectionId(TEACHER_SECTIONS, path), path).toBe('designs');
+    }
+    expect(activeSectionId(TEACHER_SECTIONS, '/designs/7/other')).toBeNull();
+    expect(entryTarget(TEACHER_SECTIONS.find((section) => section.id === 'designs')))
+      .toEqual({ kind: 'angular', href: '/home#!/designs' });
+  });
+
   it('prefers a React route to a React page', () => {
     const sections = [
       { id: 'launch-activity', reactRoute: '/activities/new' },
