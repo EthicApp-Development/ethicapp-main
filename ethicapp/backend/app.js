@@ -14,6 +14,8 @@ import { getLegacySessionMiddleware } from "./config/session.config.js";
 import teacherHome from "./controllers/teacher-home.js";
 import teacherApp from "./controllers/teacher-app.js";
 import user_profile from "./controllers/users/user-profile.js";
+// The teacher shell's session flags (#1511): GET /users/session.
+import teacherSession from "./controllers/users/teacher-session.js";
 import impersonation from "./controllers/users/impersonation.js";
 import aiServicesAdmin from "./controllers/admin/ai-services.js";
 import userErasureAdmin from "./controllers/admin/user-erasure.js";
@@ -143,6 +145,7 @@ app.use("/", requireLegacyAuth, teacherHome);
 // The React teacher app under /teacher/, for role "P" as /home (#1507).
 app.use("/", requireLegacyAuth, teacherApp);
 app.use("/", requireLegacyAuth, user_profile);
+app.use("/", requireLegacyAuth, teacherSession);
 app.use("/", requireLegacyAuth, impersonation);
 app.use("/", requireLegacyAuth, aiServicesAdmin);
 app.use("/", requireLegacyAuth, userErasureAdmin);

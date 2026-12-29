@@ -6,7 +6,7 @@
 <script src="https://www.google.com/recaptcha/api.js?render=explicit" async defer></script>
 <% } %>
 <div
-  class="teacher-workspace <%= impersonating && authRole === 'S' ? 'teacher-workspace-admin-inspection' : '' %>"
+  class="teacher-workspace <%= administratorImpersonation ? 'teacher-workspace-admin-inspection' : '' %>"
   ng-controller="ProfileController as vm"
   ng-class="{
     'teacher-sidebar-collapsed': teacherSidebarCollapsed,
@@ -18,13 +18,13 @@
         type="button"
         class="teacher-nav-toggle"
         ng-click="teacherSidebarCollapsed = !teacherSidebarCollapsed; teacherSidebarOpen = !teacherSidebarOpen"
-        aria-label="Toggle navigation">
+        aria-label="{{ 'teacher_shell_toggle_navigation' | translate }}">
         <i class="fa fa-bars" aria-hidden="true"></i>
       </button>
       <a href="/home" class="teacher-topbar-brand">
         <img src="/images/logos/ethicapp-logo.svg" class="teacher-topbar-logo" alt="EthicApp">
       </a>
-      <% if (impersonating && authRole === 'S') { %>
+      <% if (administratorImpersonation) { %>
       <form method="post" action="/api/admin/impersonation/stop" class="teacher-admin-return-form">
         <button type="submit" class="btn btn-danger btn-sm teacher-admin-return">
           {{'back_to_management_console' | translate}}
@@ -54,7 +54,7 @@
         class="teacher-institution-logo"
         onerror="this.closest('.teacher-institution-logo-slot').style.display = 'none';">
     </div>
-    <nav aria-label="Teacher navigation">
+    <nav aria-label="{{ 'teacher_shell_navigation' | translate }}">
       <ul class="teacher-nav-list">
         <li>
           <a href="#!/" ng-class="{'active': isTeacherNavActive('/')}" ng-click="teacherSidebarOpen = false" title="{{ 'nav_pill_title_home' | translate }}">
@@ -86,6 +86,16 @@
             <span>{{ 'nav_pill_title_cases' | translate }}</span>
           </a>
         </li>
+        <% if (showReactShellLink) { %>
+        <%# The React teacher shell (#1511, epic #1501), outside production only
+            (controllers/teacher-home.js): a full navigation to /teacher/. %>
+        <li>
+          <a href="/teacher/" title="{{ 'teacher_shell_react_preview' | translate }}">
+            <i class="fa fa-flask" aria-hidden="true"></i>
+            <span>{{ 'teacher_shell_react_preview' | translate }}</span>
+          </a>
+        </li>
+        <% } %>
       </ul>
     </nav>
   </aside>

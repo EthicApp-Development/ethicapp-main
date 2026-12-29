@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router';
 import PlaceholderPage from '../pages/PlaceholderPage.jsx';
+import TeacherShell from '../shell/TeacherShell.jsx';
 
 // The app is served under Vite's base (/teacher/), and the backend answers
 // every client route below it with index.html, so routes here are relative
@@ -19,15 +20,21 @@ if (import.meta.env.DEV) {
   });
 }
 
-const router = createBrowserRouter(
-  [
-    ...devRoutes,
-    {
-      path: '*',
-      element: <PlaceholderPage />
-    }
-  ],
-  { basename }
-);
+// Every page is drawn inside the teacher shell (#1511). A route that wants the
+// icons-only sidebar sets `handle: { sidebarCollapsed: true }`.
+export const teacherRoutes = [
+  {
+    element: <TeacherShell />,
+    children: [
+      ...devRoutes,
+      {
+        path: '*',
+        element: <PlaceholderPage />
+      }
+    ]
+  }
+];
+
+const router = createBrowserRouter(teacherRoutes, { basename });
 
 export default router;

@@ -67,6 +67,19 @@ export function isSuperAdminSession(req) {
 }
 
 /**
+ * Whether an administrator (role "S") impersonates the session's teacher.
+ * Both teacher shells then show the "back to management console" form, which
+ * posts to /api/admin/impersonation/stop: the AngularJS one from home.ejs,
+ * the React one from GET /users/session (#1511).
+ *
+ * @param {Object|undefined} session - The legacy Express session.
+ * @returns {boolean}
+ */
+export function isAdministratorImpersonation(session) {
+    return Boolean(session?.impersonating) && session?.authRole === "S";
+}
+
+/**
  * Express middleware for the internal `/api/admin/` JSON endpoints that the
  * management console calls: 401 without a session user, 403 unless the
  * session belongs to a super-admin.

@@ -71,8 +71,8 @@ test.describe("main pages", () => {
             page, t, consoleErrors,
         }) => {
             await page.goto("/home");
-            // The navigation's name is not translated today.
-            const navigation = page.getByRole("navigation", { name: "Teacher navigation" });
+            const navigation = page
+                .getByRole("navigation", { name: t("teacher_shell_navigation") });
             await navigation.getByRole("link", { name: t(link), exact: true }).click();
 
             await expect(page).toHaveURL(path);

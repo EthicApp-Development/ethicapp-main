@@ -159,11 +159,12 @@ describe("home.ejs back to management console", () => {
     const render = (locals) => ejs.renderFile(homeView, {
         recaptchaEnabled: false,
         recaptchaSiteKey: "",
+        showReactShellLink: false,
         ...locals,
     });
 
     it("posts to the stop endpoint while an admin impersonates", async () => {
-        const html = await render({ impersonating: true, authRole: "S" });
+        const html = await render({ administratorImpersonation: true });
 
         const form = '<form method="post" action="/api/admin/impersonation/stop"';
         assert.ok(html.includes(form));
@@ -172,7 +173,7 @@ describe("home.ejs back to management console", () => {
     });
 
     it("shows no button outside an impersonation", async () => {
-        const html = await render({ impersonating: false, authRole: "P" });
+        const html = await render({ administratorImpersonation: false });
 
         assert.doesNotMatch(html, /impersonation\/stop/);
     });

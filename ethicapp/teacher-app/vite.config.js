@@ -13,10 +13,17 @@ import { SHARED_ALIASES, SHARED_PEER_DEPENDENCIES } from '../../frontend-shared/
 // migration (epic #1501, #1509): ethicapp/frontend/assets/locales/.
 export const TEACHER_LOCALES_DIR = fileURLToPath(new URL('../frontend/assets/locales', import.meta.url));
 
-// Import aliases: the shared frontend code (#1508) and the teacher catalogs.
+// The AngularJS app's Font Awesome, whose icons the teacher shell shares
+// (#1511): src/main.jsx imports its stylesheets, and Vite bundles them with
+// their fonts.
+export const TEACHER_FONTAWESOME_DIR = fileURLToPath(new URL('../frontend/assets/fontawesome', import.meta.url));
+
+// Import aliases: the shared frontend code (#1508), the teacher catalogs and
+// Font Awesome.
 export const TEACHER_APP_ALIASES = Object.freeze({
   ...SHARED_ALIASES,
-  '@ethicapp/teacher-locales': TEACHER_LOCALES_DIR
+  '@ethicapp/teacher-locales': TEACHER_LOCALES_DIR,
+  '@ethicapp/teacher-fontawesome': TEACHER_FONTAWESOME_DIR
 });
 
 export default defineConfig({
@@ -25,9 +32,10 @@ export default defineConfig({
   plugins: [react(), nginxStaticAssets()],
   base: '/teacher/',
   resolve: {
-    // `@ethicapp/shared/...`, `@ethicapp/common/...` and
-    // `@ethicapp/teacher-locales/...`. Bare imports of shared files resolve
-    // from this app, so the bundle holds a single React and markdown-it.
+    // `@ethicapp/shared/...`, `@ethicapp/common/...`,
+    // `@ethicapp/teacher-locales/...` and `@ethicapp/teacher-fontawesome/...`.
+    // Bare imports of shared files resolve from this app, so the bundle holds
+    // a single React and markdown-it.
     alias: TEACHER_APP_ALIASES,
     dedupe: Object.keys(SHARED_PEER_DEPENDENCIES)
   },

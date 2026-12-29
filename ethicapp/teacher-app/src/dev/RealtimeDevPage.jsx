@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isApiError } from '../api/apiError.js';
-import SessionExpiredNotice from '../api/SessionExpiredNotice.jsx';
 import { teacherApi } from '../api/teacherApi.js';
 import {
   useTeacherConnectionState,
@@ -15,7 +14,8 @@ import { TEACHER_ROOMS, TEACHER_SOCKET_EVENTS } from '../realtime/teacherSocketE
 // when import.meta.env.DEV, so it is not in the production build. It shows
 // the /teacher socket's state and the last events it received, and calls the
 // API client, so that the realtime client, the API client and the session
-// expiry can be checked on the Compose stack. Its text is English and not
+// expiry can be checked on the Compose stack; the teacher shell around it
+// shows the expiry notice (#1511). Its text is English and not
 // translated because it never ships.
 
 const MAX_EVENTS = 50;
@@ -133,8 +133,7 @@ export default function RealtimeDevPage() {
   };
 
   return (
-    <main className="container py-4">
-      <SessionExpiredNotice />
+    <div className="container py-4">
       <h1 className="h4">Realtime test page</h1>
       <p className="text-body-secondary small">
         Development only. Join an activity&apos;s session room, then act on that activity (a participant
@@ -209,6 +208,6 @@ export default function RealtimeDevPage() {
           </table>
         )}
       </section>
-    </main>
+    </div>
   );
 }

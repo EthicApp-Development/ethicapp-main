@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { TEACHER_SOURCE_CATALOGS } from '../../i18n/catalogs.js';
+import {
+  PROFILE_ENTRY,
+  TEACHER_SECTIONS,
+  activeSectionId,
+  angularHref,
+  entryTarget
+} from '../navigation.js';
+
+// The navigation map (#1511): each section's current home, AngularJS until
+// it is ported.
+describe('the navigation map', () => {
+  it('lists the AngularJS sidebar\'s sections, in its order', () => {
+    expect(TEACHER_SECTIONS.map((section) => [section.id, section.angularRoute])).toEqual([
+      ['home', '/'],
+      ['launch-activity', '/activities/new'],
+      ['activities', '/activities'],
+      ['designs', '/designs'],
+      ['cases', '/cases']
+    ]);
+    expect(Object.isFrozen(TEACHER_SECTIONS)).toBe(true);
+    expect(TEACHER_SECTIONS.every((section) => Object.isFrozen(section))).toBe(true);
+  });
+
+  it('points every section and the profile at AngularJS while none is ported', () => {
+    expect(TEACHER_SECTIONS.map(entryTarget)).toEqual([
+      { kind: 'angular', href: '/home#!/' },
+      { kind: 'angular', href: '/home#!/activities/new' },
+      { kind: 'angular', href: '/home#!/activities' },
+      { kind: 'angular', href: '/home#!/designs' },
+      { kind: 'angular', href: '/home#!/cases' }
+    ]);
+    expect(entryTarget(PROFILE_ENTRY)).toEqual({ kind: 'angular', href: '/home#!/profile' });
+  });
+
+  it('points a ported section at its React route', () => {
+    expect(entryTarget({ angularRoute: '/designs', reactRoute: '/designs' })).toEqual({
+      kind: 'react',
+      to: '/designs'
+    });
+    expect(angularHref('/cases/7')).toBe('/home#!/cases/7');
+  });
+
+  // The labels are keys built from data, which the catalog key scan of
+  // src/i18n/__tests__/catalogKeys.test.js cannot find.
+  it.each(['es_CL', 'en_US'])('has a %s label for every entry', (locale) => {
+    for (const entry of [...TEACHER_SECTIONS, PROFILE_ENTRY]) {
+      expect(TEACHER_SOURCE_CATALOGS[locale][entry.labelKey], entry.labelKey).toEqual(expect.any(String));
+    }
+  });
+});
+
+describe('activeSectionId', () => {
+  const ported = [
+    { id: 'home', reactRoute: '/' },
+    { id: 'launch-activity', reactRoute: '/activities/new' },
+    { id: 'activities', reactRoute: '/activities' },
+    { id: 'cases', reactRoute: null }
+  ];
+
+  it('marks the section whose React route holds the path, the longest first', () => {
+    expect(activeSectionId(ported, '/')).toBe('home');
+    expect(activeSectionId(ported, '/activities')).toBe('activities');
+    expect(activeSectionId(ported, '/activities/42/dashboard')).toBe('activities');
+    expect(activeSectionId(ported, '/activities/new')).toBe('launch-activity');
+    expect(activeSectionId(ported, '/activities/new/3')).toBe('launch-activity');
+  });
+
+  it('marks none for a path outside every React route', () => {
+    expect(activeSectionId(ported, '/activitiesx')).toBeNull();
+    expect(activeSectionId(ported, '/cases')).toBeNull();
+    expect(activeSectionId(TEACHER_SECTIONS, '/')).toBeNull();
+  });
+});
