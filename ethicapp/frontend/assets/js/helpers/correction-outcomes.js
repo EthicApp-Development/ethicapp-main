@@ -15,6 +15,11 @@
 // Plain ES module with no AngularJS.
 
 import { designErrorMessage } from "./design-error-view.js";
+import {
+    CORRECTION_ACTIONS,
+    PHASE_STATUS,
+    structureEditable,
+} from "./item-corrections.js";
 import { toPlainText } from "./rich-text.js";
 
 /** The steps of a correction dialog: editing, confirming a restart, the result. */
@@ -149,6 +154,67 @@ export function correctionErrorView(failure) {
         return { key: NOT_FOUND_ERROR_KEY, params: {}, details: [] };
     }
     return { key: GENERIC_ERROR_KEY, params: {}, details: [] };
+}
+
+/**
+ * A refusal of a correction sent with `restart: true`, as the dialog says
+ * it: the server found the phase restarted since the start the dialog sent
+ * (409 PHASE_RESTARTED), so the request was sent and nothing was applied
+ * (RESTARTED_NOT_APPLIED, #1440). Any other refusal is kept.
+ * @param {{ code?: string|null }} outcome
+ */
+export function restartRefusal(outcome) {
+    return outcome?.code === "PHASE_RESTARTED"
+        ? { ...outcome, code: "RESTARTED_NOT_APPLIED" }
+        : outcome;
+}
+
+/** What a correction dialog does after a refusal (correctionRefusalStep). */
+export const REFUSAL_STEPS = Object.freeze({
+    // Ask the teacher to confirm the restart of the phase in progress.
+    CONFIRM_RESTART:  "confirm-restart",
+    // Send the same correction again as a structural one, without a restart.
+    RETRY_STRUCTURAL: "retry-structural",
+    // Stay on the edit step and say why.
+    ERROR:            "error",
+});
+
+/**
+ * What a correction dialog does once the server refused a correction
+ * (wave 4 contract 26):
+ *
+ * - STRUCTURAL_CHANGE on a text correction: the server found more than a
+ *   text change. For the phase in progress the restart is confirmed first;
+ *   for a later phase the correction is sent again as structural.
+ * - RESTART_REQUIRED on a correction sent without `restart`: the phase is in
+ *   progress (it may have started meanwhile), so the restart is confirmed;
+ *   `phaseId` is the phase the server names.
+ * - Anything else is said (correctionErrorView), a refusal of a restart as
+ *   restartRefusal() says it.
+ *
+ * @param {{ outcome: Object, action: string, restart: boolean, phaseStatus: string }} refusal
+ * @returns {{ step: string, phaseId?: number|null, error?: Object }}
+ */
+export function correctionRefusalStep({ outcome, action, restart, phaseStatus }) {
+    if (outcome?.code === "STRUCTURAL_CHANGE" && action !== CORRECTION_ACTIONS.STRUCTURAL) {
+        if (phaseStatus === PHASE_STATUS.CURRENT) {
+            return { step: REFUSAL_STEPS.CONFIRM_RESTART, phaseId: null };
+        }
+        if (structureEditable(phaseStatus)) {
+            return { step: REFUSAL_STEPS.RETRY_STRUCTURAL };
+        }
+    }
+    if (outcome?.code === "RESTART_REQUIRED" && !restart) {
+        const phaseId = Number(outcome.data?.phaseId);
+        return {
+            step:    REFUSAL_STEPS.CONFIRM_RESTART,
+            phaseId: Number.isInteger(phaseId) && phaseId > 0 ? phaseId : null,
+        };
+    }
+    return {
+        step:  REFUSAL_STEPS.ERROR,
+        error: correctionErrorView(restart ? restartRefusal(outcome) : outcome),
+    };
 }
 
 /** The design editor's address of a design, for the teacher to correct it by hand. */

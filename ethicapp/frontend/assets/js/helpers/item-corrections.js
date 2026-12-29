@@ -16,8 +16,12 @@
 // Plain ES module with no AngularJS.
 
 import {
+    MIN_JUSTIFICATION_LENGTH,
     SEMANTIC_DIFFERENTIAL_TYPE,
 } from "../../../../common/modules/design-templates/sd.template.js";
+
+/** The scale a semantic differential's `points` may take, as the design editor offers. */
+export const SCALE_POINTS = Object.freeze({ MIN: 2, MAX: 10 });
 
 const TEXT_PLAIN = "text/plain";
 const TEXT_MARKDOWN = "text/markdown";
@@ -231,6 +235,31 @@ export function correctionPlan({ phaseStatus, kind }) {
  */
 export function textEditorKind(contentType) {
     return contentType === TEXT_MARKDOWN ? "markdown" : "plain";
+}
+
+/**
+ * A semantic differential definition with its justification settings made
+ * consistent, as the design editor keeps them: without a justification
+ * there is no minimum length; with one, a minimum that is turned on starts
+ * at MIN_JUSTIFICATION_LENGTH words, and one that is off is 0. Returns a
+ * copy; the other fields are kept.
+ * @param {object} definition
+ * @returns {object}
+ */
+export function normalizeJustification(definition) {
+    const normalized = { ...(definition ?? {}) };
+    if (!normalized.just_required) {
+        normalized.justification_minimum_length_required = false;
+        normalized.min_just_length = 0;
+        return normalized;
+    }
+    if (!normalized.justification_minimum_length_required) {
+        normalized.min_just_length = 0;
+    } else if (!(Number.isInteger(normalized.min_just_length)
+        && normalized.min_just_length >= MIN_JUSTIFICATION_LENGTH)) {
+        normalized.min_just_length = MIN_JUSTIFICATION_LENGTH;
+    }
+    return normalized;
 }
 
 /**
