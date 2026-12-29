@@ -2,7 +2,7 @@
 // #1502): each item of a started phase with its view registry entry and its
 // statistics, computed by the item type's shared statistics module over the
 // responses the store holds. The store merges each response that arrives
-// (helpers/submitted-responses.js) and builds the phase's data again, so the
+// (dashboard/state/submittedResponses.js) and builds the phase's data again, so the
 // panels follow it live and agree with the table, which reads the same
 // responses (selectors.js selectPhaseData).
 import { isParticipantRow } from '../state/activityDashboard.js';

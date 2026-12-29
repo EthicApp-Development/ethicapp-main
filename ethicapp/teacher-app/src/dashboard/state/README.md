@@ -23,7 +23,7 @@ const { selectedPhaseId, selectedPhase, selectPhase } = useSelectedPhase(store);
 useActivityNotice(store, ACTIVITY_NOTICES.PHASE_TRANSITION, (notice) => { /* close the detail panel, ... */ });
 ```
 
-A started phase's data is `{ descriptor, items, state, chatMessageCount }`, the shape `DashboardController` kept in `dashboardPhaseData`. The helpers of `activity-dashboard.js`, `hidden-names.js` and `response-detail.js` take it as they are.
+A started phase's data is `{ descriptor, items, state, chatMessageCount }`, the shape `DashboardController` kept in `dashboardPhaseData`. The helpers of `activityDashboard.js`, `hiddenNameRules.js` and `responseDetail.js` take it as they are.
 
 ### Hooks
 

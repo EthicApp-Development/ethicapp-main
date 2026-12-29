@@ -16,7 +16,7 @@ function currentWindow() {
 }
 
 // The same media query as the AngularJS dashboard and the style sheet,
-// (min-width: 1200px) (helpers/activity-dashboard.js).
+// (min-width: 1200px) (dashboard/state/activityDashboard.js).
 function subscribe(onChange) {
   return watchOneColumnLayout(currentWindow(), () => onChange());
 }

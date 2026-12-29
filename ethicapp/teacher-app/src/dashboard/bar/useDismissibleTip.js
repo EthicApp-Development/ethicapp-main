@@ -15,7 +15,7 @@ function documentEscapeListeners() {
 /**
  * A tooltip that Escape hides while its owner is hovered or focused, until
  * both the pointer and the focus leave the owner (WCAG 2.1 SC 1.4.13), with
- * the AngularJS dashboard's rules (helpers/dismissible-tip.js).
+ * the AngularJS dashboard's rules (dismissibleTip.js).
  *
  * Spread `ownerProps` on the element that owns the tooltip (the one the
  * pointer and the focus enter), and hide the tooltip while `dismissed`.

@@ -1,6 +1,6 @@
 // The history of changes of a running activity (epic #1414, #1423), which
 // the dashboard's Design tab lists (#1444). The tab's phases are tested in
-// activity-design-view.node-test.mjs.
+// activityDesignView.test.js.
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 

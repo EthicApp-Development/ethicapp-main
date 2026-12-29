@@ -1,6 +1,6 @@
 // What the response detail panel (#1531, epic #1502) reads from the
-// dashboard state, over the AngularJS helpers of response-detail.js and
-// hidden-names.js. Plain functions.
+// dashboard state, over responseDetail.js and hiddenNameRules.js. Plain
+// functions.
 //
 // The panel opens on a target, `{ kind, id, phaseId, initialTab }`: `kind`
 // is 'participant' or 'group' as the response table's `onOpenRow` names it,
@@ -52,7 +52,7 @@ export function rowDetailTarget(row, phaseId, options) {
 
 /**
  * The key the table and the helpers know the target's row by
- * (response-detail.js detailRowKey): `student:<id>` or `group:<id>`.
+ * (responseDetail.js detailRowKey): `student:<id>` or `group:<id>`.
  */
 export function detailTargetKey(target) {
   if (!target) {
@@ -68,7 +68,7 @@ export function targetRow(rows, target) {
 
 /**
  * What the response table needs to mark the rows the panel shows
- * (response-detail.js isRowInDetail): the participant's row, or every row
+ * (responseDetail.js isRowInDetail): the participant's row, or every row
  * of the group.
  */
 export function detailSelection(target) {

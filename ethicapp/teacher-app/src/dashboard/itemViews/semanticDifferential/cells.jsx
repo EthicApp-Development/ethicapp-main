@@ -2,7 +2,7 @@
 // here by #1532). The row carries the group's figures as `averageR<n>` and
 // `cvR<n>`, from the item type's statistics module
 // (common/modules/item-statistics/), formatted by the item view's
-// `groupFigures()` (helpers/dashboard-item-views.js).
+// `groupFigures()` (dashboard/itemViews/dashboardItemViews.js).
 
 function hasValue(value) {
   return value !== null && value !== undefined && value !== '';

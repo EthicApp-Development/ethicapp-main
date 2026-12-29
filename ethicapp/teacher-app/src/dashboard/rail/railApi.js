@@ -1,6 +1,6 @@
 // The endpoints the dashboard's rail reads (#1528, epic #1502), over the
 // teacher app's API client (src/api/apiClient.js). They are what the
-// AngularJS rail reads through ActivityCatalogService.getLaunchNotice,
+// AngularJS rail read through ActivityCatalogService.getLaunchNotice,
 // TutorModesService, ExternalServicesCatalogService and
 // CasesCatalogService.getCaseByDesignId, with the same answers.
 import { teacherApi } from '../../api/teacherApi.js';

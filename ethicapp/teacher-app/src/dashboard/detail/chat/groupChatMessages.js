@@ -1,7 +1,7 @@
 // The messages of a group's chat in a phase as the teacher's dashboard shows
 // them (#1378, epic #1364): one chat room per group and phase (#1373). Plain
-// functions with no AngularJS, shared by `TeacherGroupChatService` and the
-// React dashboard of #904 (ethicapp/teacher-app/src/dashboard/detail/).
+// functions, which the AngularJS dashboard's `TeacherGroupChatService` shared
+// until it was removed (#1535).
 //
 // People write plain text (decision I of epic #1364): the teacher's
 // messages go out as `text/plain`. An AI agent's message may be

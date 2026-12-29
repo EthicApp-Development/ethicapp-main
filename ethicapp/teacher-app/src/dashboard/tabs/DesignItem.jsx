@@ -33,7 +33,7 @@ function ItemDetails({ item }) {
  * One item of a phase in the Diseño tab (#1530, epic #1502): its number
  * (I1, I2… as the response table's columns), its text and its details, and
  * "Edited" when the activity corrected it (epic #1414). `item` is an entry
- * of activityDesignView's `phase.items` (helpers/activity-design-view.js).
+ * of activityDesignView's `phase.items` (dashboard/tabs/activityDesignView.js).
  * With `onEdit` (11/12), "Edit" opens its change dialog when the item
  * carries the capability; `phaseNumber` names it for screen readers.
  */

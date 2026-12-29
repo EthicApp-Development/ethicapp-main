@@ -10,7 +10,7 @@ import { angularHref } from '../../shell/navigation.js';
 
 /**
  * Why the server refused a correction or a restart: correctionErrorView()
- * of helpers/correction-outcomes.js, with the item-level details of an
+ * of dashboard/corrections/correctionOutcomes.js, with the item-level details of an
  * invalid correction. Nothing without an error.
  */
 export function CorrectionError({ error }) {
@@ -35,7 +35,7 @@ export function CorrectionError({ error }) {
 
 /**
  * What a restart of the phase in progress does, with what moves to the
- * superseded run (helpers/phase-restart.js restartImpact()). While the
+ * superseded run (dashboard/corrections/phaseRestartRules.js restartImpact()). While the
  * impact is read, it says so.
  */
 export function RestartImpact({ impact, loading = false }) {
@@ -77,14 +77,14 @@ export function CorrectionRestartConfirm({ phaseNumber, impact, loading, error }
 }
 
 // The design editor's address is an AngularJS hash route
-// (correction-outcomes.js designEditUrl), reached through the AngularJS app.
+// (correctionOutcomes.js designEditUrl), reached through the AngularJS app.
 function designEditorHref(editUrl) {
   return editUrl.startsWith('#!') ? angularHref(editUrl.slice(2)) : editUrl;
 }
 
 /**
  * What a saved change carried to the library design: designCarryView() of
- * helpers/correction-outcomes.js, after the change was saved (`result`,
+ * dashboard/corrections/correctionOutcomes.js, after the change was saved (`result`,
  * correctionResult()).
  */
 export function CorrectionDesignResult({ result, designView }) {

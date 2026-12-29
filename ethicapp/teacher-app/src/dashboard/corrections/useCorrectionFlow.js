@@ -2,8 +2,8 @@
 // item dialog and the questions dialog: a port of what the AngularJS
 // ItemCorrectionModalController and PhaseItemsModalController share
 // (services/item-correction-dialog.service.js and
-// phase-items-dialog.service.js), on the helpers of correction-outcomes.js
-// and phase-restart.js.
+// phase-items-dialog.service.js), on the helpers of correctionOutcomes.js
+// and phaseRestartRules.js.
 //
 // - The edit step sends the change. A change that restarts the phase in
 //   progress asks for the confirmation first; so does a refusal that finds

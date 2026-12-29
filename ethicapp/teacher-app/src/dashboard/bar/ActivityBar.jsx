@@ -49,7 +49,7 @@ function useFinishState(store, descriptorFinished) {
  * the controls, all read from the activity store.
  *
  * A long title moves to a row of its own above the chips and the controls,
- * and its tooltip shows it whole (helpers/activity-bar-layout.js, #951). The
+ * and its tooltip shows it whole (dashboard/bar/activityBarLayout.js, #951). The
  * bar publishes its height as `--activity-bar-height` on its parent, the
  * dashboard page, so what sticks under it can follow a taller bar.
  *

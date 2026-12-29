@@ -6,7 +6,7 @@
 // whether a group shows its answers and chat split or as tabs, how many
 // messages the Chat tab has not shown yet, and the one-line digest of a
 // group's values. Each item shows through its type's view
-// (helpers/dashboard-item-views.js, #1378).
+// (dashboard/itemViews/dashboardItemViews.js, #1378).
 
 import { filterRowsByParticipant, isParticipantRow } from '../state/activityDashboard.js';
 import { itemAnswer, phaseItems } from '../itemViews/dashboardItemViews.js';
@@ -269,7 +269,7 @@ export function detailKeyAction(event) {
   return event.key === 'ArrowUp' ? 'previous' : 'next';
 }
 
-// A phase's items as the detail shows them (helpers/dashboard-item-views.js
+// A phase's items as the detail shows them (dashboard/itemViews/dashboardItemViews.js
 // `phaseItems()`): those the dashboard worked out for the phase's table, or
 // else its descriptor's.
 export function detailItems(phaseData) {

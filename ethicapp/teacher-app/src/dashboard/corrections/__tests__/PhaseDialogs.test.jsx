@@ -1,6 +1,6 @@
 // The phase's "Edit questions" and "Edit instructions" dialogs (#1534), as
 // the AngularJS dialogs' tests: what each sends, the restart's confirmation,
-// and every refusal correction-outcomes.js maps, with the AngularJS text.
+// and every refusal correctionOutcomes.js maps, with the AngularJS text.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { CORRECTION_ERROR_KEYS } from '../correctionOutcomes.js';
@@ -163,7 +163,7 @@ describe('the instructions dialog', () => {
     expect(screen.getByText('El diseño no necesitaba cambios.')).toBeInTheDocument();
   });
 
-  // Every route-level code (correction-outcomes.js CORRECTION_ERROR_KEYS)
+  // Every route-level code (correctionOutcomes.js CORRECTION_ERROR_KEYS)
   // reaches the teacher with the AngularJS dialogs' text, in both locales.
   const serverCodes = Object.keys(CORRECTION_ERROR_KEYS)
     .filter((code) => !['RESTARTED_MEANWHILE', 'RESTARTED_NOT_APPLIED'].includes(code));

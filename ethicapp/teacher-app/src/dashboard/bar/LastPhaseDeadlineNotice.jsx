@@ -8,7 +8,7 @@ import { selectLastPhaseDeadlineNotice } from '../state/selectors.js';
  * activity reached its deadline (#1116, #1527): the activity stays open
  * until the teacher finishes it. It shows once the server says the deadline
  * was reached, or once the kept clock says it passed; once closed, it stays
- * closed for that deadline (helpers/phase-deadline-notice.js). Never once
+ * closed for that deadline (dashboard/state/phaseDeadlineNotice.js). Never once
  * the activity is finished, `isFinished` included, which the bar knows as
  * soon as the teacher ends it.
  */

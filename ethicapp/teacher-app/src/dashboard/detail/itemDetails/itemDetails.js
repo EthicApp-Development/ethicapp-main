@@ -1,11 +1,11 @@
 // The response detail of each item type (#1531, epic #1502): the React
-// counterpart of `detailTemplate` in helpers/dashboard-item-views.js. Each
-// component takes `{ item, answers, named }`:
+// counterpart of the AngularJS dashboard's item detail templates, removed in
+// #1535. Each component takes `{ item, answers, named }`:
 //
 // - `item`: a phaseItems() entry;
 // - `answers`: `[{ key, name, value, comment }]`, one per participant shown
 //   (one in a participant's panel, one per member in a group's), as the
-//   item's type reads a response (dashboard-item-views.js `answer`);
+//   item's type reads a response (dashboardItemViews.js `answer`);
 // - `named`: whether each answer shows its `name`.
 //
 // A type without a component here, or that the dashboard cannot show

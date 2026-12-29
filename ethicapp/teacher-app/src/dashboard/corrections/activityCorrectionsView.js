@@ -1,7 +1,7 @@
 // The history of the changes made to a running activity (epic #1414,
 // #1423, #1444): GET /activities/:session_id/corrections (wave 4 contract
 // 25) as the "Changes during the activity" section of the dashboard's Design
-// tab lists it. The tab's phases are helpers/activity-design-view.js.
+// tab lists it. The tab's phases are dashboard/tabs/activityDesignView.js.
 //
 // Plain ES module with no AngularJS.
 

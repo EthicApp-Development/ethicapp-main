@@ -1,5 +1,5 @@
 // The group-phase table's per-group figures (#919, #1378): for each item
-// whose type has group figures (helpers/dashboard-item-views.js), such as the
+// whose type has group figures (dashboard/itemViews/dashboardItemViews.js), such as the
 // average and the coefficient of variation of a semantic differential, over
 // the values of the group's members. The item type's statistics module
 // computes them (common/modules/item-statistics/, #1525), as it does for

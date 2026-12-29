@@ -19,8 +19,8 @@
 // own epic, gets UNAVAILABLE_ITEM_VIEW: its column and its detail say that
 // the type is not available yet, and it never counts as answered.
 //
-// Plain ES module with no AngularJS, so the React dashboard of #904 can
-// reuse it.
+// A plain ES module, moved here from the AngularJS app's helpers when the
+// AngularJS dashboard was removed (#1535).
 import {
   SEMANTIC_DIFFERENTIAL_TYPE,
 } from '@ethicapp/common/design-templates/sd.template.js';

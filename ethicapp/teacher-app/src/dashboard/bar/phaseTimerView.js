@@ -1,6 +1,6 @@
 // The phase clock in the activity dashboard's bar (#1115, epic #1105).
-// Plain functions over the clock that ActivityStateService keeps
-// (phase-clock-state.js): the time left, how it reads, the timer's state and
+// Plain functions over the clock that the activity store keeps
+// (phaseClockState.js): the time left, how it reads, the timer's state and
 // what the bar shows for it.
 //
 // The time left is always worked out from the deadline and the server's time
@@ -50,7 +50,7 @@ function timeMs(value) {
  * The time left before the deadline of a kept clock, in ms, by the server's
  * time; negative once it passed. Null without a deadline.
  *
- * @param {Object|null} phaseClock A kept clock (phase-clock-state.js).
+ * @param {Object|null} phaseClock A kept clock (phaseClockState.js).
  * @param {number} localNowMs
  * @returns {number|null}
  */

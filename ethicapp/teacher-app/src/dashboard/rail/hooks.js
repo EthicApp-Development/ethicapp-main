@@ -62,7 +62,7 @@ function dismissLaunchNotice(store) {
 }
 
 /**
- * One row per phase of the design (helpers/activity-dashboard.js
+ * One row per phase of the design (dashboard/state/activityDashboard.js
  * phaseNavigatorRows): `{ number, mode, modeKey, phaseId, started, current,
  * answered, participants, progress }`. Phases not started have no id.
  */

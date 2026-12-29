@@ -24,7 +24,7 @@ function DesignIntroduction({ takesChanges, actions, descriptor }) {
  * of the activity dashboard, and the design preview of the design editor
  * later (roadmap #904, epic 5). It ports the AngularJS `activity-design`
  * component's view, built by the same helper (activityDesignView,
- * helpers/activity-design-view.js).
+ * dashboard/tabs/activityDesignView.js).
  *
  * - `design`: the design snapshot, `{ phases: [...] }`.
  * - `descriptor`: the activity's descriptor, when the design runs in an

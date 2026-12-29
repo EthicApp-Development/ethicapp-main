@@ -10,7 +10,7 @@
 // Every method resolves `{ ok: true, status, code: null, data }` with the
 // server's answer, or `{ ok: false, status, code, data }` for a refusal
 // (status 0 when the request did not reach the server), as the AngularJS
-// service does, so the shared helpers of correction-outcomes.js read both.
+// service does, so the shared helpers of correctionOutcomes.js read both.
 // None throws.
 import { requestFailure } from './correctionOutcomes.js';
 import { teacherApi } from '../../api/teacherApi.js';

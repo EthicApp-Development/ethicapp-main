@@ -22,7 +22,7 @@ import { deadlinePassed, isSessionEvent } from './phaseClockState.js';
  * the last, or a phase other than the kept clock's).
  *
  * @param {Object} event The `onPhaseDeadlineReached` payload.
- * @param {Object|null} phaseClock The kept clock (phase-clock-state.js).
+ * @param {Object|null} phaseClock The kept clock (phaseClockState.js).
  * @param {number|string} sessionId The dashboard's activity.
  * @returns {{ phaseId: number, endsAt: string|null }|null}
  */

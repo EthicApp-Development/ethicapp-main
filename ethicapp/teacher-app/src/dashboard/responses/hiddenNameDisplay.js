@@ -1,5 +1,5 @@
 // How the dashboard names participants while "Ocultar nombres" is on (#1529,
-// epic #1502), over the AngularJS helpers of hidden-names.js (#897). The
+// epic #1502), over the rules of hiddenNameRules.js (#897). The
 // rules are the dashboard proposal's (docs/design/teacher-activity-dashboard/,
 // "Hiding names", decisions of 2026-10-30):
 //

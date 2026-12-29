@@ -1,7 +1,7 @@
 // The rows of a started phase's response table in the teacher's activity
 // dashboard (#1378, epic #1364), from the generic model's APIs:
 //
-// - the phase's items, as helpers/dashboard-item-views.js `phaseItems()`
+// - the phase's items, as dashboard/itemViews/dashboardItemViews.js `phaseItems()`
 //   gives them from the descriptor;
 // - its responses, the latest iteration per item instance and participant
 //   (GET /activities/:session_id/responses): `{ itemInstanceId, itemKey,
@@ -22,7 +22,7 @@
 // team phase each row also has `groupId`, `groupNumber` and `groupLetter`,
 // and each group gets a summary row after its members (`groupStatistics:
 // true`) with the messages of its room, `totalChatCount`, and its figures
-// per item (helpers/group-phase-statistics.js).
+// per item (dashboard/itemViews/groupPhaseStatistics.js).
 
 
 import { itemAnswer } from '../itemViews/dashboardItemViews.js';

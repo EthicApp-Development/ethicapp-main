@@ -7,8 +7,8 @@
 //     { sessionId, timeMode, finished, phaseId, phaseNumber, startedAt,
 //       endsAt, isLastPhase, serverNow }
 //
-// The dashboard keeps the latest one per activity (ActivityStateService
-// .getPhaseClock), with two fields of its own:
+// The dashboard keeps the latest one per activity (the activity store's
+// `phaseClock`), with two fields of its own:
 //
 //     offsetMs:   Date.parse(serverNow) - the local time when it arrived,
 //                 so `Date.now() + offsetMs` estimates the server's time;

@@ -1,9 +1,9 @@
 // The response table's generic cells (#1529, moved here by #1532): what a
 // participant's row shows under an item's column when its type has no cell
 // of its own, and what an item of a type the dashboard cannot show says.
-// The rows come built by the dashboard state (helpers/dashboard-data-joiners.js):
+// The rows come built by the dashboard state (dashboard/state/dashboardDataJoiners.js):
 // a participant's answer as `r<n>` and `commentR<n>`, from the item view's
-// `answer()` (helpers/dashboard-item-views.js). The registry (registry.js)
+// `answer()` (dashboard/itemViews/dashboardItemViews.js). The registry (registry.js)
 // gives each item type its cells.
 import { useTranslation } from '../../i18n/useTranslation.js';
 

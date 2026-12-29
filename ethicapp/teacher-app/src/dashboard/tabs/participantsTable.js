@@ -1,6 +1,6 @@
 // The rows of the dashboard's Participantes tab (#1530, epic #1502), as the
 // AngularJS `connected-users` directive builds and orders them, over the
-// helpers of hidden-names.js (#897). Plain functions; ParticipantsTab.jsx
+// helpers of hiddenNameRules.js (#897). Plain functions; ParticipantsTab.jsx
 // hands them the store's users and the page's hidden names.
 import { hiddenNameUsers } from '../responses/hiddenNameRules.js';
 
@@ -19,7 +19,7 @@ const ROLE_KEYS = Object.freeze({
 
 /**
  * The key of a role's label, or null for a role without one. A user without
- * a role is a student, as hidden-names.js counts them.
+ * a role is a student, as hiddenNameRules.js counts them.
  */
 export function participantRoleKey(role) {
   const code = role || 'A';
@@ -30,7 +30,7 @@ export function participantRoleKey(role) {
  * The session's users as the tab lists them, in the order of the list:
  * as they are while names show; while they are hidden, each student named
  * by their number and without their email, `hiddenOrder` being their place
- * by number (hidden-names.js hiddenNameUsers). The teacher keeps their name.
+ * by number (hiddenNameRules.js hiddenNameUsers). The teacher keeps their name.
  * @param {Array<object>} users - The session's users (`id`, `name`, `mail`,
  *     `role`, `device`).
  * @param {{ namesHidden: boolean, numbers: Map<number, number>,
