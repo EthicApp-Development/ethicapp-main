@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MIN_JUSTIFICATION_LENGTH } from '@ethicapp/common/design-templates/sd.template.js';
-import { isMinimumLengthTooShort } from '@ethicapp/teacher-helpers/sd-item-definition.js';
+import { isMinimumLengthTooShort } from './sdItemDefinition.js';
 import { useTranslation } from '../../../../i18n/useTranslation.js';
 import FieldProblems from '../../problems/FieldProblems.jsx';
 import { useFieldProblems, useProblemTarget } from '../../problems/problemsContext.js';

@@ -1,4 +1,4 @@
-import { TUTOR_MODE_ACTIONS } from '@ethicapp/teacher-helpers/tutor-modes.js';
+import { TUTOR_MODE_ACTIONS } from '../../../dashboard/rail/tutorModes.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import DesignLink from '../../DesignLink.jsx';
 import { casePageTarget } from '../../designLinks.js';

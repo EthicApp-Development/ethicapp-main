@@ -4,7 +4,7 @@ import {
   addScaleTick,
   normalizeJustificationSettings,
   removeScaleTick
-} from '@ethicapp/teacher-helpers/sd-item-definition.js';
+} from './sdItemDefinition.js';
 import { useTranslation } from '../../../../i18n/useTranslation.js';
 import { describedByOf } from '../../problems/describedBy.js';
 import FieldProblems from '../../problems/FieldProblems.jsx';

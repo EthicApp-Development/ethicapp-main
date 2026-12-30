@@ -31,7 +31,7 @@
 // the activity is being read is applied again on top of what the read
 // returns, so it is never lost to a read that started before it.
 import { currentPhaseIdOf } from './activityDashboard.js';
-import { isMissingCaseInputsError } from '@ethicapp/teacher-helpers/design-case-inputs.js';
+import { isMissingCaseInputsError } from '../../designs/model/designCaseInputs.js';
 import { isSessionEvent, nextPhaseClock } from './phaseClockState.js';
 import { reachedDeadline } from './phaseDeadlineNotice.js';
 import {

@@ -4,7 +4,7 @@
 // design's case.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { phaseNavigatorRows } from '../state/activityDashboard.js';
-import { activityTutorModeNotices, announcesTutorSession } from '@ethicapp/teacher-helpers/tutor-modes.js';
+import { activityTutorModeNotices, announcesTutorSession } from './tutorModes.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { useActivitySnapshot, useStartedPhases } from '../state/hooks.js';
 import { ACTIVITY_NOTICES } from '../state/activityStore.js';

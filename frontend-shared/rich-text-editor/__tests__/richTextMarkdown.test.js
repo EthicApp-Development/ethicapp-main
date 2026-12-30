@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { describe, it } from 'vitest';
+import fixtures from '../../../canonical-schemas/rich-text/fixtures.json';
 
 import { parseRichText } from '../../rich-text/richText.js';
 import { richTextSchema as schema } from '../richTextEditorSchema.js';
 import { docFromText, markdownFromDoc, videoMarkdown } from '../richTextMarkdown.js';
 
-const FIXTURES_URL = new URL('../../../canonical-schemas/rich-text/fixtures.json',
-  import.meta.url);
-const { cases } = JSON.parse(readFileSync(FIXTURES_URL, 'utf8'));
+const { cases } = fixtures;
 
 const MARKDOWN = 'text/markdown';
 const {

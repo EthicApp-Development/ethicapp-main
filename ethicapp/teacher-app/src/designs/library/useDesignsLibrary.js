@@ -10,8 +10,8 @@ import {
   importNotice,
   restoreNotice
 } from '@ethicapp/teacher-helpers/design-action-feedback.js';
-import { buildSharedRows, importedCopyTitle } from '@ethicapp/teacher-helpers/designs-shared-table.js';
-import { buildDesignTables } from '@ethicapp/teacher-helpers/designs-table.js';
+import { buildSharedRows, importedCopyTitle } from './designsSharedTable.js';
+import { buildDesignTables } from './designsTable.js';
 import { isListedDesignAvailable } from '@ethicapp/teacher-helpers/listed-design.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DESIGN_REFUSAL_CODES, isDesignRefusal } from '../api/designRefusals.js';

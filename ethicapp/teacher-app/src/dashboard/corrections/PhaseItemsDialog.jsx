@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { DIALOG_STEPS } from './correctionOutcomes.js';
 import { itemView } from '../itemViews/dashboardItemViews.js';
 import { CORRECTION_ACTIONS, PHASE_STATUS } from '@ethicapp/teacher-helpers/item-corrections.js';
-import { itemLimitReachedNote } from '@ethicapp/teacher-helpers/item-type-limit-messages.js';
+import { itemLimitReachedNote } from '../../designs/model/itemTypeLimitMessages.js';
 import {
   ADDED_ITEM_TYPE,
   addDraftItem,
@@ -14,7 +14,7 @@ import {
   removeDraftItem
 } from './phaseItemCorrections.js';
 import { restartReason } from './phaseRestartRules.js';
-import { toPlainText } from '@ethicapp/teacher-helpers/rich-text.js';
+import { toPlainText } from '@ethicapp/shared/rich-text/richText.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import {
   ApplyToDesignField,

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { caseVideoChoices } from '@ethicapp/teacher-helpers/case-video-embeds.js';
+import { caseVideoChoices } from './caseVideoEmbeds.js';
 import ModalDialog from '../../../dashboard/corrections/ModalDialog.jsx';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 

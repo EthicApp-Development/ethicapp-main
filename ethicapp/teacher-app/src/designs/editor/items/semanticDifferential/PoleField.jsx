@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { isBlankText } from '@ethicapp/teacher-helpers/sd-item-definition.js';
+import { isBlankText } from './sdItemDefinition.js';
 import { describedByOf } from '../../problems/describedBy.js';
 import FieldProblems from '../../problems/FieldProblems.jsx';
 import { useFieldProblems, useProblemTarget } from '../../problems/problemsContext.js';

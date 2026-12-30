@@ -1,6 +1,6 @@
 // What "Agregar pregunta" offers in a phase (#1558): each type of the
 // registry, and whether it can be chosen there.
-import { itemLimitReachedNote } from '@ethicapp/teacher-helpers/item-type-limit-messages.js';
+import { itemLimitReachedNote } from '../../model/itemTypeLimitMessages.js';
 import { addItemRefusal, OPERATION_REFUSALS } from '../../model/index.js';
 import { ITEM_TYPES } from './registry.js';
 

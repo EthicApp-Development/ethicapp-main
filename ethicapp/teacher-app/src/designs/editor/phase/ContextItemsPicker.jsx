@@ -4,7 +4,7 @@ import {
   contextItemChoices,
   isContextItemSelected,
   setContextItemSelected
-} from '@ethicapp/teacher-helpers/context-items.js';
+} from '../../model/contextItems.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 
 /**

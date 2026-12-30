@@ -1,5 +1,5 @@
-import { filterDesignRows, statusFilterChips } from '@ethicapp/teacher-helpers/designs-filters.js';
-import { DESIGNS_TAB_ARCHIVED, DESIGNS_TAB_MINE } from '@ethicapp/teacher-helpers/designs-table.js';
+import { filterDesignRows, statusFilterChips } from './designsFilters.js';
+import { DESIGNS_TAB_ARCHIVED, DESIGNS_TAB_MINE } from './designsTable.js';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';

@@ -1,4 +1,4 @@
-import { designErrorView } from '@ethicapp/teacher-helpers/design-error-view.js';
+import { designErrorView } from '../problems/designErrorView.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { DESIGN_REFUSAL_CODES } from '../../api/designRefusals.js';
 

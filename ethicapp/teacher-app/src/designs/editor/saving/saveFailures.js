@@ -17,7 +17,7 @@
 // - Anything else (INVALID_DESIGN_DOCUMENT, INVALID_SERVICE_CONFIGURATION,
 //   MISSING_CASE_INPUTS, an expired session, an answer of another shape):
 //   nothing is saved, the editor says why, and the next change tries again.
-import { designSaveErrorMessageKey } from '@ethicapp/teacher-helpers/design-save-errors.js';
+import { designSaveErrorMessageKey } from './designSaveErrors.js';
 import { API_ERROR_KINDS, isApiError } from '../../../api/apiError.js';
 import { DESIGN_REFUSAL_CODES, designRefusalOf } from '../../api/designRefusals.js';
 

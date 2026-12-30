@@ -1,5 +1,5 @@
 import { useId, useRef } from 'react';
-import { hasInvalidGroupSize, updatePhaseMode } from '@ethicapp/teacher-helpers/phase-edition-helpers.js';
+import { hasInvalidGroupSize, updatePhaseMode } from '../../model/phaseEditionHelpers.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import FieldProblems from '../problems/FieldProblems.jsx';
 import { useFieldProblems, useProblemTarget } from '../problems/problemsContext.js';

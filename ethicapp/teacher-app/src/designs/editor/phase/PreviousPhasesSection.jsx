@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { isPreviousPhaseSelected, togglePreviousPhase } from '@ethicapp/teacher-helpers/phase-edition-helpers.js';
+import { isPreviousPhaseSelected, togglePreviousPhase } from '../../model/phaseEditionHelpers.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { previousPhaseRows } from './phaseSettings.js';
 

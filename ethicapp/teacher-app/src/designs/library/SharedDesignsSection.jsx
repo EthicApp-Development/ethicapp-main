@@ -3,7 +3,7 @@ import {
   IMPORT_STATE_IMPORTED,
   IMPORT_STATE_NOT_IMPORTABLE,
   sharedRowMatchesSearch
-} from '@ethicapp/teacher-helpers/designs-shared-table.js';
+} from './designsSharedTable.js';
 import { useMemo, useState } from 'react';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import DesignLink from '../DesignLink.jsx';

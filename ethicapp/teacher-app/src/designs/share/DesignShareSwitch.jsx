@@ -27,7 +27,7 @@
 // (sharingState of designs-table.js). Sharing a design whose case is not
 // public opens the case publication dialog (CasePublicationDialog.jsx).
 import { failureNotice } from '@ethicapp/teacher-helpers/design-action-feedback.js';
-import { isDesignShared, sharingState } from '@ethicapp/teacher-helpers/designs-table.js';
+import { isDesignShared, sharingState } from '../library/designsTable.js';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { casesApi as defaultCasesApi } from '../api/casesApi.js';

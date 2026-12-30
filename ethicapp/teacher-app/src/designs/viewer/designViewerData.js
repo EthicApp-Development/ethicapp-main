@@ -8,12 +8,12 @@ import {
   activityCountsByDesign,
   deriveDesignStatus,
   DESIGN_STATUS_UNAVAILABLE
-} from '@ethicapp/teacher-helpers/design-status.js';
+} from '../library/designStatus.js';
 import {
   primaryRowAction,
   ROW_ACTION_VIEW,
   statusLabel
-} from '@ethicapp/teacher-helpers/designs-table.js';
+} from '../library/designsTable.js';
 import {
   isListedDesignAvailable,
   isListedDesignValid,

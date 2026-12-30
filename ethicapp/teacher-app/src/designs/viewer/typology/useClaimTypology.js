@@ -20,7 +20,7 @@ import {
   claimTypologyView,
   EVIDENCE_INVENTORY_SERVICE_ID,
   evidenceFactsById
-} from '@ethicapp/teacher-helpers/claim-typology.js';
+} from './claimTypology.js';
 import { designAnalysesApi as defaultAnalysesApi } from '../../api/designAnalysesApi.js';
 import { caseAnalysisApi as defaultCaseAnalysisApi } from './caseAnalysisApi.js';
 import { generateRefusalOutcome } from './typologyView.js';

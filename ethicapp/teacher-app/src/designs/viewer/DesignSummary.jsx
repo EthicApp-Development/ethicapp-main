@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { ROW_ACTION_RESTORE } from '@ethicapp/teacher-helpers/designs-table.js';
+import { ROW_ACTION_RESTORE } from '../library/designsTable.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import DesignLink from '../DesignLink.jsx';
 import {

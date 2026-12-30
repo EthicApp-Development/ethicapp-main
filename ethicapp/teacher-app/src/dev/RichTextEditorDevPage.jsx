@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { caseVideoChoices, embeddedVideoStatus } from '@ethicapp/teacher-helpers/case-video-embeds.js';
+import { caseVideoChoices, embeddedVideoStatus } from '../designs/editor/richText/caseVideoEmbeds.js';
 import RichText from '@ethicapp/shared/rich-text/RichText.jsx';
 import RichTextEditor from '@ethicapp/shared/rich-text-editor/RichTextEditor.jsx';
 import { useTranslation } from '../i18n/useTranslation.js';

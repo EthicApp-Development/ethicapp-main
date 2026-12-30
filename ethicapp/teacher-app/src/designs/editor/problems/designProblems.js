@@ -18,7 +18,7 @@
 //
 // The same message at the same field counts once, so the `preserve` check
 // and the server's `preserve-without-earlier-team-phase` are one problem.
-import { designErrorView } from '@ethicapp/teacher-helpers/design-error-view.js';
+import { designErrorView } from './designErrorView.js';
 import { findItem, findPhase } from '../../model/index.js';
 import { phasesPreservingWithoutTeamPhase } from '../preserveGrouping.js';
 import { designTarget, itemTarget, phaseTarget } from './problemTargets.js';

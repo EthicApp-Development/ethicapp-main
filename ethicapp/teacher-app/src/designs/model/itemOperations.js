@@ -17,8 +17,8 @@
 // moveItem(itemKey, toPhaseKey, toIndex) is one operation, also between
 // phases (decision 6 of the editor proposal): the item keeps its key and its
 // content, and nothing else in either phase changes.
-import { duplicateItemAt, removeItemAt } from '@ethicapp/teacher-helpers/phase-edition-helpers.js';
-import { forgetContextItem, selectNewContextItem } from '@ethicapp/teacher-helpers/context-items.js';
+import { duplicateItemAt, removeItemAt } from './phaseEditionHelpers.js';
+import { forgetContextItem, selectNewContextItem } from './contextItems.js';
 import { fitsAnotherItemOfType, itemLimitPerPhase } from '@ethicapp/common/item-type-limits.js';
 import { CHANGE_KINDS } from './changes.js';
 import { findItem, findPhase, itemLabel, itemsOf } from './designDocument.js';

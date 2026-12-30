@@ -1,4 +1,4 @@
-import { DESIGNS_PAGE_SIZE } from '@ethicapp/teacher-helpers/designs-table.js';
+import { DESIGNS_PAGE_SIZE } from './designsTable.js';
 import { useState } from 'react';
 
 /**

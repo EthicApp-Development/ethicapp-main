@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import RichText from '@ethicapp/shared/rich-text/RichText.jsx';
-import { isBlankText, scaleOptions } from '@ethicapp/teacher-helpers/sd-item-definition.js';
+import { isBlankText, scaleOptions } from './sdItemDefinition.js';
 import { useTranslation } from '../../../../i18n/useTranslation.js';
 import { CHANGE_KINDS } from '../../../model/index.js';
 import { describedByOf } from '../../problems/describedBy.js';

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { normalizeExternalServicesConfig } from '@ethicapp/teacher-helpers/phase-external-services.js';
+import { normalizeExternalServicesConfig } from './phaseExternalServices.js';
 import {
   advancedNeedsAttention,
   buildFieldSections,

@@ -15,7 +15,7 @@ import {
   duplicatePhaseAt,
   keepEarlierPreviousPhases,
   removePhaseAt
-} from '@ethicapp/teacher-helpers/phase-edition-helpers.js';
+} from './phaseEditionHelpers.js';
 import { newPhase } from '@ethicapp/common/design-templates/design-v2.template.js';
 import { CHANGE_KINDS } from './changes.js';
 import { findPhase, isDesignDocument, itemsOf, phasesOf } from './designDocument.js';
