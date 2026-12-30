@@ -2564,8 +2564,8 @@ question; its callbacks come from the `case-analyst-api` Keycloak client.
   hash differs, or by an explicit generation from the design view.
 
 The teacher's design view shows the typology read-only
-(`components/claim-typology-panel.component.js` and
-`claim-typology-questions.component.js` in the frontend). The panel shows the
+(`ClaimTypologyPanel.jsx` and `ClaimTypologyQuestion.jsx` in
+`ethicapp/teacher-app/src/designs/viewer/typology/`, React since #1561). The panel shows the
 generation state and "Generate again"; each question the typology covers
 shows its focal action and claim types (stance, description, example
 statement and cited evidence, with the statements of the case's current

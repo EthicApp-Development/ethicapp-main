@@ -22,10 +22,12 @@ export const TEACHER_LOCALES_DIR = fileURLToPath(new URL('../frontend/assets/loc
 // their fonts.
 export const TEACHER_FONTAWESOME_DIR = fileURLToPath(new URL('../frontend/assets/fontawesome', import.meta.url));
 
-// The AngularJS app's plain helpers that the React dashboard shares with the
+// The AngularJS app's plain helpers that the React app shares with the
 // remaining AngularJS pages (#1526, epic #1502):
 // ethicapp/frontend/assets/js/helpers/. Those only the dashboard used moved
-// into src/dashboard/ when the AngularJS dashboard was removed (#1535).
+// into src/dashboard/ when the AngularJS dashboard was removed (#1535), and
+// those only the designs pages used into src/designs/ and src/dashboard/
+// when the AngularJS designs pages were (#1561).
 export const TEACHER_HELPERS_DIR = fileURLToPath(new URL('../frontend/assets/js/helpers', import.meta.url));
 
 // The common modules as the helpers import them, by a relative path from
