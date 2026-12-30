@@ -88,12 +88,12 @@ export const TEACHER_SECTIONS = Object.freeze([
   }
 ].map((section) => Object.freeze(section)));
 
-/** The top bar's profile link. */
+/** The top bar's profile link, to the React profile page since #1583. */
 export const PROFILE_ENTRY = Object.freeze({
   id: 'profile',
   labelKey: 'profile',
   angularRoute: '/profile',
-  reactRoute: null
+  reactRoute: '/profile'
 });
 
 /**

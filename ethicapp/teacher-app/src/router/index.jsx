@@ -25,11 +25,6 @@ if (import.meta.env.DEV) {
     // The shared rich text editor with a made-up case (#1550).
     path: 'dev/rich-text',
     lazy: async () => ({ Component: (await import('../dev/RichTextEditorDevPage.jsx')).default })
-  }, {
-    // The takeout export and import sections, until the profile page mounts
-    // them (#1582).
-    path: 'dev/takeout',
-    lazy: async () => ({ Component: (await import('../dev/TakeoutDevPage.jsx')).default })
   });
 }
 
@@ -80,6 +75,11 @@ export const teacherRoutes = [
             lazy: async () => ({ Component: (await import('../designs/editor/DesignEditorPage.jsx')).default })
           }
         ]
+      },
+      {
+        // The profile page, with the takeout sections (#1583, epic #1503).
+        path: 'profile',
+        lazy: async () => ({ Component: (await import('../profile/ProfilePage.jsx')).default })
       },
       {
         path: '*',

@@ -1,10 +1,10 @@
-let UserProfileService = function ($http, $rootScope, Upload) {
+// The teacher's profile, GET /users/profile, read once per page and cached:
+// the shell's profile link (TeacherShellProfileController), the language at
+// start (teacher-admin.mjs) and the cases pages read it. Saving the profile
+// is the React profile page's since #1583.
+let UserProfileService = function ($http) {
     const service = {
         profileCache: null,
-        notifyProfileChanged() {
-            service.profileCache = null;
-            $rootScope.$broadcast("user-profile:updated");
-        },
 
         async getProfile(reload = false) {
             if (service.profileCache && !reload) {
@@ -15,57 +15,6 @@ let UserProfileService = function ($http, $rootScope, Upload) {
             service.profileCache = response.data.data;
             return service.profileCache;
         },
-
-
-        async getUserInformation(reload = false) {
-            return service.getProfile(reload);
-        },
-
-        async updateProfile(payload) {
-            const avatar = payload.avatar;
-            const requestPayload = { ...payload };
-            delete requestPayload.avatar;
-
-            const response = avatar
-                ? await Upload.upload({
-                    url: "/users/profile",
-                    data: {
-                        ...requestPayload,
-                        avatar
-                    }
-                })
-                : await $http.post("/users/profile", requestPayload);
-
-            service.notifyProfileChanged();
-            return response.data;
-        },
-
-        async uploadAvatar(file, recaptchaResponse = null) {
-            const data = { avatar: file };
-            if (recaptchaResponse) {
-                data.g_recaptcha_response = recaptchaResponse;
-            }
-
-            const response = await Upload.upload({
-                url: "/users/profile/avatar",
-                data
-            });
-
-            service.notifyProfileChanged();
-            return response.data;
-        },
-
-        async requestPasswordReset(email, recaptchaResponse) {
-            const payload = {
-                email
-            };
-
-            if (recaptchaResponse) {
-                payload.recaptcha_token = recaptchaResponse;
-            }
-
-            return $http.post("/api/auth/forgot", payload);
-        }
     };
 
     return service;

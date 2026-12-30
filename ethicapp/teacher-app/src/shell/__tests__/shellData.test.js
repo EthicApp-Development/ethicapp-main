@@ -43,6 +43,22 @@ describe('createShellDataSource', () => {
     await expect(source.loadSession()).resolves.toBeNull();
   });
 
+  it('answers a published profile and hands it to its subscribers (#1583)', async () => {
+    const api = fakeApi({ '/users/profile': { success: true, data: { id: 7, firstname: 'Ana' } } });
+    const source = createShellDataSource(api);
+    const received = [];
+    const unsubscribe = source.subscribeProfile((profile) => received.push(profile));
+
+    await source.loadProfile();
+    source.publishProfile({ id: 7, firstname: 'Eva', preferred_locale: 'en_US' });
+    unsubscribe();
+    source.publishProfile({ id: 7, firstname: 'Lía' });
+
+    expect(received).toEqual([{ id: 7, firstname: 'Eva', preferred_locale: 'en_US' }]);
+    await expect(source.loadProfile()).resolves.toEqual({ id: 7, firstname: 'Lía' });
+    expect(api.get).toHaveBeenCalledTimes(1);
+  });
+
   it('passes a failed read on to its callers', async () => {
     const failure = new Error('expired');
     const source = createShellDataSource({ get: vi.fn().mockRejectedValue(failure) });

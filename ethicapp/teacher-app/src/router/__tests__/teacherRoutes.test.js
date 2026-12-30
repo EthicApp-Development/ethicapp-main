@@ -15,4 +15,9 @@ describe('teacherRoutes', () => {
     expect(leafPath('/activities/new/7')).toBe('activities/new/:designId');
     expect(leafPath('/activities/42')).toBe('activities/:id');
   });
+
+  it('gives the profile page its route (#1583)', () => {
+    expect(leafPath('/profile')).toBe('profile');
+    expect(leafPath('/dev/takeout')).toBe('*');
+  });
 });

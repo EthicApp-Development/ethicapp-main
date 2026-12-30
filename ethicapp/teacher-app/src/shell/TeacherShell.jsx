@@ -8,9 +8,6 @@ import { useShellViewport } from './useShellViewport.js';
 
 const SIDEBAR_ID = 'teacher-sidebar';
 
-// Changes on each page load, as the AngularJS shell's avatar token does.
-const PAGE_LOAD_TOKEN = Date.now();
-
 // A route asks for the icons-only sidebar with `handle: { sidebarCollapsed:
 // true }`, as the design editor will (docs/design/design-editor/README.md,
 // decision 5).
@@ -28,7 +25,7 @@ function useRouteCollapsesSidebar() {
  * ones; the backdrop, a section link and Escape close the sliding sidebar.
  */
 export default function TeacherShell() {
-  const { profile, session } = useShellData();
+  const { profile, session, avatarToken } = useShellData();
   const viewport = useShellViewport();
   const routeCollapsed = useRouteCollapsesSidebar();
   const [collapsed, setCollapsed] = useState(routeCollapsed);
@@ -84,7 +81,7 @@ export default function TeacherShell() {
       <TeacherTopbar
         profile={profile}
         impersonating={impersonating}
-        avatarToken={PAGE_LOAD_TOKEN}
+        avatarToken={avatarToken}
         sidebarId={SIDEBAR_ID}
         navigationExpanded={navigationExpanded}
         onToggleNavigation={toggleNavigation}

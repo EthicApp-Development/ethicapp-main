@@ -157,8 +157,6 @@ describe("letter case of the impersonation routes", () => {
 
 describe("home.ejs back to management console", () => {
     const render = (locals) => ejs.renderFile(homeView, {
-        recaptchaEnabled: false,
-        recaptchaSiteKey: "",
         showReactShellLink: false,
         ...locals,
     });

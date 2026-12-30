@@ -25,8 +25,6 @@ router.get("/home", (req, res) => {
             ["js/dist/teacher-admin.js", "js/dist/teacher-admin.min.js"],
         ],
         renderScripts:     (scripts) => ViewsHelper.renderScripts(scripts, res),
-        recaptchaEnabled:  String(process.env.RECAPTCHA_ENABLED || "false").toLowerCase() === "true",
-        recaptchaSiteKey:  process.env.VITE_RECAPTCHA_SITE_KEY || "",
         // The "back to management console" form; GET /users/session gives the
         // React shell the same flag.
         administratorImpersonation: isAdministratorImpersonation(req.session),

@@ -22,14 +22,25 @@ export const test = base.extend({
     // The locale a project runs in, "es_CL" or "en_US" (playwright.config.js).
     appLocale: ["es_CL", { option: true, scope: "worker" }],
 
+    // Whether the suite answers the browser's profile reads with the
+    // project's locale (`profileLocale` below). A test that saves the
+    // profile and reads it back turns it off with
+    // `test.use({ profileLocaleOverride: false })`.
+    profileLocaleOverride: [true, { option: true }],
+
     // The teacher app takes its language from the browser, then from the
-    // profile's `preferred_locale` (GET /users/profile) once it loads. The
-    // profile can only be changed with a reCAPTCHA token while
-    // RECAPTCHA_ENABLED is true, the development default, so the suite
-    // leaves the seeded account as it is and answers the browser's profile
-    // reads with the project's locale. Everything else in the response is
-    // the server's.
-    profileLocale: [async ({ context, appLocale }, use) => {
+    // profile's `preferred_locale` (GET /users/profile) once it loads. Both
+    // projects share the seeded teacher, so the suite leaves its saved
+    // language as it is and answers the browser's profile reads with the
+    // project's locale; everything else in the response is the server's.
+    // The profile can be saved without a reCAPTCHA token since #1583: the
+    // test that saves it turns the override off, so it reads back what it
+    // saved, and restores the teacher's name and language when it ends.
+    profileLocale: [async ({ context, appLocale, profileLocaleOverride }, use) => {
+        if (!profileLocaleOverride) {
+            await use(appLocale);
+            return;
+        }
         await context.route(/\/users\/profile(\?.*)?$/, async route => {
             if (route.request().method() !== "GET") {
                 await route.fallback();
