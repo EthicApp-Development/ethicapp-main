@@ -10,6 +10,11 @@
 
 export const TEACHER_APP_BASE_PATH = "/teacher";
 
+// The teacher's home (epic #1503, #1584), in React since 08/09 at /teacher/,
+// where sign-in lands. A bare /home has the empty route, which ngRoute sends
+// to "/" (its trailing-slash redirect), so it ends here too.
+export const HOME_ROUTE = "/";
+
 // The Activities page (epic #1503, #1579), in React since 03/09; its query
 // (`?tab=`, `?status=`, `?q=`) is kept.
 export const ACTIVITIES_PAGE_ROUTE = "/activities";
@@ -42,6 +47,7 @@ export const DESIGN_EDITOR_ROUTE = "/designs/:id/edit";
  * The query of the AngularJS URL is kept.
  */
 export const REACT_ROUTE_REDIRECTS = Object.freeze([
+    HOME_ROUTE,
     ACTIVITIES_PAGE_ROUTE,
     LAUNCH_WIZARD_ROUTE,
     LAUNCH_WIZARD_DESIGN_ROUTE,
