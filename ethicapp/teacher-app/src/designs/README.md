@@ -158,6 +158,11 @@ Actions answer what the model's operations answer (`{ ok, document, change }` or
 - `undo()`, `redo()`;
 - for saving (08): `savePoint()`, then `designsApi.update(id, saveFieldsOf(point.snapshot, state.contentRevision))`, then `markSaved(point, { contentRevision })`; `setReadOnly(true)` after a save refused with `DESIGN_CHANGED`; `lockColumns()` after `DESIGN_CASE_LOCKED`. `isStructuralChange(state.lastApplied.change)` tells a change to save at once; `unsavedChanges(state.history)` lists the changes for the banner, and `changeText(change, t)` (`changeText.js`) gives each a sentence.
 
+### Typing problems and the rich text field
+
+- `store.reportTypingProblem(sourceId, problem)` records that a field holds a value the server would refuse (`problem`: `{ messageKey, params? }`), or clears it (null). `sourceId` is the field's own stable id, such as `${phaseKey}:duration`; a field clears its problem when it unmounts. `state.typingProblems` maps ids to problems; saving (sub-issue 08) waits while it is not empty and the bar names the first one. A reload clears them.
+- `richText/DesignRichTextEditor.jsx` is the editor's rich text field: the shared `RichTextEditor` with the design's additions. The phase instructions (09) and the question texts (10) both use it; 09 adds the case's videos there.
+
 ### Slots
 
 The later sub-issues fill these (`editorSlots.js`), each a component in its own folder, so each lane changes its own files. `DesignEditor` takes `slots` to override them, as tests do. Every slot gets `{ store, state }`, and:
