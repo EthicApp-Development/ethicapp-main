@@ -17,7 +17,7 @@
 // rejects with an Error.
 import { takeoutDownloadUrl } from '@ethicapp/teacher-helpers/takeout.js';
 import { teacherApi } from '../../api/teacherApi.js';
-import { invalidAnswer, isPlainObject } from '../../designs/api/apiAnswers.js';
+import { invalidAnswer, isPlainObject } from '../../api/apiAnswers.js';
 
 export const IMPERSONATION_NOT_ALLOWED = 'IMPERSONATION_NOT_ALLOWED';
 

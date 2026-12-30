@@ -1,5 +1,6 @@
-// Small readers the designs area's API modules share (#1552, epic #1505):
-// id checks before a path is built, and the check of an answer's shape.
+// Small readers the API modules of the designs area (#1552, epic #1505), the
+// activities area and the profile's takeout share: id checks before a path is
+// built, and the check of an answer's shape. In src/designs/api/ until #1585.
 
 /** The error an answer of an unexpected shape rejects with. */
 export function invalidAnswer(path) {
