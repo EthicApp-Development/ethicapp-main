@@ -1,7 +1,10 @@
 // Characterization tests of the designs area: the library, creating a
-// design, the viewer and the editor, as a teacher uses them on the AngularJS
-// pages (epic #966). Sub-issue 13 of epic #1505 points support/designs.js at
-// the React pages, so these tests show the port keeps the behavior.
+// design, the viewer and the editor. Written against the AngularJS pages of
+// epic #966 (#1562), they run against the React pages since sub-issue 13 of
+// epic #1505 (#1561), so they show the port keeps the behavior. Where the
+// React editor works differently on purpose (one phase and one question
+// shown at a time, saving as the teacher types, a type picker for new
+// questions, a dialog before deleting a phase), the steps say so.
 //
 // Each test makes its own designs and cases through the API, with titles
 // unique to the run and the project, and finds them by title: it does not
@@ -493,7 +496,9 @@ test.describe("design editor", () => {
         const phase = designs.phase(1);
         const question = phase.question(1);
         await designs.titleField.fill(edited.title);
+        await phase.select();
         await retype(phase.instructionsField, edited.instructions);
+        await question.open();
         await retype(question.textField, edited.question);
         await question.leftPoleField.fill(edited.left);
         await question.rightPoleField.fill(edited.right);
@@ -511,7 +516,9 @@ test.describe("design editor", () => {
         await page.reload();
         await designs.expectEditorLoaded();
         await expect(designs.titleField).toHaveValue(edited.title);
+        await phase.select();
         await expect(phase.instructionsField).toHaveText(edited.instructions);
+        await question.open();
         await expect(question.textField).toHaveText(edited.question);
         await expect(question.leftPoleField).toHaveValue(edited.left);
         await expect(question.rightPoleField).toHaveValue(edited.right);
@@ -532,16 +539,20 @@ test.describe("design editor", () => {
         // A, B → A, A', B: the copy comes right after its phase.
         await designs.phase(1).duplicate();
         await expect(designs.phaseRegions).toHaveCount(3);
+        await designs.phase(2).select();
         await expect(designs.phase(2).instructionsField).toHaveText(phaseA.instructions);
         // A, A', B → A, B, A'
         await designs.phase(3).moveUp();
+        await designs.phase(2).select();
         await expect(designs.phase(2).instructionsField).toHaveText(phaseB.instructions);
         // A, B, A' → B, A, A'
         await designs.phase(1).moveDown();
+        await designs.phase(1).select();
         await expect(designs.phase(1).instructionsField).toHaveText(phaseB.instructions);
         // B, A, A' → B, A, A', new: a new phase comes last, without instructions.
         await designs.addPhaseButton.click();
         await expect(designs.phaseRegions).toHaveCount(4);
+        await designs.phase(4).select();
         await expect(designs.phase(4).instructionsField).toHaveText("");
         await designs.saveChanges();
 
@@ -558,18 +569,18 @@ test.describe("design editor", () => {
         await page.reload();
         await designs.expectEditorLoaded();
         await expect(designs.phaseRegions).toHaveCount(4);
+        await designs.phase(1).select();
         await expect(designs.phase(1).instructionsField).toHaveText(phaseB.instructions);
+        await designs.phase(3).select();
         await expect(designs.phase(3).instructionsField).toHaveText(phaseA.instructions);
     });
 
     test("deletes a phase once the teacher confirms", async ({
         page, t, teacherApi,
     }, testInfo) => {
-        // Today's AngularJS editor registers its phase delete icon without
-        // `$window`, so confirming throws and the phase stays. This test
-        // records the intended behavior and is expected to fail until the
-        // React editor replaces it (sub-issue 13 removes this mark).
-        test.fail(true, "The AngularJS phase delete icon throws instead of asking.");
+        // The React editor asks in a dialog, which says what goes with the
+        // phase; the AngularJS one asked the browser's confirmation (and
+        // threw instead, the bug this test recorded with `test.fail()`).
         const title = uniqueTitle(testInfo, "delete phase");
         const document = completeDesign(title);
         const [phaseA, phaseB] = document.phases;
@@ -579,6 +590,7 @@ test.describe("design editor", () => {
         await designs.openEditor(designId);
         await designs.phase(1).delete();
         await expect(designs.phaseRegions).toHaveCount(1);
+        await designs.phase(1).select();
         await expect(designs.phase(1).instructionsField).toHaveText(phaseB.instructions);
         await designs.saveChanges();
 
@@ -603,25 +615,34 @@ test.describe("design editor", () => {
         const designs = new TeacherDesigns(page, t);
         await designs.openEditor(designId);
         const phase = designs.phase(1);
+        await phase.select();
         await expect(phase.questionCards).toHaveCount(2);
 
         // 1, 2 → 1, 1', 2: the copy comes right after its question.
         await phase.question(1).duplicate();
         await expect(phase.questionCards).toHaveCount(3);
+        await phase.question(2).open();
         await expect(phase.question(2).textField).toHaveText("Question one");
-        // A phase holds at most three semantic differential questions.
-        await expect(phase.addQuestionButton).toBeDisabled();
+        // A phase holds at most three semantic differential questions. The
+        // React picker offers other types too, so "Agregar pregunta" stays
+        // enabled and its semantic differential option is disabled.
+        await phase.openQuestionTypes();
+        await expect(phase.semanticDifferentialOption).toHaveAttribute("aria-disabled", "true");
+        await phase.closeQuestionTypes();
         await expect(phase.region).toContainText(
             t("design_item_limit_semantic_differential", { limit: 3 }));
         // 1, 1', 2 → 1, 2, 1'
         await phase.question(3).moveUp();
+        await phase.question(2).open();
         await expect(phase.question(2).textField).toHaveText("Question two");
         // 1, 2, 1' → 2, 1'
         await phase.question(1).delete();
         await expect(phase.questionCards).toHaveCount(2);
-        // 2, 1' → 2, 1', new: a new question comes last, empty.
-        await phase.addQuestionButton.click();
+        // 2, 1' → 2, 1', new: a new question, chosen in the type picker,
+        // comes last, empty.
+        await phase.addQuestion();
         await expect(phase.questionCards).toHaveCount(3);
+        await phase.question(3).open();
         await expect(phase.question(3).textField).toHaveText("");
         await designs.saveChanges();
 
@@ -634,8 +655,11 @@ test.describe("design editor", () => {
 
         await page.reload();
         await designs.expectEditorLoaded();
+        await phase.select();
         await expect(phase.questionCards).toHaveCount(3);
+        await phase.question(1).open();
         await expect(phase.question(1).textField).toHaveText("Question two");
+        await phase.question(2).open();
         await expect(phase.question(2).textField).toHaveText("Question one");
     });
 
@@ -689,9 +713,11 @@ test.describe("design editor", () => {
         await expect(designs.saveRefusedMessage("save_design_changed")).toBeVisible();
         expect((await api.getDesign(teacherApi, designId)).design.title).toBe(elsewhere);
 
-        // Reloading shows the stored design, and discards the change.
+        // Reloading shows the stored design, and discards the change. The
+        // reloaded editor shows its first phase, as when it opens.
         await designs.reloadStoredDesignButton.click();
         await expect(designs.designChangedAlert).toBeHidden();
+        await designs.showDesignData();
         await expect(designs.titleField).toHaveValue(elsewhere);
     });
 });

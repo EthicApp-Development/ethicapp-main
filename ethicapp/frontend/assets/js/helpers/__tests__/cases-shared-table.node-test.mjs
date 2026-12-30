@@ -74,8 +74,8 @@ describe("shared cases table, rows", () => {
         const copies = [{ id: 20, importedFromCaseId: 5 }];
         const rows = buildSharedCaseRows([shared(5), shared(6)], copies);
         assert.deepEqual(rows.map(row => [row.id, row.importState, row.newDesignHref]), [
-            [5, "imported", "#!/designs/new?caseId=5"],
-            [6, "importable", "#!/designs/new?caseId=6"],
+            [5, "imported", "/teacher/designs/new?caseId=5"],
+            [6, "importable", "/teacher/designs/new?caseId=6"],
         ]);
     });
 

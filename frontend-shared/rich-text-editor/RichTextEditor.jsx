@@ -38,8 +38,8 @@ const NO_ACTIVE_BUTTONS = Object.freeze({});
  * case's videos, and inserts what it resolves with, `{ videoId, title }`, at
  * the cursor, or at the end when the text was never focused; null or
  * undefined inserts nothing. Video cards show `videoStatus(videoId)`:
- * `{ duration, warningKey }`, as `embeddedVideoStatus` of the AngularJS
- * helpers (case-video-embeds.js) gives them. A new `videoStatus` function
+ * `{ duration, warningKey }`, as `embeddedVideoStatus` of the teacher
+ * app's caseVideoEmbeds.js gives them. A new `videoStatus` function
  * redraws the cards.
  *
  * `ref` receives `{ focus() }`, which focuses the text and scrolls it into

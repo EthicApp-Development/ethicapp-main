@@ -2,7 +2,7 @@
 // a phase or an item is, how the editor numbers it, and a short label for an
 // item. Phases and items share one key space (canonical-schemas/design/
 // README.md, "Keys and references"), so a key names one or the other.
-import { toPlainText } from '@ethicapp/teacher-helpers/rich-text.js';
+import { toPlainText } from '@ethicapp/shared/rich-text/richText.js';
 import { DESIGN_V2_SCHEMA_VERSION } from '@ethicapp/common/design-templates/design-v2.template.js';
 
 /** The longest item label, as the context items picker cuts its excerpts. */

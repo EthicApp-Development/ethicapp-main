@@ -1,4 +1,4 @@
-import { itemLimitReachedNote } from '@ethicapp/teacher-helpers/item-type-limit-messages.js';
+import { itemLimitReachedNote } from '../../model/itemTypeLimitMessages.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { duplicateItemRefusal } from '../../model/index.js';
 import ActionMenu from '../common/ActionMenu.jsx';

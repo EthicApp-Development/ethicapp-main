@@ -2,7 +2,7 @@
 // duplicate, move to a position and delete, on an ethicapp-design/v2
 // document, each answering as operationResults.js says. The document passed
 // in is never changed: each operation edits a copy with the AngularJS
-// editor's helpers (helpers/phase-edition-helpers.js), so both editors keep
+// editor's helpers (phaseEditionHelpers.js, moved here in #1561), so both editors keep
 // the same rules:
 //
 // - phases keep their keys when they move and when others are added or
@@ -15,7 +15,7 @@ import {
   duplicatePhaseAt,
   keepEarlierPreviousPhases,
   removePhaseAt
-} from '@ethicapp/teacher-helpers/phase-edition-helpers.js';
+} from './phaseEditionHelpers.js';
 import { newPhase } from '@ethicapp/common/design-templates/design-v2.template.js';
 import { CHANGE_KINDS } from './changes.js';
 import { findPhase, isDesignDocument, itemsOf, phasesOf } from './designDocument.js';

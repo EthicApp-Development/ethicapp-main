@@ -330,7 +330,7 @@ describe("takeoutImportSummaryView", () => {
     it("lists designs with the missing case, services and a count of findings", () => {
         const archived = { cases: new Set(), designs: new Set() };
         const [copy, present, leftOut] = takeoutImportSummaryView(SUMMARY, archived).designs;
-        assert.equal(copy.link, "#!/designs");
+        assert.equal(copy.link, "/teacher/designs");
         assert.equal(copy.missingCaseTitle, "Broken");
         assert.equal(copy.findingsCount, 3);
         assert.deepEqual(copy.findingCodes, ["metainfo-dropped", "missing-question"]);
@@ -350,7 +350,7 @@ describe("takeoutImportSummaryView", () => {
         const archived = takeoutImportSummaryView(SUMMARY,
             { cases: new Set(["c1"]), designs: new Set(["d9"]) });
         assert.equal(archived.cases[0].link, "#!/cases?tab=archived");
-        assert.equal(archived.designs[0].link, "#!/designs?tab=archived");
+        assert.equal(archived.designs[0].link, "/teacher/designs?tab=archived");
 
         const unknown = takeoutImportSummaryView(SUMMARY);
         assert.equal(unknown.cases[0].link, null);

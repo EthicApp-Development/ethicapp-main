@@ -3,7 +3,7 @@ import { activityDesignTitle } from '@ethicapp/teacher-helpers/activities-table.
 import { createActivityDateFormatter } from '@ethicapp/teacher-helpers/activity-dates.js';
 import { activityTitleParts } from '@ethicapp/teacher-helpers/activity-title.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import { angularHref } from '../../shell/navigation.js';
+import { angularHref, reactHref } from '../../shell/navigation.js';
 import { caseLabel } from './railData.js';
 import RailCard from './RailCard.jsx';
 
@@ -61,7 +61,7 @@ export default function ActivityCard({ descriptor, designCase, open, onToggle })
               {` ${t('design_used_colon')}`}
             </strong>
             {' '}
-            {designId ? <a href={angularHref(`/designs/${designId}`)}>{designTitle}</a> : designTitle}
+            {designId ? <a href={reactHref(`/designs/${designId}`)}>{designTitle}</a> : designTitle}
           </p>
         )}
         {designCase && (

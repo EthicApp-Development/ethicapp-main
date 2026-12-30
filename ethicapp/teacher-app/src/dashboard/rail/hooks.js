@@ -4,7 +4,7 @@
 // design's case.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { phaseNavigatorRows } from '../state/activityDashboard.js';
-import { activityTutorModeNotices, announcesTutorSession } from '@ethicapp/teacher-helpers/tutor-modes.js';
+import { activityTutorModeNotices, announcesTutorSession } from './tutorModes.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { useActivitySnapshot, useStartedPhases } from '../state/hooks.js';
 import { ACTIVITY_NOTICES } from '../state/activityStore.js';
@@ -118,7 +118,7 @@ export function useLaunchNotice(store, api) {
 }
 
 /**
- * A phase's basic-mode tutor sessions (helpers/tutor-modes.js
+ * A phase's basic-mode tutor sessions (tutorModes.js
  * activityTutorModeNotices): `{ warnings, basicSelected }`. Read while
  * `enabled`, and again when the socket announces a tutor session in the
  * phase. A failed read keeps what was read.

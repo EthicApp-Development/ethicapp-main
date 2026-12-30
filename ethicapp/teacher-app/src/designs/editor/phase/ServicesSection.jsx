@@ -1,10 +1,10 @@
 import { useId } from 'react';
-import { normalizeExternalServicesConfig } from '@ethicapp/teacher-helpers/phase-external-services.js';
+import { normalizeExternalServicesConfig } from './phaseExternalServices.js';
 import {
   removeExternalService,
   showsExternalServicesSection,
   unlistedServiceIds
-} from '@ethicapp/teacher-helpers/unlisted-external-services.js';
+} from './unlistedExternalServices.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import ContextItemsPicker from './ContextItemsPicker.jsx';
 import { CATALOG_STATUS, serviceDescription, serviceLabel } from './phaseServices.js';
@@ -16,7 +16,7 @@ function enabledIdsOf(phase) {
   return Array.isArray(ids) ? ids : [];
 }
 
-/** Turns a listed service on or off, keeping its settings (helpers/phase-external-services.js). */
+/** Turns a listed service on or off, keeping its settings (phaseExternalServices.js). */
 function setServiceEnabled(store, phase, serviceId, enabled) {
   store.editPhase(phase.key, (copy) => {
     const { enabledServiceIds } = normalizeExternalServicesConfig(copy);

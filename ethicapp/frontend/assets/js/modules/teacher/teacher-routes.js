@@ -8,24 +8,6 @@ function TeacherRouter($routeProvider) {
         .when('/', {
             templateUrl: 'static/views/teacher/home.html',
         })
-        // The Designs page keeps its state when its tab changes in the URL
-        // (`?tab=archived`, #975): a search change is a route update.
-        .when('/designs', {
-            templateUrl:    'static/views/teacher/design.index.html',
-            reloadOnSearch: false,
-        })
-        // The form reads the case to preselect (`?caseId=`, #1019) and then
-        // removes it from the URL, which must not reload the form.
-        .when('/designs/new', {
-            templateUrl:    'static/views/teacher/design.new.html',
-            reloadOnSearch: false,
-        })
-        .when('/designs/:id', {
-            templateUrl: 'static/views/teacher/design.view.html',
-        })        
-        .when('/designs/:id/edit', {
-            templateUrl: 'static/views/teacher/design.edit.html',
-        })              
         // The Activities page keeps its state when its tab changes in the
         // URL (`?tab=finished`, #1050): a search change is a route update.
         .when('/activities', {
@@ -88,10 +70,12 @@ function TeacherRouter($routeProvider) {
         });
 
     // Routes ported to the React teacher app leave for /teacher/ (#1511):
-    // the activity dashboard, `/activities/:id` (#1535). Registered last, so
-    // that each replaces the AngularJS route of its path, and so that ngRoute,
-    // which takes the first route that matches, still gives
-    // `/activities/new` to the launch wizard.
+    // the activity dashboard, `/activities/:id` (#1535), and the designs
+    // area, `/designs`, `/designs/new`, `/designs/:id` and
+    // `/designs/:id/edit` (#1561). Registered last, so that each replaces
+    // the AngularJS route of its path, and so that ngRoute, which takes the
+    // first route that matches, still gives `/activities/new` to the launch
+    // wizard.
     registerReactRouteRedirects($routeProvider, REACT_ROUTE_REDIRECTS,
         (url) => window.location.replace(url));
 };

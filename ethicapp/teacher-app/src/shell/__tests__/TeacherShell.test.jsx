@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import TeacherI18nProvider from '../../i18n/TeacherI18nProvider.jsx';
 import { TEACHER_SOURCE_CATALOGS } from '../../i18n/catalogs.js';
 import PlaceholderPage from '../../pages/PlaceholderPage.jsx';
-import { TEACHER_SECTIONS } from '../navigation.js';
 import { ShellDataContext } from '../ShellDataContext.js';
 import TeacherShell from '../TeacherShell.jsx';
 import TeacherSidebar from '../TeacherSidebar.jsx';
@@ -85,7 +84,7 @@ describe('TeacherShell', () => {
     expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/home#!/profile');
   });
 
-  it('links every section back to its AngularJS page, in a named navigation', async () => {
+  it('links Designs through the router and the other sections to AngularJS, in a named navigation', async () => {
     renderShell();
 
     const navigation = screen.getByRole('navigation', { name: 'Teacher navigation' });
@@ -94,7 +93,7 @@ describe('TeacherShell', () => {
       ['Home', '/home#!/'],
       ['Launch Activity', '/home#!/activities/new'],
       ['Activities', '/home#!/activities'],
-      ['Designs', '/home#!/designs'],
+      ['Designs', '/designs'],
       ['Cases', '/home#!/cases']
     ]);
     expect(links.filter((link) => link.hasAttribute('aria-current'))).toEqual([]);
@@ -123,12 +122,9 @@ describe('TeacherShell', () => {
   it('links a ported section through the router, and marks it on its pages', async () => {
     const user = userEvent.setup();
     const onNavigate = vi.fn();
-    const sections = TEACHER_SECTIONS.map((section) => (
-      section.id === 'designs' ? { ...section, reactRoute: '/designs' } : section
-    ));
     const router = createMemoryRouter([{
       path: '*',
-      element: <TeacherSidebar id="sidebar" hidden={false} onNavigate={onNavigate} sections={sections} />
+      element: <TeacherSidebar id="sidebar" hidden={false} onNavigate={onNavigate} />
     }], { initialEntries: ['/designs/4'] });
     render(
       <TeacherI18nProvider loadProfileLocale={async () => null} initialLocale={() => 'en_US'}>
@@ -153,7 +149,7 @@ describe('TeacherShell', () => {
 
     const spanish = TEACHER_SOURCE_CATALOGS.es_CL;
     expect(await screen.findByRole('navigation', { name: spanish.teacher_shell_navigation })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: spanish.nav_pill_title_designs })).toHaveAttribute('href', '/home#!/designs');
+    expect(screen.getByRole('link', { name: spanish.nav_pill_title_designs })).toHaveAttribute('href', '/designs');
     expect(screen.getByRole('button', { name: spanish.teacher_shell_toggle_navigation })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: spanish.exitEthicapp })).toBeInTheDocument();
     expect(api.get.mock.calls.map(([url]) => url).filter((url) => url === '/users/profile')).toHaveLength(1);

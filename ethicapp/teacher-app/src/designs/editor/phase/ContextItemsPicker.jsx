@@ -4,13 +4,13 @@ import {
   contextItemChoices,
   isContextItemSelected,
   setContextItemSelected
-} from '@ethicapp/teacher-helpers/context-items.js';
+} from '../../model/contextItems.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 
 /**
  * "Preguntas que reciben los servicios de IA" (#1557, frame B), the port of
  * the AngularJS `context-items-picker` (#1329):
- * `phase.externalServices.contextItemKeys` through helpers/context-items.js.
+ * `phase.externalServices.contextItemKeys` through contextItems.js.
  * Every question is selected by default, a list holding every question is
  * removed, and the last selected question cannot be unselected, since an
  * empty list would mean every question.

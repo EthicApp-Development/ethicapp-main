@@ -2,11 +2,19 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { parseRichText } from "../rich-text.js";
+import MarkdownIt from "markdown-it";
+import { createRichText } from "../../../../../common/modules/rich-text.js";
+import {
+    canonicalYoutubeUrl, youtubeVideoId,
+} from "../../../../../common/modules/youtube-urls.js";
 import {
     activateVideoFacade, buildRichTextFragment, buildVideoBlock, buildVideoPlayer,
     formatVideoDuration,
 } from "../rich-text-dom.js";
+
+// The trees these functions draw, from the parser the teacher apps and the
+// backend share (#764).
+const { parseRichText } = createRichText(MarkdownIt, { youtubeVideoId, canonicalYoutubeUrl });
 
 const FIXTURES_URL = new URL("../../../../../../canonical-schemas/rich-text/fixtures.json",
     import.meta.url);

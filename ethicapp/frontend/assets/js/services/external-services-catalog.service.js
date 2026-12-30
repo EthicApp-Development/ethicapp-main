@@ -2,20 +2,11 @@
 // carries the language the teacher UI is showing (`locale`, #745), so service
 // names and descriptor labels match the rest of the screen.
 
-// How long the read-only views reuse a service's instance configuration (#757).
-const SHARED_CONFIGURATION_TTL_MS = 60 * 1000;
-
-export function ExternalServicesCatalogService(
-    $http,
-    LanguageCatalogService,
-    now = () => Date.now()
-) {
+export function ExternalServicesCatalogService($http, LanguageCatalogService) {
     // One cached listing per UI language and requested set of scopes.
     const servicesByKey = new Map();
     // Listings being loaded, so concurrent callers share one request.
     const loadingByKey = new Map();
-    // Instance configurations shared by read-only views: key → { promise, expiresAt }.
-    const sharedConfigurations = new Map();
 
     function currentLocale() {
         return LanguageCatalogService?.getCurrentUiLanguageCode?.() || "en_US";
@@ -57,7 +48,7 @@ export function ExternalServicesCatalogService(
         // The ids of every service the installation registers, usable now
         // or not (#1458). An id a design enables that is not among them is
         // "unlisted": no adapter of this installation runs it. Not cached:
-        // the editor and the launch wizard ask once each time they open.
+        // the launch wizard asks once each time it opens.
         async getRegisteredServiceIds() {
             const response = await $http.get("/external-services/registered-ids");
             if (response.data?.status === "ok" && Array.isArray(response.data.result)) {
@@ -65,42 +56,6 @@ export function ExternalServicesCatalogService(
             }
 
             throw new Error("Unexpected registered service ids response format.");
-        },
-
-        // The instance configuration a service's capability descriptor
-        // advertises (#728). `available: false` when the service cannot be
-        // reached; the request rejects with 404 for services without one.
-        // With `reuse`, read-only views share one request per service and UI
-        // language for a minute (#757); the editor always asks again.
-        async getInstanceConfiguration(serviceId, { reuse = false } = {}) {
-            if (!reuse) {
-                return service.loadInstanceConfiguration(serviceId);
-            }
-
-            const key = `${currentLocale()}|${serviceId}`;
-            const shared = sharedConfigurations.get(key);
-            if (shared && shared.expiresAt > now()) {
-                return shared.promise;
-            }
-
-            const promise = service.loadInstanceConfiguration(serviceId);
-            const expiresAt = now() + SHARED_CONFIGURATION_TTL_MS;
-            sharedConfigurations.set(key, { promise, expiresAt });
-            // A failed request is not shared: the next view asks again.
-            promise.catch(() => sharedConfigurations.delete(key));
-            return promise;
-        },
-
-        async loadInstanceConfiguration(serviceId) {
-            const response = await $http.get(
-                `/external-services/${encodeURIComponent(serviceId)}/instance-configuration`,
-                { params: { locale: currentLocale() } }
-            );
-            if (response.data?.status === "ok" && response.data.result) {
-                return response.data.result;
-            }
-
-            throw new Error("Unexpected instance configuration response format.");
         },
     };
 

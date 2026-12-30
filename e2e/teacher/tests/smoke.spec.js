@@ -52,11 +52,12 @@ test.describe("main pages", () => {
             heading: "activities_page_title",
             path:    /#!\/activities$/,
         },
+        // The React designs library (#1561).
         {
             name:    "designs",
             link:    "nav_pill_title_designs",
             heading: "designs_page_title",
-            path:    /#!\/designs$/,
+            path:    /\/teacher\/designs$/,
         },
         {
             name:    "cases",

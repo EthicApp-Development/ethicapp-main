@@ -1922,21 +1922,22 @@ group chats from:
 GET /external-services?scope=response&scope=chat
 ```
 
-Frontend service:
+Frontend clients: the React design editor's (`ethicapp/teacher-app/src/designs/api/externalServicesApi.js`)
+and the AngularJS launch wizard's and cases page's:
 
 ```text
 ethicapp/frontend/assets/js/services/external-services-catalog.service.js
 ```
 
-Design editor integration:
+Design editor integration, in the React teacher app since #1561 (epic #1505):
 
 ```text
-ethicapp/frontend/assets/js/controllers/teacher/design-editor.controller.js
-ethicapp/frontend/assets/static/views/teacher/design.edit.html
+ethicapp/teacher-app/src/designs/editor/phase/ServicesSection.jsx
+ethicapp/teacher-app/src/designs/editor/phase/ServiceSettingsForm.jsx
 ```
 
 The editor initializes each phase with
-(`frontend/assets/js/helpers/phase-external-services.js`):
+(`ethicapp/teacher-app/src/designs/editor/phase/phaseExternalServices.js`):
 
 ```json
 {
@@ -1954,9 +1955,8 @@ Schema"); turning a service off keeps them.
 
 Settings form (#732): when an enabled service has a capability descriptor, the
 editor shows its fields below the service, in the UI language
-(`components/service-configuration-form.component.js`,
-`fragments/service-configuration-form.template.html`,
-`helpers/service-configuration-form.js`):
+(`ethicapp/teacher-app/src/designs/editor/phase/ServiceSettingsForm.jsx`, over
+`ethicapp/frontend/assets/js/helpers/service-configuration-form.js`):
 
 - one control per field: a select for `enum`, a number input for `integer` and
   `number`, a checkbox for `boolean`, a text input or textarea for `text`;
@@ -2375,8 +2375,8 @@ design README, and a semantic differential definition every field of
   of this phase the agents of its enabled services receive as context. Each
   key must be an item of the same phase (the `context-item-not-in-phase`
   rule). A missing or empty list means every item of the phase. The v1 to v2
-  upgrade writes every item's key, and the AngularJS editor offers the
-  choice (#1329). At runtime the room-related hook contexts carry the
+  upgrade writes every item's key, and the design editor offers the
+  choice (#1329, `ContextItemsPicker.jsx` in React since #1561). At runtime the room-related hook contexts carry the
   resolved list (see "Hook contexts v2").
 - Items name their type and definition schema; the types are in
   `canonical-schemas/items/`. A service's `supportedItemTypes` in the catalog

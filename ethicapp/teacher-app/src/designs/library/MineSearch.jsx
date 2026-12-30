@@ -1,4 +1,4 @@
-import { querySearchValue } from '@ethicapp/teacher-helpers/designs-filters.js';
+import { querySearchValue } from './designsFilters.js';
 import { useEffect, useState } from 'react';
 import { useLatest } from '../../dashboard/bar/useLatest.js';
 import SearchField from './SearchField.jsx';

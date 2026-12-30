@@ -3,8 +3,8 @@ import {
   querySearchValue,
   statusFilterFromSearch,
   statusFilterSearchValue
-} from '@ethicapp/teacher-helpers/designs-filters.js';
-import { tabFromSearch, tabSearchValue } from '@ethicapp/teacher-helpers/designs-table.js';
+} from './designsFilters.js';
+import { tabFromSearch, tabSearchValue } from './designsTable.js';
 import { useSearchParams } from 'react-router';
 import { designsLibraryTarget } from '../designLinks.js';
 
@@ -15,7 +15,7 @@ export function tabLinkPath(tab) {
 
 /**
  * The library's state in the URL (#1553, epic #1505), as the AngularJS page
- * keeps it (designs-table.js, designs-filters.js): the tab (`?tab=`), and the
+ * keeps it (designsTable.js, designsFilters.js): the tab (`?tab=`), and the
  * status filter (`?status=`) and search (`?q=`) of "My designs". A status
  * chip adds a history entry, so Back returns to the previous filter; typing
  * replaces it instead of adding one per word.

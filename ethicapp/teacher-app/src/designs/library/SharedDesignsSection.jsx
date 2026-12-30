@@ -3,7 +3,7 @@ import {
   IMPORT_STATE_IMPORTED,
   IMPORT_STATE_NOT_IMPORTABLE,
   sharedRowMatchesSearch
-} from '@ethicapp/teacher-helpers/designs-shared-table.js';
+} from './designsSharedTable.js';
 import { useMemo, useState } from 'react';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import DesignLink from '../DesignLink.jsx';
@@ -64,7 +64,7 @@ function ImportAction({ row, busy, onImport }) {
 }
 
 /**
- * "Shared by others" (#1553, epic #1505), from designs-shared-table.js: the
+ * "Shared by others" (#1553, epic #1505), from designsSharedTable.js: the
  * banner saying what importing does, a search over title, author, case and
  * tags, and one row per design with its one import action.
  *

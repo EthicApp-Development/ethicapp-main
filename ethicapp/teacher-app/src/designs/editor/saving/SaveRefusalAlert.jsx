@@ -1,4 +1,4 @@
-import { designErrorView } from '@ethicapp/teacher-helpers/design-error-view.js';
+import { designErrorView } from '../problems/designErrorView.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { DESIGN_REFUSAL_CODES } from '../../api/designRefusals.js';
 
@@ -14,7 +14,7 @@ function locationText(error, t) {
 
 /**
  * Why the last save was refused (#1556), with the AngularJS editor's
- * message keys (design-save-errors.js): a design that is not a well-formed
+ * message keys (designSaveErrors.js): a design that is not a well-formed
  * v2 document lists the server's reasons where they lie now, as the
  * AngularJS summary's "design-save-refused" block does. The case cleared,
  * or the case and the language put back, stay until dismissed, since the

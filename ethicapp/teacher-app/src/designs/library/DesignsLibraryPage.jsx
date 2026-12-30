@@ -17,7 +17,7 @@ import {
   ROW_ACTION_FIX,
   ROW_ACTION_RESTORE,
   ROW_ACTION_VIEW
-} from '@ethicapp/teacher-helpers/designs-table.js';
+} from './designsTable.js';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';

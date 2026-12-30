@@ -3,7 +3,7 @@
 // snapshot phase's items that becomes the body of
 // PUT /activities/:session_id/phases/:phase_id/items.
 //
-// Unlike the design editor (helpers/phase-edition-helpers.js), nothing here
+// Unlike the design editor (phaseEditionHelpers.js), nothing here
 // touches the phase's AI service context items: a correction may change only
 // the items (wave 3 contract 12). The server drops a removed item's key from
 // the context items itself, and an added item does not join them.

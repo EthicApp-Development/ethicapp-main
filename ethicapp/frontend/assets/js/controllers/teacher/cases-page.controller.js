@@ -81,7 +81,7 @@ import {
     restoreFailureNotice,
     restoreNotice,
 } from "../../helpers/case-action-feedback.js";
-import { newDesignFromCasePath } from "../../helpers/new-design-from-case.js";
+import { newDesignFromCaseHref } from "../../helpers/new-design-from-case.js";
 
 // The page's own URL search keys, which are not carried to the next page.
 const PAGE_SEARCH_KEYS = ["tab", "status", "q"];
@@ -106,7 +106,7 @@ function initialVisibleCounts() {
 
 export function CasesPageController($scope, $location, $translate, $interval, toast,
     CasesCatalogService, LanguageCatalogService, CasePublicationNoticeService,
-    $timeout, CaseDeleteConfirmService) {
+    $timeout, CaseDeleteConfirmService, $window) {
 
     const vm = this;
 
@@ -566,15 +566,13 @@ export function CasesPageController($scope, $location, $translate, $interval, to
         [ROW_ACTION_DELETE]:            deleteCase,
     };
 
-    // "New design with this case" (#1019): the design form, with the case
-    // preselected. `navigateTo` sets only the path, so the form's URL is set
-    // whole; the page's history entry keeps its tab and filters for Back.
+    // "New design with this case" (#1019): the React design form (#1561),
+    // with the case preselected, by a full navigation; the page's history
+    // entry keeps its tab and filters for Back.
     function newDesignWithCase(id) {
-        const path = newDesignFromCasePath(id);
-        if (path) {
-            $scope.$applyAsync(() => {
-                $location.url(path);
-            });
+        const href = newDesignFromCaseHref(id);
+        if (href) {
+            $window.location.assign(href);
         }
     }
 

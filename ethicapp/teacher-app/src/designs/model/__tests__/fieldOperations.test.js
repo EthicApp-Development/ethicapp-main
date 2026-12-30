@@ -4,7 +4,7 @@
 // helpers.
 import { describe, expect, it } from 'vitest';
 import { setPhaseDurationEnabled } from '@ethicapp/teacher-helpers/phase-duration.js';
-import { togglePreviousPhase, updatePhaseMode } from '@ethicapp/teacher-helpers/phase-edition-helpers.js';
+import { togglePreviousPhase, updatePhaseMode } from '../phaseEditionHelpers.js';
 import { CHANGE_KINDS } from '../changes.js';
 import { editItem, editPhase, setField } from '../fieldOperations.js';
 import { OPERATION_REFUSALS } from '../operationResults.js';

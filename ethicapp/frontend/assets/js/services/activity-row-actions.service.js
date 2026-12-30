@@ -55,7 +55,7 @@ import {
     restoreNotice,
 } from "../helpers/activity-action-feedback.js";
 import { translatePlainText } from "../helpers/plain-text-translation.js";
-import { activityDashboardUrl } from "../helpers/react-route-redirects.js";
+import { activityDashboardUrl, designViewerUrl } from "../helpers/react-route-redirects.js";
 
 const LOG_PREFIX = "[ActivityRowActionsService]";
 
@@ -186,11 +186,12 @@ export function ActivityRowActionsService($rootScope, $location, $translate, $wi
 
         const navigateTo = path => $rootScope.navigateTo(path);
         const openDashboard = row => $window.location.assign(activityDashboardUrl(row.id));
+        const viewDesign = row => $window.location.assign(designViewerUrl(row.designId));
         const ACTIONS = {
             [ROW_ACTION_OPEN_DASHBOARD]: openDashboard,
             [ROW_ACTION_REPORTS]:        row => navigateTo(`/activities/${row.id}/reports`),
             [ROW_ACTION_COPY_CODE]:      row => instance.copyCode(row),
-            [ROW_ACTION_VIEW_DESIGN]:    row => navigateTo(`/designs/${row.designId}`),
+            [ROW_ACTION_VIEW_DESIGN]:    viewDesign,
             [ROW_ACTION_VIEW_CASE]:      row => navigateTo(`/cases/${row.caseId}`),
             [ROW_ACTION_LAUNCH_AGAIN]:   row => navigateTo(`/activities/new/${row.designId}`),
             [ROW_ACTION_ARCHIVE]:        row => setArchived(row.id, row.titleText, true),

@@ -14,13 +14,13 @@
 //
 // Plain ES module with no AngularJS.
 
-import { designErrorMessage } from '@ethicapp/teacher-helpers/design-error-view.js';
+import { designErrorMessage } from '../../designs/editor/problems/designErrorView.js';
 import {
   CORRECTION_ACTIONS,
   PHASE_STATUS,
   structureEditable,
 } from '@ethicapp/teacher-helpers/item-corrections.js';
-import { toPlainText } from '@ethicapp/teacher-helpers/rich-text.js';
+import { toPlainText } from '@ethicapp/shared/rich-text/richText.js';
 
 /** The steps of a correction dialog: editing, confirming a restart, the result. */
 export const DIALOG_STEPS = Object.freeze({
@@ -217,10 +217,13 @@ export function correctionRefusalStep({ outcome, action, restart, phaseStatus })
   };
 }
 
-/** The design editor's address of a design, for the teacher to correct it by hand. */
+/**
+ * The React design editor's route of a design (below /teacher/), for the
+ * teacher to correct it by hand.
+ */
 export function designEditUrl(designId) {
   const id = Number(designId);
-  return Number.isInteger(id) && id > 0 ? `#!/designs/${id}/edit` : null;
+  return Number.isInteger(id) && id > 0 ? `/designs/${id}/edit` : null;
 }
 
 function phaseIndexByKey(phases) {

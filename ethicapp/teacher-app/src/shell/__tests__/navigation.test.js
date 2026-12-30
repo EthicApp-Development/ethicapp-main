@@ -9,7 +9,7 @@ import {
 } from '../navigation.js';
 
 // The navigation map (#1511): each section's current home, AngularJS until
-// it is ported.
+// it is ported. Designs is ported (#1561).
 describe('the navigation map', () => {
   it('lists the AngularJS sidebar\'s sections, in its order', () => {
     expect(TEACHER_SECTIONS.map((section) => [section.id, section.angularRoute])).toEqual([
@@ -23,12 +23,12 @@ describe('the navigation map', () => {
     expect(TEACHER_SECTIONS.every((section) => Object.isFrozen(section))).toBe(true);
   });
 
-  it('points every section and the profile at AngularJS while none is ported', () => {
+  it('points Designs at React, and the other sections and the profile at AngularJS', () => {
     expect(TEACHER_SECTIONS.map(entryTarget)).toEqual([
       { kind: 'angular', href: '/home#!/' },
       { kind: 'angular', href: '/home#!/activities/new' },
       { kind: 'angular', href: '/home#!/activities' },
-      { kind: 'angular', href: '/home#!/designs' },
+      { kind: 'react', to: '/designs' },
       { kind: 'angular', href: '/home#!/cases' }
     ]);
     expect(entryTarget(PROFILE_ENTRY)).toEqual({ kind: 'angular', href: '/home#!/profile' });
@@ -82,15 +82,15 @@ describe('activeSectionId', () => {
     expect(activeSectionId(TEACHER_SECTIONS, '/dev/activity/42')).toBeNull();
   });
 
-  // The designs pages of epic #1505 are React pages inside Designs, whose
-  // sidebar entry stays on AngularJS until #1561.
+  // Designs is ported (#1561): its React route holds the library, the
+  // create page, the viewer and the editor.
   it('marks Designs on the React designs pages', () => {
     for (const path of ['/designs', '/designs/new', '/designs/7', '/designs/7/edit']) {
       expect(activeSectionId(TEACHER_SECTIONS, path), path).toBe('designs');
     }
-    expect(activeSectionId(TEACHER_SECTIONS, '/designs/7/other')).toBeNull();
+    expect(activeSectionId(TEACHER_SECTIONS, '/designsx')).toBeNull();
     expect(entryTarget(TEACHER_SECTIONS.find((section) => section.id === 'designs')))
-      .toEqual({ kind: 'angular', href: '/home#!/designs' });
+      .toEqual({ kind: 'react', to: '/designs' });
   });
 
   it('prefers a React route to a React page', () => {

@@ -33,7 +33,7 @@
 // Plain ES module with no AngularJS.
 
 import { itemView } from '../itemViews/dashboardItemViews.js';
-import { toPlainText } from '@ethicapp/teacher-helpers/rich-text.js';
+import { toPlainText } from '@ethicapp/shared/rich-text/richText.js';
 import {
   CORRECTION_ACTIONS,
   PHASE_STATUS,
@@ -43,8 +43,8 @@ import {
   phaseCorrectionStatus,
   structureEditable,
 } from '@ethicapp/teacher-helpers/item-corrections.js';
-import { groupingAlgorithmLabelKey, phaseModeLabelKey } from '@ethicapp/teacher-helpers/phase-labels.js';
-import { previousPhaseNumbers } from '@ethicapp/teacher-helpers/phase-description-view.js';
+import { groupingAlgorithmLabelKey, phaseModeLabelKey } from './phaseLabels.js';
+import { previousPhaseNumbers } from './phaseDescriptionView.js';
 
 /** What a structural change of an item does, by where its phase stands. */
 export const STRUCTURE_CHANGE = Object.freeze({

@@ -28,7 +28,7 @@ function DesignStatus({ status }) {
 
 /**
  * A row of "My designs" or "Archived" (#1553, epic #1505), from
- * buildDesignRow() of designs-table.js: the title, which opens the viewer,
+ * buildDesignRow() of designsTable.js: the title, which opens the viewer,
  * with its details; the status; the share switch; the one visible action
  * chosen by the state, and the "⋯" menu. Below 1200 px the styles draw it
  * as a compact row.

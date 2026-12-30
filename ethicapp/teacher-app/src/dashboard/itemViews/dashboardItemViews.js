@@ -25,7 +25,7 @@ import {
   SEMANTIC_DIFFERENTIAL_TYPE,
 } from '@ethicapp/common/design-templates/sd.template.js';
 import { itemTypeStatistics } from '@ethicapp/common/item-statistics/index.js';
-import { toPlainText } from '@ethicapp/teacher-helpers/rich-text.js';
+import { toPlainText } from '@ethicapp/shared/rich-text/richText.js';
 
 
 function hasValue(value) {

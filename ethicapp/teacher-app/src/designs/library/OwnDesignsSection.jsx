@@ -1,5 +1,5 @@
-import { filterDesignRows, statusFilterChips } from '@ethicapp/teacher-helpers/designs-filters.js';
-import { DESIGNS_TAB_ARCHIVED, DESIGNS_TAB_MINE } from '@ethicapp/teacher-helpers/designs-table.js';
+import { filterDesignRows, statusFilterChips } from './designsFilters.js';
+import { DESIGNS_TAB_ARCHIVED, DESIGNS_TAB_MINE } from './designsTable.js';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
@@ -32,7 +32,7 @@ function StatusChips({ chips, onSelect }) {
 
 /**
  * "My designs" or "Archived" (#1553, epic #1505): the search and status
- * chips of "My designs" (designs-filters.js), the table, "Show more", and
+ * chips of "My designs" (designsFilters.js), the table, "Show more", and
  * what the tab says when it lists nothing.
  *
  * - `tab`, `rows` (the tab's rows), `status`, `query`, and the URL setters

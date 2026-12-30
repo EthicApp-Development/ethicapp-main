@@ -133,18 +133,6 @@ describe("casePublicationSummary", () => {
     });
 });
 
-describe("the case publication modal", () => {
-    it("shows its own case summary, not the retired case card (#1020)", () => {
-        const url = new URL(
-            "../../../static/views/teacher/fragments/case-publication-settings-modal.template.html",
-            import.meta.url);
-        const template = readFileSync(url, "utf8");
-
-        assert.match(template, /class="case-publication-summary"/u);
-        assert.doesNotMatch(template, /<case-card/u);
-    });
-});
-
 describe("the publication notice texts", () => {
     it("are translated in es_CL and en_US", () => {
         const keys = [

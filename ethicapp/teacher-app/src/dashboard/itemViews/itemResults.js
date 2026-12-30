@@ -7,7 +7,7 @@
 // responses (selectors.js selectPhaseData).
 import { isParticipantRow } from '../state/activityDashboard.js';
 import { membersByGroup } from './groupPhaseStatistics.js';
-import { toPlainText } from '@ethicapp/teacher-helpers/rich-text.js';
+import { toPlainText } from '@ethicapp/shared/rich-text/richText.js';
 import { phaseResponses } from '../state/submittedResponses.js';
 import { itemViewEntry } from './registry.js';
 

@@ -493,7 +493,7 @@ describe("takeout import section results", () => {
         assert.deepEqual(vm.summary().cases.map(row => row.link),
             ["#!/cases", "#!/cases?tab=archived"]);
         assert.deepEqual(vm.summary().designs.map(row => row.link),
-            ["#!/designs?tab=archived", null]);
+            ["/teacher/designs?tab=archived", null]);
         assert.equal(vm.summary().activities, 2);
         assert.equal(vm.summary(), vm.summary(), "the same view for the digest");
         assert.deepEqual([calls.loadArchivedCases, calls.loadDesigns], [1, 1]);

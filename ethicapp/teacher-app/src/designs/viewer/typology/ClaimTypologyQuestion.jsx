@@ -1,4 +1,4 @@
-import { TUTOR_MODE_ACTIONS } from '@ethicapp/teacher-helpers/tutor-modes.js';
+import { TUTOR_MODE_ACTIONS } from '../../../dashboard/rail/tutorModes.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import DesignLink from '../../DesignLink.jsx';
 import { casePageTarget } from '../../designLinks.js';
@@ -33,7 +33,7 @@ function TutorModeNote({ question, caseId, canGenerate, onGenerate }) {
         </span>
       )}
       {!mode.enhanced && !mode.selected && (
-        // tutor_mode_reason_* keys, from tutor-modes.js
+        // tutor_mode_reason_* keys, from tutorModes.js
         <span className="text-warning-emphasis">
           <i className="fa-solid fa-triangle-exclamation me-1" aria-hidden="true" />
           {`${t('tutor_mode_basic_expected')} ${t(mode.reasonKey)}`}
@@ -64,7 +64,7 @@ function ClaimType({ type }) {
   return (
     <li className="design-viewer-claim-type">
       <p className="mb-1">
-        {/* claim_typology_stance_* keys, from claim-typology.js */}
+        {/* claim_typology_stance_* keys, from claimTypology.js */}
         <span className={`${stanceBadgeClass(type.stance)} me-2`}>{t(type.stance.key)}</span>
         <strong>{type.label}</strong>
         {type.id && <span className="text-body-secondary small ms-2">{type.id}</span>}
@@ -99,7 +99,7 @@ function ClaimType({ type }) {
  * AngularJS `claim-typology-questions` (#849). Its expected tutor mode
  * (#865), whether it is out of date, and its focal action and claim types,
  * or that it is being generated or has none yet. `question` is an entry of
- * claim-typology.js claimTypologyQuestions(); `state`, `caseId` and
+ * claimTypology.js claimTypologyQuestions(); `state`, `caseId` and
  * `canGenerate` come from useClaimTypology(); `onGenerate` asks the panel
  * for its confirmation.
  */

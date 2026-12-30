@@ -129,7 +129,8 @@ function icon(document, className) {
 
 /**
  * The Bootstrap classes of the card's parts. These are Bootstrap 3's, for the
- * AngularJS editor; the React editor passes Bootstrap 5's (#1550).
+ * AngularJS editor this module was written with (removed in #1561); the
+ * React editor passes Bootstrap 5's (#1550).
  */
 export const VIDEO_CARD_CLASSES = Object.freeze({
   titleInput:   'form-control input-sm',
@@ -141,8 +142,8 @@ export const VIDEO_CARD_CLASSES = Object.freeze({
 
 /**
  * The node view of a video. `context.translate(key)` gives translated labels,
- * and `context.status(videoId)` what `embeddedVideoStatus` of
- * ethicapp/frontend/assets/js/helpers/case-video-embeds.js reports for it.
+ * and `context.status(videoId)` what `embeddedVideoStatus` of the teacher
+ * app's caseVideoEmbeds.js reports for it.
  * `context.classes` replaces some of VIDEO_CARD_CLASSES.
  */
 export class VideoCardView {

@@ -8,12 +8,12 @@ import {
   activityCountsByDesign,
   deriveDesignStatus,
   DESIGN_STATUS_UNAVAILABLE
-} from '@ethicapp/teacher-helpers/design-status.js';
+} from '../library/designStatus.js';
 import {
   primaryRowAction,
   ROW_ACTION_VIEW,
   statusLabel
-} from '@ethicapp/teacher-helpers/designs-table.js';
+} from '../library/designsTable.js';
 import {
   isListedDesignAvailable,
   isListedDesignValid,
@@ -106,7 +106,7 @@ function tagsOf(design) {
 /**
  * What the owner can do from the viewer: "Launch activity" for a complete,
  * available design that is not archived, and the action the library offers
- * for its state (designs-table.js primaryRowAction): "Edit", "Fix" (a
+ * for its state (designsTable.js primaryRowAction): "Edit", "Fix" (a
  * design with errors) or "Restore" (an archived one). "View", the
  * library's action for a design that is not available, is this page, so it
  * is left out. Another teacher's design offers none.
@@ -132,8 +132,8 @@ export function viewerActions(design, statusInfo) {
  *       visibilityKey, createdAt, phaseCount, plannedDuration, original,
  *       actions }
  *
- * `status` and `statusLabel` are design-status.js's deriveDesignStatus and
- * designs-table.js's statusLabel; `author` is null for the teacher's own
+ * `status` and `statusLabel` are designStatus.js's deriveDesignStatus and
+ * designsTable.js's statusLabel; `author` is null for the teacher's own
  * design, else `{ name, email }`; `caseInfo` `{ id, label }` or null;
  * `plannedDuration` `{ key, values }` or null; `original` `{ id, title,
  * author }` for a copy, else null; `actions` as viewerActions().

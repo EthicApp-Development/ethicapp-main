@@ -67,7 +67,8 @@ function createPage({
     // The delete dialogs opened, the notices' timers and the forced reloads.
     Object.assign(calls,
         { deleteDialogs: [], timeouts: [], cancelledTimeouts: [], forcedLoads: 0 });
-    // The URLs set whole, with their search (#1019).
+    // The full navigations out of the page: the React design form (#1019,
+    // #1561).
     calls.urls = [];
     let current = { ...search };
     const lists = makeCases();
@@ -83,10 +84,14 @@ function createPage({
             calls.navigated.push(path);
         },
     };
-    const $location = {
-        url(value) {
-            calls.urls.push(value);
+    const $window = {
+        location: {
+            assign(value) {
+                calls.urls.push(value);
+            },
         },
+    };
+    const $location = {
         search(key, value) {
             if (key === undefined) {
                 return { ...current };
@@ -183,7 +188,7 @@ function createPage({
     const vm = {};
     CasesPageController.call(vm, $scope, $location, $translate, $interval, toast,
         CasesCatalogService, LanguageCatalogService, CasePublicationNoticeService,
-        $timeout, CaseDeleteConfirmService);
+        $timeout, CaseDeleteConfirmService, $window);
 
     return {
         vm,
@@ -479,7 +484,7 @@ describe("cases page, row actions", () => {
         const { vm, calls } = createPage({ search: { status: "in-use" } });
         await vm.ready;
         await vm.runAction(rowOf(vm, 4), entryOf(rowOf(vm, 4), "new-design"));
-        assert.deepEqual(calls.urls, ["/designs/new?caseId=4"]);
+        assert.deepEqual(calls.urls, ["/teacher/designs/new?caseId=4"]);
         assert.deepEqual(calls.navigated, []);
         // The page's filters stay in its own history entry, for Back.
         assert.deepEqual(calls.pushes, []);
@@ -928,7 +933,7 @@ describe("cases page template", () => {
         assert.match(template, /href="#!\/cases"/u);
         assert.match(template, /href="#!\/cases\?tab=shared"/u);
         assert.match(template, /href="#!\/cases\?tab=archived"/u);
-        assert.match(template, /href="#!\/designs\/new"/u);
+        assert.match(template, /href="\/teacher\/designs\/new"/u);
     });
 
     it("draws the search and the status chips in My cases, and a state for no matches", () => {

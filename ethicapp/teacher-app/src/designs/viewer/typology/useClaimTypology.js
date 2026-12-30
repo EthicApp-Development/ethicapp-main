@@ -7,7 +7,7 @@
 // confirms. Only the design's owner can read it.
 //
 // The backend decides the questions, their text hashes and each tutor
-// question's expected mode; claim-typology.js only crosses them with the
+// question's expected mode; claimTypology.js only crosses them with the
 // stored document, as in the AngularJS panel.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -20,7 +20,7 @@ import {
   claimTypologyView,
   EVIDENCE_INVENTORY_SERVICE_ID,
   evidenceFactsById
-} from '@ethicapp/teacher-helpers/claim-typology.js';
+} from './claimTypology.js';
 import { designAnalysesApi as defaultAnalysesApi } from '../../api/designAnalysesApi.js';
 import { caseAnalysisApi as defaultCaseAnalysisApi } from './caseAnalysisApi.js';
 import { generateRefusalOutcome } from './typologyView.js';

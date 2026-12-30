@@ -43,12 +43,21 @@ test.describe("React shell", () => {
         ]);
         await page.waitForLoadState("networkidle");
 
-        // Back to an AngularJS section by a full navigation.
+        // Designs is a React section (#1561), reached through the router.
         await navigation.getByRole("link", { name: t("nav_pill_title_designs"), exact: true })
             .click();
-        await expect(page).toHaveURL(/\/home#!\/designs$/);
+        await expect(page).toHaveURL(/\/teacher\/designs$/);
         const main = page.getByRole("main");
         await expect(main.getByRole("heading", { level: 2, name: t("designs_page_title") }))
+            .toBeVisible();
+        await page.goBack();
+        await expect(page).toHaveURL(/\/teacher\/$/);
+
+        // Back to an AngularJS section by a full navigation.
+        await navigation.getByRole("link", { name: t("nav_pill_title_cases"), exact: true })
+            .click();
+        await expect(page).toHaveURL(/\/home#!\/cases$/);
+        await expect(main.getByRole("heading", { level: 2, name: t("cases_page_title") }))
             .toBeVisible();
 
         // And to the profile, from the React top bar.

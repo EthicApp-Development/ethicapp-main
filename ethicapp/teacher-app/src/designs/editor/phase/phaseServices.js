@@ -13,7 +13,7 @@ import {
   caseAnalysisLabel,
   caseInputNoticesByPhase,
   caseInputsRequestKey
-} from '@ethicapp/teacher-helpers/design-case-inputs.js';
+} from '../../model/designCaseInputs.js';
 import { useLatest } from '../../../dashboard/bar/useLatest.js';
 import { designsApi as defaultDesignsApi } from '../../api/designsApi.js';
 import { externalServicesApi as defaultExternalServicesApi } from '../../api/externalServicesApi.js';
