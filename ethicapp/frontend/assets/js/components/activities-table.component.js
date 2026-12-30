@@ -15,13 +15,13 @@ import { activityDashboardUrl } from "../helpers/react-route-redirects.js";
 // visible action and a "⋯" menu. The title links to the activity's dashboard,
 // the React page under /teacher/ (#1535). Below 1200 px the rows become compact rows.
 //
-// It reads only its bindings, so the Actividades page and the home can both
-// show it. The page around it keeps the filters, the footer, "Mostrar más"
-// and the empty alerts.
+// It reads only its bindings; the home shows it (the Activities page is
+// React since #1579). The page around it keeps the footer and the empty
+// alerts.
 //
 // `rows` must be a stable reference: the same array from one digest to the
-// next while the rows do not change, as `ActivitiesPageController.getRows`
-// gives. A one-way binding to an expression that builds a new array on each
+// next while the rows do not change, as HomeActivitiesController's sections
+// give. A one-way binding to an expression that builds a new array on each
 // call (a `slice`) never settles and raises an infinite digest error. The
 // rows shown are cut with `limit` in the template's `limitTo` instead.
 
