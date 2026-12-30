@@ -90,7 +90,8 @@ describe('DesignsLibraryPage', () => {
     expect(rowOf('Ranking')).toHaveTextContent('designs_unavailable_tooltip');
 
     fireEvent.click(within(ready).getByRole('button', { name: 'designs_action_edit', exact: true }));
-    expect(browserLocation.assign).toHaveBeenCalledWith('/home#!/designs/1/edit');
+    expect(location()).toBe('/designs/1/edit');
+    expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
   it('keeps the tab in the URL, and its links drop the filters', async () => {
@@ -205,7 +206,7 @@ describe('DesignsLibraryPage', () => {
     expect(fake.callsTo('POST', '/designs/1/duplicate')).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Source (copy)' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'designs_notice_edit_copy' }));
-    expect(browserLocation.assign).toHaveBeenCalledWith('/home#!/designs/9/edit');
+    expect(location()).toBe('/designs/9/edit');
     expect(screen.queryByText('designs_notice_duplicated[Source (copy)]')).not.toBeInTheDocument();
   });
 

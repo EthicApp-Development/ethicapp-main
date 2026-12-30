@@ -1,0 +1,574 @@
+// The design editor (#1555, epic #1505), frames A, D, E, G and H of
+// docs/design/design-editor/. The editor fills the window under the shell's
+// top bar (68 px, 62 px below 768 px): the editor bar, then the areas, each
+// scrolling on its own, so the bar never scrolls out of view.
+//
+// From 1200 px three areas: outline 250 px and inspector 340 px, 300 and
+// 380 px from 1600 px; the phase takes the rest. Below 1200 px the phase
+// pills and the phase, with the outline and the inspector as drawers.
+
+$editor-border: var(--bs-border-color);
+$editor-accent: #2649ec;
+$editor-selected-bg: #eef3ff;
+
+.design-editor {
+  --design-editor-top: 68px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--design-editor-top));
+  // The shell's .teacher-main-inner padding: the editor takes the whole page.
+  margin: -12px -12px -40px;
+}
+
+@media (max-width: 767px) {
+  .design-editor {
+    --design-editor-top: 62px;
+    margin: -18px -4px -32px;
+  }
+}
+
+.design-editor-bar {
+  align-items: center;
+  background: #fff;
+  border-bottom: 1px solid $editor-border;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  min-height: 56px;
+  padding: 0.5rem 1.25rem;
+}
+
+.design-editor-back {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.design-editor-bar-separator {
+  color: var(--bs-secondary-color);
+}
+
+.design-editor-bar-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.design-editor-bar-end {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+
+.design-editor-areas {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: 250px minmax(0, 1fr) 340px;
+  min-height: 0;
+}
+
+@media (min-width: 1600px) {
+  .design-editor-areas {
+    grid-template-columns: 300px minmax(0, 1fr) 380px;
+  }
+}
+
+.design-editor-area {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.design-editor-area-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.design-editor-area-outline {
+  border-right: 1px solid $editor-border;
+}
+
+.design-editor-area-inspector {
+  border-left: 1px solid $editor-border;
+
+  .design-editor-area-scroll {
+    padding: 0.75rem 1rem 1.5rem;
+  }
+}
+
+.design-editor-area-phase {
+  background: #f6f7fb;
+  flex: 1 1 auto;
+
+  > .design-editor-area-scroll {
+    padding: 1rem 1.5rem 2rem;
+  }
+}
+
+.design-editor-area-head {
+  align-items: baseline;
+  border-bottom: 1px solid $editor-border;
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+
+.design-editor-area-title {
+  margin-bottom: 0.75rem;
+}
+
+// Outline
+
+.design-editor-outline {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+
+  > .design-editor-area-scroll {
+    padding: 0.75rem;
+  }
+}
+
+.design-editor-outline-design {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-bottom: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+  width: 100%;
+
+  &:hover {
+    background: var(--bs-tertiary-bg);
+  }
+
+  &.is-selected {
+    background: $editor-selected-bg;
+    border-color: $editor-accent;
+  }
+}
+
+.design-editor-outline-phases,
+.design-editor-outline-items,
+.design-editor-items,
+.design-editor-chips,
+.design-editor-pill-list,
+.design-editor-tag-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.design-editor-outline-phases {
+  border-top: 1px solid $editor-border;
+  margin-bottom: 0.75rem;
+  padding-top: 0.75rem;
+}
+
+.design-editor-outline-phase {
+  border-radius: 8px;
+  margin-bottom: 0.5rem;
+
+  &.is-selected > .design-editor-outline-row {
+    background: $editor-selected-bg;
+    border-color: $editor-accent;
+  }
+}
+
+.design-editor-outline-row {
+  align-items: flex-start;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.4rem 0.4rem 0.4rem 0.25rem;
+
+  &:hover {
+    background: var(--bs-tertiary-bg);
+  }
+}
+
+.design-editor-outline-phase-button,
+.design-editor-outline-item-button,
+.design-editor-item-toggle {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+}
+
+.design-editor-outline-phase-name {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 0.3rem;
+}
+
+.design-editor-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.design-editor-fact {
+  border: 1px solid $editor-border;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  padding: 0 0.5rem;
+  white-space: nowrap;
+}
+
+.design-editor-outline-items {
+  margin: 0.25rem 0 0.25rem 1.5rem;
+}
+
+.design-editor-outline-item {
+  align-items: center;
+  border-radius: 6px;
+  display: flex;
+  font-size: 0.875rem;
+  gap: 0.25rem;
+  padding: 0.25rem;
+
+  &.is-selected {
+    background: var(--bs-tertiary-bg);
+    font-weight: 600;
+  }
+}
+
+.design-editor-outline-item-button {
+  align-items: center;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.design-editor-outline-item-icon {
+  color: var(--bs-secondary-color);
+}
+
+.design-editor-outline-item-label,
+.design-editor-item-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.design-editor-outline-footer {
+  border-top: 1px solid $editor-border;
+  flex: 0 0 auto;
+  padding: 0.75rem 1rem;
+}
+
+.design-editor-grip {
+  color: var(--bs-secondary-color);
+  cursor: grab;
+  flex: 0 0 auto;
+  padding: 0.15rem 0.3rem;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.design-editor-code {
+  font-weight: 700;
+}
+
+// Drag and drop: where the row goes, and the row being dragged.
+
+[data-drop='before'] {
+  box-shadow: inset 0 3px 0 $editor-accent;
+}
+
+[data-drop='after'] {
+  box-shadow: inset 0 -3px 0 $editor-accent;
+}
+
+[data-dragging='true'] {
+  opacity: 0.5;
+}
+
+// Menus and icon buttons
+
+.design-editor-menu {
+  flex: 0 0 auto;
+  position: relative;
+}
+
+.design-editor-menu-list {
+  left: auto;
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 1000;
+}
+
+.design-editor-icon-button {
+  --bs-btn-padding-x: 0.45rem;
+  --bs-btn-padding-y: 0.15rem;
+  border: 1px solid $editor-border;
+}
+
+.design-editor-add-button {
+  border: 1px dashed var(--bs-secondary-color);
+  color: var(--bs-body-color);
+
+  &:hover:not(:disabled) {
+    background: var(--bs-tertiary-bg);
+  }
+}
+
+.design-editor-problem-mark {
+  flex: 0 0 auto;
+  padding: 0.15rem 0.2rem;
+}
+
+// Phase area
+
+.design-editor-phase-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+  margin-bottom: 0.6rem;
+}
+
+.design-editor-phase-of {
+  color: var(--bs-secondary-color);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.design-editor-phase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.design-editor-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+
+.design-editor-chip {
+  background: #fff;
+  border: 1px solid $editor-border;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  padding: 0.1rem 0.65rem;
+
+  &:hover {
+    border-color: $editor-accent;
+    color: $editor-accent;
+  }
+}
+
+.design-editor-instructions {
+  margin-bottom: 1.25rem;
+}
+
+.design-editor-questions-title {
+  margin-bottom: 0.6rem;
+}
+
+.design-editor-item {
+  margin-bottom: 0.6rem;
+
+  &.is-selected > .card {
+    border-color: $editor-accent;
+    box-shadow: 0 0 0 1px $editor-accent;
+  }
+}
+
+.design-editor-item-head {
+  align-items: center;
+  background: #fff;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.design-editor-item-toggle {
+  align-items: center;
+  display: flex;
+  gap: 0.6rem;
+}
+
+.design-editor-type-tag {
+  background: var(--bs-tertiary-bg);
+  border-radius: 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  white-space: nowrap;
+}
+
+.design-editor-item-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.3rem;
+}
+
+.design-editor-add-item {
+  margin-top: 0.4rem;
+}
+
+// Inspector
+
+.design-editor-inspector-tabs {
+  margin: -0.25rem -1rem 1rem;
+  padding: 0 1rem;
+}
+
+.design-editor-summary {
+  dt {
+    margin-top: 0.75rem;
+  }
+
+  dd {
+    border-bottom: 1px solid $editor-border;
+    margin-bottom: 0;
+    padding-bottom: 0.6rem;
+  }
+}
+
+.design-editor-inspector-list li {
+  margin-bottom: 0.5rem;
+}
+
+// Design's data
+
+.design-editor-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+
+.design-editor-tag {
+  align-items: center;
+  border: 1px solid $editor-border;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 0.85rem;
+  padding: 0.1rem 0.4rem 0.1rem 0.65rem;
+
+  .btn-close {
+    font-size: 0.55rem;
+  }
+}
+
+.design-editor-suggestions {
+  margin-top: 0.35rem;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+// Below 1200 px: the phase pills and the drawers (frame G).
+
+.design-editor-pills {
+  align-items: center;
+  border-bottom: 1px solid $editor-border;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 0.5rem 1rem;
+}
+
+.design-editor-pill-list {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.design-editor-pill {
+  align-items: center;
+  background: #fff;
+  border: 1px solid var(--bs-secondary-color);
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 0.875rem;
+  gap: 0.25rem;
+  padding: 0.2rem 0.8rem;
+  white-space: nowrap;
+
+  &.is-selected {
+    background: $editor-selected-bg;
+    border-color: $editor-accent;
+    color: $editor-accent;
+    font-weight: 600;
+  }
+}
+
+.design-editor-pill-add {
+  border-style: dashed;
+}
+
+.design-editor-drawer-backdrop {
+  background: rgb(7 28 120 / 12%);
+  inset: var(--design-editor-top) 0 0;
+  position: fixed;
+  z-index: 1024;
+}
+
+.design-editor-drawer {
+  background: #fff;
+  bottom: 0;
+  box-shadow: 0 0 24px rgb(7 28 120 / 18%);
+  display: flex;
+  flex-direction: column;
+  max-width: 92vw;
+  position: fixed;
+  top: var(--design-editor-top);
+  width: 380px;
+  z-index: 1025;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.design-editor-drawer-start {
+  left: 0;
+}
+
+.design-editor-drawer-end {
+  right: 0;
+}
+
+.design-editor-drawer-head {
+  align-items: center;
+  border-bottom: 1px solid $editor-border;
+  display: flex;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+}
+
+.design-editor-drawer-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+
+  > .design-editor-inspector-body {
+    padding: 0.75rem 1rem;
+  }
+}

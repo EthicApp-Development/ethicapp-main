@@ -44,14 +44,15 @@ describe('DesignViewer', () => {
     expect(summary()).toHaveTextContent('En uso · 1 actividad');
   });
 
-  it('launches and edits the design in the AngularJS pages', async () => {
+  it('launches the design in the AngularJS wizard and edits it in the React editor', async () => {
     const { assignLocation } = renderViewer();
     await heading();
 
     fireEvent.click(screen.getByRole('button', { name: 'Lanzar Actividad' }));
     expect(assignLocation).toHaveBeenLastCalledWith('/home#!/activities/new/7');
     fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
-    expect(assignLocation).toHaveBeenLastCalledWith('/home#!/designs/7/edit');
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/designs\/7\/edit$/);
+    expect(assignLocation).toHaveBeenCalledTimes(1);
   });
 
   it('offers "Fix" and no launch for a design with errors, with their count', async () => {

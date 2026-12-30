@@ -1,6 +1,6 @@
 # Designs area
 
-The React designs area of epic #1505. This folder holds the API client and the editor's document model (#1552, sub-issue 04), the library and the create page (#1553, sub-issue 05), the share switch that the library and the viewer mount, and the viewer (#1554, sub-issue 06).
+The React designs area of epic #1505. This folder holds the API client and the editor's document model (#1552, sub-issue 04), the library and the create page (#1553, sub-issue 05), the share switch that the library and the viewer mount, the viewer (#1554, sub-issue 06), and the design editor's structure (#1555, sub-issue 07).
 
 ## Links (`designLinks.js`, `DesignLink.jsx`)
 
@@ -9,11 +9,11 @@ Every link to a design's viewer, its editor and the launch wizard goes through o
 | Function | Today | Once its flag is on |
 | --- | --- | --- |
 | `designViewerTarget(id)` | `/designs/:id` (on since #1554) | `/designs/:id` |
-| `designEditorTarget(id)` | `/home#!/designs/:id/edit` | `/designs/:id/edit` |
+| `designEditorTarget(id)` | `/designs/:id/edit` (on since #1555) | `/designs/:id/edit` |
 | `launchWizardTarget(id?)` | `/home#!/activities/new[/:id]` | `/activities/new[/:id]` |
 | `designsLibraryTarget({ tab, status, q })`, `newDesignTarget({ caseId })` | React routes | |
 
-The flags are `REACT_DESIGN_PAGES` (`viewer`, `editor`, `launchWizard`); `viewer` is on since the viewer (#1554), and `editor` stays off until the editor (#1555) merges; turning one on points every link at the React route. A target is `{ kind: 'react', to }` or `{ kind: 'angular', href }`, as the shell's `entryTarget`. `<DesignLink target>` draws one (a router link or a plain link); `followTarget(target, navigate)` goes to one, a full navigation going through `browserLocation.assign`, which tests can watch.
+The flags are `REACT_DESIGN_PAGES` (`viewer`, `editor`, `launchWizard`); `viewer` is on since the viewer (#1554), and `editor` since the editor (#1555); turning one on points every link at the React route. A target is `{ kind: 'react', to }` or `{ kind: 'angular', href }`, as the shell's `entryTarget`. `<DesignLink target>` draws one (a router link or a plain link); `followTarget(target, navigate)` goes to one, a full navigation going through `browserLocation.assign`, which tests can watch.
 
 ## Library (`library/`) and create page (`create/`)
 
@@ -112,7 +112,76 @@ Each change is plain data the UI turns into text with a translation key per `kin
 The route `designs/:id` (#1554), the port of the AngularJS `#!/designs/:id`. `DesignViewerPage` reads the design from GET /designs, as the AngularJS viewer does, so the summary has its tags, author, lineage and case; an id it does not list is "unavailable".
 
 - `designViewerData.js` builds the summary: the status and its label (`design-status.js`, `designs-table.js` through `@ethicapp/teacher-helpers`) and the owner's actions, "Launch activity" for a complete, available design that is not archived, and the library's action for the state ("Edit", "Fix" or "Restore"; "View" is left out).
-- Its links go through the area's targets (`designLinks.js` above): the launch wizard and the editor are AngularJS pages for now, the library and the viewer of an original design are React routes, and the cases are AngularJS (`casePageTarget`).
+- Its links go through the area's targets (`designLinks.js` above): the launch wizard is an AngularJS page for now, the library, the editor and the viewer of an original design are React routes, and the cases are AngularJS (`casePageTarget`).
 - The phases are the dashboard's `DesignTab` with two render props, `renderPhaseFooter(phase)` and `renderItemFooter(phase, item)`: each phase closes with its AI services (`PhaseServicesSummary`, over the rail's reader and `PhaseServiceList` with `expandReady`), and each tutor question is followed by its claim typology. Without the props the dashboard's tab is unchanged.
 - `typology/` is the claim typology: `useClaimTypology(design)` reads the analysis and the case's evidence inventory, polls while a generation is in flight and asks for a new one after the teacher confirms; `ClaimTypologyPanel` shows its state; `ClaimTypologyQuestion` goes under the question's item (a unit's id is its item's key).
 - The owner's summary mounts `share/DesignShareSwitch.jsx` in `DesignSummary`'s `shareControl` slot. A change updates the visibility shown (`replaceDesign`), and a failure shows in the viewer's notice above the summary, where a failed restore shows too.
+
+## Editor (`editor/`)
+
+The design editor at `/teacher/designs/:id/edit` (#1555), after `docs/design/design-editor/` (frames A, D, E, G and H). The route sets `handle: { sidebarCollapsed: true }`. `DesignEditorPage` loads the design into a store and renders `DesignEditor`:
+
+- the editor bar (`EditorBar`): back to "Diseños", the title, and three slots;
+- from 1200 px (`useThreeAreas`), three areas side by side, each scrolling on its own: the outline (`outline/Outline`, 250 px, 300 px from 1600 px), the phase area (`phaseArea/PhaseArea`: the selected phase, or "Datos del diseño" in `designData/DesignDataForm`) and the inspector (`inspector/Inspector`, 340 px, 380 px from 1600 px);
+- below 1200 px, the phase pills (`outline/PhasePills`) above the phase, and the outline and the inspector as drawers (`common/EditorDrawer`), the inspector opened by "Ajustes", a settings chip or a question's "Ajustes".
+
+The design's data reuses the create page's pickers, `create/CaseSearchSelector` and `create/TagSelector` (with their `disabled` prop for a read-only editor); a design in use shows its case locked instead (`designData/CaseField`). Links go through `designLinks.js` (the library, the case page).
+
+Nothing is saved yet: changes stay in the store until sub-issue 08 saves them.
+
+### Editor store (`editorStore.js`)
+
+`createDesignEditorStore({ designId, api })` is plain JavaScript (`getState()`, `subscribe(listener)`); `useDesignEditorStore(designId)` creates and loads one, and `useEditorState(store)` reads it. The state is a frozen snapshot, replaced on each change:
+
+| Field | Holds |
+| --- | --- |
+| `status` | `EDITOR_STATUS`: `loading`, `ready`, `not-found` (404), `not-owned` (another teacher's design), `unsupported` (not a v2 document), `failed` |
+| `history` | the model's undo history (`editHistory.js`) over snapshots `{ document, columns }` |
+| `document`, `columns` | the present snapshot's parts. `columns` is `{ caseId, case, languageCode, tags }`: `case` the case object shown (title, authors), `tags` tag objects |
+| `row` | the rest of the GET answer: `visibility`, `licenseCode`, `attributionText`, `complete`, `completenessErrors`, `available`, `inUse`, `userOwned` |
+| `columnsLocked` | the design is in use: its case and language cannot change |
+| `readOnly` | every change is refused (`setReadOnly`) |
+| `contentRevision` | the revision the next save expects (#1438) |
+| `languages` | GET `/languages` |
+| `selection` | `{ phaseKey, itemKey, tab }`: `phaseKey` null for "Datos del diseño"; `itemKey` the open question; `tab` the inspector's, `"phase"` or `"item"` (`editorSelection.js`) |
+| `lastApplied` | `{ change, version }` of the last change, undo (`{ kind: "undo", change }`) or redo |
+| `lastRefusal` | the last refused action: the model's `{ ok: false, reason, ... }`, or `EDITOR_REFUSALS` (`read-only`, `columns-locked`) |
+
+Actions answer what the model's operations answer (`{ ok, document, change }` or a refusal) and move the selection (a phase or question added or copied is selected, a deleted phase's place is taken by the next one):
+
+- `load()`: GET the design with its tags (`designsApi.getWithTags`), its case (`designCase`) and the languages, replacing everything, history included; also what "Recargar el diseño" calls;
+- `selectDesignData()`, `selectPhase(phaseKey)`, `selectItem(itemKey)`, `showInspectorTab(tab)`;
+- `addPhase()`, `duplicatePhase(key)`, `movePhase(key, toIndex)`, `deletePhase(key)`;
+- `addItem(phaseKey, type, { index })`, `duplicateItem(key)`, `moveItem(key, toIndex, { toPhaseKey })` (the editor moves within the phase), `deleteItem(key)`;
+- `setField(path, value, { typing })`, `editPhase(key, edit, { path })`, `editItem(key, edit, { path })`;
+- `setColumn(field, value)`: `"caseId"` (a case object, or null), `"languageCode"`, `"tagIds"` (tag objects); the case and the language are refused while `columnsLocked`;
+- `undo()`, `redo()`;
+- for saving (08): `savePoint()`, then `designsApi.update(id, saveFieldsOf(point.snapshot, state.contentRevision))`, then `markSaved(point, { contentRevision })`; `setReadOnly(true)` after a save refused with `DESIGN_CHANGED`; `lockColumns()` after `DESIGN_CASE_LOCKED`. `isStructuralChange(state.lastApplied.change)` tells a change to save at once; `unsavedChanges(state.history)` lists the changes for the banner, and `changeText(change, t)` (`changeText.js`) gives each a sentence.
+
+### Slots
+
+The later sub-issues fill these (`editorSlots.js`), each a component in its own folder, so each lane changes its own files. `DesignEditor` takes `slots` to override them, as tests do. Every slot gets `{ store, state }`, and:
+
+| Slot | Where | Owner | Other props |
+| --- | --- | --- | --- |
+| `SaveState` (`saving/`) | editor bar | 08 | |
+| `ProblemsCounter` (`problems/`) | editor bar | 11 | |
+| `PreviewButton` (`preview/`) | editor bar | 12 | |
+| `PhaseProblemsMark` (`problems/`) | outline rows, phase pills | 11 | `phaseKey`, `phaseNumber` |
+| `ItemProblemsMark` (`problems/`) | outline question rows, question cards | 11 | `itemKey` |
+| `PhaseChips` (`phase/`) | under the phase header | 09 | `phase`, `phaseIndex`, `onOpenSettings()` |
+| `PhaseInstructions` (`phase/`) | phase area | 09 | `phase`, `phaseIndex` |
+| `PhaseInspector` (`phase/`) | inspector, "Fase" | 09 | `phase`, `phaseIndex` |
+| `ItemCardBody` (`items/`) | the open question card | 10 | `phase`, `item`, `itemIndex` |
+| `ItemInspector` (`items/`) | inspector, "Pregunta" | 10 | `phase`, `item`, `itemIndex` |
+| `ItemTypePicker` (`items/`) | "Agregar pregunta" | 10 | `phase` |
+
+What they hold now: `SaveState` says "Sin guardar" while the design has changes; `PhaseProblemsMark` marks the editor's own `preserve` check; `PhaseChips` summarizes the settings; the instructions, the "Fase" tab, the card body and the "Pregunta" tab are read-only; `ItemTypePicker` adds a question of the one type the model can add, or says the phase is full. The others render nothing.
+
+### Operations and reordering
+
+Every operation of the proposal's table is in the phase header, the outline's "⋯" menu (phases) or the card's buttons and "⋯" menu (questions), and phases and questions also reorder by dragging their handle (`common/useReorderDrag.js`, native drag and drop, no library). Each drag has a menu equivalent for keyboard users, "Mover a la posición…" included. The operations that ask first or open a dialog go through `useEditorActions()` (`editorActionsContext.js`): deleting a phase asks with what goes and what changes (`phaseDeletion.js`, frame E), and deleting a question asks only when the phase's agents receive it (`common/itemContext.js`). Structural changes are announced to screen readers (`ChangeAnnouncer`).
+
+### The `preserve` check
+
+`phasesPreservingWithoutTeamPhase(document)` (`preserveGrouping.js`) lists the team phases with `grouping_algorithm: "preserve"` and no earlier team phase that forms groups. It is the server's `preserve-without-earlier-team-phase` rule (`backend/helpers/design-completeness-rules.js`); the two agreed on every design of up to five phases when this was written. The outline marks those phases right after the move or delete that caused it; the model leaves the setting as it is.

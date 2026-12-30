@@ -71,7 +71,8 @@ describe('NewDesignPage', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'language' }), { target: { value: 'en_US' } });
     submit();
 
-    await waitFor(() => expect(browserLocation.assign).toHaveBeenCalledWith('/home#!/designs/77/edit'));
+    await waitFor(() => expect(location()).toBe('/designs/77/edit'));
+    expect(browserLocation.assign).not.toHaveBeenCalled();
     const [creation] = fake.callsTo('POST', '/designs');
     expect(creation.body).toMatchObject({ caseId: null, tagIds: [], languageCode: 'en_US' });
     expect(creation.body.design).toMatchObject({ schemaVersion: 'ethicapp-design/v2', title: 'Truth and friendship' });
