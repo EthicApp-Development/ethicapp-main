@@ -165,10 +165,7 @@ describe("letter case of the impersonation routes", () => {
 });
 
 describe("home.ejs back to management console", () => {
-    const render = (locals) => ejs.renderFile(homeView, {
-        showReactShellLink: false,
-        ...locals,
-    });
+    const render = (locals) => ejs.renderFile(homeView, locals);
 
     it("posts to the stop endpoint while an admin impersonates", async () => {
         const html = await render({ administratorImpersonation: true });

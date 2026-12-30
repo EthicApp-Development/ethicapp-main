@@ -6,13 +6,6 @@ import { isAdministratorImpersonation } from "../helpers/auth-helper.js";
 
 const router = express.Router();
 
-// The sidebar's link to the React teacher shell under /teacher/ (#1511, epic
-// #1501), shown outside production only: the React app is not a finished
-// product, and teachers must not reach it until a section is ported.
-export function showsReactShellLink(nodeEnv = process.env.NODE_ENV) {
-    return nodeEnv !== "production";
-}
-
 router.get("/home", (req, res) => {
     if (req.session.role !== "P") {
         return res.redirect(".");
@@ -28,7 +21,6 @@ router.get("/home", (req, res) => {
         // The "back to management console" form; GET /users/session gives the
         // React shell the same flag.
         administratorImpersonation: isAdministratorImpersonation(req.session),
-        showReactShellLink:         showsReactShellLink(),
     });
 });
 
