@@ -131,6 +131,14 @@ describe('createCasesApi', () => {
       { method: 'PATCH', url: '/cases/4/sharing', body: { visibility: 'public', licenseCode: 'CC-BY-4.0' } }
     ]);
   });
+
+  it('lists the teacher\'s archived cases', async () => {
+    const server = fakeServer([200, { status: 'ok', result: [{ id: 5, caseUuid: 'c-5' }] }]);
+    const api = createCasesApi(server.client);
+
+    await expect(api.archived()).resolves.toEqual([{ id: 5, caseUuid: 'c-5' }]);
+    expect(server.requests()).toEqual([{ method: 'GET', url: '/cases?scope=archived', body: undefined }]);
+  });
 });
 
 describe('createTagsApi', () => {

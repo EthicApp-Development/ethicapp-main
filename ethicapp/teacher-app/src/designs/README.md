@@ -47,7 +47,7 @@ One module per backend controller, each a factory over an API client (`src/api/a
 | `designsApi.js` | `list()`, `get(id)`, `getWithTags(id)`, `create(fields)`, `update(id, fields)`, `togglePublic(id)`, `setArchived(id, archived)`, `duplicate(id)`, `remove(id)`, `isValid(id)`, `designCase(id)`, `checkCaseInputs({ design, caseId, designId })`, `licenses()`, `languages()` | `controllers/designs.js` |
 | `designAnalysesApi.js` | `list(id)`, `get(id, serviceId)`, `save(id, serviceId, document)`, `generate(id, serviceId)` | `controllers/design-analyses.js` |
 | `externalServicesApi.js` | `catalog({ scopes, locale })`, `registeredIds()`, `instanceConfiguration(serviceId, { locale })` | `controllers/external-services.js` |
-| `casesApi.js` | `search(query)`, `byId(caseId)`, `updateSharing(caseId, sharing)` | `controllers/cases.js` |
+| `casesApi.js` | `search(query)`, `byId(caseId)`, `archived()` (the takeout import's summary links, #1582), `updateSharing(caseId, sharing)` | `controllers/cases.js` |
 | `tagsApi.js` | `search(query, { scope = 'design', locale })` | `controllers/tags.js` |
 | `activitiesApi.js` | `list()` | `GET /activities` |
 

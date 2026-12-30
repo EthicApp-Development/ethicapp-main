@@ -12,6 +12,10 @@
 // expired session also calls `onExpired` once per failed call, except for
 // the auth endpoints, which answer their own 401s, as in the AngularJS app's
 // session expiry interceptor.
+//
+// `upload` sends a body on XMLHttpRequest instead, because fetch reports no
+// upload progress (the takeout import, #1582). It answers as the other calls
+// do: the same headers, results, ApiErrors and expiry.
 import {
   API_ERROR_KINDS,
   ApiError,
@@ -78,9 +82,7 @@ function withQuery(url, query) {
   return `${url}${url.includes('?') ? '&' : '?'}${search}`;
 }
 
-async function readBody(response, contentType) {
-  const text = await response.text();
-
+function parseBody(text, contentType) {
   if (!text) {
     return null;
   }
@@ -96,15 +98,72 @@ async function readBody(response, contentType) {
   return text;
 }
 
+// The headers and the body of a call: a plain value goes as JSON, a raw body
+// as it is.
+function requestParts(body, headers) {
+  const requestHeaders = { Accept: ACCEPT_HEADER };
+  let requestBody;
+
+  if (body !== undefined && body !== null) {
+    if (isRawBody(body)) {
+      requestBody = body;
+    } else {
+      requestBody = JSON.stringify(body);
+      requestHeaders['Content-Type'] = JSON_CONTENT_TYPE;
+    }
+  }
+
+  Object.assign(requestHeaders, headers);
+  return { requestHeaders, requestBody };
+}
+
+function abortError(signal) {
+  return signal?.reason ?? new DOMException('The call was aborted.', 'AbortError');
+}
+
 /**
  * @param {object} [options]
  * @param {typeof fetch} [options.fetch] - For tests; the page's fetch otherwise.
  * @param {(details: { requestId: string|null, error: ApiError }) => void} [options.onExpired]
+ * @param {() => XMLHttpRequest} [options.createXhr] - For tests; a new
+ *     XMLHttpRequest otherwise.
  */
 export function createApiClient({
   fetch: fetchImpl = (...args) => globalThis.fetch(...args),
-  onExpired = () => {}
+  onExpired = () => {},
+  createXhr = () => new XMLHttpRequest()
 } = {}) {
+  // The answer of a call that got one: the parsed body, or an ApiError.
+  function settle({ method, url, status, ok, contentType, text, requestId }) {
+    const responseBody = parseBody(text, contentType);
+    const html = isHtml(contentType);
+    const authEndpoint = isAuthEndpoint(url);
+
+    // An API call receives a page only when the session was redirected away
+    // to sign-in; an auth endpoint's answer is left to its caller.
+    if (ok && (!html || authEndpoint)) {
+      return responseBody;
+    }
+
+    const kind = classifyResponse({ status, body: responseBody, isHtml: html });
+    const error = new ApiError({
+      kind,
+      message: kind === API_ERROR_KINDS.APPLICATION ? readErrorMessage(responseBody) ?? undefined : undefined,
+      status,
+      code: readErrorCode(responseBody),
+      body: responseBody,
+      requestId: requestId || null,
+      method,
+      url
+    });
+
+    if (kind === API_ERROR_KINDS.EXPIRED && !authEndpoint) {
+      onExpired({ requestId: error.requestId, error });
+    }
+
+    throw error;
+  }
+
   /**
    * @param {string} method
    * @param {string} url - A path on the same origin, such as `/users/profile`.
@@ -119,20 +178,7 @@ export function createApiClient({
    */
   async function request(method, url, { body, query, headers = {}, signal } = {}) {
     const fullUrl = withQuery(url, query);
-    const requestHeaders = { Accept: ACCEPT_HEADER };
-    let requestBody;
-
-    if (body !== undefined && body !== null) {
-      if (isRawBody(body)) {
-        requestBody = body;
-      } else {
-        requestBody = JSON.stringify(body);
-        requestHeaders['Content-Type'] = JSON_CONTENT_TYPE;
-      }
-    }
-
-    Object.assign(requestHeaders, headers);
-
+    const { requestHeaders, requestBody } = requestParts(body, headers);
     let response;
 
     try {
@@ -151,38 +197,81 @@ export function createApiClient({
       throw new ApiError({ kind: API_ERROR_KINDS.NETWORK, method, url: fullUrl, cause: error });
     }
 
-    const contentType = response.headers.get('content-type') ?? '';
-    const responseBody = await readBody(response, contentType);
-    const html = isHtml(contentType);
-    const authEndpoint = isAuthEndpoint(fullUrl);
-
-    // An API call receives a page only when the session was redirected away
-    // to sign-in; an auth endpoint's answer is left to its caller.
-    if (response.ok && (!html || authEndpoint)) {
-      return responseBody;
-    }
-
-    const kind = classifyResponse({ status: response.status, body: responseBody, isHtml: html });
-    const error = new ApiError({
-      kind,
-      message: kind === API_ERROR_KINDS.APPLICATION ? readErrorMessage(responseBody) ?? undefined : undefined,
-      status: response.status,
-      code: readErrorCode(responseBody),
-      body: responseBody,
-      requestId: response.headers.get('x-request-id') || null,
+    return settle({
       method,
-      url: fullUrl
+      url: fullUrl,
+      status: response.status,
+      ok: response.ok,
+      contentType: response.headers.get('content-type') ?? '',
+      text: await response.text(),
+      requestId: response.headers.get('x-request-id')
     });
+  }
 
-    if (kind === API_ERROR_KINDS.EXPIRED && !authEndpoint) {
-      onExpired({ requestId: error.requestId, error });
-    }
+  /**
+   * A POST that reports the upload's progress, for a large FormData body.
+   * Same options as `request`, plus `onProgress`, which receives the
+   * upload's progress events (`loaded`, `total`, `lengthComputable`).
+   * @param {string} url
+   * @param {unknown} body
+   * @param {object} [options]
+   * @param {(event: ProgressEvent) => void} [options.onProgress]
+   */
+  function upload(url, body, { query, headers = {}, signal, onProgress } = {}) {
+    const method = 'POST';
+    const fullUrl = withQuery(url, query);
+    const { requestHeaders, requestBody } = requestParts(body, headers);
 
-    throw error;
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(abortError(signal));
+        return;
+      }
+
+      const xhr = createXhr();
+      const onAbort = () => xhr.abort();
+      const finish = (callback) => {
+        signal?.removeEventListener('abort', onAbort);
+        callback();
+      };
+      const networkError = () => finish(() => reject(
+        new ApiError({ kind: API_ERROR_KINDS.NETWORK, method, url: fullUrl })
+      ));
+
+      xhr.open(method, fullUrl);
+      Object.entries(requestHeaders).forEach(([name, value]) => xhr.setRequestHeader(name, value));
+
+      if (onProgress) {
+        xhr.upload.addEventListener('progress', onProgress);
+      }
+
+      xhr.addEventListener('load', () => finish(() => {
+        try {
+          resolve(settle({
+            method,
+            url: fullUrl,
+            status: xhr.status,
+            ok: xhr.status >= 200 && xhr.status < 300,
+            contentType: xhr.getResponseHeader('content-type') ?? '',
+            text: xhr.responseText,
+            requestId: xhr.getResponseHeader('x-request-id')
+          }));
+        } catch (error) {
+          reject(error);
+        }
+      }));
+      xhr.addEventListener('error', networkError);
+      xhr.addEventListener('timeout', networkError);
+      xhr.addEventListener('abort', () => finish(() => reject(abortError(signal))));
+      signal?.addEventListener('abort', onAbort);
+
+      xhr.send(requestBody ?? null);
+    });
   }
 
   return {
     request,
+    upload,
     get: (url, options) => request('GET', url, options),
     delete: (url, options) => request('DELETE', url, options),
     post: (url, body, options) => request('POST', url, { ...options, body }),
