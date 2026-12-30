@@ -6,20 +6,18 @@
 // `helpers/activities-table.js`), so rows with no session id are left out
 // here too, and each section's counts match the page's.
 //
-// Plain functions, so the home's controller only wires them to the template.
+// Plain functions; the React home's links to the Activities page are
+// `homeActivityTargets` (activities/model/homeActivities.js).
 
 import {
     ACTIVITY_TAB_FINISHED,
     ACTIVITY_TAB_ONGOING,
     ACTIVITY_TABS,
-    tabSearchValue,
 } from "./activities-table.js";
 import {
     ACTIVITIES_FILTER_NOT_STARTED,
     statusFilterCounts,
-    statusFilterSearchValue,
 } from "./activities-filters.js";
-import { activitiesPageUrl } from "./react-route-redirects.js";
 
 // How many rows each section shows (epic decision of 2026-11-04).
 export const HOME_ONGOING_ROWS = 5;
@@ -79,19 +77,5 @@ export function homeActivitySections(tables) {
             viewAllKey: countedKey("home_activities_view_finished", finished.length),
         },
         hasNoActivities: ACTIVITY_TABS.every(tab => rowsOf(tables, tab).length === 0),
-    };
-}
-
-/**
- * The links from the home to the Activities page, the React page under
- * /teacher/ (#1579): "En curso", its "Sin iniciar" filter, and "Terminadas".
- * @returns {{ ongoing: string, notStarted: string, finished: string }}
- */
-export function homeActivityLinks() {
-    const notStarted = statusFilterSearchValue(ACTIVITIES_FILTER_NOT_STARTED);
-    return {
-        ongoing:    activitiesPageUrl({ tab: tabSearchValue(ACTIVITY_TAB_ONGOING) }),
-        notStarted: activitiesPageUrl({ status: notStarted }),
-        finished:   activitiesPageUrl({ tab: tabSearchValue(ACTIVITY_TAB_FINISHED) }),
     };
 }

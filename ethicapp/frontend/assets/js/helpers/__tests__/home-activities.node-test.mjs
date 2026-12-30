@@ -13,7 +13,6 @@ import {
     HOME_FINISHED_ROWS,
     HOME_ONGOING_ROWS,
     countedKey,
-    homeActivityLinks,
     homeActivitySections,
 } from "../home-activities.js";
 
@@ -152,15 +151,5 @@ describe("home activities, the keys of the counts and the footers", () => {
                 assert.equal(typeof texts[key], "string", `${name}: ${key}`);
             }
         }
-    });
-});
-
-describe("homeActivityLinks", () => {
-    it("links to En curso, its Sin iniciar filter and Terminadas", () => {
-        assert.deepEqual(homeActivityLinks(), {
-            ongoing:    "/teacher/activities",
-            notStarted: "/teacher/activities?status=not-started",
-            finished:   "/teacher/activities?tab=finished",
-        });
     });
 });

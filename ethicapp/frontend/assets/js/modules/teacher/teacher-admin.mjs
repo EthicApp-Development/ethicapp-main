@@ -2,8 +2,6 @@
 // for Bootstrap's CSS transitions: modals fade out on close. Without it they
 // close at once (#1514).
 import 'angular-animate';
-import "angular-toggle-switch";
-import { DesignCatalogService } from "../../services/design-catalog.service.js";
 import { CasePublicationNoticeService } from "../../services/case-publication-notice.service.js";
 import { CaseDeleteConfirmService } from "../../services/case-delete-confirm.service.js";
 import { CasesCatalogService } from "../../services/cases-catalog.service.js";
@@ -29,12 +27,11 @@ import {
 var app = angular.module("TeacherApp", ["ngSanitize",
     "ui.bootstrap", "ngFileUpload",
     "pascalprecht.translate",
-    "ngRoute", "toggle-switch",
+    "ngRoute",
     'ngAnimate']
 );
 
-app.factory("DesignCatalogService", ["$rootScope", "$http", DesignCatalogService])
-    .factory("CasePublicationNoticeService", ["$uibModal", CasePublicationNoticeService])
+app.factory("CasePublicationNoticeService", ["$uibModal", CasePublicationNoticeService])
     .factory("CaseDeleteConfirmService",
         ["$uibModal", "CasesCatalogService", CaseDeleteConfirmService])
     .factory("ExternalServicesCatalogService",
