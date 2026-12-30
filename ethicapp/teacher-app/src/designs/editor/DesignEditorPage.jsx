@@ -4,6 +4,8 @@ import DesignLink from '../DesignLink.jsx';
 import { designsLibraryTarget } from '../designLinks.js';
 import DesignEditor from './DesignEditor.jsx';
 import { EDITOR_STATUS } from './editorStore.js';
+import LeaveGuard from './saving/LeaveGuard.jsx';
+import { useDesignSaver } from './saving/useDesignSaver.js';
 import { useDesignEditorStore, useEditorState } from './useDesignEditor.js';
 
 function designIdOf(param) {
@@ -34,14 +36,20 @@ function NotFound() {
   );
 }
 
-function EditorForDesign({ designId, api, slots, apis }) {
+function EditorForDesign({ designId, api, slots, apis, saving }) {
   const { t } = useTranslation();
   const store = useDesignEditorStore(designId, { api });
   const state = useEditorState(store);
+  const saver = useDesignSaver(store, { ...saving, ...(api ? { api } : {}) });
 
   switch (state.status) {
     case EDITOR_STATUS.READY:
-      return <DesignEditor store={store} state={state} slots={slots} apis={apis} />;
+      return (
+        <>
+          <DesignEditor store={store} state={state} slots={slots} apis={apis} saver={saver} />
+          <LeaveGuard saver={saver} />
+        </>
+      );
     case EDITOR_STATUS.NOT_FOUND:
       return <NotFound />;
     case EDITOR_STATUS.UNSUPPORTED:
@@ -70,14 +78,17 @@ function EditorForDesign({ designId, api, slots, apis }) {
 /**
  * The design editor's route, /teacher/designs/:id/edit (#1555, epic #1505),
  * with the icons-only sidebar (decision 5 of docs/design/design-editor/).
- * `api`, `slots` and `apis` are for tests: the designs API, slot overrides,
- * and the tags and cases APIs.
+ * The editor saves as the teacher types (saving/, #1556) and asks before
+ * the teacher leaves with something unsaved.
+ * `api`, `slots`, `apis` and `saving` are for tests: the designs API, slot
+ * overrides, the tags and cases APIs, and the saving controller's
+ * `debounceMs` and `retryDelaysMs`.
  */
-export default function DesignEditorPage({ api, slots, apis } = {}) {
+export default function DesignEditorPage({ api, slots, apis, saving } = {}) {
   const { id } = useParams();
   const designId = designIdOf(id);
   if (designId === null) {
     return <NotFound />;
   }
-  return <EditorForDesign key={designId} designId={designId} api={api} slots={slots} apis={apis} />;
+  return <EditorForDesign key={designId} designId={designId} api={api} slots={slots} apis={apis} saving={saving} />;
 }

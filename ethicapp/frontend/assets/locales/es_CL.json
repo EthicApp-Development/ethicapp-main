@@ -1864,5 +1864,22 @@
 	"design_editor_change_tags": "Se cambiaron las etiquetas.",
 	"design_editor_change_field": "Se editó un texto o un ajuste.",
 	"design_editor_change_undone": "Deshecho: {{change}}",
-	"design_editor_change_redone": "Rehecho: {{change}}"
+	"design_editor_change_redone": "Rehecho: {{change}}",
+	"design_editor_saving_saving": "Guardando…",
+	"design_editor_saving_saved": "Guardado",
+	"design_editor_saving_retrying": "No se pudo guardar. Reintentando…",
+	"design_editor_saving_retry_now": "Reintentar ahora",
+	"design_editor_saving_waiting": "Sin guardar: {{problem}}",
+	"design_editor_saving_case_locked": "Este diseño ya tiene actividades, así que su caso y su idioma no se pueden cambiar. Se restauraron el caso y el idioma guardados; tus otros cambios se guardan igual.",
+	"design_editor_saving_changes_title": "Cambios que no se guardaron:",
+	"design_editor_saving_copy_changes": "Copiar mis cambios",
+	"design_editor_saving_copy_failed": "No se pudieron copiar los cambios. Cópialos desde la lista antes de recargar el diseño.",
+	"design_editor_saving_change_field_design": "Se editaron los datos del diseño.",
+	"design_editor_saving_change_field_phase": "Se editó la fase {{phase}}.",
+	"design_editor_saving_change_field_item": "Se editó {{code}} de la fase {{phase}}.",
+	"design_editor_saving_leave_title": "¿Salir sin guardar?",
+	"design_editor_saving_leave_body": "Algunos cambios de este diseño todavía no se han guardado. Si sales ahora, se perderán.",
+	"design_editor_saving_leave_saving": "Guardando tus cambios…",
+	"design_editor_saving_leave_stay": "Quedarme",
+	"design_editor_saving_leave_confirm": "Salir sin guardar"
 }

@@ -1,0 +1,71 @@
+// The editor's saving (#1556, epic #1505), frame I of
+// docs/design/design-editor/: the bar's save state, the notices under the
+// bar, and the "Deshacer" notice.
+
+.design-editor-save-state {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.design-editor-save-state-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 28rem;
+}
+
+.design-editor-save-state-muted {
+  color: var(--bs-secondary-color);
+}
+
+.design-editor-save-state-success {
+  color: var(--bs-success-text-emphasis);
+}
+
+.design-editor-save-state-warning {
+  color: var(--bs-warning-text-emphasis);
+}
+
+.design-editor-save-state-danger {
+  color: var(--bs-danger-text-emphasis);
+}
+
+.design-editor-save-state-retry {
+  padding: 0;
+}
+
+.design-editor-save-notices {
+  border-bottom: 1px solid var(--bs-border-color);
+  flex: 0 0 auto;
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 0.5rem 1.25rem;
+}
+
+.design-editor-changed-list {
+  padding-left: 1.25rem;
+}
+
+.design-editor-undo-notice {
+  align-items: center;
+  background: var(--bs-dark);
+  border-radius: var(--bs-border-radius);
+  bottom: 1.5rem;
+  color: #fff;
+  display: flex;
+  gap: 0.75rem;
+  left: 50%;
+  max-width: calc(100vw - 2rem);
+  padding: 0.5rem 0.75rem 0.5rem 1rem;
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 1080;
+}
+
+.design-editor-undo-notice-undo {
+  color: #9ec5fe;
+  font-weight: 600;
+  padding: 0;
+}
