@@ -2,8 +2,8 @@
 // lead, "Actividades en curso" and "Terminadas recientemente" with their
 // counts, links and row actions, and the home of a teacher without
 // activities. Written against the AngularJS home (`/home#!/`, epic #1093) for
-// epic #1503, so the React home of sub-issue 08 (#1584) is checked against
-// them before its route switches: only support/home.js changes then.
+// epic #1503, they run against the React home at `/teacher/` (#1584): only
+// support/home.js changed, and an old bookmark's redirect is checked here.
 //
 // The home lists the newest activities first, so the activities a test
 // launches just before opening it lead its lists.
@@ -41,6 +41,17 @@ async function linkRoute(link) {
     const { path, params } = routeOf(await link.getAttribute("href"));
     return { path, query: Object.fromEntries(params) };
 }
+
+test.describe("home URL", () => {
+    for (const url of ["/home#!/", "/home"]) {
+        test(`an old ${url} bookmark opens the React home`, async ({ page, t }) => {
+            await page.goto(url);
+            await expect(page).toHaveURL(/\/teacher\/$/);
+            const home = new TeacherHome(page, t);
+            await expect(home.heading).toBeVisible();
+        });
+    }
+});
 
 test.describe("home cards", () => {
     for (const { key, route } of HOME_CARDS) {

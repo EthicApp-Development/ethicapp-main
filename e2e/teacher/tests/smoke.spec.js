@@ -29,7 +29,8 @@ test.describe("sign-in", () => {
             .fill(TEACHER.password);
         await page.getByRole("button", { name: auth("login.submit"), exact: true }).click();
 
-        await expect(page).toHaveURL(/\/home/);
+        // The React home (#1584).
+        await expect(page).toHaveURL(/\/teacher\/$/);
         await expect(page.getByRole("heading", { level: 2, name: t("teacher_workbench") }))
             .toBeVisible();
         await page.waitForLoadState("networkidle");
@@ -40,11 +41,12 @@ test.describe("sign-in", () => {
 test.describe("main pages", () => {
     // Each page through the teacher navigation, as a teacher reaches it.
     const pages = [
+        // The React home (#1584), through the router: `/teacher`.
         {
             name:    "home",
             link:    "nav_pill_title_home",
             heading: "teacher_workbench",
-            path:    /#!\/$/,
+            path:    /\/teacher\/?$/,
         },
         // The React Activities page (#1579).
         {
