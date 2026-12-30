@@ -38,6 +38,10 @@ export const NEW_DESIGN_ROUTE = "/designs/new";
 export const DESIGN_VIEWER_ROUTE = "/designs/:id";
 export const DESIGN_EDITOR_ROUTE = "/designs/:id/edit";
 
+// The profile page, with the takeout sections (epic #1503, #1583), in React
+// since 07/09.
+export const PROFILE_PAGE_ROUTE = "/profile";
+
 /**
  * The ported routes, as `{ angularRoute, reactRoute }`:
  * - `angularRoute`: the ngRoute path, as in teacher-routes.js
@@ -57,6 +61,7 @@ export const REACT_ROUTE_REDIRECTS = Object.freeze([
     NEW_DESIGN_ROUTE,
     DESIGN_VIEWER_ROUTE,
     DESIGN_EDITOR_ROUTE,
+    PROFILE_PAGE_ROUTE,
 ].map(route => Object.freeze({ angularRoute: route, reactRoute: route })));
 
 // `:name`, and ngRoute's `:name?` and `:name*`.

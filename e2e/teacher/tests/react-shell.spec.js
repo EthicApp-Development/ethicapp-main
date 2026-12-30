@@ -21,7 +21,7 @@ test.describe("React shell", () => {
             .toBeVisible();
         const banner = page.getByRole("banner");
         await expect(banner.getByRole("link", { name: displayName }))
-            .toHaveAttribute("href", "/home#!/profile");
+            .toHaveAttribute("href", "/teacher/profile");
         await expect(banner.getByRole("link", { name: t("exitEthicapp") }))
             .toHaveAttribute("href", "/logout");
         await expect(banner.getByRole("button", { name: t("back_to_management_console") }))
@@ -54,11 +54,12 @@ test.describe("React shell", () => {
         await expect(main.getByRole("heading", { level: 2, name: t("cases_page_title") }))
             .toBeVisible();
 
-        // And to the profile, from the React top bar.
+        // And to the profile, from the React top bar: a React page since
+        // #1583, reached through the router.
         await page.goBack();
         await expect(page).toHaveURL(/\/teacher\/$/);
         await page.getByRole("banner").getByRole("link", { name: displayName }).click();
-        await expect(page).toHaveURL(/\/home#!\/profile$/);
+        await expect(page).toHaveURL(/\/teacher\/profile$/);
         await expect(page.getByRole("combobox", { name: t("preferred_language") })).toBeVisible();
 
         await page.waitForLoadState("networkidle");

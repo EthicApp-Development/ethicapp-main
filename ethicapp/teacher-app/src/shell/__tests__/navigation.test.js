@@ -24,7 +24,7 @@ describe('the navigation map', () => {
     expect(TEACHER_SECTIONS.every((section) => Object.isFrozen(section))).toBe(true);
   });
 
-  it('points the home, the launch wizard, Activities and Designs at React, and Cases and the profile at AngularJS', () => {
+  it('points the home, the launch wizard, Activities, Designs and the profile at React, and Cases at AngularJS', () => {
     expect(TEACHER_SECTIONS.map(entryTarget)).toEqual([
       { kind: 'react', to: '/' },
       { kind: 'react', to: '/activities/new' },
@@ -32,7 +32,7 @@ describe('the navigation map', () => {
       { kind: 'react', to: '/designs' },
       { kind: 'angular', href: '/home#!/cases' }
     ]);
-    expect(entryTarget(PROFILE_ENTRY)).toEqual({ kind: 'angular', href: '/home#!/profile' });
+    expect(entryTarget(PROFILE_ENTRY)).toEqual({ kind: 'react', to: '/profile' });
   });
 
   it('points a ported section at its React route', () => {

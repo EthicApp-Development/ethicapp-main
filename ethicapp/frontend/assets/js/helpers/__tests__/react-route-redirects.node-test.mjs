@@ -2,8 +2,8 @@
 // #1501): the React URL of a ported route, its registration as an ngRoute
 // route that leaves the page, and the AngularJS routes, of which the activity
 // dashboard (#1535), the designs area (#1561), the Activities page (#1579),
-// the reports page (#1580), the launch wizard (#1581) and the home (#1584)
-// are ported.
+// the reports page (#1580), the launch wizard (#1581), the profile page (#1583)
+// and the home (#1584) are ported.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -186,10 +186,10 @@ describe("launchWizardUrl", () => {
 });
 
 const PORTED_ROUTES = ["/", "/activities", "/activities/new", "/activities/new/:designId", "/activities/:id",
-    "/activities/:id/reports", "/designs", "/designs/new", "/designs/:id", "/designs/:id/edit"];
+    "/activities/:id/reports", "/designs", "/designs/new", "/designs/:id", "/designs/:id/edit", "/profile"];
 
 describe("the teacher routes", () => {
-    it("port the home, the Activities page, the launch wizard, the activity dashboard, the reports page and the designs area to React", () => {
+    it("port the home, the Activities page, the launch wizard, the activity dashboard, the reports page, the designs area and the profile to React", () => {
         assert.deepEqual(REACT_ROUTE_REDIRECTS,
             PORTED_ROUTES.map(route => ({ angularRoute: route, reactRoute: route })));
         assert.ok(Object.isFrozen(REACT_ROUTE_REDIRECTS));
@@ -318,6 +318,19 @@ describe("the teacher routes", () => {
         assert.deepEqual(visited, ["/teacher/", "/teacher/?from=mail"]);
         // The cases stay in AngularJS.
         assert.equal(typeof routeFor(provider, "/cases").route.templateUrl, "string");
+    });
+
+    it("send /home#!/profile to the React profile page (#1583)", () => {
+        const provider = fakeRouteProvider();
+        const visited = [];
+        TeacherRouter(provider);
+        registerReactRouteRedirects(provider, REACT_ROUTE_REDIRECTS, url => visited.push(url));
+
+        const profile = routeFor(provider, "/profile");
+        assert.equal(profile.pattern, "/profile");
+        assert.equal(profile.route.templateUrl, undefined);
+        followRoute(profile.route, profile.params);
+        assert.deepEqual(visited, ["/teacher/profile"]);
     });
 
     it("leave /activities/:id to the dashboard's redirect", () => {

@@ -1,0 +1,58 @@
+// The profile page (#1583): the picture with its "change" button, as the
+// AngularJS page drew them (custom.css, `.teacher-profile-page`), in the
+// designs area's Bootstrap 5 look.
+.profile-page {
+  max-width: 60rem;
+
+  .profile-avatar-control {
+    flex: 0 0 auto;
+    position: relative;
+  }
+
+  .profile-avatar {
+    border: 1px solid var(--bs-border-color);
+    display: block;
+    height: 100px;
+    object-fit: cover;
+    width: 100px;
+  }
+
+  .profile-avatar-action {
+    align-items: center;
+    background: #2649ec;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    bottom: -8px;
+    box-shadow: 0 4px 12px rgba(7, 28, 120, 0.22);
+    color: #fff;
+    cursor: pointer;
+    display: inline-flex;
+    height: 34px;
+    justify-content: center;
+    margin: 0;
+    position: absolute;
+    right: -8px;
+    transition: background-color 160ms ease, transform 160ms ease;
+    width: 34px;
+
+    &:hover {
+      background: #071c78;
+      transform: translateY(-1px);
+    }
+  }
+
+  // The hidden input keeps the focus; its label shows it.
+  .profile-avatar-control:focus-within .profile-avatar-action {
+    background: #071c78;
+    outline: 2px solid var(--bs-focus-ring-color, rgba(13, 110, 253, 0.25));
+    outline-offset: 2px;
+  }
+
+  .profile-info {
+    min-width: 0;
+  }
+
+  .profile-username {
+    overflow-wrap: anywhere;
+  }
+}

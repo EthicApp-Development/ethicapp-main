@@ -1286,6 +1286,8 @@
 	"password_reset_notice": "If you change your password, a recovery email will be sent to",
 	"password_reset_modal_message": "Do you confirm sending the password reset email to",
 	"accept": "Accept",
+	"profile_avatar_alt": "Profile picture",
+	"profile_password_reset_close": "Close",
 	"back_to_management_console": "Back to management console",
 	"teacher_chat_author_label": "Teacher",
 	"teacher_group_chat_placeholder": "Write a message to the group",

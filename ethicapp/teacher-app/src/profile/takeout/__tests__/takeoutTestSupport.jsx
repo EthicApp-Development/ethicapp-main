@@ -104,7 +104,7 @@ export function renderSection(element, { locale = 'es_CL', catalogs = false } = 
   const t = catalogs ? createCatalogTranslator(TEACHER_CATALOGS, locale, 'en_US') : testTranslate;
   return render(
     <I18nContext.Provider value={{ locale, t }}>
-      <MemoryRouter initialEntries={['/dev/takeout']}>{element}</MemoryRouter>
+      <MemoryRouter initialEntries={['/profile']}>{element}</MemoryRouter>
     </I18nContext.Provider>
   );
 }

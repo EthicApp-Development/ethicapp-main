@@ -67,7 +67,7 @@ afterEach(() => {
 });
 
 describe('TeacherShell', () => {
-  it('draws the top bar: brand, profile link with the name, logout', async () => {
+  it('draws the top bar: brand, profile link with the name (a router link since #1583), logout', async () => {
     setViewportWidth(1400);
     renderShell();
 
@@ -75,7 +75,7 @@ describe('TeacherShell', () => {
     // The brand opens the home, the index route (#1584).
     expect(within(banner).getByRole('img', { name: 'EthicApp' }).closest('a')).toHaveAttribute('href', '/');
     const profileLink = await within(banner).findByRole('link', { name: 'Profesor Demo' });
-    expect(profileLink).toHaveAttribute('href', '/home#!/profile');
+    expect(profileLink).toHaveAttribute('href', '/profile');
     expect(profileLink.querySelector('img')).toHaveAttribute(
       'src',
       expect.stringMatching(/^\/assets\/images\/user-placeholder\/avatar-placeholder-64\.svg\?v=\d+$/)
@@ -86,7 +86,7 @@ describe('TeacherShell', () => {
   it('shows "Profile" until the profile loads', () => {
     renderShell({ api: { get: () => new Promise(() => {}) } });
 
-    expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/home#!/profile');
+    expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/profile');
   });
 
   it('links Home, the launch wizard, Activities and Designs through the router and Cases to AngularJS, in a named navigation', async () => {

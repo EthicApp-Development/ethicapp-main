@@ -25,4 +25,9 @@ describe('teacherRoutes', () => {
     expect(leafPath('/no/such/page')).toBe('*');
     expect(leaf('/no/such/page').element.props).toEqual({ to: '/', replace: true });
   });
+
+  it('gives the profile page its route (#1583)', () => {
+    expect(leafPath('/profile')).toBe('profile');
+    expect(leafPath('/dev/takeout')).toBe('*');
+  });
 });
