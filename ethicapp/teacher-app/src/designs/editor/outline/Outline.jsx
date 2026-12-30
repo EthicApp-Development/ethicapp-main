@@ -3,6 +3,10 @@ import { plannedDesignDurationText } from '@ethicapp/teacher-helpers/phase-durat
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { useReorderDrag } from '../common/useReorderDrag.js';
 import { allPhaseFacts } from '../phaseFacts.js';
+import { describedByOf } from '../problems/describedBy.js';
+import FieldProblems from '../problems/FieldProblems.jsx';
+import { useFieldProblems, useProblemTarget } from '../problems/problemsContext.js';
+import { designTarget } from '../problems/problemTargets.js';
 import OutlinePhaseRow from './OutlinePhaseRow.jsx';
 
 /**
@@ -26,6 +30,10 @@ export default function Outline({ store, state, slots, onNavigate, showTitle = t
     onMove: (phaseKey, toIndex) => store.movePhase(phaseKey, toIndex),
     disabled: state.readOnly
   });
+  // A design without phases (#1559): "Ir" focuses "Agregar fase".
+  const addPhaseRef = useProblemTarget(designTarget('phases'));
+  const noPhasesProblems = useFieldProblems(state, designTarget('phases'));
+  const noPhasesId = `${headingId}-problems`;
 
   return (
     <nav className="design-editor-outline" aria-labelledby={headingId}>
@@ -70,9 +78,11 @@ export default function Outline({ store, state, slots, onNavigate, showTitle = t
           ))}
         </ol>
         <button
+          ref={addPhaseRef}
           type="button"
           className="btn design-editor-add-button w-100"
           disabled={state.readOnly}
+          aria-describedby={describedByOf(noPhasesProblems.length > 0 && noPhasesId)}
           onClick={() => {
             store.addPhase();
             onNavigate?.();
@@ -81,6 +91,7 @@ export default function Outline({ store, state, slots, onNavigate, showTitle = t
           <i className="fa-solid fa-plus me-1" aria-hidden="true" />
           {t('add_phase_button_text')}
         </button>
+        <FieldProblems id={noPhasesId} problems={noPhasesProblems} />
       </div>
       {planned && (
         <p className="design-editor-outline-footer small mb-0">

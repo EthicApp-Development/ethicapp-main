@@ -224,6 +224,28 @@ describe('createDesignEditorStore: history and saving', () => {
     expect(unsavedChanges(store.getState().history).map((change) => change.kind)).toEqual([CHANGE_KINDS.FIELD_SET]);
   });
 
+  it('keeps the completeness a save answers, for the problems (#1559)', async () => {
+    const { store, keys } = await loadedStore();
+    store.setField(['phases', keys.p1, 'instructions'], '', { typing: true });
+    const point = store.savePoint();
+    const errors = [{ code: 'empty-text', path: '/phases/0/instructions', phaseKey: keys.p1 }];
+
+    store.markSaved(point, { contentRevision: 4, complete: false, completenessErrors: errors });
+
+    expect(store.getState().row).toMatchObject({ complete: false, completenessErrors: errors, inUse: false });
+  });
+
+  it('keeps the row\'s completeness when a save answers none', async () => {
+    const { store } = await loadedStore();
+    const before = store.getState().row;
+    store.setField(['title'], 'Renamed', { typing: true });
+
+    store.markSaved(store.savePoint(), { contentRevision: 4 });
+
+    expect(store.getState().row).toBe(before);
+    expect(store.getState().row).toMatchObject({ complete: true, completenessErrors: [] });
+  });
+
   it('refuses every change while read-only', async () => {
     const { store, keys } = await loadedStore();
     store.setReadOnly(true);

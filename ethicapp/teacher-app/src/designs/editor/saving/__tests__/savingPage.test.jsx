@@ -118,11 +118,15 @@ describe('saving in the design editor', () => {
   it('saves as the teacher types and says so', async () => {
     const user = userEvent.setup();
     const { api } = pageApi();
+    // The answer waits, so "Saving…" can be read however long typing takes.
+    const answer = deferred();
+    api.answerWith(answer.promise);
     const { container } = await renderPage({ api });
     const title = await openDesignData(user);
 
     await user.type(title, '!');
-    expect(saveState(container)).toHaveTextContent('Saving…');
+    await waitFor(() => expect(saveState(container)).toHaveTextContent('Saving…'));
+    await act(async () => answer.resolve({ contentRevision: 4, warnings: [], caseInputs: null }));
     expect(await screen.findByText('Saved')).toBeInTheDocument();
     expect(api.update).toHaveBeenCalledTimes(1);
     expect(api.update.mock.calls[0][1]).toMatchObject({
@@ -359,6 +363,9 @@ describe('saving in the design editor', () => {
     it('asks the browser before the page unloads, only while something is not saved', async () => {
       const user = userEvent.setup();
       const { api } = pageApi();
+      // The answer waits, so the save is still in flight when the page asks.
+      const answer = deferred();
+      api.answerWith(answer.promise);
       await renderPage({ api });
 
       const unload = () => {
@@ -369,6 +376,7 @@ describe('saving in the design editor', () => {
       expect(unload()).toBe(false);
       await user.type(await openDesignData(user), '!');
       expect(unload()).toBe(true);
+      await act(async () => answer.resolve({ contentRevision: 4, warnings: [], caseInputs: null }));
       await screen.findByText('Saved');
       expect(unload()).toBe(false);
     });

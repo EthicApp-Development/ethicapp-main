@@ -2,6 +2,10 @@ import { useId } from 'react';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { tagsApi as defaultTagsApi } from '../../api/tagsApi.js';
 import TagSelector from '../../create/TagSelector.jsx';
+import { describedByOf } from '../problems/describedBy.js';
+import FieldProblems from '../problems/FieldProblems.jsx';
+import { useFieldProblems, useProblemTarget } from '../problems/problemsContext.js';
+import { designTarget } from '../problems/problemTargets.js';
 import CaseField from './CaseField.jsx';
 // The create page's case and tag pickers (#1553) carry their styles there.
 import '../../create/new-design-page.scss';
@@ -11,6 +15,8 @@ import '../../create/new-design-page.scss';
  * docs/design/design-editor/): the title, description and tags, then the
  * case and the language. Once an activity uses the design, its case and
  * language are locked (epic #1364): activities read them from the design.
+ * The title shows its completeness error and is where "Ir" goes for it
+ * (problems/, #1559).
  *
  * `apis`: `{ tags, cases }` for the searches, the page's by default.
  */
@@ -24,6 +30,11 @@ export default function DesignDataForm({ store, state, apis = {} }) {
   const noteId = useId();
   const { document, columns, columnsLocked, readOnly, languages } = state;
   const languageKnown = languages.some((language) => language.code === columns.languageCode);
+  // The title's completeness error (#1559): "Ir" focuses the field.
+  const titleTarget = designTarget('title');
+  const titleRef = useProblemTarget(titleTarget);
+  const titleProblems = useFieldProblems(state, titleTarget);
+  const titleProblemsId = `${titleId}-problems`;
 
   return (
     <section className="design-editor-design-data" aria-labelledby={headingId}>
@@ -36,13 +47,17 @@ export default function DesignDataForm({ store, state, apis = {} }) {
           <div className="mb-3">
             <label className="form-label" htmlFor={titleId}>{t('design_title_input_label')}</label>
             <input
+              ref={titleRef}
               id={titleId}
               type="text"
-              className="form-control"
+              className={`form-control${titleProblems.length > 0 ? ' is-invalid' : ''}`}
               value={document.title}
               disabled={readOnly}
+              aria-invalid={titleProblems.length > 0 ? 'true' : undefined}
+              aria-describedby={describedByOf(titleProblems.length > 0 && titleProblemsId)}
               onChange={(event) => store.setField(['title'], event.target.value, { typing: true })}
             />
+            <FieldProblems id={titleProblemsId} problems={titleProblems} />
           </div>
           <div className="mb-3">
             <label className="form-label" htmlFor={descriptionId}>{t('description')}</label>

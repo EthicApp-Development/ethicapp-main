@@ -1909,5 +1909,10 @@
 	"design_editor_phase_services_loading": "Loading the AI services...",
 	"design_editor_phase_services_failed": "The AI services could not be loaded. The phase keeps the services it has.",
 	"design_editor_phase_decrease": "Decrease: {{field}}",
-	"design_editor_phase_increase": "Increase: {{field}}"
+	"design_editor_phase_increase": "Increase: {{field}}",
+	"design_editor_problems_count": "{{count}} problems",
+	"design_editor_problems_count_one": "1 problem",
+	"design_editor_problems_none": "No problems",
+	"design_editor_problems_go": "Go to",
+	"design_editor_problems_after_save": "The list follows each save: changes not saved yet are checked once they are saved."
 }

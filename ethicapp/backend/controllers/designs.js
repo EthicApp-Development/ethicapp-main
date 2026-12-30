@@ -549,7 +549,8 @@ router.post("/designs", async (req, res) => {
 // answer is 409 `{ error, code: "DESIGN_CHANGED", contentRevision }`, the
 // stored revision. Anything but a positive integer answers 400
 // INVALID_EXPECTED_CONTENT_REVISION. Left out, the save writes whatever the
-// design holds. A saved design answers its `contentRevision`.
+// design holds. A saved design answers its `contentRevision`, and the
+// `complete` and `completenessErrors` stored with it (#1559).
 router.patch("/designs/:id", async (req, res) => {
     if (!requireRole(req, res, "P")) {
         return;
@@ -622,12 +623,16 @@ router.patch("/designs/:id", async (req, res) => {
             return res.status(result.refusal.status).json(result.refusal.body);
         }
 
+        // The stored completeness (#1559), as GET /designs/:id answers it
+        // after the save, so the editor's problems follow each save.
         return res.json({
-            status:          "ok",
-            message:         "Design updated successfully",
-            warnings:        result.warnings,
-            caseInputs:      result.caseInputs,
-            contentRevision: result.contentRevision,
+            status:             "ok",
+            message:            "Design updated successfully",
+            warnings:           result.warnings,
+            caseInputs:         result.caseInputs,
+            contentRevision:    result.contentRevision,
+            complete:           result.complete,
+            completenessErrors: result.completenessErrors,
         });
     } catch (err) {
         console.error("Error in /designs/:id PATCH:", err);

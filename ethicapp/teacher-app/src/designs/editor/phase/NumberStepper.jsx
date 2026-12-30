@@ -10,10 +10,10 @@ import { isWithin, steppedValue, wholeNumberOf } from './phaseSettings.js';
  * Props: `id`, `draft` (useWholeNumberDraft's answer), `limits`, `unit` (the
  * text after the field), `label` (the field's accessible name, for the
  * buttons' names), `invalid` (whether the field is marked), `describedBy`,
- * `disabled`.
+ * `disabled`, and `inputRef`, the field's ref (where "Ir" goes, #1559).
  */
 export default function NumberStepper({
-  id, draft, limits, unit, label, invalid = false, describedBy, disabled = false
+  id, draft, limits, unit, label, invalid = false, describedBy, disabled = false, inputRef
 }) {
   const { t } = useTranslation();
   const current = wholeNumberOf(draft.text);
@@ -33,6 +33,7 @@ export default function NumberStepper({
           <i className="fa-solid fa-minus" aria-hidden="true" />
         </button>
         <input
+          ref={inputRef}
           id={id}
           type="text"
           inputMode="numeric"

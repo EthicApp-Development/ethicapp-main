@@ -1,6 +1,9 @@
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import { hasInvalidGroupSize, updatePhaseMode } from '@ethicapp/teacher-helpers/phase-edition-helpers.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
+import FieldProblems from '../problems/FieldProblems.jsx';
+import { useFieldProblems, useProblemTarget } from '../problems/problemsContext.js';
+import { phaseTarget } from '../problems/problemTargets.js';
 import NumberStepper from './NumberStepper.jsx';
 import { GROUP_SIZE_LIMITS, GROUPING_OPTIONS, groupingProblemKeys } from './phaseSettings.js';
 import SettingSwitch from './SettingSwitch.jsx';
@@ -12,6 +15,9 @@ import { useTypingProblem, useWholeNumberDraft } from './useTypingProblem.js';
  * anonymity. The AngularJS editor's mode switch (`updatePhaseMode`),
  * `grouping-mode-selector` and group size field: keeping the previous groups
  * hides the size, as today; a size the server would refuse holds saving.
+ * The grouping method and the group size are where "Ir" goes for their
+ * problems (problems/, #1559); the method shows the server's errors only
+ * while its own check finds none, so a message is not shown twice.
  */
 export default function ParticipationSection({ store, state, phase, phaseIndex }) {
   const { t } = useTranslation();
@@ -35,6 +41,14 @@ export default function ParticipationSection({ store, state, phase, phaseIndex }
   }, { path: ['mode'] });
 
   const problems = groupingProblemKeys(document, phaseIndex);
+  const groupingTarget = phaseTarget(phase.key, 'grouping_algorithm');
+  const groupingRef = useProblemTarget(groupingTarget);
+  const serverProblems = useFieldProblems(state, groupingTarget);
+  const shownServerProblems = problems.length > 0 ? [] : serverProblems;
+  const groupingInvalid = problems.length > 0 || shownServerProblems.length > 0;
+  // While keeping the previous groups hides the size, its problem goes to the method.
+  const sizeRef = useRef(null);
+  useProblemTarget(phaseTarget(phase.key, 'stdntAmount'), sizeShown ? sizeRef : groupingRef);
   const algorithm = phase.grouping_algorithm ?? '';
   const knownAlgorithm = algorithm === '' || GROUPING_OPTIONS.some((option) => option.value === algorithm);
 
@@ -75,11 +89,12 @@ export default function ParticipationSection({ store, state, phase, phaseIndex }
           <div className="mb-3">
             <label className="form-label" htmlFor={`${baseId}-grouping`}>{t('grouping_mode_label_text')}</label>
             <select
+              ref={groupingRef}
               id={`${baseId}-grouping`}
-              className={`form-select form-select-sm${problems.length > 0 ? ' is-invalid' : ''}`}
+              className={`form-select form-select-sm${groupingInvalid ? ' is-invalid' : ''}`}
               value={algorithm}
               disabled={readOnly}
-              aria-describedby={problems.length > 0 ? `${baseId}-grouping-problems` : undefined}
+              aria-describedby={groupingInvalid ? `${baseId}-grouping-problems` : undefined}
               onChange={(event) => store.setField(
                 path('grouping_algorithm'),
                 event.target.value === '' ? null : event.target.value,
@@ -97,12 +112,14 @@ export default function ParticipationSection({ store, state, phase, phaseIndex }
                 {problems.map((key) => <div key={key}>{t(key)}</div>)}
               </div>
             )}
+            <FieldProblems id={`${baseId}-grouping-problems`} problems={shownServerProblems} />
           </div>
 
           {sizeShown && (
             <div className="mb-3">
               <label className="form-label" htmlFor={`${baseId}-size`}>{t('group_size_label')}</label>
               <NumberStepper
+                inputRef={sizeRef}
                 id={`${baseId}-size`}
                 draft={groupSize}
                 limits={GROUP_SIZE_LIMITS}

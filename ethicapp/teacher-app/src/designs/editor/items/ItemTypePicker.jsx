@@ -1,5 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from '../../../i18n/useTranslation.js';
+import { describedByOf } from '../problems/describedBy.js';
+import FieldProblems from '../problems/FieldProblems.jsx';
+import { useFieldProblems, useProblemTarget } from '../problems/problemsContext.js';
+import { phaseTarget } from '../problems/problemTargets.js';
 import { pickerOptions } from './pickerOptions.js';
 import './design-editor-items.scss';
 
@@ -51,6 +55,10 @@ function TypeOption({ option, baseId, onChoose, buttonRef }) {
  * question of it at the end of the phase, selected, and its card focuses
  * its text. Escape closes the picker and goes back to the button.
  *
+ * The phase's errors about its questions as a whole (none, or more of a type
+ * than a phase holds) show under the button, which is where "Ir" goes for
+ * them (problems/, #1559).
+ *
  * Props: `{ store, state, phase }`.
  */
 export default function ItemTypePicker({ store, state, phase }) {
@@ -64,6 +72,11 @@ export default function ItemTypePicker({ store, state, phase }) {
   const firstReady = options.find((option) => option.status === 'ready');
   const notes = options.filter((option) => option.status === 'full' && option.note);
   const isOpen = open && !state.readOnly;
+  const itemsTarget = phaseTarget(phase.key, 'items');
+  useProblemTarget(itemsTarget, toggleRef);
+  const noteKeys = new Set(notes.map(({ note }) => note.key));
+  const problems = useFieldProblems(state, itemsTarget).filter((problem) => !noteKeys.has(problem.messageKey));
+  const problemsId = `${baseId}-problems`;
 
   useEffect(() => {
     if (!isOpen) {
@@ -97,6 +110,7 @@ export default function ItemTypePicker({ store, state, phase }) {
         disabled={state.readOnly}
         aria-expanded={isOpen ? 'true' : 'false'}
         aria-controls={isOpen ? `${baseId}-picker` : undefined}
+        aria-describedby={describedByOf(problems.length > 0 && problemsId)}
         onClick={() => setOpen((value) => !value)}
       >
         <i className="fa-solid fa-plus me-1" aria-hidden="true" />
@@ -105,6 +119,7 @@ export default function ItemTypePicker({ store, state, phase }) {
       {notes.map(({ itemType, note }) => (
         <p key={itemType.type} className="form-text">{t(note.key, note.params)}</p>
       ))}
+      <FieldProblems id={problemsId} problems={problems} />
       {isOpen && (
         <div
           className="card design-editor-type-picker"

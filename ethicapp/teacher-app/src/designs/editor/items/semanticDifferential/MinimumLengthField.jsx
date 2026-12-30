@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MIN_JUSTIFICATION_LENGTH } from '@ethicapp/common/design-templates/sd.template.js';
 import { isMinimumLengthTooShort } from '@ethicapp/teacher-helpers/sd-item-definition.js';
 import { useTranslation } from '../../../../i18n/useTranslation.js';
+import FieldProblems from '../../problems/FieldProblems.jsx';
+import { useFieldProblems, useProblemTarget } from '../../problems/problemsContext.js';
+import { itemTarget } from '../../problems/problemTargets.js';
 import { definitionPath, typingProblemId } from '../itemFields.js';
 import { MINIMUM_LENGTH_PROBLEM, typedMinimumLength } from './sdFieldValues.js';
 
@@ -21,6 +24,9 @@ function shownValue(value) {
  *   shown as it is and marked; the server reports it as incomplete.
  *
  * The problem is cleared once the value is valid, and when the field goes.
+ * The field is where "Ir" goes for its problems (problems/, #1559); the
+ * server's errors show only while its own mark does not, so a message is
+ * not shown twice.
  */
 export default function MinimumLengthField({ store, state, phase, item, id }) {
   const { t } = useTranslation();
@@ -30,6 +36,10 @@ export default function MinimumLengthField({ store, state, phase, item, id }) {
   const [invalid, setInvalid] = useState(false);
   const problemId = typingProblemId(item.key, 'min_just_length');
   const path = definitionPath(phase.key, item.key, 'min_just_length');
+  const target = itemTarget(item.key, 'definition/min_just_length');
+  const inputRef = useRef(null);
+  useProblemTarget(target, inputRef);
+  const serverProblems = useFieldProblems(state, target);
 
   // A value that did not come from this field (undo, reload) replaces the draft.
   if (stored !== shown) {
@@ -69,21 +79,25 @@ export default function MinimumLengthField({ store, state, phase, item, id }) {
   };
 
   const marked = invalid || isMinimumLengthTooShort(item.definition);
+  const shownServerProblems = marked ? [] : serverProblems;
+  const describedBy = marked || shownServerProblems.length > 0 ? `${id}-problem` : undefined;
 
   return (
     <div className="design-editor-sd-minimum">
       <label className="form-label" htmlFor={id}>{t('min_words_label')}</label>
       <input
+        ref={inputRef}
         type="number"
         id={id}
-        className={`form-control form-control-sm design-editor-sd-minimum-input${marked ? ' border-warning' : ''}`}
+        className={`form-control form-control-sm design-editor-sd-minimum-input${marked ? ' border-warning' : ''}${
+          shownServerProblems.length > 0 ? ' is-invalid' : ''}`}
         min={MIN_JUSTIFICATION_LENGTH}
         step={1}
         inputMode="numeric"
         value={draft}
         disabled={state.readOnly}
-        aria-invalid={marked ? 'true' : undefined}
-        aria-describedby={marked ? `${id}-problem` : undefined}
+        aria-invalid={marked || shownServerProblems.length > 0 ? 'true' : undefined}
+        aria-describedby={describedBy}
         onChange={(event) => change(event.target.value)}
         onBlur={blur}
       />
@@ -92,6 +106,7 @@ export default function MinimumLengthField({ store, state, phase, item, id }) {
           {t(MINIMUM_LENGTH_PROBLEM.messageKey)}
         </p>
       )}
+      <FieldProblems id={`${id}-problem`} problems={shownServerProblems} />
     </div>
   );
 }

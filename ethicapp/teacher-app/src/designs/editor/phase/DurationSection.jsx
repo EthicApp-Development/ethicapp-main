@@ -5,6 +5,8 @@ import {
   setPhaseDurationEnabled
 } from '@ethicapp/teacher-helpers/phase-duration.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
+import { useProblemTarget } from '../problems/problemsContext.js';
+import { phaseTarget } from '../problems/problemTargets.js';
 import NumberStepper from './NumberStepper.jsx';
 import { DURATION_LIMITS } from './phaseSettings.js';
 import SettingSwitch from './SettingSwitch.jsx';
@@ -15,7 +17,8 @@ import { useTypingProblem, useWholeNumberDraft } from './useTypingProblem.js';
  * duration (#1107), `durationMinutes`, whole minutes from 1 to 180. "Definir
  * duración" turns it on with 10 minutes (or the valid value it had) and off
  * by deleting the key (helpers/phase-duration.js). A duration the server
- * would refuse holds saving.
+ * would refuse holds saving; the minutes are where "Ir" goes for it
+ * (problems/, #1559).
  */
 export default function DurationSection({ store, state, phase }) {
   const { t } = useTranslation();
@@ -49,11 +52,13 @@ function DurationField({ store, phase, readOnly }) {
     (value) => store.setField(['phases', phase.key, 'durationMinutes'], value, { typing: true }));
   const marked = draft.typing ? draft.invalid : !isValidPhaseDuration(phase.durationMinutes);
   useTypingProblem(store, `${phase.key}:duration`, marked ? { messageKey: 'save_design_invalid_phase_duration' } : null);
+  const minutesRef = useProblemTarget(phaseTarget(phase.key, 'durationMinutes'));
 
   return (
     <div className="mt-2">
       <label className="visually-hidden" htmlFor={`${baseId}-minutes`}>{t('phase_duration_label')}</label>
       <NumberStepper
+        inputRef={minutesRef}
         id={`${baseId}-minutes`}
         draft={draft}
         limits={DURATION_LIMITS}

@@ -16,7 +16,8 @@
 //
 // Nothing is saved here. Changes stay in the store until the saving
 // controller of sub-issue 08 saves them: it reads savePoint(), sends
-// saveFieldsOf(point.snapshot, contentRevision), and calls markSaved().
+// saveFieldsOf(point.snapshot, contentRevision), and calls markSaved() with
+// the answer's revision and completeness (sub-issue 11).
 import { isApiError } from '../../api/apiError.js';
 import { designsApi as defaultDesignsApi } from '../api/designsApi.js';
 import {
@@ -413,14 +414,27 @@ export function createDesignEditorStore({ designId, api = defaultDesignsApi }) {
     /**
      * After the save of `point` succeeded: its snapshot is the saved one,
      * and `contentRevision`, the save's answer, is what the next save expects.
+     * `complete` and `completenessErrors`, the completeness the save stored
+     * (PATCH /designs/:id, #1559), replace the row's, for the problems list;
+     * an answer without them keeps the row's.
      */
-    markSaved(point, { contentRevision } = {}) {
+    markSaved(point, { contentRevision, complete, completenessErrors } = {}) {
       if (!state.history) {
         return;
       }
+      const answered = Array.isArray(completenessErrors);
       set({
         history: markSaved(state.history, point),
-        contentRevision: contentRevision ?? state.contentRevision
+        contentRevision: contentRevision ?? state.contentRevision,
+        ...(answered && state.row
+          ? {
+            row: {
+              ...state.row,
+              complete: typeof complete === 'boolean' ? complete : completenessErrors.length === 0,
+              completenessErrors
+            }
+          }
+          : {})
       });
     },
 
