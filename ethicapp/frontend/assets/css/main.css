@@ -1415,9 +1415,7 @@ h2{
     --cases-ready: #2f7d32;
     --cases-error: #c62828;
     --cases-in-use: #8a6100;
-}
 
-.cases-page {
     padding: 8px 12px 48px;
 }
 
