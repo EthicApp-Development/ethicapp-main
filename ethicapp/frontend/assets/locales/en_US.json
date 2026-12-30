@@ -391,6 +391,8 @@
 	"cases_shared_view_copy": "View copy",
 	"launch_wizard_launch": "Launch activity",
 	"launch_wizard_used_before": "Used before:",
+	"launch_wizard_load_failed": "Could not load your designs.",
+	"launch_wizard_retry": "Retry",
 	"launch_wizard_ai_title": "AI services of this design",
 	"launch_wizard_ai_switch": "Use this design's AI services",
 	"launch_wizard_ai_switch_on_help": "On by default. You can turn them off for this activity only.",

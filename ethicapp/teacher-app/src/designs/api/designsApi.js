@@ -221,6 +221,23 @@ export function createDesignsApi(api) {
     },
 
     /**
+     * The AI services the design enables, by phase, and whether each can run
+     * in an activity launched now (GET /designs/:id/ai-services, #969): `{
+     * phaseNumber, serviceId, canRun }`, an empty array for a design with
+     * none. Rejects with the 404 of a design the teacher may not launch.
+     * What the launch wizard checks (#1581).
+     * @returns {Promise<Array<{ phaseNumber: number, serviceId: string, canRun: boolean }>>}
+     */
+    async aiServices(designId) {
+      const path = `${designPath(designId)}/ai-services`;
+      const answer = await api.get(path);
+      if (answer?.status !== 'ok' || !Array.isArray(answer.services)) {
+        throw invalidAnswer(path);
+      }
+      return answer.services;
+    },
+
+    /**
      * The design's case with its sharing details and material (GET
      * /designs/:id/case): `{ id, title, authorFirstname, authorLastname,
      * authorEmail, visibility, licenseCode, attributionText, rightsStatus,

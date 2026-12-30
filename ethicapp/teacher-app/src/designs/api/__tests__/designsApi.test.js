@@ -81,6 +81,21 @@ describe('createDesignsApi reads', () => {
     expect(server.requests().map((request) => request.url))
       .toEqual(['/designs/9/valid', '/designs/9/case', '/designs/10/case', '/licenses', '/languages']);
   });
+
+  it('reads the AI services a launch would run (#1581)', async () => {
+    const services = [{ phaseNumber: 1, serviceId: 'mock', canRun: true }];
+    const server = fakeServer(
+      [200, { status: 'ok', services }],
+      [200, { status: 'ok', result: services }]
+    );
+    const api = createDesignsApi(server.client);
+
+    await expect(api.aiServices(9)).resolves.toEqual(services);
+    await expect(api.aiServices(9)).rejects.toThrow('Unexpected answer from /designs/9/ai-services.');
+    await expect(api.aiServices('x')).rejects.toThrow(TypeError);
+    expect(server.requests().map((request) => request.url))
+      .toEqual(['/designs/9/ai-services', '/designs/9/ai-services']);
+  });
 });
 
 describe('createDesignsApi writes', () => {

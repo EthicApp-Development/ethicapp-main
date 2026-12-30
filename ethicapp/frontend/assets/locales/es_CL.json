@@ -404,6 +404,8 @@
 	"cases_shared_view_copy": "Ver copia",
 	"launch_wizard_launch": "Lanzar actividad",
 	"launch_wizard_used_before": "Usadas antes:",
+	"launch_wizard_load_failed": "No se pudieron cargar tus diseños.",
+	"launch_wizard_retry": "Reintentar",
 	"launch_wizard_ai_title": "Servicios de IA de este diseño",
 	"launch_wizard_ai_switch": "Usar los servicios de IA de este diseño",
 	"launch_wizard_ai_switch_on_help": "Activados por defecto. Puedes desactivarlos solo para esta actividad.",
