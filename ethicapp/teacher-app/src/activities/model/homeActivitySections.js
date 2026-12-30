@@ -3,7 +3,7 @@
 // "Terminadas recientemente", the newest finished ones. Archived activities
 // are left out of both. The rows are those of the Activities page's "En
 // curso" and "Terminadas" tabs (`buildActivityTables`,
-// `helpers/activities-table.js`), so rows with no session id are left out
+// `activitiesTable.js`), so rows with no session id are left out
 // here too, and each section's counts match the page's.
 //
 // Plain functions; the React home's links to the Activities page are

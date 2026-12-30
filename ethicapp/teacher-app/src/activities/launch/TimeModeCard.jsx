@@ -8,7 +8,7 @@ const SUMMARY_ID = 'launch-step-time-summary';
  * shown only for a design with phase durations, with how many phases have
  * one and their planned total, and the three modes, soft preselected.
  *
- * `view` is launchTimeModeView() of launch-time-mode.js.
+ * `view` is launchTimeModeView() of launchTimeMode.js.
  */
 export default function TimeModeCard({ view, value, onChange, disabled }) {
   const { t } = useTranslation();

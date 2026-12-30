@@ -43,7 +43,7 @@ export function selectDesign(state) {
   return design && typeof design === 'object' ? design : null;
 }
 
-/** "initiated", "in_progress", "finished", or null (helpers/activity-bar.js). */
+/** "initiated", "in_progress", "finished", or null (bar/activityBar.js). */
 export function selectActivityStatus(state) {
   return activityStatus(state.descriptor?.status);
 }
@@ -72,7 +72,7 @@ export function selectParticipants(state) {
   return state.users;
 }
 
-/** How many students joined (helpers/activity-bar.js). */
+/** How many students joined (bar/activityBar.js). */
 export function selectStudentCount(state) {
   return connectedStudentCount(state.users);
 }

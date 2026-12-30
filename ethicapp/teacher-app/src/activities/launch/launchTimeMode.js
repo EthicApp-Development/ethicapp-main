@@ -1,7 +1,7 @@
 // The "Time" card of the launch wizard's second step (#1109, epic #1105):
 // how the activity enforces its phase durations. The card is shown only when
 // the design has at least one phase with a duration, as the wizard's preview
-// counts them (`plannedDesignDuration` in helpers/phase-duration.js); phases
+// counts them (`plannedDesignDuration` in phase-duration.js); phases
 // without one run untimed in any mode. The server stores the choice in
 // `sessions.time_mode`, once per activity.
 

@@ -6,14 +6,15 @@
 // or case: every word must appear in one of them, in any order.
 //
 // "En curso" also has the status chips "Todas", "Sin iniciar · n" and "Con
-// fase en curso". A row's status comes from `helpers/activity-list-status.js`,
+// fase en curso". A row's status comes from `activityListStatus.js`,
 // so each chip lists exactly the rows whose Estado column says it. The other
 // tabs have the search only.
 //
-// Both live in the URL beside the tab (`#!/activities?status=not-started&q=`),
-// so Back from the dashboard restores them.
+// Both live in the URL beside the tab
+// (`/teacher/activities?status=not-started&q=`, activitiesQuery.js), so Back
+// from the dashboard restores them.
 //
-// Plain functions over the rows of `helpers/activities-table.js`.
+// Plain functions over the rows of `activitiesTable.js`.
 
 import {
   ACTIVITY_TAB_ONGOING,

@@ -1,9 +1,7 @@
 // The downloads of the activity reports page (#1375, epic #1364): one
 // responses report per item type present in the activity, and the chat
-// transcript by room. Plain functions with no AngularJS dependency. Since the
-// React reports page replaced the AngularJS one (#1580), only the React
-// teacher app uses them, through `@ethicapp/teacher-helpers`; sub-issue 09 of
-// epic #1503 (#1585) moves them there.
+// transcript by room. Plain functions, written for the AngularJS reports
+// page; the React page replaced it (#1580), and they moved here in #1585.
 //
 // Both leave out what corrections replaced (epic #1414): the answers to item
 // instances a phase restart superseded and the chat rooms it closed. With

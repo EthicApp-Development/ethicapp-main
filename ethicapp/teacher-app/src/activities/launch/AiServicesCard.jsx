@@ -66,7 +66,7 @@ function StateLine({ state }) {
  * for this activity; the services by phase; and the "not available" notice
  * for those that cannot run.
  *
- * `view` is launchAiServicesView() of launch-ai-services.js.
+ * `view` is launchAiServicesView() of launchAiServices.js.
  */
 export default function AiServicesCard({ view, enabled, onToggle, disabled }) {
   const { t } = useTranslation();

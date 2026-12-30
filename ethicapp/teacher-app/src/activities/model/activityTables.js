@@ -1,8 +1,7 @@
 // The rows of the Activities page and the home (#1578, epic #1503), built
-// by the AngularJS pages' plain helpers through `@ethicapp/teacher-helpers`
-// (helpers/activities-table.js, activities-filters.js, activity-dates.js),
-// so the React pages and the AngularJS ones show the same rows until
-// sub-issue 09 moves the helpers here.
+// by the AngularJS pages' plain helpers (activitiesTable.js,
+// activitiesFilters.js, activityDates.js), which sub-issue 09 (#1585) moved
+// here once those pages were React.
 //
 // `activityTables` sorts the activities of GET /activities into the three
 // tabs, newest first. Each row is `buildActivityRow`'s: `id` (the session),

@@ -4,10 +4,10 @@
 // status with the "IA" mark, its participants, its code, when it was
 // launched or ended, one visible action and the entries of its "⋯" menu.
 //
-// Plain functions over the rows of GET /activities, so the page's controller
-// only wires them to the template. The status and the tab come from
-// `activity-list-status.js`, the order from `activity-order.js` and the
-// dates from a formatter of `activity-dates.js`.
+// Plain functions over the rows of GET /activities, so the page's components
+// only draw them. The status and the tab come from `activityListStatus.js`,
+// the order from `activityOrder.js` and the dates from a formatter of
+// `activityDates.js`.
 
 import {
   ACTIVITY_TAB_ARCHIVED,
@@ -181,7 +181,7 @@ export function activityMetaParts(activity) {
 
 /**
  * What the Estado column says: the status's key and values from
- * `activityListStatusLabel` (the template translates `modeKey` into the
+ * `activityListStatusLabel` (the page translates `modeKey` into the
  * `mode` value), its id ("not-started", "in-progress" or "finished"), which
  * also picks the icon and its color, and whether its AI services are on.
  */
@@ -247,7 +247,7 @@ export function rowMenuEntries(tab, { code = '', caseId = null, designId = null 
  * When the activity was launched, for the Lanzada column: the cell's label
  * ("hoy, 18:01", "12 oct") and the full date for its hover title.
  * @param {object} activity
- * @param {ReturnType<import("./activity-dates.js").createActivityDateFormatter>} dates
+ * @param {ReturnType<import("./activityDates.js").createActivityDateFormatter>} dates
  */
 export function launchedCell(activity, dates) {
   return {
@@ -278,7 +278,7 @@ export function finishedCell(activity, dates) {
 /**
  * One row of a tab's table.
  * @param {object} activity a row of GET /activities
- * @param {ReturnType<import("./activity-dates.js").createActivityDateFormatter>} dates
+ * @param {ReturnType<import("./activityDates.js").createActivityDateFormatter>} dates
  */
 export function buildActivityRow(activity, dates) {
   const tab = activityTab(activity);
@@ -307,10 +307,10 @@ export function buildActivityRow(activity, dates) {
 
 /**
  * The rows of the three tabs, newest first (#918), for the Activities page
- * and the home (`helpers/home-activities.js`). Activities without a session
+ * and the home (`homeActivitySections.js`). Activities without a session
  * id are left out: no row action could reach them.
  * @param {object[]} activities the rows of GET /activities
- * @param {ReturnType<import("./activity-dates.js").createActivityDateFormatter>} dates
+ * @param {ReturnType<import("./activityDates.js").createActivityDateFormatter>} dates
  * @returns {{ ongoing: object[], finished: object[], archived: object[] }}
  */
 export function buildActivityTables(activities, dates) {

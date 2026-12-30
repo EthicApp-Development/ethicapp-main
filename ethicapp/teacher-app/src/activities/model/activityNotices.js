@@ -1,8 +1,8 @@
 // The notices that follow a row action (#1578, epic #1503): "Código
 // copiado", "Se archivó" with "Deshacer" and "Ver Archivadas", "Se restauró"
 // with "Ver en Terminadas", and why an action failed. They are the
-// AngularJS pages' (helpers/activity-action-feedback.js, through
-// `@ethicapp/teacher-helpers`): `{ messageKey, params, tone, actions }`,
+// AngularJS pages' (activityActionFeedback.js, moved here in #1585):
+// `{ messageKey, params, tone, actions }`,
 // shown one at a time for NOTICE_TIMEOUT_MS. The title is a parameter,
 // rendered as text.
 //

@@ -9,7 +9,7 @@ export const LIST_STATES = Object.freeze({
 });
 
 /**
- * The teacher's designs as `designStepNeeded` (helpers/activities-empty-page.js)
+ * The teacher's designs as `designStepNeeded` (activitiesEmptyPage.js)
  * reads them, over the designs API: its `loadDesigns`, then `getDesigns`. A
  * failed request rejects, and the helper then keeps the design step.
  */

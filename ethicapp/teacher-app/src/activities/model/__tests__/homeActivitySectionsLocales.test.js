@@ -1,5 +1,6 @@
-// The texts of the home's two activities sections (#1096): "Actividades en
-// curso", "Terminadas recientemente" and their links to Actividades.
+// The texts of the home's two activities sections (#1096, React since #1584):
+// "Actividades en curso", "Terminadas recientemente" and their links to the
+// Activities page.
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import enUSSource from '@ethicapp/teacher-locales/en_US.json?raw';

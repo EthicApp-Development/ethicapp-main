@@ -3,7 +3,7 @@ import { ACTIVITY_TAB_ONGOING } from '../model/index.js';
 import ActivityRow from './ActivityRow.jsx';
 
 // The code's column, in "En curso" only (tableColumns of
-// helpers/activities-table.js).
+// model/activitiesTable.js).
 const COLUMN_CODE = 'code';
 
 const CAPTION_KEYS = Object.freeze({
