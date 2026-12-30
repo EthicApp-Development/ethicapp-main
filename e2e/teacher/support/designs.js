@@ -388,8 +388,8 @@ export class TeacherDesigns {
 
     /** Shows the design's data in the editor: its title, case and language. */
     async showDesignData() {
-        await this.outline.getByRole("button", { name: startsWith(this.t("design_editor_design_data")) })
-            .click();
+        const designData = startsWith(this.t("design_editor_design_data"));
+        await this.outline.getByRole("button", { name: designData }).click();
         await expect(this.titleField).toBeVisible();
     }
 
@@ -449,7 +449,8 @@ export class TeacherDesigns {
         await this.page.evaluate(() => new Promise(resolve => {
             requestAnimationFrame(() => requestAnimationFrame(resolve));
         }));
-        await expect(this.saveState).toHaveAttribute("data-save-status", "saved", { timeout: 15_000 });
+        await expect(this.saveState)
+            .toHaveAttribute("data-save-status", "saved", { timeout: 15_000 });
         await expect(this.saveState).toContainText(this.t("design_editor_saving_saved"));
     }
 
@@ -464,8 +465,9 @@ export class TeacherDesigns {
 // not its "⋯" menu, "Acciones de la fase 2" ("Phase 2 actions" in English).
 function phaseRowName(t, number = null) {
     const phase = number === null ? "\\d+" : String(number);
-    const heading = escapeRegExp(t("design_editor_phase_name", { number: "@" })).replace("@", phase);
-    const menu = escapeRegExp(t("design_editor_phase_menu_label", { number: "@" })).replace("@", phase);
+    const pattern = key => escapeRegExp(t(key, { number: "@" })).replace("@", phase);
+    const heading = pattern("design_editor_phase_name");
+    const menu = pattern("design_editor_phase_menu_label");
     return new RegExp(`^(?!${menu}$)${heading}(?!\\d)`);
 }
 
@@ -505,7 +507,8 @@ class DesignPhase {
 
     /** The phase's row in the editor's outline. */
     get outlineRow() {
-        return this.designs.outline.getByRole("button", { name: phaseRowName(this.t, this.number) });
+        return this.designs.outline
+            .getByRole("button", { name: phaseRowName(this.t, this.number) });
     }
 
     /** Selects the phase in the editor's outline, which shows it. */
@@ -639,7 +642,8 @@ class DesignQuestion {
     }
 
     cardButton(key) {
-        return this.card.getByRole("button", { name: this.t(key, { code: this.code }), exact: true });
+        return this.card
+            .getByRole("button", { name: this.t(key, { code: this.code }), exact: true });
     }
 
     async duplicate() {
