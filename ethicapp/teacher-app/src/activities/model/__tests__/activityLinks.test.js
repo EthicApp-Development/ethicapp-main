@@ -17,16 +17,22 @@ import {
 const ALL_REACT = Object.freeze({ activities: true, reports: true, launchWizard: true });
 
 describe('the activities pages\' links', () => {
-  it('keep the Activities page, the reports page and the launch wizard on AngularJS until their switches', () => {
-    expect(REACT_ACTIVITY_PAGES).toEqual({ activities: false, reports: false });
+  it('lead to the React Activities page, and keep the reports page and the launch wizard on AngularJS until their switches', () => {
+    expect(REACT_ACTIVITY_PAGES).toEqual({ activities: true, reports: false });
     expect(ACTIVITY_LINK_PAGES).toEqual({
-      activities: false, reports: false, launchWizard: REACT_DESIGN_PAGES.launchWizard
+      activities: true, reports: false, launchWizard: REACT_DESIGN_PAGES.launchWizard
     });
-    expect(activitiesPageTarget()).toEqual({ kind: 'angular', href: '/home#!/activities' });
-    expect(activitiesPageTarget({ tab: 'archived', query: 'salud' })).toEqual({ kind: 'angular', href: '/home#!/activities?tab=archived&q=salud' });
+    expect(activitiesPageTarget()).toEqual({ kind: 'react', to: '/activities' });
+    expect(activitiesPageTarget({ tab: 'archived', query: 'salud' })).toEqual({ kind: 'react', to: '/activities?tab=archived&q=salud' });
     expect(activityReportsTarget(12)).toEqual({ kind: 'angular', href: '/home#!/activities/12/reports' });
     expect(activityLaunchTarget(41)).toEqual({ kind: 'angular', href: '/home#!/activities/new/41' });
     expect(activityLaunchTarget()).toEqual({ kind: 'angular', href: '/home#!/activities/new' });
+  });
+
+  it('lead to the AngularJS Activities page with its flag off', () => {
+    const angularOnly = { activities: false, reports: false, launchWizard: false };
+    expect(activitiesPageTarget({}, angularOnly)).toEqual({ kind: 'angular', href: '/home#!/activities' });
+    expect(activitiesPageTarget({ tab: 'archived', query: 'salud' }, angularOnly)).toEqual({ kind: 'angular', href: '/home#!/activities?tab=archived&q=salud' });
   });
 
   it('lead to the React pages once their flags are on', () => {
@@ -50,8 +56,9 @@ describe('the activities pages\' links', () => {
     expect(casePageTarget(7)).toEqual({ kind: 'angular', href: '/home#!/cases/7' });
   });
 
-  it('give the home its links to the Activities page, as the AngularJS home has them', () => {
-    expect(homeActivityTargets()).toEqual({
+  it('give the home its links to the Activities page', () => {
+    expect(homeActivityTargets()).toEqual(homeActivityTargets(ALL_REACT));
+    expect(homeActivityTargets({ activities: false, reports: false, launchWizard: false })).toEqual({
       ongoing: { kind: 'angular', href: '/home#!/activities' },
       notStarted: { kind: 'angular', href: '/home#!/activities?status=not-started' },
       finished: { kind: 'angular', href: '/home#!/activities?tab=finished' }

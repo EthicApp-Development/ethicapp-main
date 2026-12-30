@@ -309,9 +309,9 @@ describe("activity row actions, archive notices", () => {
         const actions = fixture.create({ currentTab: () => "finished" });
         await archive(fixture, actions);
         await actions.runNoticeAction(linkOf(actions.notice, "show-archived"));
-        // `#!/activities?tab=archived`, with no other search.
-        assert.deepEqual(fixture.calls.locations,
-            [{ path: "/activities", search: { tab: "archived" } }]);
+        // The React page (#1579) on Archivadas, with no other search.
+        assert.deepEqual(fixture.calls.navigated, ["/teacher/activities?tab=archived"]);
+        assert.deepEqual(fixture.calls.locations, []);
         assert.equal(actions.notice, null);
     });
 
@@ -321,8 +321,8 @@ describe("activity row actions, archive notices", () => {
         const archived = fixture.rowOf(5, "archived");
         await actions.run(archived, archived.primary);
         await actions.runNoticeAction(linkOf(actions.notice, "show-finished"));
-        assert.deepEqual(fixture.calls.locations,
-            [{ path: "/activities", search: { tab: "finished" } }]);
+        assert.deepEqual(fixture.calls.navigated, ["/teacher/activities?tab=finished"]);
+        assert.deepEqual(fixture.calls.locations, []);
     });
 
     it("opens a tab with the page's own showTab", async () => {
