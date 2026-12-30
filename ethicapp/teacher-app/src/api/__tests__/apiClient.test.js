@@ -226,3 +226,139 @@ describe('classifyApiError', () => {
     expect(classifyApiError(new Error('bug'))).toEqual({ kind: 'application', requestId: null });
   });
 });
+
+// An XMLHttpRequest that records what it was asked to send and answers when
+// the test says so.
+class FakeXhr {
+  constructor() {
+    this.listeners = {};
+    this.uploadListeners = {};
+    this.headers = {};
+    this.upload = { addEventListener: (type, listener) => { this.uploadListeners[type] = listener; } };
+    this.status = 0;
+    this.responseText = '';
+    this.responseHeaders = {};
+  }
+
+  addEventListener(type, listener) {
+    this.listeners[type] = listener;
+  }
+
+  open(method, url) {
+    this.method = method;
+    this.url = url;
+  }
+
+  setRequestHeader(name, value) {
+    this.headers[name] = value;
+  }
+
+  getResponseHeader(name) {
+    return this.responseHeaders[name.toLowerCase()] ?? null;
+  }
+
+  send(body) {
+    this.body = body;
+  }
+
+  abort() {
+    this.listeners.abort?.();
+  }
+
+  progress(loaded, total) {
+    this.uploadListeners.progress?.({ loaded, total, lengthComputable: true });
+  }
+
+  answer(status, body, headers = { 'content-type': 'application/json; charset=utf-8' }) {
+    this.status = status;
+    this.responseText = body === undefined ? '' : JSON.stringify(body);
+    this.responseHeaders = headers;
+    this.listeners.load?.();
+  }
+
+  fail() {
+    this.listeners.error?.();
+  }
+}
+
+function uploadClient() {
+  const xhrs = [];
+  const onExpired = vi.fn();
+  const client = createApiClient({
+    fetch: vi.fn(),
+    onExpired,
+    createXhr: () => {
+      const xhr = new FakeXhr();
+      xhrs.push(xhr);
+      return xhr;
+    }
+  });
+  return { client, xhrs, onExpired };
+}
+
+describe('createApiClient upload', () => {
+  it('posts the body as it is with $http\'s Accept header, reports progress and resolves to the JSON body', async () => {
+    const { client, xhrs } = uploadClient();
+    const onProgress = vi.fn();
+    const form = new FormData();
+
+    const answer = client.upload('/takeout/imports', form, { onProgress });
+    const [xhr] = xhrs;
+    xhr.progress(5, 10);
+    xhr.answer(201, { import: { id: 4 } });
+
+    await expect(answer).resolves.toEqual({ import: { id: 4 } });
+    expect(xhr.method).toBe('POST');
+    expect(xhr.url).toBe('/takeout/imports');
+    expect(xhr.headers).toEqual({ Accept: ACCEPT_HEADER });
+    expect(xhr.body).toBe(form);
+    expect(onProgress).toHaveBeenCalledWith({ loaded: 5, total: 10, lengthComputable: true });
+  });
+
+  it('rejects a refusal with an ApiError carrying its code, body and request id', async () => {
+    const { client, xhrs, onExpired } = uploadClient();
+
+    const answer = client.upload('/takeout/imports', new FormData());
+    xhrs[0].answer(413, { code: 'PACKAGE_TOO_LARGE', maxBytes: 10 },
+      { 'content-type': 'application/json', 'x-request-id': 'req-9' });
+    const error = await rejectionOf(answer);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      kind: API_ERROR_KINDS.APPLICATION,
+      status: 413,
+      code: 'PACKAGE_TOO_LARGE',
+      body: { code: 'PACKAGE_TOO_LARGE', maxBytes: 10 },
+      requestId: 'req-9',
+      method: 'POST'
+    });
+    expect(onExpired).not.toHaveBeenCalled();
+  });
+
+  it('reports a 401 as expired and a failed connection as a network error', async () => {
+    const { client, xhrs, onExpired } = uploadClient();
+
+    const expired = client.upload('/takeout/imports', new FormData());
+    xhrs[0].answer(401, { status: 'unauthenticated' });
+    const network = client.upload('/takeout/imports', new FormData());
+    xhrs[1].fail();
+
+    expect((await rejectionOf(expired)).kind).toBe(API_ERROR_KINDS.EXPIRED);
+    expect(onExpired).toHaveBeenCalledTimes(1);
+    const error = await rejectionOf(network);
+    expect(error.kind).toBe(API_ERROR_KINDS.NETWORK);
+    expect(error.status).toBeNull();
+  });
+
+  it('rejects an aborted upload with the AbortError', async () => {
+    const { client, xhrs } = uploadClient();
+    const controller = new AbortController();
+
+    const answer = client.upload('/takeout/imports', new FormData(), { signal: controller.signal });
+    controller.abort();
+    const error = await rejectionOf(answer);
+
+    expect(error.name).toBe('AbortError');
+    expect(xhrs).toHaveLength(1);
+  });
+});

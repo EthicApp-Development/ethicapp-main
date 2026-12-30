@@ -52,6 +52,17 @@ export function createCasesApi(api) {
     },
 
     /**
+     * The teacher's archived cases (GET /cases?scope=archived), each with
+     * its `caseUuid`, as CasesCatalogService.loadArchivedCases reads them.
+     * The takeout import's summary links an imported case to the Archived
+     * tab when it is one of them (#1582).
+     * @returns {Promise<object[]>}
+     */
+    async archived() {
+      return okResult(await api.get('/cases', { query: { scope: 'archived' } }), '/cases', Array.isArray);
+    },
+
+    /**
      * Saves the teacher's case's visibility, license and rights (PATCH
      * /cases/:id/sharing), as the case publication dialog of the designs
      * page does before publishing a design (#1009). Only the fields given
