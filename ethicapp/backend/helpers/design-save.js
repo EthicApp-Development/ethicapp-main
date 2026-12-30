@@ -32,7 +32,11 @@ import * as rpg2 from "../db/rest-pg-2.js";
 import { checkDesignCase } from "./design-case-association.js";
 import { scheduleDesignAnalyses } from "./design-analyses-lifecycle-helper.js";
 import { DESIGN_HOOK_TRIGGERS } from "./design-analysis-hooks.js";
-import { invalidDesignDocumentRefusal, validateDesign } from "./design-validation.js";
+import {
+    completenessOfValidation,
+    invalidDesignDocumentRefusal,
+    validateDesign,
+} from "./design-validation.js";
 import {
     designCaseLockedRefusal,
     designChangedRefusal,
@@ -159,8 +163,8 @@ export function validateDesignForSave(document) {
  * @param {number} request.designId
  * @param {number} request.userId
  * @param {Object} request.document - The document to store, exactly as given.
- * @param {{ completenessErrors: Object[] }} request.validation - From
- *     validateDesignForSave(), without shape errors.
+ * @param {{ shapeErrors: Object[], completenessErrors: Object[] }} request.validation -
+ *     From validateDesignForSave(), without shape errors.
  * @param {unknown} [request.requestedCaseId] - The case to store, as a request
  *     sends it; undefined keeps the stored case.
  * @param {string} [request.visibility] - Undefined keeps the stored one, and
@@ -182,7 +186,8 @@ export function validateDesignForSave(document) {
  * @param {Function} [dependencies.save] - saveDesignContent().
  * @param {Function} [dependencies.scheduleAnalyses] - scheduleDesignAnalyses().
  * @returns {Promise<{ saved: true, warnings: Object[], caseInputs: Object[],
- *     contentRevision: number|null }
+ *     contentRevision: number|null, complete: boolean,
+ *     completenessErrors: Object[] }
  *     | { saved: false, refusal: { status: number, body: Object } }
  *     | { saved: false, reason: "design-changed" }>} The last only for a
  *     carry, with nothing written.
@@ -206,6 +211,8 @@ export async function updateDesign({
     scheduleAnalyses = scheduleDesignAnalyses,
 } = {}) {
     const refused = refusal => ({ saved: false, refusal });
+    // What the save stores, and so what GET /designs/:id answers after it.
+    const completeness = completenessOfValidation(validation);
 
     // Fetch the design and check permissions
     const existingDesign = await rpg2.singleSQL({
@@ -295,8 +302,8 @@ export async function updateDesign({
         attributionText: attributionText ?? existingDesign.attribution_text ?? null,
         languageCode:    normalizeLanguageCode(languageCode,
             existingDesign.language_code || DEFAULT_LANGUAGE_CODE),
-        complete:           validation.completenessErrors.length === 0,
-        completenessErrors: validation.completenessErrors,
+        complete:           completeness.complete,
+        completenessErrors: completeness.completenessErrors,
         ...(expectedContentRevision !== undefined ? { expectedContentRevision } : {}),
         ...(carry ? { carry } : {}),
     });
@@ -323,5 +330,6 @@ export async function updateDesign({
         warnings:        configurationCheck.warnings,
         caseInputs:      caseInputCheck.inputs,
         contentRevision: saved.contentRevision ?? null,
+        ...completeness,
     };
 }

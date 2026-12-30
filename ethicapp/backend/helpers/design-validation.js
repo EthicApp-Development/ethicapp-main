@@ -153,7 +153,18 @@ export function validateDesign(document, { registry = getItemTypeRegistry() } = 
  * @returns {{ complete: boolean|null, completenessErrors: Array<object>|null }}
  */
 export function designCompleteness(document, options) {
-    const { shapeErrors, completenessErrors } = validateDesign(document, options);
+    return completenessOfValidation(validateDesign(document, options));
+}
+
+/**
+ * The completeness a validation stores with its document, as
+ * designCompleteness() gives it: what a save writes to `designs.complete` and
+ * `designs.completeness_errors`, and so what GET /designs/:id then answers.
+ * @param {{ shapeErrors: Array<object>, completenessErrors: Array<object> }} validation
+ *   from validateDesign
+ * @returns {{ complete: boolean|null, completenessErrors: Array<object>|null }}
+ */
+export function completenessOfValidation({ shapeErrors, completenessErrors }) {
     if (shapeErrors.length > 0) {
         return { complete: null, completenessErrors: null };
     }
