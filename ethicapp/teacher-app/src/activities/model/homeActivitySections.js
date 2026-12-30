@@ -10,22 +10,22 @@
 // `homeActivityTargets` (activities/model/homeActivities.js).
 
 import {
-    ACTIVITY_TAB_FINISHED,
-    ACTIVITY_TAB_ONGOING,
-    ACTIVITY_TABS,
-} from "./activitiesTable.js";
+  ACTIVITY_TAB_FINISHED,
+  ACTIVITY_TAB_ONGOING,
+  ACTIVITY_TABS,
+} from './activitiesTable.js';
 import {
-    ACTIVITIES_FILTER_NOT_STARTED,
-    statusFilterCounts,
-} from "./activitiesFilters.js";
+  ACTIVITIES_FILTER_NOT_STARTED,
+  statusFilterCounts,
+} from './activitiesFilters.js';
 
 // How many rows each section shows (epic decision of 2026-11-04).
 export const HOME_ONGOING_ROWS = 5;
 export const HOME_FINISHED_ROWS = 3;
 
 function rowsOf(tables, tab) {
-    const rows = tables?.[tab];
-    return Array.isArray(rows) ? rows : [];
+  const rows = tables?.[tab];
+  return Array.isArray(rows) ? rows : [];
 }
 
 /**
@@ -34,7 +34,7 @@ function rowsOf(tables, tab) {
  * `…_other` otherwise.
  */
 export function countedKey(base, count) {
-    return `${base}_${count === 1 ? "one" : "other"}`;
+  return `${base}_${count === 1 ? 'one' : 'other'}`;
 }
 
 /**
@@ -55,27 +55,27 @@ export function countedKey(base, count) {
  * }}
  */
 export function homeActivitySections(tables) {
-    const ongoing = rowsOf(tables, ACTIVITY_TAB_ONGOING);
-    const finished = rowsOf(tables, ACTIVITY_TAB_FINISHED);
-    const viewOngoingKey = countedKey("home_activities_view_ongoing", ongoing.length);
-    return {
-        ongoing: {
-            rows:          ongoing.slice(0, HOME_ONGOING_ROWS),
-            total:         ongoing.length,
-            // As the "Sin iniciar" chip of Actividades counts them.
-            notStarted:    statusFilterCounts(ongoing)[ACTIVITIES_FILTER_NOT_STARTED],
-            viewAllKey:    viewOngoingKey,
-            // "Ver las 53 actividades en curso"; "Ver la actividad en curso"
-            // for one.
-            countTitleKey: ongoing.length === 1
-                ? viewOngoingKey
-                : "home_activities_ongoing_count_title",
-        },
-        finished: {
-            rows:       finished.slice(0, HOME_FINISHED_ROWS),
-            total:      finished.length,
-            viewAllKey: countedKey("home_activities_view_finished", finished.length),
-        },
-        hasNoActivities: ACTIVITY_TABS.every(tab => rowsOf(tables, tab).length === 0),
-    };
+  const ongoing = rowsOf(tables, ACTIVITY_TAB_ONGOING);
+  const finished = rowsOf(tables, ACTIVITY_TAB_FINISHED);
+  const viewOngoingKey = countedKey('home_activities_view_ongoing', ongoing.length);
+  return {
+    ongoing: {
+      rows:          ongoing.slice(0, HOME_ONGOING_ROWS),
+      total:         ongoing.length,
+      // As the "Sin iniciar" chip of Actividades counts them.
+      notStarted:    statusFilterCounts(ongoing)[ACTIVITIES_FILTER_NOT_STARTED],
+      viewAllKey:    viewOngoingKey,
+      // "Ver las 53 actividades en curso"; "Ver la actividad en curso"
+      // for one.
+      countTitleKey: ongoing.length === 1
+        ? viewOngoingKey
+        : 'home_activities_ongoing_count_title',
+    },
+    finished: {
+      rows:       finished.slice(0, HOME_FINISHED_ROWS),
+      total:      finished.length,
+      viewAllKey: countedKey('home_activities_view_finished', finished.length),
+    },
+    hasNoActivities: ACTIVITY_TABS.every(tab => rowsOf(tables, tab).length === 0),
+  };
 }

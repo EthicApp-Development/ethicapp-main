@@ -13,44 +13,44 @@
 // Rows added to the catalog by a launch, before the list is loaded again,
 // carry no current phase and read as not started.
 
-import { activityStatus, phaseModeKey } from "../../dashboard/bar/activityBar.js";
+import { activityStatus, phaseModeKey } from '../../dashboard/bar/activityBar.js';
 
-export const LIST_STATUS_NOT_STARTED = "not-started";
-export const LIST_STATUS_IN_PROGRESS = "in-progress";
-export const LIST_STATUS_FINISHED = "finished";
+export const LIST_STATUS_NOT_STARTED = 'not-started';
+export const LIST_STATUS_IN_PROGRESS = 'in-progress';
+export const LIST_STATUS_FINISHED = 'finished';
 
 // The tabs of the page: "En curso" holds every activity that is not finished
 // and not archived, started or not; "Terminadas" the finished ones that are
 // not archived; "Archivadas" the archived ones.
-export const ACTIVITY_TAB_ONGOING = "ongoing";
-export const ACTIVITY_TAB_FINISHED = "finished";
-export const ACTIVITY_TAB_ARCHIVED = "archived";
+export const ACTIVITY_TAB_ONGOING = 'ongoing';
+export const ACTIVITY_TAB_FINISHED = 'finished';
+export const ACTIVITY_TAB_ARCHIVED = 'archived';
 
 export const ACTIVITY_TABS = Object.freeze([
-    ACTIVITY_TAB_ONGOING,
-    ACTIVITY_TAB_FINISHED,
-    ACTIVITY_TAB_ARCHIVED,
+  ACTIVITY_TAB_ONGOING,
+  ACTIVITY_TAB_FINISHED,
+  ACTIVITY_TAB_ARCHIVED,
 ]);
 
-const NOT_STARTED_KEY = "activities_status_not_started";
+const NOT_STARTED_KEY = 'activities_status_not_started';
 // An activity in progress whose phase is not known reads "En curso".
-const IN_PROGRESS_KEY = "in_progress";
-const PHASE_LABEL_KEY = "activity_bar_phase_label";
-const FINISHED_KEY = "finished";
+const IN_PROGRESS_KEY = 'in_progress';
+const PHASE_LABEL_KEY = 'activity_bar_phase_label';
+const FINISHED_KEY = 'finished';
 
 function phaseOf(activity) {
-    const number = Number(activity?.currentPhase?.number);
-    if (!Number.isInteger(number) || number < 1) {
-        return null;
-    }
+  const number = Number(activity?.currentPhase?.number);
+  if (!Number.isInteger(number) || number < 1) {
+    return null;
+  }
 
-    const count = Number(activity?.phaseCount);
-    return {
-        number,
-        // A design never has fewer phases than the one running, as in the bar.
-        total: Number.isInteger(count) && count > number ? count : number,
-        mode:  activity.currentPhase.mode === "team" ? "team" : "individual",
-    };
+  const count = Number(activity?.phaseCount);
+  return {
+    number,
+    // A design never has fewer phases than the one running, as in the bar.
+    total: Number.isInteger(count) && count > number ? count : number,
+    mode:  activity.currentPhase.mode === 'team' ? 'team' : 'individual',
+  };
 }
 
 /**
@@ -63,16 +63,16 @@ function phaseOf(activity) {
  * }}
  */
 export function activityListStatus(activity) {
-    const status = activityStatus(activity?.status);
-    if (status === "finished") {
-        return { id: LIST_STATUS_FINISHED, phase: null };
-    }
+  const status = activityStatus(activity?.status);
+  if (status === 'finished') {
+    return { id: LIST_STATUS_FINISHED, phase: null };
+  }
 
-    const phase = phaseOf(activity);
-    if (phase || status === "in_progress") {
-        return { id: LIST_STATUS_IN_PROGRESS, phase };
-    }
-    return { id: LIST_STATUS_NOT_STARTED, phase: null };
+  const phase = phaseOf(activity);
+  if (phase || status === 'in_progress') {
+    return { id: LIST_STATUS_IN_PROGRESS, phase };
+  }
+  return { id: LIST_STATUS_NOT_STARTED, phase: null };
 }
 
 /**
@@ -82,12 +82,12 @@ export function activityListStatus(activity) {
  * @returns {"ongoing"|"finished"|"archived"}
  */
 export function activityTab(activity) {
-    if (activity?.archived === true) {
-        return ACTIVITY_TAB_ARCHIVED;
-    }
-    return activityListStatus(activity).id === LIST_STATUS_FINISHED
-        ? ACTIVITY_TAB_FINISHED
-        : ACTIVITY_TAB_ONGOING;
+  if (activity?.archived === true) {
+    return ACTIVITY_TAB_ARCHIVED;
+  }
+  return activityListStatus(activity).id === LIST_STATUS_FINISHED
+    ? ACTIVITY_TAB_FINISHED
+    : ACTIVITY_TAB_ONGOING;
 }
 
 /**
@@ -100,19 +100,19 @@ export function activityTab(activity) {
  * @returns {{ key: string, params: object, modeKey: string|null }}
  */
 export function activityListStatusLabel(listStatus) {
-    if (listStatus?.id === LIST_STATUS_FINISHED) {
-        return { key: FINISHED_KEY, params: {}, modeKey: null };
+  if (listStatus?.id === LIST_STATUS_FINISHED) {
+    return { key: FINISHED_KEY, params: {}, modeKey: null };
+  }
+  if (listStatus?.id === LIST_STATUS_IN_PROGRESS) {
+    const phase = listStatus.phase;
+    if (!phase) {
+      return { key: IN_PROGRESS_KEY, params: {}, modeKey: null };
     }
-    if (listStatus?.id === LIST_STATUS_IN_PROGRESS) {
-        const phase = listStatus.phase;
-        if (!phase) {
-            return { key: IN_PROGRESS_KEY, params: {}, modeKey: null };
-        }
-        return {
-            key:     PHASE_LABEL_KEY,
-            params:  { number: phase.number, total: phase.total },
-            modeKey: phaseModeKey(phase.mode),
-        };
-    }
-    return { key: NOT_STARTED_KEY, params: {}, modeKey: null };
+    return {
+      key:     PHASE_LABEL_KEY,
+      params:  { number: phase.number, total: phase.total },
+      modeKey: phaseModeKey(phase.mode),
+    };
+  }
+  return { key: NOT_STARTED_KEY, params: {}, modeKey: null };
 }

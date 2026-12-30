@@ -14,34 +14,34 @@
 // The translation key of each item type's name; another type gets the
 // generic one.
 const ITEM_TYPE_LABEL_KEYS = Object.freeze({
-    "semantic-differential": "activity_reports_item_type_semantic_differential",
-    "rankable-list":         "activity_reports_item_type_rankable_list",
+  'semantic-differential': 'activity_reports_item_type_semantic_differential',
+  'rankable-list':         'activity_reports_item_type_rankable_list',
 });
-export const OTHER_ITEM_TYPE_LABEL_KEY = "activity_reports_item_type_other";
+export const OTHER_ITEM_TYPE_LABEL_KEY = 'activity_reports_item_type_other';
 
 /** The translation key that names `itemType` on the page. */
 export function itemTypeLabelKey(itemType) {
-    return Object.hasOwn(ITEM_TYPE_LABEL_KEYS, itemType)
-        ? ITEM_TYPE_LABEL_KEYS[itemType]
-        : OTHER_ITEM_TYPE_LABEL_KEY;
+  return Object.hasOwn(ITEM_TYPE_LABEL_KEYS, itemType)
+    ? ITEM_TYPE_LABEL_KEYS[itemType]
+    : OTHER_ITEM_TYPE_LABEL_KEY;
 }
 
 /** GET /activity/:session_id/reports: the activity's item types. */
 export function reportsUrl(sessionId) {
-    return `/activity/${encodeURIComponent(sessionId)}/reports`;
+  return `/activity/${encodeURIComponent(sessionId)}/reports`;
 }
 
 /** The responses CSV of one item type, every iteration of each response. */
 export function responsesReportUrl(sessionId, itemType, { includeSuperseded = false } = {}) {
-    return `/activity/${encodeURIComponent(sessionId)}/full_report`
+  return `/activity/${encodeURIComponent(sessionId)}/full_report`
         + `?item_type=${encodeURIComponent(itemType)}`
-        + (includeSuperseded === true ? "&include_superseded=true" : "");
+        + (includeSuperseded === true ? '&include_superseded=true' : '');
 }
 
 /** The chat transcript CSV of the activity's rooms. */
 export function chatTranscriptUrl(sessionId, { includeSuperseded = false } = {}) {
-    return `/activity/${encodeURIComponent(sessionId)}/chat_transcript`
-        + (includeSuperseded === true ? "?include_superseded=true" : "");
+  return `/activity/${encodeURIComponent(sessionId)}/chat_transcript`
+        + (includeSuperseded === true ? '?include_superseded=true' : '');
 }
 
 /**
@@ -49,6 +49,6 @@ export function chatTranscriptUrl(sessionId, { includeSuperseded = false } = {})
  * repetitions; [] for a body that has none.
  */
 export function reportItemTypes(body) {
-    const itemTypes = Array.isArray(body?.itemTypes) ? body.itemTypes : [];
-    return [...new Set(itemTypes.filter(type => typeof type === "string" && type !== ""))];
+  const itemTypes = Array.isArray(body?.itemTypes) ? body.itemTypes : [];
+  return [...new Set(itemTypes.filter(type => typeof type === 'string' && type !== ''))];
 }

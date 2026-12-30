@@ -6,22 +6,22 @@
 // A plain function over the payload of GET /activities (and the activities
 // POST /activities adds to the catalog, which spell their ids in lowercase).
 
-import { normalizeActivityDescription } from "@ethicapp/common/activity-description.js";
+import { normalizeActivityDescription } from '@ethicapp/common/activity-description.js';
 
 // How many previous descriptions are offered.
 export const PREVIOUS_DESCRIPTIONS_LIMIT = 5;
 
 function timestampOf(value) {
-    if (value === null || value === undefined || value === "") {
-        return null;
-    }
-    const time = new Date(value).getTime();
-    return Number.isNaN(time) ? null : time;
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? null : time;
 }
 
 function sessionIdOf(activity) {
-    const id = Number(activity?.sessionId ?? activity?.sessionid);
-    return Number.isFinite(id) ? id : 0;
+  const id = Number(activity?.sessionId ?? activity?.sessionid);
+  return Number.isFinite(id) ? id : 0;
 }
 
 /**
@@ -36,36 +36,36 @@ function sessionIdOf(activity) {
  * @returns {string[]}
  */
 export function previousDescriptions(activities, limit = PREVIOUS_DESCRIPTIONS_LIMIT) {
-    const ordered = (Array.isArray(activities) ? activities : [])
-        .map(activity => ({
-            description: normalizeActivityDescription(activity?.description),
-            time:        timestampOf(activity?.time),
-            sessionId:   sessionIdOf(activity),
-        }))
-        .filter(entry => entry.description !== "")
-        .sort((left, right) => {
-            if (left.time !== right.time) {
-                if (left.time === null) {
-                    return 1;
-                }
-                if (right.time === null) {
-                    return -1;
-                }
-                return right.time - left.time;
-            }
-            return right.sessionId - left.sessionId;
-        });
+  const ordered = (Array.isArray(activities) ? activities : [])
+    .map(activity => ({
+      description: normalizeActivityDescription(activity?.description),
+      time:        timestampOf(activity?.time),
+      sessionId:   sessionIdOf(activity),
+    }))
+    .filter(entry => entry.description !== '')
+    .sort((left, right) => {
+      if (left.time !== right.time) {
+        if (left.time === null) {
+          return 1;
+        }
+        if (right.time === null) {
+          return -1;
+        }
+        return right.time - left.time;
+      }
+      return right.sessionId - left.sessionId;
+    });
 
-    const seen = new Set();
-    const result = [];
-    for (const { description } of ordered) {
-        if (result.length >= limit) {
-            break;
-        }
-        if (!seen.has(description)) {
-            seen.add(description);
-            result.push(description);
-        }
+  const seen = new Set();
+  const result = [];
+  for (const { description } of ordered) {
+    if (result.length >= limit) {
+      break;
     }
-    return result;
+    if (!seen.has(description)) {
+      seen.add(description);
+      result.push(description);
+    }
+  }
+  return result;
 }

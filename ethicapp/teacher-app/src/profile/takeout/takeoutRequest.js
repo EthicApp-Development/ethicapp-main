@@ -14,14 +14,14 @@
 export const TAKEOUT_POLL_INTERVAL_MS = 10 * 1000;
 
 export const TAKEOUT_STATE = Object.freeze({
-    NONE:        "none",
-    IN_PROGRESS: "in_progress",
-    READY:       "ready",
-    FAILED:      "failed",
-    EXPIRED:     "expired",
+  NONE:        'none',
+  IN_PROGRESS: 'in_progress',
+  READY:       'ready',
+  FAILED:      'failed',
+  EXPIRED:     'expired',
 });
 
-const IN_PROGRESS_STATUSES = new Set(["requested", "processing"]);
+const IN_PROGRESS_STATUSES = new Set(['requested', 'processing']);
 
 /**
  * The section's state for a request.
@@ -30,24 +30,24 @@ const IN_PROGRESS_STATUSES = new Set(["requested", "processing"]);
  * @returns {string} One of TAKEOUT_STATE.
  */
 export function takeoutState(request, nowMs = Date.now()) {
-    if (!request || typeof request !== "object") {
-        return TAKEOUT_STATE.NONE;
-    }
-    if (IN_PROGRESS_STATUSES.has(request.status)) {
-        return TAKEOUT_STATE.IN_PROGRESS;
-    }
-    if (request.status === "ready") {
-        const expiresAt = Date.parse(request.expiresAt);
-        return Number.isFinite(expiresAt) && expiresAt <= nowMs
-            ? TAKEOUT_STATE.EXPIRED
-            : TAKEOUT_STATE.READY;
-    }
-    if (request.status === "failed") {
-        return TAKEOUT_STATE.FAILED;
-    }
-    // "expired", and any status this page does not know yet: the teacher
-    // can ask for a new package.
-    return TAKEOUT_STATE.EXPIRED;
+  if (!request || typeof request !== 'object') {
+    return TAKEOUT_STATE.NONE;
+  }
+  if (IN_PROGRESS_STATUSES.has(request.status)) {
+    return TAKEOUT_STATE.IN_PROGRESS;
+  }
+  if (request.status === 'ready') {
+    const expiresAt = Date.parse(request.expiresAt);
+    return Number.isFinite(expiresAt) && expiresAt <= nowMs
+      ? TAKEOUT_STATE.EXPIRED
+      : TAKEOUT_STATE.READY;
+  }
+  if (request.status === 'failed') {
+    return TAKEOUT_STATE.FAILED;
+  }
+  // "expired", and any status this page does not know yet: the teacher
+  // can ask for a new package.
+  return TAKEOUT_STATE.EXPIRED;
 }
 
 /**
@@ -56,16 +56,16 @@ export function takeoutState(request, nowMs = Date.now()) {
  * @param {string|null} errorCode
  */
 export function takeoutErrorKey(errorCode) {
-    if (errorCode === "PACKAGE_BUILD_FAILED") {
-        return "takeout_error_build_failed";
-    }
-    if (errorCode === "REQUEST_TIMED_OUT") {
-        return "takeout_error_timed_out";
-    }
-    if (typeof errorCode === "string" && errorCode.startsWith("FS_")) {
-        return "takeout_error_storage";
-    }
-    return "takeout_error_unknown";
+  if (errorCode === 'PACKAGE_BUILD_FAILED') {
+    return 'takeout_error_build_failed';
+  }
+  if (errorCode === 'REQUEST_TIMED_OUT') {
+    return 'takeout_error_timed_out';
+  }
+  if (typeof errorCode === 'string' && errorCode.startsWith('FS_')) {
+    return 'takeout_error_storage';
+  }
+  return 'takeout_error_unknown';
 }
 
 /**
@@ -73,11 +73,11 @@ export function takeoutErrorKey(errorCode) {
  * @param {string|number} id
  */
 export function takeoutDownloadUrl(id) {
-    return `/takeout/${encodeURIComponent(id)}/download`;
+  return `/takeout/${encodeURIComponent(id)}/download`;
 }
 
 function localeOf(uiLanguage) {
-    return String(uiLanguage || "en_US").replace("_", "-");
+  return String(uiLanguage || 'en_US').replace('_', '-');
 }
 
 /**
@@ -87,23 +87,23 @@ function localeOf(uiLanguage) {
  * @param {string} [uiLanguage] - "es_CL" or "en_US".
  */
 export function formatTakeoutDate(value, uiLanguage) {
-    const time = Date.parse(value);
-    if (Number.isNaN(time)) {
-        return "";
-    }
-    const options = { dateStyle: "long", timeStyle: "short" };
-    try {
-        return new Intl.DateTimeFormat(localeOf(uiLanguage), options).format(time);
-    } catch {
-        return new Intl.DateTimeFormat("en-US", options).format(time);
-    }
+  const time = Date.parse(value);
+  if (Number.isNaN(time)) {
+    return '';
+  }
+  const options = { dateStyle: 'long', timeStyle: 'short' };
+  try {
+    return new Intl.DateTimeFormat(localeOf(uiLanguage), options).format(time);
+  } catch {
+    return new Intl.DateTimeFormat('en-US', options).format(time);
+  }
 }
 
 const SIZE_UNITS = Object.freeze([
-    { unit: "gigabyte", bytes: 1e9 },
-    { unit: "megabyte", bytes: 1e6 },
-    { unit: "kilobyte", bytes: 1e3 },
-    { unit: "byte", bytes: 1 },
+  { unit: 'gigabyte', bytes: 1e9 },
+  { unit: 'megabyte', bytes: 1e6 },
+  { unit: 'kilobyte', bytes: 1e3 },
+  { unit: 'byte', bytes: 1 },
 ]);
 
 /**
@@ -114,21 +114,21 @@ const SIZE_UNITS = Object.freeze([
  * @param {string} [uiLanguage] - "es_CL" or "en_US".
  */
 export function formatTakeoutSize(sizeBytes, uiLanguage) {
-    if (typeof sizeBytes !== "number" || !Number.isFinite(sizeBytes) || sizeBytes < 0) {
-        return "";
-    }
-    const { unit, bytes } = SIZE_UNITS.find(entry => sizeBytes >= entry.bytes) ?? SIZE_UNITS.at(-1);
-    const options = {
-        style:                 "unit",
-        unit,
-        // "22 bytes": the short form of a byte is "22 byte".
-        unitDisplay:           unit === "byte" ? "long" : "short",
-        maximumFractionDigits: unit === "byte" ? 0 : 1,
-    };
-    const value = sizeBytes / bytes;
-    try {
-        return new Intl.NumberFormat(localeOf(uiLanguage), options).format(value);
-    } catch {
-        return new Intl.NumberFormat("en-US", options).format(value);
-    }
+  if (typeof sizeBytes !== 'number' || !Number.isFinite(sizeBytes) || sizeBytes < 0) {
+    return '';
+  }
+  const { unit, bytes } = SIZE_UNITS.find(entry => sizeBytes >= entry.bytes) ?? SIZE_UNITS.at(-1);
+  const options = {
+    style:                 'unit',
+    unit,
+    // "22 bytes": the short form of a byte is "22 byte".
+    unitDisplay:           unit === 'byte' ? 'long' : 'short',
+    maximumFractionDigits: unit === 'byte' ? 0 : 1,
+  };
+  const value = sizeBytes / bytes;
+  try {
+    return new Intl.NumberFormat(localeOf(uiLanguage), options).format(value);
+  } catch {
+    return new Intl.NumberFormat('en-US', options).format(value);
+  }
 }

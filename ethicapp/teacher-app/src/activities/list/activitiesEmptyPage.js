@@ -9,7 +9,7 @@
 // ready. Callers ask only for a teacher with no activities, so a teacher with
 // activities makes no request for designs.
 
-import { launchableDesigns } from "@ethicapp/teacher-helpers/launch-design-list.js";
+import { launchableDesigns } from '@ethicapp/teacher-helpers/launch-design-list.js';
 
 /**
  * Whether the empty page shows the design step.
@@ -20,12 +20,12 @@ import { launchableDesigns } from "@ethicapp/teacher-helpers/launch-design-list.
  * @returns {Promise<boolean>}
  */
 export async function designStepNeeded(designCatalog) {
-    try {
-        const loaded = await designCatalog.loadDesigns();
-        const designs = loaded ? await designCatalog.getDesigns() : [];
-        return launchableDesigns(designs).length === 0;
-    } catch (error) {
-        console.error("[designStepNeeded] Could not load the designs.", error);
-        return true;
-    }
+  try {
+    const loaded = await designCatalog.loadDesigns();
+    const designs = loaded ? await designCatalog.getDesigns() : [];
+    return launchableDesigns(designs).length === 0;
+  } catch (error) {
+    console.error('[designStepNeeded] Could not load the designs.', error);
+    return true;
+  }
 }

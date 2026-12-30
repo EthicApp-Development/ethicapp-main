@@ -13,47 +13,47 @@
 // blocked but not unlisted (#1458): the design keeps it for when it can run.
 
 export const AI_SERVICES_STATE = Object.freeze({
-    // The check is running.
-    LOADING:     "loading",
-    // The check failed: the launch keeps the server's default.
-    FAILED:      "failed",
-    // The design enables no AI service.
-    NONE:        "none",
-    // Every service can run; the switch is on.
-    ALL:         "all",
-    // Some services can run; the switch is on for those.
-    SOME:        "some",
-    // No service can run: no switch, and the "not available" notice.
-    UNAVAILABLE: "unavailable",
-    // The teacher turned the services off for this activity.
-    OFF:         "off",
+  // The check is running.
+  LOADING:     'loading',
+  // The check failed: the launch keeps the server's default.
+  FAILED:      'failed',
+  // The design enables no AI service.
+  NONE:        'none',
+  // Every service can run; the switch is on.
+  ALL:         'all',
+  // Some services can run; the switch is on for those.
+  SOME:        'some',
+  // No service can run: no switch, and the "not available" notice.
+  UNAVAILABLE: 'unavailable',
+  // The teacher turned the services off for this activity.
+  OFF:         'off',
 });
 
 function serviceEntries(services, serviceName, registeredServiceIds) {
-    const registered = Array.isArray(registeredServiceIds) ? new Set(registeredServiceIds) : null;
-    return (Array.isArray(services) ? services : [])
-        .filter(entry => typeof entry?.serviceId === "string" && entry.serviceId !== "")
-        .map((entry, order) => ({
-            order,
-            entry: {
-                phaseNumber: Number(entry.phaseNumber) || 0,
-                serviceId:   entry.serviceId,
-                name:        serviceName(entry.serviceId) || null,
-                canRun:      entry.canRun === true,
-                unlisted:    registered !== null && !registered.has(entry.serviceId),
-            },
-        }))
-        .sort((left, right) => left.entry.phaseNumber - right.entry.phaseNumber
+  const registered = Array.isArray(registeredServiceIds) ? new Set(registeredServiceIds) : null;
+  return (Array.isArray(services) ? services : [])
+    .filter(entry => typeof entry?.serviceId === 'string' && entry.serviceId !== '')
+    .map((entry, order) => ({
+      order,
+      entry: {
+        phaseNumber: Number(entry.phaseNumber) || 0,
+        serviceId:   entry.serviceId,
+        name:        serviceName(entry.serviceId) || null,
+        canRun:      entry.canRun === true,
+        unlisted:    registered !== null && !registered.has(entry.serviceId),
+      },
+    }))
+    .sort((left, right) => left.entry.phaseNumber - right.entry.phaseNumber
             || left.order - right.order)
-        .map(({ entry }) => entry);
+    .map(({ entry }) => entry);
 }
 
 function countDistinctServices(entries) {
-    return new Set(entries.map(entry => entry.serviceId)).size;
+  return new Set(entries.map(entry => entry.serviceId)).size;
 }
 
 function summary(key, params = {}) {
-    return { key, params };
+  return { key, params };
 }
 
 /**
@@ -83,81 +83,81 @@ function summary(key, params = {}) {
  *   service is unlisted. `summary` is the action bar's text.
  */
 export function launchAiServicesView({
-    services = [],
-    loading = false,
-    failed = false,
-    enabled = true,
-    serviceName = () => null,
-    registeredServiceIds = null,
+  services = [],
+  loading = false,
+  failed = false,
+  enabled = true,
+  serviceName = () => null,
+  registeredServiceIds = null,
 } = {}) {
-    if (loading) {
-        return {
-            state:              AI_SERVICES_STATE.LOADING,
-            hasSwitch:          false,
-            runnable:           [],
-            blocked:            [],
-            hasUnlistedBlocked: false,
-            summary:            summary("launch_wizard_ai_summary_checking"),
-        };
-    }
-    if (failed) {
-        return {
-            state:              AI_SERVICES_STATE.FAILED,
-            hasSwitch:          false,
-            runnable:           [],
-            blocked:            [],
-            hasUnlistedBlocked: false,
-            summary:            summary("launch_wizard_ai_summary_unchecked"),
-        };
-    }
-
-    const entries = serviceEntries(services, serviceName, registeredServiceIds);
-    const runnable = entries.filter(entry => entry.canRun);
-    const blocked = entries.filter(entry => !entry.canRun);
-    const hasUnlistedBlocked = blocked.some(entry => entry.unlisted);
-
-    if (entries.length === 0) {
-        return {
-            state:     AI_SERVICES_STATE.NONE,
-            hasSwitch: false,
-            runnable,
-            blocked,
-            hasUnlistedBlocked,
-            summary:   summary("launch_wizard_ai_summary_none"),
-        };
-    }
-    if (runnable.length === 0) {
-        return {
-            state:     AI_SERVICES_STATE.UNAVAILABLE,
-            hasSwitch: false,
-            runnable,
-            blocked,
-            hasUnlistedBlocked,
-            summary:   summary("launch_wizard_ai_summary_unavailable"),
-        };
-    }
-    if (enabled === false) {
-        return {
-            state:     AI_SERVICES_STATE.OFF,
-            hasSwitch: true,
-            runnable,
-            blocked,
-            hasUnlistedBlocked,
-            summary:   summary("launch_wizard_ai_summary_none"),
-        };
-    }
-
-    const count = countDistinctServices(runnable);
+  if (loading) {
     return {
-        state:     blocked.length > 0 ? AI_SERVICES_STATE.SOME : AI_SERVICES_STATE.ALL,
-        hasSwitch: true,
-        runnable,
-        blocked,
-        hasUnlistedBlocked,
-        summary:   summary(
-            count === 1 ? "launch_wizard_ai_summary_one" : "launch_wizard_ai_summary_other",
-            { count }),
+      state:              AI_SERVICES_STATE.LOADING,
+      hasSwitch:          false,
+      runnable:           [],
+      blocked:            [],
+      hasUnlistedBlocked: false,
+      summary:            summary('launch_wizard_ai_summary_checking'),
     };
+  }
+  if (failed) {
+    return {
+      state:              AI_SERVICES_STATE.FAILED,
+      hasSwitch:          false,
+      runnable:           [],
+      blocked:            [],
+      hasUnlistedBlocked: false,
+      summary:            summary('launch_wizard_ai_summary_unchecked'),
+    };
+  }
+
+  const entries = serviceEntries(services, serviceName, registeredServiceIds);
+  const runnable = entries.filter(entry => entry.canRun);
+  const blocked = entries.filter(entry => !entry.canRun);
+  const hasUnlistedBlocked = blocked.some(entry => entry.unlisted);
+
+  if (entries.length === 0) {
+    return {
+      state:     AI_SERVICES_STATE.NONE,
+      hasSwitch: false,
+      runnable,
+      blocked,
+      hasUnlistedBlocked,
+      summary:   summary('launch_wizard_ai_summary_none'),
+    };
+  }
+  if (runnable.length === 0) {
+    return {
+      state:     AI_SERVICES_STATE.UNAVAILABLE,
+      hasSwitch: false,
+      runnable,
+      blocked,
+      hasUnlistedBlocked,
+      summary:   summary('launch_wizard_ai_summary_unavailable'),
+    };
+  }
+  if (enabled === false) {
+    return {
+      state:     AI_SERVICES_STATE.OFF,
+      hasSwitch: true,
+      runnable,
+      blocked,
+      hasUnlistedBlocked,
+      summary:   summary('launch_wizard_ai_summary_none'),
+    };
+  }
+
+  const count = countDistinctServices(runnable);
+  return {
+    state:     blocked.length > 0 ? AI_SERVICES_STATE.SOME : AI_SERVICES_STATE.ALL,
+    hasSwitch: true,
+    runnable,
+    blocked,
+    hasUnlistedBlocked,
+    summary:   summary(
+      count === 1 ? 'launch_wizard_ai_summary_one' : 'launch_wizard_ai_summary_other',
+      { count }),
+  };
 }
 
 /**
@@ -167,5 +167,5 @@ export function launchAiServicesView({
  * @returns {boolean|undefined}
  */
 export function launchAiServicesFlag(view) {
-    return view?.state === AI_SERVICES_STATE.OFF ? false : undefined;
+  return view?.state === AI_SERVICES_STATE.OFF ? false : undefined;
 }

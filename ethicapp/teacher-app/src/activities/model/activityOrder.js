@@ -4,8 +4,8 @@
 // left to the order the server sent.
 
 function launchTime(activity) {
-    const time = Date.parse(activity?.time);
-    return Number.isNaN(time) ? -Infinity : time;
+  const time = Date.parse(activity?.time);
+  return Number.isNaN(time) ? -Infinity : time;
 }
 
 /**
@@ -13,11 +13,11 @@ function launchTime(activity) {
  * time keep the most recent session first; those without a valid time go last.
  */
 export function newestActivitiesFirst(activities) {
-    if (!Array.isArray(activities)) {
-        return [];
-    }
-    return activities.slice().sort((left, right) => {
-        return launchTime(right) - launchTime(left)
+  if (!Array.isArray(activities)) {
+    return [];
+  }
+  return activities.slice().sort((left, right) => {
+    return launchTime(right) - launchTime(left)
             || Number(right?.sessionId || 0) - Number(left?.sessionId || 0);
-    });
+  });
 }
