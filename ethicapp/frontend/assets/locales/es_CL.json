@@ -1809,7 +1809,6 @@
 	"design_editor_item_type_open_response": "Respuesta abierta",
 	"design_editor_item_type_other": "Otro tipo de pregunta",
 	"design_editor_item_untitled": "Sin texto",
-	"design_editor_item_poles": "{{left}} ↔ {{right}} · {{points}} puntos",
 	"design_editor_duplicate_item_label": "Duplicar {{code}}",
 	"design_editor_delete_item_label": "Eliminar {{code}}",
 	"design_editor_item_menu_label": "Más acciones de {{code}}",
@@ -1881,5 +1880,19 @@
 	"design_editor_saving_leave_body": "Algunos cambios de este diseño todavía no se han guardado. Si sales ahora, se perderán.",
 	"design_editor_saving_leave_saving": "Guardando tus cambios…",
 	"design_editor_saving_leave_stay": "Quedarme",
-	"design_editor_saving_leave_confirm": "Salir sin guardar"
+	"design_editor_saving_leave_confirm": "Salir sin guardar",
+	"design_editor_item_type_multiple_choice": "Opción múltiple",
+	"design_editor_item_type_semantic_differential_description": "Los participantes eligen un punto de una escala entre dos polos, y justifican.",
+	"design_editor_item_type_rankable_list_description": "Los participantes ordenan elementos, y justifican el orden o cada elemento.",
+	"design_editor_item_type_open_response_description": "Los participantes responden con un texto libre, con formato.",
+	"design_editor_item_type_multiple_choice_description": "Los participantes eligen una o varias opciones.",
+	"design_editor_item_picker_title": "Tipo de pregunta",
+	"design_editor_item_picker_escape": "Esc para cerrar",
+	"design_editor_item_soon": "Próximamente",
+	"design_editor_item_question_placeholder": "Escribe la pregunta que leerán los participantes",
+	"design_editor_item_scale_title": "Escala",
+	"design_editor_item_points_fewer": "Quitar un punto de la escala",
+	"design_editor_item_points_more": "Agregar un punto a la escala",
+	"design_editor_item_justification_title": "Justificación",
+	"design_editor_item_unsupported_notice": "Este editor todavía no edita preguntas de este tipo. La pregunta se guarda tal como está, y puedes moverla o eliminarla."
 }

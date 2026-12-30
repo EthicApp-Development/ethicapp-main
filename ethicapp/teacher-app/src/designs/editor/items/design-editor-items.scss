@@ -1,0 +1,129 @@
+// The item editors of the design editor (#1558): the semantic differential
+// card and inspector, and the picker of item types (frame C of
+// docs/design/design-editor/). The editor's own styles are in
+// ../design-editor.scss.
+
+$items-accent: #2649ec;
+$items-selected-bg: #eef3ff;
+
+// Semantic differential card: the poles at both sides of the scale, which
+// stack when the card is narrow.
+
+.design-editor-sd-card {
+  container-type: inline-size;
+}
+
+.design-editor-sd-scale-row {
+  align-items: end;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+@container (max-width: 520px) {
+  .design-editor-sd-scale-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.design-editor-sd-pole-input {
+  min-height: calc(1.5em + 0.75rem + 2px);
+  overflow: hidden;
+  resize: none;
+}
+
+.design-editor-sd-scale {
+  padding-bottom: 0.3rem;
+  text-align: center;
+}
+
+.design-editor-sd-scale-points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-bottom: 0.2rem;
+}
+
+// Semantic differential inspector
+
+.design-editor-stepper {
+  max-width: 10rem;
+
+  output {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.design-editor-sd-minimum {
+  margin: 0.5rem 0 0 1.5rem;
+}
+
+.design-editor-sd-minimum-input {
+  max-width: 8rem;
+}
+
+// Item type picker
+
+.design-editor-type-picker {
+  box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.12);
+  margin-top: 0.5rem;
+}
+
+.design-editor-type-picker-head {
+  align-items: baseline;
+  background: #fff;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+
+.design-editor-type-options {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  padding: 0.6rem;
+}
+
+.design-editor-type-option {
+  background: #fff;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 6px;
+  color: var(--bs-body-color);
+  display: grid;
+  gap: 0.25rem;
+  height: 100%;
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+  width: 100%;
+
+  &:hover:not(.is-unavailable),
+  &:focus-visible:not(.is-unavailable) {
+    background: $items-selected-bg;
+    border-color: $items-accent;
+  }
+
+  &.is-unavailable {
+    color: var(--bs-secondary-color);
+    cursor: not-allowed;
+  }
+
+  &.is-soon {
+    border-style: dashed;
+  }
+}
+
+.design-editor-type-option-name {
+  font-weight: 600;
+}
+
+.design-editor-type-option-detail {
+  font-size: 0.85rem;
+}
+
+.design-editor-soon-badge {
+  border: 1px dashed var(--bs-secondary-color);
+  color: var(--bs-secondary-color);
+  font-size: 0.72rem;
+  font-weight: 600;
+}

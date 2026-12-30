@@ -1809,7 +1809,6 @@
 	"design_editor_item_type_open_response": "Open response",
 	"design_editor_item_type_other": "Other kind of question",
 	"design_editor_item_untitled": "No text",
-	"design_editor_item_poles": "{{left}} ↔ {{right}} · {{points}} points",
 	"design_editor_duplicate_item_label": "Duplicate {{code}}",
 	"design_editor_delete_item_label": "Delete {{code}}",
 	"design_editor_item_menu_label": "More actions for {{code}}",
@@ -1881,5 +1880,19 @@
 	"design_editor_saving_leave_body": "Some changes to this design have not been saved yet. If you leave now, they will be lost.",
 	"design_editor_saving_leave_saving": "Saving your changes…",
 	"design_editor_saving_leave_stay": "Stay",
-	"design_editor_saving_leave_confirm": "Leave without saving"
+	"design_editor_saving_leave_confirm": "Leave without saving",
+	"design_editor_item_type_multiple_choice": "Multiple choice",
+	"design_editor_item_type_semantic_differential_description": "Participants pick a point on a scale between two poles, and justify it.",
+	"design_editor_item_type_rankable_list_description": "Participants put elements in order, and justify the order or each element.",
+	"design_editor_item_type_open_response_description": "Participants answer with free text, with formatting.",
+	"design_editor_item_type_multiple_choice_description": "Participants pick one or more options.",
+	"design_editor_item_picker_title": "Question type",
+	"design_editor_item_picker_escape": "Esc to close",
+	"design_editor_item_soon": "Coming soon",
+	"design_editor_item_question_placeholder": "Write the question participants will read",
+	"design_editor_item_scale_title": "Scale",
+	"design_editor_item_points_fewer": "Remove a point from the scale",
+	"design_editor_item_points_more": "Add a point to the scale",
+	"design_editor_item_justification_title": "Justification",
+	"design_editor_item_unsupported_notice": "This editor cannot edit questions of this type yet. The question is saved as it is, and you can move or delete it."
 }

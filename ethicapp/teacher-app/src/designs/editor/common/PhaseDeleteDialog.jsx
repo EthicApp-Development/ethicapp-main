@@ -1,6 +1,6 @@
 import ModalDialog from '../../../dashboard/corrections/ModalDialog.jsx';
 import { useTranslation } from '../../../i18n/useTranslation.js';
-import { itemTypeLabel } from '../items/itemTypeLabels.js';
+import { itemTypeLabel } from '../items/registry.js';
 import { phaseDeletionView } from '../phaseDeletion.js';
 
 function joinNumbers(numbers) {
