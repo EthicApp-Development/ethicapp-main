@@ -158,3 +158,27 @@ export async function participants(teacher, sessionId) {
         "GET /sessions/:id/users");
     return body.users.filter(user => user.role === "A").map(({ id, name }) => ({ id, name }));
 }
+
+/** The teacher's activities, as GET /activities lists them. */
+export async function listActivities(teacher) {
+    const body = await json(await teacher.get("/activities"), "GET /activities");
+    return body.activities;
+}
+
+/** The teacher's activity of session `sessionId`, as GET /activities lists it. */
+export async function listedActivity(teacher, sessionId) {
+    return (await listActivities(teacher))
+        .find(activity => Number(activity.sessionId) === Number(sessionId)) ?? null;
+}
+
+/** The teacher finishes the activity. */
+export async function finishActivity(teacher, sessionId) {
+    return json(await teacher.post(`/activities/${sessionId}/finish`),
+        "POST /activities/:id/finish");
+}
+
+/** The teacher archives or restores a finished activity. */
+export async function setActivityArchived(teacher, sessionId, archived) {
+    return json(await teacher.patch(`/activities/${sessionId}/archive`, { data: { archived } }),
+        "PATCH /activities/:id/archive");
+}

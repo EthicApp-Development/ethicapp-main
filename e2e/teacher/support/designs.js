@@ -12,38 +12,7 @@
 // button: `saveChanges()` waits for "Guardado" after the last edit.
 import { expect } from "@playwright/test";
 import { escapeRegExp } from "./dashboard.js";
-
-// The React teacher app's routes, below /teacher/.
-const APP_PATH = "/teacher";
-
-function withQuery(path, query = {}) {
-    const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(query)) {
-        if (value !== undefined && value !== null && value !== "") {
-            params.set(key, String(value));
-        }
-    }
-    const search = params.toString();
-    return search ? `${path}?${search}` : path;
-}
-
-// The route's path below /teacher/ and the query of the current URL; an
-// AngularJS page keeps them in the hash, after "#!" (the launch wizard).
-function currentRoute(page) {
-    const url = new URL(page.url());
-    if (url.hash.startsWith("#!")) {
-        const [path, search = ""] = url.hash.slice(2).split("?");
-        return { path, params: new URLSearchParams(search) };
-    }
-    return {
-        path:   url.pathname.replace(new RegExp(`^${APP_PATH}(?=/)`), ""),
-        params: url.searchParams,
-    };
-}
-
-function startsWith(text) {
-    return new RegExp(`^${escapeRegExp(text)}`);
-}
+import { APP_PATH, currentRoute, startsWith, withQuery } from "./app-routes.js";
 
 // An accessible name that is `text`, after the glyph of an icon without a
 // text alternative, if any.
