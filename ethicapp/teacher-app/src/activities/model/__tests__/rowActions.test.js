@@ -25,7 +25,7 @@ describe('rowActionPlan', () => {
     expect(plans(ongoing)).toEqual({
       'open-dashboard': { kind: ROW_ACTION_KINDS.NAVIGATE, target: { kind: 'react', to: '/activities/2' } },
       'copy-code': { kind: ROW_ACTION_KINDS.COPY_CODE, code: 'k002c' },
-      reports: { kind: 'navigate', target: { kind: 'angular', href: '/home#!/activities/2/reports' } },
+      reports: { kind: 'navigate', target: { kind: 'react', to: '/activities/2/reports' } },
       'view-design': { kind: 'navigate', target: { kind: 'react', to: '/designs/42' } },
       'view-case': { kind: 'navigate', target: { kind: 'angular', href: '/home#!/cases/7' } }
     });
@@ -33,7 +33,7 @@ describe('rowActionPlan', () => {
 
   it('launches again and archives from "Terminadas"', () => {
     expect(plans(finished)).toMatchObject({
-      reports: { kind: 'navigate', target: { kind: 'angular', href: '/home#!/activities/3/reports' } },
+      reports: { kind: 'navigate', target: { kind: 'react', to: '/activities/3/reports' } },
       'launch-again': { kind: 'navigate', target: { kind: 'angular', href: '/home#!/activities/new/43' } },
       archive: {
         kind: ROW_ACTION_KINDS.SET_ARCHIVED, sessionId: 3, archived: true, title: 'Privacidad en apps de salud · Sección 3'

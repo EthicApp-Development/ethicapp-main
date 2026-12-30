@@ -19,9 +19,6 @@ function TeacherRouter($routeProvider) {
             templateUrl:    'static/views/teacher/activity.new.html',
             reloadOnSearch: false,
         })
-        .when('/activities/:session_id/reports', {
-            templateUrl: 'static/views/teacher/activity.reports.html',
-        })
         .when('/profile', {
             templateUrl: 'static/views/teacher/profile.html',
         })  

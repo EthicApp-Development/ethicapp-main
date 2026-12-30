@@ -17,6 +17,12 @@ export const ACTIVITIES_PAGE_ROUTE = "/activities";
 // The activity dashboard (epic #1502, #1535), in React since 12/12.
 export const ACTIVITY_DASHBOARD_ROUTE = "/activities/:id";
 
+// An activity's reports page (epic #1503, #1580). Its AngularJS route was
+// `/activities/:session_id/reports`; ngRoute matches a route by its shape,
+// not by its parameter names, so the redirect registers it with the React
+// route's `:id` and fills that parameter.
+export const ACTIVITY_REPORTS_ROUTE = "/activities/:id/reports";
+
 // The designs area (epic #1505, #1561): the library, the create page, a
 // design's viewer and its editor, in React since 13/13.
 export const DESIGNS_LIBRARY_ROUTE = "/designs";
@@ -35,6 +41,7 @@ export const DESIGN_EDITOR_ROUTE = "/designs/:id/edit";
 export const REACT_ROUTE_REDIRECTS = Object.freeze([
     ACTIVITIES_PAGE_ROUTE,
     ACTIVITY_DASHBOARD_ROUTE,
+    ACTIVITY_REPORTS_ROUTE,
     DESIGNS_LIBRARY_ROUTE,
     NEW_DESIGN_ROUTE,
     DESIGN_VIEWER_ROUTE,
@@ -99,6 +106,17 @@ export function activitiesPageUrl(query = {}) {
  */
 export function activityDashboardUrl(sessionId) {
     return buildReactUrl(ACTIVITY_DASHBOARD_ROUTE, { id: sessionId });
+}
+
+/**
+ * The React reports page of an activity: `/teacher/activities/42/reports`.
+ * The AngularJS pages open it with a full navigation, not through the
+ * redirect.
+ * @param {number | string} sessionId
+ * @returns {string}
+ */
+export function activityReportsUrl(sessionId) {
+    return buildReactUrl(ACTIVITY_REPORTS_ROUTE, { id: sessionId });
 }
 
 /**

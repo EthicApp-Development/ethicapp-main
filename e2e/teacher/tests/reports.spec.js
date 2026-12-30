@@ -2,9 +2,8 @@
 // responses download per item type, the chat transcript, "include
 // superseded", the downloads themselves, and an activity id the teacher
 // cannot read. Written against the AngularJS page
-// (`/home#!/activities/:id/reports`, #1375) for epic #1503, so the React
-// page of sub-issue 04 (#1580) is checked against them before its route
-// switches: only support/reports.js changes then.
+// (`/home#!/activities/:id/reports`, #1375) for epic #1503, they run against
+// the React page that replaced it (#1580): only support/reports.js changed.
 import { test, expect } from "../support/fixtures.js";
 import * as api from "../support/activity-api.js";
 import { TeacherReports } from "../support/reports.js";

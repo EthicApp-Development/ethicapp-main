@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
+import { followTarget } from '../../designs/designLinks.js';
 import { DEFAULT_DASHBOARD_TAB } from '../state/activityDashboard.js';
 import { isDeadlineAdvance, isRestart } from '../state/phaseTransitionSync.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
@@ -70,6 +71,9 @@ function ActivityDashboard({ sessionId }) {
   const [mainTab, setMainTab] = useState(DEFAULT_DASHBOARD_TAB);
   const { toasts, showToast, dismissToast } = useDashboardToasts();
   const descriptor = selectDescriptor(state);
+  // The bar's link to the reports page, a React route since #1580.
+  const navigate = useNavigate();
+  const openTarget = useCallback((target) => followTarget(target, navigate), [navigate]);
 
   useActivityDocumentTitle(descriptor);
   // The design's case (07/12): the Caso tab shows it, and is left out without one.
@@ -123,7 +127,7 @@ function ActivityDashboard({ sessionId }) {
         railFolded={railFolded}
         bar={(
           <>
-            <ActivityBar store={store} sessionId={sessionId} onToast={showToast} />
+            <ActivityBar store={store} sessionId={sessionId} onToast={showToast} openTarget={openTarget} />
             <LastPhaseDeadlineNotice store={store} isFinished={selectIsFinished(state) || state.pending.finish} />
             <DashboardToasts toasts={toasts} onDismiss={dismissToast} />
           </>

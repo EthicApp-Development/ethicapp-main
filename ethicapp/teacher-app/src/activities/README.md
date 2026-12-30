@@ -3,12 +3,13 @@
 The React activities area of epic #1503. This folder holds the API client and the activity model (#1578, sub-issue 02) that the Activities page (#1579, 03), the reports page (#1580, 04), the launch wizard (#1581, 05) and the home (#1584, 08) share, and the pages ported so far. Each of those sub-issues adds its page under `list/`, `reports/`, `launch/` or `src/home/`, redirects its AngularJS route and removes the AngularJS page.
 
 - `list/`: the Activities page at `/teacher/activities` (#1579). `/home#!/activities` redirects there with its query.
+- `reports/`: the reports page at `/teacher/activities/:id/reports` (#1580). `/home#!/activities/:session_id/reports` redirects there.
 
 The model is built on the AngularJS pages' plain helpers, imported through `@ethicapp/teacher-helpers` (`ethicapp/frontend/assets/js/helpers/`), so both apps show the same rows while some pages are still AngularJS. Sub-issue 09 (#1585) moves the helpers only the React app then uses into this folder, with their suites.
 
 ## API (`api/activitiesApi.js`)
 
-`createActivitiesApi(api)` over an API client (`src/api/apiClient.js`), and `activitiesApi` over `teacherApi` for the pages. It sends what the AngularJS `ActivityCatalogService` and `ActivityReportsService` send, with the same bodies. Tests build their own client with a fake fetch (`src/designs/api/__tests__/apiTestSupport.js`).
+`createActivitiesApi(api)` over an API client (`src/api/apiClient.js`), and `activitiesApi` over `teacherApi` for the pages. It sends what the AngularJS `ActivityCatalogService` and `ActivityReportsService` (removed in #1580) send, with the same bodies. Tests build their own client with a fake fetch (`src/designs/api/__tests__/apiTestSupport.js`).
 
 | Method | Requests | Resolves | Used by |
 | --- | --- | --- | --- |
@@ -42,7 +43,7 @@ Every link the activities pages draw goes through a target function, as `src/des
 | Function | Leads to |
 | --- | --- |
 | `activitiesPageTarget({ tab, status, query })` | `/activities[?…]` (React since #1579); `/home#!/activities[?…]` with the `activities` flag off |
-| `activityReportsTarget(id)` | `/home#!/activities/:id/reports`, or `/activities/:id/reports` once `reports` is on |
+| `activityReportsTarget(id)` | `/activities/:id/reports` (React since #1580, `reports` on) |
 | `activityLaunchTarget(designId?)` | `/home#!/activities/new[/:id]`, or `/activities/new[/:id]` once `launchWizard` is on |
 | `activityDashboardTarget(id)` | `/activities/:id`, React since #1535 |
 | `designViewerTarget(id)`, `casePageTarget(id)` | `/designs/:id` (React); `/home#!/cases/:id` (AngularJS until epic #1504) |
@@ -52,7 +53,7 @@ The flags, each turned on by the sub-issue that ports the page, in the same PR a
 | Flag | Where | Turned on by |
 | --- | --- | --- |
 | `activities` | `REACT_ACTIVITY_PAGES` in `activityLinks.js` | 03 (#1579), on |
-| `reports` | `REACT_ACTIVITY_PAGES` in `activityLinks.js` | 04 (#1580), which also points the dashboard's `src/dashboard/bar/activityLinks.js` at `activityReportsTarget` |
+| `reports` | `REACT_ACTIVITY_PAGES` in `activityLinks.js` | 04 (#1580), on; the dashboard bar's "Activity reports" also goes through `activityReportsTarget` |
 | `launchWizard` | `REACT_DESIGN_PAGES` in `src/designs/designLinks.js`, one flag for the designs area's links and these | 05 (#1581) |
 
 `ACTIVITY_LINK_PAGES` gathers the three; every target takes a `pages` argument, so tests pass the flags they want.
@@ -116,4 +117,13 @@ A disabled, unknown or missing entry has no plan (null). `rowActionTarget(row, a
 | `ActivitiesEmptyPage.jsx` | the empty page in place of "En curso", with "Prepara un diseño" only while the teacher has no design ready to launch; the home (08) can show it too |
 | `activities-page.scss` | the AngularJS page's rules (`.activities-*`, `.cases-*` of `main.css`) in the designs library's look; compact rows below 1200 px |
 
-Its links go through the targets above: the dashboard and the design viewer through the router, the reports, the launch wizard and the cases by a full navigation until their flags turn on. The browser tests are `e2e/teacher/tests/activities.spec.js` (#1577), through `e2e/teacher/support/activities.js`.
+Its links go through the targets above: the dashboard, the reports page and the design viewer through the router, the launch wizard and the cases by a full navigation until their flags turn on. The browser tests are `e2e/teacher/tests/activities.spec.js` (#1577), through `e2e/teacher/support/activities.js`.
+
+## Reports page (`reports/`)
+
+The route `activities/:id/reports` (#1580, sub-issue 04), the React port of the AngularJS `#!/activities/:session_id/reports` (#1375), which redirects to it and was removed. Same content and names as the AngularJS page, which `e2e/teacher/tests/reports.spec.js` checks:
+
+- `ActivityReportsPage.jsx`: the route reads `:id` with `reportsSessionId` (a positive integer, or null) and draws `ActivityReports({ sessionId, api })`, keyed by the id. The heading "Reportes de actividad", the notice and its consent; once accepted, the downloads of `reportDownloads` (one responses report per item type, then the chat transcript) and "include superseded", which adds what phase restarts replaced to both. Each download opens the server's URL in a new tab without an opener (`reportWindow.js`), as the AngularJS page did, so the files are the same.
+- `useActivityReports.js`: `activitiesApi.reports(id)` gives the item types; its states are `invalid` (no request), `loading`, `ready` and `failed`, a refusal or an answer without `itemTypes`, which shows the load error. As on the AngularJS page, a failed read keeps "include superseded" and the transcript. Apart, `activitiesApi.list()` gives the activity's title, shown under the heading and in the browser tab (`useActivityDocumentTitle` of the dashboard); a failed list, or one without the activity, only leaves the title out. The AngularJS page showed no title.
+- "Back" returns to the page before; without one, it opens the activity's dashboard, or the Activities page for an invalid id.
+- The dashboard bar's "Activity reports" (`src/dashboard/bar/ActivityControls.jsx`) follows `activityReportsTarget` through the router; the AngularJS row actions open `/teacher/activities/:id/reports` with a full navigation (`activityReportsUrl` in `react-route-redirects.js`).

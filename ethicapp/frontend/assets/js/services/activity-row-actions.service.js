@@ -9,7 +9,8 @@
 // - `run(row, action)`: an entry of the row's actions (`row.primary` or one
 //   of `row.menu`, `helpers/activities-table.js`). Opening the dashboard,
 //   Reportes, Ver diseño, Ver caso and Lanzar de nuevo leave the page; the
-//   dashboard is the React page under /teacher/ (#1535), a full navigation;
+//   dashboard (#1535), the reports (#1580) and the design are React pages
+//   under /teacher/, opened with a full navigation;
 //   Copiar código copies; Archivar and Restaurar change the activity through
 //   the catalog, which notifies its listeners. Missing, disabled and unknown
 //   entries are ignored;
@@ -58,6 +59,7 @@ import { translatePlainText } from "../helpers/plain-text-translation.js";
 import {
     activitiesPageUrl,
     activityDashboardUrl,
+    activityReportsUrl,
     designViewerUrl,
 } from "../helpers/react-route-redirects.js";
 
@@ -188,10 +190,11 @@ export function ActivityRowActionsService($rootScope, $location, $translate, $wi
 
         const navigateTo = path => $rootScope.navigateTo(path);
         const openDashboard = row => $window.location.assign(activityDashboardUrl(row.id));
+        const openReports = row => $window.location.assign(activityReportsUrl(row.id));
         const viewDesign = row => $window.location.assign(designViewerUrl(row.designId));
         const ACTIONS = {
             [ROW_ACTION_OPEN_DASHBOARD]: openDashboard,
-            [ROW_ACTION_REPORTS]:        row => navigateTo(`/activities/${row.id}/reports`),
+            [ROW_ACTION_REPORTS]:        openReports,
             [ROW_ACTION_COPY_CODE]:      row => instance.copyCode(row),
             [ROW_ACTION_VIEW_DESIGN]:    viewDesign,
             [ROW_ACTION_VIEW_CASE]:      row => navigateTo(`/cases/${row.caseId}`),

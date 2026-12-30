@@ -1,20 +1,20 @@
-// The reports page of an activity as a teacher sees it: the AngularJS page
-// `/home#!/activities/:id/reports` (#1375). Sub-issue 04 of epic #1503
-// (#1580) ports it to React at `/teacher/activities/:id/reports`, with the
-// same content: it changes `reportsUrl` and whatever the React page names
-// differently, and the tests keep their assertions.
+// The reports page of an activity as a teacher sees it: the React page
+// `/teacher/activities/:id/reports` (#1580, epic #1503), which replaced the
+// AngularJS page `/home#!/activities/:id/reports` (#1375) with the same
+// content and names; only `reportsUrl` changed, and the tests kept their
+// assertions.
 //
 // The page only opens server URLs: once the teacher accepts the notice, one
 // responses download per item type of the activity and the chat transcript.
-// The AngularJS page opens each in a new window; `downloadUrl` and
-// `download` follow the request whatever opens it.
+// The page opens each in a new tab, as the AngularJS page did; `downloadUrl`
+// and `download` follow the request whatever opens it.
 import { readFile } from "node:fs/promises";
 import { expect } from "@playwright/test";
-import { angularUrl } from "./app-routes.js";
+import { reactUrl } from "./app-routes.js";
 
 /** The reports page's URL of activity `sessionId`. */
 export function reportsUrl(sessionId) {
-    return angularUrl(`/activities/${sessionId}/reports`);
+    return reactUrl(`/activities/${sessionId}/reports`);
 }
 
 // The item types' names on the page, by type; another type gets the generic one.

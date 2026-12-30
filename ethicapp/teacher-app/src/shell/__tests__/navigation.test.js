@@ -73,11 +73,12 @@ describe('activeSectionId', () => {
     expect(activeSectionId(TEACHER_SECTIONS, '/')).toBeNull();
   });
 
-  // Activities is ported (#1579): its React route holds its page and the
-  // activity dashboard (#1535).
-  it('marks Activities on the React Activities page and the activity dashboard', () => {
+  // Activities is ported (#1579): its React route holds its page, the
+  // activity dashboard (#1535) and its reports page (#1580).
+  it('marks Activities on the React Activities page, the activity dashboard and its reports page', () => {
     expect(activeSectionId(TEACHER_SECTIONS, '/activities')).toBe('activities');
     expect(activeSectionId(TEACHER_SECTIONS, '/activities/42')).toBe('activities');
+    expect(activeSectionId(TEACHER_SECTIONS, '/activities/42/reports')).toBe('activities');
     expect(activeSectionId(TEACHER_SECTIONS, '/activitiesx')).toBeNull();
     expect(activeSectionId(TEACHER_SECTIONS, '/dev/activity/42')).toBeNull();
     expect(entryTarget(TEACHER_SECTIONS.find((section) => section.id === 'activities')))
