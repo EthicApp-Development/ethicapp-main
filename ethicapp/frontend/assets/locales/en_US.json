@@ -756,6 +756,8 @@
 	"activities_empty_page_design_hint": "Choose a case and write the phases and questions.",
 	"activities_empty_page_launch_title": "Launch the activity",
 	"activities_empty_page_launch_hint": "Choose the design and give the code to your participants.",
+	"activities_load_failed": "Your activities could not be loaded.",
+	"activities_load_retry": "Try again",
 	"home_activities_ongoing_title": "Ongoing activities",
 	"home_activities_finished_title": "Recently finished",
 	"home_activities_view_ongoing_one": "View the ongoing activity",

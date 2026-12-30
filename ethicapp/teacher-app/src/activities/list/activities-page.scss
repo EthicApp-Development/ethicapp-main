@@ -1,0 +1,604 @@
+// The Activities page (#1579, epic #1503), after the AngularJS rules of
+// ethicapp/frontend/assets/css/main.css (`.activities-*` and the Cases
+// page's `.cases-*` it borrowed, epic #1046) and the designs library's look
+// (src/designs/library/designs-library.scss): a head with the page's action,
+// tabs with counts, the filter bar and the tables. From 1200 px each
+// activity is a table row; below, a compact row: the title, its case and the
+// date, then the status, participants, code and actions on a second line
+// (frame D).
+
+.activities-page {
+  --activities-accent: var(--bs-link-color, #2649ec);
+  --activities-line: #d9dde8;
+  --activities-muted: #5f6577;
+  --activities-running: #2f7d32;
+
+  padding: 8px 12px 48px;
+}
+
+.activities-page-head {
+  align-items: flex-start;
+  display: flex;
+  gap: 12px 24px;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.activities-page-intro {
+  min-width: 0;
+}
+
+.activities-page-title {
+  color: var(--activities-accent);
+  margin: 0 0 6px;
+}
+
+.activities-page-role {
+  color: var(--activities-muted);
+  margin: 0;
+  max-width: 900px;
+}
+
+.activities-page-design-link {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.activities-page-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.activities-page-tabs {
+  margin-bottom: 12px;
+}
+
+.activities-tab-count {
+  color: var(--activities-muted);
+  font-size: 12px;
+  margin-left: 2px;
+}
+
+.activities-load-failed {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+// The filter bar and the order.
+.activities-table-tools {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  justify-content: flex-end;
+  margin-bottom: 6px;
+}
+
+.activities-table-order {
+  color: var(--activities-muted);
+  font-size: 13px;
+  margin: 0;
+}
+
+.activities-filters {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+// The search, with the magnifying glass inside on the right.
+.activities-search {
+  flex: 0 1 340px;
+  min-width: 220px;
+  position: relative;
+
+  .form-control {
+    padding-right: 2.25rem;
+  }
+}
+
+.activities-search-icon {
+  color: var(--activities-muted);
+  pointer-events: none;
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.activities-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.activities-filter-chip {
+  background: #fff;
+  border: 1px solid var(--activities-line);
+  border-radius: 999px;
+  color: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 3px 11px;
+
+  &:hover {
+    border-color: var(--activities-muted);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--activities-accent);
+    outline-offset: 2px;
+  }
+
+  &.is-active {
+    border-color: var(--activities-accent);
+    color: var(--activities-accent);
+    font-weight: 600;
+  }
+}
+
+.activities-no-matches {
+  align-items: center;
+  border: 1px dashed var(--activities-line);
+  border-radius: 6px;
+  color: var(--activities-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 14px 16px;
+}
+
+// The table.
+.activities-table {
+  border-collapse: collapse;
+  width: 100%;
+
+  .activities-head-cell {
+    border-bottom: 2px solid var(--activities-line);
+    font-weight: 700;
+    padding: 6px 12px;
+    text-align: left;
+  }
+
+  .activities-cell {
+    border-bottom: 1px solid var(--activities-line);
+    padding: 8px 12px;
+    vertical-align: middle;
+  }
+}
+
+.activities-row {
+  background: #fff;
+
+  &:hover {
+    background: #f3f5fc;
+  }
+}
+
+.activities-table-ongoing {
+  .activities-col-activity {
+    width: 36%;
+  }
+
+  .activities-col-status {
+    width: 19%;
+  }
+
+  .activities-col-participants {
+    width: 13%;
+  }
+
+  .activities-col-code {
+    width: 11%;
+  }
+
+  .activities-col-launched {
+    width: 10%;
+  }
+}
+
+.activities-table-finished {
+  .activities-col-activity {
+    width: 40%;
+  }
+
+  .activities-col-status {
+    width: 18%;
+  }
+
+  .activities-col-participants {
+    width: 15%;
+  }
+
+  .activities-col-finished {
+    width: 13%;
+  }
+}
+
+.activities-cell-activity {
+  max-width: 0;
+}
+
+.activities-row-title {
+  color: inherit;
+  display: block;
+  font-weight: 600;
+  overflow: hidden;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &:hover,
+  &:focus {
+    color: var(--activities-accent);
+    text-decoration: underline;
+  }
+}
+
+.activities-row-description {
+  color: var(--activities-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.activities-row-meta {
+  color: var(--activities-muted);
+  display: block;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activities-cell-status {
+  white-space: nowrap;
+}
+
+.activities-status {
+  .fa-circle,
+  .fa-square {
+    font-size: 9px;
+    vertical-align: 1px;
+  }
+}
+
+.activities-status-not-started .fa-circle {
+  color: var(--activities-muted);
+}
+
+.activities-status-in-progress {
+  color: var(--activities-running);
+}
+
+.activities-status-finished {
+  color: var(--activities-muted);
+}
+
+.activities-ai-mark {
+  border: 1px solid var(--activities-line);
+  border-radius: 3px;
+  color: var(--activities-muted);
+  cursor: help;
+  font-size: 11px;
+  margin-left: 6px;
+  padding: 0 4px;
+  text-decoration: none;
+  vertical-align: 1px;
+}
+
+.activities-participants {
+  white-space: nowrap;
+}
+
+.activities-participants-none {
+  color: var(--activities-muted);
+  font-size: 13px;
+}
+
+.activities-code-group {
+  white-space: nowrap;
+}
+
+.activities-code {
+  background: #f0f2f7;
+  border-radius: 4px;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 2px 6px;
+}
+
+.activities-copy-code {
+  color: var(--activities-muted);
+  padding: 0 4px;
+  vertical-align: baseline;
+
+  &:hover,
+  &:focus {
+    color: var(--activities-accent);
+  }
+}
+
+.activities-cell-date {
+  color: var(--activities-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.activities-cell-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.activities-row-primary {
+  margin-right: 6px;
+}
+
+.activities-row-menu {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+// The menu opens below its toggle, aligned to its right edge.
+.activities-menu {
+  left: auto;
+  min-width: 240px;
+  right: 0;
+  top: 100%;
+
+  .activities-menu-link {
+    align-items: baseline;
+    display: flex;
+    gap: 8px;
+    padding: 6px 14px;
+    white-space: nowrap;
+  }
+
+  .activities-menu-label {
+    flex: 1 1 auto;
+  }
+
+  .activities-menu-reason {
+    color: var(--activities-muted);
+    font-size: 12px;
+  }
+
+  .activities-menu-link-disabled,
+  .activities-menu-link-disabled:hover,
+  .activities-menu-link-disabled:focus {
+    background: transparent;
+    color: var(--bs-secondary-color);
+    cursor: not-allowed;
+  }
+}
+
+.activities-table-footer {
+  color: var(--activities-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 6px 12px;
+  justify-content: space-between;
+  padding: 10px 4px 4px;
+}
+
+.activities-show-more {
+  font-size: inherit;
+  padding: 0;
+  vertical-align: baseline;
+}
+
+// The notice after an action, fixed at the bottom so it does not move the
+// table.
+.activities-notice-region {
+  bottom: 24px;
+  left: 50%;
+  max-width: calc(100% - 32px);
+  position: fixed;
+  transform: translateX(-50%);
+  width: 560px;
+  z-index: 1040;
+}
+
+.activities-notice {
+  align-items: center;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 18%);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 10px 12px 10px 16px;
+
+  .activities-notice-link {
+    color: inherit;
+    font-weight: 600;
+    padding: 2px 6px;
+  }
+
+  .activities-notice-dismiss {
+    margin-left: auto;
+  }
+}
+
+.activities-notice-message {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.activities-notice-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+// The page of a teacher with no activities (frame E): a centered box with
+// what an activity is, then one card per step, side by side, that wrap
+// under each other on a narrow screen.
+.activities-empty-page {
+  border: 1px solid var(--activities-line);
+  border-radius: 6px;
+  margin-top: 16px;
+  padding: 32px 40px;
+  text-align: center;
+}
+
+.activities-empty-page-title {
+  font-size: 19px;
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+
+.activities-empty-page-intro {
+  color: var(--activities-muted);
+  margin: 0;
+}
+
+.activities-empty-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  justify-content: center;
+  list-style: none;
+  margin: 20px 0 4px;
+  padding: 0;
+  text-align: left;
+}
+
+.activities-empty-step {
+  border: 1px solid var(--activities-line);
+  border-radius: 6px;
+  flex: 0 1 300px;
+  min-width: 0;
+  padding: 14px 16px;
+}
+
+.activities-empty-step-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.activities-empty-step-hint {
+  color: var(--activities-muted);
+  font-size: 14px;
+  margin: 0 0 10px;
+}
+
+@media (width < 1200px) {
+  .activities-table thead {
+    display: none;
+  }
+
+  .activities-table,
+  .activities-table tbody {
+    display: block;
+  }
+
+  .activities-row {
+    border: 1px solid var(--activities-line);
+    border-radius: 6px;
+    display: grid;
+    gap: 6px 12px;
+    margin-bottom: 8px;
+    padding: 10px 14px;
+  }
+
+  .activities-table-ongoing .activities-row {
+    grid-template-areas:
+      'activity activity activity activity date'
+      'status participants code actions actions';
+    grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+  }
+
+  .activities-table-finished .activities-row {
+    grid-template-areas:
+      'activity activity activity date'
+      'status participants actions actions';
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+  }
+
+  .activities-table .activities-cell {
+    border: 0;
+    display: block;
+    padding: 0;
+  }
+
+  .activities-cell-activity {
+    grid-area: activity;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .activities-cell-status {
+    align-self: center;
+    grid-area: status;
+  }
+
+  .activities-cell-participants {
+    align-self: center;
+    grid-area: participants;
+  }
+
+  .activities-cell-code {
+    align-self: center;
+    grid-area: code;
+  }
+
+  .activities-cell-date {
+    grid-area: date;
+    text-align: right;
+  }
+
+  .activities-cell-actions {
+    grid-area: actions;
+  }
+}
+
+@media (width < 768px) {
+  .activities-page {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .activities-page-head {
+    flex-direction: column;
+  }
+
+  .activities-table-ongoing .activities-row {
+    grid-template-areas:
+      'activity activity activity'
+      'date date date'
+      'status participants code'
+      'actions actions actions';
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .activities-table-finished .activities-row {
+    grid-template-areas:
+      'activity activity'
+      'date date'
+      'status participants'
+      'actions actions';
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .activities-cell-date,
+  .activities-cell-actions {
+    text-align: left;
+  }
+
+  .activities-empty-page {
+    padding: 24px 16px;
+  }
+
+  .activities-empty-step {
+    flex-basis: 100%;
+  }
+}
