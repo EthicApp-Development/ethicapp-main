@@ -40,10 +40,6 @@ import {
 const LOCALES = Object.fromEntries(["es_CL", "en_US"].map(language => [language,
     JSON.parse(readFileSync(new URL(`../../../locales/${language}.json`, import.meta.url), "utf8"))]));
 
-const TEMPLATE = readFileSync(new URL(
-    "../../../static/views/teacher/fragments/takeout-import-section.template.html",
-    import.meta.url), "utf8");
-
 const sorted = list => [...list].sort();
 
 function assertTranslated(key, what) {
@@ -109,14 +105,6 @@ describe("takeout import codes", () => {
         // An edge's refusal: its limit is not the page's.
         for (const [language, strings] of Object.entries(LOCALES)) {
             assert.doesNotMatch(strings[TAKEOUT_IMPORT_REFUSED_TOO_LARGE_KEY], /\{\{|\d/u, language);
-        }
-    });
-
-    it("leave no key of the template untranslated", () => {
-        const keys = [...TEMPLATE.matchAll(/'([a-z0-9_]+)' \| translate/gu)].map(([, key]) => key);
-        assert.ok(keys.length > 20);
-        for (const key of keys) {
-            assertTranslated(key, "the template");
         }
     });
 

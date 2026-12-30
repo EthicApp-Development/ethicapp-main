@@ -20,7 +20,6 @@ import {
 import { ExternalServicesCatalogService } from "../../services/external-services-catalog.service.js";
 import { LanguageCatalogService } from "../../services/language-catalog.service.js";
 import { TagCatalogService } from "../../services/tag-catalog.service.js";
-import { TakeoutService } from "../../services/takeout.service.js";
 import { TeacherToastService } from "../../services/teacher-toast.service.js";
 import UserProfileService from "../../services/user-profile.service.js";
 import { guardTranslationInstant } from "../../helpers/translation-id-guard.js";
@@ -46,7 +45,7 @@ app.factory("ActivityCatalogService", ["$http", ActivityCatalogService])
         ["$uibModal", "CasesCatalogService", CaseDeleteConfirmService])
     .factory("ExternalServicesCatalogService",
         ["$http", "LanguageCatalogService", ExternalServicesCatalogService])
-    .factory("UserProfileService", ["$http", "$rootScope", "Upload", UserProfileService])
+    .factory("UserProfileService", ["$http", UserProfileService])
     .factory("CasesCatalogService", ["$rootScope", "$http", CasesCatalogService])
     .factory("CaseAnalysesService", ["$http", CaseAnalysesService])
     .factory("CaseAnalysisAddDialogService",
@@ -54,8 +53,7 @@ app.factory("ActivityCatalogService", ["$http", ActivityCatalogService])
     .factory("CaseAnalysisRemoveDialogService",
         ["$uibModal", "CaseAnalysesService", CaseAnalysisRemoveDialogService])
     .factory("LanguageCatalogService", ["$http", "$translate", LanguageCatalogService])
-    .factory("TagCatalogService", ["$http", "$translate", TagCatalogService])
-    .factory("TakeoutService", ["$http", TakeoutService]);
+    .factory("TagCatalogService", ["$http", "$translate", TagCatalogService]);
 app.service("toast", ["$rootScope", "$timeout", TeacherToastService]);
 
 // One notice and one redirect to sign-in when API calls find the session expired.
@@ -81,7 +79,6 @@ import {
     CasesListLocationService,
     trackCasesListLocation,
 } from "../../services/cases-list-location.service.js";
-import { ProfileController } from "../../controllers/teacher/profile.controller.js";
 // The shell's profile link; the profile page is React's since #1583.
 import { TeacherShellProfileController }
     from "../../controllers/common/teacher-shell-profile.controller.js";
@@ -186,7 +183,6 @@ app.controller("ErrorController",
     ["$scope", "$window", "$routeParams",
         ErrorController]);
 app.controller("VoidController", [VoidController]);
-app.controller("ProfileController", ["$scope", "$translate", "toast", "UserProfileService", "LanguageCatalogService", ProfileController]);
 app.controller("TeacherShellProfileController",
     ["$scope", "UserProfileService", TeacherShellProfileController]);
 
@@ -225,11 +221,6 @@ import teacherToastComponent from "../../components/teacher-toast.component.js";
 import activityActionNoticeComponent from "../../components/activity-action-notice.component.js";
 // The page of a teacher with no activities, on Activities and the home (#1098).
 import activitiesEmptyPageComponent from "../../components/activities-empty-page.component.js";
-// "Download my data" on the profile page (#1303).
-import takeoutSectionComponent from "../../components/takeout-section.component.js";
-// "Import my data" on the profile page (#1466, epic #1460).
-import takeoutImportSectionComponent
-    from "../../components/takeout-import-section.component.js";
 
 app.component("activitiesTable", activitiesTableComponent);
 app.component("caseDocumentViewer", caseDocumentViewerComponent);
@@ -252,5 +243,3 @@ app.component("tagSelector", tagSelectorComponent);
 app.component("toast", teacherToastComponent);
 app.component("activityActionNotice", activityActionNoticeComponent);
 app.component("activitiesEmptyPage", activitiesEmptyPageComponent);
-app.component("takeoutSection", takeoutSectionComponent);
-app.component("takeoutImportSection", takeoutImportSectionComponent);
