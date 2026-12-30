@@ -3,7 +3,9 @@
 // language, and the takeout export and import sections. Written against the
 // AngularJS page (`/home#!/profile`) for epic #1503 and run against the
 // React page (`/teacher/profile`) since sub-issue 07 (#1583), with the same
-// assertions: only support/profile.js changed.
+// assertions: only support/profile.js changed. The password reset's real
+// request, which auth-backend refused for want of a reCAPTCHA token until
+// #1593, has its own test since then.
 //
 // The suite answers the browser's profile reads with the project's locale
 // (support/fixtures.js), so the language shown is the project's, except in
@@ -77,8 +79,6 @@ test.describe("profile", () => {
         const { data: profile } = await json(await teacherApi.get("/users/profile"),
             "GET /users/profile");
         const teacherProfile = new TeacherProfile(page, t);
-        // No email is sent, whatever the page does.
-        await teacherProfile.interceptPasswordReset();
         await teacherProfile.open();
 
         await expect(teacherProfile.passwordResetDialog).toBeHidden();
@@ -89,6 +89,31 @@ test.describe("profile", () => {
 
         await teacherProfile.passwordResetCancel.click();
         await expect(teacherProfile.passwordResetDialog).toBeHidden();
+    });
+
+    // The real request, with reCAPTCHA enabled on the development stack: a
+    // signed-in teacher's own address needs no token (#1593). auth-backend
+    // stores a reset token and mails the link; the password and the session
+    // stay as they were.
+    test("the password reset emails the teacher's own address", async ({
+        page, t, teacherApi,
+    }) => {
+        const { data: profile } = await json(await teacherApi.get("/users/profile"),
+            "GET /users/profile");
+        const teacherProfile = new TeacherProfile(page, t);
+        await teacherProfile.open();
+
+        await teacherProfile.changePasswordButton.click();
+        const reset = teacherProfile.waitForPasswordReset();
+        await teacherProfile.passwordResetConfirm.click();
+        const response = await reset;
+
+        expect(response.request().postDataJSON()).toEqual({ email: profile.email });
+        expect(response.status(), await response.text()).toBe(200);
+        await expect(teacherProfile.message("profile_password_reset_success")).toBeVisible();
+        await expect(teacherProfile.passwordResetDialog).toBeHidden();
+        // Still signed in: the request changed nothing of the session.
+        await json(await teacherApi.get("/users/profile"), "GET /users/profile");
     });
 });
 
