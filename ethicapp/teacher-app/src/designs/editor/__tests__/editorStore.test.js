@@ -242,3 +242,28 @@ describe('createDesignEditorStore: history and saving', () => {
     expect(hasUnsavedChanges(store.getState().history)).toBe(false);
   });
 });
+
+describe('createDesignEditorStore: typing problems', () => {
+  it('records, replaces and clears a field\'s problem, and a reload forgets them', async () => {
+    const { store } = await loadedStore();
+    expect(store.getState().typingProblems).toEqual({});
+
+    store.reportTypingProblem('p1:duration', { messageKey: 'invalid_duration' });
+    store.reportTypingProblem('p1:groupSize', { messageKey: 'invalid_group_size', params: { min: 2 } });
+    expect(store.getState().typingProblems).toEqual({
+      'p1:duration': { messageKey: 'invalid_duration' },
+      'p1:groupSize': { messageKey: 'invalid_group_size', params: { min: 2 } }
+    });
+
+    const before = store.getState();
+    store.reportTypingProblem('p1:duration', { messageKey: 'invalid_duration' });
+    expect(store.getState()).toBe(before);
+
+    store.reportTypingProblem('p1:duration', null);
+    store.reportTypingProblem('unknown', null);
+    expect(Object.keys(store.getState().typingProblems)).toEqual(['p1:groupSize']);
+
+    await store.load();
+    expect(store.getState().typingProblems).toEqual({});
+  });
+});

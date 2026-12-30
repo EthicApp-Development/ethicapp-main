@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nContext } from '@ethicapp/shared/i18n/i18nContext.js';
 import { ApiError, API_ERROR_KINDS } from '../../../api/apiError.js';
@@ -8,14 +8,16 @@ import { installMatchMedia } from '../../../dashboard/page/__tests__/fakeMatchMe
 import DesignEditorPage from '../DesignEditorPage.jsx';
 import { designEntry, ENGLISH, fakeDesignsApi, sampleDesign } from './editorTestSupport.jsx';
 
+// A data router, as the teacher app's: the editor's leave guard uses
+// react-router's blocker.
 function renderPage(path, api) {
+  const router = createMemoryRouter(
+    [{ path: 'designs/:id/edit', element: <DesignEditorPage api={api} /> }],
+    { initialEntries: [path] }
+  );
   return render(
     <I18nContext.Provider value={ENGLISH}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="designs/:id/edit" element={<DesignEditorPage api={api} />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </I18nContext.Provider>
   );
 }

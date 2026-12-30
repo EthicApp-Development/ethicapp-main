@@ -1864,5 +1864,22 @@
 	"design_editor_change_tags": "The tags changed.",
 	"design_editor_change_field": "A text or a setting was edited.",
 	"design_editor_change_undone": "Undone: {{change}}",
-	"design_editor_change_redone": "Redone: {{change}}"
+	"design_editor_change_redone": "Redone: {{change}}",
+	"design_editor_saving_saving": "Saving…",
+	"design_editor_saving_saved": "Saved",
+	"design_editor_saving_retrying": "Could not save. Retrying…",
+	"design_editor_saving_retry_now": "Retry now",
+	"design_editor_saving_waiting": "Not saved: {{problem}}",
+	"design_editor_saving_case_locked": "This design already has activities, so its case and language cannot change. The saved case and language were restored; your other changes are still saved.",
+	"design_editor_saving_changes_title": "Changes that were not saved:",
+	"design_editor_saving_copy_changes": "Copy my changes",
+	"design_editor_saving_copy_failed": "Your changes could not be copied. Copy them from the list before reloading the design.",
+	"design_editor_saving_change_field_design": "The design's details were edited.",
+	"design_editor_saving_change_field_phase": "Phase {{phase}} was edited.",
+	"design_editor_saving_change_field_item": "{{code}} of phase {{phase}} was edited.",
+	"design_editor_saving_leave_title": "Leave without saving?",
+	"design_editor_saving_leave_body": "Some changes to this design have not been saved yet. If you leave now, they will be lost.",
+	"design_editor_saving_leave_saving": "Saving your changes…",
+	"design_editor_saving_leave_stay": "Stay",
+	"design_editor_saving_leave_confirm": "Leave without saving"
 }

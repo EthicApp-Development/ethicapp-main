@@ -127,7 +127,7 @@ The design editor at `/teacher/designs/:id/edit` (#1555), after `docs/design/des
 
 The design's data reuses the create page's pickers, `create/CaseSearchSelector` and `create/TagSelector` (with their `disabled` prop for a read-only editor); a design in use shows its case locked instead (`designData/CaseField`). Links go through `designLinks.js` (the library, the case page).
 
-Nothing is saved yet: changes stay in the store until sub-issue 08 saves them.
+The page saves as the teacher types (`saving/`, sub-issue 08, below).
 
 ### Editor store (`editorStore.js`)
 
@@ -158,6 +158,11 @@ Actions answer what the model's operations answer (`{ ok, document, change }` or
 - `undo()`, `redo()`;
 - for saving (08): `savePoint()`, then `designsApi.update(id, saveFieldsOf(point.snapshot, state.contentRevision))`, then `markSaved(point, { contentRevision })`; `setReadOnly(true)` after a save refused with `DESIGN_CHANGED`; `lockColumns()` after `DESIGN_CASE_LOCKED`. `isStructuralChange(state.lastApplied.change)` tells a change to save at once; `unsavedChanges(state.history)` lists the changes for the banner, and `changeText(change, t)` (`changeText.js`) gives each a sentence.
 
+### Typing problems and the rich text field
+
+- `store.reportTypingProblem(sourceId, problem)` records that a field holds a value the server would refuse (`problem`: `{ messageKey, params? }`), or clears it (null). `sourceId` is the field's own stable id, such as `${phaseKey}:duration`; a field clears its problem when it unmounts. `state.typingProblems` maps ids to problems; saving (sub-issue 08) waits while it is not empty and the bar names the first one. A reload clears them.
+- `richText/DesignRichTextEditor.jsx` is the editor's rich text field: the shared `RichTextEditor` with the design's additions. The phase instructions (09) and the question texts (10) both use it; 09 adds the case's videos there.
+
 ### Slots
 
 The later sub-issues fill these (`editorSlots.js`), each a component in its own folder, so each lane changes its own files. `DesignEditor` takes `slots` to override them, as tests do. Every slot gets `{ store, state }`, and:
@@ -176,7 +181,36 @@ The later sub-issues fill these (`editorSlots.js`), each a component in its own 
 | `ItemInspector` (`items/`) | inspector, "Pregunta" | 10 | `phase`, `item`, `itemIndex` |
 | `ItemTypePicker` (`items/`) | "Agregar pregunta" | 10 | `phase` |
 
-What they hold now: `SaveState` says "Sin guardar" while the design has changes; `PhaseProblemsMark` marks the editor's own `preserve` check; `PhaseChips` summarizes the settings; the instructions, the "Fase" tab, the card body and the "Pregunta" tab are read-only; `ItemTypePicker` adds a question of the one type the model can add, or says the phase is full. The others render nothing.
+What they hold now: `SaveState` shows the saving controller's state ("Sin guardar" while the design has changes when the editor is rendered without a controller); `PhaseProblemsMark` marks the editor's own `preserve` check; `PhaseChips` summarizes the settings; the instructions, the "Fase" tab, the card body and the "Pregunta" tab are read-only; `ItemTypePicker` adds a question of the one type the model can add, or says the phase is full. The others render nothing.
+
+### Saving (`saving/`)
+
+Sub-issue 08 (#1556), decision 2 and frame I of `docs/design/design-editor/`. `DesignEditorPage` creates the store and, beside it, the saving controller (`useDesignSaver(store, { api })`), passes it to `DesignEditor` as `saver`, and mounts `LeaveGuard`. `DesignEditor` provides it through `DesignSaverContext`; without one (the editor's tests of other sub-issues, `EditorHarness`) nothing saves, the bar says "Sin guardar" while the design has changes, and the notices below are not shown.
+
+`designSaver.js`, `createDesignSaver({ store, api, debounceMs = 1000, retryDelaysMs = [2000, 4000, 8000, 16000, 30000] })`, is plain JavaScript (`start()`, `stop()`, `getState()`, `subscribe()`, `flush()`, `hasPendingWork()`, `dismissMessage()`), tested with fake timers:
+
+- a change that is not structural (typing, a switch, the case, the language, the tags) is saved `debounceMs` after the last one; a structural change (`isStructuralChange`, undo and redo of one included) is saved at once, with what was typed before it;
+- one save in flight; changes made meanwhile go in the next save, which sends `saveFieldsOf(store.savePoint().snapshot, contentRevision)` of the moment it starts, then `store.markSaved(point, { contentRevision })`;
+- nothing is sent while `state.typingProblems` is not empty (the bar says "Sin guardar: " and the first problem's message) or while the store is read-only; once the last problem clears, what waited is saved after the debounce;
+- a network failure, an outage or another 5xx is tried again after `retryDelaysMs` (the last delay repeating); changes made meanwhile wait for that try; "Reintentar ahora" and the browser going back online try at once;
+- the other outcomes are in `saveFailures.js`, with the AngularJS keys of `helpers/design-save-errors.js` (reused through `@ethicapp/teacher-helpers`).
+
+| Refusal | What the editor does |
+| --- | --- |
+| 409 `DESIGN_CHANGED` | stops saving, `store.setReadOnly(true)`; `DesignChangedBanner` lists `unsavedChanges(history)` as sentences (`unsavedChangeLines.js`), "Recargar el diseño guardado" calls `store.load()`, "Copiar mis cambios" writes the list to the clipboard and then reloads (if the clipboard refuses, the banner stays) |
+| 404 `CASE_NOT_AVAILABLE` | clears the case (`setColumn("caseId", null)`), which is saved like any change; the message stays until dismissed |
+| 409 `DESIGN_CASE_LOCKED` | puts back the case and language of the last saved snapshot, `store.lockColumns()`, and saves the rest; the message (`design_editor_saving_case_locked`) stays until dismissed |
+| 400 `INVALID_DESIGN_DOCUMENT` | the message and the server's reasons, placed with `design-error-view.js` |
+| 400 `INVALID_SERVICE_CONFIGURATION`, `MISSING_CASE_INPUTS`, anything else | the message; the next change tries again |
+
+The controller's state, `{ status, pending, attempt, retryInMs, message, conflict, lastAnswer }`, is what the UI reads (`useSaverState(saver)`, or `useDesignSaverContext()` inside the editor):
+
+- `status`: `SAVE_STATUS` `idle`, `pending`, `saving`, `saved`, `retrying`, `waiting`, `refused`, `conflict`; the bar says "Guardando…" for `pending` and `saving`, "Guardado" for `saved`, and nothing for `idle`;
+- `message`: `{ messageKey, tone, code, errors?, warnings?, sticky? }` of the last refusal. For `INVALID_SERVICE_CONFIGURATION` and `MISSING_CASE_INPUTS`, `errors` are the server's, for the phase's services to show beside each one;
+- `lastAnswer`: the last successful PATCH answer (`designsApi.update`), for the problems list of sub-issue 11;
+- `pending`: unsaved changes or a save in flight; `LeaveGuard` asks while it is true. An in-app navigation (react-router's `useBlocker`, which needs the data router the app uses) first saves what waits and goes on by itself when that save succeeds; otherwise a dialog asks ("Quedarme", "Salir sin guardar"). Leaving the page goes through `beforeunload`.
+
+`UndoNotice` offers "Deshacer" for `UNDO_NOTICE_MS` (8 s) after a phase or a question is duplicated, moved or deleted; any later change takes it away, so it always undoes what it names, and the undo is saved at once. `SaveNotices` shows the banner or the refusal under the editor bar.
 
 ### Operations and reordering
 

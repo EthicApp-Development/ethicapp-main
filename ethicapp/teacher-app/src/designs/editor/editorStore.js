@@ -149,7 +149,11 @@ function initialState(designId) {
     languages: [],
     selection: DESIGN_DATA_SELECTION,
     lastApplied: null,
-    lastRefusal: null
+    lastRefusal: null,
+    // Fields holding a value the server would refuse, by the field's own id:
+    // `{ [sourceId]: { messageKey, params } }`. Saving waits while any is set
+    // (sub-issue 08); the phase and item editors report them (09, 10).
+    typingProblems: Object.freeze({})
   });
 }
 
@@ -428,6 +432,34 @@ export function createDesignEditorStore({ designId, api = defaultDesignsApi }) {
     /** Locks the case and the language, as a save refused with DESIGN_CASE_LOCKED says. */
     lockColumns() {
       set({ columnsLocked: true });
+    },
+
+    /**
+     * A field says it holds a value the server would refuse (`problem`:
+     * `{ messageKey, params? }`), or that it no longer does (null). `sourceId`
+     * is the field's own stable id, such as `${phaseKey}:duration`; a field
+     * clears its problem when it unmounts. Saving waits while any problem is
+     * set and the bar names the first one (sub-issue 08).
+     * @param {string} sourceId
+     * @param {{ messageKey: string, params?: object } | null} problem
+     */
+    reportTypingProblem(sourceId, problem) {
+      const current = state.typingProblems;
+      if (!problem) {
+        if (!(sourceId in current)) {
+          return;
+        }
+        const rest = { ...current };
+        delete rest[sourceId];
+        set({ typingProblems: Object.freeze(rest) });
+        return;
+      }
+      const previous = current[sourceId];
+      if (previous && previous.messageKey === problem.messageKey
+          && JSON.stringify(previous.params ?? null) === JSON.stringify(problem.params ?? null)) {
+        return;
+      }
+      set({ typingProblems: Object.freeze({ ...current, [sourceId]: Object.freeze({ ...problem }) }) });
     }
   };
 
