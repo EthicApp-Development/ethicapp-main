@@ -24,7 +24,7 @@
 //
 // The switch is disabled, with the reason in its title and description, for
 // an archived design, one with errors, and one not available yet
-// (sharingState of designs-table.js). Sharing a design whose case is not
+// (sharingState of designsTable.js). Sharing a design whose case is not
 // public opens the case publication dialog (CasePublicationDialog.jsx).
 import { failureNotice } from '@ethicapp/teacher-helpers/design-action-feedback.js';
 import { isDesignShared, sharingState } from '../library/designsTable.js';

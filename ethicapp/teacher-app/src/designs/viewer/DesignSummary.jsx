@@ -113,7 +113,7 @@ export default function DesignSummary({
       <h3 className="visually-hidden" id={titleId}>{t('design_viewer_summary_title')}</h3>
       <div className="card-body">
         <p className="design-viewer-status">
-          {/* designs_status_* keys, from designs-table.js statusLabel */}
+          {/* designs_status_* keys, from designsTable.js statusLabel */}
           <span className={`design-viewer-status-chip is-${summary.statusLabel.tone}`}>
             {t(summary.statusLabel.key, summary.statusLabel.params)}
           </span>

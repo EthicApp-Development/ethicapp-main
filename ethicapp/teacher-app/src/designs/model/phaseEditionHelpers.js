@@ -8,7 +8,7 @@
 //   its key from the later phases, and moving phases keeps in each phase only
 //   the phases that still come before it;
 // - `externalServices.contextItemKeys` names items of the same phase
-//   (helpers/context-items.js).
+//   (contextItems.js).
 //
 // Every phase keeps all its settings whatever its mode: an individual phase
 // keeps `chat`, `anonymous` and `stdntAmount`, and has no grouping algorithm.

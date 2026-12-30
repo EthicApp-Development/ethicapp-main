@@ -2,7 +2,7 @@
 // type, duplicate, move and delete, on an ethicapp-design/v2 document, each
 // answering as operationResults.js says. The document passed in is never
 // changed. The rules are the AngularJS editor's
-// (helpers/phase-edition-helpers.js, helpers/context-items.js):
+// (phaseEditionHelpers.js, contextItems.js):
 //
 // - items keep their keys when they move and when others are added or
 //   deleted; a duplicate gets a new key;

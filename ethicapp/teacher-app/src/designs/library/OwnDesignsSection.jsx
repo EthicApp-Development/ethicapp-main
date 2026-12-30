@@ -32,7 +32,7 @@ function StatusChips({ chips, onSelect }) {
 
 /**
  * "My designs" or "Archived" (#1553, epic #1505): the search and status
- * chips of "My designs" (designs-filters.js), the table, "Show more", and
+ * chips of "My designs" (designsFilters.js), the table, "Show more", and
  * what the tab says when it lists nothing.
  *
  * - `tab`, `rows` (the tab's rows), `status`, `query`, and the URL setters

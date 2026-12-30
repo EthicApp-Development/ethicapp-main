@@ -118,7 +118,7 @@ export function useLaunchNotice(store, api) {
 }
 
 /**
- * A phase's basic-mode tutor sessions (helpers/tutor-modes.js
+ * A phase's basic-mode tutor sessions (tutorModes.js
  * activityTutorModeNotices): `{ warnings, basicSelected }`. Read while
  * `enabled`, and again when the socket announces a tutor session in the
  * phase. A failed read keeps what was read.

@@ -5,7 +5,7 @@
 //
 // - Completeness errors (`{ code, path, phaseKey?, itemKey? }`,
 //   backend/helpers/design-validation.js) are placed on the document as it
-//   is now and worded by the AngularJS helper design-error-view.js, with
+//   is now and worded by designErrorView.js (the AngularJS editor's), with
 //   today's translation keys. An error about a phase or a question that is
 //   gone is dropped.
 // - Typing problems (`state.typingProblems`): fields holding a value the

@@ -21,7 +21,7 @@ import { legacyErrorShape } from './libraryServices.js';
  * The library's data and its row actions (#1553, epic #1505), as the
  * AngularJS DesignsPageController keeps them: the designs (GET /designs) and
  * the teacher's activities (GET /activities), the tables built from them by
- * designs-table.js and designs-shared-table.js, which designs have an action
+ * designsTable.js and designsSharedTable.js, which designs have an action
  * running, and the actions, each of which reports with `showNotice`.
  *
  * @param {object} services - `{ designsApi, activitiesApi }`.

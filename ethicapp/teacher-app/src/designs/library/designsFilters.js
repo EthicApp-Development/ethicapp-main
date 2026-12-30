@@ -1,7 +1,7 @@
 // The search and the status filters of "My designs" (#976, epic #966).
 //
 // The status chips are "All", "Ready", "With errors · n", "In use" and
-// "Shared". A design's status comes from `helpers/design-status.js`, so each
+// "Shared". A design's status comes from `designStatus.js`, so each
 // chip lists exactly the rows whose Status column says it; "Shared" is a flag
 // beside the status and lists the designs whose sharing switch is on. There
 // is no type filter (epic #966, decision of 2026-11-01). A design that is not
@@ -11,11 +11,11 @@
 // The search covers the title, the case and the tags, without accents or
 // case, with the launch wizard's matcher.
 //
-// Both live in the URL beside the tab (`#!/designs?status=errors&q=ética`), so
+// Both live in the URL beside the tab (`/teacher/designs?status=errors&q=ética`), so
 // other pages can link to a filtered list (the launch wizard's "Review in
 // Designs" opens `?status=errors`) and Back from a design restores them.
 //
-// Plain functions over the rows of `helpers/designs-table.js`.
+// Plain functions over the rows of `designsTable.js`.
 
 import {
   DESIGN_STATUS_ERRORS,

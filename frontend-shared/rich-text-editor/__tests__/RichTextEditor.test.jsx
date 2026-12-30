@@ -8,9 +8,8 @@ import { richTextSchema as schema } from '../richTextEditorSchema.js';
 import { docFromText, markdownFromDoc, videoMarkdown } from '../richTextMarkdown.js';
 
 // A component test of shared code, run by the teacher app's Vitest suite
-// (#1550). The schema, commands and Markdown conversion it shares with the
-// AngularJS editor have their own Node tests beside this file, which the
-// AngularJS frontend's suite runs.
+// (#1550). The schema, commands and Markdown conversion have their own
+// suites beside this file, which that suite runs too.
 
 const MARKDOWN = 'text/markdown';
 const VIDEO_ID = 'M7lc1UVf-VE';

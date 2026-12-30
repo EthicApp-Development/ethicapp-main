@@ -16,7 +16,7 @@ function enabledIdsOf(phase) {
   return Array.isArray(ids) ? ids : [];
 }
 
-/** Turns a listed service on or off, keeping its settings (helpers/phase-external-services.js). */
+/** Turns a listed service on or off, keeping its settings (phaseExternalServices.js). */
 function setServiceEnabled(store, phase, serviceId, enabled) {
   store.editPhase(phase.key, (copy) => {
     const { enabledServiceIds } = normalizeExternalServicesConfig(copy);

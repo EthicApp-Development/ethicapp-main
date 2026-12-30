@@ -7,7 +7,7 @@ function menuItems(menu) {
 
 /**
  * A row's "⋯" menu (#1553, epic #1505), the entries of rowMenuEntries()
- * (designs-table.js): Bootstrap's dropdown, opened and closed here. A
+ * (designsTable.js): Bootstrap's dropdown, opened and closed here. A
  * disabled entry stays in the menu with its reason, marked aria-disabled,
  * and choosing it does nothing. Escape and a click outside close the menu;
  * the arrow keys move between entries.

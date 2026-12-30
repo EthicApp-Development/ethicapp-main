@@ -3,8 +3,8 @@
 // The API modules reject with the client's ApiError (src/api/apiError.js),
 // which keeps the answer's status, `code` and body. designRefusalOf() reads a
 // known refusal out of it, with the fields its code carries, so the pages
-// decide what to show by code. The AngularJS editor reads the same codes in
-// ethicapp/frontend/assets/js/helpers/design-save-errors.js.
+// decide what to show by code. The editor's saving words them with
+// editor/saving/designSaveErrors.js.
 //
 // Where each one comes from (ethicapp/backend/):
 // - DESIGN_CHANGED, 409: PATCH /designs/:id with an `expectedContentRevision`

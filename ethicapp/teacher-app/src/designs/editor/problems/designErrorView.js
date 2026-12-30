@@ -19,7 +19,7 @@
 // key; an unknown code gets a generic message. An error at the design's
 // `/title` is also listed apart, for the title field. A
 // `too-many-items-of-type` error names its type and limit
-// (helpers/item-type-limit-messages.js).
+// (itemTypeLimitMessages.js).
 import { tooManyItemsMessage } from '../../model/itemTypeLimitMessages.js';
 
 const EMPTY_TEXT_MESSAGES = Object.freeze({

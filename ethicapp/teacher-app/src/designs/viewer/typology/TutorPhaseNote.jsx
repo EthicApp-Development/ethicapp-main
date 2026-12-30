@@ -20,7 +20,7 @@ export default function TutorPhaseNote({ note, phaseNumber }) {
       data-tutor-mode-reason={note.reason}
     >
       <i className="fa-solid fa-circle-info me-1" aria-hidden="true" />
-      {/* tutor_mode_basic_selected_note, from tutor-modes.js */}
+      {/* tutor_mode_basic_selected_note, from tutorModes.js */}
       {t(note.reasonKey)}
     </p>
   );

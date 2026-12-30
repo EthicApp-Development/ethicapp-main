@@ -1,7 +1,7 @@
 // What the saving controller does with a failed save (#1556, epic #1505).
 //
-// The AngularJS editor maps the same refusals in
-// ethicapp/frontend/assets/js/helpers/design-save-errors.js, whose message
+// The AngularJS editor mapped the same refusals in
+// designSaveErrors.js (moved here in #1561), whose message
 // keys this reuses: designSaveErrorMessageKey() reads `{ status, data }` as
 // AngularJS's $http rejects, and the teacher app's ApiError keeps the same
 // answer as `{ status, body }`.

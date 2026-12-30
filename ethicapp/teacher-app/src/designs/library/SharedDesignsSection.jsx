@@ -64,7 +64,7 @@ function ImportAction({ row, busy, onImport }) {
 }
 
 /**
- * "Shared by others" (#1553, epic #1505), from designs-shared-table.js: the
+ * "Shared by others" (#1553, epic #1505), from designsSharedTable.js: the
  * banner saying what importing does, a search over title, author, case and
  * tags, and one row per design with its one import action.
  *
