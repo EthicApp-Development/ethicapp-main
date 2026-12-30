@@ -12,10 +12,10 @@ Every link to a design's viewer, its editor and the launch wizard goes through o
 | --- | --- |
 | `designsLibraryTarget({ tab, status, q })`, `newDesignTarget({ caseId })` | `/designs`, `/designs/new` |
 | `designViewerTarget(id)`, `designEditorTarget(id)` | `/designs/:id`, `/designs/:id/edit` |
-| `launchWizardTarget(id?)` | `/home#!/activities/new[/:id]`, or `/activities/new[/:id]` once its flag is on |
+| `launchWizardTarget(id?)` | `/activities/new[/:id]`, the React launch wizard (#1581) |
 | `casePageTarget(id)`, `newCaseTarget()` | `/home#!/cases/:id`, `/home#!/cases/new` |
 
-The launch wizard's flag, `launchWizard` of `REACT_DESIGN_PAGES`, stays off until epic #1503 ports it; turning it on points every link at the React route. The viewer's and the editor's flags went with the switch (#1561). A target is `{ kind: 'react', to }` or `{ kind: 'angular', href }`, as the shell's `entryTarget`. `<DesignLink target>` draws one (a router link or a plain link); `followTarget(target, navigate)` goes to one, a full navigation going through `browserLocation.assign`, which tests can watch.
+The viewer's and the editor's flags went with the switch (#1561), and the launch wizard's (`launchWizard` of `REACT_DESIGN_PAGES`) with its own (#1581, epic #1503). A target is `{ kind: 'react', to }` or `{ kind: 'angular', href }`, as the shell's `entryTarget`. `<DesignLink target>` draws one (a router link or a plain link); `followTarget(target, navigate)` goes to one, a full navigation going through `browserLocation.assign`, which tests can watch.
 
 ## Library (`library/`) and create page (`create/`)
 
@@ -44,7 +44,7 @@ One module per backend controller, each a factory over an API client (`src/api/a
 
 | Module | Methods | Routes |
 | --- | --- | --- |
-| `designsApi.js` | `list()`, `get(id)`, `getWithTags(id)`, `create(fields)`, `update(id, fields)`, `togglePublic(id)`, `setArchived(id, archived)`, `duplicate(id)`, `remove(id)`, `isValid(id)`, `designCase(id)`, `checkCaseInputs({ design, caseId, designId })`, `licenses()`, `languages()` | `controllers/designs.js` |
+| `designsApi.js` | `list()`, `get(id)`, `getWithTags(id)`, `create(fields)`, `update(id, fields)`, `togglePublic(id)`, `setArchived(id, archived)`, `duplicate(id)`, `remove(id)`, `isValid(id)`, `aiServices(id)` (the launch wizard's, #1581), `designCase(id)`, `checkCaseInputs({ design, caseId, designId })`, `licenses()`, `languages()` | `controllers/designs.js` |
 | `designAnalysesApi.js` | `list(id)`, `get(id, serviceId)`, `save(id, serviceId, document)`, `generate(id, serviceId)` | `controllers/design-analyses.js` |
 | `externalServicesApi.js` | `catalog({ scopes, locale })`, `registeredIds()`, `instanceConfiguration(serviceId, { locale })` | `controllers/external-services.js` |
 | `casesApi.js` | `search(query)`, `byId(caseId)`, `updateSharing(caseId, sharing)` | `controllers/cases.js` |
@@ -114,7 +114,7 @@ Each change is plain data the UI turns into text with a translation key per `kin
 The route `designs/:id` (#1554), the port of the AngularJS `#!/designs/:id`. `DesignViewerPage` reads the design from GET /designs, as the AngularJS viewer did, so the summary has its tags, author, lineage and case; an id it does not list is "unavailable".
 
 - `designViewerData.js` builds the summary: the status and its label (`library/designStatus.js`, `library/designsTable.js`) and the owner's actions, "Launch activity" for a complete, available design that is not archived, and the library's action for the state ("Edit", "Fix" or "Restore"; "View" is left out).
-- Its links go through the area's targets (`designLinks.js` above): the launch wizard is an AngularJS page for now, the library, the editor and the viewer of an original design are React routes, and the cases are AngularJS (`casePageTarget`).
+- Its links go through the area's targets (`designLinks.js` above): the launch wizard (#1581), the library, the editor and the viewer of an original design are React routes, and the cases are AngularJS (`casePageTarget`).
 - The phases are the dashboard's `DesignTab` with two render props, `renderPhaseFooter(phase)` and `renderItemFooter(phase, item)`: each phase closes with its AI services (`PhaseServicesSummary`, over the rail's reader and `PhaseServiceList` with `expandReady`), and each tutor question is followed by its claim typology. Without the props the dashboard's tab is unchanged.
 - `typology/` is the claim typology: `useClaimTypology(design)` reads the analysis and the case's evidence inventory, polls while a generation is in flight and asks for a new one after the teacher confirms; `ClaimTypologyPanel` shows its state; `ClaimTypologyQuestion` goes under the question's item (a unit's id is its item's key).
 - The owner's summary mounts `share/DesignShareSwitch.jsx` in `DesignSummary`'s `shareControl` slot. A change updates the visibility shown (`replaceDesign`), and a failure shows in the viewer's notice above the summary, where a failed restore shows too.

@@ -1,6 +1,6 @@
 # Activities area
 
-The React activities area of epic #1503. This folder holds the API client and the activity model (#1578, sub-issue 02) that the Activities page (#1579, 03), the reports page (#1580, 04), the launch wizard (#1581, 05) and the home (#1584, 08) share. It has no page and no route yet: each of those sub-issues adds its page under `list/`, `reports/`, `launch/` or `src/home/`, redirects its AngularJS route and removes the AngularJS page.
+The React activities area of epic #1503. This folder holds the API client and the activity model (#1578, sub-issue 02) that the Activities page (#1579, 03), the reports page (#1580, 04), the launch wizard (#1581, 05) and the home (#1584, 08) share, and the pages: each of those sub-issues adds its page under `list/`, `reports/`, `launch/` or `src/home/`, redirects its AngularJS route and removes the AngularJS page. The launch wizard is in `launch/` (see [Launch wizard](#launch-wizard-launch)).
 
 The model is built on the AngularJS pages' plain helpers, imported through `@ethicapp/teacher-helpers` (`ethicapp/frontend/assets/js/helpers/`), so both apps show the same rows while some pages are still AngularJS. Sub-issue 09 (#1585) moves the helpers only the React app then uses into this folder, with their suites.
 
@@ -41,7 +41,7 @@ Every link the activities pages draw goes through a target function, as `src/des
 | --- | --- |
 | `activitiesPageTarget({ tab, status, query })` | `/home#!/activities[?…]`, or `/activities[?…]` once `activities` is on |
 | `activityReportsTarget(id)` | `/home#!/activities/:id/reports`, or `/activities/:id/reports` once `reports` is on |
-| `activityLaunchTarget(designId?)` | `/home#!/activities/new[/:id]`, or `/activities/new[/:id]` once `launchWizard` is on |
+| `activityLaunchTarget(designId?)` | `/activities/new[/:id]`, React since #1581 |
 | `activityDashboardTarget(id)` | `/activities/:id`, React since #1535 |
 | `designViewerTarget(id)`, `casePageTarget(id)` | `/designs/:id` (React); `/home#!/cases/:id` (AngularJS until epic #1504) |
 
@@ -51,9 +51,8 @@ The flags, each turned on by the sub-issue that ports the page, in the same PR a
 | --- | --- | --- |
 | `activities` | `REACT_ACTIVITY_PAGES` in `activityLinks.js` | 03 (#1579) |
 | `reports` | `REACT_ACTIVITY_PAGES` in `activityLinks.js` | 04 (#1580), which also points the dashboard's `src/dashboard/bar/activityLinks.js` at `activityReportsTarget` |
-| `launchWizard` | `REACT_DESIGN_PAGES` in `src/designs/designLinks.js`, one flag for the designs area's links and these | 05 (#1581) |
 
-`ACTIVITY_LINK_PAGES` gathers the three; every target takes a `pages` argument, so tests pass the flags they want.
+`ACTIVITY_LINK_PAGES` gathers them; the targets of those pages take a `pages` argument, so tests pass the flags they want. The launch wizard's flag (`launchWizard` of `REACT_DESIGN_PAGES`) went with its switch (#1581): `activityLaunchTarget` always leads to the React wizard.
 
 ### Rows by tab (`activityTables.js`)
 
@@ -94,8 +93,31 @@ A disabled, unknown or missing entry has no plan (null). `rowActionTarget(row, a
 
 ### Launch (`launch.js`)
 
-`previousDescriptions(activities)`, the earlier descriptions offered under the description field, from `list()`; and `launchErrorKey(error)`, the wizard's message for a `LaunchActivityError` (or a refusal of the reads before it), ported from `components/launch-activity-step.component.js`, which 05 removes. User: 05.
+`previousDescriptions(activities)`, the earlier descriptions offered under the description field, from `list()`; and `launchErrorKey(error)`, the wizard's message for a `LaunchActivityError` (or a refusal of the reads before it), ported from the AngularJS `components/launch-activity-step.component.js`, removed with the AngularJS wizard (#1581). User: 05.
 
 ### Reports (`activityReports.js`)
 
 `reportDownloads(id, itemTypes, { includeSuperseded })`: one responses download per item type of `reports(id)`, with its label key, and the chat transcript, as server URLs the page opens with `window.open(href, '_blank', 'noopener')`. The URLs come from `activity-report-downloads.js`, so the files are the AngularJS page's. User: 04.
+
+## Launch wizard (`launch/`)
+
+The launch wizard (#1581, sub-issue 05) at `/teacher/activities/new` and `/teacher/activities/new/:designId`: the React port of the AngularJS wizard of epic #965 (`launch-activity-wizard.controller.js`, `activity.new.html`, the `launch-design-preview` and `launch-activity-step` components, removed in #1581; proposal `docs/design/launch-activity-wizard/`). `/home#!/activities/new[/:designId]` redirects there, query included, and every link to the wizard (the shell, the designs area, the AngularJS sidebar, home, Activities and its row's "Launch again") opens it.
+
+| File | |
+| --- | --- |
+| `LaunchWizardPage.jsx` | The route component and `LaunchWizard`, which owns the wizard's state (the search, the chosen design, the description), so going back to step 1 and returning keeps them. `apis` (`{ designsApi, activitiesApi, externalServicesApi }`) default to the pages' clients. |
+| `launchSteps.js` | The step in the URL, as the AngularJS wizard kept it: `?step=2` for step 2, `?step=1` for step 1 on the design's route, whose default is step 2. Step 2 without a launchable design replaces the URL with step 1. "Change design" goes back in the history when step 2 was reached from step 1 in the page, else adds step 1 (design's route) or replaces the URL (plain route). |
+| `useLaunchData.js` | GET `/designs` (`designsApi.list()`) and GET `/activities` (`activitiesApi.list()`), then the route's design preselected when it can be launched, with enough rows shown for its row. A failed activities read leaves the launch dates and earlier descriptions out, as the AngularJS catalog's empty list did; a failed designs read shows an error with a retry, where the AngularJS wizard showed "no designs". |
+| `launchDesigns.js` | Step 1's list (`launchList`), the preview (`designPreview`) and the preselection, over the AngularJS helpers `launch-design-list.js`, `listed-design.js`, `phase-duration.js` and `service-configuration-summary.js` through `@ethicapp/teacher-helpers`. |
+| `useServiceListing.js` | GET `/external-services` in the UI language (`externalServicesApi.catalog({ locale })`), once per language, only once a design with AI services is previewed or step 2 opens. |
+| `ChooseDesignStep.jsx`, `DesignPreview.jsx`, `AiBadge.jsx` | Step 1: the search, the count, the rows (a double click moves on), "Show more", the errors line with "Review in Designs", the preview (a panel from 1200 px, inside the chosen row below) with "View design" in a new tab, and the action bar with "Cancel" and "Next". |
+| `LaunchActivityStep.jsx`, `useLaunchStep.js`, `AiServicesCard.jsx`, `TimeModeCard.jsx` | Step 2: the chosen design, the description with the earlier descriptions as chips, the AI services card (GET `/designs/:id/ai-services` through `designsApi.aiServices`, GET `/external-services/registered-ids`, `launch-ai-services.js`), the time mode (`launch-time-mode.js`), the activity card preview, and the launch: GET `/designs/:id/valid` (`designsApi.isValid`), then `activitiesApi.launch()`, then the React dashboard through the router. A failure stays on step 2 with `launchErrorKey`'s message. |
+| `launch-wizard.scss` | The AngularJS wizard's rules, with the same class names. The action bar sticks to the bottom of the page's column instead of being fixed to the viewport, so it follows the shell's sidebar; Bootstrap 5's switch and radios replace the hand-drawn ones. |
+
+Differences from the AngularJS wizard, on purpose:
+
+- The launch reads the chosen design from the wizard's GET `/designs`, as the AngularJS catalog's cache did, and no longer marks it in use in a shared catalog: no React page keeps one.
+- An unexpected answer to POST `/sessions` fails the session stage (`activitiesApi.launch`), where AngularJS sent POST `/activities` without a session.
+- "Cancel" without a previous page leads to the home through the shell's navigation map, so it follows the home when 08 ports it.
+
+Tests: `__tests__/LaunchWizard.test.jsx` (the page with fake APIs), `__tests__/launchModel.test.js` (the plain functions), and `src/router/__tests__/teacherRoutes.test.js` (the routes rank above the dashboard's `activities/:id`). The browser tests are `e2e/teacher/tests/launch.spec.js` and the first test of `dashboard.spec.js`.
