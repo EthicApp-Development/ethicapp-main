@@ -7,7 +7,7 @@ function menuItems(menu) {
 
 /**
  * An activity's "⋯" menu (#1579, epic #1503), the entries of the row's
- * `menu` (rowMenuEntries of helpers/activities-table.js, by tab): Bootstrap's
+ * `menu` (rowMenuEntries of model/activitiesTable.js, by tab): Bootstrap's
  * dropdown, opened and closed here, as the designs library's RowMenu. An
  * entry the activity cannot use stays in the menu with its reason, marked
  * aria-disabled, and choosing it does nothing. Escape and a click outside

@@ -15,9 +15,9 @@
 // part of the answer. A refused request rejects with the client's ApiError
 // (its `status`, `code`, `kind` and `body`); an answer of another shape
 // rejects with an Error.
-import { takeoutDownloadUrl } from '@ethicapp/teacher-helpers/takeout.js';
+import { takeoutDownloadUrl } from './takeoutRequest.js';
 import { teacherApi } from '../../api/teacherApi.js';
-import { invalidAnswer, isPlainObject } from '../../designs/api/apiAnswers.js';
+import { invalidAnswer, isPlainObject } from '../../api/apiAnswers.js';
 
 export const IMPERSONATION_NOT_ALLOWED = 'IMPERSONATION_NOT_ALLOWED';
 

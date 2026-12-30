@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef } from 'react';
-import { formatTakeoutDate } from '@ethicapp/teacher-helpers/takeout.js';
+import { formatTakeoutDate } from './takeoutRequest.js';
 import {
   TAKEOUT_IMPORT_STATE,
   takeoutImportErrorKey,

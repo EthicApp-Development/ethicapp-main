@@ -2,7 +2,7 @@
 // (ethicapp/backend/controllers/tags.js), as the AngularJS
 // TagCatalogService calls it.
 import { teacherApi } from '../../api/teacherApi.js';
-import { okResult } from './apiAnswers.js';
+import { okResult } from '../../api/apiAnswers.js';
 
 /** The shortest query GET /tags/search answers with tags. */
 export const TAG_SEARCH_MIN_LENGTH = 2;

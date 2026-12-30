@@ -8,7 +8,7 @@
 // DESIGN_ANALYSIS_SERVICE_DISABLED (503).
 import { teacherApi } from '../../api/teacherApi.js';
 import { isApiError } from '../../api/apiError.js';
-import { isPlainObject, okResult, pathSegment, positiveId } from './apiAnswers.js';
+import { isPlainObject, okResult, pathSegment, positiveId } from '../../api/apiAnswers.js';
 
 function analysesPath(designId) {
   return `/designs/${positiveId(designId, 'design')}/analyses`;

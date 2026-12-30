@@ -1,8 +1,8 @@
 // What the launch wizard needs from the activities (#1578, epic #1503): the
 // earlier descriptions offered under the description field, from
-// activitiesApi.list() as the AngularJS wizard takes them from the catalog
-// (helpers/launch-previous-descriptions.js, through
-// `@ethicapp/teacher-helpers`), and the message of a failed launch.
+// activitiesApi.list() as the AngularJS wizard took them from the catalog
+// (launchPreviousDescriptions.js, moved here in #1585), and the message of a
+// failed launch.
 //
 // launchErrorKey ports the AngularJS function of the same name, which lived
 // in components/launch-activity-step.component.js rather than in a helper,
@@ -12,7 +12,7 @@ import { LAUNCH_STAGES } from '../api/activitiesApi.js';
 export {
   PREVIOUS_DESCRIPTIONS_LIMIT,
   previousDescriptions
-} from '@ethicapp/teacher-helpers/launch-previous-descriptions.js';
+} from './launchPreviousDescriptions.js';
 
 /**
  * The translation key of the wizard's message for a failed launch. `error`

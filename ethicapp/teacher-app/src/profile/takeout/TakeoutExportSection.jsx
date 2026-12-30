@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { formatTakeoutDate, formatTakeoutSize, TAKEOUT_STATE } from '@ethicapp/teacher-helpers/takeout.js';
+import { formatTakeoutDate, formatTakeoutSize, TAKEOUT_STATE } from './takeoutRequest.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { createTakeoutExportController, takeoutExportView } from './takeoutExportController.js';
 import { takeoutApi as defaultTakeoutApi } from './takeoutApi.js';

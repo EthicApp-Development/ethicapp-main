@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { activityTitleText } from '@ethicapp/teacher-helpers/activity-title.js';
+import { activityTitleText } from '../model/activityTitle.js';
 import { useActivityDocumentTitle } from '../../dashboard/page/useActivityDocumentTitle.js';
 import { followTarget } from '../../designs/designLinks.js';
 import { useTranslation } from '../../i18n/useTranslation.js';

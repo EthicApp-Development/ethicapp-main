@@ -22,7 +22,7 @@ import {
   isPlainObject,
   okResult,
   positiveId
-} from './apiAnswers.js';
+} from '../../api/apiAnswers.js';
 
 function designPath(designId) {
   return `/designs/${positiveId(designId, 'design')}`;

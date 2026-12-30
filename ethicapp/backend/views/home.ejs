@@ -62,7 +62,7 @@
           </a>
         </li>
         <li>
-          <a href="/teacher/activities" ng-class="{'active': isTeacherNavActive('/activities') && !isTeacherNavActive('/activities/new')}" ng-click="teacherSidebarOpen = false" title="{{ 'nav_pill_title_activities' | translate }}">
+          <a href="/teacher/activities" ng-click="teacherSidebarOpen = false" title="{{ 'nav_pill_title_activities' | translate }}">
             <i class="fa-solid fa-drum" aria-hidden="true"></i>
             <span>{{ 'nav_pill_title_activities' | translate }}</span>
           </a>
@@ -79,16 +79,6 @@
             <span>{{ 'nav_pill_title_cases' | translate }}</span>
           </a>
         </li>
-        <% if (showReactShellLink) { %>
-        <%# The React teacher shell (#1511, epic #1501), outside production only
-            (controllers/teacher-home.js): a full navigation to /teacher/. %>
-        <li>
-          <a href="/teacher/" title="{{ 'teacher_shell_react_preview' | translate }}">
-            <i class="fa fa-flask" aria-hidden="true"></i>
-            <span>{{ 'teacher_shell_react_preview' | translate }}</span>
-          </a>
-        </li>
-        <% } %>
       </ul>
     </nav>
   </aside>

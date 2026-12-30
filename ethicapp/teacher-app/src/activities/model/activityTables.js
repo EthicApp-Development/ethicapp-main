@@ -1,8 +1,7 @@
 // The rows of the Activities page and the home (#1578, epic #1503), built
-// by the AngularJS pages' plain helpers through `@ethicapp/teacher-helpers`
-// (helpers/activities-table.js, activities-filters.js, activity-dates.js),
-// so the React pages and the AngularJS ones show the same rows until
-// sub-issue 09 moves the helpers here.
+// by the AngularJS pages' plain helpers (activitiesTable.js,
+// activitiesFilters.js, activityDates.js), which sub-issue 09 (#1585) moved
+// here once those pages were React.
 //
 // `activityTables` sorts the activities of GET /activities into the three
 // tabs, newest first. Each row is `buildActivityRow`'s: `id` (the session),
@@ -21,8 +20,8 @@ import {
   ACTIVITY_TABS,
   buildActivityTables,
   tableColumns
-} from '@ethicapp/teacher-helpers/activities-table.js';
-import { createActivityDateFormatter } from '@ethicapp/teacher-helpers/activity-dates.js';
+} from './activitiesTable.js';
+import { createActivityDateFormatter } from './activityDates.js';
 import {
   ACTIVITIES_FILTER_ALL,
   filterActivityRows,
@@ -30,7 +29,7 @@ import {
   ongoingFooterKeys,
   statusFilterChips,
   tabHasStatusFilter
-} from '@ethicapp/teacher-helpers/activities-filters.js';
+} from './activitiesFilters.js';
 
 // The footer's hint of "Terminadas" and "Archivadas", as their AngularJS
 // fragments say it; "En curso" follows its status filter (ongoingFooterKeys).
@@ -61,13 +60,13 @@ export {
   ROW_ACTION_VIEW_CASE,
   ROW_ACTION_VIEW_DESIGN,
   tableColumns
-} from '@ethicapp/teacher-helpers/activities-table.js';
+} from './activitiesTable.js';
 export {
   ACTIVITIES_FILTER_ALL,
   ACTIVITIES_FILTER_IN_PROGRESS,
   ACTIVITIES_FILTER_NOT_STARTED,
   ACTIVITIES_FILTERS
-} from '@ethicapp/teacher-helpers/activities-filters.js';
+} from './activitiesFilters.js';
 
 /**
  * The three tabs' rows, newest first, with dates in `uiLanguage` ("es_CL"

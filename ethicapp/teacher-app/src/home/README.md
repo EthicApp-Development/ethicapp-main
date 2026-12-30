@@ -1,8 +1,8 @@
 # Home
 
-The teacher's home in React (#1584, sub-issue 08 of epic #1503), at `/teacher/`, the index route of `src/router/index.jsx`. Sign-in lands here: the role `P` destination is `/teacher/` in auth-backend, the student app, ethicapp's impersonation start and the management console's fallback. `/home#!/` and a bare `/home` redirect here (`REACT_ROUTE_REDIRECTS`), and the AngularJS home was removed. `GET /home` still serves the AngularJS app, for the cases pages and the profile, until their epics port them.
+The teacher's home in React (#1584, sub-issue 08 of epic #1503), at `/teacher/`, the index route of `src/router/index.jsx`. Sign-in lands here: the role `P` destination is `/teacher/` in auth-backend, the student app, ethicapp's impersonation start and the management console's fallback. `/home#!/` and a bare `/home` redirect here (`REACT_ROUTE_REDIRECTS`), and the AngularJS home was removed. `GET /home` still serves the AngularJS app for the cases pages, until epic #1504 ports them.
 
-It is the port of the AngularJS home (`home.html`, `HomeActivitiesController`, `helpers/home-activities.js`, epic #1093), which follows `docs/design/teacher-home/`, with the same texts, rows and links.
+It is the port of the AngularJS home (`home.html`, `HomeActivitiesController`, `helpers/home-activities.js`, now `src/activities/model/homeActivitySections.js`, epic #1093), which follows `docs/design/teacher-home/`, with the same texts, rows and links.
 
 | File | |
 | --- | --- |

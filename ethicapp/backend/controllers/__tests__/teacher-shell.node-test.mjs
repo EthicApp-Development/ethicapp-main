@@ -1,8 +1,7 @@
 // The teacher shell's server side (#1511, epic #1501): GET /users/session,
 // which gives the React shell the session flags that home.ejs reads from
-// res.locals, and the sidebar link from the AngularJS shell to the React one,
-// shown outside production only. An in-memory Express app with a fake session
-// stands in for the Redis session.
+// res.locals, and the AngularJS shell's links to the React pages. An
+// in-memory Express app with a fake session stands in for the Redis session.
 import assert from "node:assert/strict";
 import ejs from "ejs";
 import express from "express";
@@ -12,7 +11,6 @@ import { after, before, describe, it } from "node:test";
 
 import { isAdministratorImpersonation } from "../../helpers/auth-helper.js";
 import requireLegacyAuth from "../../middleware/requireLegacyAuth.js";
-import { showsReactShellLink } from "../teacher-home.js";
 import teacherSession from "../users/teacher-session.js";
 
 const homeView = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../views/home.ejs");
@@ -86,30 +84,14 @@ describe("GET /users/session", () => {
     });
 });
 
-describe("the AngularJS shell's link to the React shell", () => {
+describe("the AngularJS shell's links to the React pages", () => {
     const render = (locals) => ejs.renderFile(homeView, {
         administratorImpersonation: false,
         ...locals,
     });
 
-    it("is shown outside production only", () => {
-        assert.equal(showsReactShellLink("development"), true);
-        assert.equal(showsReactShellLink("test"), true);
-        assert.equal(showsReactShellLink(undefined), true);
-        assert.equal(showsReactShellLink("production"), false);
-    });
-
-    it("is a full navigation to /teacher/ in the sidebar, with a translated label", async () => {
-        const shown = await render({ showReactShellLink: true });
-        const nav = shown.slice(shown.indexOf("<nav"), shown.indexOf("</nav>"));
-        assert.match(nav, /<a href="\/teacher\/" title="\{\{ 'teacher_shell_react_preview' \| translate \}\}">/);
-
-        const hidden = await render({ showReactShellLink: false });
-        assert.doesNotMatch(hidden, /teacher_shell_react_preview/);
-    });
-
     it("leads the brand and Home to the React home (#1584)", async () => {
-        const html = await render({ showReactShellLink: false });
+        const html = await render();
         assert.match(html, /<a href="\/teacher\/" class="teacher-topbar-brand">/);
         assert.match(html, /<a href="\/teacher\/" ng-click="teacherSidebarOpen = false" title="\{\{ 'nav_pill_title_home' \| translate \}\}">/);
         assert.doesNotMatch(html, /href="#!\/"/);
@@ -117,18 +99,31 @@ describe("the AngularJS shell's link to the React shell", () => {
     });
 
     it("leads Designs to the React designs library (#1561)", async () => {
-        const html = await render({ showReactShellLink: false });
+        const html = await render();
         assert.match(html, /<a href="\/teacher\/designs" ng-click="teacherSidebarOpen = false" title="\{\{ 'nav_pill_title_designs' \| translate \}\}">/);
     });
 
     it("leads Launch Activity to the React launch wizard (#1581)", async () => {
-        const html = await render({ showReactShellLink: false });
+        const html = await render();
         assert.match(html, /<a href="\/teacher\/activities\/new" ng-click="teacherSidebarOpen = false" title="\{\{ 'nav_pill_title_launch_activity' \| translate \}\}">/);
         assert.doesNotMatch(html, /href="#!\/activities\/new"/);
     });
 
+    it("leads Activities to the React Activities page (#1579)", async () => {
+        const html = await render();
+        assert.match(html, /<a href="\/teacher\/activities" ng-click="teacherSidebarOpen = false" title="\{\{ 'nav_pill_title_activities' \| translate \}\}">/);
+        assert.doesNotMatch(html, /isTeacherNavActive\('\/activities/);
+    });
+
+    it("has one entry for the React home, without the old preview entry (#1585)", async () => {
+        const html = await render();
+        const nav = html.slice(html.indexOf("<nav"), html.indexOf("</nav>"));
+        assert.equal(nav.match(/href="\/teacher\/"/g).length, 1);
+        assert.doesNotMatch(nav, /fa-flask/);
+    });
+
     it("names the navigation and its toggle with translation keys", async () => {
-        const html = await render({ showReactShellLink: false });
+        const html = await render();
         assert.match(html, /<nav aria-label="\{\{ 'teacher_shell_navigation' \| translate \}\}">/);
         assert.match(html, /aria-label="\{\{ 'teacher_shell_toggle_navigation' \| translate \}\}"/);
     });

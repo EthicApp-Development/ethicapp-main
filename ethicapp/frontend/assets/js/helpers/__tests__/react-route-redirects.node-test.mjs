@@ -9,13 +9,9 @@ import { describe, it } from "node:test";
 
 import {
     REACT_ROUTE_REDIRECTS,
-    activitiesPageUrl,
-    activityDashboardUrl,
-    activityReportsUrl,
     buildReactUrl,
     designViewerUrl,
     designsLibraryUrl,
-    launchWizardUrl,
     newDesignUrl,
     registerReactRouteRedirects,
 } from "../react-route-redirects.js";
@@ -141,29 +137,6 @@ describe("registerReactRouteRedirects", () => {
     });
 });
 
-describe("activityDashboardUrl", () => {
-    it("is the React dashboard of the activity", () => {
-        assert.equal(activityDashboardUrl(42), "/teacher/activities/42");
-        assert.equal(activityDashboardUrl("7"), "/teacher/activities/7");
-    });
-});
-
-describe("the Activities page's URL", () => {
-    it("is the React page, with its query", () => {
-        assert.equal(activitiesPageUrl(), "/teacher/activities");
-        assert.equal(activitiesPageUrl({ tab: "finished" }), "/teacher/activities?tab=finished");
-        assert.equal(activitiesPageUrl({ tab: null, status: "not-started" }),
-            "/teacher/activities?status=not-started");
-    });
-});
-
-describe("activityReportsUrl", () => {
-    it("is the React reports page of the activity", () => {
-        assert.equal(activityReportsUrl(42), "/teacher/activities/42/reports");
-        assert.equal(activityReportsUrl("7"), "/teacher/activities/7/reports");
-    });
-});
-
 describe("the designs area's URLs", () => {
     it("are the React library, create page and viewer, with their query", () => {
         assert.equal(designsLibraryUrl(), "/teacher/designs");
@@ -173,15 +146,6 @@ describe("the designs area's URLs", () => {
         assert.equal(newDesignUrl({ caseId: 7 }), "/teacher/designs/new?caseId=7");
         assert.equal(designViewerUrl(42), "/teacher/designs/42");
         assert.equal(designViewerUrl("7"), "/teacher/designs/7");
-    });
-});
-
-describe("launchWizardUrl", () => {
-    it("is the React launch wizard, for a design or at its first step", () => {
-        assert.equal(launchWizardUrl(), "/teacher/activities/new");
-        assert.equal(launchWizardUrl(null), "/teacher/activities/new");
-        assert.equal(launchWizardUrl(42), "/teacher/activities/new/42");
-        assert.equal(launchWizardUrl("7"), "/teacher/activities/new/7");
     });
 });
 

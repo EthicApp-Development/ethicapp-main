@@ -20,7 +20,7 @@
 // Archived tab for an archived item: the summary does not say which are, so
 // once an import completed the section reads the teacher's archived cases
 // and designs and links nothing until then, or if they cannot be read.
-import { TAKEOUT_POLL_INTERVAL_MS } from '@ethicapp/teacher-helpers/takeout.js';
+import { TAKEOUT_POLL_INTERVAL_MS } from './takeoutRequest.js';
 import {
   TAKEOUT_IMPORT_STATE,
   takeoutImportFileProblem,

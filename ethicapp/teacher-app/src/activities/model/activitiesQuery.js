@@ -1,8 +1,8 @@
 // The Activities page's state in the URL (#1578, epic #1503): its tab
 // (`?tab=finished|archived`), the status filter of "En curso"
 // (`?status=not-started|in-progress`) and the search (`?q=`), as the
-// AngularJS page keeps them (helpers/activities-table.js and
-// helpers/activities-filters.js, through `@ethicapp/teacher-helpers`).
+// AngularJS page kept them (activitiesTable.js and activitiesFilters.js,
+// its helpers, moved here in #1585).
 // Defaults are left out of the URL: "En curso", "Todas" and no search.
 //
 // How the page changes them, as the AngularJS page does: a tab adds a
@@ -15,13 +15,13 @@
 // The AngularJS page removed its own parameters when the teacher left it,
 // which also stripped the query of a hash bookmark opened from it (#1576).
 // A React route keeps its own query, so nothing here removes them.
-import { tabFromSearch, tabSearchValue } from '@ethicapp/teacher-helpers/activities-table.js';
+import { tabFromSearch, tabSearchValue } from './activitiesTable.js';
 import {
   queryFromSearch,
   querySearchValue,
   statusFilterFromSearch,
   statusFilterSearchValue
-} from '@ethicapp/teacher-helpers/activities-filters.js';
+} from './activitiesFilters.js';
 
 function searchObject(search) {
   if (search instanceof URLSearchParams) {
