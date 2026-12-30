@@ -85,4 +85,4 @@ The import's summary also reads the teacher's archived cases (`casesApi.archived
 
 `takeout/__tests__/` covers every state of both sections over a fake API client (`takeoutTestSupport.jsx`), with fake timers for the polling and the expiry, plus the API module, the sizes and the links.
 
-`e2e/teacher/tests/profile.spec.js` runs against the page, the takeout tests included, sends the password reset request to auth-backend once per locale, and saves the name and the language once, restoring them when it ends.
+`e2e/teacher/tests/profile.spec.js` runs against the page, the takeout tests included, sends the password reset request to auth-backend once per locale when `E2E_SEND_MAIL=1`, and saves the name and the language once, restoring them when it ends.

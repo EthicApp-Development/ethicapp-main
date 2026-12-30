@@ -5,7 +5,7 @@
 // React page (`/teacher/profile`) since sub-issue 07 (#1583), with the same
 // assertions: only support/profile.js changed. The password reset's real
 // request, which auth-backend refused for want of a reCAPTCHA token until
-// #1593, has its own test since then.
+// #1593, has its own test since then, which runs only with E2E_SEND_MAIL=1.
 //
 // The suite answers the browser's profile reads with the project's locale
 // (support/fixtures.js), so the language shown is the project's, except in
@@ -20,6 +20,7 @@ import { translator } from "../support/i18n.js";
 import { TeacherDesigns } from "../support/designs.js";
 import { takeoutPackageWithDesign } from "../support/takeout-package.js";
 import { expectRoute } from "../support/app-routes.js";
+import { SEND_MAIL } from "../support/environment.js";
 
 async function json(response, label) {
     if (!response.ok()) {
@@ -94,26 +95,32 @@ test.describe("profile", () => {
     // The real request, with reCAPTCHA enabled on the development stack: a
     // signed-in teacher's own address needs no token (#1593). auth-backend
     // stores a reset token and mails the link; the password and the session
-    // stay as they were.
-    test("the password reset emails the teacher's own address", async ({
-        page, t, teacherApi,
-    }) => {
-        const { data: profile } = await json(await teacherApi.get("/users/profile"),
-            "GET /users/profile");
-        const teacherProfile = new TeacherProfile(page, t);
-        await teacherProfile.open();
+    // stay as they were. Opt-in, since it sends that mail; skipped before
+    // any fixture runs, so a run without the flag needs no signed-in state.
+    test.describe("with E2E_SEND_MAIL=1", () => {
+        test.skip(!SEND_MAIL, "Sends a real reset mail through the stack's SMTP settings; "
+            + "set E2E_SEND_MAIL=1 to run it.");
 
-        await teacherProfile.changePasswordButton.click();
-        const reset = teacherProfile.waitForPasswordReset();
-        await teacherProfile.passwordResetConfirm.click();
-        const response = await reset;
+        test("the password reset emails the teacher's own address", async ({
+            page, t, teacherApi,
+        }) => {
+            const { data: profile } = await json(await teacherApi.get("/users/profile"),
+                "GET /users/profile");
+            const teacherProfile = new TeacherProfile(page, t);
+            await teacherProfile.open();
 
-        expect(response.request().postDataJSON()).toEqual({ email: profile.email });
-        expect(response.status(), await response.text()).toBe(200);
-        await expect(teacherProfile.message("profile_password_reset_success")).toBeVisible();
-        await expect(teacherProfile.passwordResetDialog).toBeHidden();
-        // Still signed in: the request changed nothing of the session.
-        await json(await teacherApi.get("/users/profile"), "GET /users/profile");
+            await teacherProfile.changePasswordButton.click();
+            const reset = teacherProfile.waitForPasswordReset();
+            await teacherProfile.passwordResetConfirm.click();
+            const response = await reset;
+
+            expect(response.request().postDataJSON()).toEqual({ email: profile.email });
+            expect(response.status(), await response.text()).toBe(200);
+            await expect(teacherProfile.message("profile_password_reset_success")).toBeVisible();
+            await expect(teacherProfile.passwordResetDialog).toBeHidden();
+            // Still signed in: the request changed nothing of the session.
+            await json(await teacherApi.get("/users/profile"), "GET /users/profile");
+        });
     });
 });
 
