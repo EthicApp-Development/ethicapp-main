@@ -119,7 +119,7 @@ The route `designs/:id` (#1554), the port of the AngularJS `#!/designs/:id`. `De
 
 ## Editor (`editor/`)
 
-The design editor at `/teacher/designs/:id/edit` (#1555), after `docs/design/design-editor/` (frames A, D, E, G and H). The route sets `handle: { sidebarCollapsed: true }`. `DesignEditorPage` loads the design into a store and renders `DesignEditor`:
+The design editor at `/teacher/designs/:id/edit` (#1555), after `docs/design/design-editor/` (frames A, D, E, G and H; J and K for the participant preview, #1560). The route sets `handle: { sidebarCollapsed: true }`. `DesignEditorPage` loads the design into a store and renders `DesignEditor`:
 
 - the editor bar (`EditorBar`): back to "Diseños", the title, and three slots;
 - from 1200 px (`useThreeAreas`), three areas side by side, each scrolling on its own: the outline (`outline/Outline`, 250 px, 300 px from 1600 px), the phase area (`phaseArea/PhaseArea`: the selected phase, or "Datos del diseño" in `designData/DesignDataForm`) and the inspector (`inspector/Inspector`, 340 px, 380 px from 1600 px);
@@ -181,7 +181,7 @@ The later sub-issues fill these (`editorSlots.js`), each a component in its own 
 | `ItemInspector` (`items/`) | inspector, "Pregunta" | 10 | `phase`, `item`, `itemIndex` |
 | `ItemTypePicker` (`items/`) | "Agregar pregunta" | 10 | `phase` |
 
-What they hold now: `SaveState` shows the saving controller's state ("Sin guardar" while the design has changes when the editor is rendered without a controller); `ProblemsCounter`, `PhaseProblemsMark` and `ItemProblemsMark` are 11's ("Problems" below); `PhaseChips`, `PhaseInstructions` and `PhaseInspector` are 09's ("Phase settings and instructions" below); `ItemCardBody`, `ItemInspector` and `ItemTypePicker` are 10's ("Item editors" below). `PreviewButton` renders nothing.
+What they hold now: `SaveState` shows the saving controller's state ("Sin guardar" while the design has changes when the editor is rendered without a controller); `ProblemsCounter`, `PhaseProblemsMark` and `ItemProblemsMark` are 11's ("Problems" below); `PhaseChips`, `PhaseInstructions` and `PhaseInspector` are 09's ("Phase settings and instructions" below); `ItemCardBody`, `ItemInspector` and `ItemTypePicker` are 10's ("Item editors" below); `PreviewButton` is 12's ("Participant preview" below).
 
 ### Saving (`saving/`)
 
@@ -271,6 +271,17 @@ Sub-issue 11 (#1559), frame F of `docs/design/design-editor/`. PATCH `/designs/:
 The shape errors of `design-validation.js` (`invalid-document`, `unsupported-schema-version`, `schema-violation`, `unknown-type`, `definition-schema-mismatch`, `invalid-item`, and the key rules `unique-key`, `previous-phase-not-earlier`, `context-item-not-in-phase`) are not problems: they refuse the save with 400 `INVALID_DESIGN_DOCUMENT`, whose reasons the save's message lists (`SaveRefusalAlert`, 08). The editor's operations do not produce them.
 
 Typing problems exist while their field is shown (a field clears its problem when it unmounts), so their "Ir" mostly brings a field back into view; below 1200 px the drawer covers the bar, and closing it clears them.
+
+### Participant preview (`preview/`)
+
+Sub-issue 12 (#1560), decision 4 and frames J and K of `docs/design/design-editor/`: "Vista previa" in the bar (`PreviewButton`, `aria-pressed`) shows the selected phase as participants see it in the student app, drawn with the student app's own components from `frontend-shared/` (`participant-items/`, `participant-phase/`, `case-material/` through the dashboard's `CaseTab`).
+
+- **Where.** From 1200 px the panel (`ParticipantPreview`) takes the inspector's place in its column; ✕ or the bar's button brings the inspector back, and the outline and the phase stay in view and editable. "Teléfono" keeps the inspector's width with a phone-sized screen; "Escritorio" widens the panel over part of the phase (`min(780px, 62vw)`, absolutely positioned from the inspector's column, so the phase keeps its width). Below 1200 px the panel fills the inspector's drawer (`common/EditorDrawer`), which "Escritorio" widens to 780 px; the outline drawer, while open, hides it, and it comes back when the outline closes. Asking for the inspector (a settings chip, a question's "Ajustes") closes the preview.
+- **State.** Whether it is open and its width are the editor's UI state (`previewState.js`: `usePreviewController()` in `DesignEditor`, provided through `PreviewContext`, read with `usePreview()`), never the document nor the undo history. What the teacher types in the preview stays in the panel, keyed by item instance id, until it closes.
+- **What it draws.** `participantPhases.js` builds the phases a launch gives participants from the draft (see its header): the phase's number, instructions and `features` as GET `/activities/:id/full_state` lists them, and its item instances as tasks. `__tests__/fixtures/launch-phases.json` holds the server's answer for one design, written and checked by `backend/helpers/__tests__/preview-launch-fixture.node-test.mjs` with the server's own functions (`UPDATE_PREVIEW_LAUNCH_FIXTURE=1` regenerates it); `participantPhases.test.js` checks the preview against it. An item instance id stays with its item key while the panel is open; an item the server cannot launch (a rankable list) is listed anyway and shows the unavailable-item notice.
+- **The screen** (`PreviewPhasePage`, `PreviewPhaseView`): the design's title, the timer (`PhaseTimer`, still, at the phase's duration; hidden without one), the tabs (the case when the design has one, then phases 1 to the selected one; an earlier phase shows read only, as once it is over), the instructions, the items through the shared registry (`PREVIEW_RENDERERS`, `UnavailableItemView` for the others), the previous phases' responses and, in a team phase with chat, "Abrir Chat". The tabs repeat the markup of the student app's `ActivityTabsPanel.jsx`; `design-preview.scss` repeats the student theme within the screen (primary color, tabs, rich text, timer), with its narrow rules as container queries.
+- **Nothing is sent.** The scale and the justification can be tried, the word count against the minimum included; "Enviar respuesta" is off (`submitDisabled`). The previous responses (`samplePreviousResponses`), the group (`sampleGroup`, member A of the phase's size, masked when the phase is anonymous) and the chat (`PreviewChat`, the shared `ChatMessageList` with `sampleChatMessages`, a disabled composer and, when the phase enables an AI service, a note where its agent would intervene) are samples from `previewSamples.js`. The only request is the case (GET `/cases/:id`, and its rendering's status while it renders), when its tab opens.
+- **Following the editor.** The panel is built again from the store's state on every change, shows the selected phase (going back to its tab when the selection changes) and marks the selected question (`aria-current`, `.is-selected`) and scrolls it into view.
 
 ### Operations and reordering
 

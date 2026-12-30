@@ -10,11 +10,25 @@ import Outline from './outline/Outline.jsx';
 import PhasePills from './outline/PhasePills.jsx';
 import PhaseArea from './phaseArea/PhaseArea.jsx';
 import ProblemsProvider from './problems/ProblemsProvider.jsx';
+import ParticipantPreview from './preview/ParticipantPreview.jsx';
+import { previewTitle } from './preview/previewLabels.js';
+import { PreviewContext, usePreviewController } from './preview/previewState.js';
 import SaveNotices from './saving/SaveNotices.jsx';
 import UndoNotice from './saving/UndoNotice.jsx';
 import { DesignSaverContext } from './saving/useDesignSaver.js';
 import { useThreeAreas } from './useEditorLayout.js';
+import { findPhase } from '../model/index.js';
 import './design-editor.scss';
+
+// The contexts the editor's parts read: the saving controller (08) and the
+// participant preview's state (12).
+function EditorContexts({ saver, preview, children }) {
+  return (
+    <DesignSaverContext.Provider value={saver}>
+      <PreviewContext.Provider value={preview}>{children}</PreviewContext.Provider>
+    </DesignSaverContext.Provider>
+  );
+}
 
 /**
  * The design editor of a loaded design (#1555, epic #1505), after
@@ -22,6 +36,14 @@ import './design-editor.scss';
  * the phase and the inspector side by side, each scrolling on its own
  * (frame A); below, the phase pills above the phase, with the outline and
  * the inspector as drawers (frame G).
+ *
+ * "Vista previa" (preview/, #1560) opens the participant preview in the
+ * inspector's place: over the inspector from 1200 px, where "Escritorio"
+ * widens it over part of the phase (frames J and K), and as the inspector's
+ * drawer below, where the outline drawer, while open, hides it. Asking for
+ * the inspector (a settings chip, "Ajustes") closes the preview. Whether it
+ * is open and its width are the editor's UI state (preview/previewState.js),
+ * never the document's.
  *
  * `saver` is the page's saving controller (saving/designSaver.js, #1556):
  * the bar's save state, the notices under the bar and "Deshacer" read it.
@@ -36,17 +58,21 @@ export default function DesignEditor({ store, state, slots: slotOverrides, apis,
   const { t } = useTranslation();
   const threeAreas = useThreeAreas();
   const [drawer, setDrawer] = useState(null);
+  const preview = usePreviewController();
+  const closePreview = preview.close;
   const slots = slotOverrides ? { ...DEFAULT_EDITOR_SLOTS, ...slotOverrides } : DEFAULT_EDITOR_SLOTS;
   const openInspector = useCallback(() => {
+    closePreview();
     if (!threeAreas) {
       setDrawer('inspector');
     }
-  }, [threeAreas]);
+  }, [closePreview, threeAreas]);
   const closeDrawer = () => setDrawer(null);
   const areaProps = { store, state, slots };
+  const previewPhase = state.selection.phaseKey ? findPhase(state.document, state.selection.phaseKey) : null;
 
   return (
-    <DesignSaverContext.Provider value={saver}>
+    <EditorContexts saver={saver} preview={preview}>
       <EditorActionsProvider store={store} state={state} onOpenInspector={openInspector}>
         <ProblemsProvider store={store} state={state} onOpenInspector={openInspector}>
           <div className={`design-editor ${threeAreas ? 'design-editor-three-areas' : 'design-editor-two-areas'}`}>
@@ -63,11 +89,17 @@ export default function DesignEditor({ store, state, slots: slotOverrides, apis,
                     <PhaseArea {...areaProps} apis={apis} narrow={false} />
                   </div>
                 </section>
-                <aside className="design-editor-area design-editor-area-inspector" aria-label={t('design_editor_inspector_label')}>
-                  <div className="design-editor-area-scroll">
-                    <Inspector {...areaProps} />
-                  </div>
-                </aside>
+                {preview.open ? (
+                  <aside className={`design-editor-area design-editor-area-inspector design-editor-area-preview is-${preview.device}`}>
+                    <ParticipantPreview state={state} />
+                  </aside>
+                ) : (
+                  <aside className="design-editor-area design-editor-area-inspector" aria-label={t('design_editor_inspector_label')}>
+                    <div className="design-editor-area-scroll">
+                      <Inspector {...areaProps} />
+                    </div>
+                  </aside>
+                )}
               </div>
             ) : (
               <>
@@ -82,7 +114,12 @@ export default function DesignEditor({ store, state, slots: slotOverrides, apis,
                     <Outline {...areaProps} showTitle={false} onNavigate={closeDrawer} />
                   </EditorDrawer>
                 )}
-                {drawer === 'inspector' && (
+                {preview.open && drawer !== 'outline' && (
+                  <EditorDrawer title={previewTitle(previewPhase, t)} side="end" onClose={preview.close}>
+                    <ParticipantPreview state={state} inDrawer />
+                  </EditorDrawer>
+                )}
+                {!preview.open && drawer === 'inspector' && (
                   <EditorDrawer title={t('design_editor_inspector_label')} side="end" onClose={closeDrawer}>
                     <Inspector {...areaProps} />
                   </EditorDrawer>
@@ -93,6 +130,6 @@ export default function DesignEditor({ store, state, slots: slotOverrides, apis,
           </div>
         </ProblemsProvider>
       </EditorActionsProvider>
-    </DesignSaverContext.Provider>
+    </EditorContexts>
   );
 }
