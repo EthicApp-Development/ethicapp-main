@@ -44,19 +44,6 @@ export function ExternalServicesCatalogService($http, LanguageCatalogService) {
             loadingByKey.set(key, loading);
             return loading;
         },
-
-        // The ids of every service the installation registers, usable now
-        // or not (#1458). An id a design enables that is not among them is
-        // "unlisted": no adapter of this installation runs it. Not cached:
-        // the launch wizard asks once each time it opens.
-        async getRegisteredServiceIds() {
-            const response = await $http.get("/external-services/registered-ids");
-            if (response.data?.status === "ok" && Array.isArray(response.data.result)) {
-                return response.data.result;
-            }
-
-            throw new Error("Unexpected registered service ids response format.");
-        },
     };
 
     return service;

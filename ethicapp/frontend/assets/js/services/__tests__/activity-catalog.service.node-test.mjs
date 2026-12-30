@@ -1,24 +1,11 @@
-// ActivityCatalogService.createActivity (#972, epic #965): the launch's two
-// requests, the AI services switch, the time mode (#1109), and failures the
-// launch wizard can name.
+// ActivityCatalogService: archiving and the list. The launch is the React
+// launch wizard's (activitiesApi.launch, #1581).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import {
-    ActivityCatalogService,
-    LaunchActivityError,
-} from "../activity-catalog.service.js";
+import { ActivityCatalogService } from "../activity-catalog.service.js";
 
-// A listed design (#1326): its v2 document under `design`, its row's fields beside it.
-const DESIGN = {
-    id:     7,
-    design: {
-        schemaVersion: "ethicapp-design/v2",
-        title:         "Privacidad",
-        phases:        [{ items: [{ type: "semantic-differential" }] }],
-    },
-};
-
+// The service over a fake $http that answers each URL from `responses`.
 function createService(responses) {
     const requests = [];
     const $http = async (request) => {
@@ -31,95 +18,6 @@ function createService(responses) {
     };
     return { service: ActivityCatalogService($http), requests };
 }
-
-const ok = {
-    "/sessions":   { data: { status: "ok", id: 41 } },
-    "/activities": { data: { status: "ok", activity: { sessionid: 41 }, servicesNotRunning: [] } },
-};
-
-describe("ActivityCatalogService.createActivity", () => {
-    it("creates the session and the activity, keeping the design's services on by default", async () => {
-        const { service, requests } = createService(ok);
-
-        assert.equal(await service.createActivity(DESIGN, "Sección 3"), 41);
-        assert.deepEqual(requests.map(request => [request.method, request.url]), [
-            ["POST", "/sessions"],
-            ["POST", "/activities"],
-        ]);
-        assert.deepEqual(requests[0].data, {
-            name: "Privacidad", description: "Sección 3", type: "T", additionalConfig: {},
-        });
-        assert.deepEqual(requests[1].data, { sessionId: 41, designId: 7 });
-        assert.equal(service.getActivities().length, 1);
-    });
-
-    it("names a session of a design with a rankable list as a ranking session", async () => {
-        const { service, requests } = createService(ok);
-        const ranking = {
-            id:     8,
-            design: { title: "Orden", phases: [{ items: [{ type: "rankable-list" }] }] },
-        };
-
-        await service.createActivity(ranking, "Sección 3");
-
-        assert.equal(requests[0].data.name, "Orden");
-        assert.equal(requests[0].data.type, "R");
-    });
-
-    it("sends aiServices false when the teacher turned them off", async () => {
-        const { service, requests } = createService(ok);
-        await service.createActivity(DESIGN, "Sección 3", { aiServices: false });
-        assert.deepEqual(requests[1].data, { sessionId: 41, designId: 7, aiServices: false });
-    });
-
-    it("sends the time mode when given (#1109)", async () => {
-        for (const timeMode of ["soft", "hard", "none"]) {
-            const { service, requests } = createService(ok);
-            await service.createActivity(DESIGN, "Sección 3", { timeMode });
-            assert.deepEqual(requests[1].data, { sessionId: 41, designId: 7, timeMode });
-        }
-    });
-
-    it("sends both launch choices together", async () => {
-        const { service, requests } = createService(ok);
-        await service.createActivity(DESIGN, "Sección 3", { aiServices: false, timeMode: "hard" });
-        assert.deepEqual(requests[1].data,
-            { sessionId: 41, designId: 7, aiServices: false, timeMode: "hard" });
-    });
-
-    it("leaves the time mode out when there is none to send", async () => {
-        const { service, requests } = createService(ok);
-        await service.createActivity(DESIGN, "Sección 3", { timeMode: undefined });
-        assert.equal(Object.hasOwn(requests[1].data, "timeMode"), false);
-    });
-
-    it("rejects with the failed request, its status and the server's code", async () => {
-        const sessionFailure = Object.assign(new Error("400"), {
-            status: 400, data: { code: "ACTIVITY_DESCRIPTION_REQUIRED" },
-        });
-        const { service } = createService({ ...ok, "/sessions": sessionFailure });
-
-        await assert.rejects(service.createActivity(DESIGN, " "), (error) => {
-            assert.ok(error instanceof LaunchActivityError);
-            assert.equal(error.stage, "session");
-            assert.equal(error.status, 400);
-            assert.equal(error.code, "ACTIVITY_DESCRIPTION_REQUIRED");
-            return true;
-        });
-    });
-
-    it("names the activity request when it fails", async () => {
-        const activityFailure = Object.assign(new Error("404"), { status: 404, data: { error: "Design not found." } });
-        const { service } = createService({ ...ok, "/activities": activityFailure });
-
-        await assert.rejects(service.createActivity(DESIGN, "Sección 3"), (error) => {
-            assert.equal(error.stage, "activity");
-            assert.equal(error.status, 404);
-            assert.equal(error.code, null);
-            return true;
-        });
-    });
-});
 
 // ActivityCatalogService.setArchived (#1048, epic #1046): the explicit archive
 // route, and the cached activity updated from its answer.
