@@ -3,8 +3,8 @@
 // mode and AI services switch; the launch, which lands on the React
 // dashboard, and what the wizard says when a launch request fails. Written
 // against the AngularJS wizard (`/home#!/activities/new`, epic #965) for
-// epic #1503, so the React wizard of sub-issue 05 (#1581) is checked against
-// them before its routes switch: only support/launch.js changes then.
+// epic #1503, they run against the React wizard (`/teacher/activities/new`)
+// since its switch (#1581); only support/launch.js changed.
 //
 // Each test makes its own designs through the API, with titles unique to the
 // run, the project and the test, and finds them with the wizard's search.

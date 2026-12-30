@@ -8,17 +8,6 @@ function TeacherRouter($routeProvider) {
         .when('/', {
             templateUrl: 'static/views/teacher/home.html',
         })
-        // The launch wizard keeps its state when its step changes in the
-        // URL (`?step=2`, #971): a search change is a route update, not a
-        // reload.
-        .when('/activities/new', {
-            templateUrl:    'static/views/teacher/activity.new.html',
-            reloadOnSearch: false,
-        })
-        .when('/activities/new/:designId', {
-            templateUrl:    'static/views/teacher/activity.new.html',
-            reloadOnSearch: false,
-        })
         .when('/profile', {
             templateUrl: 'static/views/teacher/profile.html',
         })  
@@ -61,13 +50,14 @@ function TeacherRouter($routeProvider) {
         });
 
     // Routes ported to the React teacher app leave for /teacher/ (#1511):
-    // the Activities page, `/activities` (#1579), the activity dashboard,
-    // `/activities/:id` (#1535), and the designs
-    // area, `/designs`, `/designs/new`, `/designs/:id` and
+    // the Activities page, `/activities` (#1579), the launch wizard,
+    // `/activities/new` and `/activities/new/:designId` (#1581), the
+    // activity dashboard, `/activities/:id` (#1535), its reports page,
+    // `/activities/:id/reports` (#1580), and the designs area, `/designs`,
+    // `/designs/new`, `/designs/:id` and
     // `/designs/:id/edit` (#1561). Registered last, so that each replaces
-    // the AngularJS route of its path, and so that ngRoute, which takes the
-    // first route that matches, still gives `/activities/new` to the launch
-    // wizard.
+    // the AngularJS route of its path. ngRoute takes the first route that
+    // matches, so the wizard's come before the dashboard's.
     registerReactRouteRedirects($routeProvider, REACT_ROUTE_REDIRECTS,
         (url) => window.location.replace(url));
 };

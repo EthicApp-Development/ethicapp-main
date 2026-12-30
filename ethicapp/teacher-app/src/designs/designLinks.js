@@ -4,20 +4,14 @@
 // Every link to the viewer, the editor and the launch wizard goes through
 // these targets, so that one place decides whether a page is React or
 // AngularJS. The library, the create page, the viewer and the editor are
-// React routes, and their AngularJS routes redirect to them (#1561). The
-// launch wizard stays in AngularJS until its own epic (#1503): turning its
-// flag on points every link at its React route.
+// React routes, and their AngularJS routes redirect to them (#1561), as do
+// the launch wizard's (#1581, epic #1503). Cases stay in AngularJS.
 //
 // A target is `{ kind: 'react', to }`, a router path below /teacher/, or
 // `{ kind: 'angular', href }`, a full navigation, as the shell's
 // `entryTarget` (src/shell/navigation.js). `DesignLink` draws one;
 // `followTarget` goes to one.
 import { angularHref } from '../shell/navigation.js';
-
-/** Which of the pages the area links to are React routes. */
-export const REACT_DESIGN_PAGES = Object.freeze({
-  launchWizard: false
-});
 
 function reactTarget(to) {
   return { kind: 'react', to };
@@ -63,11 +57,10 @@ export function designEditorTarget(designId) {
 }
 
 /** The launch wizard, for a design or, without one, at its first step. */
-export function launchWizardTarget(designId = null, pages = REACT_DESIGN_PAGES) {
-  const route = designId === null || designId === undefined
+export function launchWizardTarget(designId = null) {
+  return reactTarget(designId === null || designId === undefined
     ? '/activities/new'
-    : `/activities/new/${idSegment(designId)}`;
-  return pages.launchWizard ? reactTarget(route) : angularTarget(route);
+    : `/activities/new/${idSegment(designId)}`);
 }
 
 /** A case's page, still in AngularJS (epic #1504 ports it). */

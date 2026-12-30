@@ -1,9 +1,8 @@
-// The launch wizard as a teacher sees it: the AngularJS wizard
-// `/home#!/activities/new` and `/home#!/activities/new/:designId` (epic
-// #965). Sub-issue 05 of epic #1503 (#1581) ports it to React at
-// `/teacher/activities/new` and `/teacher/activities/new/:designId`: it
-// changes `launchWizardUrl` and whatever the React wizard names differently,
-// and the tests keep their assertions.
+// The launch wizard as a teacher sees it: the React wizard
+// `/teacher/activities/new` and `/teacher/activities/new/:designId` (#1581,
+// epic #1503), which replaced the AngularJS wizard `/home#!/activities/new`
+// (epic #965) that the tests were written against. Its AngularJS URLs
+// redirect to it.
 //
 // Step 1 chooses a design from the teacher's launchable designs, with a
 // search and a preview; step 2 asks for the description and, as the design
@@ -11,11 +10,11 @@
 // module knows the wizard's URLs and mechanics.
 import { expect } from "@playwright/test";
 import { escapeRegExp } from "./dashboard.js";
-import { angularUrl, currentRoute, startsWith } from "./app-routes.js";
+import { currentRoute, reactUrl, startsWith } from "./app-routes.js";
 
 /** The wizard's URL, for design `designId` when given. */
 export function launchWizardUrl(designId = null) {
-    return angularUrl(designId === null ? "/activities/new" : `/activities/new/${designId}`);
+    return reactUrl(designId === null ? "/activities/new" : `/activities/new/${designId}`);
 }
 
 // The time modes, by the value POST /activities sends, with their labels.

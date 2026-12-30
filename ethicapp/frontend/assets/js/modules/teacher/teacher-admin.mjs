@@ -70,9 +70,6 @@ import { LocalesController } from "../../controllers/common/locales.controller.j
 // The home's activities in progress and recently finished (#1098).
 import { HomeActivitiesController }
     from "../../controllers/teacher/home-activities.controller.js";
-// The "Launch an activity" wizard (#971, epic #965).
-import { LaunchActivityWizardController }
-    from "../../controllers/teacher/launch-activity-wizard.controller.js";
 import { ErrorController } from "../../controllers/teacher/error.controller.js";
 import { VoidController } from "../../controllers/common/void.controller.js";
 import { CasesController } from "../../controllers/teacher/cases.controller.js";
@@ -167,10 +164,6 @@ app.controller("LocalesController",
 app.controller("HomeActivitiesController",
     ["$scope", "$rootScope", "$translate", "ActivityCatalogService", "DesignCatalogService",
         "ActivityRowActionsService", HomeActivitiesController]);
-app.controller("LaunchActivityWizardController",
-    ["$scope", "$rootScope", "$routeParams", "$location", "$timeout", "$window",
-        "DesignCatalogService", "ActivityCatalogService", "ExternalServicesCatalogService",
-        "LanguageCatalogService", LaunchActivityWizardController]);
 app.controller("CasesController",
     ["$scope", "$routeParams", "$window", "$translate", "toast",
         "CasesCatalogService", "LanguageCatalogService", "UserProfileService",
@@ -201,10 +194,6 @@ app.directive("caseAnalysisComponentHost", ["$compile", caseAnalysisComponentHos
 
 // The En curso, Terminadas and Archivadas tables of Actividades (#1095).
 import { activitiesTableComponent } from "../../components/activities-table.component.js";
-// The design preview of the launch wizard's first step (#971).
-import launchDesignPreviewComponent from "../../components/launch-design-preview.component.js";
-// The launch wizard's second step: identify and launch (#972).
-import launchActivityStepComponent from "../../components/launch-activity-step.component.js";
 import caseDocumentViewerComponent from "../../components/case-document-viewer.component.js";
 import caseMaterialComponent from "../../components/case-material.component.js";
 import caseViewTabsComponent from "../../components/case-view-tabs.component.js";
@@ -238,8 +227,6 @@ import takeoutImportSectionComponent
     from "../../components/takeout-import-section.component.js";
 
 app.component("activitiesTable", activitiesTableComponent);
-app.component("launchDesignPreview", launchDesignPreviewComponent);
-app.component("launchActivityStep", launchActivityStepComponent);
 app.component("caseDocumentViewer", caseDocumentViewerComponent);
 app.component("caseMaterial", caseMaterialComponent);
 app.component("caseViewTabs", caseViewTabsComponent);

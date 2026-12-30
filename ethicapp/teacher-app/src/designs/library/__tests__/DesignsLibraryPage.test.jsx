@@ -57,7 +57,7 @@ describe('DesignsLibraryPage', () => {
     expect(tab('designs_tab_mine')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Mine', exact: true })).toHaveAttribute('href', '/designs/1');
     expect(screen.queryByRole('link', { name: 'Old one' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /designs_page_launch_link/ })).toHaveAttribute('href', '/home#!/activities/new');
+    expect(screen.getByRole('link', { name: /designs_page_launch_link/ })).toHaveAttribute('href', '/activities/new');
   });
 
   it('shows each design\'s phases, case, status, share switch and visible action', async () => {

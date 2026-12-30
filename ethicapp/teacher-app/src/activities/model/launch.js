@@ -4,9 +4,9 @@
 // (helpers/launch-previous-descriptions.js, through
 // `@ethicapp/teacher-helpers`), and the message of a failed launch.
 //
-// launchErrorKey ports the AngularJS function of the same name, which lives
-// in components/launch-activity-step.component.js rather than in a helper;
-// sub-issue 05 (#1581) removes that component.
+// launchErrorKey ports the AngularJS function of the same name, which lived
+// in components/launch-activity-step.component.js rather than in a helper,
+// removed with the AngularJS wizard (#1581).
 import { LAUNCH_STAGES } from '../api/activitiesApi.js';
 
 export {

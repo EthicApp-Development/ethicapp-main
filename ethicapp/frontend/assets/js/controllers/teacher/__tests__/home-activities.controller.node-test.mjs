@@ -277,7 +277,7 @@ describe("home template", () => {
         assert.equal(home.match(/ng-href="\{\{ ha\.links\.ongoing \}\}"/gu).length, 2);
         assert.equal(home.match(/ng-href="\{\{ ha\.links\.notStarted \}\}"/gu).length, 1);
         assert.equal(home.match(/ng-href="\{\{ ha\.links\.finished \}\}"/gu).length, 2);
-        assert.ok(home.includes('href="#!/activities/new"'));
+        assert.ok(home.includes('href="/teacher/activities/new"'));
         // The arrow is decoration.
         assert.equal(home.match(/<span aria-hidden="true">&rarr;<\/span>/gu).length, 2);
     });

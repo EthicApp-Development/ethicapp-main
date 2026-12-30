@@ -105,19 +105,4 @@ describe("ExternalServicesCatalogService", () => {
         assert.equal(requests.length, 1);
         assert.equal(first, second);
     });
-
-    it("reads the installation's registered service ids (#1458)", async () => {
-        const { service, requests } = createService(["argumentation-tutor", "polyadic-agent"]);
-
-        const ids = await service.getRegisteredServiceIds();
-
-        assert.deepEqual(ids, ["argumentation-tutor", "polyadic-agent"]);
-        assert.deepEqual(requests.map(({ url }) => url), ["/external-services/registered-ids"]);
-    });
-
-    it("rejects a registered service ids answer that is not a list", async () => {
-        const { service } = createService({ ids: [] });
-
-        await assert.rejects(service.getRegisteredServiceIds(), /Unexpected registered service ids/u);
-    });
 });

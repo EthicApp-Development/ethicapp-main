@@ -14,8 +14,10 @@
 // Designs is ported (epic #1505, #1561): its library, create page, viewer
 // and editor are React routes below `/designs`. Activities is ported
 // (#1579): its page is `/activities`, and the activity dashboard,
-// `/activities/:id` (#1535), is below it. The other sections' own pages are
-// still in AngularJS. Labels are keys of the teacher catalogs;
+// `/activities/:id` (#1535), and its reports page (#1580) are below it. So
+// is the launch wizard (#1581), below `/activities/new`, a section of its
+// own. The other sections' own pages are still in AngularJS. Labels are keys
+// of the teacher catalogs;
 // icons are the AngularJS sidebar's Font Awesome classes
 // (ethicapp/backend/views/home.ejs).
 
@@ -61,7 +63,7 @@ export const TEACHER_SECTIONS = Object.freeze([
     labelKey: 'nav_pill_title_launch_activity',
     iconClass: 'fa-brands fa-space-awesome',
     angularRoute: '/activities/new',
-    reactRoute: null
+    reactRoute: '/activities/new'
   },
   {
     id: 'activities',

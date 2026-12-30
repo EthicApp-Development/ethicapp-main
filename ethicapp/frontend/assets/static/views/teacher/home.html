@@ -106,7 +106,7 @@
                 <!-- Activities, but none in progress: finished or archived only. -->
                 <div class="home-activities-none" ng-if="ha.loaded && !ha.sections.hasNoActivities && ha.sections.ongoing.total === 0">
                     <span>{{ 'activities_empty_ongoing' | translate }}</span>
-                    <a href="#!/activities/new" class="btn btn-primary btn-sm">
+                    <a href="/teacher/activities/new" class="btn btn-primary btn-sm">
                         <i class="fa fa-rocket" aria-hidden="true"></i> {{ 'activities_launch' | translate }}
                     </a>
                 </div>

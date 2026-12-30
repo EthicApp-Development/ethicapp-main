@@ -1,18 +1,3 @@
-import { launchSessionFields } from "../helpers/listed-design.js";
-
-// A failed launch (#972): which request failed (`stage`, "session" or
-// "activity"), its HTTP `status` (null without a response) and the server's
-// error `code`, if any.
-export class LaunchActivityError extends Error {
-    constructor(stage, cause) {
-        super(`Failed to launch the activity (${stage}).`, { cause });
-        this.name = "LaunchActivityError";
-        this.stage = stage;
-        this.status = Number.isInteger(cause?.status) && cause.status > 0 ? cause.status : null;
-        this.code = typeof cause?.data?.code === "string" ? cause.data.code : null;
-    }
-}
-
 let ActivityCatalogService = ($http) => {
     const service = {
         activities: [],
@@ -21,69 +6,7 @@ let ActivityCatalogService = ($http) => {
         getActivities() {
             return service.activities;
         },
-        
-        // Launches an activity from `design`: POST /sessions with the
-        // design's title and `description`, then POST /activities. With
-        // `aiServices: false` the activity runs without the design's AI
-        // services (#970); otherwise the field is left out and they stay on.
-        // `timeMode` ("soft", "hard" or "none", #1109) is sent when given;
-        // without it the server stores "none".
-        // Resolves with the session id. A failure rejects with a
-        // LaunchActivityError naming the request that failed (`stage`:
-        // "session" or "activity"), its HTTP `status` and the server's `code`,
-        // so the launch wizard can say what went wrong (#972).
-        async createActivity(design, description, { aiServices, timeMode } = {}) {
-            let stage = "session";
-            try {
-                // Create the session for the activity
-                const sessionResponse = await $http({
-                    url:    "/sessions",
-                    method: "POST",
-                    data: {
-                        // The session's name and type, from the listed design (#1326).
-                        ...launchSessionFields(design),
-                        description: description,
-                        additionalConfig: {},
-                    }
-                });
 
-                const sessionId = sessionResponse.data.id;
-                const designId = design.id;
-                
-                // Create the activity bound to the session
-                stage = "activity";
-                const activityRequest = { sessionId, designId };
-                if (aiServices === false) {
-                    activityRequest.aiServices = false;
-                }
-                if (typeof timeMode === "string") {
-                    activityRequest.timeMode = timeMode;
-                }
-                const response = await $http({
-                    url:    "/activities",
-                    method: "POST",
-                    data:   activityRequest,
-                });
-        
-                // Check the response status
-                if (response.data.status === "ok" && response.data.activity) {
-                    // Add the new activity to the local list
-                    service.activities.push(response.data.activity);
-
-                    // Notify subscribers of the updated activities list
-                    service.notifyListeners("onActivityCatalogUpdated", { 
-                        response: null });
-                    
-                    return sessionId;
-                } else {
-                    throw new Error("Unexpected response format or missing activity in response.");
-                }
-            } catch (error) {
-                console.error("[ActivityCatalogService::createActivity] Error creating activity:", error);
-                throw new LaunchActivityError(stage, error);
-            }
-        },
-        
         async loadActivities() {
             try {
                 const response = await $http({

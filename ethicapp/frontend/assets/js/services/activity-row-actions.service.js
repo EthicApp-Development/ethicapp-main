@@ -9,8 +9,9 @@
 // - `run(row, action)`: an entry of the row's actions (`row.primary` or one
 //   of `row.menu`, `helpers/activities-table.js`). Opening the dashboard,
 //   Reportes, Ver diseño, Ver caso and Lanzar de nuevo leave the page; the
-//   dashboard (#1535), the reports (#1580) and the design are React pages
-//   under /teacher/, opened with a full navigation;
+//   dashboard (#1535), the reports (#1580), the design viewer (#1561) and
+//   the launch wizard (#1581) are React pages under /teacher/, opened with
+//   a full navigation;
 //   Copiar código copies; Archivar and Restaurar change the activity through
 //   the catalog, which notifies its listeners. Missing, disabled and unknown
 //   entries are ignored;
@@ -61,6 +62,7 @@ import {
     activityDashboardUrl,
     activityReportsUrl,
     designViewerUrl,
+    launchWizardUrl,
 } from "../helpers/react-route-redirects.js";
 
 const LOG_PREFIX = "[ActivityRowActionsService]";
@@ -192,13 +194,14 @@ export function ActivityRowActionsService($rootScope, $location, $translate, $wi
         const openDashboard = row => $window.location.assign(activityDashboardUrl(row.id));
         const openReports = row => $window.location.assign(activityReportsUrl(row.id));
         const viewDesign = row => $window.location.assign(designViewerUrl(row.designId));
+        const launchAgain = row => $window.location.assign(launchWizardUrl(row.designId));
         const ACTIONS = {
             [ROW_ACTION_OPEN_DASHBOARD]: openDashboard,
             [ROW_ACTION_REPORTS]:        openReports,
             [ROW_ACTION_COPY_CODE]:      row => instance.copyCode(row),
             [ROW_ACTION_VIEW_DESIGN]:    viewDesign,
             [ROW_ACTION_VIEW_CASE]:      row => navigateTo(`/cases/${row.caseId}`),
-            [ROW_ACTION_LAUNCH_AGAIN]:   row => navigateTo(`/activities/new/${row.designId}`),
+            [ROW_ACTION_LAUNCH_AGAIN]:   launchAgain,
             [ROW_ACTION_ARCHIVE]:        row => setArchived(row.id, row.titleText, true),
             [ROW_ACTION_RESTORE]:        row => setArchived(row.id, row.titleText, false),
         };
