@@ -1,0 +1,45 @@
+// The case video dialog of the design editor's rich text fields (#1557).
+
+.case-video-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.case-video-picker-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+
+  &.is-unavailable {
+    opacity: 0.75;
+  }
+}
+
+.case-video-picker-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.case-video-picker-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.25rem 0;
+}
+
+.case-video-picker-description {
+  white-space: pre-line;
+
+  &.is-collapsed {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    -webkit-box-orient: vertical;
+  }
+}
