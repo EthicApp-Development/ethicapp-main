@@ -1,18 +1,20 @@
 // The designs area as a teacher sees it: the library, the create page, the
-// viewer and the editor. Today these are the AngularJS pages `#!/designs`,
-// `#!/designs/new`, `#!/designs/:id` and `#!/designs/:id/edit` (epic #966);
-// sub-issue 13 of epic #1505 points this helper at their React routes.
+// viewer and the editor, the React pages `/teacher/designs`,
+// `/teacher/designs/new`, `/teacher/designs/:id` and
+// `/teacher/designs/:id/edit` (epic #1505, #1561). These tests were written
+// against the AngularJS pages of epic #966, whose routes now redirect here.
 //
 // Only this module knows URLs and page mechanics. Controls are found by role
-// and by the translated text of the catalogs wherever the pages expose them;
-// where today's AngularJS pages give a control no accessible name (the
-// editor's phase icons, the question cards, the poles), the locator is kept
-// here, so the specs do not change when the pages do.
+// and by the translated text of the catalogs. The React editor shows one
+// phase at a time and one open question card: a phase is selected
+// (`phase.select()`) and a question opened (`question.open()`) before their
+// fields are read or written. It saves as the teacher types, with no save
+// button: `saveChanges()` waits for "Guardado" after the last edit.
 import { expect } from "@playwright/test";
 import { escapeRegExp } from "./dashboard.js";
 
-// AngularJS routes, under `/home#!`.
-const APP_PATH = "/home#!";
+// The React teacher app's routes, below /teacher/.
+const APP_PATH = "/teacher";
 
 function withQuery(path, query = {}) {
     const params = new URLSearchParams();
@@ -25,13 +27,18 @@ function withQuery(path, query = {}) {
     return search ? `${path}?${search}` : path;
 }
 
-// The route's path and query of the current URL: the AngularJS app keeps
-// them in the hash, after "#!".
+// The route's path below /teacher/ and the query of the current URL; an
+// AngularJS page keeps them in the hash, after "#!" (the launch wizard).
 function currentRoute(page) {
     const url = new URL(page.url());
-    const route = url.hash.startsWith("#!") ? url.hash.slice(2) : url.pathname + url.search;
-    const [path, search = ""] = route.split("?");
-    return { path, params: new URLSearchParams(search) };
+    if (url.hash.startsWith("#!")) {
+        const [path, search = ""] = url.hash.slice(2).split("?");
+        return { path, params: new URLSearchParams(search) };
+    }
+    return {
+        path:   url.pathname.replace(new RegExp(`^${APP_PATH}(?=/)`), ""),
+        params: url.searchParams,
+    };
 }
 
 function startsWith(text) {
@@ -39,7 +46,7 @@ function startsWith(text) {
 }
 
 // An accessible name that is `text`, after the glyph of an icon without a
-// text alternative, as many of today's buttons have.
+// text alternative, if any.
 function iconName(text) {
     return new RegExp(`^[^\\p{L}\\p{N}]*${escapeRegExp(text)}$`, "u");
 }
@@ -91,9 +98,13 @@ export class TeacherDesigns {
         await expect(this.tab("designs_tab_mine")).toHaveAccessibleName(/\d+$/);
     }
 
+    /**
+     * Waits for the editor to load the design, and shows its data ("Datos
+     * del diseño"), where the title, the case and the language are.
+     */
     async expectEditorLoaded() {
-        await expect(this.titleField).toBeVisible();
-        await expect(this.phase(1).region).toBeVisible();
+        await expect(this.outline).toBeVisible();
+        await this.showDesignData();
     }
 
     /** The library's state in the URL: `{ tab, q, status }`, null when absent. */
@@ -303,14 +314,25 @@ export class TeacherDesigns {
         return this.page.getByRole("textbox", { name: this.t("design_title_input_label") });
     }
 
-    get caseSearchField() {
+    // The case field: a search while the case can change, a read-only field
+    // once an activity uses the design.
+    get caseField() {
         return this.page.getByRole("textbox", { name: this.t("design_associated_case_label") });
     }
 
-    /** The case the form or the editor has selected, by its title. */
+    get caseSearchField() {
+        return this.caseField.and(this.page.locator(":not([readonly])"));
+    }
+
+    /**
+     * The case the form or the editor has selected, by its title: the link
+     * after "Caso actual", or the editor's locked case field.
+     */
     selectedCase(title) {
-        return this.page.getByText(this.t("design_associated_case_current"))
+        const link = this.page.getByText(this.t("design_associated_case_current"))
             .locator("xpath=..").getByRole("link", { name: startsWith(title) });
+        const locked = this.caseField.and(this.page.locator(`[readonly][value^="${title}"]`));
+        return link.or(locked);
     }
 
     get noCaseNote() {
@@ -359,6 +381,18 @@ export class TeacherDesigns {
 
     // Editor
 
+    /** The editor's outline, "Estructura". */
+    get outline() {
+        return this.page.getByRole("navigation", { name: this.t("design_editor_outline_title") });
+    }
+
+    /** Shows the design's data in the editor: its title, case and language. */
+    async showDesignData() {
+        await this.outline.getByRole("button", { name: startsWith(this.t("design_editor_design_data")) })
+            .click();
+        await expect(this.titleField).toBeVisible();
+    }
+
     get languageSelect() {
         return this.page.getByRole("combobox", { name: this.t("language") });
     }
@@ -370,7 +404,7 @@ export class TeacherDesigns {
     }
 
     get addPhaseButton() {
-        return iconButton(this.page, this.t, "add_phase_button_text");
+        return iconButton(this.outline, this.t, "add_phase_button_text");
     }
 
     get designChangedAlert() {
@@ -383,31 +417,40 @@ export class TeacherDesigns {
         return iconButton(this.page, this.t, "design_editor_changed_reload");
     }
 
-    /** The editor's phases, in order. */
+    /** The editor's phases, in order: their rows in the outline. */
     get phaseRegions() {
-        return this.page.getByRole("tabpanel");
+        return this.outline.getByRole("button", { name: phaseRowName(this.t) });
+    }
+
+    /** The editor bar's save state, which says "Guardado" once saved. */
+    get saveState() {
+        return this.page.locator("[data-save-status]");
     }
 
     /**
-     * Asks the editor to save, and resolves with the save's response
-     * (PATCH /designs/:id). Today a teacher saves with "Save design".
+     * Resolves with the response of the save (PATCH /designs/:id) that the
+     * editor sends after the edit just made. The editor saves by itself: a
+     * typed change a second after the typing stops, so call this right
+     * after the edit.
      */
-    async attemptSave() {
-        const saved = this.page.waitForResponse(response =>
+    attemptSave() {
+        return this.page.waitForResponse(response =>
             response.request().method() === "PATCH"
             && /\/designs\/\d+$/.test(new URL(response.url()).pathname));
-        await iconButton(this.page, this.t, "save_design_button_text").click();
-        return saved;
     }
 
-    /** Saves the editor's changes, and waits until the editor says so. */
+    /**
+     * Waits until the editor has saved every change made so far: its bar
+     * says "Guardado", which it only says with nothing left to save.
+     */
     async saveChanges() {
-        const response = await this.attemptSave();
-        expect(response.status(), await response.text()).toBe(200);
-        const complete = this.t("save_design_success");
-        const incomplete = this.t("save_design_success_incomplete", { count: "@" }).split("@")[0];
-        await expect(this.page.getByText(new RegExp(
-            `^(${escapeRegExp(complete)}|${escapeRegExp(incomplete)})`)).first()).toBeVisible();
+        // The bar leaves "Guardado" as soon as a change is made; let the
+        // page render the last change before reading it.
+        await this.page.evaluate(() => new Promise(resolve => {
+            requestAnimationFrame(() => requestAnimationFrame(resolve));
+        }));
+        await expect(this.saveState).toHaveAttribute("data-save-status", "saved", { timeout: 15_000 });
+        await expect(this.saveState).toContainText(this.t("design_editor_saving_saved"));
     }
 
     /** The editor's message after a save it could not make, `key` of the catalog. */
@@ -415,10 +458,15 @@ export class TeacherDesigns {
         return this.page.getByText(this.t(key), { exact: true });
     }
 
-    /** Accepts the browser's confirmation that the next action asks for. */
-    acceptNextConfirmation() {
-        this.page.once("dialog", dialog => dialog.accept());
-    }
+}
+
+// The name of a phase's row in the outline, "Fase 2 · Individual · …", and
+// not its "⋯" menu, "Acciones de la fase 2" ("Phase 2 actions" in English).
+function phaseRowName(t, number = null) {
+    const phase = number === null ? "\\d+" : String(number);
+    const heading = escapeRegExp(t("design_editor_phase_name", { number: "@" })).replace("@", phase);
+    const menu = escapeRegExp(t("design_editor_phase_menu_label", { number: "@" })).replace("@", phase);
+    return new RegExp(`^(?!${menu}$)${heading}(?!\\d)`);
 }
 
 /** A phase of the viewer or the editor. */
@@ -430,26 +478,23 @@ class DesignPhase {
         this.number = number;
     }
 
-    // Each phase is an accordion panel named by its heading, "Phase 2",
-    // which the editor's icon glyphs follow.
+    // "Fase 2": the viewer's phase is an article named by its heading, and
+    // the editor's selected phase a region named "Fase 2 de 3".
     get name() {
         const heading = `${this.t("phase_title_prefix")} ${this.number}`;
         return new RegExp(`^${escapeRegExp(heading)}(?!\\d)`);
     }
 
     get region() {
-        return this.page.getByRole("tabpanel", { name: this.name });
-    }
-
-    get heading() {
-        return this.page.getByRole("tab", { name: this.name });
+        return this.page.getByRole("article", { name: this.name })
+            .or(this.page.getByRole("region", { name: this.name }));
     }
 
     // Viewer
 
-    /** The viewer's row of the question whose text is `text`. */
+    /** The viewer's entry of the question whose text is `text`. */
     questionRow(text) {
-        return this.region.getByRole("row").filter({ hasText: text });
+        return this.region.getByRole("listitem").filter({ hasText: text });
     }
 
     get aiServicesHeading() {
@@ -457,6 +502,25 @@ class DesignPhase {
     }
 
     // Editor
+
+    /** The phase's row in the editor's outline. */
+    get outlineRow() {
+        return this.designs.outline.getByRole("button", { name: phaseRowName(this.t, this.number) });
+    }
+
+    /** Selects the phase in the editor's outline, which shows it. */
+    async select() {
+        await this.outlineRow.click();
+        await expect(this.outlineRow).toHaveAttribute("aria-current", "true");
+        await expect(this.region).toBeVisible();
+    }
+
+    // The selected phase's header buttons, named with its number.
+    headerButton(key) {
+        return this.region.getByRole("button", {
+            name: this.t(key, { number: this.number }), exact: true,
+        });
+    }
 
     get instructionsField() {
         return this.region.getByRole("textbox", { name: this.t("phase_instructions_title") });
@@ -466,32 +530,65 @@ class DesignPhase {
         return iconButton(this.region, this.t, "add_question_button_text");
     }
 
-    // The phase's icons have no accessible name today.
+    /** The question type picker's semantic differential option. */
+    get semanticDifferentialOption() {
+        return this.region.getByRole("button", {
+            name: startsWith(this.t("design_editor_item_type_semantic_differential")),
+        });
+    }
+
+    async openQuestionTypes() {
+        await this.addQuestionButton.click();
+        await expect(this.semanticDifferentialOption).toBeVisible();
+    }
+
+    async closeQuestionTypes() {
+        await this.semanticDifferentialOption.press("Escape");
+        await expect(this.semanticDifferentialOption).toBeHidden();
+    }
+
+    /** Adds a semantic differential question, from the type picker. */
+    async addQuestion() {
+        await this.openQuestionTypes();
+        await this.semanticDifferentialOption.click();
+    }
+
     async duplicate() {
-        await this.heading.locator(".fa-copy").click();
+        await this.select();
+        await this.headerButton("design_editor_duplicate_phase_label").click();
     }
 
+    /** Deletes the phase, confirming in the dialog that asks first. */
     async delete() {
-        this.designs.acceptNextConfirmation();
-        await this.heading.locator(".fa-trash").click();
+        await this.select();
+        await this.headerButton("design_editor_delete_phase_label").click();
+        const dialog = this.page.getByRole("dialog", {
+            name: this.t("design_editor_delete_phase_title", { number: this.number }),
+        });
+        await dialog.getByRole("button", {
+            name: this.t("design_editor_delete_phase_confirm"), exact: true,
+        }).click();
+        await expect(dialog).toBeHidden();
     }
 
-    // The phase's own mover is the last one of its panel, after its questions'.
     async moveDown() {
-        await this.region.locator("item-mover").last().locator(".fa-caret-down").click();
+        await this.select();
+        await this.headerButton("design_editor_move_phase_down_label").click();
     }
 
     async moveUp() {
-        await this.region.locator("item-mover").last().locator(".fa-caret-up").click();
+        await this.select();
+        await this.headerButton("design_editor_move_phase_up_label").click();
     }
 
-    /** The editor's question `number` of this phase. */
+    /** The editor's question `number` of this phase, once it is selected. */
     question(number) {
         return new DesignQuestion(this, number);
     }
 
+    /** The selected phase's question cards. */
     get questionCards() {
-        return this.region.locator("sd-item-editor");
+        return this.region.getByRole("article");
     }
 }
 
@@ -499,13 +596,34 @@ class DesignPhase {
 class DesignQuestion {
     constructor(phase, number) {
         this.phase = phase;
+        this.page = phase.page;
         this.designs = phase.designs;
         this.t = phase.t;
         this.number = number;
     }
 
+    // "Í2" ("I2" in English), the card's name and the start of its buttons'.
+    get code() {
+        return this.t("design_editor_item_code", { number: this.number });
+    }
+
     get card() {
-        return this.phase.questionCards.nth(this.number - 1);
+        return this.phase.region.getByRole("article", { name: this.code, exact: true });
+    }
+
+    // The card's header, which opens and closes it.
+    get toggle() {
+        return this.card.getByRole("button", {
+            name: new RegExp(`^${escapeRegExp(this.code)}(?!\\d)`),
+        });
+    }
+
+    /** Opens the card, which shows the question's fields. */
+    async open() {
+        if (await this.toggle.getAttribute("aria-expanded") !== "true") {
+            await this.toggle.click();
+        }
+        await expect(this.toggle).toHaveAttribute("aria-expanded", "true");
     }
 
     get textField() {
@@ -520,21 +638,31 @@ class DesignQuestion {
         return this.card.getByPlaceholder(this.t("right"), { exact: true });
     }
 
-    async duplicate() {
-        await iconButton(this.card, this.t, "duplicate_item_button_text").click();
+    cardButton(key) {
+        return this.card.getByRole("button", { name: this.t(key, { code: this.code }), exact: true });
     }
 
+    async duplicate() {
+        await this.cardButton("design_editor_duplicate_item_label").click();
+    }
+
+    // A question that no AI service of the phase receives is deleted at
+    // once, without a dialog.
     async delete() {
-        this.designs.acceptNextConfirmation();
-        await iconButton(this.card, this.t, "delete_item_button_text").click();
+        await this.cardButton("design_editor_delete_item_label").click();
+    }
+
+    async runMenuAction(key) {
+        await this.cardButton("design_editor_item_menu_label").click();
+        await this.page.getByRole("menuitem", { name: this.t(key), exact: true }).click();
     }
 
     async moveUp() {
-        await this.card.locator("item-mover .fa-caret-up").click();
+        await this.runMenuAction("design_editor_move_up");
     }
 
     async moveDown() {
-        await this.card.locator("item-mover .fa-caret-down").click();
+        await this.runMenuAction("design_editor_move_down");
     }
 }
 
