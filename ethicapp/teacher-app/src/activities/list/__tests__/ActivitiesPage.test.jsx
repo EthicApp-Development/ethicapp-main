@@ -86,7 +86,7 @@ describe('ActivitiesPage', () => {
     expect(tab('activities_tab_finished')).toHaveAccessibleName('activities_tab_finished 1');
     expect(tab('activities_tab_archived')).toHaveAccessibleName('activities_tab_archived 1');
     expect(tab('activities_tab_ongoing')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'activities_launch' })).toHaveAttribute('href', '/home#!/activities/new');
+    expect(screen.getByRole('link', { name: 'activities_launch' })).toHaveAttribute('href', '/activities/new');
     expect(screen.getByRole('link', { name: /^activities_page_design_link/ })).toHaveAttribute('href', '/designs');
     expect(screen.getByText('activities_order_newest')).toBeInTheDocument();
     // Newest first, and only the tab's activities.
@@ -234,12 +234,13 @@ describe('ActivitiesPage', () => {
     expect(location()).toBe('/activities/1');
   });
 
-  it('launches again from Terminadas by a full navigation', async () => {
+  it('launches again from Terminadas through the router', async () => {
     renderPage({ path: '/activities?tab=finished' });
     await loaded();
 
     fireEvent.click(entry(openMenu(rowOf('Done')), 'activities_action_launch_again'));
-    expect(browserLocation.assign).toHaveBeenLastCalledWith('/home#!/activities/new/43');
+    expect(location()).toBe('/activities/new/43');
+    expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
   it('opens the reports page from Terminadas through the router', async () => {
@@ -401,7 +402,7 @@ describe('ActivitiesPage', () => {
     const steps = within(within(empty).getByRole('list', { name: 'activities_empty_page_steps_label' })).getAllByRole('listitem');
     expect(steps).toHaveLength(2);
     expect(within(steps[0]).getByRole('link', { name: 'designs_new' })).toHaveAttribute('href', '/designs/new');
-    expect(within(steps[1]).getByRole('link', { name: 'activities_launch' })).toHaveAttribute('href', '/home#!/activities/new');
+    expect(within(steps[1]).getByRole('link', { name: 'activities_launch' })).toHaveAttribute('href', '/activities/new');
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
 
     // The other tabs say they are empty.
