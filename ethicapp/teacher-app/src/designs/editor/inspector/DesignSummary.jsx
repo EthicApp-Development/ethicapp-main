@@ -1,6 +1,6 @@
 import { plannedDesignDurationText } from '@ethicapp/teacher-helpers/phase-duration.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
-import { itemTypeLabel } from '../items/itemTypeLabels.js';
+import { itemTypeLabel } from '../items/registry.js';
 import { designSummary } from '../phaseFacts.js';
 
 /**

@@ -302,12 +302,13 @@ describe('DesignEditor at 1920 px', () => {
       expect(itemKeys(store, keys.p1)).toEqual([keys.q1, keys.q2]);
     });
 
-    it('adds a question with "Add question" and opens it', async () => {
+    it('adds a question with "Add question" and a type, and opens it', async () => {
       const user = userEvent.setup();
       const { store, keys } = await renderEditor();
       act(() => store.selectPhase(keys.p2));
 
       await user.click(screen.getByRole('button', { name: 'Add question' }));
+      await user.click(screen.getByRole('button', { name: 'Semantic differential' }));
       expect(itemKeys(store, keys.p2)).toHaveLength(2);
       expect(screen.getByRole('button', { name: /^I2/, expanded: true })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Question I2' })).toHaveAttribute('aria-selected', 'true');

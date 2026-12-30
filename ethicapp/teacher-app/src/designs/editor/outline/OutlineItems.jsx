@@ -1,7 +1,6 @@
 import { useTranslation } from '../../../i18n/useTranslation.js';
-import { itemLabel } from '../../model/index.js';
 import { useReorderDrag } from '../common/useReorderDrag.js';
-import { itemTypeLabel } from '../items/itemTypeLabels.js';
+import { itemTypeLabel, outlineSummary } from '../items/registry.js';
 
 /**
  * The selected phase's questions in the outline (#1555, frame A): code,
@@ -45,7 +44,7 @@ export default function OutlineItems({ store, state, slots, phase, onNavigate })
               <span className="design-editor-code">{code}</span>
               <i className={`${type.icon} design-editor-outline-item-icon`} title={t(type.labelKey)} aria-hidden="true" />
               <span className="visually-hidden">{t(type.labelKey)}</span>
-              <span className="design-editor-outline-item-label">{itemLabel(item) || t('design_editor_item_untitled')}</span>
+              <span className="design-editor-outline-item-label">{outlineSummary(item) || t('design_editor_item_untitled')}</span>
             </button>
             <ItemProblemsMark state={state} itemKey={item.key} />
           </li>

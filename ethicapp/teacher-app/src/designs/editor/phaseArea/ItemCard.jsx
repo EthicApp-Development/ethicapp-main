@@ -1,10 +1,10 @@
 import { itemLimitReachedNote } from '@ethicapp/teacher-helpers/item-type-limit-messages.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
-import { duplicateItemRefusal, itemLabel } from '../../model/index.js';
+import { duplicateItemRefusal } from '../../model/index.js';
 import ActionMenu from '../common/ActionMenu.jsx';
 import { itemMenuActions } from '../common/menuActions.js';
 import { useEditorActions } from '../editorActionsContext.js';
-import { itemTypeLabel } from '../items/itemTypeLabels.js';
+import { itemTypeLabel, outlineSummary } from '../items/registry.js';
 
 /**
  * A question of the phase as a card (#1555, frame A of
@@ -48,7 +48,7 @@ export default function ItemCard({
               {t(type.labelKey)}
             </span>
             {!selected && (
-              <span className="design-editor-item-label">{itemLabel(item) || t('design_editor_item_untitled')}</span>
+              <span className="design-editor-item-label">{outlineSummary(item) || t('design_editor_item_untitled')}</span>
             )}
           </button>
           <ItemProblemsMark state={state} itemKey={item.key} />
