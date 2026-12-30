@@ -13,6 +13,8 @@
 // and checks that both locales translate each one. A code the page does not
 // know reads as an unexpected error, an unknown outcome or another reason.
 
+import { designsLibraryUrl } from "./react-route-redirects.js";
+
 // Every refusal of the import routes and every `errorCode` of a failed
 // import (IMPORT_ERROR_CODES).
 export const TAKEOUT_IMPORT_ERROR_CODES = Object.freeze([
@@ -124,7 +126,8 @@ const FILE_REFUSALS = new Set(["IMPERSONATION_NOT_ALLOWED", "INVALID_FILE_TYPE",
 const LINKED_OUTCOMES = new Set(["imported", "imported-as-copy"]);
 const ITEM_PAGES = Object.freeze({
     cases:   { active: "#!/cases", archived: "#!/cases?tab=archived" },
-    designs: { active: "#!/designs", archived: "#!/designs?tab=archived" },
+    // The React designs library (#1561).
+    designs: { active: designsLibraryUrl(), archived: designsLibraryUrl({ tab: "archived" }) },
 });
 
 const SUMMARY_KINDS = Object.freeze(["cases", "designs", "activities"]);

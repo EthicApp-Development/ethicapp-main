@@ -1,6 +1,7 @@
 // "New design with this case" (#1019, epic #1008): the design creation form
-// opened with a case already chosen, `#!/designs/new?caseId=<id>`, from the
-// "My cases" row menu, the "Shared by others" rows and the case view.
+// opened with a case already chosen, `/teacher/designs/new?caseId=<id>` in
+// the React teacher app (#1561), from the "My cases" row menu, the "Shared by
+// others" rows and the case view.
 //
 // The form loads the case with GET /cases/:id, which also answers for cases
 // the teacher may read but not associate (an archived case, another
@@ -9,9 +10,9 @@
 // (backend/helpers/design-case-association.js): not archived, and the
 // teacher's own or public. `POST /designs` checks the case again (#924).
 
-export const NEW_DESIGN_CASE_PARAM = "caseId";
+import { newDesignUrl } from "./react-route-redirects.js";
 
-const NEW_DESIGN_PATH = "/designs/new";
+export const NEW_DESIGN_CASE_PARAM = "caseId";
 
 // Why the form did not preselect the case of the URL.
 export const NEW_DESIGN_CASE_ARCHIVED = "design_new_from_case_archived";
@@ -24,16 +25,13 @@ function caseIdOf(value) {
     return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-/** The form's route with the case, or null for an invalid id. */
-export function newDesignFromCasePath(caseId) {
-    const id = caseIdOf(caseId);
-    return id === null ? null : `${NEW_DESIGN_PATH}?${NEW_DESIGN_CASE_PARAM}=${id}`;
-}
-
-/** The form's link with the case, or null for an invalid id. */
+/**
+ * The React form's link with the case, a full navigation out of the
+ * AngularJS app, or null for an invalid id.
+ */
 export function newDesignFromCaseHref(caseId) {
-    const path = newDesignFromCasePath(caseId);
-    return path === null ? null : `#!${path}`;
+    const id = caseIdOf(caseId);
+    return id === null ? null : newDesignUrl({ [NEW_DESIGN_CASE_PARAM]: id });
 }
 
 /**

@@ -267,7 +267,7 @@ describe('the item dialog', () => {
     expect(await screen.findByText('Cambio guardado.')).toBeInTheDocument();
     expect(screen.getByText(/El diseño se editó después de lanzar esta actividad/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Abrir el diseño para editarlo' }))
-      .toHaveAttribute('href', '/home#!/designs/7/edit');
+      .toHaveAttribute('href', '/teacher/designs/7/edit');
     expect(onClose).not.toHaveBeenCalled();
     expect(button('Cerrar')).toHaveFocus();
 

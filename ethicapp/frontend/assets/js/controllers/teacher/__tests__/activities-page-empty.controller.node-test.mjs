@@ -155,7 +155,7 @@ describe("activities page, the empty page's templates", () => {
     });
 
     it("links each step to its page, and hides step 1 and the numbers with it", () => {
-        assert.ok(fragment.includes('href="#!/designs/new"'));
+        assert.ok(fragment.includes('href="/teacher/designs/new"'));
         assert.ok(fragment.includes('href="#!/activities/new"'));
         assert.ok(fragment.includes('class="fa fa-rocket"'));
         // The component's binding (#1098), given by the page.

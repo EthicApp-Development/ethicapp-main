@@ -311,7 +311,7 @@ describe("launch wizard template", () => {
     });
 
     it("links the designs with errors to Diseños, filtered on them", () => {
-        assert.match(template, /<a href="#!\/designs\?status=errors">\{\{ 'launch_wizard_review_in_designs' \| translate \}\}<\/a>/);
+        assert.match(template, /<a href="\/teacher\/designs\?status=errors">\{\{ 'launch_wizard_review_in_designs' \| translate \}\}<\/a>/);
     });
 
     it("shows no design type", () => {

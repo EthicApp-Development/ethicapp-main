@@ -11,7 +11,6 @@ import {
     newDesignCaseLoadErrorKey,
     newDesignCaseRefusalKey,
     newDesignFromCaseHref,
-    newDesignFromCasePath,
     requestedCaseFromSearch,
 } from "../new-design-from-case.js";
 
@@ -22,15 +21,13 @@ function caseOf(fields = {}) {
 }
 
 describe("new design from a case, the form's URL", () => {
-    it("names the case in the form's path and link", () => {
-        assert.equal(newDesignFromCasePath(7), "/designs/new?caseId=7");
-        assert.equal(newDesignFromCasePath("12"), "/designs/new?caseId=12");
-        assert.equal(newDesignFromCaseHref(7), "#!/designs/new?caseId=7");
+    it("names the case in the React form's link", () => {
+        assert.equal(newDesignFromCaseHref(7), "/teacher/designs/new?caseId=7");
+        assert.equal(newDesignFromCaseHref("12"), "/teacher/designs/new?caseId=12");
     });
 
     it("has no URL for an invalid id", () => {
         for (const id of [null, undefined, 0, -3, 1.5, "7a", "", "../1"]) {
-            assert.equal(newDesignFromCasePath(id), null, `id ${String(id)}`);
             assert.equal(newDesignFromCaseHref(id), null, `id ${String(id)}`);
         }
     });

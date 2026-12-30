@@ -53,14 +53,14 @@
         <span ng-if="!$ctrl.preview.launch && $ctrl.preview.createdDate"> &middot; {{ 'launch_wizard_never_launched_short' | translate }}</span>
         <span ng-if="!$ctrl.preview.launch && !$ctrl.preview.createdDate">{{ 'launch_wizard_never_launched' | translate }}</span>
         <a ng-if="$ctrl.inline" class="launch-design-preview-inline-link"
-            ng-href="#!/designs/{{ $ctrl.preview.id }}" target="_blank" rel="noopener">
+            ng-href="/teacher/designs/{{ $ctrl.preview.id }}" target="_blank" rel="noopener">
             &middot; {{ 'launch_wizard_view_design' | translate }} <span aria-hidden="true">&#8599;</span>
             <span class="sr-only">{{ 'launch_wizard_opens_new_tab' | translate }}</span>
         </a>
     </p>
 
     <a ng-if="!$ctrl.inline" class="btn btn-default btn-sm"
-        ng-href="#!/designs/{{ $ctrl.preview.id }}" target="_blank" rel="noopener">
+        ng-href="/teacher/designs/{{ $ctrl.preview.id }}" target="_blank" rel="noopener">
         {{ 'launch_wizard_view_design' | translate }} <span aria-hidden="true">&#8599;</span>
         <span class="sr-only">{{ 'launch_wizard_opens_new_tab' | translate }}</span>
     </a>

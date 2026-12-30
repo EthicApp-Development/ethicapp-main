@@ -217,10 +217,13 @@ export function correctionRefusalStep({ outcome, action, restart, phaseStatus })
   };
 }
 
-/** The design editor's address of a design, for the teacher to correct it by hand. */
+/**
+ * The React design editor's route of a design (below /teacher/), for the
+ * teacher to correct it by hand.
+ */
 export function designEditUrl(designId) {
   const id = Number(designId);
-  return Number.isInteger(id) && id > 0 ? `#!/designs/${id}/edit` : null;
+  return Number.isInteger(id) && id > 0 ? `/designs/${id}/edit` : null;
 }
 
 function phaseIndexByKey(phases) {

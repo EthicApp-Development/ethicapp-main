@@ -215,7 +215,7 @@ app.controller("CasesController",
 app.controller("CasesPageController",
     ["$scope", "$location", "$translate", "$interval", "toast",
         "CasesCatalogService", "LanguageCatalogService", "CasePublicationNoticeService",
-        "$timeout", "CaseDeleteConfirmService", CasesPageController]);
+        "$timeout", "CaseDeleteConfirmService", "$window", CasesPageController]);
 app.factory("CasesListLocationService", [CasesListLocationService]);
 app.run(["$rootScope", "$location", "CasesListLocationService", trackCasesListLocation]);
 app.controller("CaseViewController",

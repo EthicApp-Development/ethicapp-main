@@ -112,7 +112,7 @@ describe('the carry to the library design', () => {
     const view = designCarryView({ error: 'design-changed' }, { designId: 7 });
     assert.equal(view.status, 'error');
     assert.equal(view.errorKey, DESIGN_ERROR_KEYS['design-changed']);
-    assert.equal(view.editUrl, '#!/designs/7/edit');
+    assert.equal(view.editUrl, '/designs/7/edit');
   });
 
   it('gives the other errors their own messages, without a link', () => {

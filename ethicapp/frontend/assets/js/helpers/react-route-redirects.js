@@ -13,6 +13,13 @@ export const TEACHER_APP_BASE_PATH = "/teacher";
 // The activity dashboard (epic #1502, #1535), in React since 12/12.
 export const ACTIVITY_DASHBOARD_ROUTE = "/activities/:id";
 
+// The designs area (epic #1505, #1561): the library, the create page, a
+// design's viewer and its editor, in React since 13/13.
+export const DESIGNS_LIBRARY_ROUTE = "/designs";
+export const NEW_DESIGN_ROUTE = "/designs/new";
+export const DESIGN_VIEWER_ROUTE = "/designs/:id";
+export const DESIGN_EDITOR_ROUTE = "/designs/:id/edit";
+
 /**
  * The ported routes, as `{ angularRoute, reactRoute }`:
  * - `angularRoute`: the ngRoute path, as in teacher-routes.js
@@ -22,8 +29,12 @@ export const ACTIVITY_DASHBOARD_ROUTE = "/activities/:id";
  * The query of the AngularJS URL is kept.
  */
 export const REACT_ROUTE_REDIRECTS = Object.freeze([
-    Object.freeze({ angularRoute: ACTIVITY_DASHBOARD_ROUTE, reactRoute: ACTIVITY_DASHBOARD_ROUTE }),
-]);
+    ACTIVITY_DASHBOARD_ROUTE,
+    DESIGNS_LIBRARY_ROUTE,
+    NEW_DESIGN_ROUTE,
+    DESIGN_VIEWER_ROUTE,
+    DESIGN_EDITOR_ROUTE,
+].map(route => Object.freeze({ angularRoute: route, reactRoute: route })));
 
 // `:name`, and ngRoute's `:name?` and `:name*`.
 const ROUTE_PARAMETER = /:(\w+)[?*]?/g;
@@ -73,6 +84,35 @@ export function buildReactUrl(reactRoute, pathParams = {}, search = {}) {
  */
 export function activityDashboardUrl(sessionId) {
     return buildReactUrl(ACTIVITY_DASHBOARD_ROUTE, { id: sessionId });
+}
+
+/**
+ * The React designs library, with its URL state: `/teacher/designs`,
+ * `/teacher/designs?status=errors`, `/teacher/designs?tab=archived`.
+ * @param {{ tab?: string, status?: string, q?: string }} [query]
+ * @returns {string}
+ */
+export function designsLibraryUrl(query = {}) {
+    return buildReactUrl(DESIGNS_LIBRARY_ROUTE, {}, query);
+}
+
+/**
+ * The React create page, with a case to preselect:
+ * `/teacher/designs/new?caseId=7`.
+ * @param {{ caseId?: number | string }} [query]
+ * @returns {string}
+ */
+export function newDesignUrl(query = {}) {
+    return buildReactUrl(NEW_DESIGN_ROUTE, {}, query);
+}
+
+/**
+ * The React viewer of a design: `/teacher/designs/42`.
+ * @param {number | string} designId
+ * @returns {string}
+ */
+export function designViewerUrl(designId) {
+    return buildReactUrl(DESIGN_VIEWER_ROUTE, { id: designId });
 }
 
 /**

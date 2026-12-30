@@ -192,7 +192,7 @@ describe("CaseViewController", () => {
         assert.equal(vm.view.chips[0].tone, "ready");
         assert.deepEqual(vm.view.uses.summary,
             { key: "case_view_uses_total_other", params: { count: 2 } });
-        assert.deepEqual(vm.view.uses.designs.map(design => design.href), ["#!/designs/11"]);
+        assert.deepEqual(vm.view.uses.designs.map(design => design.href), ["/teacher/designs/11"]);
         // The author's copies are not looked for.
         assert.deepEqual(calls.listed, []);
 
@@ -330,7 +330,7 @@ describe("CaseViewController", () => {
     });
 
     it("offers a new design with an own or shared case, not an archived one (#1019)", async () => {
-        const href = "#!/designs/new?caseId=7";
+        const href = "/teacher/designs/new?caseId=7";
         const own = createView();
         await own.vm.ready;
         assert.equal(own.vm.view.newDesign.href, href);

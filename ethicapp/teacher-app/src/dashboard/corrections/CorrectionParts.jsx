@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { RESTART_REASON_MAX_LENGTH } from './phaseRestartRules.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import { angularHref } from '../../shell/navigation.js';
+import { reactHref } from '../../shell/navigation.js';
 
 // The parts the correction and restart dialogs share (#1534, epic #1502),
 // ports of the AngularJS fragments correction-error, phase-restart-impact,
@@ -76,12 +76,6 @@ export function CorrectionRestartConfirm({ phaseNumber, impact, loading, error }
   );
 }
 
-// The design editor's address is an AngularJS hash route
-// (correctionOutcomes.js designEditUrl), reached through the AngularJS app.
-function designEditorHref(editUrl) {
-  return editUrl.startsWith('#!') ? angularHref(editUrl.slice(2)) : editUrl;
-}
-
 /**
  * What a saved change carried to the library design: designCarryView() of
  * dashboard/corrections/correctionOutcomes.js, after the change was saved (`result`,
@@ -102,7 +96,7 @@ export function CorrectionDesignResult({ result, designView }) {
           <p className={designView.editUrl ? '' : 'mb-0'}>{t(designView.errorKey)}</p>
           {designView.editUrl && (
             <p className="mb-0">
-              <a href={designEditorHref(designView.editUrl)} target="_blank" rel="noopener">
+              <a href={reactHref(designView.editUrl)} target="_blank" rel="noopener">
                 <i className="fa-solid fa-pen-to-square me-1" aria-hidden="true" />
                 {t('corrections_design_open_editor')}
               </a>

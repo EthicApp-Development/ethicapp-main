@@ -107,7 +107,12 @@ describe("the AngularJS shell's link to the React shell", () => {
         assert.match(nav, /<a href="\/teacher\/" title="\{\{ 'teacher_shell_react_preview' \| translate \}\}">/);
 
         const hidden = await render({ showReactShellLink: false });
-        assert.doesNotMatch(hidden, /href="\/teacher\//);
+        assert.doesNotMatch(hidden, /href="\/teacher\/"/);
+    });
+
+    it("leads Designs to the React designs library (#1561)", async () => {
+        const html = await render({ showReactShellLink: false });
+        assert.match(html, /<a href="\/teacher\/designs" ng-click="teacherSidebarOpen = false" title="\{\{ 'nav_pill_title_designs' \| translate \}\}">/);
     });
 
     it("names the navigation and its toggle with translation keys", async () => {

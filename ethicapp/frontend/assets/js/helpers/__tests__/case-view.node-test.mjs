@@ -153,7 +153,7 @@ describe("caseViewActions", () => {
 });
 
 describe("caseViewNewDesignAction (#1019)", () => {
-    const href = "#!/designs/new?caseId=7";
+    const href = "/teacher/designs/new?caseId=7";
 
     it("links the author's case to a new design, shared or not, in use or not", () => {
         for (const fields of [{}, { visibility: "public" }, { hasLaunchedDesignActivity: true }]) {
@@ -255,8 +255,8 @@ describe("caseViewUses", () => {
         assert.deepEqual(uses.breakdown.map(part => part.key),
             ["case_view_uses_own_other", "case_view_uses_others_one"]);
         assert.deepEqual(uses.designs, [
-            { id: 11, title: "Health apps", archived: false, href: "#!/designs/11" },
-            { id: 12, title: null, archived: true, href: "#!/designs/12" },
+            { id: 11, title: "Health apps", archived: false, href: "/teacher/designs/11" },
+            { id: 12, title: null, archived: true, href: "/teacher/designs/12" },
         ]);
         assert.deepEqual(uses.othersTail,
             { key: "case_view_uses_and_others_one", params: { count: 1 } });

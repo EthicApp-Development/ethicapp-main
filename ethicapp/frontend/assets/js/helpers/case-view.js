@@ -26,11 +26,11 @@ import {
     statusLabel,
 } from "./cases-table.js";
 import { newDesignFromCaseHref } from "./new-design-from-case.js";
+import { designViewerUrl } from "./react-route-redirects.js";
 
 export const CASE_VIEW_ACTION_IMPORT = "import";
 export const CASE_VIEW_ACTION_VIEW_COPY = "view-copy";
 
-const DESIGN_ROUTE_PREFIX = "#!/designs/";
 const CASE_ROUTE_PREFIX = "#!/cases/";
 
 // Non-Creative Commons license codes of the `licenses` table, by chip key.
@@ -284,7 +284,7 @@ function designLinks(ownDesigns) {
             id:       idOf(design.id),
             title:    textOf(design.title) || null,
             archived: design.archived === true,
-            href:     `${DESIGN_ROUTE_PREFIX}${idOf(design.id)}`,
+            href:     designViewerUrl(idOf(design.id)),
         }));
 }
 

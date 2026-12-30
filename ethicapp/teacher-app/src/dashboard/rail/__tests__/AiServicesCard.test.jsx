@@ -189,7 +189,7 @@ describe('the "Activity" card', () => {
 
     await user.click(disclosure);
     expect(card).toHaveTextContent('Description: Section 3');
-    expect(within(card).getByRole('link', { name: 'Ethics in practice' })).toHaveAttribute('href', '/home#!/designs/7');
+    expect(within(card).getByRole('link', { name: 'Ethics in practice' })).toHaveAttribute('href', '/teacher/designs/7');
     await waitFor(() => expect(within(card).getByRole('link', { name: 'Sebastián\'s dilemma (Ana Rojas)' }))
       .toHaveAttribute('href', '/home#!/cases/12'));
     const launch = card.querySelector('time');

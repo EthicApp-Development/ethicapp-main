@@ -10,16 +10,19 @@
 // - `reactPages`: React routes of pages inside a section whose own page is
 //   still in AngularJS, on which the sidebar marks the section, as the
 //   AngularJS sidebar does: the activity dashboard, `/activities/:id`
-//   (#1535), inside Activities, and the designs pages of epic #1505 inside
-//   Designs.
+//   (#1535), inside Activities.
 //
-// Every section's own page is still in AngularJS. Labels are keys of the
-// teacher catalogs; icons are the AngularJS sidebar's Font Awesome classes
+// Designs is ported (epic #1505, #1561): its library, create page, viewer
+// and editor are React routes below `/designs`. The other sections' own
+// pages are still in AngularJS. Labels are keys of the teacher catalogs;
+// icons are the AngularJS sidebar's Font Awesome classes
 // (ethicapp/backend/views/home.ejs).
 
 import { matchPath } from 'react-router';
 
 export const ANGULAR_APP_PATH = '/home';
+// Where the browser router serves this app (vite.config.js `base`).
+export const TEACHER_APP_PATH = '/teacher';
 export const LOGOUT_PATH = '/logout';
 export const ETHICAPP_LOGO_SRC = '/images/logos/ethicapp-logo.svg';
 // The endpoint of the AngularJS shell's "back to management console" form,
@@ -30,9 +33,17 @@ export const IMPERSONATION_STOP_PATH = '/api/admin/impersonation/stop';
 // sidebar then hides its slot.
 export const INSTITUTION_LOGO_SRC = '/institution/logo';
 
-/** The full URL of an AngularJS hash route: `/home#!/designs`. */
+/** The full URL of an AngularJS hash route: `/home#!/cases`. */
 export function angularHref(angularRoute) {
   return `${ANGULAR_APP_PATH}#!${angularRoute}`;
+}
+
+/**
+ * The full URL of a React route, for a plain link that leaves the router
+ * (a new tab): `/teacher/designs/7/edit`.
+ */
+export function reactHref(reactRoute) {
+  return `${TEACHER_APP_PATH}${reactRoute}`;
 }
 
 /** The sidebar's sections, in the AngularJS sidebar's order. */
@@ -64,10 +75,7 @@ export const TEACHER_SECTIONS = Object.freeze([
     labelKey: 'nav_pill_title_designs',
     iconClass: 'fa fa-paint-brush',
     angularRoute: '/designs',
-    reactRoute: null,
-    // The React designs pages (epic #1505), built behind their routes until
-    // #1561 switches the section to them.
-    reactPages: Object.freeze(['/designs', '/designs/new', '/designs/:id', '/designs/:id/edit'])
+    reactRoute: '/designs'
   },
   {
     id: 'cases',

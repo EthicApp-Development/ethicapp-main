@@ -3,9 +3,10 @@
 //
 // Every link to the viewer, the editor and the launch wizard goes through
 // these targets, so that one place decides whether a page is React or
-// AngularJS. The viewer (#1554) and the editor (#1555) are React routes.
-// Turning a flag on points every link at the React route. The launch wizard
-// stays in AngularJS until its own epic.
+// AngularJS. The library, the create page, the viewer and the editor are
+// React routes, and their AngularJS routes redirect to them (#1561). The
+// launch wizard stays in AngularJS until its own epic (#1503): turning its
+// flag on points every link at its React route.
 //
 // A target is `{ kind: 'react', to }`, a router path below /teacher/, or
 // `{ kind: 'angular', href }`, a full navigation, as the shell's
@@ -13,10 +14,8 @@
 // `followTarget` goes to one.
 import { angularHref } from '../shell/navigation.js';
 
-/** Which of the area's pages are React routes; the others are AngularJS. */
+/** Which of the pages the area links to are React routes. */
 export const REACT_DESIGN_PAGES = Object.freeze({
-  viewer: true,
-  editor: true,
   launchWizard: false
 });
 
@@ -54,15 +53,13 @@ export function newDesignTarget(query = {}) {
 }
 
 /** A design's viewer. */
-export function designViewerTarget(designId, pages = REACT_DESIGN_PAGES) {
-  const route = `/designs/${idSegment(designId)}`;
-  return pages.viewer ? reactTarget(route) : angularTarget(route);
+export function designViewerTarget(designId) {
+  return reactTarget(`/designs/${idSegment(designId)}`);
 }
 
 /** A design's editor. */
-export function designEditorTarget(designId, pages = REACT_DESIGN_PAGES) {
-  const route = `/designs/${idSegment(designId)}/edit`;
-  return pages.editor ? reactTarget(route) : angularTarget(route);
+export function designEditorTarget(designId) {
+  return reactTarget(`/designs/${idSegment(designId)}/edit`);
 }
 
 /** The launch wizard, for a design or, without one, at its first step. */
