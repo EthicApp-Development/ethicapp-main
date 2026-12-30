@@ -249,7 +249,7 @@ describe('sign-in gate (#1250)', () => {
     assert.equal(check.headers['x-user-id'], '1');
   });
 
-  for (const [role, home] of [['A', '/student'], ['P', '/home'], ['S', '/mng']]) {
+  for (const [role, home] of [['A', '/student'], ['P', '/teacher/'], ['S', '/mng']]) {
     test(`role ${role}: after a new version, no session passes the check until every text is accepted`, async () => {
       addUser(2, { role });
       acceptEverythingBundled(2);
@@ -300,7 +300,7 @@ describe('sign-in gate (#1250)', () => {
     assert.equal((await sessionCheck(client)).status, 401);
 
     const second = await accept(client, first.body.documents[0]);
-    assert.deepEqual(second.body, { completed: true, redirectTo: '/home' });
+    assert.deepEqual(second.body, { completed: true, redirectTo: '/teacher/' });
     assert.equal((await sessionCheck(client)).status, 200);
     // The first sign-in is recorded once the session exists.
     assert.notEqual(users.get(40).last_login_at, null);

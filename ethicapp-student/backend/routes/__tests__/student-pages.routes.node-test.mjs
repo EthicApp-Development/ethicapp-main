@@ -52,7 +52,7 @@ test('a student session gets the SPA, its assets and its client routes', async (
 });
 
 test('professor and administrator sessions are redirected home from every page and asset', async () => {
-  for (const [role, home] of [['P', '/home'], ['S', '/mng']]) {
+  for (const [role, home] of [['P', '/teacher/'], ['S', '/mng']]) {
     await withApp({ uid: 7, role }, async (get) => {
       for (const pagePath of GATED_PATHS) {
         const response = await get(pagePath);

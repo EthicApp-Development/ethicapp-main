@@ -72,7 +72,7 @@ function createImpersonationRouter(overrides = {}) {
       return {
         body: {
           ok: true,
-          redirectTo: '/home'
+          redirectTo: '/teacher/'
         },
         setCookies: ['ethicapp.sid=legacy-session; Path=/; HttpOnly; SameSite=Lax']
       };
@@ -675,7 +675,7 @@ describe('management-console user routes', () => {
       assert.equal(response.status, 200);
       assert.deepEqual(await response.json(), {
         ok: true,
-        redirectTo: '/home'
+        redirectTo: '/teacher/'
       });
       assert.match(response.headers.get('set-cookie'), /ethicapp\.sid=legacy-session/);
     });
@@ -734,7 +734,7 @@ describe('management-console user routes', () => {
       assert.equal(response.status, 200);
       assert.deepEqual(await response.json(), {
         ok: true,
-        redirectTo: '/home'
+        redirectTo: '/teacher/'
       });
     });
 

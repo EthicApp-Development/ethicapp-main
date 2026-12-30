@@ -13,6 +13,11 @@ const router = express.Router({ caseSensitive: true });
 
 const MANAGEMENT_CONSOLE_USERS_PATH = "/mng/users";
 
+// Where an impersonation starts: the teacher's home in the React app, where
+// the teacher's own sign-in lands (#1584, epic #1503). The console follows
+// the `redirectTo` it is given.
+export const IMPERSONATION_START_PATH = "/teacher/";
+
 // Browsers send Origin on form posts; reject one from another host. Requests
 // without Origin (same-origin navigations in older browsers, server callers)
 // are let through: the session cookie is SameSite=Lax, so a cross-site form
@@ -96,7 +101,7 @@ router.post("/api/admin/impersonation/professor/:id", async (req, res) => {
 
             return res.status(200).json({
                 ok:         true,
-                redirectTo: "/home"
+                redirectTo: IMPERSONATION_START_PATH
             });
         });
     } catch (error) {

@@ -348,7 +348,7 @@ describe('Auth Routes', () => {
     assert.strictEqual(dbMock.query.mock.calls.length, 1);
   });
 
-  for (const [role, destination] of [['A', '/student'], ['P', '/home'], ['S', '/mng']]) {
+  for (const [role, destination] of [['A', '/student'], ['P', '/teacher/'], ['S', '/mng']]) {
     for (const returnTo of [undefined, '/student/?join=abc123', '/student/sessions/57', 'https://evil.example/']) {
       test(`POST /login - role ${role} keeps its landing page despite returnTo ${returnTo}`, async () => {
         const hashedPassword = await bcrypt.hash('password123', 1);
@@ -376,7 +376,7 @@ describe('Auth Routes', () => {
     assert.strictEqual(dbMock.query.mock.calls.length, 0);
   });
 
-  for (const [role, destination] of [['A', '/student'], ['P', '/home'], ['S', '/mng']]) {
+  for (const [role, destination] of [['A', '/student'], ['P', '/teacher/'], ['S', '/mng']]) {
     test(`GET /session - sends a signed-in role ${role} to ${destination}, as POST /login does`, async () => {
       const res = await supertest(app)
         .get('/session')
@@ -1072,7 +1072,7 @@ describe('Legal text acceptance at sign-in and sign-up (#1250)', () => {
       .send({ username: 'test@example.com', password: 'password123' });
 
     assert.strictEqual(res.status, 200);
-    assert.strictEqual(res.body.redirectTo, '/home');
+    assert.strictEqual(res.body.redirectTo, '/teacher/');
     assert.strictEqual(res.body.acceptanceRequired, undefined);
     assert.strictEqual(lastRequest.login.mock.calls.length, 1);
     assert.strictEqual(lastRequest.session.textAcceptance, undefined);

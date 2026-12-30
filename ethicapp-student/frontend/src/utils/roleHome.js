@@ -3,7 +3,7 @@
 // the teacher app and administrators to the management console.
 
 const ROLE_HOMES = Object.freeze({
-  P: '/home',
+  P: '/teacher/',
   S: '/mng'
 });
 
