@@ -7,24 +7,29 @@
 import {
     MIN_JUSTIFICATION_LENGTH,
 } from "../../../../common/modules/design-templates/sd.template.js";
+import {
+    addScaleTick,
+    isBlankText,
+    isMinimumLengthTooShort,
+    normalizeJustificationSettings,
+    removeScaleTick,
+    scaleOptions,
+} from "../helpers/sd-item-definition.js";
 
-const MIN_POINTS = 2;
-const MAX_POINTS = 10;
-
+// The edits themselves are in helpers/sd-item-definition.js, which the React
+// design editor shares (#1558).
 function SDItemEditController() {
     const vm = this;
     vm.minJustificationLength = MIN_JUSTIFICATION_LENGTH;
 
-    vm.buildOptions = function(points) {
-        return Array.from({ length: Number.isInteger(points) ? points : 0 }, (_, i) => i + 1);
-    };
+    vm.buildOptions = scaleOptions;
 
     vm.addScaleTick = function() {
-        vm.definition.points = Math.min(MAX_POINTS, vm.definition.points + 1);
+        vm.definition.points = addScaleTick(vm.definition.points);
     };
 
     vm.removeScaleTick = function() {
-        vm.definition.points = Math.max(MIN_POINTS, vm.definition.points - 1);
+        vm.definition.points = removeScaleTick(vm.definition.points);
     };
 
     // The editor reports text/markdown (#767).
@@ -33,32 +38,16 @@ function SDItemEditController() {
         vm.definition.q_text_content_type = contentType;
     };
 
-    vm.isBlank = function(value) {
-        return typeof value !== "string" || value.trim() === "";
-    };
+    vm.isBlank = isBlankText;
 
     vm.isMinimumLengthTooShort = function() {
-        return vm.definition.just_required
-            && vm.definition.justification_minimum_length_required
-            && (!Number.isInteger(vm.definition.min_just_length)
-                || vm.definition.min_just_length < MIN_JUSTIFICATION_LENGTH);
+        return isMinimumLengthTooShort(vm.definition);
     };
 
     // Without justification there is no minimum length; with one, a minimum
-    // length that is turned on starts at five words.
+    // length that is turned on and not a whole number starts at five words.
     vm.normalizeJustificationSettings = function() {
-        if (!vm.definition.just_required) {
-            vm.definition.justification_minimum_length_required = false;
-            vm.definition.min_just_length = 0;
-            return;
-        }
-        if (vm.definition.justification_minimum_length_required
-            && !Number.isInteger(vm.definition.min_just_length)) {
-            vm.definition.min_just_length = MIN_JUSTIFICATION_LENGTH;
-        }
-        if (!vm.definition.justification_minimum_length_required) {
-            vm.definition.min_just_length = 0;
-        }
+        Object.assign(vm.definition, normalizeJustificationSettings(vm.definition));
     };
 }
 
