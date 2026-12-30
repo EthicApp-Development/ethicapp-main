@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  REACT_DESIGN_PAGES,
   browserLocation,
   designEditorTarget,
   designViewerTarget,
@@ -11,17 +10,12 @@ import {
 } from '../designLinks.js';
 
 describe('the designs area\'s links', () => {
-  it('lead to the React viewer and editor, and to the AngularJS launch wizard until its React page lands', () => {
-    expect(REACT_DESIGN_PAGES).toEqual({ launchWizard: false });
+  it('lead to the React viewer, editor and launch wizard (#1581)', () => {
     expect(designViewerTarget(7)).toEqual({ kind: 'react', to: '/designs/7' });
     expect(designEditorTarget(7)).toEqual({ kind: 'react', to: '/designs/7/edit' });
-    expect(launchWizardTarget(7)).toEqual({ kind: 'angular', href: '/home#!/activities/new/7' });
-    expect(launchWizardTarget()).toEqual({ kind: 'angular', href: '/home#!/activities/new' });
-  });
-
-  it('lead to the React launch wizard once its flag is on', () => {
-    expect(launchWizardTarget(7, { launchWizard: true })).toEqual({ kind: 'react', to: '/activities/new/7' });
-    expect(launchWizardTarget(null, { launchWizard: true })).toEqual({ kind: 'react', to: '/activities/new' });
+    expect(launchWizardTarget(7)).toEqual({ kind: 'react', to: '/activities/new/7' });
+    expect(launchWizardTarget()).toEqual({ kind: 'react', to: '/activities/new' });
+    expect(launchWizardTarget(null)).toEqual({ kind: 'react', to: '/activities/new' });
   });
 
   it('keep the library and the create page on React, with their URL state', () => {

@@ -84,14 +84,14 @@ describe('TeacherShell', () => {
     expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/home#!/profile');
   });
 
-  it('links Designs through the router and the other sections to AngularJS, in a named navigation', async () => {
+  it('links the launch wizard and Designs through the router and the other sections to AngularJS, in a named navigation', async () => {
     renderShell();
 
     const navigation = screen.getByRole('navigation', { name: 'Teacher navigation' });
     const links = within(navigation).getAllByRole('link');
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Home', '/home#!/'],
-      ['Launch Activity', '/home#!/activities/new'],
+      ['Launch Activity', '/activities/new'],
       ['Activities', '/home#!/activities'],
       ['Designs', '/designs'],
       ['Cases', '/home#!/cases']

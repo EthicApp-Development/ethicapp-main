@@ -53,9 +53,7 @@ const PLANS = {
   [ROW_ACTION_REPORTS]: (row, pages) => navigate(activityReportsTarget(row.id, pages)),
   [ROW_ACTION_VIEW_DESIGN]: (row) => (row.designId ? navigate(designViewerTarget(row.designId)) : null),
   [ROW_ACTION_VIEW_CASE]: (row) => (row.caseId ? navigate(casePageTarget(row.caseId)) : null),
-  [ROW_ACTION_LAUNCH_AGAIN]: (row, pages) => (
-    row.designId ? navigate(activityLaunchTarget(row.designId, pages)) : null
-  ),
+  [ROW_ACTION_LAUNCH_AGAIN]: (row) => (row.designId ? navigate(activityLaunchTarget(row.designId)) : null),
   [ROW_ACTION_COPY_CODE]: (row) => (row.code ? { kind: ROW_ACTION_KINDS.COPY_CODE, code: row.code } : null),
   [ROW_ACTION_ARCHIVE]: (row) => setArchived(row, true),
   [ROW_ACTION_RESTORE]: (row) => setArchived(row, false)

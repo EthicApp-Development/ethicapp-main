@@ -9,7 +9,7 @@ import {
 } from '../navigation.js';
 
 // The navigation map (#1511): each section's current home, AngularJS until
-// it is ported. Designs is ported (#1561).
+// it is ported. Designs (#1561) and the launch wizard (#1581) are ported.
 describe('the navigation map', () => {
   it('lists the AngularJS sidebar\'s sections, in its order', () => {
     expect(TEACHER_SECTIONS.map((section) => [section.id, section.angularRoute])).toEqual([
@@ -23,10 +23,10 @@ describe('the navigation map', () => {
     expect(TEACHER_SECTIONS.every((section) => Object.isFrozen(section))).toBe(true);
   });
 
-  it('points Designs at React, and the other sections and the profile at AngularJS', () => {
+  it('points the launch wizard and Designs at React, and the other sections and the profile at AngularJS', () => {
     expect(TEACHER_SECTIONS.map(entryTarget)).toEqual([
       { kind: 'angular', href: '/home#!/' },
-      { kind: 'angular', href: '/home#!/activities/new' },
+      { kind: 'react', to: '/activities/new' },
       { kind: 'angular', href: '/home#!/activities' },
       { kind: 'react', to: '/designs' },
       { kind: 'angular', href: '/home#!/cases' }
@@ -91,6 +91,14 @@ describe('activeSectionId', () => {
     expect(activeSectionId(TEACHER_SECTIONS, '/designsx')).toBeNull();
     expect(entryTarget(TEACHER_SECTIONS.find((section) => section.id === 'designs')))
       .toEqual({ kind: 'react', to: '/designs' });
+  });
+
+  // The launch wizard is ported (#1581): its React route holds both of its
+  // routes, and the dashboard stays in Activities.
+  it('marks Launch Activity on the React launch wizard', () => {
+    expect(activeSectionId(TEACHER_SECTIONS, '/activities/new')).toBe('launch-activity');
+    expect(activeSectionId(TEACHER_SECTIONS, '/activities/new/7')).toBe('launch-activity');
+    expect(activeSectionId(TEACHER_SECTIONS, '/activities/42')).toBe('activities');
   });
 
   it('prefers a React route to a React page', () => {

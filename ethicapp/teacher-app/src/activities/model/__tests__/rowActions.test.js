@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ROW_ACTION_KINDS, activityTables, rowActionPlan, rowActionTarget } from '../index.js';
 import { ARCHIVED, BARE, FINISHED, IN_PROGRESS, TABLE_OPTIONS } from './modelFixtures.js';
 
-const ALL_REACT = Object.freeze({ activities: true, reports: true, launchWizard: true });
+const ALL_REACT = Object.freeze({ activities: true, reports: true });
 const tables = activityTables([IN_PROGRESS, FINISHED, ARCHIVED, BARE], TABLE_OPTIONS);
 const ongoing = tables.ongoing.find((row) => row.id === 2);
 const finished = tables.finished[0];
@@ -34,7 +34,7 @@ describe('rowActionPlan', () => {
   it('launches again and archives from "Terminadas"', () => {
     expect(plans(finished)).toMatchObject({
       reports: { kind: 'navigate', target: { kind: 'angular', href: '/home#!/activities/3/reports' } },
-      'launch-again': { kind: 'navigate', target: { kind: 'angular', href: '/home#!/activities/new/43' } },
+      'launch-again': { kind: 'navigate', target: { kind: 'react', to: '/activities/new/43' } },
       archive: {
         kind: ROW_ACTION_KINDS.SET_ARCHIVED, sessionId: 3, archived: true, title: 'Privacidad en apps de salud · Sección 3'
       }
@@ -47,9 +47,9 @@ describe('rowActionPlan', () => {
     });
   });
 
-  it('leads to the React reports page and launch wizard once their flags are on', () => {
+  it('leads to the React reports page once its flag is on, and to the React launch wizard', () => {
     expect(rowActionTarget(finished, entry(finished, 'reports'), ALL_REACT)).toEqual({ kind: 'react', to: '/activities/3/reports' });
-    expect(rowActionTarget(finished, entry(finished, 'launch-again'), ALL_REACT)).toEqual({ kind: 'react', to: '/activities/new/43' });
+    expect(rowActionTarget(finished, entry(finished, 'launch-again'))).toEqual({ kind: 'react', to: '/activities/new/43' });
   });
 
   it('has no plan for a disabled, unknown or missing entry', () => {

@@ -208,7 +208,7 @@ describe("activity row actions, actions", () => {
         await actions.run(finished, entryOf(finished, "launch-again"));
         assert.deepEqual(fixture.calls.navigated, [
             "/teacher/activities/1", "/activities/1/reports", "/teacher/designs/41", "/cases/7",
-            "/activities/4/reports", "/activities/new/44",
+            "/activities/4/reports", "/teacher/activities/new/44",
         ]);
         assert.deepEqual(actions.busy, {});
     });

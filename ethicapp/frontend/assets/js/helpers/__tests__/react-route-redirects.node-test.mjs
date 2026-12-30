@@ -1,7 +1,8 @@
 // Redirects from AngularJS hash routes to the React teacher app (#1511, epic
 // #1501): the React URL of a ported route, its registration as an ngRoute
 // route that leaves the page, and the AngularJS routes, of which the activity
-// dashboard (#1535) and the designs area (#1561) are ported.
+// dashboard (#1535), the designs area (#1561) and the launch wizard (#1581)
+// are ported.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -11,6 +12,7 @@ import {
     buildReactUrl,
     designViewerUrl,
     designsLibraryUrl,
+    launchWizardUrl,
     newDesignUrl,
     registerReactRouteRedirects,
 } from "../react-route-redirects.js";
@@ -155,11 +157,20 @@ describe("the designs area's URLs", () => {
     });
 });
 
-const PORTED_ROUTES = ["/activities/:id", "/designs", "/designs/new", "/designs/:id",
-    "/designs/:id/edit"];
+describe("launchWizardUrl", () => {
+    it("is the React launch wizard, for a design or at its first step", () => {
+        assert.equal(launchWizardUrl(), "/teacher/activities/new");
+        assert.equal(launchWizardUrl(null), "/teacher/activities/new");
+        assert.equal(launchWizardUrl(42), "/teacher/activities/new/42");
+        assert.equal(launchWizardUrl("7"), "/teacher/activities/new/7");
+    });
+});
+
+const PORTED_ROUTES = ["/activities/new", "/activities/new/:designId", "/activities/:id",
+    "/designs", "/designs/new", "/designs/:id", "/designs/:id/edit"];
 
 describe("the teacher routes", () => {
-    it("port the activity dashboard and the designs area to React", () => {
+    it("port the launch wizard, the activity dashboard and the designs area to React", () => {
         assert.deepEqual(REACT_ROUTE_REDIRECTS,
             PORTED_ROUTES.map(route => ({ angularRoute: route, reactRoute: route })));
         assert.ok(Object.isFrozen(REACT_ROUTE_REDIRECTS));
@@ -213,14 +224,33 @@ describe("the teacher routes", () => {
         assert.deepEqual(visited, ["/teacher/activities/42", "/teacher/activities/42?tab=design"]);
     });
 
-    it("keep the launch wizard and the reports page in AngularJS", () => {
+    it("send the launch wizard's AngularJS URLs to React, with their query (#1581)", () => {
+        const provider = fakeRouteProvider();
+        const visited = [];
+        TeacherRouter(provider);
+        registerReactRouteRedirects(provider, REACT_ROUTE_REDIRECTS, url => visited.push(url));
+
+        const follow = (path, search) => {
+            const { pattern, route, params } = routeFor(provider, path);
+            followRoute(route, params, search);
+            return pattern;
+        };
+        assert.equal(follow("/activities/new"), "/activities/new");
+        assert.equal(follow("/activities/new", { step: "2" }), "/activities/new");
+        assert.equal(follow("/activities/new/42"), "/activities/new/:designId");
+        assert.equal(follow("/activities/new/42", { step: "1" }), "/activities/new/:designId");
+        assert.deepEqual(visited, [
+            "/teacher/activities/new",
+            "/teacher/activities/new?step=2",
+            "/teacher/activities/new/42",
+            "/teacher/activities/new/42?step=1",
+        ]);
+    });
+
+    it("keep the reports page in AngularJS", () => {
         const provider = fakeRouteProvider();
         TeacherRouter(provider);
 
-        assert.equal(routeFor(provider, "/activities/new").route.templateUrl,
-            "static/views/teacher/activity.new.html");
-        assert.equal(routeFor(provider, "/activities/new/3").route.templateUrl,
-            "static/views/teacher/activity.new.html");
         assert.equal(routeFor(provider, "/activities/12/reports").route.templateUrl,
             "static/views/teacher/activity.reports.html");
 

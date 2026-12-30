@@ -13,6 +13,10 @@ export const TEACHER_APP_BASE_PATH = "/teacher";
 // The activity dashboard (epic #1502, #1535), in React since 12/12.
 export const ACTIVITY_DASHBOARD_ROUTE = "/activities/:id";
 
+// The launch wizard (epic #1503, #1581), for a design or at its first step.
+export const LAUNCH_WIZARD_ROUTE = "/activities/new";
+export const LAUNCH_WIZARD_DESIGN_ROUTE = "/activities/new/:designId";
+
 // The designs area (epic #1505, #1561): the library, the create page, a
 // design's viewer and its editor, in React since 13/13.
 export const DESIGNS_LIBRARY_ROUTE = "/designs";
@@ -29,6 +33,8 @@ export const DESIGN_EDITOR_ROUTE = "/designs/:id/edit";
  * The query of the AngularJS URL is kept.
  */
 export const REACT_ROUTE_REDIRECTS = Object.freeze([
+    LAUNCH_WIZARD_ROUTE,
+    LAUNCH_WIZARD_DESIGN_ROUTE,
     ACTIVITY_DASHBOARD_ROUTE,
     DESIGNS_LIBRARY_ROUTE,
     NEW_DESIGN_ROUTE,
@@ -84,6 +90,18 @@ export function buildReactUrl(reactRoute, pathParams = {}, search = {}) {
  */
 export function activityDashboardUrl(sessionId) {
     return buildReactUrl(ACTIVITY_DASHBOARD_ROUTE, { id: sessionId });
+}
+
+/**
+ * The React launch wizard: `/teacher/activities/new/42` for a design, or
+ * `/teacher/activities/new` at its first step.
+ * @param {number | string | null} [designId]
+ * @returns {string}
+ */
+export function launchWizardUrl(designId = null) {
+    return designId === null || designId === undefined
+        ? buildReactUrl(LAUNCH_WIZARD_ROUTE)
+        : buildReactUrl(LAUNCH_WIZARD_DESIGN_ROUTE, { designId });
 }
 
 /**
