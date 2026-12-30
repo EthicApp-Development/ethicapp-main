@@ -51,8 +51,18 @@ function PhaseParameters({ parameters }) {
  * With `actions` (DesignTab), the phase says what it takes while the
  * activity runs, and shows "Edit questions", "Edit" on its instructions and
  * on each item, each only when the phase or the item carries the capability.
+ *
+ * In the design viewer (#1554), `footer` closes the phase's body with its AI
+ * services, and `renderItemFooter(phase, item)` adds the claim typology of
+ * a question under its item. Without them the phase shows only the above.
  */
-export default function DesignPhase({ phase, showStatus = true, actions = null }) {
+export default function DesignPhase({
+  phase,
+  showStatus = true,
+  actions = null,
+  footer = null,
+  renderItemFooter = null
+}) {
   const { t } = useTranslation();
   const titleId = useId();
   const items = phase.items.filter((item) => item.available);
@@ -125,6 +135,7 @@ export default function DesignPhase({ phase, showStatus = true, actions = null }
                 item={item}
                 phaseNumber={phase.number}
                 onEdit={actions ? (edited) => actions.onEditItem(phase, edited) : null}
+                footer={renderItemFooter ? renderItemFooter(phase, item) : null}
               />
             ))}
           </ol>
@@ -135,6 +146,7 @@ export default function DesignPhase({ phase, showStatus = true, actions = null }
             {` ${t('design_viewer_unavailable_items', { count: phase.unavailableItemCount })}`}
           </p>
         )}
+        {footer}
       </div>
     </article>
   );

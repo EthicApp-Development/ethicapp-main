@@ -38,10 +38,22 @@ function DesignIntroduction({ takesChanges, actions, descriptor }) {
  *   when it carries the capability; without `actions` the tab is read-only,
  *   as the design editor's preview uses it.
  * - `footer`: what follows the phases, such as the history of changes.
+ * - `renderPhaseFooter(phase)` and `renderItemFooter(phase, item)`: what
+ *   the design viewer adds at the end of a phase and under an item (#1554,
+ *   epic #1505), such as the phase's AI services and the claim typology of
+ *   a question. Each gets the entries of activityDesignView; nothing is
+ *   added without them, as in the dashboard.
  *
  * Rich texts read the case's videos from a CaseVideosProvider around it.
  */
-export default function DesignTab({ design, descriptor = null, actions = null, footer = null }) {
+export default function DesignTab({
+  design,
+  descriptor = null,
+  actions = null,
+  footer = null,
+  renderPhaseFooter = null,
+  renderItemFooter = null
+}) {
   const { t } = useTranslation();
   const view = useMemo(() => activityDesignView(design, descriptor), [design, descriptor]);
 
@@ -55,7 +67,13 @@ export default function DesignTab({ design, descriptor = null, actions = null, f
       <ol className="dashboard-design-phase-list">
         {view.phases.map((phase) => (
           <li key={phase.key ?? phase.number}>
-            <DesignPhase phase={phase} showStatus={descriptor !== null} actions={actions} />
+            <DesignPhase
+              phase={phase}
+              showStatus={descriptor !== null}
+              actions={actions}
+              footer={renderPhaseFooter ? renderPhaseFooter(phase) : null}
+              renderItemFooter={renderItemFooter}
+            />
           </li>
         ))}
       </ol>

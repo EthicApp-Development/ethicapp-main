@@ -11,9 +11,10 @@ import {
 } from '../designLinks.js';
 
 describe('the designs area\'s links', () => {
-  it('lead to the AngularJS viewer, editor and launch wizard until their React pages land', () => {
-    expect(REACT_DESIGN_PAGES).toEqual({ viewer: false, editor: false, launchWizard: false });
-    expect(designViewerTarget(7)).toEqual({ kind: 'angular', href: '/home#!/designs/7' });
+  it('lead to the React viewer, and to the AngularJS editor and launch wizard until their React pages land', () => {
+    expect(REACT_DESIGN_PAGES).toEqual({ viewer: true, editor: false, launchWizard: false });
+    expect(designViewerTarget(7)).toEqual({ kind: 'react', to: '/designs/7' });
+    expect(designViewerTarget(7, { viewer: false })).toEqual({ kind: 'angular', href: '/home#!/designs/7' });
     expect(designEditorTarget(7)).toEqual({ kind: 'angular', href: '/home#!/designs/7/edit' });
     expect(launchWizardTarget(7)).toEqual({ kind: 'angular', href: '/home#!/activities/new/7' });
     expect(launchWizardTarget()).toEqual({ kind: 'angular', href: '/home#!/activities/new' });

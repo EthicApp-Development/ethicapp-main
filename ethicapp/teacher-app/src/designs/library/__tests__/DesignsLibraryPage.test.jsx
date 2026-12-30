@@ -55,7 +55,7 @@ describe('DesignsLibraryPage', () => {
     expect(tab('designs_tab_shared')).toHaveAccessibleName('designs_tab_shared 1');
     expect(tab('designs_tab_archived')).toHaveAccessibleName('designs_tab_archived 1');
     expect(tab('designs_tab_mine')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'Mine', exact: true })).toHaveAttribute('href', '/home#!/designs/1');
+    expect(screen.getByRole('link', { name: 'Mine', exact: true })).toHaveAttribute('href', '/designs/1');
     expect(screen.queryByRole('link', { name: 'Old one' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /designs_page_launch_link/ })).toHaveAttribute('href', '/home#!/activities/new');
   });
@@ -358,7 +358,7 @@ describe('DesignsLibraryPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'designs_action_import: Shared one' }));
     await screen.findByText('designs_notice_imported[Shared one]');
     expect(rowOf('Shared one')).toHaveTextContent('designs_imported');
-    expect(screen.getByRole('link', { name: 'designs_view_copy: Shared one' })).toHaveAttribute('href', '/home#!/designs/12');
+    expect(screen.getByRole('link', { name: 'designs_view_copy: Shared one' })).toHaveAttribute('href', '/designs/12');
 
     fireEvent.click(screen.getByRole('button', { name: 'designs_show_in_mine' }));
     expect(location()).toBe('/designs');

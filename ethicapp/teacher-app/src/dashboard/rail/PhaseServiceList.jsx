@@ -77,10 +77,10 @@ function ServiceDetails({ service }) {
   );
 }
 
-function ServiceLine({ service }) {
+function ServiceLine({ service, expandReady }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
   const ready = service.status === SERVICE_STATUS.READY;
+  const [open, setOpen] = useState(expandReady && ready);
   const hasDetails = ready || service.usesLlm || service.hasDetails;
   const name = service.name || t(service.status === SERVICE_STATUS.NOT_AVAILABLE
     ? 'service_summary_unavailable_service_name'
@@ -120,8 +120,11 @@ function ServiceLine({ service }) {
 /**
  * A phase's AI services, one line per service with its details on demand,
  * as the AngularJS phase-external-services-summary in its compact form.
+ * With `expandReady`, the design viewer's form (#1554): the settings of a
+ * service that describes them start open, as the AngularJS design view
+ * shows them.
  */
-export default function PhaseServiceList({ services, loading }) {
+export default function PhaseServiceList({ services, loading, expandReady = false }) {
   const { t } = useTranslation();
 
   if (loading && services.length === 0) {
@@ -129,7 +132,7 @@ export default function PhaseServiceList({ services, loading }) {
   }
   return (
     <ul className="phase-external-services-summary list-unstyled">
-      {services.map((service) => <ServiceLine key={service.id} service={service} />)}
+      {services.map((service) => <ServiceLine key={service.id} service={service} expandReady={expandReady} />)}
     </ul>
   );
 }
