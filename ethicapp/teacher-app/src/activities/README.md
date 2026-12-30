@@ -5,6 +5,7 @@ The React activities area of epic #1503. This folder holds the API client and th
 - `list/`: the Activities page at `/teacher/activities` (#1579). `/home#!/activities` redirects there with its query.
 - `reports/`: the reports page at `/teacher/activities/:id/reports` (#1580). `/home#!/activities/:session_id/reports` redirects there.
 - `launch/`: the launch wizard at `/teacher/activities/new[/:designId]` (#1581). `/home#!/activities/new[/:designId]` redirects there with its query (see [Launch wizard](#launch-wizard-launch)).
+- The home (#1584) is in `src/home/` (its README), with the list's table, notices, empty page and row actions.
 
 The model is built on the AngularJS pages' plain helpers, imported through `@ethicapp/teacher-helpers` (`ethicapp/frontend/assets/js/helpers/`), so both apps show the same rows while some pages are still AngularJS. Sub-issue 09 (#1585) moves the helpers only the React app then uses into this folder, with their suites.
 
@@ -87,11 +88,13 @@ The AngularJS page removed its parameters when the teacher left it, which also s
 - `{ kind: 'copy-code', code }`: then `codeCopiedNotice()` or `copyFailureNotice()`;
 - `{ kind: 'set-archived', sessionId, title, archived }`: `activitiesApi.archive`, then `archiveChangeNotice({ sessionId, title, archived, currentTab })`, or on failure `archiveChangeFailure(error, archived)`, which gives `{ notice, reload }`: reload the list after a 409, as the AngularJS service does.
 
-A disabled, unknown or missing entry has no plan (null). `rowActionTarget(row, action)` is the target of a navigating entry, for a page that draws it as a link. The page keeps a second action on a busy row from running, and shows one notice at a time for `NOTICE_TIMEOUT_MS`. `noticeActionPlan(action)` says what a notice's link does: "Deshacer" is a `set-archived` restore, "Ver Archivadas" and "Ver en Terminadas" are `{ kind: 'show-tab', tab }`. Off the Activities page (the home), `currentTab` is null, and a `show-tab` opens `activitiesPageTarget({ tab })`. Users: 03 and 08.
+A disabled, unknown or missing entry has no plan (null). `rowActionTarget(row, action)` is the target of a navigating entry, for a page that draws it as a link. The page keeps a second action on a busy row from running, and shows one notice at a time for `NOTICE_TIMEOUT_MS`. `noticeActionPlan(action)` says what a notice's link does: "Deshacer" is a `set-archived` restore, "Ver Archivadas" and "Ver en Terminadas" are `{ kind: 'show-tab', tab }`. The home (08) passes `currentTab: 'finished'`, as the AngularJS home did, and its `show-tab` opens `activitiesPageTarget({ tab })`. Users: 03 and 08.
 
 `activity-action-feedback.js` reads a refusal as `$http` rejects it (`data.code`); `archiveChangeFailure` hands it the `ApiError`'s `code` in that shape, so the "not finished" notice shows. Pass refusals through it, not to the helper directly.
 
 ### Home (`homeActivities.js`)
+
+Used by `src/home/HomeActivities.jsx` (#1584).
 
 `homeActivitySections(tables)` (the helper's: the first `HOME_ONGOING_ROWS` and `HOME_FINISHED_ROWS` rows, totals, the "Sin iniciar" count and the "Ver las n …" keys) and `homeActivityTargets()`, the home's links to "En curso", its "Sin iniciar" filter and "Terminadas" as targets that follow the `activities` flag. User: 08.
 
@@ -110,11 +113,12 @@ A disabled, unknown or missing entry has no plan (null). `rowActionTarget(row, a
 | File | |
 | --- | --- |
 | `useActivitiesQuery.js` | the tab, status filter and search in the URL, by `activitiesQuery.js`; a tab and a chip add a history entry, typing replaces it; nothing is removed on leaving |
-| `useActivitiesList.js` | GET /activities, and for a teacher with none, `designStepNeeded` (`helpers/activities-empty-page.js`) over GET /designs; a failed load is its own state with `retry`, not the empty page; `reload` after a 409; `setArchived` with the stored flag |
+| `useActivitiesList.js` | GET /activities (also the home's), and for a teacher with none, `designStepNeeded` (`helpers/activities-empty-page.js`) over GET /designs; a failed load is its own state with `retry`, not the empty page; `reload` after a 409; `setArchived` with the stored flag |
 | `useActivityRowActions.js` | carries out `rowActionPlan` and `noticeActionPlan`: navigation through `followTarget`, the clipboard, archive and restore through `archiveChangeNotice` and `archiveChangeFailure`; one notice at a time (the designs library's `useTimedNotice`), and the busy rows |
 | `ActivitiesTabSection.jsx` | one tab from `activitiesTabView`: the filter bar (`ActivitiesFilters.jsx`, search debounced 250 ms and the chips of "En curso"), the no-matches line, the table (`ActivitiesTable.jsx`, `ActivityRow.jsx`, `ActivityRowMenu.jsx`), the footer with "Mostrar más" (the designs library's `useVisibleCount`) and the empty tab's line |
 | `ActivityNotice.jsx` | the notice region, a live region that stays in the page |
-| `ActivitiesEmptyPage.jsx` | the empty page in place of "En curso", with "Prepara un diseño" only while the teacher has no design ready to launch; the home (08) can show it too |
+| `ActivitiesEmptyPage.jsx` | the empty page in place of "En curso", with "Prepara un diseño" only while the teacher has no design ready to launch; the home (#1584) shows it too |
+| `ActivitiesLoadFailed.jsx` | the failed load with "Reintentar", also on the home |
 | `activities-page.scss` | the AngularJS page's rules (`.activities-*`, `.cases-*` of `main.css`) in the designs library's look; compact rows below 1200 px |
 
 Its links go through the targets above: the dashboard, the reports page, the launch wizard and the design viewer through the router, the cases by a full navigation. The browser tests are `e2e/teacher/tests/activities.spec.js` (#1577), through `e2e/teacher/support/activities.js`.
@@ -147,6 +151,6 @@ Differences from the AngularJS wizard, on purpose:
 
 - The launch reads the chosen design from the wizard's GET `/designs`, as the AngularJS catalog's cache did, and no longer marks it in use in a shared catalog: no React page keeps one.
 - An unexpected answer to POST `/sessions` fails the session stage (`activitiesApi.launch`), where AngularJS sent POST `/activities` without a session.
-- "Cancel" without a previous page leads to the home through the shell's navigation map, so it follows the home when 08 ports it.
+- "Cancel" without a previous page leads to the home through the shell's navigation map: the React home through the router since #1584.
 
 Tests: `__tests__/LaunchWizard.test.jsx` (the page with fake APIs), `__tests__/launchModel.test.js` (the plain functions), and `src/router/__tests__/teacherRoutes.test.js` (the routes rank above the dashboard's `activities/:id`). The browser tests are `e2e/teacher/tests/launch.spec.js` and the first test of `dashboard.spec.js`.
