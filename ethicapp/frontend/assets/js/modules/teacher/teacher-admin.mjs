@@ -1,18 +1,13 @@
 // No template uses ngAnimate directly, but angular-ui-bootstrap waits on it
-// for Bootstrap's CSS transitions: the accordion of the design editor and
-// viewer expands and collapses in height, and modals fade out on close.
-// Without it both happen at once (#1514).
+// for Bootstrap's CSS transitions: modals fade out on close. Without it they
+// close at once (#1514).
 import 'angular-animate';
 import "angular-toggle-switch";
 import { ActivityCatalogService } from "../../services/activity-catalog.service.js";
 // The row actions of an activity and their notices, on Activities and the home (#1094).
 import { ActivityRowActionsService } from "../../services/activity-row-actions.service.js";
-import { DesignStateService } from "../../services/design-state.service.js";
 import { DesignCatalogService } from "../../services/design-catalog.service.js";
-import { DesignPublicationService } from "../../services/design-publication.service.js";
-import { CaseVideoPickerService } from "../../services/case-video-picker.service.js";
 import { CasePublicationNoticeService } from "../../services/case-publication-notice.service.js";
-import { DesignDeleteConfirmService } from "../../services/design-delete-confirm.service.js";
 import { CaseDeleteConfirmService } from "../../services/case-delete-confirm.service.js";
 import { CasesCatalogService } from "../../services/cases-catalog.service.js";
 import { CaseAnalysesService } from "../../services/case-analyses.service.js";
@@ -22,7 +17,6 @@ import {
 import {
     CaseAnalysisRemoveDialogService,
 } from "../../services/case-analysis-remove-dialog.service.js";
-import { DesignAnalysesService } from "../../services/design-analyses.service.js";
 import { ExternalServicesCatalogService } from "../../services/external-services-catalog.service.js";
 import { LanguageCatalogService } from "../../services/language-catalog.service.js";
 import { TagCatalogService } from "../../services/tag-catalog.service.js";
@@ -48,13 +42,9 @@ app.factory("ActivityCatalogService", ["$http", ActivityCatalogService])
     .factory("ActivityRowActionsService", ["$rootScope", "$location", "$translate", "$window",
         "$timeout", "ActivityCatalogService", ActivityRowActionsService])
     .factory("DesignCatalogService", ["$rootScope", "$http", DesignCatalogService])
-    .factory("DesignPublicationService", ["$uibModal", "DesignCatalogService", "CasesCatalogService", DesignPublicationService])
-    .factory("CaseVideoPickerService", ["$uibModal", CaseVideoPickerService])
     .factory("CasePublicationNoticeService", ["$uibModal", CasePublicationNoticeService])
-    .factory("DesignDeleteConfirmService", ["$uibModal", DesignDeleteConfirmService])
     .factory("CaseDeleteConfirmService",
         ["$uibModal", "CasesCatalogService", CaseDeleteConfirmService])
-    .factory("DesignStateService", ["$rootScope", "$http", DesignStateService])
     .factory("ExternalServicesCatalogService",
         ["$http", "LanguageCatalogService", ExternalServicesCatalogService])
     .factory("UserProfileService", ["$http", "$rootScope", "Upload", UserProfileService])
@@ -64,7 +54,6 @@ app.factory("ActivityCatalogService", ["$http", ActivityCatalogService])
         ["$uibModal", "CaseAnalysesService", CaseAnalysisAddDialogService])
     .factory("CaseAnalysisRemoveDialogService",
         ["$uibModal", "CaseAnalysesService", CaseAnalysisRemoveDialogService])
-    .factory("DesignAnalysesService", ["$http", DesignAnalysesService])
     .factory("ActivityReportsService", ["$http", ActivityReportsService])
     .factory("LanguageCatalogService", ["$http", "$translate", LanguageCatalogService])
     .factory("TagCatalogService", ["$http", "$translate", TagCatalogService])
@@ -87,16 +76,11 @@ import { HomeActivitiesController }
 import { ActivitiesPageController }
     from "../../controllers/teacher/activities-page.controller.js";
 import { ActivityReportsController } from "../../controllers/teacher/activity-reports.controller.js";
-// The Designs page (#975, epic #966).
-import { DesignsPageController } from "../../controllers/teacher/designs-page.controller.js";
 // The "Launch an activity" wizard (#971, epic #965).
 import { LaunchActivityWizardController }
     from "../../controllers/teacher/launch-activity-wizard.controller.js";
-import { CreateDesignController } from "../../controllers/teacher/create_design.controller.js";
 import { ErrorController } from "../../controllers/teacher/error.controller.js";
 import { VoidController } from "../../controllers/common/void.controller.js";
-import { DesignEditorController } from "../../controllers/teacher/design-editor.controller.js";
-import { DesignViewerController } from "../../controllers/teacher/design-viewer.controller.js";
 import { CasesController } from "../../controllers/teacher/cases.controller.js";
 // The Cases page (#1013, epic #1008).
 import { CasesPageController } from "../../controllers/teacher/cases-page.controller.js";
@@ -194,20 +178,10 @@ app.controller("ActivitiesPageController",
         "DesignCatalogService", "ActivityRowActionsService", ActivitiesPageController]);
 app.controller("ActivityReportsController",
     ["$scope", "$routeParams", "$window", "ActivityReportsService", ActivityReportsController]);
-app.controller("DesignsPageController",
-    ["$scope", "$location", "$translate", "toast", "DesignCatalogService",
-        "DesignPublicationService", "ActivityCatalogService",
-        "DesignDeleteConfirmService", "$timeout", DesignsPageController]);
 app.controller("LaunchActivityWizardController",
     ["$scope", "$rootScope", "$routeParams", "$location", "$timeout", "$window",
         "DesignCatalogService", "ActivityCatalogService", "ExternalServicesCatalogService",
         "LanguageCatalogService", LaunchActivityWizardController]);
-app.controller("CreateDesignController", 
-    ["$scope", "$window", "DesignCatalogService", "UserProfileService",
-        "LanguageCatalogService", "$location", "CasesCatalogService", CreateDesignController]);
-app.controller("DesignViewerController", 
-    ["$scope", "$routeParams", "$window", "DesignCatalogService", "CasesCatalogService",
-        "DesignPublicationService", DesignViewerController]);
 app.controller("CasesController",
     ["$scope", "$routeParams", "$window", "$translate", "toast",
         "CasesCatalogService", "LanguageCatalogService", "UserProfileService",
@@ -226,52 +200,22 @@ app.controller("CaseViewController",
 app.controller("ErrorController", 
     ["$scope", "$window", "$routeParams",
         ErrorController]);
-app.controller("DesignEditorController", 
-    ["$scope", "$translate", "$timeout", "$routeParams", "DesignStateService",
-        "DesignCatalogService", "CasesCatalogService", "LanguageCatalogService",
-        "ExternalServicesCatalogService", "toast", "$rootScope", DesignEditorController]);
 app.controller("VoidController", [VoidController]);
 app.controller("ProfileController", ["$scope", "$translate", "toast", "UserProfileService", "LanguageCatalogService", ProfileController]);
 
-import { phaseDescriptionDirective } from "../../directives/phase-description.directive.js";
-import phaseModeValueAdapter from "../../directives/phase-mode-value-adapter.directive.js";
-import phaseDeleterDirective from "../../directives/phase-deleter.directive.js";
-import { designViewerDirective } from '../../directives/design-viewer.directive.js';
 import tooltipDirective from   '../../directives/tooltip.directive.js';
 import { caseAnalysisComponentHostDirective }
     from "../../directives/case-analysis-component-host.directive.js";
 
-app.directive('phaseDescription', phaseDescriptionDirective);
-app.directive("phaseModeValueAdapter", phaseModeValueAdapter);
-app.directive("designViewer", designViewerDirective);
 app.directive("tooltip", ["$translate", "$timeout", tooltipDirective]);
-app.directive("phaseDeleter", ["$translate", phaseDeleterDirective]);
 app.directive("caseAnalysisComponentHost", ["$compile", caseAnalysisComponentHostDirective]);
 
 // The En curso, Terminadas and Archivadas tables of Actividades (#1095).
 import { activitiesTableComponent } from "../../components/activities-table.component.js";
-import sdItemEditorComponent from "../../components/sd-item-editor.component.js";
-import groupingModeSelectorComponent from "../../components/grouping-mode-selector.component.js";
-import serviceConfigurationFormComponent
-    from "../../components/service-configuration-form.component.js";
-import phaseExternalServicesSummaryComponent
-    from "../../components/phase-external-services-summary.component.js";
-import richTextComponent from "../../components/rich-text.component.js";
-import richTextEditorComponent from "../../components/rich-text-editor.component.js";
-import previousPhasesSelectorComponent from "../../components/previous-phases-selector.component.js";
-import contextItemsPickerComponent from "../../components/context-items-picker.component.js";
-import numericInputWithSpinbuttonComponent from "../../components/numeric-input-with-spinbutton.component.js";
-import phaseMoverComponent from "../../components/phase-mover.component.js";
-import itemDeleterComponent from "../../components/item-deleter.component.js";
-import itemDuplicatorComponent from "../../components/item-duplicator.component.js";
-import designErrorSummaryComponent from "../../components/design-error-summary.component.js";
-import itemMoverComponent from '../../components/item-mover.component.js';
-import designItemComponent from '../../components/design-item.component.js';
 // The design preview of the launch wizard's first step (#971).
 import launchDesignPreviewComponent from "../../components/launch-design-preview.component.js";
 // The launch wizard's second step: identify and launch (#972).
 import launchActivityStepComponent from "../../components/launch-activity-step.component.js";
-import caseSearchSelectorComponent from "../../components/case-search-selector.component.js";
 import caseDocumentViewerComponent from "../../components/case-document-viewer.component.js";
 import caseMaterialComponent from "../../components/case-material.component.js";
 import caseViewTabsComponent from "../../components/case-view-tabs.component.js";
@@ -283,9 +227,6 @@ import mockCaseAnalysisViewComponent from "../../components/mock-case-analysis-v
 import caseEvaluationViewComponent from "../../components/case-evaluation-view.component.js";
 import caseEvidenceInventoryViewComponent
     from "../../components/case-evidence-inventory-view.component.js";
-// The claim typology of a design, in the design view (#849).
-import claimTypologyPanelComponent from "../../components/claim-typology-panel.component.js";
-import claimTypologyQuestionsComponent from "../../components/claim-typology-questions.component.js";
 // Case Analyst: topic listing (#845).
 import caseTopicListingViewComponent from "../../components/case-topic-listing-view.component.js";
 import videoFacadeComponent from "../../components/video-facade.component.js";
@@ -296,7 +237,6 @@ import caseAttachedDocumentsEditorComponent
 import caseAnalysisOptionsComponent from "../../components/case-analysis-options.component.js";
 import caseRightsEditorComponent from "../../components/case-rights-editor.component.js";
 import tagSelectorComponent from "../../components/tag-selector.component.js";
-import phaseInstructionsEditComponent from "../../components/phase-instructions-edit.component.js";
 import teacherToastComponent from "../../components/teacher-toast.component.js";
 // The notice after an activity's row action, on Activities and the home (#1094).
 import activityActionNoticeComponent from "../../components/activity-action-notice.component.js";
@@ -309,24 +249,8 @@ import takeoutImportSectionComponent
     from "../../components/takeout-import-section.component.js";
 
 app.component("activitiesTable", activitiesTableComponent);
-app.component('groupingModeSelector', groupingModeSelectorComponent);
-app.component("serviceConfigurationForm", serviceConfigurationFormComponent);
-app.component("phaseExternalServicesSummary", phaseExternalServicesSummaryComponent);
-app.component("richText", richTextComponent);
-app.component("richTextEditor", richTextEditorComponent);
-app.component('previousPhasesSelector', previousPhasesSelectorComponent);
-app.component('contextItemsPicker', contextItemsPickerComponent);
-app.component('numericInputWithSpinbutton', numericInputWithSpinbuttonComponent);
-app.component('phaseMover', phaseMoverComponent);
-app.component('itemMover', itemMoverComponent);
-app.component('itemDeleter', itemDeleterComponent);
-app.component('itemDuplicator', itemDuplicatorComponent);
-app.component('designErrorSummary', designErrorSummaryComponent);
-app.component('sdItemEditor', sdItemEditorComponent);
-app.component('designItem', designItemComponent);
 app.component("launchDesignPreview", launchDesignPreviewComponent);
 app.component("launchActivityStep", launchActivityStepComponent);
-app.component("caseSearchSelector", caseSearchSelectorComponent);
 app.component("caseDocumentViewer", caseDocumentViewerComponent);
 app.component("caseMaterial", caseMaterialComponent);
 app.component("caseViewTabs", caseViewTabsComponent);
@@ -335,9 +259,6 @@ app.component("mockCaseAnalysisView", mockCaseAnalysisViewComponent);
 // Case Analyst: case evaluation (#844).
 app.component("caseEvaluationView", caseEvaluationViewComponent);
 app.component("caseEvidenceInventoryView", caseEvidenceInventoryViewComponent);
-// The claim typology of a design, in the design view (#849).
-app.component("claimTypologyPanel", claimTypologyPanelComponent);
-app.component("claimTypologyQuestions", claimTypologyQuestionsComponent);
 // Case Analyst: topic listing (#845).
 app.component("caseTopicListingView", caseTopicListingViewComponent);
 app.component("videoFacade", videoFacadeComponent);
@@ -347,7 +268,6 @@ app.component("caseAttachedDocumentsEditor", caseAttachedDocumentsEditorComponen
 app.component("caseAnalysisOptions", caseAnalysisOptionsComponent);
 app.component("caseRightsEditor", caseRightsEditorComponent);
 app.component("tagSelector", tagSelectorComponent);
-app.component("phaseInstructionsEdit", phaseInstructionsEditComponent);
 app.component("toast", teacherToastComponent);
 app.component("activityActionNotice", activityActionNoticeComponent);
 app.component("activitiesEmptyPage", activitiesEmptyPageComponent);

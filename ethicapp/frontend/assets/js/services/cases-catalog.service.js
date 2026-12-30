@@ -117,26 +117,6 @@ let CasesCatalogService = ($rootScope, $http) => {
             return response.data.result;
         },
 
-        async getCaseByDesignId(designId) {
-            const response = await $http.get(`/designs/${designId}/case`);
-            const associatedCase = response.data.result;
-            if (!associatedCase?.id) {
-                return associatedCase;
-            }
-            return service.getCaseById(associatedCase.id);
-        },
-
-        async searchCases(query) {
-            const trimmedQuery = String(query || "").trim();
-            if (trimmedQuery.length < 2) {
-                return [];
-            }
-            const response = await $http.get("/cases/search", {
-                params: { q: trimmedQuery },
-            });
-            return Array.isArray(response.data.result) ? response.data.result : [];
-        },
-
         async getCaseDownloadLink(caseId) {
             const response = await $http.get(`/cases/${caseId}/download-link`);
             return response.data.result;
@@ -243,27 +223,6 @@ let CasesCatalogService = ($rootScope, $http) => {
             await service.getArchivedCases(true);
             announceDesignsMadePrivate(caseId, response.data.result, visibility);
             return response.data.result;
-        },
-
-        // Saves only the case's visibility, license and rights, which stay
-        // editable while a launched activity uses the case (#1014). Answers
-        // like the share switch, with the sharing fields it wrote.
-        async updateCaseSharing(caseId, caseData) {
-            const response = await $http.patch(`/cases/${caseId}/sharing`, {
-                visibility:          caseData.visibility || "private",
-                licenseCode:         caseData.licenseCode || "CC-BY-NC-SA-4.0",
-                attributionText:     caseData.attributionText || "",
-                rightsStatus:        caseData.rightsStatus || "own_work",
-                licenseNotes:        caseData.licenseNotes || "",
-                permissionStatement: caseData.permissionStatement || "",
-                commercialSource:    caseData.commercialSource || "",
-            });
-            await service.getCases(true);
-            await service.getPublicCases(true);
-            await service.getArchivedCases(true);
-            const result = response.data.result;
-            announceDesignsMadePrivate(caseId, result, result?.visibility);
-            return result;
         },
 
         async importCase(caseId) {

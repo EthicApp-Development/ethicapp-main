@@ -99,10 +99,6 @@ COPY ethicapp/backend /app/backend
 COPY ethicapp/common /app/common
 COPY ethicapp/frontend /app/frontend
 COPY ethicapp/scripts /app/scripts
-# The rich text editor's ProseMirror helpers (#1550), which the AngularJS
-# bundle imports from the shared frontend code; build-frontend-assets.sh
-# reads them at /frontend-shared, where the development container mounts them.
-COPY frontend-shared /frontend-shared
 COPY --from=teacher-app-build /app/teacher-app/dist /app/teacher-app/dist
 COPY database/seeds /database/seeds
 # The copies of ethicapp-ai-additions' student result schemas, against which

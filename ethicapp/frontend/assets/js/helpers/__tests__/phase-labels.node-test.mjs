@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { groupingAlgorithmLabelKey, phaseModeLabelKey } from "../phase-labels.js";
-
-const FRAGMENTS = new URL("../../../static/views/teacher/fragments/", import.meta.url);
 
 describe("phase label keys", () => {
     it("gives the key of a known phase mode", () => {
@@ -22,17 +19,6 @@ describe("phase label keys", () => {
         for (const value of others) {
             assert.equal(phaseModeLabelKey(value), null, JSON.stringify(value));
             assert.equal(groupingAlgorithmLabelKey(value), null, JSON.stringify(value));
-        }
-    });
-
-    it("is what the phase descriptions translate, never the stored value", () => {
-        const templates = ["sd-phase-description.template.html"];
-        for (const name of templates) {
-            const source = readFileSync(new URL(name, FRAGMENTS), "utf8");
-
-            assert.doesNotMatch(source, /ctrl\.phaseMode\s*\|\s*translate/u, name);
-            assert.doesNotMatch(source, /grouping_algorithm\s*\|\s*translate/u, name);
-            assert.match(source, /ctrl\.groupingAlgorithmLabelKey\s*\|\s*translate/u, name);
         }
     });
 });

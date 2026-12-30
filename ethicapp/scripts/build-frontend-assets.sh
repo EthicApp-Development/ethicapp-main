@@ -1,15 +1,6 @@
 #!/bin/sh
 set -eu
 
-# Shared frontend code (#1550): the rich text editor's ProseMirror helpers
-# live in frontend-shared/, which the image and the development container
-# place at /frontend-shared. Their imports resolve as in the React apps
-# (frontend-shared/README.md): `@ethicapp/shared/...` and `@ethicapp/common/...`
-# by alias, and bare imports (prosemirror-*, markdown-it), which find no
-# node_modules above /frontend-shared, from this app's (NODE_PATH).
-SHARED_ALIASES="--alias:@ethicapp/shared=/frontend-shared --alias:@ethicapp/common=/app/common/modules"
-SHARED_NODE_PATH=/app/frontend/node_modules
-
 # Production assets carry no source maps (#187); the development watcher
 # (watch-frontend-assets.sh) keeps them. Identifiers are not minified:
 # some AngularJS registrations still rely on implicit injection by
@@ -19,7 +10,7 @@ build_esbuild() {
   outfile="$2"
 
   echo "Building $entry..."
-  NODE_PATH="$SHARED_NODE_PATH" npx esbuild "$entry" --bundle $SHARED_ALIASES --minify-whitespace --minify-syntax --outfile="$outfile"
+  npx esbuild "$entry" --bundle --minify-whitespace --minify-syntax --outfile="$outfile"
 }
 
 cd /app/frontend/assets/js/modules/teacher
