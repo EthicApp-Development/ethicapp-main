@@ -3,9 +3,6 @@
 // close at once (#1514).
 import 'angular-animate';
 import "angular-toggle-switch";
-import { ActivityCatalogService } from "../../services/activity-catalog.service.js";
-// The row actions of an activity and their notices, on Activities and the home (#1094).
-import { ActivityRowActionsService } from "../../services/activity-row-actions.service.js";
 import { DesignCatalogService } from "../../services/design-catalog.service.js";
 import { CasePublicationNoticeService } from "../../services/case-publication-notice.service.js";
 import { CaseDeleteConfirmService } from "../../services/case-delete-confirm.service.js";
@@ -37,10 +34,7 @@ var app = angular.module("TeacherApp", ["ngSanitize",
     'ngAnimate']
 );
 
-app.factory("ActivityCatalogService", ["$http", ActivityCatalogService])
-    .factory("ActivityRowActionsService", ["$rootScope", "$location", "$translate", "$window",
-        "$timeout", "ActivityCatalogService", ActivityRowActionsService])
-    .factory("DesignCatalogService", ["$rootScope", "$http", DesignCatalogService])
+app.factory("DesignCatalogService", ["$rootScope", "$http", DesignCatalogService])
     .factory("CasePublicationNoticeService", ["$uibModal", CasePublicationNoticeService])
     .factory("CaseDeleteConfirmService",
         ["$uibModal", "CasesCatalogService", CaseDeleteConfirmService])
@@ -67,9 +61,6 @@ app.config(["$httpProvider", function($httpProvider) {
 app.component("sessionExpiredNotice", sessionExpiredNoticeComponent);
 
 import { LocalesController } from "../../controllers/common/locales.controller.js";
-// The home's activities in progress and recently finished (#1098).
-import { HomeActivitiesController }
-    from "../../controllers/teacher/home-activities.controller.js";
 import { ErrorController } from "../../controllers/teacher/error.controller.js";
 import { VoidController } from "../../controllers/common/void.controller.js";
 import { CasesController } from "../../controllers/teacher/cases.controller.js";
@@ -161,9 +152,6 @@ app.run(["$translate", "UserProfileService", "LanguageCatalogService", function(
 // Inject controllers into application
 app.controller("LocalesController", 
     ["$translate", "$scope", "$rootScope", LocalesController]); 
-app.controller("HomeActivitiesController",
-    ["$scope", "$rootScope", "$translate", "ActivityCatalogService", "DesignCatalogService",
-        "ActivityRowActionsService", HomeActivitiesController]);
 app.controller("CasesController",
     ["$scope", "$routeParams", "$window", "$translate", "toast",
         "CasesCatalogService", "LanguageCatalogService", "UserProfileService",
@@ -192,8 +180,6 @@ import { caseAnalysisComponentHostDirective }
 app.directive("tooltip", ["$translate", "$timeout", tooltipDirective]);
 app.directive("caseAnalysisComponentHost", ["$compile", caseAnalysisComponentHostDirective]);
 
-// The En curso, Terminadas and Archivadas tables of Actividades (#1095).
-import { activitiesTableComponent } from "../../components/activities-table.component.js";
 import caseDocumentViewerComponent from "../../components/case-document-viewer.component.js";
 import caseMaterialComponent from "../../components/case-material.component.js";
 import caseViewTabsComponent from "../../components/case-view-tabs.component.js";
@@ -216,17 +202,12 @@ import caseAnalysisOptionsComponent from "../../components/case-analysis-options
 import caseRightsEditorComponent from "../../components/case-rights-editor.component.js";
 import tagSelectorComponent from "../../components/tag-selector.component.js";
 import teacherToastComponent from "../../components/teacher-toast.component.js";
-// The notice after an activity's row action, on Activities and the home (#1094).
-import activityActionNoticeComponent from "../../components/activity-action-notice.component.js";
-// The page of a teacher with no activities, on Activities and the home (#1098).
-import activitiesEmptyPageComponent from "../../components/activities-empty-page.component.js";
 // "Download my data" on the profile page (#1303).
 import takeoutSectionComponent from "../../components/takeout-section.component.js";
 // "Import my data" on the profile page (#1466, epic #1460).
 import takeoutImportSectionComponent
     from "../../components/takeout-import-section.component.js";
 
-app.component("activitiesTable", activitiesTableComponent);
 app.component("caseDocumentViewer", caseDocumentViewerComponent);
 app.component("caseMaterial", caseMaterialComponent);
 app.component("caseViewTabs", caseViewTabsComponent);
@@ -245,7 +226,5 @@ app.component("caseAnalysisOptions", caseAnalysisOptionsComponent);
 app.component("caseRightsEditor", caseRightsEditorComponent);
 app.component("tagSelector", tagSelectorComponent);
 app.component("toast", teacherToastComponent);
-app.component("activityActionNotice", activityActionNoticeComponent);
-app.component("activitiesEmptyPage", activitiesEmptyPageComponent);
 app.component("takeoutSection", takeoutSectionComponent);
 app.component("takeoutImportSection", takeoutImportSectionComponent);
