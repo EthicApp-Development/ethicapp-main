@@ -1,10 +1,9 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import TeacherI18nProvider from '../../i18n/TeacherI18nProvider.jsx';
 import { TEACHER_SOURCE_CATALOGS } from '../../i18n/catalogs.js';
-import PlaceholderPage from '../../pages/PlaceholderPage.jsx';
 import { ShellDataContext } from '../ShellDataContext.js';
 import TeacherShell from '../TeacherShell.jsx';
 import TeacherSidebar from '../TeacherSidebar.jsx';
@@ -34,6 +33,11 @@ function fakeApi({ profile = PROFILE, session = { role: 'P', impersonating: fals
   };
 }
 
+// A page inside the shell that shows its route.
+function RoutePage() {
+  return <p>{useLocation().pathname}</p>;
+}
+
 function setViewportWidth(width) {
   window.happyDOM.setViewport({ width, height: 900 });
 }
@@ -42,7 +46,7 @@ function renderShell({
   api = fakeApi(),
   path = '/',
   locale = 'en_US',
-  children = [{ path: '*', element: <PlaceholderPage /> }]
+  children = [{ path: '*', element: <RoutePage /> }]
 } = {}) {
   const source = createShellDataSource(api);
   const router = createMemoryRouter([{ element: <TeacherShell />, children }], { initialEntries: [path] });
@@ -68,7 +72,8 @@ describe('TeacherShell', () => {
     renderShell();
 
     const banner = screen.getByRole('banner');
-    expect(within(banner).getByRole('img', { name: 'EthicApp' }).closest('a')).toHaveAttribute('href', '/home');
+    // The brand opens the home, the index route (#1584).
+    expect(within(banner).getByRole('img', { name: 'EthicApp' }).closest('a')).toHaveAttribute('href', '/');
     const profileLink = await within(banner).findByRole('link', { name: 'Profesor Demo' });
     expect(profileLink).toHaveAttribute('href', '/profile');
     expect(profileLink.querySelector('img')).toHaveAttribute(
@@ -84,19 +89,20 @@ describe('TeacherShell', () => {
     expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/profile');
   });
 
-  it('links the launch wizard, Activities and Designs through the router and the other sections to AngularJS, in a named navigation', async () => {
+  it('links Home, the launch wizard, Activities and Designs through the router and Cases to AngularJS, in a named navigation', async () => {
     renderShell();
 
     const navigation = screen.getByRole('navigation', { name: 'Teacher navigation' });
     const links = within(navigation).getAllByRole('link');
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
-      ['Home', '/home#!/'],
+      ['Home', '/'],
       ['Launch Activity', '/activities/new'],
       ['Activities', '/activities'],
       ['Designs', '/designs'],
       ['Cases', '/home#!/cases']
     ]);
-    expect(links.filter((link) => link.hasAttribute('aria-current'))).toEqual([]);
+    // The home is the index route (#1584), marked at `/` only.
+    expect(links.filter((link) => link.hasAttribute('aria-current')).map((link) => link.textContent)).toEqual(['Home']);
     expect(screen.getByRole('main')).toHaveTextContent('/');
     await screen.findByRole('link', { name: 'Profesor Demo' });
   });
@@ -252,7 +258,7 @@ describe('the sidebar toggle', () => {
       path: '/editor',
       children: [
         { path: 'editor', handle: { sidebarCollapsed: true }, element: <p>editor</p> },
-        { path: '*', element: <PlaceholderPage /> }
+        { path: '*', element: <RoutePage /> }
       ]
     });
 

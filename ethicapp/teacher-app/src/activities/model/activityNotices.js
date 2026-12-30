@@ -34,7 +34,8 @@ export {
 /**
  * The notice after an archive or a restore. Its tab link is left out on the
  * tab it opens: no "Ver Archivadas" on Archivadas, no "Ver en Terminadas" on
- * Terminadas. The home has no tab (`currentTab` null), so both appear.
+ * Terminadas. Without a tab (`currentTab` null) both appear; the home passes
+ * Terminadas, as the AngularJS home did (#1584).
  */
 export function archiveChangeNotice({ sessionId, title, archived, currentTab = null }) {
   return archived

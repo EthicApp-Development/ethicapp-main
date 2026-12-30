@@ -154,14 +154,16 @@ describe('LaunchWizard step 1', () => {
     const { assignLocation } = renderWizard();
     await designList();
     const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
-    const length = vi.spyOn(window.history, 'length', 'get').mockReturnValue(1);
+    const length = vi.spyOn(window.history, 'length', 'get').mockReturnValue(3);
 
     fireEvent.click(screen.getByRole('button', { name: t('cancel') }));
-    expect(assignLocation).toHaveBeenCalledWith('/home#!/');
-    expect(back).not.toHaveBeenCalled();
+    expect(back).toHaveBeenCalledTimes(1);
 
-    length.mockReturnValue(3);
+    // The home is React since #1584: the router opens it.
+    length.mockReturnValue(1);
     fireEvent.click(screen.getByRole('button', { name: t('cancel') }));
+    expect(location()).toBe('/');
+    expect(assignLocation).not.toHaveBeenCalled();
     expect(back).toHaveBeenCalledTimes(1);
   });
 });

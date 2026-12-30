@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 
-import impersonationRouter from "../impersonation.js";
+import impersonationRouter, { IMPERSONATION_START_PATH } from "../impersonation.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const homeView = path.join(__dirname, "../../../views/home.ejs");
@@ -56,6 +56,15 @@ async function postStop(session, headers = {}, path = "/api/admin/impersonation/
         await new Promise((resolve) => server.close(resolve));
     }
 }
+
+describe("POST /api/admin/impersonation/professor/:id", () => {
+    // The start reads the target from the database; its answer's
+    // `redirectTo` is this path (e2e/teacher/tests/sign-in-destination.spec.js
+    // follows it on the stack).
+    it("lands on the React teacher home, where sign-in lands (#1584)", () => {
+        assert.equal(IMPERSONATION_START_PATH, "/teacher/");
+    });
+});
 
 describe("POST /api/admin/impersonation/stop", () => {
     it("ends the impersonation and sends a form post back to the console", async () => {

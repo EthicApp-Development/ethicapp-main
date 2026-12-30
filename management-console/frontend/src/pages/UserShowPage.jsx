@@ -346,7 +346,7 @@ function UserShowPage() {
     try {
       const outcome = await confirmAction('impersonation', (stepUp) => impersonateProfessor(id, stepUp));
       if (outcome.confirmed) {
-        window.location.assign(outcome.result.redirectTo || '/home');
+        window.location.assign(outcome.result.redirectTo || '/teacher/');
       }
     } catch (requestError) {
       setError(requestError.message || t('pages.userShow.impersonationError'));

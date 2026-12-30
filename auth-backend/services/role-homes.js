@@ -2,7 +2,7 @@
 // the sign-in page.
 const ROLE_HOMES = Object.freeze({
   A: '/student',
-  P: '/home',
+  P: '/teacher/',
   S: '/mng'
 });
 

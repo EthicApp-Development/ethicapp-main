@@ -1,5 +1,4 @@
-import { createBrowserRouter } from 'react-router';
-import PlaceholderPage from '../pages/PlaceholderPage.jsx';
+import { createBrowserRouter, Navigate } from 'react-router';
 import TeacherShell from '../shell/TeacherShell.jsx';
 
 // The app is served under Vite's base (/teacher/), and the backend answers
@@ -35,6 +34,11 @@ export const teacherRoutes = [
     element: <TeacherShell />,
     children: [
       ...devRoutes,
+      {
+        // The teacher's home (#1584, epic #1503), where sign-in lands.
+        index: true,
+        lazy: async () => ({ Component: (await import('../home/TeacherHomePage.jsx')).default })
+      },
       {
         // The Activities page (#1579, epic #1503).
         path: 'activities',
@@ -82,8 +86,9 @@ export const teacherRoutes = [
         lazy: async () => ({ Component: (await import('../profile/ProfilePage.jsx')).default })
       },
       {
+        // A path below /teacher/ that no page holds opens the home (#1584).
         path: '*',
-        element: <PlaceholderPage />
+        element: <Navigate to="/" replace />
       }
     ]
   }

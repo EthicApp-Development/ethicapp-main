@@ -1,18 +1,7 @@
 // The React teacher shell (#1511, epic #1501): the round trip between the
-// AngularJS app and the React placeholder under /teacher/, both drawn in the
-// same shell, and the session expiry on both sides.
+// AngularJS app and the React home under /teacher/ (#1584), both drawn in
+// the same shell, and the session expiry on both sides.
 import { test, expect } from "../support/fixtures.js";
-
-// The AngularJS sidebar links to the React shell outside production only
-// (backend/controllers/teacher-home.js); the development stack shows it.
-async function reactShellLink(page, t) {
-    const navigation = page.getByRole("navigation", { name: t("teacher_shell_navigation") });
-    // The sidebar's names are translated once the catalog loads: wait for
-    // them before counting the link, or a slow catalog reads as no link.
-    await expect(navigation.getByRole("link", { name: t("nav_pill_title_home"), exact: true }))
-        .toBeVisible();
-    return navigation.getByRole("link", { name: t("teacher_shell_react_preview"), exact: true });
-}
 
 test.describe("React shell", () => {
     test("opens from the AngularJS app in the same shell, and its links lead back", async ({
@@ -22,13 +11,14 @@ test.describe("React shell", () => {
         const fullName = `${profile.firstname ?? ""} ${profile.lastname ?? ""}`.trim();
         const displayName = fullName || profile.name;
 
-        await page.goto("/home");
-        const link = await reactShellLink(page, t);
-        test.skip(await link.count() === 0, "The stack runs with NODE_ENV=production.");
-        await link.click();
+        // The AngularJS sidebar's Home leads to the React home (#1584).
+        await page.goto("/home#!/cases");
+        await page.getByRole("navigation", { name: t("teacher_shell_navigation") })
+            .getByRole("link", { name: t("nav_pill_title_home"), exact: true }).click();
 
         await expect(page).toHaveURL(/\/teacher\/$/);
-        await expect(page.getByRole("heading", { level: 1, name: "EthicApp" })).toBeVisible();
+        await expect(page.getByRole("heading", { level: 2, name: t("teacher_workbench") }))
+            .toBeVisible();
         const banner = page.getByRole("banner");
         await expect(banner.getByRole("link", { name: displayName }))
             .toHaveAttribute("href", "/teacher/profile");
@@ -100,7 +90,8 @@ test.describe("session expiry", () => {
     // Both apps answer an API call that finds the session expired with the
     // same notice, then go to a plain sign-in page.
     for (const { name, path } of [
-        { name: "AngularJS", path: "/home" },
+        // /home itself leaves for the React home since #1584.
+        { name: "AngularJS", path: "/home#!/cases" },
         { name: "React", path: "/teacher/" },
     ]) {
         test(`the ${name} app shows the notice and goes to sign-in`, async ({ page, t }) => {

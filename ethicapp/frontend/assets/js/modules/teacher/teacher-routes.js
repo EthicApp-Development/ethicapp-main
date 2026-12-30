@@ -5,9 +5,6 @@ import {
 
 function TeacherRouter($routeProvider) {
     $routeProvider
-        .when('/', {
-            templateUrl: 'static/views/teacher/home.html',
-        })
         // The Cases page keeps its state when its tab or filters change in
         // the URL (`?tab=archived`, #1013; `?status=`, `?q=`, #1015): a
         // search change is a route update.
@@ -47,7 +44,8 @@ function TeacherRouter($routeProvider) {
         });
 
     // Routes ported to the React teacher app leave for /teacher/ (#1511):
-    // the Activities page, `/activities` (#1579), the launch wizard,
+    // the home, `/` (#1584), the Activities page, `/activities` (#1579), the
+    // launch wizard,
     // `/activities/new` and `/activities/new/:designId` (#1581), the
     // activity dashboard, `/activities/:id` (#1535), its reports page,
     // `/activities/:id/reports` (#1580), and the designs area, `/designs`,

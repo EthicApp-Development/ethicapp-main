@@ -4,7 +4,7 @@ import { getRoleHome } from '../role-home.js';
 
 test('each known role has the home auth-backend sends it to after login', () => {
   assert.equal(getRoleHome('A'), '/student');
-  assert.equal(getRoleHome('P'), '/home');
+  assert.equal(getRoleHome('P'), '/teacher/');
   assert.equal(getRoleHome('S'), '/mng');
 });
 

@@ -5,7 +5,6 @@ import { createApiClient } from '../../api/apiClient.js';
 import { sessionExpiry } from '../../api/sessionExpiry.js';
 import TeacherI18nProvider from '../../i18n/TeacherI18nProvider.jsx';
 import { TEACHER_SOURCE_CATALOGS } from '../../i18n/catalogs.js';
-import PlaceholderPage from '../../pages/PlaceholderPage.jsx';
 import { ShellDataContext } from '../ShellDataContext.js';
 import TeacherShell from '../TeacherShell.jsx';
 import { createShellDataSource } from '../shellData.js';
@@ -30,7 +29,7 @@ describe('the shell on an expired session', () => {
     const source = createShellDataSource(api);
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     const router = createMemoryRouter(
-      [{ element: <TeacherShell />, children: [{ path: '*', element: <PlaceholderPage /> }] }],
+      [{ element: <TeacherShell />, children: [{ path: '*', element: <p>page</p> }] }],
       { initialEntries: ['/'] }
     );
 

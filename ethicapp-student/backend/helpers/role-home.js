@@ -3,7 +3,7 @@
 // Keep both in sync.
 const ROLE_HOMES = Object.freeze({
   A: '/student',
-  P: '/home',
+  P: '/teacher/',
   S: '/mng'
 });
 

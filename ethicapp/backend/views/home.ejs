@@ -14,7 +14,7 @@
         aria-label="{{ 'teacher_shell_toggle_navigation' | translate }}">
         <i class="fa fa-bars" aria-hidden="true"></i>
       </button>
-      <a href="/home" class="teacher-topbar-brand">
+      <a href="/teacher/" class="teacher-topbar-brand">
         <img src="/images/logos/ethicapp-logo.svg" class="teacher-topbar-logo" alt="EthicApp">
       </a>
       <% if (administratorImpersonation) { %>
@@ -50,7 +50,7 @@
     <nav aria-label="{{ 'teacher_shell_navigation' | translate }}">
       <ul class="teacher-nav-list">
         <li>
-          <a href="#!/" ng-class="{'active': isTeacherNavActive('/')}" ng-click="teacherSidebarOpen = false" title="{{ 'nav_pill_title_home' | translate }}">
+          <a href="/teacher/" ng-click="teacherSidebarOpen = false" title="{{ 'nav_pill_title_home' | translate }}">
             <i class="fa fa-home" aria-hidden="true"></i>
             <span>{{ 'nav_pill_title_home' | translate }}</span>
           </a>

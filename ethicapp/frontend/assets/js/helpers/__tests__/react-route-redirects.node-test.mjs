@@ -2,8 +2,8 @@
 // #1501): the React URL of a ported route, its registration as an ngRoute
 // route that leaves the page, and the AngularJS routes, of which the activity
 // dashboard (#1535), the designs area (#1561), the Activities page (#1579),
-// the reports page (#1580), the launch wizard (#1581) and the profile page
-// (#1583) are ported.
+// the reports page (#1580), the launch wizard (#1581), the profile page (#1583)
+// and the home (#1584) are ported.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -185,12 +185,11 @@ describe("launchWizardUrl", () => {
     });
 });
 
-const PORTED_ROUTES = ["/activities", "/activities/new", "/activities/new/:designId", "/activities/:id",
-    "/activities/:id/reports", "/designs", "/designs/new", "/designs/:id", "/designs/:id/edit",
-    "/profile"];
+const PORTED_ROUTES = ["/", "/activities", "/activities/new", "/activities/new/:designId", "/activities/:id",
+    "/activities/:id/reports", "/designs", "/designs/new", "/designs/:id", "/designs/:id/edit", "/profile"];
 
 describe("the teacher routes", () => {
-    it("port the Activities page, the launch wizard, the activity dashboard, the reports page, the designs area and the profile to React", () => {
+    it("port the home, the Activities page, the launch wizard, the activity dashboard, the reports page, the designs area and the profile to React", () => {
         assert.deepEqual(REACT_ROUTE_REDIRECTS,
             PORTED_ROUTES.map(route => ({ angularRoute: route, reactRoute: route })));
         assert.ok(Object.isFrozen(REACT_ROUTE_REDIRECTS));
@@ -303,6 +302,22 @@ describe("the teacher routes", () => {
             "/teacher/activities/new/42",
             "/teacher/activities/new/42?step=1",
         ]);
+    });
+
+    it("send /home#!/ to the React home, with its query (#1584)", () => {
+        const provider = fakeRouteProvider();
+        const visited = [];
+        TeacherRouter(provider);
+        registerReactRouteRedirects(provider, REACT_ROUTE_REDIRECTS, url => visited.push(url));
+
+        const home = routeFor(provider, "/");
+        assert.equal(home.pattern, "/");
+        assert.equal(home.route.templateUrl, undefined);
+        followRoute(home.route, home.params);
+        followRoute(home.route, home.params, { from: "mail" });
+        assert.deepEqual(visited, ["/teacher/", "/teacher/?from=mail"]);
+        // The cases stay in AngularJS.
+        assert.equal(typeof routeFor(provider, "/cases").route.templateUrl, "string");
     });
 
     it("send /home#!/profile to the React profile page (#1583)", () => {
