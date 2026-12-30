@@ -19,12 +19,11 @@ import {
     statusFilterCounts,
     statusFilterSearchValue,
 } from "./activities-filters.js";
+import { activitiesPageUrl } from "./react-route-redirects.js";
 
 // How many rows each section shows (epic decision of 2026-11-04).
 export const HOME_ONGOING_ROWS = 5;
 export const HOME_FINISHED_ROWS = 3;
-
-const ACTIVITIES_PATH = "#!/activities";
 
 function rowsOf(tables, tab) {
     const rows = tables?.[tab];
@@ -83,24 +82,16 @@ export function homeActivitySections(tables) {
     };
 }
 
-function activitiesUrl(search) {
-    const query = Object.entries(search)
-        .filter(([, value]) => value !== null)
-        .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
-        .join("&");
-    return query ? `${ACTIVITIES_PATH}?${query}` : ACTIVITIES_PATH;
-}
-
 /**
- * The links from the home to the Activities page: "En curso", its "Sin
- * iniciar" filter, and "Terminadas".
+ * The links from the home to the Activities page, the React page under
+ * /teacher/ (#1579): "En curso", its "Sin iniciar" filter, and "Terminadas".
  * @returns {{ ongoing: string, notStarted: string, finished: string }}
  */
 export function homeActivityLinks() {
     const notStarted = statusFilterSearchValue(ACTIVITIES_FILTER_NOT_STARTED);
     return {
-        ongoing:    activitiesUrl({ tab: tabSearchValue(ACTIVITY_TAB_ONGOING) }),
-        notStarted: activitiesUrl({ status: notStarted }),
-        finished:   activitiesUrl({ tab: tabSearchValue(ACTIVITY_TAB_FINISHED) }),
+        ongoing:    activitiesPageUrl({ tab: tabSearchValue(ACTIVITY_TAB_ONGOING) }),
+        notStarted: activitiesPageUrl({ status: notStarted }),
+        finished:   activitiesPageUrl({ tab: tabSearchValue(ACTIVITY_TAB_FINISHED) }),
     };
 }

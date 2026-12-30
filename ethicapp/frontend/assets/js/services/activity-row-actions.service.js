@@ -27,8 +27,8 @@
 //   links appear: no "Ver Archivadas" on Archivadas and no "Ver en
 //   Terminadas" on Terminadas. By default there is none, so both appear;
 // - `showTab(tab)`, how a notice link opens a tab. By default it opens the
-//   Activities page on that tab (`#!/activities?tab=archived`). `navigateTo`
-//   keeps the current search, so the default sets the search itself.
+//   Activities page on that tab, the React page
+//   (`/teacher/activities?tab=archived`, #1579).
 //
 // The notice's timer stops when `scope` is destroyed.
 
@@ -55,19 +55,21 @@ import {
     restoreNotice,
 } from "../helpers/activity-action-feedback.js";
 import { translatePlainText } from "../helpers/plain-text-translation.js";
-import { activityDashboardUrl, designViewerUrl } from "../helpers/react-route-redirects.js";
+import {
+    activitiesPageUrl,
+    activityDashboardUrl,
+    designViewerUrl,
+} from "../helpers/react-route-redirects.js";
 
 const LOG_PREFIX = "[ActivityRowActionsService]";
 
 export function ActivityRowActionsService($rootScope, $location, $translate, $window, $timeout,
     ActivityCatalogService) {
 
-    // Opens the Activities page on a tab, with no other search.
+    // Opens the Activities page, the React page under /teacher/ (#1579), on
+    // a tab, with no other search: a full navigation.
     function openActivitiesTab(tab) {
-        const value = tabSearchValue(tab);
-        $rootScope.$applyAsync(() => {
-            $location.path("/activities").search(value ? { tab: value } : {});
-        });
+        $window.location.assign(activitiesPageUrl({ tab: tabSearchValue(tab) }));
     }
 
     function create(scope, { showTab = openActivitiesTab, currentTab = () => null } = {}) {

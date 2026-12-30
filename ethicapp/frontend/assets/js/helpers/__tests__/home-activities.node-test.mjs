@@ -158,9 +158,9 @@ describe("home activities, the keys of the counts and the footers", () => {
 describe("homeActivityLinks", () => {
     it("links to En curso, its Sin iniciar filter and Terminadas", () => {
         assert.deepEqual(homeActivityLinks(), {
-            ongoing:    "#!/activities",
-            notStarted: "#!/activities?status=not-started",
-            finished:   "#!/activities?tab=finished",
+            ongoing:    "/teacher/activities",
+            notStarted: "/teacher/activities?status=not-started",
+            finished:   "/teacher/activities?tab=finished",
         });
     });
 });
