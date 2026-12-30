@@ -237,9 +237,10 @@ describe('ActivityReports', () => {
     expect(location()).toBe('/activities/12');
     unmount();
 
-    renderReports({ id: 'x' });
+    const invalid = renderReports({ id: 'x' });
     fireEvent.click(page(t).back());
-    expect(assigned).toHaveBeenCalledWith('/home#!/activities');
+    expect(invalid.location()).toBe('/activities');
+    expect(assigned).not.toHaveBeenCalled();
   });
 });
 

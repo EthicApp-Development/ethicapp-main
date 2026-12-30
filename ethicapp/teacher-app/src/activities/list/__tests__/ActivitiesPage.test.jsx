@@ -216,27 +216,43 @@ describe('ActivitiesPage', () => {
     expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
-  it('opens the dashboard through the router, and the AngularJS pages by a full navigation', async () => {
+  it('opens the reports page through the router, and the cases by a full navigation', async () => {
     renderPage();
     await loaded();
 
-    fireEvent.click(entry(openMenu(rowOf('Waiting')), 'activities_action_reports'));
-    expect(browserLocation.assign).toHaveBeenLastCalledWith('/home#!/activities/1/reports');
     fireEvent.click(entry(openMenu(rowOf('Waiting')), 'activities_action_view_case'));
     expect(browserLocation.assign).toHaveBeenLastCalledWith('/home#!/cases/7');
+    fireEvent.click(entry(openMenu(rowOf('Waiting')), 'activities_action_reports'));
+    expect(location()).toBe('/activities/1/reports');
+  });
+
+  it('opens the dashboard through the router', async () => {
+    renderPage();
+    await loaded();
 
     fireEvent.click(within(rowOf('Waiting')).getByRole('button', { name: 'activities_action_open_dashboard' }));
     expect(location()).toBe('/activities/1');
   });
 
-  it('opens the design viewer through the router, and launches again from Terminadas', async () => {
+  it('launches again from Terminadas by a full navigation', async () => {
     renderPage({ path: '/activities?tab=finished' });
     await loaded();
 
     fireEvent.click(entry(openMenu(rowOf('Done')), 'activities_action_launch_again'));
     expect(browserLocation.assign).toHaveBeenLastCalledWith('/home#!/activities/new/43');
+  });
+
+  it('opens the reports page from Terminadas through the router', async () => {
+    renderPage({ path: '/activities?tab=finished' });
+    await loaded();
+
     fireEvent.click(within(rowOf('Done')).getByRole('button', { name: 'activities_action_reports' }));
-    expect(browserLocation.assign).toHaveBeenLastCalledWith('/home#!/activities/3/reports');
+    expect(location()).toBe('/activities/3/reports');
+  });
+
+  it('opens the design viewer through the router', async () => {
+    renderPage({ path: '/activities?tab=finished' });
+    await loaded();
 
     fireEvent.click(entry(openMenu(rowOf('Done')), 'activities_action_view_design'));
     expect(location()).toBe('/designs/43');
