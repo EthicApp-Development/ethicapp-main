@@ -1,4 +1,4 @@
-import { designStepNeeded } from '@ethicapp/teacher-helpers/activities-empty-page.js';
+import { designStepNeeded } from './activitiesEmptyPage.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { activityTables, hasNoActivities } from '../model/index.js';
 

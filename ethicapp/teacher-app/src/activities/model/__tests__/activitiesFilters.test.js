@@ -4,7 +4,7 @@
 // exactly the rows of its status, "Sin iniciar" counts the tab, and both
 // round-trip through the URL.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     ACTIVITIES_FILTER_ALL,
@@ -24,8 +24,8 @@ import {
     statusFilterFromSearch,
     statusFilterSearchValue,
     tabHasStatusFilter,
-} from "../activities-filters.js";
-import { buildActivityTables } from "../activities-table.js";
+} from "../activitiesFilters.js";
+import { buildActivityTables } from "../activitiesTable.js";
 
 const dates = {
     label: value => (value ? { text: String(value) } : null),

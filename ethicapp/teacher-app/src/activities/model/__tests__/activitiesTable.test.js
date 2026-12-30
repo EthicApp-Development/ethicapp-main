@@ -2,7 +2,7 @@
 // row's title and case, status, participants and dates, and its visible
 // action and "⋯" menu, by tab and status.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     ACTIVITIES_PAGE_SIZE,
@@ -20,8 +20,8 @@ import {
     tabFromSearch,
     tabSearchValue,
     tableColumns,
-} from "../activities-table.js";
-import { createActivityDateFormatter } from "../activity-dates.js";
+} from "../activitiesTable.js";
+import { createActivityDateFormatter } from "../activityDates.js";
 
 const NOW = new Date("2026-11-03T18:00:00Z");
 const dates = createActivityDateFormatter({

@@ -2,10 +2,10 @@
 // "Prepara un diseño" (#1053, #1098): left out when a design is ready to
 // launch by the launch wizard's rule, kept when the designs cannot be loaded.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
-import { designStepNeeded } from "../activities-empty-page.js";
-import { listedDesign } from "./fake-listed-design.mjs";
+import { designStepNeeded } from "../activitiesEmptyPage.js";
+import { listedDesign } from "../../../designs/library/__tests__/fakeListedDesign.js";
 
 function design(id, fields = {}) {
     return listedDesign({ id, userOwned: true, archived: false, valid: true, ...fields });

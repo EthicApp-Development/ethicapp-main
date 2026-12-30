@@ -19,9 +19,9 @@ import {
     ACTIVITY_TAB_ONGOING,
     LIST_STATUS_IN_PROGRESS,
     LIST_STATUS_NOT_STARTED,
-} from "./activity-list-status.js";
-import { activityCaseOf, activityDesignTitle } from "./activities-table.js";
-import { normalizeSearchText } from "./launch-design-list.js";
+} from "./activityListStatus.js";
+import { activityCaseOf, activityDesignTitle } from "./activitiesTable.js";
+import { normalizeSearchText } from "@ethicapp/teacher-helpers/launch-design-list.js";
 
 export const ACTIVITIES_FILTER_ALL = "all";
 export const ACTIVITIES_FILTER_NOT_STARTED = LIST_STATUS_NOT_STARTED;

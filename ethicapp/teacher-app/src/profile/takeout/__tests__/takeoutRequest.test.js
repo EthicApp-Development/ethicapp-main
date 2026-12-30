@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     formatTakeoutDate,
@@ -8,7 +8,7 @@ import {
     takeoutDownloadUrl,
     takeoutErrorKey,
     takeoutState,
-} from "../takeout.js";
+} from "../takeoutRequest.js";
 
 const NOW = Date.parse("2026-12-19T12:00:00.000Z");
 

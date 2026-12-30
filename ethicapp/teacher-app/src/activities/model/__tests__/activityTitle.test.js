@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     activityDocumentTitle,
     activityDocumentTitleKeeper,
     activityTitleParts,
     activityTitleText,
-} from "../activity-title.js";
+} from "../activityTitle.js";
 
 // Two activities launched from the same design (#973).
 const SECTION_3 = {

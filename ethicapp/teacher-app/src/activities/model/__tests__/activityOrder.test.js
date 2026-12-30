@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
-import { newestActivitiesFirst } from "../activity-order.js";
+import { newestActivitiesFirst } from "../activityOrder.js";
 
 const activity = (sessionId, time) => ({ sessionId, time });
 const sessionIds = list => list.map(item => item.sessionId);

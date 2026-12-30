@@ -1,4 +1,4 @@
-import { AI_SERVICES_STATE } from '@ethicapp/teacher-helpers/launch-ai-services.js';
+import { AI_SERVICES_STATE } from './launchAiServices.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 
 const TITLE_ID = 'launch-step-ai-title';

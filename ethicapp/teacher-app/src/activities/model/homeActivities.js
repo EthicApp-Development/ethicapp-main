@@ -5,8 +5,8 @@
 // links from the home to the Activities page, as targets that follow the
 // Activities page's flag (activityLinks.js) rather than the helper's hash
 // URLs.
-import { ACTIVITY_TAB_FINISHED } from '@ethicapp/teacher-helpers/activities-table.js';
-import { ACTIVITIES_FILTER_NOT_STARTED } from '@ethicapp/teacher-helpers/activities-filters.js';
+import { ACTIVITY_TAB_FINISHED } from './activitiesTable.js';
+import { ACTIVITIES_FILTER_NOT_STARTED } from './activitiesFilters.js';
 import { ACTIVITY_LINK_PAGES, activitiesPageTarget } from './activityLinks.js';
 
 export {
@@ -14,7 +14,7 @@ export {
   HOME_ONGOING_ROWS,
   countedKey,
   homeActivitySections
-} from '@ethicapp/teacher-helpers/home-activities.js';
+} from './homeActivitySections.js';
 
 /**
  * The home's links to the Activities page: "En curso", its "Sin iniciar"

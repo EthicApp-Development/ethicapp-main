@@ -9,7 +9,7 @@
 // ready. Callers ask only for a teacher with no activities, so a teacher with
 // activities makes no request for designs.
 
-import { launchableDesigns } from "./launch-design-list.js";
+import { launchableDesigns } from "@ethicapp/teacher-helpers/launch-design-list.js";
 
 /**
  * Whether the empty page shows the design step.

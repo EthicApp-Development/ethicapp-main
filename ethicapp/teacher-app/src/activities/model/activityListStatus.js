@@ -13,7 +13,7 @@
 // Rows added to the catalog by a launch, before the list is loaded again,
 // carry no current phase and read as not started.
 
-import { activityStatus, phaseModeKey } from "./activity-bar.js";
+import { activityStatus, phaseModeKey } from "../../dashboard/bar/activityBar.js";
 
 export const LIST_STATUS_NOT_STARTED = "not-started";
 export const LIST_STATUS_IN_PROGRESS = "in-progress";

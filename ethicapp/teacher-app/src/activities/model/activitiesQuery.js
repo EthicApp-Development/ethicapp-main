@@ -15,13 +15,13 @@
 // The AngularJS page removed its own parameters when the teacher left it,
 // which also stripped the query of a hash bookmark opened from it (#1576).
 // A React route keeps its own query, so nothing here removes them.
-import { tabFromSearch, tabSearchValue } from '@ethicapp/teacher-helpers/activities-table.js';
+import { tabFromSearch, tabSearchValue } from './activitiesTable.js';
 import {
   queryFromSearch,
   querySearchValue,
   statusFilterFromSearch,
   statusFilterSearchValue
-} from '@ethicapp/teacher-helpers/activities-filters.js';
+} from './activitiesFilters.js';
 
 function searchObject(search) {
   if (search instanceof URLSearchParams) {

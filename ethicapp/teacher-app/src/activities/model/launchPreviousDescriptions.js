@@ -6,7 +6,7 @@
 // A plain function over the payload of GET /activities (and the activities
 // POST /activities adds to the catalog, which spell their ids in lowercase).
 
-import { normalizeActivityDescription } from "../../../../common/modules/activity-description.js";
+import { normalizeActivityDescription } from "@ethicapp/common/activity-description.js";
 
 // How many previous descriptions are offered.
 export const PREVIOUS_DESCRIPTIONS_LIMIT = 5;

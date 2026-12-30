@@ -15,14 +15,14 @@ import {
     NOTICE_TONE_SUCCESS,
     failureNotice,
     titledNotice,
-} from "./design-action-feedback.js";
+} from "@ethicapp/teacher-helpers/design-action-feedback.js";
 
 export {
     NOTICE_ACTION_UNDO_ARCHIVE,
     NOTICE_TIMEOUT_MS,
     NOTICE_TONE_DANGER,
     NOTICE_TONE_SUCCESS,
-} from "./design-action-feedback.js";
+} from "@ethicapp/teacher-helpers/design-action-feedback.js";
 
 /** Links that open another tab of the page. */
 export const NOTICE_ACTION_SHOW_ARCHIVED = "show-archived";

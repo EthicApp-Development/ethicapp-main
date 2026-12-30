@@ -18,7 +18,7 @@
 // useSyncExternalStore. `translate` is the page's `t` (useTranslation); the
 // rows use it for the groups' names.
 import { currentPhaseIdOf } from './activityDashboard.js';
-import { activityStatus, connectedStudentCount } from '@ethicapp/teacher-helpers/activity-bar.js';
+import { activityStatus, connectedStudentCount } from '../bar/activityBar.js';
 import { buildPhaseState, chatMessageTotals } from './dashboardDataJoiners.js';
 import { phaseItems } from '../itemViews/dashboardItemViews.js';
 import { pseudonymNumberMap } from '../responses/hiddenNameRules.js';

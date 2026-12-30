@@ -16,7 +16,7 @@
 // empty list when GET /activities failed; here the page decides what a
 // failure shows.
 import { launchSessionFields } from '@ethicapp/teacher-helpers/listed-design.js';
-import { reportItemTypes, reportsUrl } from '@ethicapp/teacher-helpers/activity-report-downloads.js';
+import { reportItemTypes, reportsUrl } from '../model/activityReportDownloads.js';
 import { teacherApi } from '../../api/teacherApi.js';
 import { invalidAnswer, isPlainObject, okResult, positiveId } from '../../api/apiAnswers.js';
 

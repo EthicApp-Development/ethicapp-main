@@ -1,4 +1,4 @@
-import { LAUNCH_TIME_MODE_OPTIONS } from '@ethicapp/teacher-helpers/launch-time-mode.js';
+import { LAUNCH_TIME_MODE_OPTIONS } from './launchTimeMode.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 
 const SUMMARY_ID = 'launch-step-time-summary';

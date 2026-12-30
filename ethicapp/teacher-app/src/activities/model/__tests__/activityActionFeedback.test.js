@@ -1,8 +1,8 @@
 // The Activities page's action feedback (#1052): the notices after "Copiar
 // código", an archive and a restore, and why one failed.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
+import { TEACHER_SOURCE_CATALOGS } from "../../../i18n/catalogs.js";
 
 import {
     NOTICE_ACTION_SHOW_ARCHIVED,
@@ -15,11 +15,10 @@ import {
     copyFailureNotice,
     isNotFinishedRefusal,
     restoreNotice,
-} from "../activity-action-feedback.js";
-import { NOTICE_TIMEOUT_MS as DESIGNS_NOTICE_TIMEOUT_MS } from "../design-action-feedback.js";
+} from "../activityActionFeedback.js";
+import { NOTICE_TIMEOUT_MS as DESIGNS_NOTICE_TIMEOUT_MS } from "@ethicapp/teacher-helpers/design-action-feedback.js";
 
-const LOCALES = new URL("../../../locales/", import.meta.url);
-const catalog = name => JSON.parse(readFileSync(new URL(`${name}.json`, LOCALES), "utf8"));
+const catalog = name => TEACHER_SOURCE_CATALOGS[name];
 
 const NOT_FINISHED = { status: 409, data: { code: "ACTIVITY_NOT_FINISHED" } };
 

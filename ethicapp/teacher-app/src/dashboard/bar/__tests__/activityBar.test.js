@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     ACTIVITY_STATUSES,
@@ -7,7 +7,7 @@ import {
     connectedStudentCount,
     currentPhaseSummary,
     phaseModeKey,
-} from "../activity-bar.js";
+} from "../activityBar.js";
 
 describe("activityStatus", () => {
     it("takes the status by name", () => {

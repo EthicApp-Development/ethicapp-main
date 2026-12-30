@@ -1,6 +1,6 @@
 // The downloads of the activity reports page (#1375, epic #1364).
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     OTHER_ITEM_TYPE_LABEL_KEY,
@@ -9,7 +9,7 @@ import {
     reportItemTypes,
     reportsUrl,
     responsesReportUrl,
-} from "../activity-report-downloads.js";
+} from "../activityReportDownloads.js";
 
 describe("activity report downloads (#1375)", () => {
     it("builds the URLs of the item types, a responses report and the chat transcript", () => {

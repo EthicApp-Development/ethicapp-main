@@ -1,13 +1,13 @@
 // The AI services card of the launch wizard's second step (#972, epic #965):
 // each state, the switch, and the action bar's summary.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     AI_SERVICES_STATE,
     launchAiServicesFlag,
     launchAiServicesView,
-} from "../launch-ai-services.js";
+} from "../launchAiServices.js";
 
 const NAMES = { tutor: "Tutor de argumentación", agent: "Agente de discusión" };
 const serviceName = id => NAMES[id] ?? null;

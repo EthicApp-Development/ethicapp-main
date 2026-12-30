@@ -13,11 +13,11 @@ import {
     ACTIVITY_TAB_FINISHED,
     ACTIVITY_TAB_ONGOING,
     ACTIVITY_TABS,
-} from "./activities-table.js";
+} from "./activitiesTable.js";
 import {
     ACTIVITIES_FILTER_NOT_STARTED,
     statusFilterCounts,
-} from "./activities-filters.js";
+} from "./activitiesFilters.js";
 
 // How many rows each section shows (epic decision of 2026-11-04).
 export const HOME_ONGOING_ROWS = 5;

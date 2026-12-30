@@ -1,11 +1,11 @@
 // "Used before" in the launch wizard's second step (#972, epic #965).
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     PREVIOUS_DESCRIPTIONS_LIMIT,
     previousDescriptions,
-} from "../launch-previous-descriptions.js";
+} from "../launchPreviousDescriptions.js";
 
 function activity(sessionId, description, time) {
     return { sessionId, description, time };

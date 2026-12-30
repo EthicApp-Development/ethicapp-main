@@ -1,13 +1,16 @@
 // The texts of the home's two activities sections (#1096): "Actividades en
 // curso", "Terminadas recientemente" and their links to Actividades.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
+import enUSSource from "@ethicapp/teacher-locales/en_US.json?raw";
+import esCLSource from "@ethicapp/teacher-locales/es_CL.json?raw";
+import { TEACHER_SOURCE_CATALOGS } from "../../../i18n/catalogs.js";
 
-const LOCALES = new URL("../../../locales/", import.meta.url);
 const LOCALE_NAMES = ["es_CL", "en_US"];
-const source = name => readFileSync(new URL(`${name}.json`, LOCALES), "utf8");
-const catalog = name => JSON.parse(source(name));
+// The files as text, to count each key's entries.
+const SOURCES = { es_CL: esCLSource, en_US: enUSSource };
+const source = name => SOURCES[name];
+const catalog = name => TEACHER_SOURCE_CATALOGS[name];
 
 const HOME_ACTIVITIES_KEYS = [
     "home_activities_ongoing_title",

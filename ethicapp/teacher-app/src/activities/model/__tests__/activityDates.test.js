@@ -2,14 +2,14 @@
 // recent, a short date after that, and the full date for the hover title, in
 // the time zone and language given.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import {
     DATE_TODAY_KEY,
     DATE_YESTERDAY_KEY,
     createActivityDateFormatter,
     uiLanguageOf,
-} from "../activity-dates.js";
+} from "../activityDates.js";
 
 describe("uiLanguageOf (#1055)", () => {
     it("gives the language in use, else the one loading, else English", () => {

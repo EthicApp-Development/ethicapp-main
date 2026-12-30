@@ -12,7 +12,7 @@ import { LAUNCH_STAGES } from '../api/activitiesApi.js';
 export {
   PREVIOUS_DESCRIPTIONS_LIMIT,
   previousDescriptions
-} from '@ethicapp/teacher-helpers/launch-previous-descriptions.js';
+} from './launchPreviousDescriptions.js';
 
 /**
  * The translation key of the wizard's message for a failed launch. `error`

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
+import { TEACHER_SOURCE_CATALOGS } from "../../../i18n/catalogs.js";
 
 import {
     ACTIVITY_TABS,
@@ -13,7 +13,7 @@ import {
     activityListStatus,
     activityListStatusLabel,
     activityTab,
-} from "../activity-list-status.js";
+} from "../activityListStatus.js";
 
 const NOT_STARTED = Object.freeze({
     status: 1, currentPhase: null, phaseCount: 3, archived: false,
@@ -144,8 +144,7 @@ describe("activityListStatusLabel (#1049)", () => {
     });
 
     it("uses keys that exist in both locales", () => {
-        const locales = ["es_CL", "en_US"].map(locale => JSON.parse(readFileSync(
-            new URL(`../../../locales/${locale}.json`, import.meta.url), "utf8")));
+        const locales = ["es_CL", "en_US"].map(locale => TEACHER_SOURCE_CATALOGS[locale]);
         const labels = [
             activityListStatusLabel(activityListStatus(NOT_STARTED)),
             activityListStatusLabel(activityListStatus(IN_PROGRESS)),

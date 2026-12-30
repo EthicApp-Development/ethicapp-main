@@ -2,8 +2,8 @@
 // when it shows, what it says about the phases, its options, and the
 // `timeMode` field it sends.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
+import { TEACHER_SOURCE_CATALOGS } from "../../../i18n/catalogs.js";
 
 import {
     DEFAULT_LAUNCH_TIME_MODE,
@@ -11,12 +11,11 @@ import {
     TIME_MODE,
     launchTimeModeField,
     launchTimeModeView,
-} from "../launch-time-mode.js";
-import { plannedDesignDuration } from "../phase-duration.js";
+} from "../launchTimeMode.js";
+import { plannedDesignDuration } from "@ethicapp/teacher-helpers/phase-duration.js";
 
 function locale(name) {
-    const url = new URL(`../../../locales/${name}.json`, import.meta.url);
-    return JSON.parse(readFileSync(url, "utf8"));
+    return TEACHER_SOURCE_CATALOGS[name];
 }
 
 describe("launchTimeModeView", () => {

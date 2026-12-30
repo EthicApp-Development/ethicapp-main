@@ -17,9 +17,9 @@ import {
     activityListStatus,
     activityListStatusLabel,
     activityTab,
-} from "./activity-list-status.js";
-import { newestActivitiesFirst } from "./activity-order.js";
-import { activityTitleParts, activityTitleText } from "./activity-title.js";
+} from "./activityListStatus.js";
+import { newestActivitiesFirst } from "./activityOrder.js";
+import { activityTitleParts, activityTitleText } from "./activityTitle.js";
 
 export { ACTIVITY_TAB_ARCHIVED, ACTIVITY_TAB_FINISHED, ACTIVITY_TAB_ONGOING, ACTIVITY_TABS };
 

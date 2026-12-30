@@ -16,7 +16,7 @@ import {
   TAKEOUT_STATE,
   takeoutErrorKey,
   takeoutState
-} from '@ethicapp/teacher-helpers/takeout.js';
+} from './takeoutRequest.js';
 import { createSectionStore } from './sectionStore.js';
 import { TAKEOUT_REQUEST_OUTCOMES } from './takeoutApi.js';
 

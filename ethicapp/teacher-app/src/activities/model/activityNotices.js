@@ -16,8 +16,8 @@ import {
   archiveChangeFailureNotice,
   archiveNotice,
   restoreNotice
-} from '@ethicapp/teacher-helpers/activity-action-feedback.js';
-import { ACTIVITY_TAB_ARCHIVED, ACTIVITY_TAB_FINISHED } from '@ethicapp/teacher-helpers/activities-table.js';
+} from './activityActionFeedback.js';
+import { ACTIVITY_TAB_ARCHIVED, ACTIVITY_TAB_FINISHED } from './activitiesTable.js';
 
 export {
   ACTIVITY_NOT_FINISHED,
@@ -29,7 +29,7 @@ export {
   NOTICE_TONE_SUCCESS,
   codeCopiedNotice,
   copyFailureNotice
-} from '@ethicapp/teacher-helpers/activity-action-feedback.js';
+} from './activityActionFeedback.js';
 
 /**
  * The notice after an archive or a restore. Its tab link is left out on the

@@ -24,7 +24,7 @@ import {
   ROW_ACTION_RESTORE,
   ROW_ACTION_VIEW_CASE,
   ROW_ACTION_VIEW_DESIGN
-} from '@ethicapp/teacher-helpers/activities-table.js';
+} from './activitiesTable.js';
 import {
   ACTIVITY_LINK_PAGES,
   activityDashboardTarget,

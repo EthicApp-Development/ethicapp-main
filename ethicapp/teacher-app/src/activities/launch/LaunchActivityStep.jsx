@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { normalizeActivityDescription } from '@ethicapp/common/activity-description.js';
-import { activityTitleParts } from '@ethicapp/teacher-helpers/activity-title.js';
+import { activityTitleParts } from '../model/activityTitle.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import AiServicesCard from './AiServicesCard.jsx';
 import TimeModeCard from './TimeModeCard.jsx';

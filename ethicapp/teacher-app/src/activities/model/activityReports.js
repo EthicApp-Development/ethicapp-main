@@ -5,7 +5,7 @@
 // helper (helpers/activity-report-downloads.js, through
 // `@ethicapp/teacher-helpers`), so the files are the same.
 // `includeSuperseded` adds what phase restarts replaced (epic #1414).
-import { chatTranscriptUrl, itemTypeLabelKey, responsesReportUrl } from '@ethicapp/teacher-helpers/activity-report-downloads.js';
+import { chatTranscriptUrl, itemTypeLabelKey, responsesReportUrl } from './activityReportDownloads.js';
 
 /**
  * @param {number} sessionId

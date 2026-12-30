@@ -3,7 +3,7 @@
 // students joined. Plain functions over the activity descriptor that
 // GET /activities/:id/descriptor returns and the session's user list.
 
-import * as StatusCode from "../../../../common/modules/session-status.js";
+import * as StatusCode from "@ethicapp/common/session-status.js";
 
 export const ACTIVITY_STATUSES = Object.freeze(["initiated", "in_progress", "finished"]);
 

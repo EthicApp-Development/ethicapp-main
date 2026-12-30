@@ -3,21 +3,20 @@
 // archived, with their totals, the count of those not started as Actividades
 // counts it, and the links to Actividades.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
+import { TEACHER_SOURCE_CATALOGS } from "../../../i18n/catalogs.js";
 
-import { buildActivityTables } from "../activities-table.js";
-import { createActivityDateFormatter } from "../activity-dates.js";
-import { statusFilterCounts } from "../activities-filters.js";
+import { buildActivityTables } from "../activitiesTable.js";
+import { createActivityDateFormatter } from "../activityDates.js";
+import { statusFilterCounts } from "../activitiesFilters.js";
 import {
     HOME_FINISHED_ROWS,
     HOME_ONGOING_ROWS,
     countedKey,
     homeActivitySections,
-} from "../home-activities.js";
+} from "../homeActivitySections.js";
 
-const LOCALES = new URL("../../../locales/", import.meta.url);
-const catalog = name => JSON.parse(readFileSync(new URL(`${name}.json`, LOCALES), "utf8"));
+const catalog = name => TEACHER_SOURCE_CATALOGS[name];
 
 const dates = createActivityDateFormatter({
     uiLanguage: "es_CL", now: new Date("2026-11-04T18:00:00Z"), timeZone: "America/Santiago",

@@ -21,8 +21,8 @@ import {
   ACTIVITY_TABS,
   buildActivityTables,
   tableColumns
-} from '@ethicapp/teacher-helpers/activities-table.js';
-import { createActivityDateFormatter } from '@ethicapp/teacher-helpers/activity-dates.js';
+} from './activitiesTable.js';
+import { createActivityDateFormatter } from './activityDates.js';
 import {
   ACTIVITIES_FILTER_ALL,
   filterActivityRows,
@@ -30,7 +30,7 @@ import {
   ongoingFooterKeys,
   statusFilterChips,
   tabHasStatusFilter
-} from '@ethicapp/teacher-helpers/activities-filters.js';
+} from './activitiesFilters.js';
 
 // The footer's hint of "Terminadas" and "Archivadas", as their AngularJS
 // fragments say it; "En curso" follows its status filter (ongoingFooterKeys).
@@ -61,13 +61,13 @@ export {
   ROW_ACTION_VIEW_CASE,
   ROW_ACTION_VIEW_DESIGN,
   tableColumns
-} from '@ethicapp/teacher-helpers/activities-table.js';
+} from './activitiesTable.js';
 export {
   ACTIVITIES_FILTER_ALL,
   ACTIVITIES_FILTER_IN_PROGRESS,
   ACTIVITIES_FILTER_NOT_STARTED,
   ACTIVITIES_FILTERS
-} from '@ethicapp/teacher-helpers/activities-filters.js';
+} from './activitiesFilters.js';
 
 /**
  * The three tabs' rows, newest first, with dates in `uiLanguage` ("es_CL"
