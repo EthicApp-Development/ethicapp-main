@@ -1894,5 +1894,20 @@
 	"design_editor_item_points_fewer": "Quitar un punto de la escala",
 	"design_editor_item_points_more": "Agregar un punto a la escala",
 	"design_editor_item_justification_title": "Justificación",
-	"design_editor_item_unsupported_notice": "Este editor todavía no edita preguntas de este tipo. La pregunta se guarda tal como está, y puedes moverla o eliminarla."
+	"design_editor_item_unsupported_notice": "Este editor todavía no edita preguntas de este tipo. La pregunta se guarda tal como está, y puedes moverla o eliminarla.",
+	"design_editor_phase_participation": "Participación",
+	"design_editor_phase_mode_team": "Grupal",
+	"design_editor_phase_participants": "participantes",
+	"design_editor_phase_group_size_invalid": "Usa un número entero de participantes entre {{min}} y {{max}}.",
+	"design_editor_phase_chat": "Chat del grupo",
+	"design_editor_phase_anonymous": "Anonimato",
+	"design_editor_phase_time": "Tiempo",
+	"design_editor_phase_previous_title": "Respuestas de fases anteriores",
+	"design_editor_phase_previous_choice": "Fase {{number}} · {{mode}}",
+	"design_editor_phase_services_available": "{{count}} disponibles",
+	"design_editor_phase_services_available_one": "1 disponible",
+	"design_editor_phase_services_loading": "Cargando los servicios de IA...",
+	"design_editor_phase_services_failed": "No se pudieron cargar los servicios de IA. La fase conserva los servicios que tiene.",
+	"design_editor_phase_decrease": "Disminuir: {{field}}",
+	"design_editor_phase_increase": "Aumentar: {{field}}"
 }

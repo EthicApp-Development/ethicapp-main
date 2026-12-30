@@ -1894,5 +1894,20 @@
 	"design_editor_item_points_fewer": "Remove a point from the scale",
 	"design_editor_item_points_more": "Add a point to the scale",
 	"design_editor_item_justification_title": "Justification",
-	"design_editor_item_unsupported_notice": "This editor cannot edit questions of this type yet. The question is saved as it is, and you can move or delete it."
+	"design_editor_item_unsupported_notice": "This editor cannot edit questions of this type yet. The question is saved as it is, and you can move or delete it.",
+	"design_editor_phase_participation": "Participation",
+	"design_editor_phase_mode_team": "Team",
+	"design_editor_phase_participants": "participants",
+	"design_editor_phase_group_size_invalid": "Use a whole number of participants from {{min}} to {{max}}.",
+	"design_editor_phase_chat": "Group chat",
+	"design_editor_phase_anonymous": "Anonymity",
+	"design_editor_phase_time": "Time",
+	"design_editor_phase_previous_title": "Responses of previous phases",
+	"design_editor_phase_previous_choice": "Phase {{number}} · {{mode}}",
+	"design_editor_phase_services_available": "{{count}} available",
+	"design_editor_phase_services_available_one": "1 available",
+	"design_editor_phase_services_loading": "Loading the AI services...",
+	"design_editor_phase_services_failed": "The AI services could not be loaded. The phase keeps the services it has.",
+	"design_editor_phase_decrease": "Decrease: {{field}}",
+	"design_editor_phase_increase": "Increase: {{field}}"
 }

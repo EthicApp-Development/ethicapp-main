@@ -6,6 +6,8 @@ import { I18nContext } from '@ethicapp/shared/i18n/i18nContext.js';
 import { ApiError, API_ERROR_KINDS } from '../../../api/apiError.js';
 import { installMatchMedia } from '../../../dashboard/page/__tests__/fakeMatchMedia.js';
 import DesignEditorPage from '../DesignEditorPage.jsx';
+import { PhaseServicesContext } from '../phase/phaseServices.js';
+import { quietPhaseServices } from '../phase/__tests__/phaseTestSupport.js';
 import { designEntry, ENGLISH, fakeDesignsApi, sampleDesign } from './editorTestSupport.jsx';
 
 // A data router, as the teacher app's: the editor's leave guard uses
@@ -17,7 +19,9 @@ function renderPage(path, api) {
   );
   return render(
     <I18nContext.Provider value={ENGLISH}>
-      <RouterProvider router={router} />
+      <PhaseServicesContext.Provider value={quietPhaseServices()}>
+        <RouterProvider router={router} />
+      </PhaseServicesContext.Provider>
     </I18nContext.Provider>
   );
 }
