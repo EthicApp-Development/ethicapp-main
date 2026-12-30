@@ -7,6 +7,10 @@ import { test, expect } from "../support/fixtures.js";
 // (backend/controllers/teacher-home.js); the development stack shows it.
 async function reactShellLink(page, t) {
     const navigation = page.getByRole("navigation", { name: t("teacher_shell_navigation") });
+    // The sidebar's names are translated once the catalog loads: wait for
+    // them before counting the link, or a slow catalog reads as no link.
+    await expect(navigation.getByRole("link", { name: t("nav_pill_title_home"), exact: true }))
+        .toBeVisible();
     return navigation.getByRole("link", { name: t("teacher_shell_react_preview"), exact: true });
 }
 
