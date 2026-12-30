@@ -122,7 +122,7 @@ export function ActivityReports({ sessionId, api = defaultActivitiesApi }) {
     <div className="container-xl py-4 activity-reports">
       <header className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div className="text-break">
-          <h2 className="h3 mb-1">
+          <h2 className="h3 mb-1 text-primary">
             <i className="fa-solid fa-file-export me-2" aria-hidden="true" />
             {t('activity_reports_title')}
           </h2>
