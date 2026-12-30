@@ -229,7 +229,12 @@ export function createDesignSaver({
     if (message && !message.sticky) {
       message = null;
     }
-    store.markSaved(point, { contentRevision: answer?.contentRevision });
+    // The completeness the save stored follows it into the problems (#1559).
+    store.markSaved(point, {
+      contentRevision: answer?.contentRevision,
+      complete: answer?.complete,
+      completenessErrors: answer?.completenessErrors
+    });
     if (queued) {
       queued = false;
       runSave();

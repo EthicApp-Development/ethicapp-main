@@ -106,6 +106,27 @@ describe('createDesignSaver', () => {
       expect(hasUnsavedChanges(store.getState().history)).toBe(false);
     });
 
+    it('passes the completeness each save answers to the store (#1559)', async () => {
+      const { store, api, keys, saver } = await setUp();
+      const errors = [{ code: 'empty-text', path: '/phases/0/instructions', phaseKey: keys.p1 }];
+      api.answerWith({
+        contentRevision: 4, warnings: [], caseInputs: null, complete: false, completenessErrors: errors
+      });
+      store.setField(['phases', keys.p1, 'instructions'], '', { typing: true });
+      await vi.advanceTimersByTimeAsync(DEBOUNCE);
+      await settle();
+
+      expect(store.getState().row).toMatchObject({ complete: false, completenessErrors: errors });
+      expect(saver.getState().lastAnswer).toMatchObject({ completenessErrors: errors });
+
+      api.answerWith({ contentRevision: 5, warnings: [], caseInputs: null, complete: true, completenessErrors: [] });
+      store.setField(['phases', keys.p1, 'instructions'], 'Read the case again.', { typing: true });
+      await vi.advanceTimersByTimeAsync(DEBOUNCE);
+      await settle();
+
+      expect(store.getState().row).toMatchObject({ complete: true, completenessErrors: [] });
+    });
+
     it('saves a structural change at once, with what was typed before it', async () => {
       const { store, api, keys } = await setUp();
       typeTitle(store, 'Loyalty');
