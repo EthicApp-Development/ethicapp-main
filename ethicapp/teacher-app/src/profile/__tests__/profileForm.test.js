@@ -67,7 +67,9 @@ describe('avatarFileProblem', () => {
 });
 
 describe('saveErrorKey and isExpiredSession', () => {
-  const refused = (error) => new ApiError({ kind: API_ERROR_KINDS.APPLICATION, status: 400, body: { success: false, error } });
+  const refused = (error) => new ApiError({
+    kind: API_ERROR_KINDS.APPLICATION, status: 400, body: { success: false, error }
+  });
 
   it('names the picture\'s refusals and gives the generic message otherwise', () => {
     expect(saveErrorKey(refused('avatar_size_limit_exceeded'))).toBe('profile_avatar_size_limit_error');

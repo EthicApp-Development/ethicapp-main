@@ -94,7 +94,7 @@ test.describe("main pages", () => {
         // The top bar's profile link is named by the avatar and the name.
         await page.getByRole("banner").getByRole("link", { name: profile.name }).click();
 
-        await expect(page).toHaveURL(/#!\/profile$/);
+        await expect(page).toHaveURL(/\/teacher\/profile$/);
         await expect(page.getByRole("combobox", { name: t("preferred_language") })).toBeVisible();
         await page.waitForLoadState("networkidle");
         expect(consoleErrors).toEqual([]);

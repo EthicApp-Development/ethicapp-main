@@ -1,32 +1,44 @@
-// The teacher's profile page as a teacher sees it: the AngularJS page
-// `/home#!/profile`, with the takeout export (epic #1296) and import (epic
-// #1460) sections. Sub-issue 06 of epic #1503 (#1582) ports the two
-// sections to React, on a development route until sub-issue 07 (#1583)
-// ports the page to `/teacher/profile` and mounts them: each changes
-// `profileUrl` (or `takeoutSectionsUrl`) and whatever the React page names
-// differently, and the tests keep their assertions.
-//
-// Saving the profile is left out: it needs a reCAPTCHA token while
-// RECAPTCHA_ENABLED is true, until sub-issue 07 removes it.
+// The teacher's profile page as a teacher sees it: the React page
+// `/teacher/profile` (#1583, epic #1503), with the takeout export (epic
+// #1296) and import (epic #1460) sections of #1582. It replaced the
+// AngularJS page `/home#!/profile`, which now redirects to it; the tests
+// written against the AngularJS page kept their assertions.
 import { expect } from "@playwright/test";
 import { escapeRegExp } from "./dashboard.js";
-import { angularUrl } from "./app-routes.js";
+import { reactUrl } from "./app-routes.js";
 
 /** The profile page's URL. */
 export function profileUrl() {
-    return angularUrl("/profile");
+    return reactUrl("/profile");
 }
 
 /**
- * Where the takeout sections are: the profile page, or the URL in
- * E2E_TAKEOUT_SECTIONS_URL. Sub-issue 06 (#1582) runs the takeout tests
- * against the React sections on their development route with
- * `E2E_TAKEOUT_SECTIONS_URL=/teacher/dev/takeout` (a Vite dev server only);
- * sub-issue 07 (#1583) mounts them on the profile page and drops the
- * variable.
+ * Where the takeout sections are: the profile page. Sub-issue 06 (#1582)
+ * ran the takeout tests against a development route through
+ * E2E_TAKEOUT_SECTIONS_URL; the profile page mounts them since #1583.
  */
 export function takeoutSectionsUrl() {
-    return process.env.E2E_TAKEOUT_SECTIONS_URL || profileUrl();
+    return profileUrl();
+}
+
+/**
+ * Saves the teacher's profile through the API, POST /users/profile, which
+ * asks for no reCAPTCHA token since #1583: `profile` as GET /users/profile
+ * answers it. An unknown gender is saved as "O", as the page does.
+ */
+export async function saveProfileThroughApi(teacherApi, profile) {
+    const response = await teacherApi.post("/users/profile", {
+        data: {
+            firstname:        profile.firstname ?? "",
+            lastname:         profile.lastname ?? "",
+            sex:              profile.sex || "O",
+            preferred_locale: profile.preferred_locale,
+        },
+    });
+    if (!response.ok()) {
+        throw new Error(
+            `POST /users/profile answered ${response.status()}: ${await response.text()}`);
+    }
 }
 
 // A catalog string with its `{{ placeholders }}` as any text.
@@ -62,7 +74,7 @@ export class TeacherProfile {
 
     /** The role under the name, "Profesor". */
     get roleLabel() {
-        return this.page.getByRole("heading", { name: this.t("teacher"), exact: true });
+        return this.page.getByRole("main").getByText(this.t("teacher"), { exact: true });
     }
 
     get avatarInput() {

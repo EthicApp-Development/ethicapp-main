@@ -1,19 +1,20 @@
 // Characterization tests of the teacher's profile page: what it shows for
-// the seeded teacher, the password reset dialog, and the takeout export and
-// import sections. Written against the AngularJS page (`/home#!/profile`)
-// for epic #1503, so the React sections of sub-issue 06 (#1582) and the
-// React page of sub-issue 07 (#1583) are checked against them before the
-// route switches: only support/profile.js changes then.
+// the seeded teacher, the password reset dialog, saving the name and the
+// language, and the takeout export and import sections. Written against the
+// AngularJS page (`/home#!/profile`) for epic #1503 and run against the
+// React page (`/teacher/profile`) since sub-issue 07 (#1583), with the same
+// assertions: only support/profile.js changed.
 //
-// Saving the profile is left out: it needs a reCAPTCHA token while
-// RECAPTCHA_ENABLED is true, the development default, until sub-issue 07.
 // The suite answers the browser's profile reads with the project's locale
-// (support/fixtures.js), so the language shown is the project's.
+// (support/fixtures.js), so the language shown is the project's, except in
+// the test that saves the profile, which reads back what it saved and
+// restores the seeded teacher's name and language when it ends.
 import { readFile } from "node:fs/promises";
 import { test, expect } from "../support/fixtures.js";
 import * as designApi from "../support/design-api.js";
 import { uniqueTitle } from "../support/activity-data.js";
-import { TeacherProfile } from "../support/profile.js";
+import { TeacherProfile, saveProfileThroughApi } from "../support/profile.js";
+import { translator } from "../support/i18n.js";
 import { TeacherDesigns } from "../support/designs.js";
 import { takeoutPackageWithDesign } from "../support/takeout-package.js";
 import { expectRoute } from "../support/app-routes.js";
@@ -56,20 +57,9 @@ test.describe("profile", () => {
         await expect(teacherProfile.passwordNotice(profile.email)).toBeVisible();
     });
 
-    // Broken in AngularJS, in es_CL, intermittently: on about half of the
-    // direct loads of the page on the local stack, the gender options stay
-    // "female", "male" and "other" (the catalog keys) and never change. The
-    // page translates them once, when its controller starts, and listens for
-    // a language change on its own scope, which does not hear
-    // angular-translate's `$rootScope.$emit("$translateChangeSuccess")`.
-    // Delaying the catalogs did not make it happen every time, so the test is
-    // `fixme` in es_CL rather than `fail`, which would be flaky. In en_US the
-    // options come out right. Sub-issue 07 (#1583) replaces the page and
-    // removes the `fixme`.
     test("the gender options are in the page's language", async ({
-        page, t, appLocale, teacherApi,
+        page, t, teacherApi,
     }) => {
-        test.fixme(appLocale === "es_CL", "AngularJS leaves the gender options untranslated");
         const { data: profile } = await json(await teacherApi.get("/users/profile"),
             "GET /users/profile");
         const teacherProfile = new TeacherProfile(page, t);
@@ -99,6 +89,57 @@ test.describe("profile", () => {
 
         await teacherProfile.passwordResetCancel.click();
         await expect(teacherProfile.passwordResetDialog).toBeHidden();
+    });
+});
+
+test.describe("profile saving", () => {
+    // The page reads the saved language back, so the browser's profile reads
+    // are the server's here.
+    test.use({ profileLocaleOverride: false });
+
+    test("saves the name and the language, and reads them back", async ({
+        page, t, appLocale, teacherApi,
+    }) => {
+        const { data: original } = await json(await teacherApi.get("/users/profile"),
+            "GET /users/profile");
+        const { result: languages } = await json(await teacherApi.get("/languages"),
+            "GET /languages");
+        const savedLocale = appLocale === "es_CL" ? "en_US" : "es_CL";
+        const savedLanguage = languages.find(entry => entry.code === savedLocale);
+        const firstname = `E2E ${Date.now().toString(36)}`;
+        const fullName = `${firstname} ${original.lastname ?? ""}`.trim();
+
+        // The page opens in the project's language.
+        await saveProfileThroughApi(teacherApi, { ...original, preferred_locale: appLocale });
+        try {
+            const teacherProfile = new TeacherProfile(page, t);
+            await teacherProfile.open();
+            await teacherProfile.firstnameField.fill(firstname);
+            await teacherProfile.languageSelect.selectOption(savedLocale);
+            await teacherProfile.saveButton.click();
+
+            // The page switches to the saved language, and the top bar
+            // shows the new name.
+            const savedProfile = new TeacherProfile(page, translator(savedLocale));
+            await expect(savedProfile.message("profile_update_success")).toBeVisible();
+            await expect(savedProfile.saveButton).toBeVisible();
+            await expect(savedProfile.displayName(fullName)).toBeVisible();
+            await expect(page.getByRole("banner").getByRole("link", { name: fullName }))
+                .toBeVisible();
+
+            // The server keeps both, and the page reads them back.
+            const { data: stored } = await json(await teacherApi.get("/users/profile"),
+                "GET /users/profile");
+            expect(stored.firstname).toBe(firstname);
+            expect(stored.preferred_locale).toBe(savedLocale);
+            await page.reload();
+            await expect(savedProfile.firstnameField).toHaveValue(firstname);
+            await expect(savedProfile.languageSelect.locator("option:checked"))
+                .toHaveText(savedLanguage.native_name || savedLanguage.name);
+        } finally {
+            // The seeded teacher's name, gender and language, for the other tests.
+            await saveProfileThroughApi(teacherApi, original);
+        }
     });
 });
 
