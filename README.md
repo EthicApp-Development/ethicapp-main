@@ -2,7 +2,7 @@
 
 EthicApp is a multi-application workspace for case-based ethics education in Higher Education. The current architecture is composed of several services exposed through NGINX:
 
-- `ethicapp/`: legacy EthicApp application. It still contains the active teacher-facing frontend in AngularJS and the legacy Express backend.
+- `ethicapp/`: legacy EthicApp application: the Express backend, the React teacher frontend (`ethicapp/teacher-app/`) and the AngularJS teacher frontend, which only serves the cases pages until epic #1504 ports them.
 - `auth-backend/`: authentication service and React + Vite authentication frontend.
 - `ethicapp-student/`: student-facing application under active development, built with React + Vite and Express.
 - `management-console/`: super-admin management console built with React + Vite, Bootstrap 5, Express, and PostgreSQL access.
@@ -56,7 +56,7 @@ Contributors should be comfortable with:
 - Node.js and npm.
 - Docker and Docker Compose.
 
-AngularJS is still needed to maintain the legacy teacher-facing frontend in `ethicapp/`. New frontend development should use React + Vite, following the patterns in `auth-backend/`, `ethicapp-student/`, and `management-console/`.
+AngularJS is still needed to maintain the cases pages of the legacy teacher frontend in `ethicapp/`. New frontend development should use React + Vite, following the patterns in `auth-backend/`, `ethicapp-student/`, and `management-console/`.
 
 PostgreSQL knowledge is useful when working on schema, migrations, seeds, reports, or backend data access.
 
@@ -234,7 +234,7 @@ In the Docker development flow, Vite is started by the root `docker-compose.yml`
 
 The teacher app has no service of its own. The `ethicapp` image runs its component tests and builds it (`npm test`, then `npm run build`, in `ethicapp/teacher-app`, in stages of `ethicapp/Dockerfile`), and the `ethicapp` backend serves the build under `/teacher/` to role `P`, with the same session as `/home`. In development, the `ethicapp` container's entrypoint starts its Vite dev server on port 5176, and NGINX proxies `/teacher/` to it (`nginx/conf.d/dev.conf`), so `http://localhost/teacher/` updates through HMR as you edit `ethicapp/teacher-app/src/`. NGINX checks the session there; the role check belongs to the backend, which serves only the build.
 
-Every React page is drawn inside a copy of the AngularJS shell, whose links lead back to the AngularJS sections (#1511). Outside production, the AngularJS sidebar has a "React preview" entry that opens `/teacher/`; with `NODE_ENV=production` it is hidden, so teachers reach the React app only through ported routes. The first one is the activity dashboard, `/teacher/activities/:id` (epic #1502), to which `/home#!/activities/:id` redirects.
+Every React page is drawn inside a copy of the AngularJS shell (#1511). The React app serves the home (`/teacher/`, where sign-in lands), the activity dashboard, the designs area, the Activities page, the reports, the launch wizard and the profile (epics #1502, #1505 and #1503); the AngularJS app (`/home`) serves only the cases pages, until epic #1504. Old `/home#!/...` links to a ported page redirect to its React URL.
 
 ## 8. Tests
 

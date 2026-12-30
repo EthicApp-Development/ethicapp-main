@@ -61,7 +61,7 @@ What differs:
 - A ready package that expires while the section is open stops offering its download at its expiry, through a timer; the AngularJS digest read the clock on every change.
 - StrictMode starts and stops each section once as it mounts. A status read still in flight is kept, so the first read is sent once.
 
-The pure helpers come from the AngularJS app through `@ethicapp/teacher-helpers`: `takeout.js` (states, error keys, dates, the download URL, decimal sizes) and `takeout-import.js` (states, codes, file checks, upload failures, the summary view). No AngularJS code uses them since #1583; sub-issue 09 (#1585) moves them here.
+The pure helpers: `takeout/takeoutRequest.js` (states, error keys, dates, the download URL, decimal sizes), the AngularJS app's `takeout.js`, moved here in #1585; and `takeout-import.js` (states, codes, file checks, upload failures, the summary view), which no AngularJS code uses since #1583 but which stays in the AngularJS helpers, read through `@ethicapp/teacher-helpers`, because its `node:test` suite checks its codes against the backend's.
 
 ## API (`takeout/takeoutApi.js`)
 
