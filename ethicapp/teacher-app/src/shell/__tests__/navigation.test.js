@@ -73,12 +73,13 @@ describe('activeSectionId', () => {
     expect(activeSectionId(TEACHER_SECTIONS, '/')).toBeNull();
   });
 
-  // The activity dashboard (#1535) is a React page inside Activities, whose
-  // own page is still in AngularJS.
-  it('marks Activities on the React activity dashboard', () => {
+  // The activity dashboard (#1535) and its reports page (#1580) are React
+  // pages inside Activities, whose own page is still in AngularJS.
+  it('marks Activities on the React activity dashboard and reports page', () => {
     expect(activeSectionId(TEACHER_SECTIONS, '/activities/42')).toBe('activities');
+    expect(activeSectionId(TEACHER_SECTIONS, '/activities/42/reports')).toBe('activities');
     expect(activeSectionId(TEACHER_SECTIONS, '/activities')).toBeNull();
-    expect(activeSectionId(TEACHER_SECTIONS, '/activities/42/reports')).toBeNull();
+    expect(activeSectionId(TEACHER_SECTIONS, '/activities/42/reports/x')).toBeNull();
     expect(activeSectionId(TEACHER_SECTIONS, '/dev/activity/42')).toBeNull();
   });
 

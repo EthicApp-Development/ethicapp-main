@@ -10,7 +10,8 @@
 // - `reactPages`: React routes of pages inside a section whose own page is
 //   still in AngularJS, on which the sidebar marks the section, as the
 //   AngularJS sidebar does: the activity dashboard, `/activities/:id`
-//   (#1535), inside Activities.
+//   (#1535), and its reports page, `/activities/:id/reports` (#1580), inside
+//   Activities.
 //
 // Designs is ported (epic #1505, #1561): its library, create page, viewer
 // and editor are React routes below `/designs`. The other sections' own
@@ -68,7 +69,7 @@ export const TEACHER_SECTIONS = Object.freeze([
     iconClass: 'fa-solid fa-drum',
     angularRoute: '/activities',
     reactRoute: null,
-    reactPages: Object.freeze(['/activities/:id'])
+    reactPages: Object.freeze(['/activities/:id', '/activities/:id/reports'])
   },
   {
     id: 'designs',

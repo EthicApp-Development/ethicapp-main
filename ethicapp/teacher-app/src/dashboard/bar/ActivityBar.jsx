@@ -54,8 +54,10 @@ function useFinishState(store, descriptorFinished) {
  * dashboard page, so what sticks under it can follow a taller bar.
  *
  * `onToast` shows a message in the dashboard's toasts (useDashboardToasts).
+ * `openTarget`, when given, goes to the reports page's link target
+ * (ActivityControls).
  */
-export default function ActivityBar({ store, sessionId, onToast, api, now }) {
+export default function ActivityBar({ store, sessionId, onToast, openTarget, api, now }) {
   const { t } = useTranslation();
   const state = useActivitySnapshot(store);
   const descriptor = selectDescriptor(state);
@@ -186,6 +188,7 @@ export default function ActivityBar({ store, sessionId, onToast, api, now }) {
               isLastPhase={selectLastPhaseReached(state)}
               pending={state.pending}
               focusReports={focusReports}
+              openTarget={openTarget}
               onStartNextPhase={startNextPhase}
               onEndActivity={endActivity}
               restartControl={(

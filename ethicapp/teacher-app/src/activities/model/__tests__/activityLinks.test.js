@@ -17,14 +17,14 @@ import {
 const ALL_REACT = Object.freeze({ activities: true, reports: true, launchWizard: true });
 
 describe('the activities pages\' links', () => {
-  it('keep the Activities page, the reports page and the launch wizard on AngularJS until their switches', () => {
-    expect(REACT_ACTIVITY_PAGES).toEqual({ activities: false, reports: false });
+  it('keep the Activities page and the launch wizard on AngularJS until their switches, and lead to the React reports page (#1580)', () => {
+    expect(REACT_ACTIVITY_PAGES).toEqual({ activities: false, reports: true });
     expect(ACTIVITY_LINK_PAGES).toEqual({
-      activities: false, reports: false, launchWizard: REACT_DESIGN_PAGES.launchWizard
+      activities: false, reports: true, launchWizard: REACT_DESIGN_PAGES.launchWizard
     });
     expect(activitiesPageTarget()).toEqual({ kind: 'angular', href: '/home#!/activities' });
     expect(activitiesPageTarget({ tab: 'archived', query: 'salud' })).toEqual({ kind: 'angular', href: '/home#!/activities?tab=archived&q=salud' });
-    expect(activityReportsTarget(12)).toEqual({ kind: 'angular', href: '/home#!/activities/12/reports' });
+    expect(activityReportsTarget(12)).toEqual({ kind: 'react', to: '/activities/12/reports' });
     expect(activityLaunchTarget(41)).toEqual({ kind: 'angular', href: '/home#!/activities/new/41' });
     expect(activityLaunchTarget()).toEqual({ kind: 'angular', href: '/home#!/activities/new' });
   });

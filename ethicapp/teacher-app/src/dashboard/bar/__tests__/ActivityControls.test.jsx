@@ -1,16 +1,30 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { browserLocation } from '../../../designs/designLinks.js';
 import ActivityControls from '../ActivityControls.jsx';
 
 describe('ActivityControls', () => {
-  it('leads to the AngularJS reports page once the activity is finished', () => {
-    const navigate = vi.fn();
-    render(<ActivityControls sessionId={10} isFinished navigate={navigate} />);
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('leads to the React reports page once the activity is finished (#1580)', () => {
+    const openTarget = vi.fn();
+    render(<ActivityControls sessionId={10} isFinished openTarget={openTarget} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'activity_reports_button' }));
 
-    expect(navigate).toHaveBeenCalledWith('/home#!/activities/10/reports');
+    expect(openTarget).toHaveBeenCalledWith({ kind: 'react', to: '/activities/10/reports' });
     expect(screen.queryByRole('button', { name: 'end_activity_button' })).toBeNull();
+  });
+
+  it('opens the reports page with a full navigation without a router', () => {
+    const assign = vi.spyOn(browserLocation, 'assign').mockImplementation(() => {});
+    render(<ActivityControls sessionId={10} isFinished />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'activity_reports_button' }));
+
+    expect(assign).toHaveBeenCalledWith('/teacher/activities/10/reports');
   });
 
   it('marks both hold controls busy while a phase start or a finish runs', () => {

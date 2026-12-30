@@ -6,11 +6,12 @@
 // through these targets, as the designs area's links do
 // (src/designs/designLinks.js), so one place decides whether a page is React
 // or AngularJS. The dashboard and the designs pages are React routes. The
-// Activities page, the reports page and the launch wizard stay in AngularJS
-// until the sub-issue that ports each one turns its flag on:
+// Activities page and the launch wizard stay in AngularJS until the
+// sub-issue that ports each one turns its flag on; the reports page is React
+// since its own (#1580):
 //
 // - `activities`, REACT_ACTIVITY_PAGES, by sub-issue 03 (#1579);
-// - `reports`, REACT_ACTIVITY_PAGES, by sub-issue 04 (#1580);
+// - `reports`, REACT_ACTIVITY_PAGES, on since sub-issue 04 (#1580);
 // - `launchWizard`, REACT_DESIGN_PAGES of designLinks.js, by sub-issue 05
 //   (#1581): one flag for the designs area's links and these.
 //
@@ -29,7 +30,7 @@ import { activitiesSearchParams } from './activitiesQuery.js';
 /** Which of the activities pages are React routes. */
 export const REACT_ACTIVITY_PAGES = Object.freeze({
   activities: false,
-  reports: false
+  reports: true
 });
 
 /** Every flag the targets below read, the launch wizard's included. */

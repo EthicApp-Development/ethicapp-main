@@ -1,11 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCatalogTranslator } from '@ethicapp/shared/i18n/translator.js';
 import { TEACHER_CATALOGS } from '../../../i18n/catalogs.js';
 import TeacherI18nProvider from '../../../i18n/TeacherI18nProvider.jsx';
 import { refusal } from '../../state/__tests__/activityFixtures.js';
 import ActivityBar from '../ActivityBar.jsx';
-import { activityReportsUrl } from '../activityLinks.js';
 import { holdWithKeyboard, loadedStore } from './barFixtures.js';
 
 const neverAnswers = () => new Promise(() => {});
@@ -15,15 +14,15 @@ function translatorFor(locale) {
   return createCatalogTranslator(TEACHER_CATALOGS, locale, 'en_US');
 }
 
-function renderBar(setup, { locale = 'es_CL', onToast = vi.fn() } = {}) {
+function renderBar(setup, { locale = 'es_CL', onToast = vi.fn(), openTarget = vi.fn() } = {}) {
   render(
     <TeacherI18nProvider loadProfileLocale={neverAnswers} initialLocale={() => locale}>
-      <ActivityBar store={setup.store} sessionId={10} onToast={onToast} />
+      <ActivityBar store={setup.store} sessionId={10} onToast={onToast} openTarget={openTarget} />
     </TeacherI18nProvider>
   );
   const t = translatorFor(locale);
   const bar = screen.getByRole('region', { name: t('activity_bar_region_label') });
-  return { t, bar, onToast };
+  return { t, bar, onToast, openTarget };
 }
 
 // The names e2e/teacher/support/dashboard.js finds the bar's parts by.
@@ -88,16 +87,17 @@ describe('ActivityBar', () => {
     expect(controls(bar, t).next).toBeInTheDocument();
   });
 
-  it('offers the reports, on the AngularJS route, once the activity is finished', async () => {
+  it('offers the reports, on the React route, once the activity is finished', async () => {
     const setup = await loadedStore((server) => server.finish());
-    const { t, bar } = renderBar(setup);
+    const { t, bar, openTarget } = renderBar(setup);
 
     expect(within(bar).getByText(t('finished'))).toBeInTheDocument();
     const { next, end, reports } = controls(bar, t);
     expect(next).toBeNull();
     expect(end).toBeNull();
     expect(reports).toBeInTheDocument();
-    expect(activityReportsUrl(10)).toBe('/home#!/activities/10/reports');
+    fireEvent.click(reports);
+    expect(openTarget).toHaveBeenCalledWith({ kind: 'react', to: '/activities/10/reports' });
   });
 
   it('starts the next phase once the control is held for 2.5 s', async () => {
