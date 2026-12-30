@@ -9,13 +9,13 @@
 //   ethicapp/frontend/assets/js/helpers/react-route-redirects.js).
 // - `reactPages`: React routes of pages inside a section whose own page is
 //   still in AngularJS, on which the sidebar marks the section, as the
-//   AngularJS sidebar does: the activity dashboard, `/activities/:id`
-//   (#1535), and its reports page, `/activities/:id/reports` (#1580), inside
-//   Activities.
+//   AngularJS sidebar does. No section needs it since Activities was ported.
 //
 // Designs is ported (epic #1505, #1561): its library, create page, viewer
-// and editor are React routes below `/designs`. The other sections' own
-// pages are still in AngularJS. Labels are keys of the teacher catalogs;
+// and editor are React routes below `/designs`. Activities is ported
+// (#1579): its page is `/activities`, and the activity dashboard,
+// `/activities/:id` (#1535), is below it. The other sections' own pages are
+// still in AngularJS. Labels are keys of the teacher catalogs;
 // icons are the AngularJS sidebar's Font Awesome classes
 // (ethicapp/backend/views/home.ejs).
 
@@ -68,8 +68,7 @@ export const TEACHER_SECTIONS = Object.freeze([
     labelKey: 'nav_pill_title_activities',
     iconClass: 'fa-solid fa-drum',
     angularRoute: '/activities',
-    reactRoute: null,
-    reactPages: Object.freeze(['/activities/:id', '/activities/:id/reports'])
+    reactRoute: '/activities'
   },
   {
     id: 'designs',

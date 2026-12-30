@@ -70,9 +70,6 @@ import { LocalesController } from "../../controllers/common/locales.controller.j
 // The home's activities in progress and recently finished (#1098).
 import { HomeActivitiesController }
     from "../../controllers/teacher/home-activities.controller.js";
-// The Activities page (#1050, epic #1046).
-import { ActivitiesPageController }
-    from "../../controllers/teacher/activities-page.controller.js";
 // The "Launch an activity" wizard (#971, epic #965).
 import { LaunchActivityWizardController }
     from "../../controllers/teacher/launch-activity-wizard.controller.js";
@@ -170,9 +167,6 @@ app.controller("LocalesController",
 app.controller("HomeActivitiesController",
     ["$scope", "$rootScope", "$translate", "ActivityCatalogService", "DesignCatalogService",
         "ActivityRowActionsService", HomeActivitiesController]);
-app.controller("ActivitiesPageController",
-    ["$scope", "$rootScope", "$location", "$translate", "ActivityCatalogService",
-        "DesignCatalogService", "ActivityRowActionsService", ActivitiesPageController]);
 app.controller("LaunchActivityWizardController",
     ["$scope", "$rootScope", "$routeParams", "$location", "$timeout", "$window",
         "DesignCatalogService", "ActivityCatalogService", "ExternalServicesCatalogService",

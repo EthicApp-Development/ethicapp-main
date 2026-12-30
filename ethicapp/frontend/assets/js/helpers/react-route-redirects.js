@@ -10,6 +10,10 @@
 
 export const TEACHER_APP_BASE_PATH = "/teacher";
 
+// The Activities page (epic #1503, #1579), in React since 03/09; its query
+// (`?tab=`, `?status=`, `?q=`) is kept.
+export const ACTIVITIES_PAGE_ROUTE = "/activities";
+
 // The activity dashboard (epic #1502, #1535), in React since 12/12.
 export const ACTIVITY_DASHBOARD_ROUTE = "/activities/:id";
 
@@ -35,6 +39,7 @@ export const DESIGN_EDITOR_ROUTE = "/designs/:id/edit";
  * The query of the AngularJS URL is kept.
  */
 export const REACT_ROUTE_REDIRECTS = Object.freeze([
+    ACTIVITIES_PAGE_ROUTE,
     ACTIVITY_DASHBOARD_ROUTE,
     ACTIVITY_REPORTS_ROUTE,
     DESIGNS_LIBRARY_ROUTE,
@@ -81,6 +86,16 @@ export function buildReactUrl(reactRoute, pathParams = {}, search = {}) {
     const query = params.toString();
 
     return `${TEACHER_APP_BASE_PATH}${path}${query ? `?${query}` : ""}`;
+}
+
+/**
+ * The React Activities page, with its URL state: `/teacher/activities`,
+ * `/teacher/activities?tab=finished`, `/teacher/activities?status=not-started`.
+ * @param {{ tab?: string, status?: string, q?: string }} [query]
+ * @returns {string}
+ */
+export function activitiesPageUrl(query = {}) {
+    return buildReactUrl(ACTIVITIES_PAGE_ROUTE, {}, query);
 }
 
 /**

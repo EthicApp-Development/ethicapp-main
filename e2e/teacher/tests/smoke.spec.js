@@ -46,11 +46,12 @@ test.describe("main pages", () => {
             heading: "teacher_workbench",
             path:    /#!\/$/,
         },
+        // The React Activities page (#1579).
         {
             name:    "activities",
             link:    "nav_pill_title_activities",
             heading: "activities_page_title",
-            path:    /#!\/activities$/,
+            path:    /\/teacher\/activities$/,
         },
         // The React designs library (#1561).
         {

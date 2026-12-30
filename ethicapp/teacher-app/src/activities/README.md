@@ -1,6 +1,9 @@
 # Activities area
 
-The React activities area of epic #1503. This folder holds the API client and the activity model (#1578, sub-issue 02) that the Activities page (#1579, 03), the reports page (#1580, 04), the launch wizard (#1581, 05) and the home (#1584, 08) share. Each of those sub-issues adds its page under `list/`, `reports/`, `launch/` or `src/home/`, redirects its AngularJS route and removes the AngularJS page; the reports page is done (`reports/`, below).
+The React activities area of epic #1503. This folder holds the API client and the activity model (#1578, sub-issue 02) that the Activities page (#1579, 03), the reports page (#1580, 04), the launch wizard (#1581, 05) and the home (#1584, 08) share, and the pages ported so far. Each of those sub-issues adds its page under `list/`, `reports/`, `launch/` or `src/home/`, redirects its AngularJS route and removes the AngularJS page.
+
+- `list/`: the Activities page at `/teacher/activities` (#1579). `/home#!/activities` redirects there with its query.
+- `reports/`: the reports page at `/teacher/activities/:id/reports` (#1580). `/home#!/activities/:session_id/reports` redirects there.
 
 The model is built on the AngularJS pages' plain helpers, imported through `@ethicapp/teacher-helpers` (`ethicapp/frontend/assets/js/helpers/`), so both apps show the same rows while some pages are still AngularJS. Sub-issue 09 (#1585) moves the helpers only the React app then uses into this folder, with their suites.
 
@@ -39,7 +42,7 @@ Every link the activities pages draw goes through a target function, as `src/des
 
 | Function | Leads to |
 | --- | --- |
-| `activitiesPageTarget({ tab, status, query })` | `/home#!/activities[?…]`, or `/activities[?…]` once `activities` is on |
+| `activitiesPageTarget({ tab, status, query })` | `/activities[?…]` (React since #1579); `/home#!/activities[?…]` with the `activities` flag off |
 | `activityReportsTarget(id)` | `/activities/:id/reports` (React since #1580, `reports` on) |
 | `activityLaunchTarget(designId?)` | `/home#!/activities/new[/:id]`, or `/activities/new[/:id]` once `launchWizard` is on |
 | `activityDashboardTarget(id)` | `/activities/:id`, React since #1535 |
@@ -49,7 +52,7 @@ The flags, each turned on by the sub-issue that ports the page, in the same PR a
 
 | Flag | Where | Turned on by |
 | --- | --- | --- |
-| `activities` | `REACT_ACTIVITY_PAGES` in `activityLinks.js` | 03 (#1579) |
+| `activities` | `REACT_ACTIVITY_PAGES` in `activityLinks.js` | 03 (#1579), on |
 | `reports` | `REACT_ACTIVITY_PAGES` in `activityLinks.js` | 04 (#1580), on; the dashboard bar's "Activity reports" also goes through `activityReportsTarget` |
 | `launchWizard` | `REACT_DESIGN_PAGES` in `src/designs/designLinks.js`, one flag for the designs area's links and these | 05 (#1581) |
 
@@ -99,6 +102,22 @@ A disabled, unknown or missing entry has no plan (null). `rowActionTarget(row, a
 ### Reports (`activityReports.js`)
 
 `reportDownloads(id, itemTypes, { includeSuperseded })`: one responses download per item type of `reports(id)`, with its label key, and the chat transcript, as server URLs the page opens with `window.open(href, '_blank', 'noopener')`. The URLs come from `activity-report-downloads.js`, so the files are the AngularJS page's. User: 04.
+
+## Activities page (`list/`)
+
+`ActivitiesPage.jsx` is the route `activities` of `src/router/index.jsx` (#1579), the port of the AngularJS page (`ActivitiesPageController`, `activity.index.html` and its fragments, epic #1046), which follows `docs/design/activities-index/`. It takes its API modules as a `services` prop (`activitiesPageServices.js`: `activitiesApi`, and `designsApi` for the empty page), so tests pass modules over a fake client.
+
+| File | |
+| --- | --- |
+| `useActivitiesQuery.js` | the tab, status filter and search in the URL, by `activitiesQuery.js`; a tab and a chip add a history entry, typing replaces it; nothing is removed on leaving |
+| `useActivitiesList.js` | GET /activities, and for a teacher with none, `designStepNeeded` (`helpers/activities-empty-page.js`) over GET /designs; a failed load is its own state with `retry`, not the empty page; `reload` after a 409; `setArchived` with the stored flag |
+| `useActivityRowActions.js` | carries out `rowActionPlan` and `noticeActionPlan`: navigation through `followTarget`, the clipboard, archive and restore through `archiveChangeNotice` and `archiveChangeFailure`; one notice at a time (the designs library's `useTimedNotice`), and the busy rows |
+| `ActivitiesTabSection.jsx` | one tab from `activitiesTabView`: the filter bar (`ActivitiesFilters.jsx`, search debounced 250 ms and the chips of "En curso"), the no-matches line, the table (`ActivitiesTable.jsx`, `ActivityRow.jsx`, `ActivityRowMenu.jsx`), the footer with "Mostrar más" (the designs library's `useVisibleCount`) and the empty tab's line |
+| `ActivityNotice.jsx` | the notice region, a live region that stays in the page |
+| `ActivitiesEmptyPage.jsx` | the empty page in place of "En curso", with "Prepara un diseño" only while the teacher has no design ready to launch; the home (08) can show it too |
+| `activities-page.scss` | the AngularJS page's rules (`.activities-*`, `.cases-*` of `main.css`) in the designs library's look; compact rows below 1200 px |
+
+Its links go through the targets above: the dashboard, the reports page and the design viewer through the router, the launch wizard and the cases by a full navigation until their flags turn on. The browser tests are `e2e/teacher/tests/activities.spec.js` (#1577), through `e2e/teacher/support/activities.js`.
 
 ## Reports page (`reports/`)
 

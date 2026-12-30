@@ -1,8 +1,9 @@
-// The Activities page as a teacher sees it: the AngularJS page
-// `/home#!/activities` (epic #1046). Sub-issue 03 of epic #1503 (#1579)
-// ports it to React at `/teacher/activities`, keeping the tabs and filters
-// in the query: it changes `activitiesUrl` and whatever the React page names
-// differently, and the tests keep their assertions.
+// The Activities page as a teacher sees it: the React page
+// `/teacher/activities` (#1579, epic #1503), which replaced the AngularJS
+// page `/home#!/activities` (epic #1046), keeping the tabs and filters in
+// the query. The characterization tests of #1577 were written against the
+// AngularJS page; the switch changed `activitiesUrl` only, and the tests kept
+// their assertions. `/home#!/activities` now redirects here.
 //
 // Only this module knows the page's URL and mechanics. Controls are found by
 // role and by the translated text of the catalogs. A row is found by a text
@@ -12,7 +13,7 @@
 // (support/home.js), so `ActivityRows` is exported for it.
 import { expect } from "@playwright/test";
 import { escapeRegExp } from "./dashboard.js";
-import { angularUrl, currentRoute, queryOf, startsWith } from "./app-routes.js";
+import { currentRoute, queryOf, reactUrl, startsWith } from "./app-routes.js";
 
 // The page's route and the keys of its state in the query.
 const ACTIVITIES_ROUTE = "/activities";
@@ -20,7 +21,7 @@ const QUERY_KEYS = ["tab", "status", "q"];
 
 /** The Activities page's URL with `query`: `{ tab, status, q }`. */
 export function activitiesUrl(query = {}) {
-    return angularUrl(ACTIVITIES_ROUTE, query);
+    return reactUrl(ACTIVITIES_ROUTE, query);
 }
 
 // The catalog keys of the tabs, by their `?tab=` value ("ongoing" has none).

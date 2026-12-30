@@ -9,7 +9,7 @@ import {
 } from '../navigation.js';
 
 // The navigation map (#1511): each section's current home, AngularJS until
-// it is ported. Designs is ported (#1561).
+// it is ported. Designs (#1561) and Activities (#1579) are ported.
 describe('the navigation map', () => {
   it('lists the AngularJS sidebar\'s sections, in its order', () => {
     expect(TEACHER_SECTIONS.map((section) => [section.id, section.angularRoute])).toEqual([
@@ -23,11 +23,11 @@ describe('the navigation map', () => {
     expect(TEACHER_SECTIONS.every((section) => Object.isFrozen(section))).toBe(true);
   });
 
-  it('points Designs at React, and the other sections and the profile at AngularJS', () => {
+  it('points Activities and Designs at React, and the other sections and the profile at AngularJS', () => {
     expect(TEACHER_SECTIONS.map(entryTarget)).toEqual([
       { kind: 'angular', href: '/home#!/' },
       { kind: 'angular', href: '/home#!/activities/new' },
-      { kind: 'angular', href: '/home#!/activities' },
+      { kind: 'react', to: '/activities' },
       { kind: 'react', to: '/designs' },
       { kind: 'angular', href: '/home#!/cases' }
     ]);
@@ -73,14 +73,16 @@ describe('activeSectionId', () => {
     expect(activeSectionId(TEACHER_SECTIONS, '/')).toBeNull();
   });
 
-  // The activity dashboard (#1535) and its reports page (#1580) are React
-  // pages inside Activities, whose own page is still in AngularJS.
-  it('marks Activities on the React activity dashboard and reports page', () => {
+  // Activities is ported (#1579): its React route holds its page, the
+  // activity dashboard (#1535) and its reports page (#1580).
+  it('marks Activities on the React Activities page, the activity dashboard and its reports page', () => {
+    expect(activeSectionId(TEACHER_SECTIONS, '/activities')).toBe('activities');
     expect(activeSectionId(TEACHER_SECTIONS, '/activities/42')).toBe('activities');
     expect(activeSectionId(TEACHER_SECTIONS, '/activities/42/reports')).toBe('activities');
-    expect(activeSectionId(TEACHER_SECTIONS, '/activities')).toBeNull();
-    expect(activeSectionId(TEACHER_SECTIONS, '/activities/42/reports/x')).toBeNull();
+    expect(activeSectionId(TEACHER_SECTIONS, '/activitiesx')).toBeNull();
     expect(activeSectionId(TEACHER_SECTIONS, '/dev/activity/42')).toBeNull();
+    expect(entryTarget(TEACHER_SECTIONS.find((section) => section.id === 'activities')))
+      .toEqual({ kind: 'react', to: '/activities' });
   });
 
   // Designs is ported (#1561): its React route holds the library, the

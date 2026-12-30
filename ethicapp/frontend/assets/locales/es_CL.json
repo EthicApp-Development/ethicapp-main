@@ -797,6 +797,8 @@
 	"activities_empty_page_design_hint": "Elige un caso y escribe las fases y preguntas.",
 	"activities_empty_page_launch_title": "Lanza la actividad",
 	"activities_empty_page_launch_hint": "Elige el diseño y entrega el código a tus participantes.",
+	"activities_load_failed": "No se pudieron cargar tus actividades.",
+	"activities_load_retry": "Reintentar",
 	"home_activities_ongoing_title": "Actividades en curso",
 	"home_activities_finished_title": "Terminadas recientemente",
 	"home_activities_view_ongoing_one": "Ver la actividad en curso",
