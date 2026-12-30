@@ -44,7 +44,7 @@
   // The hidden input keeps the focus; its label shows it.
   .profile-avatar-control:focus-within .profile-avatar-action {
     background: #071c78;
-    outline: 2px solid var(--bs-focus-ring-color, rgba(13, 110, 253, 0.25));
+    outline: 2px solid var(--bs-focus-ring-color);
     outline-offset: 2px;
   }
 
