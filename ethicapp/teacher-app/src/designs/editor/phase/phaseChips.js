@@ -1,25 +1,26 @@
-// The settings chips under the phase header (#1555, frame A of
-// docs/design/design-editor/): one short line per group of settings, from
-// the phase's facts (../phaseFacts.js). Sub-issue 09 (#1557) owns this
-// folder and may name the AI services by their catalog labels.
-
-const GROUPING_KEYS = Object.freeze({
-  random: 'design_editor_chip_grouping_random',
-  preserve: 'design_editor_chip_grouping_preserve'
-});
+// The settings chips under the phase header (#1555, #1557, frame A of
+// docs/design/design-editor/): one short line per group of the "Fase" tab's
+// settings, from the phase's facts (../phaseFacts.js), so they follow every
+// change made there. The AI services are named by their catalog labels once
+// the catalog has loaded.
 
 /**
  * The chips of a phase, each `{ id, icon, text }`, translated.
  * @param {ReturnType<import('../phaseFacts.js').phaseFacts>} facts
  * @param {(key: string, params?: object) => string} t
+ * @param {{ serviceName?: (serviceId: string) => string }} [options] -
+ *     `serviceName`: a service's name, once the catalog has loaded; without
+ *     it the services chip counts them.
  */
-export function phaseChips(facts, t) {
+export function phaseChips(facts, t, { serviceName } = {}) {
   const chips = [];
   if (facts.team) {
-    const parts = [t('design_editor_chip_team', { size: facts.teamSize ?? '?' })];
-    if (GROUPING_KEYS[facts.grouping]) {
-      // design_editor_chip_grouping_random, design_editor_chip_grouping_preserve
-      parts.push(t(GROUPING_KEYS[facts.grouping]));
+    // A phase keeping the groups of an earlier one has no size of its own.
+    const parts = facts.grouping === 'preserve'
+      ? [t('design_editor_phase_mode_team'), t('design_editor_chip_grouping_preserve')]
+      : [t('design_editor_chip_team', { size: facts.teamSize ?? '?' })];
+    if (facts.grouping === 'random') {
+      parts.push(t('design_editor_chip_grouping_random'));
     }
     chips.push({ id: 'mode', icon: 'fa-solid fa-users', text: parts.join(' · ') });
     let chatKey = 'design_editor_chip_no_chat';
@@ -46,7 +47,11 @@ export function phaseChips(facts, t) {
       text: t('design_editor_chip_previous', { numbers: facts.previousPhaseNumbers.join(', ') })
     });
   }
-  if (facts.serviceIds.length > 0) {
+  if (facts.serviceIds.length > 0 && serviceName) {
+    for (const serviceId of facts.serviceIds) {
+      chips.push({ id: `service-${serviceId}`, icon: 'fa-solid fa-wand-magic-sparkles', text: serviceName(serviceId) });
+    }
+  } else if (facts.serviceIds.length > 0) {
     chips.push({
       id: 'services',
       icon: 'fa-solid fa-wand-magic-sparkles',

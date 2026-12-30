@@ -9,6 +9,8 @@ import { newDesignDocument, newPhase } from '@ethicapp/common/design-templates/d
 import { newSemanticDifferentialItem } from '@ethicapp/common/design-templates/sd.template.js';
 import { TEACHER_CATALOGS } from '../../../i18n/catalogs.js';
 import { createDesignEditorStore, EDITOR_STATUS } from '../editorStore.js';
+import { PhaseServicesContext } from '../phase/phaseServices.js';
+import { quietPhaseServices } from '../phase/__tests__/phaseTestSupport.js';
 import EditorHarness from './EditorHarness.jsx';
 
 export const DESIGN_ID = 41;
@@ -104,14 +106,20 @@ export async function loadedStore({ entry } = {}) {
   return { store, api, keys: sample.keys };
 }
 
-/** The editor over a loaded store, inside a router, in English unless `i18n` says. */
-export async function renderEditor({ entry, slots, apis, i18n = ENGLISH } = {}) {
+/**
+ * The editor over a loaded store, inside a router, in English unless `i18n`
+ * says. `phaseServices`: what the phase's settings read (phase/phaseServices.js),
+ * no AI service and no case input unless it says.
+ */
+export async function renderEditor({ entry, slots, apis, i18n = ENGLISH, phaseServices = quietPhaseServices() } = {}) {
   const loaded = await loadedStore({ entry });
   const view = render(
     <I18nContext.Provider value={i18n}>
-      <MemoryRouter initialEntries={[`/designs/${DESIGN_ID}/edit`]}>
-        <EditorHarness store={loaded.store} slots={slots} apis={apis} />
-      </MemoryRouter>
+      <PhaseServicesContext.Provider value={phaseServices}>
+        <MemoryRouter initialEntries={[`/designs/${DESIGN_ID}/edit`]}>
+          <EditorHarness store={loaded.store} slots={slots} apis={apis} />
+        </MemoryRouter>
+      </PhaseServicesContext.Provider>
     </I18nContext.Provider>
   );
   await waitFor(() => expect(view.container.querySelector('.design-editor')).not.toBeNull());
