@@ -1,6 +1,40 @@
 # Designs area
 
-The React designs area of epic #1505. This folder holds, so far, the API client and the editor's document model (#1552, sub-issue 04). The library, viewer and editor lanes build on them.
+The React designs area of epic #1505. This folder holds the API client and the editor's document model (#1552, sub-issue 04), the library and the create page (#1553, sub-issue 05), and the share switch that the library and the viewer mount.
+
+## Links (`designLinks.js`, `DesignLink.jsx`)
+
+Every link to a design's viewer, its editor and the launch wizard goes through one target function, so one place decides whether a page is React or AngularJS:
+
+| Function | Today | Once its flag is on |
+| --- | --- | --- |
+| `designViewerTarget(id)` | `/home#!/designs/:id` | `/designs/:id` |
+| `designEditorTarget(id)` | `/home#!/designs/:id/edit` | `/designs/:id/edit` |
+| `launchWizardTarget(id?)` | `/home#!/activities/new[/:id]` | `/activities/new[/:id]` |
+| `designsLibraryTarget({ tab, status, q })`, `newDesignTarget({ caseId })` | React routes | |
+
+The flags are `REACT_DESIGN_PAGES` (`viewer`, `editor`, `launchWizard`), all false until the viewer (#1554) and the editor (#1555) merge; turning one on points every link at the React route. A target is `{ kind: 'react', to }` or `{ kind: 'angular', href }`, as the shell's `entryTarget`. `<DesignLink target>` draws one (a router link or a plain link); `followTarget(target, navigate)` goes to one, a full navigation going through `browserLocation.assign`, which tests can watch.
+
+## Library (`library/`) and create page (`create/`)
+
+`/teacher/designs` (`DesignsLibraryPage.jsx`) and `/teacher/designs/new` (`NewDesignPage.jsx`) port the AngularJS pages `#!/designs` and `#!/designs/new` (epic #966, `docs/design/designs-index/`). They reuse the AngularJS helpers through `@ethicapp/teacher-helpers`: `designs-table.js`, `designs-shared-table.js`, `designs-filters.js`, `design-status.js`, `design-action-feedback.js`, `listed-design.js` and `new-design-from-case.js`. Both pages take a `services` prop (`library/libraryServices.js`), the API modules, so tests pass modules over a fake client (`library/__tests__/designsTestSupport.jsx`).
+
+- The library keeps its tab, status filter and search in the URL (`?tab=`, `?status=`, `?q=`), as the AngularJS page does: a chip adds a history entry, typing replaces it.
+- The create page requires a title and a language; the case is optional, and `?caseId=` preselects one (#1019). Creating opens the editor through `designEditorTarget`.
+
+## Share switch (`share/`)
+
+`share/DesignShareSwitch.jsx` shares a design with other teachers or stops sharing it. The library's Compartido column mounts it, and so does the viewer.
+
+| Prop | |
+| --- | --- |
+| `design` (required) | the design as GET `/designs` lists it or GET `/designs/:id` answers it: `id`, `visibility`, `archived`, `complete`, `available`, `caseId`, and `associatedCase` when the list gives it (otherwise the switch reads GET `/designs/:id/case`) |
+| `title` | the design's title, for the accessible name `<designs_share_switch_label>: <title>` |
+| `onChanged({ visibility, associatedCase })` (required) | after a change: the new visibility, and the case as the publication dialog saved it (else null); the caller updates its copy, since the switch shows `design.visibility` |
+| `onNotice(notice)` | why sharing failed, a notice of `design-action-feedback.js` (`{ messageKey, params, tone, actions }`, tone `danger` or `warning`); without it the switch shows the message under itself |
+| `disabled` | the caller's own reason to hold the switch |
+
+The switch is disabled, with the reason as its title and description, for an archived design, one with errors and one not available yet (`sharingState` of `designs-table.js`). Sharing a design whose case is not public, or whose server refuses with `CASE_VISIBILITY_REQUIRED`, opens `CasePublicationDialog.jsx`: the case's summary, its visibility, license and rights, and the notice of the Cases page (`case_publication_notice_body`, `case_publication_notice_private_later`): once public, the case stays readable by the teachers who used it in their designs (epic #923). Saving the dialog saves the case's sharing (PATCH `/cases/:id/sharing`) and then shares the design. The flow itself is `share/designPublication.js`, a port of the AngularJS `DesignPublicationService`.
 
 ## API (`api/`)
 

@@ -41,6 +41,14 @@ export const teacherRoutes = [
         lazy: async () => ({ Component: (await import('../dashboard/page/ActivityDashboardPage.jsx')).default })
       },
       {
+        // The designs library and the create design page (#1553, epic #1505).
+        path: 'designs',
+        children: [
+          { index: true, lazy: async () => ({ Component: (await import('../designs/library/DesignsLibraryPage.jsx')).default }) },
+          { path: 'new', lazy: async () => ({ Component: (await import('../designs/create/NewDesignPage.jsx')).default }) }
+        ]
+      },
+      {
         path: '*',
         element: <PlaceholderPage />
       }

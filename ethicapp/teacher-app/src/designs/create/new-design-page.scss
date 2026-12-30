@@ -1,0 +1,57 @@
+// The create design page (#1553, epic #1505).
+
+.new-design-page {
+  max-width: 960px;
+  padding: 8px 12px 48px;
+}
+
+.new-design-title {
+  color: var(--bs-link-color, #2649ec);
+}
+
+.design-case-selector .designs-search-field {
+  position: relative;
+
+  .form-control {
+    padding-right: 2.25rem;
+  }
+}
+
+.design-case-selector .designs-search-icon {
+  color: var(--bs-secondary-color);
+  pointer-events: none;
+  position: absolute;
+  right: 12px;
+  top: 1.2rem;
+  transform: translateY(-50%);
+}
+
+.design-case-selector-results {
+  left: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 1000;
+
+  [role='option'] {
+    cursor: pointer;
+  }
+}
+
+.design-tag-chip {
+  align-items: center;
+  display: inline-flex;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.design-tag-chip-remove {
+  font-size: 0.6rem;
+}
+
+.design-tag-suggestions {
+  max-height: 280px;
+  overflow-y: auto;
+}

@@ -1,0 +1,68 @@
+// The design share switch and its case publication dialog (#1553, epic
+// #1505), after the AngularJS rules of ethicapp/frontend/assets/css/main.css
+// (`.designs-switch*`).
+
+.designs-switch-wrapper {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.designs-switch {
+  background: #c3c7d1;
+  border: 0;
+  border-radius: 999px;
+  display: inline-block;
+  height: 22px;
+  padding: 0;
+  position: relative;
+  transition: background-color 0.15s ease;
+  vertical-align: middle;
+  width: 40px;
+
+  &.is-on {
+    background: #2f7d32;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--bs-link-color, #2649ec);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  &[aria-busy='true'] {
+    cursor: progress;
+    opacity: 0.7;
+  }
+}
+
+.designs-switch-knob {
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  height: 18px;
+  left: 2px;
+  position: absolute;
+  top: 2px;
+  transition: left 0.15s ease;
+  width: 18px;
+
+  .designs-switch.is-on & {
+    left: 20px;
+  }
+}
+
+.designs-switch-notice {
+  display: block;
+  margin-top: 4px;
+  white-space: normal;
+}
+
+.design-share-case-summary {
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  padding: 10px 14px;
+}

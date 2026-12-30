@@ -10,7 +10,8 @@
 // - `reactPages`: React routes of pages inside a section whose own page is
 //   still in AngularJS, on which the sidebar marks the section, as the
 //   AngularJS sidebar does: the activity dashboard, `/activities/:id`
-//   (#1535), inside Activities.
+//   (#1535), inside Activities, and the designs pages of epic #1505 inside
+//   Designs.
 //
 // Every section's own page is still in AngularJS. Labels are keys of the
 // teacher catalogs; icons are the AngularJS sidebar's Font Awesome classes
@@ -63,7 +64,10 @@ export const TEACHER_SECTIONS = Object.freeze([
     labelKey: 'nav_pill_title_designs',
     iconClass: 'fa fa-paint-brush',
     angularRoute: '/designs',
-    reactRoute: null
+    reactRoute: null,
+    // The React designs pages (epic #1505), built behind their routes until
+    // #1561 switches the section to them.
+    reactPages: Object.freeze(['/designs', '/designs/new', '/designs/:id', '/designs/:id/edit'])
   },
   {
     id: 'cases',
