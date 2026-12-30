@@ -102,7 +102,9 @@ describe('createDesignsApi writes', () => {
     }]);
 
     await expect(createDesignsApi(server.client).update(9, saveFields({ expectedContentRevision: 7 })))
-      .resolves.toEqual({ contentRevision: 8, warnings: [{ code: 'w' }], caseInputs: null });
+      .resolves.toEqual({
+        contentRevision: 8, warnings: [{ code: 'w' }], caseInputs: null, complete: null, completenessErrors: null
+      });
     expect(server.requests()).toEqual([{
       method: 'PATCH',
       url: '/designs/9',
@@ -115,10 +117,24 @@ describe('createDesignsApi writes', () => {
 
     await expect(createDesignsApi(server.client).update(9, saveFields({
       caseId: null, tagIds: [], expectedContentRevision: null, visibility: 'public'
-    }))).resolves.toEqual({ contentRevision: null, warnings: [], caseInputs: null });
+    }))).resolves.toEqual({
+      contentRevision: null, warnings: [], caseInputs: null, complete: null, completenessErrors: null
+    });
     expect(server.requests()[0].body).toEqual({
       design: DOCUMENT, caseId: null, languageCode: 'es_CL', tagIds: [], visibility: 'public'
     });
+  });
+
+  it('resolves the completeness the save stored (#1559)', async () => {
+    const errors = [{ code: 'empty-text', path: '/phases/0/instructions', phaseKey: 'p1' }];
+    const server = fakeServer([200, {
+      status: 'ok', warnings: [], caseInputs: null, contentRevision: 9, complete: false, completenessErrors: errors
+    }]);
+
+    await expect(createDesignsApi(server.client).update(9, saveFields({ expectedContentRevision: 8 })))
+      .resolves.toEqual({
+        contentRevision: 9, warnings: [], caseInputs: null, complete: false, completenessErrors: errors
+      });
   });
 
   it('refuses a save that would clear the case or the tags', async () => {

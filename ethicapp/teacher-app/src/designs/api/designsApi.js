@@ -127,8 +127,10 @@ export function createDesignsApi(api) {
      * save, makes the server refuse with 409 DESIGN_CHANGED when the design
      * changed since (#1438); it is sent unless null or undefined. A
      * visibility, license or attribution left out keeps its stored value.
-     * Resolves `{ contentRevision, warnings, caseInputs }`, the revision
-     * being null when the answer has none.
+     * Resolves `{ contentRevision, warnings, caseInputs, complete,
+     * completenessErrors }`, the revision being null when the answer has
+     * none; `complete` and `completenessErrors` are the completeness the
+     * save stored (#1559), null when the answer has none.
      * @param {number} designId
      * @param {{ design: object, caseId: number|null, languageCode?: string,
      *     tagIds: number[], expectedContentRevision?: number|null,
@@ -149,7 +151,9 @@ export function createDesignsApi(api) {
       return {
         contentRevision: contentRevisionOf(answer.contentRevision),
         warnings: Array.isArray(answer.warnings) ? answer.warnings : [],
-        caseInputs: answer.caseInputs ?? null
+        caseInputs: answer.caseInputs ?? null,
+        complete: typeof answer.complete === 'boolean' ? answer.complete : null,
+        completenessErrors: Array.isArray(answer.completenessErrors) ? answer.completenessErrors : null
       };
     },
 
