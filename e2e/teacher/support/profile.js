@@ -18,11 +18,15 @@ export function profileUrl() {
 }
 
 /**
- * Where the takeout sections are: the profile page. Sub-issue 06 may point
- * this at its development route to run the takeout tests there.
+ * Where the takeout sections are: the profile page, or the URL in
+ * E2E_TAKEOUT_SECTIONS_URL. Sub-issue 06 (#1582) runs the takeout tests
+ * against the React sections on their development route with
+ * `E2E_TAKEOUT_SECTIONS_URL=/teacher/dev/takeout` (a Vite dev server only);
+ * sub-issue 07 (#1583) mounts them on the profile page and drops the
+ * variable.
  */
 export function takeoutSectionsUrl() {
-    return profileUrl();
+    return process.env.E2E_TAKEOUT_SECTIONS_URL || profileUrl();
 }
 
 // A catalog string with its `{{ placeholders }}` as any text.

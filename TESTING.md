@@ -165,7 +165,7 @@ How it runs:
 - Locales. Two projects, `es_CL` and `en_US`, set the browser's language. `POST /users/profile` needs a reCAPTCHA token while `RECAPTCHA_ENABLED` is true, the default of `.env.shared.example`, so the suite does not change the seeded teacher's `preferred_locale`: it answers the browser's `GET /users/profile` with the project's locale (`support/fixtures.js`).
 - One test at a time (`workers: 1`), because the tests share the seeded accounts, and no retries, so a flaky test fails.
 - Browser. The installed Google Chrome, headless (`channel: "chrome"`), so a developer host downloads no browser. Where Chrome is absent, such as a CI runner, `E2E_BROWSER=chromium` uses Playwright's Chromium after `npx playwright install chromium` (add `--with-deps` on Linux).
-- Variables. `E2E_BASE_URL` (default `http://localhost`), and `E2E_TEACHER_USERNAME`, `E2E_TEACHER_PASSWORD`, `E2E_STUDENT1_USERNAME` to `E2E_STUDENT3_PASSWORD` for other accounts. They belong to the test runner, not to any service.
+- Variables. `E2E_BASE_URL` (default `http://localhost`), and `E2E_TEACHER_USERNAME`, `E2E_TEACHER_PASSWORD`, `E2E_STUDENT1_USERNAME` to `E2E_STUDENT3_PASSWORD` for other accounts. `E2E_TAKEOUT_SECTIONS_URL` opens the takeout tests of `tests/profile.spec.js` on another page than the profile: `/teacher/dev/takeout` runs them against the React sections on their development route (#1582), on a stack whose teacher app runs on Vite's dev server. They belong to the test runner, not to any service.
 
 ```bash
 docker compose up --build --detach            # wait until flyway has exited and http://localhost/ answers
