@@ -16,6 +16,7 @@ import {
   hasNoActivities
 } from '../model/index.js';
 import ActivitiesEmptyPage from './ActivitiesEmptyPage.jsx';
+import ActivitiesLoadFailed from './ActivitiesLoadFailed.jsx';
 import { ACTIVITIES_PAGE_SERVICES } from './activitiesPageServices.js';
 import ActivitiesTabSection from './ActivitiesTabSection.jsx';
 import ActivityNotice from './ActivityNotice.jsx';
@@ -55,19 +56,6 @@ function ActivitiesTabs({ activeTab, counts, loaded }) {
         })}
       </ul>
     </nav>
-  );
-}
-
-function LoadFailed({ onRetry }) {
-  const { t } = useTranslation();
-
-  return (
-    <div className="alert alert-danger activities-load-failed" role="alert">
-      <span>{t('activities_load_failed')}</span>
-      <button type="button" className="btn btn-outline-danger btn-sm" onClick={onRetry}>
-        {t('activities_load_retry')}
-      </button>
-    </div>
   );
 }
 
@@ -135,7 +123,7 @@ export default function ActivitiesPage({ services = ACTIVITIES_PAGE_SERVICES }) 
       <ActivityNotice notice={actions.notice} onAction={actions.runNoticeAction} onDismiss={actions.dismissNotice} />
 
       {list.state === LIST_STATES.LOADING && <p className="text-body-secondary">{t('loading')}</p>}
-      {list.state === LIST_STATES.FAILED && <LoadFailed onRetry={list.retry} />}
+      {list.state === LIST_STATES.FAILED && <ActivitiesLoadFailed onRetry={list.retry} />}
 
       {showEmptyPage && <ActivitiesEmptyPage showDesignStep={list.showDesignStep} />}
       {ready && !showEmptyPage && (

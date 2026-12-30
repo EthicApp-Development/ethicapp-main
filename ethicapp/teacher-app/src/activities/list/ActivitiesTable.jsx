@@ -21,15 +21,17 @@ const CAPTION_KEYS = Object.freeze({
  *
  * - `tab`, `columns`, `rows` (the rows to draw), `busyIds`, `onAction`,
  *   `onCopyCode`.
+ * - `captionKey`: the table's hidden caption, the tab's name unless given
+ *   (the home names its sections, #1584).
  */
-export default function ActivitiesTable({ tab, columns, rows, busyIds, onAction, onCopyCode }) {
+export default function ActivitiesTable({ tab, columns, rows, busyIds, onAction, onCopyCode, captionKey }) {
   const { t } = useTranslation();
   const ongoing = tab === ACTIVITY_TAB_ONGOING;
   const showCode = columns.some((column) => column.id === COLUMN_CODE);
 
   return (
     <table className={`activities-table ${ongoing ? 'activities-table-ongoing' : 'activities-table-finished'}`}>
-      <caption className="visually-hidden">{t(CAPTION_KEYS[tab])}</caption>
+      <caption className="visually-hidden">{t(captionKey ?? CAPTION_KEYS[tab])}</caption>
       <thead>
         <tr>
           {columns.map((column) => (
