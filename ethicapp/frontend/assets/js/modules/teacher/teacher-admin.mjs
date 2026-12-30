@@ -82,6 +82,9 @@ import {
     trackCasesListLocation,
 } from "../../services/cases-list-location.service.js";
 import { ProfileController } from "../../controllers/teacher/profile.controller.js";
+// The shell's profile link; the profile page is React's since #1583.
+import { TeacherShellProfileController }
+    from "../../controllers/common/teacher-shell-profile.controller.js";
 
 import { TeacherRouter } from "./teacher-routes.js";
 app.config(TeacherRouter);
@@ -184,6 +187,8 @@ app.controller("ErrorController",
         ErrorController]);
 app.controller("VoidController", [VoidController]);
 app.controller("ProfileController", ["$scope", "$translate", "toast", "UserProfileService", "LanguageCatalogService", ProfileController]);
+app.controller("TeacherShellProfileController",
+    ["$scope", "UserProfileService", TeacherShellProfileController]);
 
 import tooltipDirective from   '../../directives/tooltip.directive.js';
 import { caseAnalysisComponentHostDirective }

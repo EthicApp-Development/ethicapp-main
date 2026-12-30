@@ -1,6 +1,6 @@
 <div
   class="teacher-workspace <%= administratorImpersonation ? 'teacher-workspace-admin-inspection' : '' %>"
-  ng-controller="ProfileController as vm"
+  ng-controller="TeacherShellProfileController as shell"
   ng-class="{
     'teacher-sidebar-collapsed': teacherSidebarCollapsed,
     'teacher-sidebar-open': teacherSidebarOpen
@@ -27,9 +27,9 @@
     </div>
 
     <div class="teacher-topbar-actions">
-      <a href="#!/profile" class="teacher-profile-link">
-        <img ng-src="{{ vm.getTopbarAvatar() }}" alt="Avatar" class="circle_profile">
-        <span class="teacher-profile-name">{{ vm.getDisplayName() || ('profile' | translate) }}</span>
+      <a href="/teacher/profile" class="teacher-profile-link">
+        <img ng-src="{{ shell.getTopbarAvatar() }}" alt="Avatar" class="circle_profile">
+        <span class="teacher-profile-name">{{ shell.getDisplayName() || ('profile' | translate) }}</span>
       </a>
       <a href="/logout" class="teacher-logout-link" title="{{'exitEthicapp' | translate}}">
         <i class="fa fa-sign-out" aria-hidden="true"></i>
