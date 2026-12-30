@@ -21,13 +21,19 @@ function sharedSourceFiles(directory = SHARED_ROOT) {
   });
 }
 
+// The groups of the catalogs: `sessionDetail` and `phaseTimer` (#1560).
+const GROUPS = Object.keys(COMPONENT_CATALOGS.en_US);
+const KEY_PATTERN = new RegExp(`['"\`]((?:${GROUPS.join('|')})\\.[\\w.]+)['"\`]`, 'g');
+
 const usedKeys = [...new Set(sharedSourceFiles().flatMap((file) => (
-  [...readFileSync(file, 'utf8').matchAll(/['"`](sessionDetail\.[\w.]+)['"`]/g)].map((match) => match[1])
+  [...readFileSync(file, 'utf8').matchAll(KEY_PATTERN)].map((match) => match[1])
 )))].sort();
 
-test('the shared components use keys under sessionDetail', () => {
+test('the shared components use keys under sessionDetail and phaseTimer', () => {
+  assert.deepEqual([...GROUPS].sort(), ['phaseTimer', 'sessionDetail']);
   assert.ok(usedKeys.includes('sessionDetail.videoPlay'), 'the key scan found the VideoFacade keys');
   assert.ok(usedKeys.includes('sessionDetail.caseDocumentPageLabel'), 'the key scan found the case document keys');
+  assert.ok(usedKeys.includes('phaseTimer.timeLeft'), 'the key scan found the phase timer keys');
 });
 
 for (const [locale, catalog] of Object.entries(COMPONENT_CATALOGS)) {
@@ -37,7 +43,9 @@ for (const [locale, catalog] of Object.entries(COMPONENT_CATALOGS)) {
 }
 
 test('the catalogs hold no key that no shared component uses', () => {
-  const catalogKeys = Object.keys(COMPONENT_CATALOGS.en_US.sessionDetail).map((key) => `sessionDetail.${key}`);
+  const catalogKeys = GROUPS.flatMap((group) => (
+    Object.keys(COMPONENT_CATALOGS.en_US[group]).map((key) => `${group}.${key}`)
+  ));
 
   assert.deepEqual(catalogKeys.sort(), usedKeys);
 });
@@ -45,9 +53,13 @@ test('the catalogs hold no key that no shared component uses', () => {
 test('both locales hold the same keys, with the same placeholders', () => {
   const { en_US: english, es_CL: spanish } = COMPONENT_CATALOGS;
 
-  assert.deepEqual(Object.keys(spanish.sessionDetail).sort(), Object.keys(english.sessionDetail).sort());
+  assert.deepEqual(Object.keys(spanish).sort(), Object.keys(english).sort());
 
-  for (const [key, text] of Object.entries(english.sessionDetail)) {
-    assert.deepEqual(placeholdersOf(spanish.sessionDetail[key]), placeholdersOf(text), key);
+  for (const group of GROUPS) {
+    assert.deepEqual(Object.keys(spanish[group]).sort(), Object.keys(english[group]).sort(), group);
+
+    for (const [key, text] of Object.entries(english[group])) {
+      assert.deepEqual(placeholdersOf(spanish[group][key]), placeholdersOf(text), `${group}.${key}`);
+    }
   }
 });

@@ -1,4 +1,4 @@
-import { TIMER_STATES, phaseTimerAnnouncement, spokenRemaining } from '../../utils/phaseClock.js';
+import { TIMER_STATES, phaseTimerAnnouncement, spokenRemaining } from './phaseTimerText.js';
 
 const STATE_ICONS = {
   [TIMER_STATES.RUNNING]: 'fa-regular fa-clock',
@@ -24,9 +24,18 @@ const STATE_MESSAGE_KEYS = {
  * phase has no clock. It stays mounted while the strip is hidden, so those
  * moments are said on any tab.
  *
+ * It keeps no clock: the app passes the snapshot to show (#1560). The
+ * student app passes its useActivityPhaseTimer()'s; the design editor's
+ * participant preview a still one, with the phase's duration. Its rules
+ * (`phase-timer*`) are in the student app's student.css, which the preview
+ * repeats within its own frame.
+ *
  * @param {object} props
- * @param {object} props.timer - useActivityPhaseTimer()'s snapshot.
- * @param {boolean} props.visible - The student is on the case or on the
+ * @param {{ state: string, display?: string, remainingSeconds?: number,
+ *     extended?: boolean, announcement?: { id: number, kind: string,
+ *     remainingSeconds: number|null }|null }} props.timer - The snapshot:
+ *     `state` one of TIMER_STATES (phaseTimerText.js), `display` the digits.
+ * @param {boolean} props.visible - The participant is on the case or on the
  *     current phase.
  * @param {(key: string, params?: object) => string} props.t
  */

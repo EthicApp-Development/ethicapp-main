@@ -1,7 +1,9 @@
 // The texts of the shared components (#1509): `RichText`, `VideoFacade`,
-// `CaseDocumentViewer`, `CaseMaterial` and the participant item views of
-// participant-items/ (#1551) read these keys, under `sessionDetail.`, the
-// group where the student app first kept them.
+// `CaseDocumentViewer`, `CaseMaterial`, the participant item views of
+// participant-items/ (#1551) and the chat's messages of participant-phase/
+// (#1560) read these keys, under `sessionDetail.`, the group where the
+// student app first kept them; the phase timer of participant-phase/ reads
+// the `phaseTimer.` group, which moved here whole (#1560).
 //
 // Each app merges these under its own catalogs (mergeCatalogs in
 // catalogs.js), as the teacher app (ethicapp/teacher-app/src/i18n/) and the
@@ -34,6 +36,12 @@ const enUS = {
     previousResponsesTitle: 'Responses from previous phases',
     submitResponse: 'Submit response',
     submittingResponse: 'Submitting...',
+    // The chat's messages and the phase timer (participant-phase/, #1560).
+    argumentTutorTitle: 'Argument tutor',
+    chatExternalAgentAuthor: 'External agent',
+    chatReply: 'Reply',
+    chatTeacherAuthor: 'Teacher',
+    chatYouAuthor: 'You',
     // The components shared before #1551.
     attachedDocumentList: 'Attached documents',
     attachedDocumentTypeDocument: 'Google Docs document',
@@ -60,6 +68,24 @@ const enUS = {
     videoPlay: 'Play video: {{title}}',
     videoSource: 'YouTube',
     videoUntitled: 'Video'
+  },
+  phaseTimer: {
+    timeLeft: 'Time left',
+    lastMinute: 'Less than a minute left. Submit your answer.',
+    advancing: "Time's up. Moving to the next phase…",
+    timeUp: "Time's up. Your teacher will say when to move on.",
+    extended: 'Your teacher added time',
+    announceFiveMinutes: '5 minutes left.',
+    announceNewPhase: 'A new phase started. Time left: {{time}}.',
+    announceRestarted: 'The phase started again. Time left: {{time}}.',
+    announceExtended: 'Your teacher added time. Time left: {{time}}.',
+    hour: 'hour',
+    hours: 'hours',
+    minute: 'minute',
+    minutes: 'minutes',
+    second: 'second',
+    seconds: 'seconds',
+    and: 'and'
   }
 };
 
@@ -85,6 +111,12 @@ const esCL = {
     previousResponsesTitle: 'Respuestas de fases anteriores',
     submitResponse: 'Enviar respuesta',
     submittingResponse: 'Enviando...',
+    // The chat's messages and the phase timer (participant-phase/, #1560).
+    argumentTutorTitle: 'Tutor de argumentación',
+    chatExternalAgentAuthor: 'Agente externo',
+    chatReply: 'Responder',
+    chatTeacherAuthor: 'Docente',
+    chatYouAuthor: 'Tú',
     // The components shared before #1551.
     attachedDocumentList: 'Documentos anexos',
     attachedDocumentTypeDocument: 'Documento de Google Docs',
@@ -111,6 +143,24 @@ const esCL = {
     videoPlay: 'Reproducir video: {{title}}',
     videoSource: 'YouTube',
     videoUntitled: 'Video'
+  },
+  phaseTimer: {
+    timeLeft: 'Tiempo restante',
+    lastMinute: 'Queda menos de 1 minuto. Envía tu respuesta.',
+    advancing: 'Tiempo cumplido. Pasando a la siguiente fase…',
+    timeUp: 'Tiempo cumplido. El docente indicará cuándo continuar.',
+    extended: 'El docente agregó tiempo',
+    announceFiveMinutes: 'Quedan 5 minutos.',
+    announceNewPhase: 'Comenzó una nueva fase. Tiempo restante: {{time}}.',
+    announceRestarted: 'La fase comenzó de nuevo. Tiempo restante: {{time}}.',
+    announceExtended: 'El docente agregó tiempo. Tiempo restante: {{time}}.',
+    hour: 'hora',
+    hours: 'horas',
+    minute: 'minuto',
+    minutes: 'minutos',
+    second: 'segundo',
+    seconds: 'segundos',
+    and: 'y'
   }
 };
 
