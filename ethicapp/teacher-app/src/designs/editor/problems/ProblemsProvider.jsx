@@ -40,6 +40,7 @@ function focusNode(node) {
 export default function ProblemsProvider({ store, state, onOpenInspector, children }) {
   const targetsRef = useRef(new Map());
   const pendingRef = useRef(null);
+  const refocusRef = useRef(null);
 
   const problems = useMemo(
     () => problemsOfState(state),
@@ -90,6 +91,10 @@ export default function ProblemsProvider({ store, state, onOpenInspector, childr
       clearInterval(pending.timer);
       pendingRef.current = null;
     }
+    if (refocusRef.current) {
+      clearTimeout(refocusRef.current);
+      refocusRef.current = null;
+    }
   }, []);
 
   // Looks for the pending target's field; true once focused or given up.
@@ -99,13 +104,30 @@ export default function ProblemsProvider({ store, state, onOpenInspector, childr
       return true;
     }
     const waited = Date.now() - pending.startedAt >= GO_TO_WAIT_MS;
-    let node = nodeOf(pending.targetId);
+    let foundId = pending.targetId;
+    let covering = false;
+    let node = nodeOf(foundId);
     for (let parent = parentTarget(pending.targetId); !node && parent; parent = parentTarget(parent)) {
-      node = nodeOf(parent, { covering: !waited });
+      foundId = parent;
+      covering = !waited;
+      node = nodeOf(parent, { covering });
     }
     if (node) {
       stopPending();
       focusNode(node);
+      // The field can be replaced in the same commit it registered in: in
+      // development StrictMode runs effects twice, and the rich text editor
+      // makes its view again. Once that commit is over, the field registered
+      // under the same id is focused again unless it holds the focus.
+      refocusRef.current = setTimeout(() => {
+        refocusRef.current = null;
+        const current = nodeOf(foundId, { covering });
+        const held = typeof Element !== 'undefined' && current instanceof Element
+          && current.contains(document.activeElement);
+        if (current && !held) {
+          focusNode(current);
+        }
+      }, 0);
       return true;
     }
     if (waited) {

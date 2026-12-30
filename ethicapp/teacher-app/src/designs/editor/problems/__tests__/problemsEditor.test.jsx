@@ -20,12 +20,13 @@ const t = ENGLISH.t;
 
 // The sample design with `edit(document, keys)` applied, and the server's
 // completeness errors `errorsOf(keys)`.
-async function renderWithErrors({ edit = () => {}, errorsOf = () => [], phaseServices } = {}) {
+async function renderWithErrors({ edit = () => {}, errorsOf = () => [], phaseServices, strict = false } = {}) {
   const sample = sampleDesign();
   edit(sample.document, sample.keys);
   const errors = errorsOf(sample.keys);
   const view = await renderEditor({
     entry: designEntry(sample.document, { complete: errors.length === 0, completenessErrors: errors }),
+    strict,
     ...(phaseServices ? { phaseServices } : {})
   });
   return { ...view, keys: sample.keys };
@@ -303,6 +304,23 @@ describe.each([
     expect(settingsDrawer()).not.toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: t('phase_instructions_title') }))
       .getByText(t('error_phase_instructions_required'))).toBeInTheDocument();
+  });
+
+  it('focuses the rich text in StrictMode too, whose view is made again in the same commit', async () => {
+    installMatchMedia(width);
+    const user = userEvent.setup();
+    const { store, keys } = await renderWithErrors({
+      strict: true,
+      edit: (document) => {
+        document.phases[0].instructions = '';
+      },
+      errorsOf: (keys) => [{ code: 'empty-text', path: '/phases/0/instructions', phaseKey: keys.p1 }]
+    });
+    act(() => store.selectPhase(keys.p3));
+
+    await goTo(user, t('error_phase_instructions_required'));
+
+    await waitFor(() => expect(focusedWithin('.design-editor-instructions .rich-text-editor')).not.toBeNull());
   });
 
   it('opens the question and focuses a field of its card (the left pole)', async () => {

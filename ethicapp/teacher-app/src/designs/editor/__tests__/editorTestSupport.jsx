@@ -1,5 +1,6 @@
 // What the design editor's tests share (#1555): a design, a fake designs
 // API that answers it, a loaded store, and the editor rendered over it.
+import { StrictMode } from 'react';
 import { render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { expect, vi } from 'vitest';
@@ -111,9 +112,11 @@ export async function loadedStore({ entry } = {}) {
  * says. `phaseServices`: what the phase's settings read (phase/phaseServices.js),
  * no AI service and no case input unless it says.
  */
-export async function renderEditor({ entry, slots, apis, i18n = ENGLISH, phaseServices = quietPhaseServices() } = {}) {
+export async function renderEditor({
+  entry, slots, apis, i18n = ENGLISH, phaseServices = quietPhaseServices(), strict = false
+} = {}) {
   const loaded = await loadedStore({ entry });
-  const view = render(
+  const editor = (
     <I18nContext.Provider value={i18n}>
       <PhaseServicesContext.Provider value={phaseServices}>
         <MemoryRouter initialEntries={[`/designs/${DESIGN_ID}/edit`]}>
@@ -122,6 +125,8 @@ export async function renderEditor({ entry, slots, apis, i18n = ENGLISH, phaseSe
       </PhaseServicesContext.Provider>
     </I18nContext.Provider>
   );
+  // `strict`: in StrictMode, as the teacher app's development server runs.
+  const view = render(strict ? <StrictMode>{editor}</StrictMode> : editor);
   await waitFor(() => expect(view.container.querySelector('.design-editor')).not.toBeNull());
   return { ...view, ...loaded };
 }
