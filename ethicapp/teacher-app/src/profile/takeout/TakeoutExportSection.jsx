@@ -48,8 +48,7 @@ function ExportStatus({ status, request, errorKey }) {
  * action: request, wait, download, request again after a failure or once the
  * package expired. Status changes are announced politely.
  *
- * Sub-issue 07 (#1583) mounts it on the React profile page; until then the
- * development route /teacher/dev/takeout shows it.
+ * The React profile page mounts it (#1583, ProfilePage.jsx).
  * @param {{ api?: object, now?: () => number }} props - The takeout API
  *     (takeoutApi.js) and the clock, for tests.
  */

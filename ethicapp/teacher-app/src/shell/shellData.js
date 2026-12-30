@@ -8,7 +8,9 @@
 //
 // Both go through the app's API client, so an expired session starts the
 // expiry flow (src/api/sessionExpiry.js). Each is read once per page: the i18n
-// provider's locale and the top bar share the profile request.
+// provider's locale and the top bar share the profile request. The profile
+// page (#1583) hands the saved profile back with `publishProfile`, so the top
+// bar shows the new name and picture without another read.
 
 export const PROFILE_PATH = '/users/profile';
 export const SESSION_PATH = '/users/session';
@@ -23,6 +25,7 @@ export const DEFAULT_TOPBAR_AVATAR = '/assets/images/user-placeholder/avatar-pla
 export function createShellDataSource(api) {
   let profile = null;
   let session = null;
+  const profileListeners = new Set();
 
   const loadProfile = () => {
     profile ??= api.get(PROFILE_PATH).then((body) => body?.data ?? null);
@@ -40,7 +43,20 @@ export function createShellDataSource(api) {
     /** `{ role, impersonating }`, or null. */
     loadSession,
     /** The profile's `preferred_locale`, for TeacherI18nProvider. */
-    loadProfileLocale: () => loadProfile().then((data) => data?.preferred_locale ?? null)
+    loadProfileLocale: () => loadProfile().then((data) => data?.preferred_locale ?? null),
+    /**
+     * Replaces the profile with one the profile page saved: later loads
+     * answer it, and each subscriber receives it.
+     */
+    publishProfile(nextProfile) {
+      profile = Promise.resolve(nextProfile);
+      profileListeners.forEach((listener) => listener(nextProfile));
+    },
+    /** Calls `listener(profile)` on each publishProfile; returns the unsubscribe. */
+    subscribeProfile(listener) {
+      profileListeners.add(listener);
+      return () => profileListeners.delete(listener);
+    }
   };
 }
 
@@ -51,8 +67,9 @@ export function displayNameOf(profile) {
 }
 
 /**
- * The top bar's avatar, with a token that changes on each page load, as the
- * AngularJS shell adds one, so that a new picture shows after an upload.
+ * The top bar's avatar, with a token that changes on each page load and on
+ * each saved profile, as the AngularJS shell adds one, so that a new picture
+ * shows after an upload.
  */
 export function topbarAvatarOf(profile, cacheToken) {
   const url = profile?.profile_image_topbar_path || DEFAULT_TOPBAR_AVATAR;

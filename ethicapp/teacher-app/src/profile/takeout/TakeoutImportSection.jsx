@@ -87,8 +87,7 @@ function ImportStatus({ status, item, sizeValues }) {
  * Status changes are announced politely; the summary is outside the live
  * region.
  *
- * Sub-issue 07 (#1583) mounts it on the React profile page; until then the
- * development route /teacher/dev/takeout shows it.
+ * The React profile page mounts it (#1583, ProfilePage.jsx).
  * @param {{ services?: { takeoutApi: object, casesApi: object, designsApi: object } }} props
  *     The APIs (takeoutServices.js), for tests.
  */

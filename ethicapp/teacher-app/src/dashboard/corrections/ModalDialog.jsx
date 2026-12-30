@@ -14,11 +14,13 @@ import './corrections.scss';
  * - `onCancel()`: Escape and the close button; not called while `busy`, so a
  *   request that runs keeps the dialog open, as the AngularJS dialogs did.
  * - `footer`: the actions.
+ * - `closeLabel`: the close button's name, "Cancel" by default; a dialog
+ *   whose footer has a "Cancel" button names it otherwise.
  * - An element inside with `data-autofocus` takes the focus when the dialog
  *   opens; otherwise the browser focuses the first focusable element. The
  *   focus goes back to where it was once the dialog closes.
  */
-export default function ModalDialog({ title, onCancel, busy = false, footer = null, className = '', children }) {
+export default function ModalDialog({ title, onCancel, busy = false, footer = null, closeLabel = null, className = '', children }) {
   const { t } = useTranslation();
   const titleId = useId();
   const bodyId = useId();
@@ -69,7 +71,7 @@ export default function ModalDialog({ title, onCancel, busy = false, footer = nu
           <button
             type="button"
             className="btn-close"
-            aria-label={t('cancel')}
+            aria-label={closeLabel ?? t('cancel')}
             disabled={busy}
             onClick={() => onCancel?.()}
           />
