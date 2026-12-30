@@ -9,7 +9,6 @@ import * as config from "../../config/database.config.js";
 import { uploadsPath } from "../../config/uploads.config.js";
 import { execSQL, param } from "../../db/rest-pg-2.js";
 import { requireRole } from "../../helpers/auth-helper.js";
-import * as RecaptchaHelper from "../../helpers/recaptcha-helper.js";
 import { avatarUpload, removeUploadedFile } from "../../middleware/upload.js";
 
 const execFileAsync = promisify(execFile);
@@ -50,19 +49,6 @@ async function assertSupportedPreferredLocale(preferredLocale) {
 
     return normalizedPreferredLocale;
 }
-
-
-const validateProfileRecaptcha = async (req, res) => {
-    const responseKey = req.body?.g_recaptcha_response;
-    const recaptchaResult = await RecaptchaHelper.validateRecaptcha(responseKey);
-
-    if (!recaptchaResult) {
-        res.status(400).json({ success: false, error: "captcha_error" });
-        return false;
-    }
-
-    return true;
-};
 
 const getAbsoluteUploadPath = (reqFilePath) => {
     if (!reqFilePath) return null;
@@ -207,15 +193,13 @@ const saveAvatarFile = async (req) => {
     };
 };
 
+// A signed-in teacher saves the profile and the avatar without a reCAPTCHA
+// token (epic #1503, decision of 2026-12-30): the session cookie is
+// SameSite=Lax, so another site cannot send these POSTs with the session.
 router.post("/users/profile", avatarUpload, async (req, res) => {
     if (!requireRole(req, res, "P")) return;
 
     try {
-        if (!(await validateProfileRecaptcha(req, res))) {
-            await removeUploadedFile(req.file);
-            return;
-        }
-
         const firstname = (req.body.firstname || "").trim();
         const lastname = (req.body.lastname || "").trim();
         const sex = (req.body.sex || "").trim().toUpperCase();
@@ -275,11 +259,6 @@ router.post("/users/profile/avatar", avatarUpload, async (req, res) => {
     if (!requireRole(req, res, "P")) return;
 
     try {
-        if (!(await validateProfileRecaptcha(req, res))) {
-            await removeUploadedFile(req.file);
-            return;
-        }
-
         if (!req.file) {
             return res.status(400).json({ success: false, error: "avatar_required" });
         }

@@ -83,6 +83,10 @@ RECAPTCHA_SECRET_KEY=your-classic-secret
 RECAPTCHA_VERIFY_URL=https://www.google.com/recaptcha/api/siteverify
 ```
 
+`ethicapp` reads none of these variables since the teacher profile stopped
+asking for a token (#1583): a deployment may stop passing them to the
+`ethicapp` service, and nothing breaks if it keeps them.
+
 ## Case Videos (YouTube Data API)
 
 Cases can list YouTube videos (epic #779). `ethicapp` looks up their title,

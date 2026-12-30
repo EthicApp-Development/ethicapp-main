@@ -88,8 +88,6 @@ describe("GET /users/session", () => {
 
 describe("the AngularJS shell's link to the React shell", () => {
     const render = (locals) => ejs.renderFile(homeView, {
-        recaptchaEnabled:           false,
-        recaptchaSiteKey:           "",
         administratorImpersonation: false,
         ...locals,
     });

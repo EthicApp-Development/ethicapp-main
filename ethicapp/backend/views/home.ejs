@@ -1,10 +1,3 @@
-<script>
-  window.__ETHICAPP_RECAPTCHA_ENABLED__ = <%= recaptchaEnabled ? "true" : "false" %>;
-  window.__ETHICAPP_RECAPTCHA_SITE_KEY__ = "<%= recaptchaSiteKey || '' %>";
-</script>
-<% if (recaptchaEnabled) { %>
-<script src="https://www.google.com/recaptcha/api.js?render=explicit" async defer></script>
-<% } %>
 <div
   class="teacher-workspace <%= administratorImpersonation ? 'teacher-workspace-admin-inspection' : '' %>"
   ng-controller="ProfileController as vm"
