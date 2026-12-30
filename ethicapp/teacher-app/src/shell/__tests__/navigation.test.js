@@ -9,8 +9,8 @@ import {
 } from '../navigation.js';
 
 // The navigation map (#1511): each section's current home, AngularJS until
-// it is ported. Designs (#1561), Activities (#1579) and the launch wizard
-// (#1581) are ported.
+// it is ported. Designs (#1561), Activities (#1579), the launch wizard
+// (#1581) and the home (#1584) are ported.
 describe('the navigation map', () => {
   it('lists the AngularJS sidebar\'s sections, in its order', () => {
     expect(TEACHER_SECTIONS.map((section) => [section.id, section.angularRoute])).toEqual([
@@ -24,9 +24,9 @@ describe('the navigation map', () => {
     expect(TEACHER_SECTIONS.every((section) => Object.isFrozen(section))).toBe(true);
   });
 
-  it('points the launch wizard, Activities and Designs at React, and the other sections and the profile at AngularJS', () => {
+  it('points the home, the launch wizard, Activities and Designs at React, and Cases and the profile at AngularJS', () => {
     expect(TEACHER_SECTIONS.map(entryTarget)).toEqual([
-      { kind: 'angular', href: '/home#!/' },
+      { kind: 'react', to: '/' },
       { kind: 'react', to: '/activities/new' },
       { kind: 'react', to: '/activities' },
       { kind: 'react', to: '/designs' },
@@ -71,11 +71,16 @@ describe('activeSectionId', () => {
   it('marks none for a path outside every React route', () => {
     expect(activeSectionId(ported, '/activitiesx')).toBeNull();
     expect(activeSectionId(ported, '/cases')).toBeNull();
-    expect(activeSectionId(TEACHER_SECTIONS, '/')).toBeNull();
+    expect(activeSectionId(TEACHER_SECTIONS, '/cases')).toBeNull();
   });
 
   // Activities is ported (#1579): its React route holds its page, the
   // activity dashboard (#1535) and its reports page (#1580).
+  it('marks Home on the home, the index route (#1584), and nowhere else', () => {
+    expect(activeSectionId(TEACHER_SECTIONS, '/')).toBe('home');
+    expect(activeSectionId(TEACHER_SECTIONS, '/designs')).toBe('designs');
+  });
+
   it('marks Activities on the React Activities page, the activity dashboard and its reports page', () => {
     expect(activeSectionId(TEACHER_SECTIONS, '/activities')).toBe('activities');
     expect(activeSectionId(TEACHER_SECTIONS, '/activities/42')).toBe('activities');

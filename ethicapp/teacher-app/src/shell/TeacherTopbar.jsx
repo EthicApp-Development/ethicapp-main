@@ -1,7 +1,6 @@
 import { Link } from 'react-router';
 import { useTranslation } from '../i18n/useTranslation.js';
 import {
-  ANGULAR_APP_PATH,
   ETHICAPP_LOGO_SRC,
   IMPERSONATION_STOP_PATH,
   LOGOUT_PATH,
@@ -56,9 +55,10 @@ export default function TeacherTopbar({
         >
           <i className="fa fa-bars" aria-hidden="true" />
         </button>
-        <a href={ANGULAR_APP_PATH} className="teacher-topbar-brand">
+        {/* The home, the index route (#1584). */}
+        <Link to="/" className="teacher-topbar-brand">
           <img src={ETHICAPP_LOGO_SRC} className="teacher-topbar-logo" alt="EthicApp" />
-        </a>
+        </Link>
         {impersonating && (
           <form method="post" action={IMPERSONATION_STOP_PATH} className="teacher-admin-return-form">
             <button type="submit" className="btn btn-danger btn-sm teacher-admin-return">

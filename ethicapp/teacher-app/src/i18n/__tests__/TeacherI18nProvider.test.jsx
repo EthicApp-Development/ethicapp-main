@@ -1,9 +1,7 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
-import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useI18n } from '@ethicapp/shared/i18n/i18nContext.js';
-import PlaceholderPage from '../../pages/PlaceholderPage.jsx';
 import TeacherI18nProvider from '../TeacherI18nProvider.jsx';
 import { buildTeacherCatalogs, TEACHER_SOURCE_CATALOGS } from '../catalogs.js';
 import { useTranslation } from '../useTranslation.js';
@@ -16,16 +14,6 @@ function deferred() {
     resolve = resolvePromise;
   });
   return { promise, resolve };
-}
-
-function renderPlaceholder(props) {
-  return render(
-    <TeacherI18nProvider loadProfileLocale={neverAnswers} {...props}>
-      <MemoryRouter initialEntries={['/teacher/somewhere']}>
-        <PlaceholderPage />
-      </MemoryRouter>
-    </TeacherI18nProvider>
-  );
 }
 
 // Shows the locale and some translations, and hands the hook's value to the
@@ -68,14 +56,13 @@ afterEach(() => {
 
 describe('TeacherI18nProvider', () => {
   it.each([
-    ['en_US', 'Back to EthicApp', 'Teacher app preview.'],
-    ['es_CL', 'Volver a EthicApp', 'Vista previa de la aplicación para docentes.']
-  ])('renders the placeholder page in %s from the AngularJS catalogs', (locale, back, preview) => {
-    renderPlaceholder({ initialLocale: () => locale });
+    ['en_US', "Teacher's Workbench"],
+    ['es_CL', 'Taller del Docente']
+  ])('translates in %s from the AngularJS catalogs', (locale, title) => {
+    renderProbe({ initialLocale: () => locale }, [['teacher_workbench']]);
 
-    expect(screen.getByRole('link', { name: back })).toHaveAttribute('href', '/home');
-    expect(screen.getByText(new RegExp(preview.replace('.', '\\.')))).toBeInTheDocument();
-    expect(back).toBe(TEACHER_SOURCE_CATALOGS[locale].teacher_app_placeholder_back);
+    expect(screen.getByText(title)).toBeInTheDocument();
+    expect(title).toBe(TEACHER_SOURCE_CATALOGS[locale].teacher_workbench);
   });
 
   it.each([['es-AR', 'es_CL'], ['es', 'es_CL'], ['fr-FR', 'en_US'], ['', 'en_US']])(

@@ -34,7 +34,7 @@ describe('the teacher catalogs (ethicapp/frontend/assets/locales/)', () => {
 
 describe('the keys the teacher app uses', () => {
   it('are found in its sources', () => {
-    expect(usedKeys).toContain('teacher_app_placeholder_back');
+    expect(usedKeys).toContain('teacher_workbench');
   });
 
   it.each(LOCALES)('all have a text in %s', (locale) => {
