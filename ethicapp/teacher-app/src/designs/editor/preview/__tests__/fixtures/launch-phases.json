@@ -1,0 +1,243 @@
+{
+  "design": {
+    "schemaVersion": "ethicapp-design/v2",
+    "title": "Sebastián y la prueba filtrada",
+    "phases": [
+      {
+        "key": "00000000-0000-4000-8000-000000000001",
+        "mode": "individual",
+        "chat": true,
+        "anonymous": true,
+        "stdntAmount": 3,
+        "grouping_algorithm": null,
+        "instructions": "Lee el caso de **Sebastián** y responde por tu cuenta.",
+        "instructionsContentType": "text/markdown",
+        "prevPhasesResponse": [],
+        "externalServices": {
+          "enabledServiceIds": [],
+          "configurations": {}
+        },
+        "durationMinutes": 10,
+        "items": [
+          {
+            "key": "00000000-0000-4000-8000-000000000101",
+            "type": "semantic-differential",
+            "definitionSchema": "semantic-differential/v1",
+            "definition": {
+              "q_text": "¿Debía Sebastián avisar al profesor de la prueba filtrada?",
+              "l_pole": "Debía avisar",
+              "r_pole": "No debía avisar",
+              "points": 7,
+              "just_required": true,
+              "justification_minimum_length_required": true,
+              "min_just_length": 20,
+              "q_text_content_type": "text/markdown"
+            }
+          },
+          {
+            "key": "00000000-0000-4000-8000-000000000102",
+            "type": "semantic-differential",
+            "definitionSchema": "semantic-differential/v1",
+            "definition": {
+              "q_text": "¿Qué tan grave fue lo que hizo su amigo?",
+              "l_pole": "Nada grave",
+              "r_pole": "Muy grave",
+              "points": 5,
+              "just_required": false,
+              "justification_minimum_length_required": false,
+              "min_just_length": 0
+            }
+          }
+        ]
+      },
+      {
+        "key": "00000000-0000-4000-8000-000000000002",
+        "mode": "team",
+        "chat": true,
+        "anonymous": true,
+        "stdntAmount": 3,
+        "grouping_algorithm": "random",
+        "instructions": "Comparen sus respuestas de la fase 1 y pónganse de acuerdo.",
+        "instructionsContentType": "text/markdown",
+        "prevPhasesResponse": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "externalServices": {
+          "enabledServiceIds": [],
+          "configurations": {}
+        },
+        "durationMinutes": 20,
+        "items": [
+          {
+            "key": "00000000-0000-4000-8000-000000000201",
+            "type": "semantic-differential",
+            "definitionSchema": "semantic-differential/v1",
+            "definition": {
+              "q_text": "Como grupo: ¿debía Sebastián avisar al profesor?",
+              "l_pole": "Debía avisar",
+              "r_pole": "No debía avisar",
+              "points": 7,
+              "just_required": true,
+              "justification_minimum_length_required": true,
+              "min_just_length": 10
+            }
+          }
+        ]
+      },
+      {
+        "key": "00000000-0000-4000-8000-000000000003",
+        "mode": "team",
+        "chat": false,
+        "anonymous": false,
+        "stdntAmount": 3,
+        "grouping_algorithm": "preserve",
+        "instructions": "Cierren con una conclusión.",
+        "prevPhasesResponse": [
+          "00000000-0000-4000-8000-000000000002",
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "externalServices": {
+          "enabledServiceIds": [],
+          "configurations": {}
+        },
+        "items": [
+          {
+            "key": "00000000-0000-4000-8000-000000000301",
+            "type": "semantic-differential",
+            "definitionSchema": "semantic-differential/v1",
+            "definition": {
+              "q_text": "¿Qué harían ustedes en su lugar?",
+              "l_pole": "Debía avisar",
+              "r_pole": "No debía avisar",
+              "points": 7,
+              "just_required": true,
+              "justification_minimum_length_required": false,
+              "min_just_length": 0
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "phases": [
+    {
+      "number": 1,
+      "instructions": "Lee el caso de **Sebastián** y responde por tu cuenta.",
+      "instructionsContentType": "text/markdown",
+      "features": {
+        "mode": "individual",
+        "chat": true,
+        "anonymity": true,
+        "previousResponses": []
+      },
+      "tasks": [
+        {
+          "itemInstanceId": 1,
+          "itemKey": "00000000-0000-4000-8000-000000000101",
+          "itemType": "semantic-differential",
+          "definitionSchema": "semantic-differential/v1",
+          "definition": {
+            "q_text": "¿Debía Sebastián avisar al profesor de la prueba filtrada?",
+            "l_pole": "Debía avisar",
+            "r_pole": "No debía avisar",
+            "points": 7,
+            "just_required": true,
+            "justification_minimum_length_required": true,
+            "min_just_length": 20,
+            "q_text_content_type": "text/markdown"
+          },
+          "revision": 1,
+          "order": 1
+        },
+        {
+          "itemInstanceId": 2,
+          "itemKey": "00000000-0000-4000-8000-000000000102",
+          "itemType": "semantic-differential",
+          "definitionSchema": "semantic-differential/v1",
+          "definition": {
+            "q_text": "¿Qué tan grave fue lo que hizo su amigo?",
+            "l_pole": "Nada grave",
+            "r_pole": "Muy grave",
+            "points": 5,
+            "just_required": false,
+            "justification_minimum_length_required": false,
+            "min_just_length": 0
+          },
+          "revision": 1,
+          "order": 2
+        }
+      ],
+      "responses": [],
+      "peerResponses": []
+    },
+    {
+      "number": 2,
+      "instructions": "Comparen sus respuestas de la fase 1 y pónganse de acuerdo.",
+      "instructionsContentType": "text/markdown",
+      "features": {
+        "mode": "team",
+        "chat": true,
+        "anonymity": true,
+        "previousResponses": [
+          1
+        ]
+      },
+      "tasks": [
+        {
+          "itemInstanceId": 3,
+          "itemKey": "00000000-0000-4000-8000-000000000201",
+          "itemType": "semantic-differential",
+          "definitionSchema": "semantic-differential/v1",
+          "definition": {
+            "q_text": "Como grupo: ¿debía Sebastián avisar al profesor?",
+            "l_pole": "Debía avisar",
+            "r_pole": "No debía avisar",
+            "points": 7,
+            "just_required": true,
+            "justification_minimum_length_required": true,
+            "min_just_length": 10
+          },
+          "revision": 1,
+          "order": 1
+        }
+      ],
+      "responses": [],
+      "peerResponses": []
+    },
+    {
+      "number": 3,
+      "instructions": "Cierren con una conclusión.",
+      "instructionsContentType": "text/plain",
+      "features": {
+        "mode": "team",
+        "chat": false,
+        "anonymity": false,
+        "previousResponses": [
+          2,
+          1
+        ]
+      },
+      "tasks": [
+        {
+          "itemInstanceId": 4,
+          "itemKey": "00000000-0000-4000-8000-000000000301",
+          "itemType": "semantic-differential",
+          "definitionSchema": "semantic-differential/v1",
+          "definition": {
+            "q_text": "¿Qué harían ustedes en su lugar?",
+            "l_pole": "Debía avisar",
+            "r_pole": "No debía avisar",
+            "points": 7,
+            "just_required": true,
+            "justification_minimum_length_required": false,
+            "min_just_length": 0
+          },
+          "revision": 1,
+          "order": 1
+        }
+      ],
+      "responses": [],
+      "peerResponses": []
+    }
+  ]
+}

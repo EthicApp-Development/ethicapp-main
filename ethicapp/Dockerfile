@@ -27,6 +27,11 @@ COPY canonical-schemas/items /canonical-schemas/items
 # The canonical seed manifest (#1328), whose v2 designs the backend tests check
 # with design validation, as the seed does before it writes anything.
 COPY database/seeds/canonical-activities/manifest.json /database/seeds/canonical-activities/manifest.json
+# The design editor's participant preview fixture (#1560): the phases the
+# server gives participants for one design, which a backend test checks with
+# the server's own functions and the teacher app's test checks the preview
+# against. At the same path relative to the tests as in the repository.
+COPY ethicapp/teacher-app/src/designs/editor/preview/__tests__/fixtures /app/teacher-app/src/designs/editor/preview/__tests__/fixtures
 # The test script fails a test after 60 s (--test-timeout); this bound fails
 # the build if a test leaves a handle open that keeps the run alive (#1340).
 RUN timeout 1800 npm test && touch /tmp/backend-tests-passed

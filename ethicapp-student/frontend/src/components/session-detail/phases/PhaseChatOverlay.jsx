@@ -2,90 +2,24 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { legacyUserApi } from '../../../api/studentApi.js';
 import { useComposingNotices } from '../../../pages/session-detail/hooks/useComposingNotices.js';
 import { useComposingSignal } from '../../../pages/session-detail/hooks/useComposingSignal.js';
-import RichText from '@ethicapp/shared/rich-text/RichText.jsx';
-import AtsFeedbackBubble from './AtsFeedbackBubble.jsx';
+import ChatMessageList from '@ethicapp/shared/participant-phase/ChatMessageList.jsx';
+import {
+  participantsByUserIdOf,
+  resolveDisplayName,
+  summarizeMessageForReply
+} from '@ethicapp/shared/participant-phase/chatMessageView.js';
 import ChatComposingNotice from './ChatComposingNotice.jsx';
-import { MARKDOWN, chatMessageRequest, chatRoomMessages, chatSendErrorMessage } from '../../../utils/chatRoomMessages.js';
+import { chatMessageRequest, chatRoomMessages, chatSendErrorMessage } from '../../../utils/chatRoomMessages.js';
 import { isPhaseAnonymous } from '../../../utils/phaseAnonymity.js';
 
 const DEFAULT_HEIGHT_PX = 320;
 const MIN_HEIGHT_PX = 220;
 
-function resolveDisplayName(message, participantsByUserId, isAnonymous, t) {
-  if (message.authorRole === 'external_service') {
-    return message.authorName || t('sessionDetail.chatExternalAgentAuthor');
-  }
-
-  if (message.authorRole === 'P') {
-    return t('sessionDetail.chatTeacherAuthor');
-  }
-
-  const participant = participantsByUserId[Number(message.authorId)] ?? null;
-
-  if (isAnonymous) {
-    if (participant?.anon_mask) {
-      return participant.anon_mask;
-    }
-
-    return t('sessionDetail.chatAnonymousAuthor');
-  }
-
-  if (participant) {
-    const firstName = typeof participant.firstname === 'string' ? participant.firstname.trim() : '';
-    const lastName = typeof participant.lastname === 'string' ? participant.lastname.trim() : '';
-    const fullName = `${firstName} ${lastName}`.trim();
-
-    if (fullName.length > 0) {
-      return fullName;
-    }
-
-    if (typeof participant.name === 'string' && participant.name.trim().length > 0) {
-      return participant.name.trim();
-    }
-  }
-
-  return t('sessionDetail.chatPeerAuthor');
-}
-
-// A message's content: an external agent's Markdown as the app renders a
-// teacher's texts, anything else, a participant's or the teacher's message
-// included, as plain text (decision I of epic #1364).
-function MessageContent({ message }) {
-  if (message.contentType === MARKDOWN) {
-    return <RichText className="mb-0" text={message.content} contentType={MARKDOWN} />;
-  }
-  return message.content;
-}
-
-function formatMessageTime(value) {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    return '';
-  }
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-}
-
-function summarizeMessageForReply(message) {
-  if (message?.atsFeedback?.summary && typeof message.atsFeedback.summary === 'string') {
-    return message.atsFeedback.summary.trim();
-  }
-
-  if (message?.atsFeedback?.title && typeof message.atsFeedback.title === 'string') {
-    return message.atsFeedback.title.trim();
-  }
-
-  return typeof message?.content === 'string' ? message.content : '';
-}
-
 /**
  * The group's chat in a phase: its room (`chatRoomId`, #1373, #1377), read
  * and written through GET and POST /chat_rooms/:id/messages. The composing
- * signals and notices name the room too.
+ * signals and notices name the room too. The messages are drawn by the
+ * shared ChatMessageList (frontend-shared/participant-phase/, #1560).
  */
 export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phase, chatRoomId, chatRefreshToken, userId, readOnly = false, chatSocket = null, t }) {
   const [heightPx, setHeightPx] = useState(DEFAULT_HEIGHT_PX);
@@ -105,19 +39,7 @@ export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phas
     onHeightChange(isOpen ? heightPx : 0);
   }, [heightPx, isOpen, onHeightChange]);
 
-  const participantsByUserId = useMemo(() => {
-    const participants = Array.isArray(phase?.groupParticipants) ? phase.groupParticipants : [];
-
-    return participants.reduce((acc, participant) => {
-      const participantUserId = Number(participant?.user_id);
-      if (!Number.isInteger(participantUserId) || participantUserId <= 0) {
-        return acc;
-      }
-
-      acc[participantUserId] = participant;
-      return acc;
-    }, {});
-  }, [phase]);
+  const participantsByUserId = useMemo(() => participantsByUserIdOf(phase?.groupParticipants), [phase]);
 
   const isAnonymousPhase = isPhaseAnonymous(phase);
 
@@ -249,25 +171,6 @@ export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phas
     }
   };
 
-  const getMessageDepth = (message) => {
-    const visited = new Set();
-    let current = message;
-    let depth = 0;
-
-    while (Number.isInteger(current?.parentId) && !visited.has(current.parentId)) {
-      visited.add(current.parentId);
-      const parent = messagesById[current.parentId];
-      if (!parent) {
-        break;
-      }
-
-      depth += 1;
-      current = parent;
-    }
-
-    return Math.min(depth, 3);
-  };
-
   if (!isOpen) {
     return null;
   }
@@ -290,38 +193,15 @@ export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phas
         <div ref={listRef} className="flex-grow-1 overflow-auto px-3 py-2">
           {loading ? <p className="text-muted small mb-0">{t('sessionDetail.chatLoading')}</p> : null}
           {!loading && messages.length === 0 ? <p className="text-muted small mb-0">{t('sessionDetail.chatEmpty')}</p> : null}
-          {messages.map((message) => {
-            const depth = getMessageDepth(message);
-            const replyTarget = Number.isInteger(message.parentId) ? messagesById[message.parentId] ?? null : null;
-            const isOwnMessage = message.authorId === Number(userId);
-            const isExternalAgent = message.authorRole === 'external_service';
-            const messageTime = formatMessageTime(message.createdAt);
-
-            return (
-              <div key={message.id} className={`mb-2 d-flex flex-column ${isOwnMessage ? 'align-items-end' : 'align-items-start'}`} style={{ marginLeft: `${depth * 12}px` }}>
-                <small className="text-muted d-block">
-                  {isOwnMessage ? t('sessionDetail.chatYouAuthor') : resolveDisplayName(message, participantsByUserId, isAnonymousPhase, t)}
-                  {messageTime ? <span className="ms-1">{messageTime}</span> : null}
-                </small>
-                {replyTarget ? <div className={`small text-muted mb-1 px-2 ${isOwnMessage ? 'border-end pe-2 text-end' : 'border-start ps-2 text-start'}`}>-&gt; {summarizeMessageForReply(replyTarget)}</div> : null}
-                <div
-                  className="rounded px-2 py-1 text-dark border shadow-sm"
-                  style={{ maxWidth: '85%', backgroundColor: isOwnMessage ? '#deffcf' : isExternalAgent ? '#fdf6c3' : '#ffffff' }}
-                >
-                  {message.atsFeedback ? <AtsFeedbackBubble feedback={message.atsFeedback} t={t} /> : <MessageContent message={message} />}
-                </div>
-                {!readOnly ? (
-                  <button
-                    type="button"
-                    className="btn btn-link btn-sm p-0 mt-1 text-decoration-none"
-                    onClick={() => setReplyToMessageId(message.id)}
-                  >
-                    {t('sessionDetail.chatReply')}
-                  </button>
-                ) : null}
-              </div>
-            );
-          })}
+          <ChatMessageList
+            messages={messages}
+            participantsByUserId={participantsByUserId}
+            isAnonymous={isAnonymousPhase}
+            userId={userId}
+            readOnly={readOnly}
+            onReply={setReplyToMessageId}
+            t={t}
+          />
         </div>
         <ChatComposingNotice writers={composingNotices.writers} t={t} />
         {errorMessage ? <div className="alert alert-danger rounded-0 py-1 px-2 mb-0">{errorMessage}</div> : null}

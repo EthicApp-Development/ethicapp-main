@@ -7,19 +7,25 @@ import { createTranslator } from '../translator.js';
 
 const OWN_CATALOGS = { en_US: enUS, es_CL: esCL };
 
+// The shared catalogs' groups: `sessionDetail` and `phaseTimer` (#1560).
 for (const [locale, componentCatalog] of Object.entries(COMPONENT_CATALOGS)) {
   test(`the translator gives every shared component text in ${locale}`, () => {
     const t = createTranslator(locale);
 
-    for (const [key, text] of Object.entries(componentCatalog.sessionDetail)) {
-      assert.equal(t(`sessionDetail.${key}`), text, key);
+    for (const [group, texts] of Object.entries(componentCatalog)) {
+      for (const [key, text] of Object.entries(texts)) {
+        assert.equal(t(`${group}.${key}`), text, `${group}.${key}`);
+      }
     }
   });
 
   test(`a shared component text this app also keeps is the same in ${locale}`, () => {
-    const own = OWN_CATALOGS[locale].sessionDetail;
-    const different = Object.keys(componentCatalog.sessionDetail)
-      .filter((key) => key in own && own[key] !== componentCatalog.sessionDetail[key]);
+    const different = Object.entries(componentCatalog).flatMap(([group, texts]) => {
+      const own = OWN_CATALOGS[locale][group] ?? {};
+      return Object.keys(texts)
+        .filter((key) => key in own && own[key] !== texts[key])
+        .map((key) => `${group}.${key}`);
+    });
 
     assert.deepEqual(different, []);
   });
