@@ -3,64 +3,64 @@
 // in ethicapp/backend); these helpers only pick the texts and the links that
 // explain them, in the design view and in the activity view.
 
-export const TUTOR_MODE_ENHANCED = "enhanced";
-export const TUTOR_MODE_BASIC = "basic";
+export const TUTOR_MODE_ENHANCED = 'enhanced';
+export const TUTOR_MODE_BASIC = 'basic';
 
 // The service whose evaluations these modes describe.
-export const ARGUMENTATION_TUTOR_SERVICE_ID = "argumentation-tutor-system";
+export const ARGUMENTATION_TUTOR_SERVICE_ID = 'argumentation-tutor-system';
 
 // What the teacher can do about a reason: open the case (its evidence
 // inventory), or generate the claim typology again.
 export const TUTOR_MODE_ACTIONS = Object.freeze({
-    OPEN_CASE:         "open-case",
-    GENERATE_TYPOLOGY: "generate-typology",
+  OPEN_CASE:         'open-case',
+  GENERATE_TYPOLOGY: 'generate-typology',
 });
 
 const { OPEN_CASE, GENERATE_TYPOLOGY } = TUTOR_MODE_ACTIONS;
 
 // The backend's reason for a basic session that the phase's configuration
 // chose (#870): a choice, shown as a neutral note, not as a fallback warning.
-export const BASIC_SELECTED_REASON = "basic-selected";
+export const BASIC_SELECTED_REASON = 'basic-selected';
 
 // Each reason of the backend (TUTOR_MODE_REASONS in helpers/tutor-mode.js)
 // with its text and the action that helps, if any.
 const REASONS = Object.freeze({
-    [BASIC_SELECTED_REASON]: { key: "tutor_mode_reason_basic_selected", action: null },
+  [BASIC_SELECTED_REASON]: { key: 'tutor_mode_reason_basic_selected', action: null },
 
-    "inventory-disabled":   { key: "tutor_mode_reason_inventory_disabled", action: null },
-    "inventory-failed":     { key: "tutor_mode_reason_inventory_failed", action: OPEN_CASE },
-    "no-inventory":         { key: "tutor_mode_reason_no_inventory", action: OPEN_CASE },
-    "typology-disabled":    { key: "tutor_mode_reason_typology_disabled", action: null },
-    "typology-pending":     { key: "tutor_mode_reason_typology_pending", action: null },
-    "typology-failed":      { key: "tutor_mode_reason_typology_failed", action: GENERATE_TYPOLOGY },
-    "typology-out-of-date": {
-        key:    "tutor_mode_reason_typology_out_of_date",
-        action: GENERATE_TYPOLOGY,
-    },
-    "no-typology":       { key: "tutor_mode_reason_no_typology", action: GENERATE_TYPOLOGY },
-    "tutor-unsupported": { key: "tutor_mode_reason_tutor_unsupported", action: null },
-    "context-rejected":  { key: "tutor_mode_reason_context_rejected", action: null },
+  'inventory-disabled':   { key: 'tutor_mode_reason_inventory_disabled', action: null },
+  'inventory-failed':     { key: 'tutor_mode_reason_inventory_failed', action: OPEN_CASE },
+  'no-inventory':         { key: 'tutor_mode_reason_no_inventory', action: OPEN_CASE },
+  'typology-disabled':    { key: 'tutor_mode_reason_typology_disabled', action: null },
+  'typology-pending':     { key: 'tutor_mode_reason_typology_pending', action: null },
+  'typology-failed':      { key: 'tutor_mode_reason_typology_failed', action: GENERATE_TYPOLOGY },
+  'typology-out-of-date': {
+    key:    'tutor_mode_reason_typology_out_of_date',
+    action: GENERATE_TYPOLOGY,
+  },
+  'no-typology':       { key: 'tutor_mode_reason_no_typology', action: GENERATE_TYPOLOGY },
+  'tutor-unsupported': { key: 'tutor_mode_reason_tutor_unsupported', action: null },
+  'context-rejected':  { key: 'tutor_mode_reason_context_rejected', action: null },
 });
 
-const UNKNOWN_REASON = Object.freeze({ key: "tutor_mode_reason_unknown", action: null });
+const UNKNOWN_REASON = Object.freeze({ key: 'tutor_mode_reason_unknown', action: null });
 
 // Why the claim typology covers no question (NO_UNITS_REASONS in the
 // backend's design-analysis-units.js).
 const UNITS_REASON_KEYS = Object.freeze({
-    "not-applicable":     "claim_typology_units_not_applicable",
-    "no-consumer":        "claim_typology_units_no_consumer",
-    "consumers-unusable": "claim_typology_units_consumers_unusable",
-    "no-questions":       "claim_typology_units_no_questions",
-    "not-needed":         "claim_typology_units_not_needed",
+  'not-applicable':     'claim_typology_units_not_applicable',
+  'no-consumer':        'claim_typology_units_no_consumer',
+  'consumers-unusable': 'claim_typology_units_consumers_unusable',
+  'no-questions':       'claim_typology_units_no_questions',
+  'not-needed':         'claim_typology_units_not_needed',
 });
 
 function reasonOf(reason) {
-    return Object.hasOwn(REASONS, reason) ? REASONS[reason] : UNKNOWN_REASON;
+  return Object.hasOwn(REASONS, reason) ? REASONS[reason] : UNKNOWN_REASON;
 }
 
 /** The translation key that explains a basic-mode reason. */
 export function tutorModeReasonKey(reason) {
-    return reasonOf(reason).key;
+  return reasonOf(reason).key;
 }
 
 /**
@@ -70,20 +70,20 @@ export function tutorModeReasonKey(reason) {
  * `selected` is true for a basic mode the phase's configuration chose (#870).
  */
 export function tutorModeNote(tutorMode) {
-    if (!tutorMode || typeof tutorMode !== "object") {
-        return null;
-    }
-    if (tutorMode.mode === TUTOR_MODE_ENHANCED) {
-        return { enhanced: true, selected: false, reasonKey: null, action: null };
-    }
+  if (!tutorMode || typeof tutorMode !== 'object') {
+    return null;
+  }
+  if (tutorMode.mode === TUTOR_MODE_ENHANCED) {
+    return { enhanced: true, selected: false, reasonKey: null, action: null };
+  }
 
-    const { key, action } = reasonOf(tutorMode.reason);
-    return {
-        enhanced:  false,
-        selected:  tutorMode.reason === BASIC_SELECTED_REASON,
-        reasonKey: key,
-        action,
-    };
+  const { key, action } = reasonOf(tutorMode.reason);
+  return {
+    enhanced:  false,
+    selected:  tutorMode.reason === BASIC_SELECTED_REASON,
+    reasonKey: key,
+    action,
+  };
 }
 
 /**
@@ -93,21 +93,21 @@ export function tutorModeNote(tutorMode) {
  * phases that request the enhanced mode have no note of their own.
  */
 export function tutorPhaseNotes(tutorPhases) {
-    const notes = {};
-    for (const phase of Array.isArray(tutorPhases) ? tutorPhases : []) {
-        if (phase?.reason === BASIC_SELECTED_REASON && Number.isInteger(phase.phaseNumber)) {
-            notes[phase.phaseNumber] = {
-                reason:    BASIC_SELECTED_REASON,
-                reasonKey: "tutor_mode_basic_selected_note",
-            };
-        }
+  const notes = {};
+  for (const phase of Array.isArray(tutorPhases) ? tutorPhases : []) {
+    if (phase?.reason === BASIC_SELECTED_REASON && Number.isInteger(phase.phaseNumber)) {
+      notes[phase.phaseNumber] = {
+        reason:    BASIC_SELECTED_REASON,
+        reasonKey: 'tutor_mode_basic_selected_note',
+      };
     }
-    return notes;
+  }
+  return notes;
 }
 
 /** The translation key that explains why the typology covers no question, or null. */
 export function claimTypologyUnitsReasonKey(reason) {
-    return Object.hasOwn(UNITS_REASON_KEYS, reason) ? UNITS_REASON_KEYS[reason] : null;
+  return Object.hasOwn(UNITS_REASON_KEYS, reason) ? UNITS_REASON_KEYS[reason] : null;
 }
 
 /**
@@ -120,18 +120,18 @@ export function claimTypologyUnitsReasonKey(reason) {
  *     reason: string|null, reasonKey: string, selected: boolean}>}
  */
 export function basicTutorSessions(records, phaseId) {
-    const phase = Number(phaseId);
-    return (Array.isArray(records) ? records : [])
-        .filter(record => Number(record?.phaseId) === phase
+  const phase = Number(phaseId);
+  return (Array.isArray(records) ? records : [])
+    .filter(record => Number(record?.phaseId) === phase
             && record.tutorMode === TUTOR_MODE_BASIC)
-        .map(record => ({
-            questionKey:    record.questionKey ?? "",
-            questionNumber: Number.isInteger(record.questionNumber) ? record.questionNumber : null,
-            reason:         record.tutorModeReason ?? null,
-            reasonKey:      tutorModeReasonKey(record.tutorModeReason),
-            selected:       record.tutorModeReason === BASIC_SELECTED_REASON,
-        }))
-        .sort((a, b) => (a.questionNumber ?? Infinity) - (b.questionNumber ?? Infinity));
+    .map(record => ({
+      questionKey:    record.questionKey ?? '',
+      questionNumber: Number.isInteger(record.questionNumber) ? record.questionNumber : null,
+      reason:         record.tutorModeReason ?? null,
+      reasonKey:      tutorModeReasonKey(record.tutorModeReason),
+      selected:       record.tutorModeReason === BASIC_SELECTED_REASON,
+    }))
+    .sort((a, b) => (a.questionNumber ?? Infinity) - (b.questionNumber ?? Infinity));
 }
 
 /**
@@ -144,11 +144,11 @@ export function basicTutorSessions(records, phaseId) {
  *     returns them.
  */
 export function activityTutorModeNotices(records, phaseId) {
-    const sessions = basicTutorSessions(records, phaseId);
-    return {
-        warnings:      sessions.filter(session => !session.selected),
-        basicSelected: sessions.filter(session => session.selected),
-    };
+  const sessions = basicTutorSessions(records, phaseId);
+  return {
+    warnings:      sessions.filter(session => !session.selected),
+    basicSelected: sessions.filter(session => session.selected),
+  };
 }
 
 /**
@@ -156,6 +156,6 @@ export function activityTutorModeNotices(records, phaseId) {
  * the given phase (`onExternalServiceInstantiated`, #865).
  */
 export function announcesTutorSession(event, phaseId) {
-    return event?.serviceId === ARGUMENTATION_TUTOR_SERVICE_ID
+  return event?.serviceId === ARGUMENTATION_TUTOR_SERVICE_ID
         && Number(event?.phaseId) === Number(phaseId);
 }

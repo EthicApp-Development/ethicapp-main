@@ -4,18 +4,18 @@
 // decides everything; these helpers only arrange its answer for the view.
 
 export const CASE_INPUT_STATUSES = Object.freeze([
-    "ready",
-    "absent",
-    "pending",
-    "failed",
-    "not_reviewed",
+  'ready',
+  'absent',
+  'pending',
+  'failed',
+  'not_reviewed',
 ]);
 
 // How long the editor waits after the last change before it asks again.
 export const CASE_INPUT_CHECK_DELAY_MS = 400;
 
 function phasesOf(design) {
-    return Array.isArray(design?.phases) ? design.phases : [];
+  return Array.isArray(design?.phases) ? design.phases : [];
 }
 
 /**
@@ -27,13 +27,13 @@ function phasesOf(design) {
  * @returns {string|null}
  */
 export function caseInputsRequestKey(design) {
-    const services = phasesOf(design).map(phase => phase?.externalServices ?? null);
-    const enablesAny = services.some(entry => Array.isArray(entry?.enabledServiceIds)
+  const services = phasesOf(design).map(phase => phase?.externalServices ?? null);
+  const enablesAny = services.some(entry => Array.isArray(entry?.enabledServiceIds)
         && entry.enabledServiceIds.length > 0);
-    if (!design || !enablesAny) {
-        return null;
-    }
-    return JSON.stringify({ caseId: design.caseId ?? null, services });
+  if (!design || !enablesAny) {
+    return null;
+  }
+  return JSON.stringify({ caseId: design.caseId ?? null, services });
 }
 
 /**
@@ -45,16 +45,16 @@ export function caseInputsRequestKey(design) {
  * @returns {string}
  */
 export function caseAnalysisLabel(input, caseServices, language) {
-    const ids = Array.isArray(input?.analysisServiceIds) ? input.analysisServiceIds : [];
-    const services = Array.isArray(caseServices) ? caseServices : [];
-    for (const id of ids) {
-        const service = services.find(candidate => candidate?.id === id);
-        const label = service?.ui?.translations?.[language]?.label || service?.descriptor?.name;
-        if (label) {
-            return label;
-        }
+  const ids = Array.isArray(input?.analysisServiceIds) ? input.analysisServiceIds : [];
+  const services = Array.isArray(caseServices) ? caseServices : [];
+  for (const id of ids) {
+    const service = services.find(candidate => candidate?.id === id);
+    const label = service?.ui?.translations?.[language]?.label || service?.descriptor?.name;
+    if (label) {
+      return label;
     }
-    return input?.documentSchema ?? "";
+  }
+  return input?.documentSchema ?? '';
 }
 
 /**
@@ -68,23 +68,23 @@ export function caseAnalysisLabel(input, caseServices, language) {
  * @returns {Map<Object, Object<string, Object[]>>}
  */
 export function caseInputNoticesByPhase(inputs, phases, labelOf) {
-    const notices = new Map();
-    for (const input of Array.isArray(inputs) ? inputs : []) {
-        const phase = phases?.[input?.phaseIndex];
-        if (!phase || !CASE_INPUT_STATUSES.includes(input.status)) {
-            continue;
-        }
-        const byService = notices.get(phase) || {};
-        byService[input.serviceId] = [...(byService[input.serviceId] || []), {
-            key:           input.key,
-            status:        input.status,
-            ready:         input.status === "ready",
-            analysisLabel: labelOf(input),
-            messageKey:    `design_case_input_${input.status}`,
-        }];
-        notices.set(phase, byService);
+  const notices = new Map();
+  for (const input of Array.isArray(inputs) ? inputs : []) {
+    const phase = phases?.[input?.phaseIndex];
+    if (!phase || !CASE_INPUT_STATUSES.includes(input.status)) {
+      continue;
     }
-    return notices;
+    const byService = notices.get(phase) || {};
+    byService[input.serviceId] = [...(byService[input.serviceId] || []), {
+      key:           input.key,
+      status:        input.status,
+      ready:         input.status === 'ready',
+      analysisLabel: labelOf(input),
+      messageKey:    `design_case_input_${input.status}`,
+    }];
+    notices.set(phase, byService);
+  }
+  return notices;
 }
 
 /**
@@ -94,5 +94,5 @@ export function caseInputNoticesByPhase(inputs, phases, labelOf) {
  * @returns {boolean}
  */
 export function isMissingCaseInputsError(error) {
-    return error?.status === 422 && error?.data?.code === "MISSING_CASE_INPUTS";
+  return error?.status === 422 && error?.data?.code === 'MISSING_CASE_INPUTS';
 }

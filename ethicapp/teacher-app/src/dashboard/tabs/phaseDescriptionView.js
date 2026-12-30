@@ -4,14 +4,14 @@
 // items and names previous phases by key. Any other document is not
 // described (#1380 removed the v1 branches).
 import {
-    DESIGN_V2_SCHEMA_VERSION,
-} from "@ethicapp/common/design-templates/design-v2.template.js";
+  DESIGN_V2_SCHEMA_VERSION,
+} from '@ethicapp/common/design-templates/design-v2.template.js';
 import {
-    SEMANTIC_DIFFERENTIAL_TYPE,
-} from "@ethicapp/common/design-templates/sd.template.js";
+  SEMANTIC_DIFFERENTIAL_TYPE,
+} from '@ethicapp/common/design-templates/sd.template.js';
 
 export function isDesignV2(design) {
-    return design?.schemaVersion === DESIGN_V2_SCHEMA_VERSION;
+  return design?.schemaVersion === DESIGN_V2_SCHEMA_VERSION;
 }
 
 /**
@@ -20,19 +20,19 @@ export function isDesignV2(design) {
  * other document, which gets the default description.
  */
 export function phaseDescriptionType(design) {
-    return isDesignV2(design) ? "semantic_differential" : null;
+  return isDesignV2(design) ? 'semantic_differential' : null;
 }
 
 function questionRow(definition) {
-    return {
-        text:                   definition?.q_text,
-        contentType:            definition?.q_text_content_type,
-        leftPole:               definition?.l_pole,
-        rightPole:              definition?.r_pole,
-        range:                  definition?.points,
-        justificationRequired:  definition?.just_required === true,
-        minJustificationLength: definition?.min_just_length ?? 0,
-    };
+  return {
+    text:                   definition?.q_text,
+    contentType:            definition?.q_text_content_type,
+    leftPole:               definition?.l_pole,
+    rightPole:              definition?.r_pole,
+    range:                  definition?.points,
+    justificationRequired:  definition?.just_required === true,
+    minJustificationLength: definition?.min_just_length ?? 0,
+  };
 }
 
 /**
@@ -41,12 +41,12 @@ function questionRow(definition) {
  *   justificationRequired, minJustificationLength }>}
  */
 export function phaseQuestions(design, phase) {
-    if (!isDesignV2(design)) {
-        return [];
-    }
-    return (Array.isArray(phase?.items) ? phase.items : [])
-        .filter(item => item?.type === SEMANTIC_DIFFERENTIAL_TYPE)
-        .map(item => questionRow(item.definition));
+  if (!isDesignV2(design)) {
+    return [];
+  }
+  return (Array.isArray(phase?.items) ? phase.items : [])
+    .filter(item => item?.type === SEMANTIC_DIFFERENTIAL_TYPE)
+    .map(item => questionRow(item.definition));
 }
 
 /**
@@ -55,11 +55,11 @@ export function phaseQuestions(design, phase) {
  * decision D).
  */
 export function unavailableItemCount(design, phase) {
-    if (!isDesignV2(design)) {
-        return 0;
-    }
-    return (Array.isArray(phase?.items) ? phase.items : [])
-        .filter(item => item?.type !== SEMANTIC_DIFFERENTIAL_TYPE).length;
+  if (!isDesignV2(design)) {
+    return 0;
+  }
+  return (Array.isArray(phase?.items) ? phase.items : [])
+    .filter(item => item?.type !== SEMANTIC_DIFFERENTIAL_TYPE).length;
 }
 
 /**
@@ -68,12 +68,12 @@ export function unavailableItemCount(design, phase) {
  * @returns {number[]}
  */
 export function previousPhaseNumbers(design, phase) {
-    const previous = Array.isArray(phase?.prevPhasesResponse) ? phase.prevPhasesResponse : [];
-    if (!isDesignV2(design)) {
-        return [];
-    }
-    const phases = Array.isArray(design.phases) ? design.phases : [];
-    return previous
-        .map(key => phases.findIndex(candidate => candidate?.key === key) + 1)
-        .filter(number => number > 0);
+  const previous = Array.isArray(phase?.prevPhasesResponse) ? phase.prevPhasesResponse : [];
+  if (!isDesignV2(design)) {
+    return [];
+  }
+  const phases = Array.isArray(design.phases) ? design.phases : [];
+  return previous
+    .map(key => phases.findIndex(candidate => candidate?.key === key) + 1)
+    .filter(number => number > 0);
 }

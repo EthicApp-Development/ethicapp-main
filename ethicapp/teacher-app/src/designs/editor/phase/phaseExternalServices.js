@@ -13,27 +13,27 @@
 // the teacher's values.
 
 function isPlainObject(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value);
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 export function emptyExternalServicesConfig() {
-    return { enabledServiceIds: [], configurations: {} };
+  return { enabledServiceIds: [], configurations: {} };
 }
 
 // Gives `phase.externalServices` the expected shape in place, keeping every
 // valid value, and returns it.
 export function normalizeExternalServicesConfig(phase) {
-    if (!isPlainObject(phase.externalServices)) {
-        phase.externalServices = emptyExternalServicesConfig();
-    }
+  if (!isPlainObject(phase.externalServices)) {
+    phase.externalServices = emptyExternalServicesConfig();
+  }
 
-    const externalServices = phase.externalServices;
-    if (!Array.isArray(externalServices.enabledServiceIds)) {
-        externalServices.enabledServiceIds = [];
-    }
-    if (!isPlainObject(externalServices.configurations)) {
-        externalServices.configurations = {};
-    }
+  const externalServices = phase.externalServices;
+  if (!Array.isArray(externalServices.enabledServiceIds)) {
+    externalServices.enabledServiceIds = [];
+  }
+  if (!isPlainObject(externalServices.configurations)) {
+    externalServices.configurations = {};
+  }
 
-    return externalServices;
+  return externalServices;
 }

@@ -16,37 +16,37 @@
 // A phase holds at most the limit of items of each type
 // (common/modules/item-type-limits.js, #1397): adding or copying an item
 // past it is refused, as the server would find the design incomplete.
-import { newKey } from "@ethicapp/common/item-keys.js";
-import { fitsAnotherItemOfType } from "@ethicapp/common/item-type-limits.js";
+import { newKey } from '@ethicapp/common/item-keys.js';
+import { fitsAnotherItemOfType } from '@ethicapp/common/item-type-limits.js';
 import {
-    DEFAULT_TEAM_SIZE,
-    newPhase,
-} from "@ethicapp/common/design-templates/design-v2.template.js";
+  DEFAULT_TEAM_SIZE,
+  newPhase,
+} from '@ethicapp/common/design-templates/design-v2.template.js';
 import {
-    SEMANTIC_DIFFERENTIAL_TYPE,
-    newSemanticDifferentialItem,
-} from "@ethicapp/common/design-templates/sd.template.js";
-import { forgetContextItem, remapContextItems, selectNewContextItem } from "./contextItems.js";
+  SEMANTIC_DIFFERENTIAL_TYPE,
+  newSemanticDifferentialItem,
+} from '@ethicapp/common/design-templates/sd.template.js';
+import { forgetContextItem, remapContextItems, selectNewContextItem } from './contextItems.js';
 
 function phasesOf(design) {
-    if (!Array.isArray(design.phases)) {
-        design.phases = [];
-    }
-    return design.phases;
+  if (!Array.isArray(design.phases)) {
+    design.phases = [];
+  }
+  return design.phases;
 }
 
 function itemsOf(phase) {
-    if (!Array.isArray(phase.items)) {
-        phase.items = [];
-    }
-    return phase.items;
+  if (!Array.isArray(phase.items)) {
+    phase.items = [];
+  }
+  return phase.items;
 }
 
 /** Adds a new phase with no items at the end of the design, and returns it. */
 export function addPhase(design) {
-    const phase = newPhase();
-    phasesOf(design).push(phase);
-    return phase;
+  const phase = newPhase();
+  phasesOf(design).push(phase);
+  return phase;
 }
 
 /**
@@ -56,22 +56,22 @@ export function addPhase(design) {
  * @returns {object|null} the copy
  */
 export function duplicatePhaseAt(design, index) {
-    const phases = phasesOf(design);
-    const source = phases[index];
-    if (!source) {
-        return null;
-    }
-    const copy = structuredClone(source);
-    copy.key = newKey();
-    const newItemKeys = new Map();
-    for (const item of itemsOf(copy)) {
-        const key = newKey();
-        newItemKeys.set(item.key, key);
-        item.key = key;
-    }
-    remapContextItems(copy, newItemKeys);
-    phases.splice(index + 1, 0, copy);
-    return copy;
+  const phases = phasesOf(design);
+  const source = phases[index];
+  if (!source) {
+    return null;
+  }
+  const copy = structuredClone(source);
+  copy.key = newKey();
+  const newItemKeys = new Map();
+  for (const item of itemsOf(copy)) {
+    const key = newKey();
+    newItemKeys.set(item.key, key);
+    item.key = key;
+  }
+  remapContextItems(copy, newItemKeys);
+  phases.splice(index + 1, 0, copy);
+  return copy;
 }
 
 /**
@@ -80,17 +80,17 @@ export function duplicatePhaseAt(design, index) {
  * @returns {object|null} the deleted phase
  */
 export function removePhaseAt(design, index) {
-    const phases = phasesOf(design);
-    const [removed] = index >= 0 ? phases.splice(index, 1) : [];
-    if (!removed) {
-        return null;
+  const phases = phasesOf(design);
+  const [removed] = index >= 0 ? phases.splice(index, 1) : [];
+  if (!removed) {
+    return null;
+  }
+  for (const phase of phases.slice(index)) {
+    if (Array.isArray(phase.prevPhasesResponse)) {
+      phase.prevPhasesResponse = phase.prevPhasesResponse.filter(key => key !== removed.key);
     }
-    for (const phase of phases.slice(index)) {
-        if (Array.isArray(phase.prevPhasesResponse)) {
-            phase.prevPhasesResponse = phase.prevPhasesResponse.filter(key => key !== removed.key);
-        }
-    }
-    return removed;
+  }
+  return removed;
 }
 
 /**
@@ -98,34 +98,34 @@ export function removePhaseAt(design, index) {
  * phases that come before it, in their order.
  */
 export function keepEarlierPreviousPhases(design) {
-    const earlier = [];
-    for (const phase of phasesOf(design)) {
-        const selected = Array.isArray(phase.prevPhasesResponse) ? phase.prevPhasesResponse : [];
-        const kept = earlier.filter(key => selected.includes(key));
-        if (kept.length !== selected.length || kept.some((key, index) => key !== selected[index])) {
-            phase.prevPhasesResponse = kept;
-        }
-        earlier.push(phase.key);
+  const earlier = [];
+  for (const phase of phasesOf(design)) {
+    const selected = Array.isArray(phase.prevPhasesResponse) ? phase.prevPhasesResponse : [];
+    const kept = earlier.filter(key => selected.includes(key));
+    if (kept.length !== selected.length || kept.some((key, index) => key !== selected[index])) {
+      phase.prevPhasesResponse = kept;
     }
+    earlier.push(phase.key);
+  }
 }
 
 /** Swaps the phase at `fromIndex` with the one at `toIndex`. */
 export function movePhase(design, fromIndex, toIndex) {
-    const phases = phasesOf(design);
-    if (fromIndex === toIndex || !phases[fromIndex] || !phases[toIndex]) {
-        return;
-    }
-    [phases[fromIndex], phases[toIndex]] = [phases[toIndex], phases[fromIndex]];
-    keepEarlierPreviousPhases(design);
+  const phases = phasesOf(design);
+  if (fromIndex === toIndex || !phases[fromIndex] || !phases[toIndex]) {
+    return;
+  }
+  [phases[fromIndex], phases[toIndex]] = [phases[toIndex], phases[fromIndex]];
+  keepEarlierPreviousPhases(design);
 }
 
 /** Swaps the item at `fromIndex` with the one at `toIndex`. */
 export function moveItem(phase, fromIndex, toIndex) {
-    const items = itemsOf(phase);
-    if (fromIndex === toIndex || !items[fromIndex] || !items[toIndex]) {
-        return;
-    }
-    [items[fromIndex], items[toIndex]] = [items[toIndex], items[fromIndex]];
+  const items = itemsOf(phase);
+  if (fromIndex === toIndex || !items[fromIndex] || !items[toIndex]) {
+    return;
+  }
+  [items[fromIndex], items[toIndex]] = [items[toIndex], items[fromIndex]];
 }
 
 /** The type of the items addItem adds. */
@@ -133,13 +133,13 @@ export const NEW_ITEM_TYPE = SEMANTIC_DIFFERENTIAL_TYPE;
 
 /** Whether the phase has room for the question addItem adds. */
 export function canAddItem(phase) {
-    return fitsAnotherItemOfType(phase, NEW_ITEM_TYPE);
+  return fitsAnotherItemOfType(phase, NEW_ITEM_TYPE);
 }
 
 /** Whether the phase has room for a copy of its item at `index`. */
 export function canDuplicateItemAt(phase, index) {
-    const source = itemsOf(phase)[index];
-    return Boolean(source) && fitsAnotherItemOfType(phase, source.type);
+  const source = itemsOf(phase)[index];
+  return Boolean(source) && fitsAnotherItemOfType(phase, source.type);
 }
 
 /**
@@ -149,13 +149,13 @@ export function canDuplicateItemAt(phase, index) {
  *   the limit of its type
  */
 export function addItem(phase) {
-    if (!canAddItem(phase)) {
-        return null;
-    }
-    const item = newSemanticDifferentialItem();
-    itemsOf(phase).push(item);
-    selectNewContextItem(phase, item.key);
-    return item;
+  if (!canAddItem(phase)) {
+    return null;
+  }
+  const item = newSemanticDifferentialItem();
+  itemsOf(phase).push(item);
+  selectNewContextItem(phase, item.key);
+  return item;
 }
 
 /**
@@ -165,16 +165,16 @@ export function addItem(phase) {
  *   phase already holds the limit of its type
  */
 export function duplicateItemAt(phase, index) {
-    if (!canDuplicateItemAt(phase, index)) {
-        return null;
-    }
-    const items = itemsOf(phase);
-    const source = items[index];
-    const copy = structuredClone(source);
-    copy.key = newKey();
-    items.splice(index + 1, 0, copy);
-    selectNewContextItem(phase, copy.key);
-    return copy;
+  if (!canDuplicateItemAt(phase, index)) {
+    return null;
+  }
+  const items = itemsOf(phase);
+  const source = items[index];
+  const copy = structuredClone(source);
+  copy.key = newKey();
+  items.splice(index + 1, 0, copy);
+  selectNewContextItem(phase, copy.key);
+  return copy;
 }
 
 /**
@@ -183,12 +183,12 @@ export function duplicateItemAt(phase, index) {
  * @returns {object|null} the deleted item
  */
 export function removeItemAt(phase, index) {
-    const [removed] = index >= 0 ? itemsOf(phase).splice(index, 1) : [];
-    if (!removed) {
-        return null;
-    }
-    forgetContextItem(phase, removed.key);
-    return removed;
+  const [removed] = index >= 0 ? itemsOf(phase).splice(index, 1) : [];
+  if (!removed) {
+    return null;
+  }
+  forgetContextItem(phase, removed.key);
+  return removed;
 }
 
 /**
@@ -198,15 +198,15 @@ export function removeItemAt(phase, index) {
  * invalid team size becomes the default.
  */
 export function updatePhaseMode(phase) {
-    if (phase.mode !== "team") {
-        phase.mode = "individual";
-        phase.grouping_algorithm = null;
-    }
-    if (!Number.isInteger(phase.stdntAmount) || phase.stdntAmount < 1) {
-        phase.stdntAmount = DEFAULT_TEAM_SIZE;
-    }
-    phase.chat = phase.chat !== false;
-    phase.anonymous = phase.anonymous !== false;
+  if (phase.mode !== 'team') {
+    phase.mode = 'individual';
+    phase.grouping_algorithm = null;
+  }
+  if (!Number.isInteger(phase.stdntAmount) || phase.stdntAmount < 1) {
+    phase.stdntAmount = DEFAULT_TEAM_SIZE;
+  }
+  phase.chat = phase.chat !== false;
+  phase.anonymous = phase.anonymous !== false;
 }
 
 /**
@@ -215,13 +215,13 @@ export function updatePhaseMode(phase) {
  * @returns {Array<{ key: string, number: number }>}
  */
 export function previousPhaseChoices(design, phaseIndex) {
-    const phases = Array.isArray(design?.phases) ? design.phases : [];
-    return phases.slice(0, Math.max(0, phaseIndex))
-        .map((phase, index) => ({ key: phase.key, number: index + 1 }));
+  const phases = Array.isArray(design?.phases) ? design.phases : [];
+  return phases.slice(0, Math.max(0, phaseIndex))
+    .map((phase, index) => ({ key: phase.key, number: index + 1 }));
 }
 
 export function isPreviousPhaseSelected(phase, phaseKey) {
-    return Array.isArray(phase?.prevPhasesResponse) && phase.prevPhasesResponse.includes(phaseKey);
+  return Array.isArray(phase?.prevPhasesResponse) && phase.prevPhasesResponse.includes(phaseKey);
 }
 
 /**
@@ -229,16 +229,16 @@ export function isPreviousPhaseSelected(phase, phaseKey) {
  * design's order.
  */
 export function togglePreviousPhase(design, phase, phaseKey) {
-    const current = Array.isArray(phase.prevPhasesResponse) ? phase.prevPhasesResponse : [];
-    const selected = new Set(current);
-    if (selected.has(phaseKey)) {
-        selected.delete(phaseKey);
-    } else {
-        selected.add(phaseKey);
-    }
-    phase.prevPhasesResponse = phasesOf(design)
-        .map(candidate => candidate.key)
-        .filter(key => selected.has(key));
+  const current = Array.isArray(phase.prevPhasesResponse) ? phase.prevPhasesResponse : [];
+  const selected = new Set(current);
+  if (selected.has(phaseKey)) {
+    selected.delete(phaseKey);
+  } else {
+    selected.add(phaseKey);
+  }
+  phase.prevPhasesResponse = phasesOf(design)
+    .map(candidate => candidate.key)
+    .filter(key => selected.has(key));
 }
 
 /**
@@ -246,6 +246,6 @@ export function togglePreviousPhase(design, phase, phaseKey) {
  * least one: the server would refuse the document.
  */
 export function hasInvalidGroupSize(phases) {
-    return Array.isArray(phases) && phases.some(phase => phase?.mode === "team"
+  return Array.isArray(phases) && phases.some(phase => phase?.mode === 'team'
         && (!Number.isInteger(phase.stdntAmount) || phase.stdntAmount < 1));
 }

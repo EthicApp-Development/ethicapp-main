@@ -9,22 +9,22 @@
 //
 // Each type has its own translation keys, so the message can name it; a type
 // without its own keys gets a message that names only the limit.
-import { itemLimitPerPhase } from "@ethicapp/common/item-type-limits.js";
+import { itemLimitPerPhase } from '@ethicapp/common/item-type-limits.js';
 
 const TOO_MANY_ITEMS_MESSAGES = Object.freeze({
-    "semantic-differential": "design_error_too_many_semantic_differentials",
-    "rankable-list":         "design_error_too_many_rankable_lists",
+  'semantic-differential': 'design_error_too_many_semantic_differentials',
+  'rankable-list':         'design_error_too_many_rankable_lists',
 });
-const TOO_MANY_ITEMS_MESSAGE = "design_error_too_many_items_of_type";
+const TOO_MANY_ITEMS_MESSAGE = 'design_error_too_many_items_of_type';
 
 // Only types the editor can add or copy need a note.
 const LIMIT_REACHED_NOTES = Object.freeze({
-    "semantic-differential": "design_item_limit_semantic_differential",
+  'semantic-differential': 'design_item_limit_semantic_differential',
 });
-const LIMIT_REACHED_NOTE = "design_item_limit_reached";
+const LIMIT_REACHED_NOTE = 'design_item_limit_reached';
 
 function ownValue(map, type) {
-    return typeof type === "string" && Object.hasOwn(map, type) ? map[type] : null;
+  return typeof type === 'string' && Object.hasOwn(map, type) ? map[type] : null;
 }
 
 /**
@@ -35,11 +35,11 @@ function ownValue(map, type) {
  * @returns {{ key: string, params: { limit: number|null } }}
  */
 export function tooManyItemsMessage(error) {
-    const limit = Number.isInteger(error?.limit) ? error.limit : itemLimitPerPhase(error?.type);
-    return {
-        key:    ownValue(TOO_MANY_ITEMS_MESSAGES, error?.type) ?? TOO_MANY_ITEMS_MESSAGE,
-        params: { limit },
-    };
+  const limit = Number.isInteger(error?.limit) ? error.limit : itemLimitPerPhase(error?.type);
+  return {
+    key:    ownValue(TOO_MANY_ITEMS_MESSAGES, error?.type) ?? TOO_MANY_ITEMS_MESSAGE,
+    params: { limit },
+  };
 }
 
 /**
@@ -49,9 +49,9 @@ export function tooManyItemsMessage(error) {
  * @returns {{ key: string, params: { limit: number } }|null}
  */
 export function itemLimitReachedNote(type) {
-    const limit = itemLimitPerPhase(type);
-    if (limit === null) {
-        return null;
-    }
-    return { key: ownValue(LIMIT_REACHED_NOTES, type) ?? LIMIT_REACHED_NOTE, params: { limit } };
+  const limit = itemLimitPerPhase(type);
+  if (limit === null) {
+    return null;
+  }
+  return { key: ownValue(LIMIT_REACHED_NOTES, type) ?? LIMIT_REACHED_NOTE, params: { limit } };
 }

@@ -29,25 +29,25 @@
 // `shared` and `archived` are flags beside the status, not statuses: an
 // archived design keeps its status in the Archived tab.
 
-import { launchStatsByDesign } from "@ethicapp/teacher-helpers/launch-design-list.js";
+import { launchStatsByDesign } from '@ethicapp/teacher-helpers/launch-design-list.js';
 import {
-    isListedDesignAvailable,
-    isListedDesignValid,
-    listedDesignErrorCount,
-} from "@ethicapp/teacher-helpers/listed-design.js";
+  isListedDesignAvailable,
+  isListedDesignValid,
+  listedDesignErrorCount,
+} from '@ethicapp/teacher-helpers/listed-design.js';
 
-export const DESIGN_STATUS_READY = "ready";
-export const DESIGN_STATUS_ERRORS = "errors";
-export const DESIGN_STATUS_IN_USE = "in-use";
-export const DESIGN_STATUS_UNAVAILABLE = "unavailable";
+export const DESIGN_STATUS_READY = 'ready';
+export const DESIGN_STATUS_ERRORS = 'errors';
+export const DESIGN_STATUS_IN_USE = 'in-use';
+export const DESIGN_STATUS_UNAVAILABLE = 'unavailable';
 
-export const IMPORT_STATE_IMPORTABLE = "importable";
-export const IMPORT_STATE_IMPORTED = "imported";
-export const IMPORT_STATE_NOT_IMPORTABLE = "not-importable";
+export const IMPORT_STATE_IMPORTABLE = 'importable';
+export const IMPORT_STATE_IMPORTED = 'imported';
+export const IMPORT_STATE_NOT_IMPORTABLE = 'not-importable';
 
 function designIdOf(value) {
-    const id = Number(value);
-    return Number.isInteger(id) && id > 0 ? id : null;
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 /**
@@ -55,7 +55,7 @@ function designIdOf(value) {
  * (#1325), or 0 when the answer does not carry them.
  */
 export function countDesignErrors(design) {
-    return listedDesignErrorCount(design);
+  return listedDesignErrorCount(design);
 }
 
 /**
@@ -64,11 +64,11 @@ export function countDesignErrors(design) {
  * @returns {Map<number, number>}
  */
 export function activityCountsByDesign(activities) {
-    const counts = new Map();
-    for (const [designId, { count }] of launchStatsByDesign(activities)) {
-        counts.set(designId, count);
-    }
-    return counts;
+  const counts = new Map();
+  for (const [designId, { count }] of launchStatsByDesign(activities)) {
+    counts.set(designId, count);
+  }
+  return counts;
 }
 
 /**
@@ -92,47 +92,47 @@ export function activityCountsByDesign(activities) {
  *   when its status is "errors" or "unavailable".
  */
 export function deriveDesignStatus(design, activityCounts = new Map()) {
-    const activityCount = activityCounts.get(designIdOf(design?.id)) || 0;
-    const inUse = activityCount > 0 || design?.inUse === true;
-    const hasErrors = !isListedDesignValid(design);
+  const activityCount = activityCounts.get(designIdOf(design?.id)) || 0;
+  const inUse = activityCount > 0 || design?.inUse === true;
+  const hasErrors = !isListedDesignValid(design);
 
-    let status = DESIGN_STATUS_READY;
-    if (!isListedDesignAvailable(design)) {
-        status = DESIGN_STATUS_UNAVAILABLE;
-    } else if (hasErrors) {
-        status = DESIGN_STATUS_ERRORS;
-    } else if (inUse) {
-        status = DESIGN_STATUS_IN_USE;
-    }
+  let status = DESIGN_STATUS_READY;
+  if (!isListedDesignAvailable(design)) {
+    status = DESIGN_STATUS_UNAVAILABLE;
+  } else if (hasErrors) {
+    status = DESIGN_STATUS_ERRORS;
+  } else if (inUse) {
+    status = DESIGN_STATUS_IN_USE;
+  }
 
-    return {
-        status,
-        errorCount: status === DESIGN_STATUS_ERRORS ? countDesignErrors(design) : 0,
-        activityCount,
-        inUse,
-        shared:     design?.visibility === "public" || design?.public === true,
-        archived:   design?.archived === true,
-        own:        design?.userOwned === true,
-    };
+  return {
+    status,
+    errorCount: status === DESIGN_STATUS_ERRORS ? countDesignErrors(design) : 0,
+    activityCount,
+    inUse,
+    shared:     design?.visibility === 'public' || design?.public === true,
+    archived:   design?.archived === true,
+    own:        design?.userOwned === true,
+  };
 }
 
 function isPreferredCopy(candidate, current, sharedId) {
-    if (!current) {
-        return true;
-    }
-    // A direct import beats a copy of a copy; an active copy beats an archived
-    // one; then the newest.
-    const directCandidate = designIdOf(candidate.importedFromDesignId) === sharedId;
-    const directCurrent = designIdOf(current.importedFromDesignId) === sharedId;
-    if (directCandidate !== directCurrent) {
-        return directCandidate;
-    }
-    const activeCandidate = candidate.archived !== true;
-    const activeCurrent = current.archived !== true;
-    if (activeCandidate !== activeCurrent) {
-        return activeCandidate;
-    }
-    return (designIdOf(candidate.id) ?? 0) > (designIdOf(current.id) ?? 0);
+  if (!current) {
+    return true;
+  }
+  // A direct import beats a copy of a copy; an active copy beats an archived
+  // one; then the newest.
+  const directCandidate = designIdOf(candidate.importedFromDesignId) === sharedId;
+  const directCurrent = designIdOf(current.importedFromDesignId) === sharedId;
+  if (directCandidate !== directCurrent) {
+    return directCandidate;
+  }
+  const activeCandidate = candidate.archived !== true;
+  const activeCurrent = current.archived !== true;
+  if (activeCandidate !== activeCurrent) {
+    return activeCandidate;
+  }
+  return (designIdOf(candidate.id) ?? 0) > (designIdOf(current.id) ?? 0);
 }
 
 /**
@@ -143,25 +143,25 @@ function isPreferredCopy(candidate, current, sharedId) {
  * @returns {Map<number, object>}
  */
 export function importedCopiesBySource(designs) {
-    const copies = new Map();
-    for (const design of Array.isArray(designs) ? designs : []) {
-        if (design?.userOwned !== true) {
-            continue;
-        }
-        const sources = new Set([
-            designIdOf(design.importedFromDesignId),
-            designIdOf(design.originalDesignId),
-        ]);
-        for (const sharedId of sources) {
-            if (sharedId === null || sharedId === designIdOf(design.id)) {
-                continue;
-            }
-            if (isPreferredCopy(design, copies.get(sharedId), sharedId)) {
-                copies.set(sharedId, design);
-            }
-        }
+  const copies = new Map();
+  for (const design of Array.isArray(designs) ? designs : []) {
+    if (design?.userOwned !== true) {
+      continue;
     }
-    return copies;
+    const sources = new Set([
+      designIdOf(design.importedFromDesignId),
+      designIdOf(design.originalDesignId),
+    ]);
+    for (const sharedId of sources) {
+      if (sharedId === null || sharedId === designIdOf(design.id)) {
+        continue;
+      }
+      if (isPreferredCopy(design, copies.get(sharedId), sharedId)) {
+        copies.set(sharedId, design);
+      }
+    }
+  }
+  return copies;
 }
 
 /**
@@ -170,7 +170,7 @@ export function importedCopiesBySource(designs) {
  * @param {Map<number, object>} copies - From `importedCopiesBySource`.
  */
 export function findImportedCopy(sharedDesign, copies) {
-    return copies?.get(designIdOf(sharedDesign?.id)) || null;
+  return copies?.get(designIdOf(sharedDesign?.id)) || null;
 }
 
 /**
@@ -181,12 +181,12 @@ export function findImportedCopy(sharedDesign, copies) {
  * @returns {{ state: string, copy: object|null }}
  */
 export function deriveImportState(sharedDesign, copies) {
-    const copy = findImportedCopy(sharedDesign, copies);
-    if (copy) {
-        return { state: IMPORT_STATE_IMPORTED, copy };
-    }
-    if (sharedDesign?.importable === false) {
-        return { state: IMPORT_STATE_NOT_IMPORTABLE, copy: null };
-    }
-    return { state: IMPORT_STATE_IMPORTABLE, copy: null };
+  const copy = findImportedCopy(sharedDesign, copies);
+  if (copy) {
+    return { state: IMPORT_STATE_IMPORTED, copy };
+  }
+  if (sharedDesign?.importable === false) {
+    return { state: IMPORT_STATE_NOT_IMPORTABLE, copy: null };
+  }
+  return { state: IMPORT_STATE_IMPORTABLE, copy: null };
 }

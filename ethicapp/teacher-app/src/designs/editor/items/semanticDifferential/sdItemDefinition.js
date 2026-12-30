@@ -5,8 +5,8 @@
 // two store the same definition for the same edits
 // (canonical-schemas/items/semantic-differential/definition-v1.schema.json).
 import {
-    MIN_JUSTIFICATION_LENGTH,
-} from "@ethicapp/common/design-templates/sd.template.js";
+  MIN_JUSTIFICATION_LENGTH,
+} from '@ethicapp/common/design-templates/sd.template.js';
 
 /** The fewest and most points the editor's scale buttons reach. */
 export const SD_SCALE_POINTS = Object.freeze({ MIN: 2, MAX: 10 });
@@ -17,22 +17,22 @@ export const SD_SCALE_POINTS = Object.freeze({ MIN: 2, MAX: 10 });
  * @returns {number[]}
  */
 export function scaleOptions(points) {
-    return Array.from({ length: Number.isInteger(points) ? points : 0 }, (_, i) => i + 1);
+  return Array.from({ length: Number.isInteger(points) ? points : 0 }, (_, i) => i + 1);
 }
 
 /** One point more, up to the maximum. */
 export function addScaleTick(points) {
-    return Math.min(SD_SCALE_POINTS.MAX, points + 1);
+  return Math.min(SD_SCALE_POINTS.MAX, points + 1);
 }
 
 /** One point fewer, down to the minimum. */
 export function removeScaleTick(points) {
-    return Math.max(SD_SCALE_POINTS.MIN, points - 1);
+  return Math.max(SD_SCALE_POINTS.MIN, points - 1);
 }
 
 /** Whether a text is missing or only whitespace, as the editor marks it. */
 export function isBlankText(value) {
-    return typeof value !== "string" || value.trim() === "";
+  return typeof value !== 'string' || value.trim() === '';
 }
 
 /**
@@ -42,7 +42,7 @@ export function isBlankText(value) {
  * @returns {boolean}
  */
 export function isMinimumLengthTooShort(definition) {
-    return Boolean(definition?.just_required
+  return Boolean(definition?.just_required
         && definition.justification_minimum_length_required
         && (!Number.isInteger(definition.min_just_length)
             || definition.min_just_length < MIN_JUSTIFICATION_LENGTH));
@@ -59,18 +59,18 @@ export function isMinimumLengthTooShort(definition) {
  * @returns {object}
  */
 export function normalizeJustificationSettings(definition) {
-    const normalized = { ...definition };
-    if (!normalized.just_required) {
-        normalized.justification_minimum_length_required = false;
-        normalized.min_just_length = 0;
-        return normalized;
-    }
-    if (normalized.justification_minimum_length_required
-        && !Number.isInteger(normalized.min_just_length)) {
-        normalized.min_just_length = MIN_JUSTIFICATION_LENGTH;
-    }
-    if (!normalized.justification_minimum_length_required) {
-        normalized.min_just_length = 0;
-    }
+  const normalized = { ...definition };
+  if (!normalized.just_required) {
+    normalized.justification_minimum_length_required = false;
+    normalized.min_just_length = 0;
     return normalized;
+  }
+  if (normalized.justification_minimum_length_required
+        && !Number.isInteger(normalized.min_just_length)) {
+    normalized.min_just_length = MIN_JUSTIFICATION_LENGTH;
+  }
+  if (!normalized.justification_minimum_length_required) {
+    normalized.min_just_length = 0;
+  }
+  return normalized;
 }

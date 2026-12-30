@@ -11,83 +11,83 @@
 // them with the stored document.
 
 import {
-    caseAnalysisErrorKey,
-    caseAnalysisState,
-    isCaseAnalysisInFlight,
-} from "@ethicapp/teacher-helpers/case-analyses.js";
-import { claimTypologyUnitsReasonKey, tutorModeNote, tutorPhaseNotes } from "../../../dashboard/rail/tutorModes.js";
+  caseAnalysisErrorKey,
+  caseAnalysisState,
+  isCaseAnalysisInFlight,
+} from '@ethicapp/teacher-helpers/case-analyses.js';
+import { claimTypologyUnitsReasonKey, tutorModeNote, tutorPhaseNotes } from '../../../dashboard/rail/tutorModes.js';
 
-export const CLAIM_TYPOLOGY_SERVICE_ID = "case-analyst-claim-typology";
-export const CLAIM_TYPOLOGY_SCHEMA = "claim-typology/v1";
-export const EVIDENCE_INVENTORY_SERVICE_ID = "case-analyst-evidence-inventory";
+export const CLAIM_TYPOLOGY_SERVICE_ID = 'case-analyst-claim-typology';
+export const CLAIM_TYPOLOGY_SCHEMA = 'claim-typology/v1';
+export const EVIDENCE_INVENTORY_SERVICE_ID = 'case-analyst-evidence-inventory';
 
 // How often the design view reads the analysis while a generation is in flight.
 export const CLAIM_TYPOLOGY_POLL_INTERVAL_MS = 5000;
 
 const STANCES = Object.freeze({
-    in_favor:    { key: "claim_typology_stance_in_favor", labelClass: "label-success" },
-    against:     { key: "claim_typology_stance_against", labelClass: "label-danger" },
-    alternative: { key: "claim_typology_stance_alternative", labelClass: "label-info" },
-    conditional: { key: "claim_typology_stance_conditional", labelClass: "label-warning" },
+  in_favor:    { key: 'claim_typology_stance_in_favor', labelClass: 'label-success' },
+  against:     { key: 'claim_typology_stance_against', labelClass: 'label-danger' },
+  alternative: { key: 'claim_typology_stance_alternative', labelClass: 'label-info' },
+  conditional: { key: 'claim_typology_stance_conditional', labelClass: 'label-warning' },
 });
 
 const UNKNOWN_STANCE = Object.freeze({
-    key:        "claim_typology_stance_unknown",
-    labelClass: "label-default",
+  key:        'claim_typology_stance_unknown',
+  labelClass: 'label-default',
 });
 
 // The answers of POST .../generate, as DesignAnalysesService reports them.
 const GENERATE_NOTICES = Object.freeze({
-    "busy":           { type: "warning", key: "case_analysis_generate_busy" },
-    "disabled":       { type: "warning", key: "claim_typology_generate_disabled" },
-    "not-applicable": { type: "warning", key: "claim_typology_generate_not_applicable" },
-    "changed":        { type: "warning", key: "claim_typology_generate_changed" },
-    "error":          { type: "danger", key: "case_analysis_generate_failed" },
+  'busy':           { type: 'warning', key: 'case_analysis_generate_busy' },
+  'disabled':       { type: 'warning', key: 'claim_typology_generate_disabled' },
+  'not-applicable': { type: 'warning', key: 'claim_typology_generate_not_applicable' },
+  'changed':        { type: 'warning', key: 'claim_typology_generate_changed' },
+  'error':          { type: 'danger', key: 'case_analysis_generate_failed' },
 });
 
 function isPlainObject(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value);
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 export function claimTypologyStance(stance) {
-    return Object.hasOwn(STANCES, stance) ? STANCES[stance] : UNKNOWN_STANCE;
+  return Object.hasOwn(STANCES, stance) ? STANCES[stance] : UNKNOWN_STANCE;
 }
 
 // The facts of an evidence-inventory/v1 document, by id.
 export function evidenceFactsById(inventory) {
-    const facts = Array.isArray(inventory?.facts) ? inventory.facts : [];
-    return Object.fromEntries(facts
-        .filter(fact => isPlainObject(fact) && typeof fact.id === "string")
-        .map(fact => [fact.id, { label: fact.label ?? null, statement: fact.statement ?? null }]));
+  const facts = Array.isArray(inventory?.facts) ? inventory.facts : [];
+  return Object.fromEntries(facts
+    .filter(fact => isPlainObject(fact) && typeof fact.id === 'string')
+    .map(fact => [fact.id, { label: fact.label ?? null, statement: fact.statement ?? null }]));
 }
 
 // Whether any claim type of the document cites the evidence inventory.
 export function citesEvidence(document) {
-    const typologies = Array.isArray(document?.typologies) ? document.typologies : [];
-    return typologies.some(typology => (Array.isArray(typology?.types) ? typology.types : [])
-        .some(type => Array.isArray(type?.relatedEvidenceIds)
+  const typologies = Array.isArray(document?.typologies) ? document.typologies : [];
+  return typologies.some(typology => (Array.isArray(typology?.types) ? typology.types : [])
+    .some(type => Array.isArray(type?.relatedEvidenceIds)
             && type.relatedEvidenceIds.length > 0));
 }
 
 function evidenceView(ids, facts) {
-    return (Array.isArray(ids) ? ids : [])
-        .map(id => ({ id, statement: facts[id]?.statement ?? null }));
+  return (Array.isArray(ids) ? ids : [])
+    .map(id => ({ id, statement: facts[id]?.statement ?? null }));
 }
 
 function typologyView(typology, facts) {
-    const types = Array.isArray(typology?.types) ? typology.types : [];
+  const types = Array.isArray(typology?.types) ? typology.types : [];
 
-    return {
-        focalAction: typology?.focalAction ?? "",
-        types:       types.filter(isPlainObject).map(type => ({
-            id:               type.id ?? "",
-            label:            type.label ?? "",
-            description:      type.description ?? "",
-            exampleStatement: type.exampleStatement ?? null,
-            stance:           claimTypologyStance(type.stance),
-            evidence:         evidenceView(type.relatedEvidenceIds, facts),
-        })),
-    };
+  return {
+    focalAction: typology?.focalAction ?? '',
+    types:       types.filter(isPlainObject).map(type => ({
+      id:               type.id ?? '',
+      label:            type.label ?? '',
+      description:      type.description ?? '',
+      exampleStatement: type.exampleStatement ?? null,
+      stance:           claimTypologyStance(type.stance),
+      evidence:         evidenceView(type.relatedEvidenceIds, facts),
+    })),
+  };
 }
 
 /**
@@ -104,24 +104,24 @@ function typologyView(typology, facts) {
  * @param {Object} [args.tutorModes] - The backend's `{ [unit id]: { mode, reason } }`.
  */
 export function claimTypologyQuestions({ units, document = null, facts = {}, tutorModes = {} }) {
-    const typologies = Array.isArray(document?.typologies) ? document.typologies : [];
-    const byId = new Map(typologies
-        .filter(typology => isPlainObject(typology) && typeof typology.questionId === "string")
-        .map(typology => [typology.questionId, typology]));
+  const typologies = Array.isArray(document?.typologies) ? document.typologies : [];
+  const byId = new Map(typologies
+    .filter(typology => isPlainObject(typology) && typeof typology.questionId === 'string')
+    .map(typology => [typology.questionId, typology]));
 
-    return (Array.isArray(units) ? units : []).map((unit) => {
-        const typology = byId.get(unit.id) ?? null;
+  return (Array.isArray(units) ? units : []).map((unit) => {
+    const typology = byId.get(unit.id) ?? null;
 
-        return {
-            id:             unit.id,
-            phaseNumber:    unit.phaseNumber,
-            questionNumber: unit.questionNumber,
-            text:           unit.text,
-            typology:       typology ? typologyView(typology, facts) : null,
-            outOfDate:      Boolean(typology) && typology.questionTextHash !== unit.textHash,
-            tutorMode:      tutorModeNote(tutorModes?.[unit.id]),
-        };
-    });
+    return {
+      id:             unit.id,
+      phaseNumber:    unit.phaseNumber,
+      questionNumber: unit.questionNumber,
+      text:           unit.text,
+      typology:       typology ? typologyView(typology, facts) : null,
+      outOfDate:      Boolean(typology) && typology.questionTextHash !== unit.textHash,
+      tutorMode:      tutorModeNote(tutorModes?.[unit.id]),
+    };
+  });
 }
 
 /**
@@ -134,33 +134,33 @@ export function claimTypologyQuestions({ units, document = null, facts = {}, tut
  * are not listed as awaiting a typology.
  */
 export function claimTypologyView({ analysis, questions, unitsReason = null, tutorPhases = [] }) {
-    const missing = questions.filter(question => !question.typology);
-    const byPhase = {};
-    for (const question of questions) {
-        (byPhase[question.phaseNumber] ??= []).push(question);
-    }
+  const missing = questions.filter(question => !question.typology);
+  const byPhase = {};
+  for (const question of questions) {
+    (byPhase[question.phaseNumber] ??= []).push(question);
+  }
 
-    return {
-        state:          analysis ? caseAnalysisState(analysis) : "none",
-        inFlight:       isCaseAnalysisInFlight(analysis),
-        byPhase,
-        outOfDateCount: questions.filter(question => question.outOfDate).length,
-        missingCount:   analysis?.document ? missing.length : 0,
-        unitsReasonKey: questions.length === 0 ? claimTypologyUnitsReasonKey(unitsReason) : null,
-        phaseNotes:     tutorPhaseNotes(tutorPhases),
-    };
+  return {
+    state:          analysis ? caseAnalysisState(analysis) : 'none',
+    inFlight:       isCaseAnalysisInFlight(analysis),
+    byPhase,
+    outOfDateCount: questions.filter(question => question.outOfDate).length,
+    missingCount:   analysis?.document ? missing.length : 0,
+    unitsReasonKey: questions.length === 0 ? claimTypologyUnitsReasonKey(unitsReason) : null,
+    phaseNotes:     tutorPhaseNotes(tutorPhases),
+  };
 }
 
 // The translation key that explains an error code of the typology.
 // Analyses of cases and designs share the adapters' error codes, so the
 // mapping lives in one place (ERROR_KEYS in case-analyses.js).
 export function claimTypologyErrorKey(errorCode) {
-    return caseAnalysisErrorKey(errorCode);
+  return caseAnalysisErrorKey(errorCode);
 }
 
 // The notice for an answer of the generate endpoint other than "accepted".
 export function claimTypologyGenerateNotice(outcome) {
-    return GENERATE_NOTICES[outcome] ?? GENERATE_NOTICES.error;
+  return GENERATE_NOTICES[outcome] ?? GENERATE_NOTICES.error;
 }
 
 /**
@@ -169,7 +169,7 @@ export function claimTypologyGenerateNotice(outcome) {
  * questions, its service is usable, and no fresh generation is in flight.
  */
 export function canGenerateClaimTypology({ design, analysis, units, producerUsable }) {
-    return design?.userOwned === true
+  return design?.userOwned === true
         && Boolean(design.caseId)
         && Array.isArray(units) && units.length > 0
         && producerUsable === true

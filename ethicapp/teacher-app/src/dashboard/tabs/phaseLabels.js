@@ -5,25 +5,25 @@
 // the known names. Anything else has no label.
 
 const PHASE_MODE_LABEL_KEYS = Object.freeze({
-    individual: "individual",
-    team:       "team",
+  individual: 'individual',
+  team:       'team',
 });
 
 const GROUPING_ALGORITHM_LABEL_KEYS = Object.freeze({
-    random:   "random",
-    preserve: "preserve",
+  random:   'random',
+  preserve: 'preserve',
 });
 
 function labelKey(keys, value) {
-    return typeof value === "string" && Object.hasOwn(keys, value) ? keys[value] : null;
+  return typeof value === 'string' && Object.hasOwn(keys, value) ? keys[value] : null;
 }
 
 // The translation key of a phase mode ("individual" or "team"), or null.
 export function phaseModeLabelKey(mode) {
-    return labelKey(PHASE_MODE_LABEL_KEYS, mode);
+  return labelKey(PHASE_MODE_LABEL_KEYS, mode);
 }
 
 // The translation key of a grouping algorithm ("random" or "preserve"), or null.
 export function groupingAlgorithmLabelKey(algorithm) {
-    return labelKey(GROUPING_ALGORITHM_LABEL_KEYS, algorithm);
+  return labelKey(GROUPING_ALGORITHM_LABEL_KEYS, algorithm);
 }

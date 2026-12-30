@@ -16,34 +16,34 @@
 //   (#1438);
 // - anything else is a generic failure.
 export function designSaveErrorMessageKey(error) {
-    const code = error?.data?.code;
-    if (error?.status === 400 && code === "INVALID_SERVICE_CONFIGURATION") {
-        return "save_design_invalid_service_settings";
-    }
-    if (isInvalidDesignDocumentError(error)) {
-        return "save_design_invalid_document";
-    }
-    if (isMissingCaseInputsSaveError(error)) {
-        return "save_design_missing_case_inputs";
-    }
-    if (isCaseNotAvailableError(error)) {
-        return "save_design_case_not_available";
-    }
-    if (isDesignCaseLockedError(error)) {
-        return "save_design_case_locked";
-    }
-    if (isDesignChangedError(error)) {
-        return "save_design_changed";
-    }
+  const code = error?.data?.code;
+  if (error?.status === 400 && code === 'INVALID_SERVICE_CONFIGURATION') {
+    return 'save_design_invalid_service_settings';
+  }
+  if (isInvalidDesignDocumentError(error)) {
+    return 'save_design_invalid_document';
+  }
+  if (isMissingCaseInputsSaveError(error)) {
+    return 'save_design_missing_case_inputs';
+  }
+  if (isCaseNotAvailableError(error)) {
+    return 'save_design_case_not_available';
+  }
+  if (isDesignCaseLockedError(error)) {
+    return 'save_design_case_locked';
+  }
+  if (isDesignChangedError(error)) {
+    return 'save_design_changed';
+  }
 
-    return "save_design_failure";
+  return 'save_design_failure';
 }
 
 // Whether the save was refused because of its case (#924): the case does not
 // exist, was archived, or is another teacher's private case. The editor then
 // clears the case, so the teacher can pick another one or save without one.
 export function isCaseNotAvailableError(error) {
-    return error?.status === 404 && error?.data?.code === "CASE_NOT_AVAILABLE";
+  return error?.status === 404 && error?.data?.code === 'CASE_NOT_AVAILABLE';
 }
 
 // Whether the save was refused because it changed the case or the language
@@ -51,7 +51,7 @@ export function isCaseNotAvailableError(error) {
 // design, so they stay as they are. The editor then shows them read-only, as
 // they were stored.
 export function isDesignCaseLockedError(error) {
-    return error?.status === 409 && error?.data?.code === "DESIGN_CASE_LOCKED";
+  return error?.status === 409 && error?.data?.code === 'DESIGN_CASE_LOCKED';
 }
 
 // Whether the save was refused because the design changed since the editor
@@ -59,14 +59,14 @@ export function isDesignCaseLockedError(error) {
 // an activity raised its content revision. Nothing was saved; the editor
 // offers to reload the stored design, and never overwrites it.
 export function isDesignChangedError(error) {
-    return error?.status === 409 && error?.data?.code === "DESIGN_CHANGED";
+  return error?.status === 409 && error?.data?.code === 'DESIGN_CHANGED';
 }
 
 // Whether the save was refused because a service of the design needs a case
 // analysis that is not ready (#1220). The editor then shows the errors next
 // to each service's configuration.
 export function isMissingCaseInputsSaveError(error) {
-    return error?.status === 400 && error?.data?.code === "MISSING_CASE_INPUTS";
+  return error?.status === 400 && error?.data?.code === 'MISSING_CASE_INPUTS';
 }
 
 // Whether the save was refused because the document is not a well-formed
@@ -74,11 +74,11 @@ export function isMissingCaseInputsSaveError(error) {
 // server sent (`errors`, each `{ code, path, phaseKey?, itemKey? }`) as the
 // reasons the save failed (#1329).
 export function isInvalidDesignDocumentError(error) {
-    return error?.status === 400 && error?.data?.code === "INVALID_DESIGN_DOCUMENT";
+  return error?.status === 400 && error?.data?.code === 'INVALID_DESIGN_DOCUMENT';
 }
 
 // The shape errors of a refused save, or an empty list.
 export function invalidDesignDocumentErrors(error) {
-    const errors = isInvalidDesignDocumentError(error) ? error.data.errors : null;
-    return Array.isArray(errors) ? errors : [];
+  const errors = isInvalidDesignDocumentError(error) ? error.data.errors : null;
+  return Array.isArray(errors) ? errors : [];
 }
