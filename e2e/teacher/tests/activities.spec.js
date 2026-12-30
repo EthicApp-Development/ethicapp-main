@@ -2,8 +2,8 @@
 // search in the URL, "Mostrar más", each row's action and "⋯" menu, archive
 // and restore with their notices, copying the code, and the empty page.
 // Written against the AngularJS page (`/home#!/activities`, epic #1046) for
-// epic #1503, so the React page of sub-issue 03 (#1579) is checked against
-// them before its route switches: only support/activities.js changes then.
+// epic #1503; the React page of sub-issue 03 (#1579) passes them with only
+// support/activities.js changed. The old hash URL redirects to it.
 //
 // Each test makes its own activities through the API, with a description
 // unique to the run, the project and the test, and finds its rows by it.
@@ -12,7 +12,7 @@ import * as api from "../support/activity-api.js";
 import * as designApi from "../support/design-api.js";
 import { makeActivity, uniqueTitle } from "../support/activity-data.js";
 import { TeacherActivities } from "../support/activities.js";
-import { currentRoute, expectRoute } from "../support/app-routes.js";
+import { angularUrl, currentRoute, expectRoute } from "../support/app-routes.js";
 import { dashboardPath } from "../support/dashboard.js";
 
 // The tab each listed activity belongs to, by the API's account: archived
@@ -89,6 +89,17 @@ test.describe("activities tabs", () => {
         await activities.open({ tab: "archived" });
         await activities.expectCurrentTab("archived");
         await expect(activities.rowLink(archived.description)).toBeVisible();
+    });
+
+    test("an old /home#!/activities bookmark opens the React page with its query", async ({
+        page, t,
+    }) => {
+        const activities = new TeacherActivities(page, t);
+        await page.goto(angularUrl("/activities", { tab: "finished" }));
+        await expect.poll(() => new URL(page.url()).pathname).toBe("/teacher/activities");
+        await activities.expectLoaded();
+        await activities.expectQuery({ tab: "finished" });
+        await activities.expectCurrentTab("finished");
     });
 
     test("the head links to launching an activity and to the designs", async ({

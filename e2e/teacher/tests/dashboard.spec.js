@@ -68,7 +68,7 @@ test.describe("activity dashboard", () => {
 
         // Bookmarks and links of the AngularJS dashboard keep working. The
         // redirect replaces the history entry, so "Back" returns to the page
-        // before it.
+        // before it: the Activities page, itself redirected to React (#1579).
         await page.goto("/home#!/activities");
         await expect(page.getByRole("main")
             .getByRole("heading", { level: 2, name: t("activities_page_title") })).toBeVisible();
@@ -79,7 +79,7 @@ test.describe("activity dashboard", () => {
         await expect(dashboard.bar.getByRole("heading", { level: 2 })).toBeVisible();
 
         await page.goBack();
-        await expect(page).toHaveURL(/\/home#!\/activities$/);
+        await expect(page).toHaveURL(/\/teacher\/activities$/);
     });
 
     test("the activity bar's controls act only once held for 2.5 s", async ({

@@ -36,6 +36,11 @@ export const teacherRoutes = [
     children: [
       ...devRoutes,
       {
+        // The Activities page (#1579, epic #1503).
+        path: 'activities',
+        lazy: async () => ({ Component: (await import('../activities/list/ActivitiesPage.jsx')).default })
+      },
+      {
         // The launch wizard (#1581, epic #1503). React Router ranks these
         // static segments above the dashboard's `activities/:id`.
         path: 'activities/new',
@@ -49,6 +54,11 @@ export const teacherRoutes = [
         // The activity dashboard (#1527, epic #1502).
         path: 'activities/:id',
         lazy: async () => ({ Component: (await import('../dashboard/page/ActivityDashboardPage.jsx')).default })
+      },
+      {
+        // An activity's reports page (#1580, epic #1503).
+        path: 'activities/:id/reports',
+        lazy: async () => ({ Component: (await import('../activities/reports/ActivityReportsPage.jsx')).default })
       },
       {
         // The designs library and the create design page (#1553, epic #1505).

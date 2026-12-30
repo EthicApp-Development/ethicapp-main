@@ -84,7 +84,7 @@ describe('TeacherShell', () => {
     expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/home#!/profile');
   });
 
-  it('links the launch wizard and Designs through the router and the other sections to AngularJS, in a named navigation', async () => {
+  it('links the launch wizard, Activities and Designs through the router and the other sections to AngularJS, in a named navigation', async () => {
     renderShell();
 
     const navigation = screen.getByRole('navigation', { name: 'Teacher navigation' });
@@ -92,7 +92,7 @@ describe('TeacherShell', () => {
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Home', '/home#!/'],
       ['Launch Activity', '/activities/new'],
-      ['Activities', '/home#!/activities'],
+      ['Activities', '/activities'],
       ['Designs', '/designs'],
       ['Cases', '/home#!/cases']
     ]);
@@ -101,7 +101,7 @@ describe('TeacherShell', () => {
     await screen.findByRole('link', { name: 'Profesor Demo' });
   });
 
-  it('marks Activities, still an AngularJS link, on the activity dashboard (#1535)', () => {
+  it('marks Activities, a router link since #1579, on the activity dashboard (#1535)', () => {
     const router = createMemoryRouter([{
       path: '*',
       element: <TeacherSidebar id="sidebar" hidden={false} onNavigate={() => {}} />
@@ -113,7 +113,7 @@ describe('TeacherShell', () => {
     );
 
     const activities = screen.getByRole('link', { name: 'Activities' });
-    expect(activities).toHaveAttribute('href', '/home#!/activities');
+    expect(activities).toHaveAttribute('href', '/activities');
     expect(activities).toHaveAttribute('aria-current', 'page');
     expect(activities).toHaveClass('active');
     expect(screen.getByRole('link', { name: 'Launch Activity' })).not.toHaveAttribute('aria-current');

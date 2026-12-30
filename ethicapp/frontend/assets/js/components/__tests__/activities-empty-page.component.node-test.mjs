@@ -1,6 +1,6 @@
 // The activities-empty-page component (#1098, epic #1093): the page of a
-// teacher with no activities (#1053), shown by Actividades and the home, with
-// step 1 bound to `show-design-step`.
+// teacher with no activities (#1053), shown by the home, with step 1 bound
+// to `show-design-step`. The Activities page is React since #1579.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
@@ -25,9 +25,7 @@ describe("activities empty page component", () => {
         assert.doesNotMatch(template, /\bha\./u);
     });
 
-    it("is shown by Actividades and the home, each with its own design check", () => {
-        assert.ok(read("activity.index.html").includes(
-            'show-design-step="ap.showDesignStep"></activities-empty-page>'));
+    it("is shown by the home, with its own design check", () => {
         assert.ok(read("home.html").includes(
             'show-design-step="ha.showDesignStep"></activities-empty-page>'));
     });

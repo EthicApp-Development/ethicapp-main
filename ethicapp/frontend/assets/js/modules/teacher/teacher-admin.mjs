@@ -22,7 +22,6 @@ import { LanguageCatalogService } from "../../services/language-catalog.service.
 import { TagCatalogService } from "../../services/tag-catalog.service.js";
 import { TakeoutService } from "../../services/takeout.service.js";
 import { TeacherToastService } from "../../services/teacher-toast.service.js";
-import { ActivityReportsService } from "../../services/activity-reports.service.js";
 import UserProfileService from "../../services/user-profile.service.js";
 import { guardTranslationInstant } from "../../helpers/translation-id-guard.js";
 import {
@@ -54,7 +53,6 @@ app.factory("ActivityCatalogService", ["$http", ActivityCatalogService])
         ["$uibModal", "CaseAnalysesService", CaseAnalysisAddDialogService])
     .factory("CaseAnalysisRemoveDialogService",
         ["$uibModal", "CaseAnalysesService", CaseAnalysisRemoveDialogService])
-    .factory("ActivityReportsService", ["$http", ActivityReportsService])
     .factory("LanguageCatalogService", ["$http", "$translate", LanguageCatalogService])
     .factory("TagCatalogService", ["$http", "$translate", TagCatalogService])
     .factory("TakeoutService", ["$http", TakeoutService]);
@@ -72,10 +70,6 @@ import { LocalesController } from "../../controllers/common/locales.controller.j
 // The home's activities in progress and recently finished (#1098).
 import { HomeActivitiesController }
     from "../../controllers/teacher/home-activities.controller.js";
-// The Activities page (#1050, epic #1046).
-import { ActivitiesPageController }
-    from "../../controllers/teacher/activities-page.controller.js";
-import { ActivityReportsController } from "../../controllers/teacher/activity-reports.controller.js";
 import { ErrorController } from "../../controllers/teacher/error.controller.js";
 import { VoidController } from "../../controllers/common/void.controller.js";
 import { CasesController } from "../../controllers/teacher/cases.controller.js";
@@ -170,11 +164,6 @@ app.controller("LocalesController",
 app.controller("HomeActivitiesController",
     ["$scope", "$rootScope", "$translate", "ActivityCatalogService", "DesignCatalogService",
         "ActivityRowActionsService", HomeActivitiesController]);
-app.controller("ActivitiesPageController",
-    ["$scope", "$rootScope", "$location", "$translate", "ActivityCatalogService",
-        "DesignCatalogService", "ActivityRowActionsService", ActivitiesPageController]);
-app.controller("ActivityReportsController",
-    ["$scope", "$routeParams", "$window", "ActivityReportsService", ActivityReportsController]);
 app.controller("CasesController",
     ["$scope", "$routeParams", "$window", "$translate", "toast",
         "CasesCatalogService", "LanguageCatalogService", "UserProfileService",

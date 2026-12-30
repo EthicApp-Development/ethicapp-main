@@ -9,8 +9,9 @@
 // - `run(row, action)`: an entry of the row's actions (`row.primary` or one
 //   of `row.menu`, `helpers/activities-table.js`). Opening the dashboard,
 //   Reportes, Ver diseño, Ver caso and Lanzar de nuevo leave the page; the
-//   dashboard (#1535), the design viewer (#1561) and the launch wizard
-//   (#1581) are React pages under /teacher/, a full navigation;
+//   dashboard (#1535), the reports (#1580), the design viewer (#1561) and
+//   the launch wizard (#1581) are React pages under /teacher/, opened with
+//   a full navigation;
 //   Copiar código copies; Archivar and Restaurar change the activity through
 //   the catalog, which notifies its listeners. Missing, disabled and unknown
 //   entries are ignored;
@@ -28,8 +29,8 @@
 //   links appear: no "Ver Archivadas" on Archivadas and no "Ver en
 //   Terminadas" on Terminadas. By default there is none, so both appear;
 // - `showTab(tab)`, how a notice link opens a tab. By default it opens the
-//   Activities page on that tab (`#!/activities?tab=archived`). `navigateTo`
-//   keeps the current search, so the default sets the search itself.
+//   Activities page on that tab, the React page
+//   (`/teacher/activities?tab=archived`, #1579).
 //
 // The notice's timer stops when `scope` is destroyed.
 
@@ -57,7 +58,9 @@ import {
 } from "../helpers/activity-action-feedback.js";
 import { translatePlainText } from "../helpers/plain-text-translation.js";
 import {
+    activitiesPageUrl,
     activityDashboardUrl,
+    activityReportsUrl,
     designViewerUrl,
     launchWizardUrl,
 } from "../helpers/react-route-redirects.js";
@@ -67,12 +70,10 @@ const LOG_PREFIX = "[ActivityRowActionsService]";
 export function ActivityRowActionsService($rootScope, $location, $translate, $window, $timeout,
     ActivityCatalogService) {
 
-    // Opens the Activities page on a tab, with no other search.
+    // Opens the Activities page, the React page under /teacher/ (#1579), on
+    // a tab, with no other search: a full navigation.
     function openActivitiesTab(tab) {
-        const value = tabSearchValue(tab);
-        $rootScope.$applyAsync(() => {
-            $location.path("/activities").search(value ? { tab: value } : {});
-        });
+        $window.location.assign(activitiesPageUrl({ tab: tabSearchValue(tab) }));
     }
 
     function create(scope, { showTab = openActivitiesTab, currentTab = () => null } = {}) {
@@ -191,11 +192,12 @@ export function ActivityRowActionsService($rootScope, $location, $translate, $wi
 
         const navigateTo = path => $rootScope.navigateTo(path);
         const openDashboard = row => $window.location.assign(activityDashboardUrl(row.id));
+        const openReports = row => $window.location.assign(activityReportsUrl(row.id));
         const viewDesign = row => $window.location.assign(designViewerUrl(row.designId));
         const launchAgain = row => $window.location.assign(launchWizardUrl(row.designId));
         const ACTIONS = {
             [ROW_ACTION_OPEN_DASHBOARD]: openDashboard,
-            [ROW_ACTION_REPORTS]:        row => navigateTo(`/activities/${row.id}/reports`),
+            [ROW_ACTION_REPORTS]:        openReports,
             [ROW_ACTION_COPY_CODE]:      row => instance.copyCode(row),
             [ROW_ACTION_VIEW_DESIGN]:    viewDesign,
             [ROW_ACTION_VIEW_CASE]:      row => navigateTo(`/cases/${row.caseId}`),
