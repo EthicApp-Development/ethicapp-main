@@ -1,10 +1,15 @@
+import { itemProblemsOf } from './designProblems.js';
+import { useDesignProblems } from './problemsContext.js';
+import ProblemsMark from './ProblemsMark.jsx';
+
 /**
- * The problems mark of a question (slot `ItemProblemsMark`, #1555): on its
- * outline row and its card. Sub-issue 11 (#1559) owns this folder and fills
- * it with the question's completeness errors.
+ * The problems mark of a question (slot `ItemProblemsMark`, #1555, #1559):
+ * on its outline row and its card. It marks the question's completeness
+ * errors and its fields that hold saving (designProblems.js).
  *
  * Props: `{ state, itemKey }`.
  */
-export default function ItemProblemsMark() {
-  return null;
+export default function ItemProblemsMark({ state, itemKey }) {
+  const problems = useDesignProblems(state);
+  return <ProblemsMark problems={itemProblemsOf(problems, itemKey)} />;
 }

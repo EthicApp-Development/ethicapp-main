@@ -1,26 +1,18 @@
-import { useTranslation } from '../../../i18n/useTranslation.js';
-import { preserveProblemKeys } from '../preserveGrouping.js';
+import { phaseProblemsOf } from './designProblems.js';
+import { useDesignProblems } from './problemsContext.js';
+import ProblemsMark from './ProblemsMark.jsx';
 
 /**
- * The problems mark of a phase (slot `PhaseProblemsMark`, #1555): on its
- * outline row and its pill. For now it marks the editor's own check, a team
- * phase that keeps the groups of an earlier team phase and has none before
- * it (preserveGrouping.js), right after the move or delete that caused it.
- * Sub-issue 11 (#1559) owns this folder and adds the server's completeness
- * errors of the phase.
+ * The problems mark of a phase (slot `PhaseProblemsMark`, #1555, #1559): on
+ * its outline row and its pill. It marks the phase's problems and its
+ * questions' (designProblems.js): the server's completeness errors of the
+ * last save, the fields that hold saving, and the editor's own `preserve`
+ * check (preserveGrouping.js), which marks a phase right after the move or
+ * delete that caused it and counts once with the server's error.
  *
  * Props: `{ state, phaseKey, phaseNumber }`.
  */
 export default function PhaseProblemsMark({ state, phaseKey }) {
-  const { t } = useTranslation();
-  if (!preserveProblemKeys(state.document).has(phaseKey)) {
-    return null;
-  }
-  const message = t('error_no_previous_grouping');
-  return (
-    <span className="design-editor-problem-mark text-danger" title={message} data-problem="preserve">
-      <i className="fa-solid fa-circle-exclamation" aria-hidden="true" />
-      <span className="visually-hidden">{message}</span>
-    </span>
-  );
+  const problems = useDesignProblems(state);
+  return <ProblemsMark problems={phaseProblemsOf(problems, phaseKey)} />;
 }

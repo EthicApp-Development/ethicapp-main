@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { normalizeExternalServicesConfig } from '@ethicapp/teacher-helpers/phase-external-services.js';
 import {
   advancedNeedsAttention,
@@ -14,12 +14,24 @@ import {
 } from '@ethicapp/teacher-helpers/service-configuration-form.js';
 import { isUnset } from '@ethicapp/common/service-configuration-rules.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
+import { useProblemTarget } from '../problems/problemsContext.js';
+import { phaseTarget } from '../problems/problemTargets.js';
 import { usePhaseServices } from './phaseServices.js';
 import { useTypingProblem } from './useTypingProblem.js';
 
 /** The form's states, as the AngularJS form's. */
 const FORM_STATUS = Object.freeze({ LOADING: 'loading', READY: 'ready', UNAVAILABLE: 'unavailable', NONE: 'none' });
 
+
+// Where "Ir" goes in the form (#1559): its first field marked invalid, else
+// its first field; nothing until the form has loaded.
+function formFocusTarget(form) {
+  if (!form) {
+    return null;
+  }
+  return form.querySelector('.is-invalid, [aria-invalid="true"]')
+    ?? form.querySelector('input, select, textarea');
+}
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -95,6 +107,9 @@ function useInstanceConfiguration(serviceId, locale) {
  *   holds saving (`save_design_invalid_service_settings`);
  * - stored values the descriptor no longer knows are listed, to remove.
  *
+ * "Ir" on the problem of a service's settings goes to the form's first
+ * invalid field (problems/, #1559).
+ *
  * Props: `{ store, state, phase, serviceId }`.
  */
 export default function ServiceSettingsForm({ store, state, phase, serviceId }) {
@@ -120,6 +135,13 @@ export default function ServiceSettingsForm({ store, state, phase, serviceId }) 
   useTypingProblem(store, `${phase.key}:service:${serviceId}`,
     errorCount > 0 ? { messageKey: 'save_design_invalid_service_settings' } : null);
   const advancedOpen = advancedChoice ?? advancedNeedsAttention(sections, errors, notices);
+  const formRef = useRef(null);
+  const focusTarget = useMemo(() => ({
+    get current() {
+      return formFocusTarget(formRef.current);
+    }
+  }), []);
+  useProblemTarget(phaseTarget(phase.key, `externalServices/configurations/${serviceId}`), focusTarget);
 
   const valuePath = (fieldKey) => ['phases', phase.key, 'externalServices', 'configurations', serviceId, fieldKey];
 
@@ -316,7 +338,7 @@ export default function ServiceSettingsForm({ store, state, phase, serviceId }) 
   }
 
   return (
-    <div className="service-configuration-form">
+    <div className="service-configuration-form" ref={formRef}>
       {stale && <p className="form-text">{t('service_settings_stale')}</p>}
       {sections.length === 0 && <p className="form-text">{t('service_settings_none')}</p>}
       {sections.map((section, index) => (section.advanced ? (

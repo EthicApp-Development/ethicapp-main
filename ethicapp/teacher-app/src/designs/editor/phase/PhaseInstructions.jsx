@@ -1,6 +1,10 @@
 import { useId } from 'react';
 import RichText from '@ethicapp/shared/rich-text/RichText.jsx';
 import { useTranslation } from '../../../i18n/useTranslation.js';
+import { describedByOf } from '../problems/describedBy.js';
+import FieldProblems from '../problems/FieldProblems.jsx';
+import { useFieldProblems, useProblemTarget } from '../problems/problemsContext.js';
+import { phaseTarget } from '../problems/problemTargets.js';
 import DesignRichTextEditor from '../richText/DesignRichTextEditor.jsx';
 import './phase-settings.scss';
 
@@ -12,7 +16,8 @@ import './phase-settings.scss';
  * has instructions and a design is complete only when they are written
  * (epic #1321), so an empty text is marked; it does not hold saving. The
  * heading's row leaves room for the choice of #1491. A read-only editor
- * shows the text.
+ * shows the text. The server's error about empty instructions shows under
+ * the field, which is where "Ir" goes for it (problems/, #1559).
  *
  * Props: `{ store, state, phase, phaseIndex }`.
  */
@@ -22,6 +27,10 @@ export default function PhaseInstructions({ store, state, phase }) {
   const helpId = useId();
   const text = typeof phase.instructions === 'string' ? phase.instructions : '';
   const empty = text.trim() === '';
+  const target = phaseTarget(phase.key, 'instructions');
+  const editorRef = useProblemTarget(target);
+  const problems = useFieldProblems(state, target);
+  const problemsId = `${helpId}-problems`;
 
   const setInstructions = ({ text: nextText, contentType }) => {
     if (contentType === phase.instructionsContentType) {
@@ -48,16 +57,18 @@ export default function PhaseInstructions({ store, state, phase }) {
           <>
             <p className="form-text mt-0" id={helpId}>{t('phase_instructions_help')}</p>
             <DesignRichTextEditor
+              ref={editorRef}
               store={store}
               state={state}
               text={text}
               contentType={phase.instructionsContentType}
               onChange={setInstructions}
               labelledBy={headingId}
-              describedBy={helpId}
+              describedBy={describedByOf(helpId, problems.length > 0 && problemsId)}
               placeholder={t('phase_instructions_placeholder')}
-              invalid={empty}
+              invalid={empty || problems.length > 0}
             />
+            <FieldProblems id={problemsId} problems={problems} />
           </>
         )}
       </div>

@@ -3,6 +3,10 @@ import RichText from '@ethicapp/shared/rich-text/RichText.jsx';
 import { isBlankText, scaleOptions } from '@ethicapp/teacher-helpers/sd-item-definition.js';
 import { useTranslation } from '../../../../i18n/useTranslation.js';
 import { CHANGE_KINDS } from '../../../model/index.js';
+import { describedByOf } from '../../problems/describedBy.js';
+import FieldProblems from '../../problems/FieldProblems.jsx';
+import { useFieldProblems, useProblemTarget } from '../../problems/problemsContext.js';
+import { itemTarget } from '../../problems/problemTargets.js';
 import DesignRichTextEditor from '../../richText/DesignRichTextEditor.jsx';
 import { currentDefinition, definitionPath } from '../itemFields.js';
 import PoleField from './PoleField.jsx';
@@ -31,7 +35,8 @@ function ScalePreview({ points }) {
  * field; the left and right poles, which wrap; and a preview of the scale,
  * whose points the inspector sets. Empty texts are marked, as the AngularJS
  * editor marks them; whether the question is complete is the server's to
- * say (sub-issue 11).
+ * say: its errors show under each field, which is where "Ir" goes for them
+ * (problems/, #1559).
  *
  * The question text is stored as the AngularJS sd-item-editor stores it:
  * `q_text` with `q_text_content_type` "text/markdown" once edited (#767);
@@ -47,6 +52,12 @@ export default function SemanticDifferentialCard({ store, state, phase, item }) 
   const { readOnly } = state;
   const lastChange = state.lastApplied?.change;
   const justAdded = lastChange?.kind === CHANGE_KINDS.ITEM_ADDED && lastChange.itemKey === item.key;
+  const questionTarget = itemTarget(item.key, 'definition/q_text');
+  useProblemTarget(questionTarget, questionRef);
+  // Where "Ir" ends for a field of the question that is not shown.
+  useProblemTarget(itemTarget(item.key), questionRef);
+  const questionProblems = useFieldProblems(state, questionTarget);
+  const questionProblemsId = `${id}-question-problems`;
 
   useEffect(() => {
     if (justAdded) {
@@ -89,14 +100,18 @@ export default function SemanticDifferentialCard({ store, state, phase, item }) 
             text={questionText}
             contentType={definition.q_text_content_type}
             labelledBy={`${id}-question`}
+            describedBy={describedByOf(questionProblems.length > 0 && questionProblemsId)}
             placeholder={t('design_editor_item_question_placeholder')}
-            invalid={isBlankText(definition.q_text)}
+            invalid={isBlankText(definition.q_text) || questionProblems.length > 0}
             onChange={setQuestion}
           />
         )}
+        {!readOnly && <FieldProblems id={questionProblemsId} problems={questionProblems} />}
       </div>
       <div className="design-editor-sd-scale-row">
         <PoleField
+          state={state}
+          target={itemTarget(item.key, 'definition/l_pole')}
           id={`${id}-left`}
           label={t('corrections_left_pole')}
           placeholder={t('left')}
@@ -106,6 +121,8 @@ export default function SemanticDifferentialCard({ store, state, phase, item }) 
         />
         <ScalePreview points={definition.points} />
         <PoleField
+          state={state}
+          target={itemTarget(item.key, 'definition/r_pole')}
           id={`${id}-right`}
           label={t('corrections_right_pole')}
           placeholder={t('right')}

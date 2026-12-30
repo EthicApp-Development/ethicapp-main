@@ -1,5 +1,7 @@
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { allPhaseFacts } from '../phaseFacts.js';
+import { useProblemTarget } from '../problems/problemsContext.js';
+import { designTarget } from '../problems/problemTargets.js';
 
 /**
  * The strip of phase pills below 1200 px (#1555, frame G of
@@ -10,6 +12,8 @@ export default function PhasePills({ store, state, slots, onOpenOutline }) {
   const { t } = useTranslation();
   const { PhaseProblemsMark } = slots;
   const facts = allPhaseFacts(state.document);
+  // A design without phases (#1559): "Ir" focuses "+".
+  const addPhaseRef = useProblemTarget(designTarget('phases'));
 
   return (
     <div className="design-editor-pills">
@@ -38,6 +42,7 @@ export default function PhasePills({ store, state, slots, onOpenOutline }) {
         })}
         <li>
           <button
+            ref={addPhaseRef}
             type="button"
             className="design-editor-pill design-editor-pill-add"
             aria-label={t('add_phase_button_text')}

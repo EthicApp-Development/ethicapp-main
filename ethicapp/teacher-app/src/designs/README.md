@@ -60,7 +60,7 @@ Methods resolve the useful part of the answer. A refusal rejects with the client
 Things the server does that callers must know:
 
 - `update` and `create` require `caseId` (null for none) and `tagIds` (an array) and throw a TypeError without them, because PATCH `/designs/:id` stores a missing `caseId` as no case and missing `tagIds` as no tags.
-- `update` sends `expectedContentRevision` unless it is null or undefined, and resolves the new `contentRevision`.
+- `update` sends `expectedContentRevision` unless it is null or undefined, and resolves the new `contentRevision`, with `complete` and `completenessErrors`, the completeness the save stored (#1559; null when the answer has none).
 - GET `/designs/:id` has no tags. `getWithTags(id)` reads the list as well and adds the design's tags, as the AngularJS editor does.
 - `catalog` sends one `scope` parameter per scope; the server reads a comma-joined value as one unknown scope.
 
@@ -156,7 +156,7 @@ Actions answer what the model's operations answer (`{ ok, document, change }` or
 - `setField(path, value, { typing })`, `editPhase(key, edit, { path })`, `editItem(key, edit, { path })`;
 - `setColumn(field, value)`: `"caseId"` (a case object, or null), `"languageCode"`, `"tagIds"` (tag objects); the case and the language are refused while `columnsLocked`;
 - `undo()`, `redo()`;
-- for saving (08): `savePoint()`, then `designsApi.update(id, saveFieldsOf(point.snapshot, state.contentRevision))`, then `markSaved(point, { contentRevision })`; `setReadOnly(true)` after a save refused with `DESIGN_CHANGED`; `lockColumns()` after `DESIGN_CASE_LOCKED`. `isStructuralChange(state.lastApplied.change)` tells a change to save at once; `unsavedChanges(state.history)` lists the changes for the banner, and `changeText(change, t)` (`changeText.js`) gives each a sentence.
+- for saving (08): `savePoint()`, then `designsApi.update(id, saveFieldsOf(point.snapshot, state.contentRevision))`, then `markSaved(point, { contentRevision, complete, completenessErrors })`, which also puts the answer's completeness in `row` (an answer without `completenessErrors` keeps the row's); `setReadOnly(true)` after a save refused with `DESIGN_CHANGED`; `lockColumns()` after `DESIGN_CASE_LOCKED`. `isStructuralChange(state.lastApplied.change)` tells a change to save at once; `unsavedChanges(state.history)` lists the changes for the banner, and `changeText(change, t)` (`changeText.js`) gives each a sentence.
 
 ### Typing problems and the rich text field
 
@@ -181,7 +181,7 @@ The later sub-issues fill these (`editorSlots.js`), each a component in its own 
 | `ItemInspector` (`items/`) | inspector, "Pregunta" | 10 | `phase`, `item`, `itemIndex` |
 | `ItemTypePicker` (`items/`) | "Agregar pregunta" | 10 | `phase` |
 
-What they hold now: `SaveState` shows the saving controller's state ("Sin guardar" while the design has changes when the editor is rendered without a controller); `PhaseProblemsMark` marks the editor's own `preserve` check; `PhaseChips`, `PhaseInstructions` and `PhaseInspector` are 09's ("Phase settings and instructions" below); `ItemCardBody`, `ItemInspector` and `ItemTypePicker` are 10's ("Item editors" below). The others render nothing.
+What they hold now: `SaveState` shows the saving controller's state ("Sin guardar" while the design has changes when the editor is rendered without a controller); `ProblemsCounter`, `PhaseProblemsMark` and `ItemProblemsMark` are 11's ("Problems" below); `PhaseChips`, `PhaseInstructions` and `PhaseInspector` are 09's ("Phase settings and instructions" below); `ItemCardBody`, `ItemInspector` and `ItemTypePicker` are 10's ("Item editors" below). `PreviewButton` renders nothing.
 
 ### Saving (`saving/`)
 
@@ -190,7 +190,7 @@ Sub-issue 08 (#1556), decision 2 and frame I of `docs/design/design-editor/`. `D
 `designSaver.js`, `createDesignSaver({ store, api, debounceMs = 1000, retryDelaysMs = [2000, 4000, 8000, 16000, 30000] })`, is plain JavaScript (`start()`, `stop()`, `getState()`, `subscribe()`, `flush()`, `hasPendingWork()`, `dismissMessage()`), tested with fake timers:
 
 - a change that is not structural (typing, a switch, the case, the language, the tags) is saved `debounceMs` after the last one; a structural change (`isStructuralChange`, undo and redo of one included) is saved at once, with what was typed before it;
-- one save in flight; changes made meanwhile go in the next save, which sends `saveFieldsOf(store.savePoint().snapshot, contentRevision)` of the moment it starts, then `store.markSaved(point, { contentRevision })`;
+- one save in flight; changes made meanwhile go in the next save, which sends `saveFieldsOf(store.savePoint().snapshot, contentRevision)` of the moment it starts, then `store.markSaved(point, { contentRevision, complete, completenessErrors })` with the answer's;
 - nothing is sent while `state.typingProblems` is not empty (the bar says "Sin guardar: " and the first problem's message) or while the store is read-only; once the last problem clears, what waited is saved after the debounce;
 - a network failure, an outage or another 5xx is tried again after `retryDelaysMs` (the last delay repeating); changes made meanwhile wait for that try; "Reintentar ahora" and the browser going back online try at once;
 - the other outcomes are in `saveFailures.js`, with the AngularJS keys of `helpers/design-save-errors.js` (reused through `@ethicapp/teacher-helpers`).
@@ -207,7 +207,7 @@ The controller's state, `{ status, pending, attempt, retryInMs, message, conflic
 
 - `status`: `SAVE_STATUS` `idle`, `pending`, `saving`, `saved`, `retrying`, `waiting`, `refused`, `conflict`; the bar says "Guardando…" for `pending` and `saving`, "Guardado" for `saved`, and nothing for `idle`;
 - `message`: `{ messageKey, tone, code, errors?, warnings?, sticky? }` of the last refusal. For `INVALID_SERVICE_CONFIGURATION` and `MISSING_CASE_INPUTS`, `errors` are the server's, for the phase's services to show beside each one;
-- `lastAnswer`: the last successful PATCH answer (`designsApi.update`), for the problems list of sub-issue 11;
+- `lastAnswer`: the last successful PATCH answer (`designsApi.update`); its completeness is already in the store's `row`;
 - `pending`: unsaved changes or a save in flight; `LeaveGuard` asks while it is true. An in-app navigation (react-router's `useBlocker`, which needs the data router the app uses) first saves what waits and goes on by itself when that save succeeds; otherwise a dialog asks ("Quedarme", "Salir sin guardar"). Leaving the page goes through `beforeunload`.
 
 `UndoNotice` offers "Deshacer" for `UNDO_NOTICE_MS` (8 s) after a phase or a question is duplicated, moved or deleted; any later change takes it away, so it always undoes what it names, and the undo is saved at once. `SaveNotices` shows the banner or the refusal under the editor bar.
@@ -239,6 +239,38 @@ Sub-issue 09 (#1557), frame B: the slots `PhaseInstructions`, `PhaseInspector` a
 - **What the settings read** (`phaseServices.js`): `PhaseServicesContext` holds `{ externalServices, designs }` (the page's APIs by default; tests provide fakes, `phase/__tests__/phaseTestSupport.js`, which `renderEditor` uses). `useServiceCatalog(store, locale)` reads the listing, the case services and the registered ids once per editor store and language, shared by the chips and the inspector. `useCaseInputs` asks POST `/designs/case-inputs` 400 ms after the case or a phase's services change, while some phase enables a service, and keeps the last answer per store.
 - **Chips** (`phaseChips.js`) follow the settings: a team phase keeping the previous groups shows no size, and once the catalog has loaded each service has its own chip with its label (its id when not listed).
 - **Case videos** (`richText/`): `useCaseVideos(store, state.columns.case)` gives the case's videos: those of the case object at once, then those of the full case (`casesApi.byId`, once per case and store, through `CaseVideosApiContext`) when the object's `videos` list is empty (a search result lists none) or lacks YouTube's metadata (GET `/designs/:id/case` gives ids only). No case means no videos (embedded ones warn); a case object without `videos` means unknown (no warning, no insert). While the case has videos and the editor is not read-only, "Insert a case video" opens `CaseVideoPickerDialog` (`caseVideoChoices`); cards show `embeddedVideoStatus`. The AngularJS instructions editor offered no videos; the React one does, as #1557 asks.
+
+### Problems (`problems/`)
+
+Sub-issue 11 (#1559), frame F of `docs/design/design-editor/`. PATCH `/designs/:id` answers `complete` and `completenessErrors`, the completeness it stored, which GET `/designs/:id` answers after it; the saver passes them to `store.markSaved`, so `state.row.completenessErrors` is always the last save's (or the load's).
+
+- **What a problem is** (`designProblems.js`, plain JavaScript): the server's completeness errors, placed on the document as it is now and worded with today's keys by `design-error-view.js` (`@ethicapp/teacher-helpers`), an error about a phase or question that is gone being dropped; the fields that hold saving (`state.typingProblems`, source ids `${phaseKey}:groupSize`, `${phaseKey}:duration`, `${phaseKey}:service:${serviceId}`, `${itemKey}:${definitionField}`); and the `preserve` check. The same message at the same field counts once, so the `preserve` check and the server's `preserve-without-earlier-team-phase` are one problem. Each problem is `{ id, source, code, messageKey, params, phaseKey, phaseNumber, itemKey, itemNumber, targetId }`; `byPhaseKey` (a phase's and its questions'), `byItemKey`, `byTargetId` and `groups` (the design, then each phase) index them.
+- **Errors older than the latest change.** The server's errors are those of the last save. While changes wait to be saved (the debounce, a save in flight, a typing problem holding saving), they stay listed, marked and shown next to their fields, placed by key where their phase or question is now, and the list says that it follows the saves (`design_editor_problems_after_save`). The next accepted save replaces them all. The editor's own checks follow every change.
+- **Targets** (`problemTargets.js`): a field is named by its phase or question key and its path in the document: `design/title`, `design/phases`, `phase/<key>/<field>`, `item/<key>/<field>` (the server's JSON Pointer after the phase or question, as in `definition/l_pole`). `targetPlace(id)` says where the field is shown (design data, outline, phase area, "Fase" tab, card, "Pregunta" tab).
+- **`ProblemsProvider`**, mounted once around the layout in `DesignEditor`, computes the problems and holds the focus registry. `useProblemTarget(targetId, ref?, { coversDescendants })` registers a field (its ref is an element or a handle with `focus()`, such as the rich text editor's); `useDesignProblems(state)`, `useFieldProblems(state, targetId)` (the server's errors at a field) and `useGoToProblem()` read it.
+- **"Ir"** selects the problem's question (its card open, the "Pregunta" tab), phase ("Fase" tab) or "Datos del diseño" through the store's selection actions, opens the inspector (the drawer below 1200 px, through `onOpenInspector`) when the field is there, and focuses the field once it is registered, scrolling it into view. A field that does not appear within `GO_TO_WAIT_MS` (1.5 s; an AI service's form loads first) gives way to the nearest registered target that holds it; a target registered with `coversDescendants` (a question shown read-only) stands for its fields at once.
+- **Slots:** `ProblemsCounter` is a live region saying "N problemas" or "Sin problemas"; with problems it is a button opening the list, grouped by phase, with "Ir" on each entry (Escape or "Cerrar" go back to the button). `PhaseProblemsMark` marks a phase's problems and its questions' (the `preserve` check included), `ItemProblemsMark` a question's; their title and hidden text are the message, or the count when there are several.
+- **Messages in place** (`FieldProblems`): each field shows the server's errors at its target under it, as `invalid-feedback`, and is marked `is-invalid` with `aria-describedby`. A field that shows its own check of the same rule (the grouping method, the minimum length) shows the server's only while its own finds nothing. Typing problems are shown by the fields that report them.
+
+| Code (source) | Field | Target |
+| --- | --- | --- |
+| `empty-text` at `/title` | title, "Datos del diseño" | `design/title` |
+| `no-phases` | "Agregar fase" in the outline, "+" in the pills | `design/phases` |
+| `empty-text` at a phase's `instructions` | the instructions' rich text | `phase/<key>/instructions` |
+| `grouping-algorithm-missing`, `preserve-without-earlier-team-phase`, the `preserve` check | the grouping method, "Fase" tab | `phase/<key>/grouping_algorithm` |
+| `phase-without-items`, `too-many-items-of-type` | "Agregar pregunta" (the message under it) | `phase/<key>/items` |
+| `empty-text` at `q_text`, `l_pole`, `r_pole` | the question's rich text, the poles, in the card | `item/<key>/definition/q_text` (`l_pole`, `r_pole`) |
+| `too-few-points` | "+" of the scale, "Pregunta" tab | `item/<key>/definition/points` |
+| `minimum-length-without-justification` | "Requiere justificación" | `item/<key>/definition/just_required` |
+| `minimum-length-too-short`; typing `${itemKey}:min_just_length` | the minimum length | `item/<key>/definition/min_just_length` |
+| `item-type-unavailable`; a rankable list's `too-few-elements`, `empty-text` at an element's `name`, `justify-order-without-justification`, `invalid-key`, `duplicate-key` | the notice of a question this editor cannot edit, which lists them | `item/<key>/type` and the rest under `item/<key>`, which covers them |
+| typing `${phaseKey}:groupSize` | the group size (the grouping method while keeping the previous groups hides it) | `phase/<key>/stdntAmount` |
+| typing `${phaseKey}:duration` | the minutes | `phase/<key>/durationMinutes` |
+| typing `${phaseKey}:service:${serviceId}` | the service form's first invalid field | `phase/<key>/externalServices/configurations/<serviceId>` |
+
+The shape errors of `design-validation.js` (`invalid-document`, `unsupported-schema-version`, `schema-violation`, `unknown-type`, `definition-schema-mismatch`, `invalid-item`, and the key rules `unique-key`, `previous-phase-not-earlier`, `context-item-not-in-phase`) are not problems: they refuse the save with 400 `INVALID_DESIGN_DOCUMENT`, whose reasons the save's message lists (`SaveRefusalAlert`, 08). The editor's operations do not produce them.
+
+Typing problems exist while their field is shown (a field clears its problem when it unmounts), so their "Ir" mostly brings a field back into view; below 1200 px the drawer covers the bar, and closing it clears them.
 
 ### Operations and reordering
 

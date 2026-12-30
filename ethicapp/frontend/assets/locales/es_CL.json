@@ -1909,5 +1909,10 @@
 	"design_editor_phase_services_loading": "Cargando los servicios de IA...",
 	"design_editor_phase_services_failed": "No se pudieron cargar los servicios de IA. La fase conserva los servicios que tiene.",
 	"design_editor_phase_decrease": "Disminuir: {{field}}",
-	"design_editor_phase_increase": "Aumentar: {{field}}"
+	"design_editor_phase_increase": "Aumentar: {{field}}",
+	"design_editor_problems_count": "{{count}} problemas",
+	"design_editor_problems_count_one": "1 problema",
+	"design_editor_problems_none": "Sin problemas",
+	"design_editor_problems_go": "Ir",
+	"design_editor_problems_after_save": "La lista sigue cada guardado: los cambios que aún no se guardan se revisan al guardarse."
 }
