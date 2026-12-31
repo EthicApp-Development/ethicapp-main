@@ -6,7 +6,7 @@
 import {
   PHASE_DURATION_MAX_MINUTES,
   PHASE_DURATION_MIN_MINUTES
-} from '@ethicapp/teacher-helpers/phase-duration.js';
+} from '../../model/phaseDuration.js';
 import { previousPhaseChoices } from '../../model/phaseEditionHelpers.js';
 import { phasesOf } from '../../model/designDocument.js';
 import { phasesPreservingWithoutTeamPhase } from '../preserveGrouping.js';

@@ -12,7 +12,7 @@ import {
   launchTimeModeField,
   launchTimeModeView,
 } from '../launchTimeMode.js';
-import { plannedDesignDuration } from '@ethicapp/teacher-helpers/phase-duration.js';
+import { plannedDesignDuration } from '../../../designs/model/phaseDuration.js';
 
 function locale(name) {
   return TEACHER_SOURCE_CATALOGS[name];

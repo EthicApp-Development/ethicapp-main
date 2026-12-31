@@ -2,7 +2,7 @@ import {
   DELETE_CHOICE_ARCHIVE,
   DELETE_CHOICE_CANCEL,
   DELETE_CHOICE_DELETE
-} from '@ethicapp/teacher-helpers/design-action-feedback.js';
+} from './designActionFeedback.js';
 import ModalDialog from '../../dashboard/corrections/ModalDialog.jsx';
 import { useTranslation } from '../../i18n/useTranslation.js';
 

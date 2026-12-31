@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { takeoutImportSummaryView } from '@ethicapp/teacher-helpers/takeout-import.js';
+import { takeoutImportSummaryView } from '../takeoutImport.js';
 import { summaryLinkTarget } from '../summaryLinks.js';
 
 describe('summaryLinkTarget', () => {

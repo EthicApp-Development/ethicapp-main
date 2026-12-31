@@ -3,7 +3,7 @@ import {
   isPhaseDurationEnabled,
   isValidPhaseDuration,
   setPhaseDurationEnabled
-} from '@ethicapp/teacher-helpers/phase-duration.js';
+} from '../../model/phaseDuration.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { useProblemTarget } from '../problems/problemsContext.js';
 import { phaseTarget } from '../problems/problemTargets.js';

@@ -3,7 +3,7 @@
 // that names phases and items by key, and edits through the AngularJS
 // helpers.
 import { describe, expect, it } from 'vitest';
-import { setPhaseDurationEnabled } from '@ethicapp/teacher-helpers/phase-duration.js';
+import { setPhaseDurationEnabled } from '../phaseDuration.js';
 import { togglePreviousPhase, updatePhaseMode } from '../phaseEditionHelpers.js';
 import { CHANGE_KINDS } from '../changes.js';
 import { editItem, editPhase, setField } from '../fieldOperations.js';

@@ -1,4 +1,4 @@
-import { querySearchValue } from '@ethicapp/teacher-helpers/cases-filters.js';
+import { querySearchValue } from '../model/casesFilters.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import DesignLink from '../../designs/DesignLink.jsx';
 import { newCaseTarget } from '../caseLinks.js';

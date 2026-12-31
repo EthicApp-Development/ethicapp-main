@@ -14,8 +14,8 @@ import {
   topicListingDraftDocument,
   topicListingSaveError,
   topicListingTopics
-} from '@ethicapp/teacher-helpers/topic-listing.js';
-import { moveFocusDirection } from '@ethicapp/teacher-helpers/ordered-list.js';
+} from './topicListing.js';
+import { moveFocusDirection } from '../../model/orderedList.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { httpRejectionOf } from '../caseAnalysisRefusals.js';
 import { useMountedRef } from '../useMountedRef.js';

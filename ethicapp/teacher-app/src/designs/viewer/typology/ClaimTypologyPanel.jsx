@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { caseAnalysisIndicator, hasLatestGenerationFailed } from '@ethicapp/teacher-helpers/case-analyses.js';
+import { caseAnalysisIndicator, hasLatestGenerationFailed } from '../../../cases/analyses/caseAnalyses.js';
 import { claimTypologyErrorKey } from './claimTypology.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { formatGeneratedAt } from './typologyView.js';

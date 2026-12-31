@@ -16,7 +16,7 @@ import {
   deleteFailureNotice as helperDeleteFailureNotice,
   importFailureNotice as helperImportFailureNotice,
   isCodedDeleteRefusal as helperIsCodedDeleteRefusal
-} from '@ethicapp/teacher-helpers/case-action-feedback.js';
+} from './caseActionFeedback.js';
 
 export {
   DELETE_CHOICE_ARCHIVE,
@@ -41,7 +41,7 @@ export {
   importNotice,
   restoreFailureNotice,
   restoreNotice
-} from '@ethicapp/teacher-helpers/case-action-feedback.js';
+} from './caseActionFeedback.js';
 
 // The refusal of POST /cases/:id/import when the case stopped being shared.
 const CASE_NOT_IMPORTABLE = 'CASE_NOT_IMPORTABLE';

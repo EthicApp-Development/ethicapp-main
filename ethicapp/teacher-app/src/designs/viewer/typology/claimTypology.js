@@ -14,7 +14,7 @@ import {
   caseAnalysisErrorKey,
   caseAnalysisState,
   isCaseAnalysisInFlight,
-} from '@ethicapp/teacher-helpers/case-analyses.js';
+} from '../../../cases/analyses/caseAnalyses.js';
 import { claimTypologyUnitsReasonKey, tutorModeNote, tutorPhaseNotes } from '../../../dashboard/rail/tutorModes.js';
 
 export const CLAIM_TYPOLOGY_SERVICE_ID = 'case-analyst-claim-typology';

@@ -10,7 +10,7 @@ import {
   serviceDisplayName,
   storedSettingRows,
   summarizeServiceSettings
-} from '@ethicapp/teacher-helpers/service-configuration-summary.js';
+} from '../../designs/model/serviceConfigurationSummary.js';
 
 /**
  * The statuses of a service entry:

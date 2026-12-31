@@ -19,8 +19,8 @@ import {
   isListedDesignValid,
   listedDesignPhases,
   listedDesignTitle
-} from '@ethicapp/teacher-helpers/listed-design.js';
-import { plannedDesignDurationText } from '@ethicapp/teacher-helpers/phase-duration.js';
+} from '../model/listedDesign.js';
+import { plannedDesignDurationText } from '../model/phaseDuration.js';
 
 /** The design id of the route's `:id`, or null when it is not one. */
 export function designIdOf(param) {

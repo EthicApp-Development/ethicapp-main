@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { buildCaseEvaluationView } from '@ethicapp/teacher-helpers/case-evaluation.js';
+import { buildCaseEvaluationView } from './caseEvaluation.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 
 // A label of case-evaluation.js: a translation key, or the text to show.

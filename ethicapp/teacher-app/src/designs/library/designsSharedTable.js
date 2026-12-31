@@ -16,9 +16,9 @@ import {
   deriveImportState,
   importedCopiesBySource,
 } from './designStatus.js';
-import { normalizeSearchText, phaseCountKey } from '@ethicapp/teacher-helpers/launch-design-list.js';
-import { listedDesignPhases, listedDesignTitle } from '@ethicapp/teacher-helpers/listed-design.js';
-import { plannedDurationListText } from '@ethicapp/teacher-helpers/phase-duration.js';
+import { normalizeSearchText, phaseCountKey } from '../model/launchDesignList.js';
+import { listedDesignPhases, listedDesignTitle } from '../model/listedDesign.js';
+import { plannedDurationListText } from '../model/phaseDuration.js';
 
 export { IMPORT_STATE_IMPORTABLE, IMPORT_STATE_IMPORTED, IMPORT_STATE_NOT_IMPORTABLE };
 

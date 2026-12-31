@@ -4,7 +4,7 @@ import {
   caseAnalysisAddErrorKey,
   caseAnalysisServicesToAdd,
   selectedCaseAnalysisServiceIds
-} from '@ethicapp/teacher-helpers/case-analysis-options.js';
+} from './caseAnalysisOptions.js';
 import ModalDialog from '../../dashboard/corrections/ModalDialog.jsx';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import CaseAnalysisServiceChoices from './CaseAnalysisServiceChoices.jsx';

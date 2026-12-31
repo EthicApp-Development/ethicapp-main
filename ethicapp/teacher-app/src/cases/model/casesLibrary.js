@@ -24,7 +24,7 @@
 // `casesTabView` is what one tab shows once filtered: its rows, the first
 // `visibleCount` of them ("Show more" adds CASES_PAGE_SIZE), and for "My
 // cases" its status chips.
-import { CASE_STATUS_PROCESSING } from '@ethicapp/teacher-helpers/case-status.js';
+import { CASE_STATUS_PROCESSING } from './caseStatus.js';
 import {
   CASES_PAGE_SIZE,
   CASES_TAB_ARCHIVED,
@@ -33,15 +33,15 @@ import {
   CASES_TABS,
   buildCaseTables,
   tabFromSearch
-} from '@ethicapp/teacher-helpers/cases-table.js';
-import { buildSharedCaseRows, sharedCaseMatchesSearch } from '@ethicapp/teacher-helpers/cases-shared-table.js';
+} from './casesTable.js';
+import { buildSharedCaseRows, sharedCaseMatchesSearch } from './casesSharedTable.js';
 import {
   CASES_FILTER_ALL,
   filterCaseRows,
   queryFromSearch,
   statusFilterChips,
   statusFilterFromSearch
-} from '@ethicapp/teacher-helpers/cases-filters.js';
+} from './casesFilters.js';
 import { newDesignTarget } from '../../designs/designLinks.js';
 
 export {
@@ -49,7 +49,7 @@ export {
   CASE_STATUS_PDF_ERROR,
   CASE_STATUS_PROCESSING,
   CASE_STATUS_READY
-} from '@ethicapp/teacher-helpers/case-status.js';
+} from './caseStatus.js';
 export {
   CASES_PAGE_SIZE,
   CASES_TAB_ARCHIVED,
@@ -66,11 +66,11 @@ export {
   ROW_ACTION_RESTORE,
   ROW_ACTION_VIEW,
   languageNamesByCode
-} from '@ethicapp/teacher-helpers/cases-table.js';
+} from './casesTable.js';
 export {
   CASE_IMPORT_STATE_IMPORTABLE,
   CASE_IMPORT_STATE_IMPORTED
-} from '@ethicapp/teacher-helpers/cases-shared-table.js';
+} from './casesSharedTable.js';
 export {
   CASES_FILTER_ALL,
   CASES_FILTER_IN_USE,
@@ -79,7 +79,7 @@ export {
   CASES_FILTER_SHARED,
   CASES_FILTERS,
   CASES_QUERY_MAX_LENGTH
-} from '@ethicapp/teacher-helpers/cases-filters.js';
+} from './casesFilters.js';
 
 function listOf(value) {
   return Array.isArray(value) ? value : [];

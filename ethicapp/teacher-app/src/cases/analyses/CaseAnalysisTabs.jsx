@@ -3,8 +3,8 @@ import {
   caseAnalysisIndicator,
   caseAnalysisTabTitle,
   hasCaseAnalysisGenerationRunning
-} from '@ethicapp/teacher-helpers/case-analyses.js';
-import { caseAnalysisServicesToAdd } from '@ethicapp/teacher-helpers/case-analysis-options.js';
+} from './caseAnalyses.js';
+import { caseAnalysisServicesToAdd } from './caseAnalysisOptions.js';
 import { caseAnalysesApi as defaultCaseAnalysesApi } from '../api/caseAnalysesApi.js';
 import { externalServicesApi as defaultExternalServicesApi } from '../../designs/api/externalServicesApi.js';
 import { useTranslation } from '../../i18n/useTranslation.js';

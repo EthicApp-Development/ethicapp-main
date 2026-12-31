@@ -20,19 +20,19 @@ import {
   caseAnalysisSaveErrorKey,
   hasMissingCaseAnalysisSelection,
   selectedCaseAnalysisServiceIds
-} from '@ethicapp/teacher-helpers/case-analysis-options.js';
+} from '../analyses/caseAnalysisOptions.js';
 import {
   caseDocumentFieldErrorKeys,
   caseDocumentKeys,
   caseDocumentSaveErrorKey,
   caseDocumentsFromCase
-} from '@ethicapp/teacher-helpers/case-documents-form.js';
+} from './caseDocumentsForm.js';
 import {
   caseVideoFieldErrorKeys,
   caseVideoIds,
   caseVideoSaveErrorKey,
   caseVideosFromCase
-} from '@ethicapp/teacher-helpers/case-videos-form.js';
+} from './caseVideosForm.js';
 import { DEFAULT_CASE_LICENSE, missingSharingFields } from '../../designs/share/caseSharingForm.js';
 
 /** The form creates a case, or edits one. */

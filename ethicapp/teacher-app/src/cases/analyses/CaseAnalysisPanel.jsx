@@ -7,7 +7,7 @@ import {
   caseAnalysisState,
   hasLatestGenerationFailed,
   showsPreviousCaseAnalysisResult
-} from '@ethicapp/teacher-helpers/case-analyses.js';
+} from './caseAnalyses.js';
 import { formatGeneratedAt } from '../../designs/viewer/typology/typologyView.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { CASE_ANALYSIS_VIEWS, registeredCaseAnalysisView } from './caseAnalysisViews.js';

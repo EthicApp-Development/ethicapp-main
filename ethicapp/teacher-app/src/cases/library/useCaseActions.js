@@ -1,4 +1,4 @@
-import { SHARE_SWITCH_FAILED, SHARE_SWITCH_SAVED, toggleCaseShareSwitch } from '@ethicapp/teacher-helpers/case-share-switch.js';
+import { SHARE_SWITCH_FAILED, SHARE_SWITCH_SAVED, toggleCaseShareSwitch } from './caseShareSwitch.js';
 import { useCallback, useRef, useState } from 'react';
 import { useLatest } from '../../dashboard/bar/useLatest.js';
 import { followTarget } from '../../designs/designLinks.js';

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { moveFocusDirection } from '@ethicapp/teacher-helpers/ordered-list.js';
+import { moveFocusDirection } from '../../model/orderedList.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { useReorderDrag } from '../../../designs/editor/common/useReorderDrag.js';
 import { MATERIAL_SUPPORT } from '../useCaseFormOptions.js';

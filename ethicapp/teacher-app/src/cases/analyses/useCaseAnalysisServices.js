@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CASE_ANALYSIS_SCOPE } from '@ethicapp/teacher-helpers/case-analysis-options.js';
+import { CASE_ANALYSIS_SCOPE } from './caseAnalysisOptions.js';
 
 const NO_SERVICES = Object.freeze([]);
 

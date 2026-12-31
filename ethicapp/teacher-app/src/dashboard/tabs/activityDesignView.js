@@ -42,7 +42,7 @@ import {
   isCorrectableType,
   phaseCorrectionStatus,
   structureEditable,
-} from '@ethicapp/teacher-helpers/item-corrections.js';
+} from '../corrections/itemCorrections.js';
 import { groupingAlgorithmLabelKey, phaseModeLabelKey } from './phaseLabels.js';
 import { previousPhaseNumbers } from './phaseDescriptionView.js';
 

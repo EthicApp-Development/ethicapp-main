@@ -23,7 +23,7 @@ import {
   DESIGN_STATUS_READY,
 } from './designStatus.js';
 import { isDesignShared } from './designsTable.js';
-import { designMatchesLaunchSearch } from '@ethicapp/teacher-helpers/launch-design-list.js';
+import { designMatchesLaunchSearch } from '../model/launchDesignList.js';
 
 export const DESIGNS_FILTER_ALL = 'all';
 export const DESIGNS_FILTER_READY = 'ready';

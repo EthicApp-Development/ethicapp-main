@@ -15,7 +15,7 @@ import {
   CASE_ANALYSES_POLL_INTERVAL_MS,
   isCaseAnalysisInFlight,
   mergeCaseAnalysis
-} from '@ethicapp/teacher-helpers/case-analyses.js';
+} from './caseAnalyses.js';
 import { CASE_ANALYSIS_GENERATE_OUTCOMES } from '../api/caseAnalysesApi.js';
 
 /** What the tabs know before the first list answers. */

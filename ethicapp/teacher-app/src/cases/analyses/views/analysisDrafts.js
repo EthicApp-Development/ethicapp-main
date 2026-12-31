@@ -5,7 +5,7 @@
 // `localKey`, dropped from what is stored. The AngularJS form trimmed what
 // the teacher typed (`ng-trim`), and its `required` fields refused blank
 // text; these do the same.
-import { createEditableInventory, createEmptyExclusion, createEmptyFact } from '@ethicapp/teacher-helpers/evidence-inventory.js';
+import { createEditableInventory, createEmptyExclusion, createEmptyFact } from './evidenceInventory.js';
 
 // The texts of an inventory's rows.
 const FACT_TEXTS = Object.freeze(['group', 'label', 'statement', 'sourceQuote', 'countingNote']);

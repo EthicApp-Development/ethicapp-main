@@ -3,7 +3,7 @@
 // of the allowlisted components and the generic view of any other.
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { CASE_ANALYSIS_COMPONENTS } from '@ethicapp/teacher-helpers/case-analyses.js';
+import { CASE_ANALYSIS_COMPONENTS } from '../caseAnalyses.js';
 import CaseAnalysisPanel from '../CaseAnalysisPanel.jsx';
 import { CASE_ANALYSIS_VIEWS, registeredCaseAnalysisView } from '../caseAnalysisViews.js';
 import {

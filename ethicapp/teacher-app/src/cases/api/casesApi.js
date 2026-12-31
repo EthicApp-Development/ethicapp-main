@@ -17,9 +17,9 @@
 // change and broadcast the designs a save made private on $rootScope. Here
 // nothing is cached: the page loads what it shows again, and reads the
 // designs made private from the answer (model/caseVisibility.js).
-import { caseAnalysisServiceIdsPayload } from '@ethicapp/teacher-helpers/case-analysis-options.js';
-import { caseDocumentsPayload } from '@ethicapp/teacher-helpers/case-documents-form.js';
-import { caseVideosPayload } from '@ethicapp/teacher-helpers/case-videos-form.js';
+import { caseAnalysisServiceIdsPayload } from '../analyses/caseAnalysisOptions.js';
+import { caseDocumentsPayload } from '../editor/caseDocumentsForm.js';
+import { caseVideosPayload } from '../editor/caseVideosForm.js';
 import { teacherApi } from '../../api/teacherApi.js';
 import { invalidAnswer, isPlainObject, okResult, positiveId } from '../../api/apiAnswers.js';
 

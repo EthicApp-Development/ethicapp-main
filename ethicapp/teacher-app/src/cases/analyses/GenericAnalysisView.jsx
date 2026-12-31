@@ -1,4 +1,4 @@
-import { genericCaseAnalysisFields } from '@ethicapp/teacher-helpers/case-analyses.js';
+import { genericCaseAnalysisFields } from './caseAnalyses.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 
 /**

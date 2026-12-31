@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { confirmCasePublication } from '@ethicapp/teacher-helpers/case-publication.js';
+import { confirmCasePublication } from '../model/casePublication.js';
 import { API_ERROR_KINDS, isApiError } from '../../api/apiError.js';
 import { useTimedNotice } from '../../designs/library/useTimedNotice.js';
 import { NOTICE_TIMEOUT_MS, NOTICE_TONE_DANGER, NOTICE_TONE_SUCCESS, caseVisibilityOutcome } from '../model/index.js';

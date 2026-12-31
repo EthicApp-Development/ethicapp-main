@@ -22,7 +22,7 @@ import {
   LIST_STATUS_NOT_STARTED,
 } from './activityListStatus.js';
 import { activityCaseOf, activityDesignTitle } from './activitiesTable.js';
-import { normalizeSearchText } from '@ethicapp/teacher-helpers/launch-design-list.js';
+import { normalizeSearchText } from '../../designs/model/launchDesignList.js';
 
 export const ACTIVITIES_FILTER_ALL = 'all';
 export const ACTIVITIES_FILTER_NOT_STARTED = LIST_STATUS_NOT_STARTED;

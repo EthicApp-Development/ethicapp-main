@@ -16,7 +16,7 @@ import {
   caseDesignsKeepingAccess,
   caseVisibilityResultMessages,
   isCaseMadePrivate
-} from '@ethicapp/teacher-helpers/case-visibility-result.js';
+} from './caseVisibilityResult.js';
 
 /**
  * The outcome of a save that may have changed the case's visibility.

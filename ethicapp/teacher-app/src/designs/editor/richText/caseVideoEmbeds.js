@@ -9,7 +9,7 @@
 import { parseRichText } from '@ethicapp/shared/rich-text/richText.js';
 import {
   caseVideosFromCase, caseVideoWarningKey, formatVideoDuration, isLongVideoDescription,
-} from '@ethicapp/teacher-helpers/case-videos-form.js';
+} from '../../../cases/editor/caseVideosForm.js';
 
 export const VIDEO_NOT_IN_CASE_KEY = 'rich_text_editor_video_not_in_case';
 export const VIDEO_METADATA_MISSING_KEY = 'rich_text_editor_video_metadata_missing';

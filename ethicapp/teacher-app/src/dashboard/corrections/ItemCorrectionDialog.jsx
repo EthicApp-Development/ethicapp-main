@@ -7,7 +7,7 @@ import {
   correctionPlan,
   itemsWithDefinition,
   structureEditable
-} from '@ethicapp/teacher-helpers/item-corrections.js';
+} from './itemCorrections.js';
 import { restartReason } from './phaseRestartRules.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import {

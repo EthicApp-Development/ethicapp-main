@@ -4,7 +4,7 @@
 // question with the same fields.
 import { useId } from 'react';
 import { MIN_JUSTIFICATION_LENGTH } from '@ethicapp/common/design-templates/sd.template.js';
-import { SCALE_POINTS, normalizeJustification } from '@ethicapp/teacher-helpers/item-corrections.js';
+import { SCALE_POINTS, normalizeJustification } from './itemCorrections.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 
 function isBlank(value) {

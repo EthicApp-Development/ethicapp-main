@@ -19,8 +19,8 @@
 // A target is `{ kind: 'react', to }`, a router path below /teacher/, or
 // `{ kind: 'angular', href }`, a full navigation to the AngularJS route;
 // `DesignLink` draws one and `followTarget` goes to one (src/designs/).
-import { tabSearchValue } from '@ethicapp/teacher-helpers/cases-table.js';
-import { querySearchValue, statusFilterSearchValue } from '@ethicapp/teacher-helpers/cases-filters.js';
+import { tabSearchValue } from './model/casesTable.js';
+import { querySearchValue, statusFilterSearchValue } from './model/casesFilters.js';
 import { angularHref } from '../shell/navigation.js';
 
 /** Which of the cases pages are React routes. */

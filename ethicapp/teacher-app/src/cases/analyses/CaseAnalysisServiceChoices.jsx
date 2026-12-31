@@ -3,7 +3,7 @@ import {
   caseAnalysisServiceDescription,
   caseAnalysisServiceLabel,
   caseAnalysisServiceUsesLlm
-} from '@ethicapp/teacher-helpers/case-analysis-options.js';
+} from './caseAnalysisOptions.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 
 /**

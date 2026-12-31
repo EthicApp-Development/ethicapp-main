@@ -26,7 +26,7 @@
 // an archived design, one with errors, and one not available yet
 // (sharingState of designsTable.js). Sharing a design whose case is not
 // public opens the case publication dialog (CasePublicationDialog.jsx).
-import { failureNotice } from '@ethicapp/teacher-helpers/design-action-feedback.js';
+import { failureNotice } from '../library/designActionFeedback.js';
 import { isDesignShared, sharingState } from '../library/designsTable.js';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../i18n/useTranslation.js';

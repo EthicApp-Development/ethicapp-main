@@ -28,7 +28,7 @@ import {
   takeoutImportState,
   takeoutImportUploadFailure,
   uploadPercent
-} from '@ethicapp/teacher-helpers/takeout-import.js';
+} from './takeoutImport.js';
 import { API_ERROR_KINDS, isApiError } from '../../api/apiError.js';
 import { createSectionStore } from './sectionStore.js';
 

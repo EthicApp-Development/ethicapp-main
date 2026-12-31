@@ -6,7 +6,7 @@ import {
   evidenceInventorySaveError,
   groupFacts,
   isEvidenceInventoryReviewed
-} from '@ethicapp/teacher-helpers/evidence-inventory.js';
+} from './evidenceInventory.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { httpRejectionOf } from '../caseAnalysisRefusals.js';
 import { useMountedRef } from '../useMountedRef.js';

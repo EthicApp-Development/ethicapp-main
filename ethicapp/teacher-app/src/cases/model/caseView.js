@@ -21,16 +21,16 @@
 // what it does), `chips`, `uses` (null without GET /cases/:id/uses),
 // `rights` and `materialCount`. Labels are translation keys with their
 // parameters, or plain `text`.
-import { findImportedCopy, importedCopiesBySource } from '@ethicapp/teacher-helpers/case-status.js';
-import { languageNamesByCode } from '@ethicapp/teacher-helpers/cases-table.js';
-import { buildCaseView, isCaseAuthor } from '@ethicapp/teacher-helpers/case-view.js';
+import { findImportedCopy, importedCopiesBySource } from './caseStatus.js';
+import { languageNamesByCode } from './casesTable.js';
+import { buildCaseView, isCaseAuthor } from './caseViewBuilder.js';
 import { designViewerTarget, newDesignTarget } from '../../designs/designLinks.js';
 import { CASE_LINK_PAGES, casePageTarget } from '../caseLinks.js';
 
 export {
   CASE_VIEW_ACTION_IMPORT,
   CASE_VIEW_ACTION_VIEW_COPY
-} from '@ethicapp/teacher-helpers/case-view.js';
+} from './caseViewBuilder.js';
 
 function listOf(value) {
   return Array.isArray(value) ? value : [];

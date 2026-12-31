@@ -12,10 +12,10 @@ import {
   isLaunchableDesign,
   launchSummary,
   phaseCountKey
-} from '@ethicapp/teacher-helpers/launch-design-list.js';
-import { listedDesignPhases, listedDesignTitle } from '@ethicapp/teacher-helpers/listed-design.js';
-import { plannedDesignDuration, plannedDurationListText } from '@ethicapp/teacher-helpers/phase-duration.js';
-import { serviceDisplayName } from '@ethicapp/teacher-helpers/service-configuration-summary.js';
+} from '../../designs/model/launchDesignList.js';
+import { listedDesignPhases, listedDesignTitle } from '../../designs/model/listedDesign.js';
+import { plannedDesignDuration, plannedDurationListText } from '../../designs/model/phaseDuration.js';
+import { serviceDisplayName } from '../../designs/model/serviceConfigurationSummary.js';
 
 export { LAUNCH_LIST_PAGE_SIZE, isLaunchableDesign };
 

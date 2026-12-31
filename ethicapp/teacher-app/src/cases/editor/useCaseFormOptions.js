@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   CASE_ANALYSIS_SCOPE,
   caseAnalysisServicesToAdd
-} from '@ethicapp/teacher-helpers/case-analysis-options.js';
+} from '../analyses/caseAnalysisOptions.js';
 import { API_ERROR_KINDS, isApiError } from '../../api/apiError.js';
 
 /** The state of the installation's YouTube or Google support. */

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { DIALOG_STEPS } from './correctionOutcomes.js';
 import { itemView } from '../itemViews/dashboardItemViews.js';
-import { CORRECTION_ACTIONS, PHASE_STATUS } from '@ethicapp/teacher-helpers/item-corrections.js';
+import { CORRECTION_ACTIONS, PHASE_STATUS } from './itemCorrections.js';
 import { itemLimitReachedNote } from '../../designs/model/itemTypeLimitMessages.js';
 import {
   ADDED_ITEM_TYPE,

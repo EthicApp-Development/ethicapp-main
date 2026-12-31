@@ -4,7 +4,7 @@ import {
   newDesignCaseLoadErrorKey,
   newDesignCaseRefusalKey,
   requestedCaseFromSearch
-} from '@ethicapp/teacher-helpers/new-design-from-case.js';
+} from '../../cases/model/newDesignFromCase.js';
 import { useContext, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ShellDataContext } from '../../shell/ShellDataContext.js';

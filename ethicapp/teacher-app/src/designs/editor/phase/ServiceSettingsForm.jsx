@@ -11,7 +11,7 @@ import {
   readControlValue,
   setConfigurationValue,
   settingNotices
-} from '@ethicapp/teacher-helpers/service-configuration-form.js';
+} from '../../model/serviceConfigurationForm.js';
 import { isUnset } from '@ethicapp/common/service-configuration-rules.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { useProblemTarget } from '../problems/problemsContext.js';

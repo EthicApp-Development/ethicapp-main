@@ -15,7 +15,7 @@ import {
   SEMANTIC_DIFFERENTIAL_TYPE,
   newSemanticDifferentialItem,
 } from '@ethicapp/common/design-templates/sd.template.js';
-import { classifyDefinitionChange } from '@ethicapp/teacher-helpers/item-corrections.js';
+import { classifyDefinitionChange } from './itemCorrections.js';
 
 /** The type of the questions a correction adds, as the design editor adds. */
 export const ADDED_ITEM_TYPE = SEMANTIC_DIFFERENTIAL_TYPE;

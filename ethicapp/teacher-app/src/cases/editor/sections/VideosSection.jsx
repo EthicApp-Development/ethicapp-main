@@ -11,7 +11,7 @@ import {
   moveCaseVideo,
   previewErrorMessageKey,
   removeCaseVideo
-} from '@ethicapp/teacher-helpers/case-videos-form.js';
+} from '../caseVideosForm.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { helperErrorOf } from '../caseForm.js';
 import EditorSection from './EditorSection.jsx';

@@ -29,13 +29,13 @@ import {
   ROW_ACTION_REPLACE_PDF,
   ROW_ACTION_RESTORE,
   ROW_ACTION_VIEW
-} from '@ethicapp/teacher-helpers/cases-table.js';
-import { CASE_VIEW_ACTION_IMPORT } from '@ethicapp/teacher-helpers/case-view.js';
+} from './casesTable.js';
+import { CASE_VIEW_ACTION_IMPORT } from './caseViewBuilder.js';
 import {
   NOTICE_ACTION_EDIT_COPY,
   NOTICE_ACTION_SHOW_IN_MINE,
   NOTICE_ACTION_UNDO_ARCHIVE
-} from '@ethicapp/teacher-helpers/case-action-feedback.js';
+} from './caseActionFeedback.js';
 import { newDesignTarget } from '../../designs/designLinks.js';
 import { CASE_LINK_PAGES, caseEditorTarget, casePageTarget } from '../caseLinks.js';
 

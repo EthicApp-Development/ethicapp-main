@@ -1,4 +1,4 @@
-import { phaseEnabledServiceIds } from '@ethicapp/teacher-helpers/service-configuration-summary.js';
+import { phaseEnabledServiceIds } from '../model/serviceConfigurationSummary.js';
 import { usePhaseServices } from '../../dashboard/rail/hooks.js';
 import PhaseServiceList from '../../dashboard/rail/PhaseServiceList.jsx';
 import { useTranslation } from '../../i18n/useTranslation.js';
