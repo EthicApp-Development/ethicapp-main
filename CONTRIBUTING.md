@@ -101,8 +101,6 @@ The used linters are in `package.json` and thus are automatically installed with
 | Linter name                           | Target language |
 | ------------------------------------- | --------------- |
 | [ESLint](https://eslint.org/)         | JavaScript      |
-| [HTMLHint](https://htmlhint.com/)     | HTML            |
-| [StyleLint](https://stylelint.io/)    | CSS             |
 | [SQLFluff](https://www.sqlfluff.com/) | SQL             |
 
 For ensuring the codebase fulfills the linting settings, you execute `./lint-check.sh` at the root directory of the project.
@@ -115,7 +113,6 @@ For ensuring the codebase fulfills the linting settings, you execute `./lint-che
 
 - [Better Comments](https://marketplace.visualstudio.com/items?itemName=aaron-bond.better-comments): as various code comments are formatted to be rendered nicely by this tool.
 - [ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint).
-- [HTMLHint](https://marketplace.visualstudio.com/items?itemName=HTMLHint.vscode-htmlhint).
 - [sqlfluff](https://marketplace.visualstudio.com/items?itemName=dorzey.vscode-sqlfluff).
 
 #### 8.1.2. Markdown

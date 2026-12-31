@@ -11,18 +11,6 @@
             "localRoot": "${workspaceFolder}/ethicapp",
             "remoteRoot": "/home/app",
             "skipFiles": ["<node_internals>/**"]
-        },
-        {
-            "type": "chrome",
-            "request": "launch",
-            "name": "Launch EthicApp Frontend",
-            "url": "http://localhost:3001",
-            "webRoot": "${workspaceFolder}/ethicapp/frontend/assets/js",
-            "sourceMaps": true,
-            "outFiles": [
-                "${workspaceFolder}/ethicapp/frontend/assets/js/dist/*.js"
-            ],
-            "skipFiles": ["<node_internals>/**"]
         }
     ]
 }
