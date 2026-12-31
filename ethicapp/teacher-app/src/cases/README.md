@@ -165,6 +165,127 @@ The case library (#1604, sub-issue 04) at `/teacher/cases`, the route `cases` (i
 - `casesListLocation.js`: the library's last URL in this page load. `useCasesQuery` remembers each URL of the page; `casesListTarget()` gives it back as a target ("My cases" after a new page load), for the case view's "← Cases" (06). The AngularJS view cannot read it: until 06 its "← Cases" and its return after a delete reach `/teacher/cases` without the filters (two `test.fail()` marks in `e2e/teacher/tests/case-view.spec.js`, which 06 removes).
 - `cases-library.scss`: the AngularJS rules of `main.css` (`.cases-*`, `.case-delete-confirm`) in the React app's look; table rows from 1200 px, compact rows below, one column below 768 px.
 
+## Analysis tabs (`analyses/`)
+
+The case view's tabs with its analyses (#1605, sub-issue 05), the port of the AngularJS `case-view-tabs` component and what it hosts: `case-analysis-panel`, the "Add analysis" and "Remove analysis" dialogs (`CaseAnalysisAddDialogService`, `CaseAnalysisRemoveDialogService`), the component host and the four views. No route mounts it: the case view (06) does, and until then the development page `/teacher/dev/cases/:id/analyses` (`src/dev/CaseAnalysesDevPage.jsx`) shows it for one of the teacher's cases, in either language.
+
+### Mounting it (`CaseAnalysisTabs.jsx`)
+
+`CaseAnalysisTabs` is the whole tab set of the case view, not only its analyses: the view gives its fixed tabs, and the component draws one tab list (`role="tablist"`, named by `case_analysis_tabs_label`) with them and one tab per analysis between them, in the server's order, the panels, "Add analysis" after the tab bar and the two dialogs. The view needs no tab component of its own.
+
+```jsx
+<CaseAnalysisTabs
+  caseId={caseItem.id}
+  isCreator={view.isAuthor}
+  leadingTabs={[
+    { key: CASE_TAB_TEXT, label: t('case_analysis_tab_case_text'), icon: 'fa-solid fa-book', keepMounted: true, content: <CaseDocumentViewer ... /> },
+    ...(view.materialCount > 0 ? [{ key: CASE_TAB_MATERIAL, label: t('case_view_tab_material'), count: view.materialCount, content: <CaseMaterial ... /> }] : [])
+  ]}
+  trailingTabs={[{ key: CASE_TAB_RIGHTS, label: t('case_view_tab_rights'), content: <dl>...</dl> }]}
+  activeTab={tab}
+  onActiveTabChange={setTab}
+  onAnalysisRemoved={({ title }) => showNotice('case_analysis_remove_notice', { title })}
+/>
+```
+
+| Prop | |
+| --- | --- |
+| `caseId` | the case; another id drops the list and reads the new case's |
+| `isCreator` | whether the teacher created the case (`caseViewModel`'s `isAuthor`, as the AngularJS view's `can-add-analyses`): only the creator gets "Add analysis" and "Remove analysis", and only the creator may read the analyses at all (the list answers [] to anyone else, so another teacher sees no analysis tab) |
+| `leadingTabs`, `trailingTabs` | the fixed tabs before and after the analyses: `{ key, label, icon?, count?, content, keepMounted?, className? }`. The first leading tab is the default one. `keepMounted` keeps a tab rendered, hidden, while another is open, as the AngularJS view keeps the case text so that its pages are not loaded again; every other tab renders only while open |
+| `activeTab`, `onActiveTabChange(key)` | the open tab, when the view keeps it (for example in the URL); without `activeTab` the component keeps its own. A key that is not among the tabs, such as an analysis not listed yet or just removed, shows the first tab without calling `onActiveTabChange` |
+| `onAnalysisRemoved({ serviceId, title })` | called once an analysis was removed, after the first tab opened. The AngularJS view shows `case_analysis_remove_notice` with the title; the React view shows it with its own notices |
+| `apis`, `pollIntervalMs`, `logger` | for tests: `{ caseAnalysesApi, externalServicesApi }` default to the pages' instances |
+
+`caseTabs.js` names the fixed tabs' keys: `CASE_TAB_TEXT` (`@text`), `CASE_TAB_MATERIAL` (`@material`), `CASE_TAB_RIGHTS` (`@rights`). An analysis tab's key is its service id, kebab-case, so it cannot collide with them. A case whose only tab is the case text, with nothing to add, shows no tab bar and no `tabpanel` role, as the AngularJS view; the view can rely on the first tab being drawn either way.
+
+The tabs follow the WAI-ARIA tabs pattern with automatic activation (`CaseTabList.jsx`): the arrow keys, Home and End move between tabs and open them, and only the open tab is in the tab order. An analysis tab's accessible name is its title, then its status for screen readers ("Evaluación del caso (Listo)"); the visible status is its icon. The tab title is the manifest's `tabTitle` in the page's language, else its `label`, then the other language's, then the service id (`caseAnalysisTabTitle`).
+
+What the e2e characterization tests (`e2e/teacher/tests/case-analyses.spec.js`) find through `support/case-view.js`, and the view must keep: the tab list inside `main`, a single visible `tabpanel`, "Add analysis" as a button of `main`, the panel's "Remove analysis", the two dialogs by their titles, and the removal notice by its text.
+
+### The list and its polling (`caseAnalysesPoller.js`, `useCaseAnalyses.js`)
+
+A plain poller per case, which `useCaseAnalyses` starts on mount and stops on unmount or when the case changes, with the AngularJS rules:
+
+- GET `/cases/:id/analyses` (statuses, no documents) when it starts, and every `CASE_ANALYSES_POLL_INTERVAL_MS` (5 s, `helpers/case-analyses.js`) while an analysis is requested or processing and not stale;
+- one list request at a time: a refresh asked while one runs sends one more after it, and the next poll is scheduled once the request settled;
+- a local change (the list "Add analysis" answered, an accepted generation, an edit stored, an analysis removed) bumps a revision, and a list response requested before it is dropped and the list read again, so it cannot undo the change;
+- a failed list keeps the analyses shown and says `case_analysis_list_failed` with "Retry"; "Add analysis" hides until the list reads again.
+
+The poller also requests generations (`generate(serviceId)`): an accepted one is merged into the list (`mergeCaseAnalysis`, which keeps the list's `ui` and `usable`) and followed even if its panel closed; "busy" and "disabled" read the list again.
+
+### The panel (`CaseAnalysisPanel.jsx`) and the views (`caseAnalysisViews.js`, `views/`)
+
+An analysis's panel exists only while its tab is open. It reads GET `/cases/:id/analyses/:serviceId` on opening and again when the list reports another `status`, `updatedAt` or `stale` (`caseAnalysisChanged`), and shows the processing (with the previous result note), stuck, failed, ready and ready-with-error states, the dates, the unusable service note, "Generate again" with its confirmation and its busy, disabled and failure notices, and the creator's "Remove analysis".
+
+The document is drawn by the view registered for the manifest's `ui.component` in `CASE_ANALYSIS_VIEWS`, whose names are the AngularJS allowlist's (`CASE_ANALYSIS_COMPONENTS`); any other name gets `GenericAnalysisView` (`genericCaseAnalysisFields`). A view receives `analysis`, `caseId`, `onAnalysisUpdated(analysis)`, `caseAnalysesApi` and `logger`.
+
+| Component | View | Stores |
+| --- | --- | --- |
+| `case-evaluation` | `CaseEvaluationView` (#844, `case-evaluation.js`) | nothing |
+| `case-evidence-inventory` | `EvidenceInventoryView` (#652, `evidence-inventory.js`) | PUT with the facts and exclusions, as reviewed |
+| `case-topic-listing` | `TopicListingView` (#845, `topic-listing.js`, `ordered-list.js`) | PUT with the topics in order, new ones without id |
+| `mock-case-analysis` | `MockCaseAnalysisView` | nothing |
+
+The editable views keep the AngularJS form's rules (`views/analysisDrafts.js`): blank required texts block the save, the texts are trimmed as `ng-trim` kept them, and the draft is kept while the analysis reloads until it is saved or cancelled. A refused PUT shows the helper's message and, for a 400, the server's `details`; the helpers read a refusal as `$http` rejects it, and `caseAnalysisRefusals.js` hands them the ApiError in that shape.
+
+### The dialogs
+
+`AddCaseAnalysisDialog` reads the usable case-scoped services again when it opens (GET `/external-services?scope=case` in the page's language, `designs/api/externalServicesApi.js`), offers those the case has not chosen, asks for one at least, and sends POST `/cases/:id/analyses`; the list it answers replaces the tabs' and the first new analysis opens. `RemoveCaseAnalysisDialog` asks first, warns when a generation is running, and sends DELETE. Both stay open while their request runs and when it fails, on the shared `dashboard/corrections/ModalDialog.jsx`.
+
+`CaseAnalysisServiceChoices.jsx`, the dialog's list of services (the AngularJS `case-analysis-options` without its switch), is a separate component that the case form's analysis section (07, 08) can reuse with its own switch.
+
+### Differences from the AngularJS tabs
+
+- The tabs read the case-scoped services once per language for the creator, to know whether "Add analysis" has anything to offer, without the AngularJS catalog cache.
+- The open tab can be kept by the view (`activeTab`), and a key not listed yet shows the case text until the list has it, so a link can open an analysis tab.
+- The styles are Bootstrap 5's (`case-analyses.scss`, from the AngularJS rules of `css/main.css`).
+
+## Editor (`editor/`)
+
+The case form's sections (#1607, sub-issue 07), laid out as `docs/design/case-editor/` and the epic's decisions of 2026-12-31 settle: one page of sections in the order title, language and tags; PDF; videos; documents; authors; visibility, rights and license; and on creation the AI analyses. The create and edit pages (#1608, 08) mount them. Until then `/teacher/dev/case-editor` draws them on the stack's catalogs (`src/dev/CaseEditorDevPage.jsx`, development only): `?caseId=42` edits case 42, `&locked=1` shows it locked, and "Save" shows what would be sent without sending it.
+
+### What a page uses
+
+| Piece | What it does |
+| --- | --- |
+| `useCaseFormOptions({ services, locale, withAnalyses })` | loads the languages, licenses, profile, YouTube and Google support and, on creation, the case-scoped AI services; `ready` once the languages and licenses have |
+| `useCaseForm({ initialValue, mode, locked, analysisOffered })` | the form's value and starting point, `update`, `reset`, `requestSave()` (the value, or null after showing the problems and focusing their summary), `markSaved()`, `showSaveFailure(failure)`, `dirty`, `problems`, `shownProblems`, `sections` |
+| `CaseEditorBar` | the sticky bar: "← Casos", the title, the form's state ("n problemas", "Guardando…", "Sin guardar", "Sin cambios"), the "Secciones" menu below 1200 px, "Ver caso", "Cancelar" and the save |
+| `CaseForm` | the lock notice, the problem summary, the sections, the edit page's line about analyses, "Cancelar" and the save at the end, and the "En esta página" index from 1200 px |
+| `CASE_EDITOR_SERVICES` | the API modules (`caseEditorServices.js`), a `services` prop so tests pass fakes |
+
+Nothing saves by itself. The page saves what `requestSave()` returns: `casesApi.create(caseFormData(value))` or `casesApi.update(id, caseFormData(value))`, or on a locked case `casesApi.updateSharing(id, caseSharingFields(value))`. After an edit it calls `markSaved()`. A refusal goes through `caseSaveFailure(error)`: its `messageKey` is the page's notice, and `showSaveFailure` puts its marks on the PDF and on the refused videos and documents. The publication notice, the leave guard, the notices and the navigation belong to the page (08).
+
+### The form's value (`caseForm.js`)
+
+Plain functions. The value keeps the AngularJS form model's names, plus `currentPdfPath`, `uploadErrorKey`, `videoFieldErrors`, `documentFieldErrors` and `isFirstAuthorCurrentUser`:
+
+- `emptyCaseForm({ languageCode })` and `caseFormFromCase(caseItem, { profile })`; `isCaseLocked(caseItem)` (`hasLaunchedDesignActivity`);
+- `caseFormData(value)`: the form model `createCaseFormData` and `updateCaseFormData` read, with `initialVideoIds`, `initialDocumentKeys`, `analysisEnabled` and `analysisSelection`; `caseSharingFields(value)`: what `PATCH /cases/:id/sharing` takes;
+- `caseFormProblems(value, { mode, locked })`: each problem with its section and the element it leads to (`CASE_FORM_FIELD_IDS`, `authorFieldId`). The messages are today's, except that an email without "@" or without a domain is called invalid. A locked case is checked for its sharing fields only;
+- `caseFormSections(problems, context)`: the index entries, each with its marks;
+- `hasCaseFormChanges`, `savedCaseForm`, `withPdfFile` (a file that is not a PDF of at most 5 MB is refused at once), `casePdfState` (the stored PDF's render state and first pages), `caseSaveFailure` and `withSaveFailure`.
+
+### Sections (`editor/sections/`)
+
+Each takes the value and `onChange` (a patch or an updater), and reads the problems shown.
+
+- `ContentSection` uses `TagSelector` with the case scope, and `SharingSection` uses `CaseRightsFields`, both from the designs area.
+- `VideosSection` and `DocumentsSection` share `MaterialListEditor`: the list, ↑ ↓ with the focus kept, dragging by the handle, the URL field and its preview.
+- `PdfSection` takes `caseItem` and the latest `documentProcessing` on edit, which the page refreshes while the pages are being rendered.
+- `AnalysisSection` shows nothing without services.
+- A locked case shows content, material and authors as text.
+
+What 08's e2e helper (`e2e/teacher/support/case-form.js`) must follow, compared with the AngularJS form:
+
+- there is no "El caso incluye videos" or "El caso incluye documentos anexos" checkbox;
+- labels: the email field is `case_editor_author_email` ("Correo"), the edit page's save `case_editor_save_changes` ("Guardar cambios"), the content section `case_editor_section_content`, and the author rows are groups named `case_editor_author_number`;
+- a field's messages sit in its `.case-editor-field`, and chosen tags are TagSelector's `.design-tag-chip`;
+- the stored PDF opens through "Abrir PDF" (`case_view_open_pdf`), and the lock notice reads `case_editor_locked_title`.
+
 ## Tests
 
-Vitest, with a fake client for the API (`api/__tests__/`), and plain fixtures for the model (`model/__tests__/modelFixtures.js`) and the links (`__tests__/caseLinks.test.js`, with each flag off and on, and the other areas' case links). The library's page (`library/__tests__/CasesLibraryPage.test.jsx`) runs over a fake client whose store the actions change.
+Vitest, with a fake client for the API (`api/__tests__/`), and plain fixtures for the model (`model/__tests__/modelFixtures.js`) and the links (`__tests__/caseLinks.test.js`, with each flag off and on, and the other areas' case links). The editor's tests (`editor/__tests__/`) render each section with its value in state (`editorTestSupport.jsx`), and the bar with the form on one `useCaseForm`, on the fixtures of `editorFixtures.js`. The library's page (`library/__tests__/CasesLibraryPage.test.jsx`) runs over a fake client whose store the actions change.
+
+The analysis tabs (`analyses/__tests__/`) run on a fake case analyses API that keeps the case's analyses as the requests change them, as `e2e/teacher/support/case-analyses.js` does on the stack (`analysesTestSupport.jsx`), with fake timers for the polling: the poller's rules, each panel state, a generation that finishes while polling, a list answer that arrives after a local change, adding and removing an analysis, an unknown component name, and the edits stored with PUT, in both languages.
