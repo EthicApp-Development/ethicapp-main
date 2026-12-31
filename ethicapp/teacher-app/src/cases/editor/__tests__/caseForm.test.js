@@ -268,6 +268,9 @@ describe('the section index', () => {
     expect(hidden.analyses).toMatchObject({ optional: true });
     expect(byId({ showProblems: true }).content.problemCount).toBe(1);
 
+    // The stored PDF of an edited case is complete, though not required.
+    expect(byId({ mode: 'edit' }).pdf).toMatchObject({ required: false, complete: true });
+
     const locked = byId({ mode: 'edit', locked: true });
     expect(locked.pdf).toMatchObject({ required: false, locked: true, complete: false });
     expect(locked.authors.locked).toBe(true);

@@ -404,9 +404,10 @@ export function problemMessagesAt(problems, fieldId) {
 /**
  * The entries of the section index ("En esta página") and of the "Secciones"
  * menu: the sections the page shows, each `{ id, titleKey, required,
- * locked, optional, complete, problemCount }`. A required section is
- * complete when it has no problem; `problemCount` counts only the problems
- * shown (after a refused save).
+ * locked, optional, complete, problemCount }`. `required` marks the
+ * sections with a required field (the PDF on creation only); a section that
+ * needs content, the PDF included, is complete when it has no problem.
+ * `problemCount` counts only the problems shown (after a refused save).
  * @param {object[]} problems - caseFormProblems.
  * @param {{ mode?: string, locked?: boolean, analysisOffered?: boolean,
  *     showProblems?: boolean }} [context]
@@ -430,7 +431,7 @@ export function caseFormSections(problems, {
         required,
         locked: isLocked,
         optional: section.optional === true,
-        complete: required && !isLocked && sectionProblems === 0,
+        complete: Boolean(section.required) && !isLocked && sectionProblems === 0,
         problemCount: showProblems ? sectionProblems : 0
       };
     });
