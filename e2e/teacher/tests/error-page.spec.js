@@ -15,6 +15,20 @@ const MISSING_URL = "/e2e-no-such-backend-page";
 // among them) under /assets, and anything named after either.
 const SHELL_ASSET = /\/assets\/(js|css)\/|angular|bootstrap/i;
 
+// URLs the backend served for the AngularJS app until #1625 deleted it: its
+// bundle, stylesheets, catalogs, Font Awesome copy, avatar and route
+// templates. NGINX sends them to the backend, which no longer mounts them.
+const REMOVED_SHELL_URLS = [
+    "/assets/js/dist/teacher-admin.js",
+    "/assets/js/dist/common-ethicapp-deps.js",
+    "/assets/css/dist/assets-bundle.css",
+    "/assets/css/bootstrap.min.css",
+    "/assets/locales/en_US.json",
+    "/assets/fontawesome/css/all.min.css",
+    "/assets/images/user-placeholder/avatar-placeholder-64.svg",
+    "/static/views/teacher/error.404.html",
+];
+
 const HTML_LANGUAGES = { es_CL: "es-CL", en_US: "en-US" };
 const otherLocale = locale => (locale === "es_CL" ? "en_US" : "es_CL");
 
@@ -66,6 +80,18 @@ test.describe("backend error page with a teacher session", () => {
         } finally {
             // The seeded teacher's language, for the other tests.
             await saveProfileThroughApi(teacherApi, original);
+        }
+    });
+});
+
+test.describe("the AngularJS app's files", () => {
+    test("are gone: their URLs end on the error page", async ({ teacherApi }) => {
+        for (const url of REMOVED_SHELL_URLS) {
+            const response = await teacherApi.get(url, { headers: { Accept: "text/html" } });
+            expect(response.status(), url).toBe(404);
+            expect(response.headers()["content-type"], url).toMatch(/^text\/html/);
+            // The 404 message, in the seeded teacher's stored language.
+            expect(await response.text(), url).toMatch(/<h1>404 - /);
         }
     });
 });

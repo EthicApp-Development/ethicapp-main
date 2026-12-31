@@ -16,7 +16,7 @@ import { uniqueTitle } from "../support/activity-data.js";
 import { TeacherCases, showCaseLists } from "../support/cases.js";
 import { TeacherDesigns } from "../support/designs.js";
 import { routeCaseAsSharedByAnotherTeacher, routeCaseList } from "../support/case-routes.js";
-import { angularUrl, expectRoute } from "../support/app-routes.js";
+import { expectRoute, legacyHomeUrl } from "../support/app-routes.js";
 
 // The cases each tab lists, by the API's account.
 async function tabCounts(teacherApi) {
@@ -90,7 +90,7 @@ test.describe("cases tabs", () => {
         page, t,
     }) => {
         const cases = new TeacherCases(page, t);
-        await page.goto(angularUrl("/cases", { tab: "archived" }));
+        await page.goto(legacyHomeUrl("/cases", { tab: "archived" }));
         await expect.poll(() => new URL(page.url()).pathname).toBe("/teacher/cases");
         // `GET /home` redirects to /teacher/ and the React app reads the
         // fragment (#1622): the address bar shows the React URL, no `#!`.
