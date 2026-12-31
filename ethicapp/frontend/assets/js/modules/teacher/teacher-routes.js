@@ -5,12 +5,6 @@ import {
 
 function TeacherRouter($routeProvider) {
     $routeProvider
-        .when('/cases/new', {
-            templateUrl: 'static/views/teacher/cases.new.html',
-        })
-        .when('/cases/:id/edit', {
-            templateUrl: 'static/views/teacher/cases.edit.html',
-        })
         .when('/error/:errorCode/:backSteps', {
             templateUrl: function(params) {
               return 'static/views/teacher/error.' + params.errorCode + '.html';
@@ -41,11 +35,11 @@ function TeacherRouter($routeProvider) {
     // `/activities/:id/reports` (#1580), and the designs area, `/designs`,
     // `/designs/new`, `/designs/:id` and
     // `/designs/:id/edit` (#1561), the profile page, `/profile` (#1583), the
-    // case library, `/cases` (#1604), and a case's view, `/cases/:id` (#1606).
-    // Registered last, so that each replaces the AngularJS route of its path.
-    // ngRoute takes the first route that matches, so the wizard's come before
-    // the dashboard's, and the AngularJS `/cases/new` above comes before the
-    // case view's redirect.
+    // case library, `/cases` (#1604), a case's view, `/cases/:id` (#1606), and
+    // the case forms, `/cases/new` and `/cases/:id/edit` (#1608). Registered
+    // last, so that each replaces the AngularJS route of its path. ngRoute
+    // takes the first route that matches, so the wizard's come before the
+    // dashboard's, and the new case page's before the case view's.
     registerReactRouteRedirects($routeProvider, REACT_ROUTE_REDIRECTS,
         (url) => window.location.replace(url));
 };

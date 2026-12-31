@@ -128,12 +128,13 @@ describe('CasesLibraryPage', () => {
     // Newest first.
     expect(rowTitles()).toEqual(['Vacunas', 'Robots', 'Ética de datos', 'Copia de Agua']);
 
-    fireEvent.click(screen.getByRole('button', { name: 'cases_new' }));
-    expect(browserLocation.assign).toHaveBeenCalledWith('/home#!/cases/new');
-
     fireEvent.click(screen.getByRole('button', { name: 'cases_import_shared' }));
     expect(location()).toBe('/cases?tab=shared');
     expect(tab('cases_tab_shared')).toHaveAttribute('aria-current', 'page');
+
+    // The new case page is React since #1608.
+    fireEvent.click(screen.getByRole('button', { name: 'cases_new' }));
+    expect(location()).toBe('/cases/new');
   });
 
   it('shows a row\'s details, status, designs, sharing and actions', async () => {
@@ -231,16 +232,22 @@ describe('CasesLibraryPage', () => {
     expect(screen.queryByRole('button', { name: 'cases_show_more' })).not.toBeInTheDocument();
   });
 
-  it('opens the editor, the case and a new design with the case', async () => {
+  it('opens the case', async () => {
+    renderPage();
+    await loaded();
+
+    fireEvent.click(entry(openMenu(rowOf('Ética de datos')), 'cases_action_view'));
+    expect(location()).toBe('/cases/1');
+    expect(browserLocation.assign).not.toHaveBeenCalled();
+  });
+
+  it('opens the editor', async () => {
     renderPage();
     await loaded();
 
     fireEvent.click(within(rowOf('Ética de datos')).getByRole('button', { name: 'cases_action_edit' }));
-    expect(browserLocation.assign).toHaveBeenLastCalledWith('/home#!/cases/1/edit');
-
-    fireEvent.click(entry(openMenu(rowOf('Ética de datos')), 'cases_action_view'));
-    expect(location()).toBe('/cases/1');
-    expect(browserLocation.assign).toHaveBeenCalledTimes(1);
+    expect(location()).toBe('/cases/1/edit');
+    expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
   it('opens a new design with the case', async () => {
@@ -261,7 +268,7 @@ describe('CasesLibraryPage', () => {
     expect(rowTitles()).toEqual(['Copia de Agua']);
   });
 
-  it('names the copy after a duplicate, with Edit copy, and opens the copy of a case in use in its editor', async () => {
+  it('names the copy after a duplicate, with Edit copy', async () => {
     const { fake } = renderPage();
     await loaded();
 
@@ -270,11 +277,16 @@ describe('CasesLibraryPage', () => {
     expect(titleLink('Ética de datos (copia)')).toBeInTheDocument();
     expect(fake.callsTo('GET', '/cases')).toHaveLength(6);
     fireEvent.click(within(notice()).getByRole('button', { name: 'cases_notice_edit_copy' }));
-    expect(browserLocation.assign).toHaveBeenLastCalledWith('/home#!/cases/100/edit');
-    expect(notice()).toBeEmptyDOMElement();
+    // The editor is React since #1608.
+    expect(location()).toBe('/cases/100/edit');
+  });
+
+  it('opens the copy of a case in use in its editor', async () => {
+    renderPage();
+    await loaded();
 
     fireEvent.click(within(rowOf('Vacunas')).getByRole('button', { name: 'cases_action_duplicate_to_edit' }));
-    await waitFor(() => expect(browserLocation.assign).toHaveBeenLastCalledWith('/home#!/cases/101/edit'));
+    await waitFor(() => expect(location()).toBe('/cases/100/edit'));
   });
 
   it('archives a case with Undo, and restores it from Archived', async () => {
@@ -467,7 +479,7 @@ describe('CasesLibraryPage', () => {
     await loaded();
 
     expect(screen.getByText('empty_cases_message')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'empty_cases_link' })).toHaveAttribute('href', '/home#!/cases/new');
+    expect(screen.getByRole('link', { name: 'empty_cases_link' })).toHaveAttribute('href', '/cases/new');
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
     fireEvent.click(tab('cases_tab_shared'));
     expect(screen.getByText('cases_shared_empty')).toBeInTheDocument();

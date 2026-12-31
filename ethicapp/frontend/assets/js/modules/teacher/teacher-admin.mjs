@@ -2,11 +2,9 @@
 // for Bootstrap's CSS transitions: modals fade out on close. Without it they
 // close at once (#1514).
 import 'angular-animate';
-import { CasePublicationNoticeService } from "../../services/case-publication-notice.service.js";
 import { CasesCatalogService } from "../../services/cases-catalog.service.js";
 import { ExternalServicesCatalogService } from "../../services/external-services-catalog.service.js";
 import { LanguageCatalogService } from "../../services/language-catalog.service.js";
-import { TagCatalogService } from "../../services/tag-catalog.service.js";
 import { TeacherToastService } from "../../services/teacher-toast.service.js";
 import UserProfileService from "../../services/user-profile.service.js";
 import { guardTranslationInstant } from "../../helpers/translation-id-guard.js";
@@ -23,13 +21,11 @@ var app = angular.module("TeacherApp", ["ngSanitize",
     'ngAnimate']
 );
 
-app.factory("CasePublicationNoticeService", ["$uibModal", CasePublicationNoticeService])
-    .factory("ExternalServicesCatalogService",
+app.factory("ExternalServicesCatalogService",
         ["$http", "LanguageCatalogService", ExternalServicesCatalogService])
     .factory("UserProfileService", ["$http", UserProfileService])
     .factory("CasesCatalogService", ["$rootScope", "$http", CasesCatalogService])
-    .factory("LanguageCatalogService", ["$http", "$translate", LanguageCatalogService])
-    .factory("TagCatalogService", ["$http", "$translate", TagCatalogService]);
+    .factory("LanguageCatalogService", ["$http", "$translate", LanguageCatalogService]);
 app.service("toast", ["$rootScope", "$timeout", TeacherToastService]);
 
 // One notice and one redirect to sign-in when API calls find the session expired.
@@ -43,7 +39,6 @@ app.component("sessionExpiredNotice", sessionExpiredNoticeComponent);
 import { LocalesController } from "../../controllers/common/locales.controller.js";
 import { ErrorController } from "../../controllers/teacher/error.controller.js";
 import { VoidController } from "../../controllers/common/void.controller.js";
-import { CasesController } from "../../controllers/teacher/cases.controller.js";
 // The shell's profile link; the profile page is React's since #1583.
 import { TeacherShellProfileController }
     from "../../controllers/common/teacher-shell-profile.controller.js";
@@ -126,10 +121,6 @@ app.run(["$translate", "UserProfileService", "LanguageCatalogService", function(
 // Inject controllers into application
 app.controller("LocalesController", 
     ["$translate", "$scope", "$rootScope", LocalesController]); 
-app.controller("CasesController",
-    ["$scope", "$routeParams", "$window", "$translate", "toast",
-        "CasesCatalogService", "LanguageCatalogService", "UserProfileService",
-        "CasePublicationNoticeService", CasesController]);
 app.controller("ErrorController", 
     ["$scope", "$window", "$routeParams",
         ErrorController]);
@@ -141,19 +132,8 @@ import tooltipDirective from   '../../directives/tooltip.directive.js';
 
 app.directive("tooltip", ["$translate", "$timeout", tooltipDirective]);
 
-import caseAuthorEditorComponent from "../../components/case-author-editor.component.js";
-import caseFormEditorComponent from "../../components/case-form-editor.component.js";
-import caseAttachedDocumentsEditorComponent
-    from "../../components/case-attached-documents-editor.component.js";
 import caseAnalysisOptionsComponent from "../../components/case-analysis-options.component.js";
-import caseRightsEditorComponent from "../../components/case-rights-editor.component.js";
-import tagSelectorComponent from "../../components/tag-selector.component.js";
 import teacherToastComponent from "../../components/teacher-toast.component.js";
 
-app.component("caseAuthorEditor", caseAuthorEditorComponent);
-app.component("caseFormEditor", caseFormEditorComponent);
-app.component("caseAttachedDocumentsEditor", caseAttachedDocumentsEditorComponent);
 app.component("caseAnalysisOptions", caseAnalysisOptionsComponent);
-app.component("caseRightsEditor", caseRightsEditorComponent);
-app.component("tagSelector", tagSelectorComponent);
 app.component("toast", teacherToastComponent);

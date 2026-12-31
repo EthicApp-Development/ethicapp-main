@@ -46,11 +46,13 @@ export const PROFILE_PAGE_ROUTE = "/profile";
 // (`?tab=`, `?status=`, `?q=`) is kept.
 export const CASES_LIBRARY_ROUTE = "/cases";
 
-// A case's view (epic #1504, #1606), in React since 06/09. The case forms,
-// `/cases/new` and `/cases/:id/edit`, are still AngularJS: `/cases/:id`
-// does not match `/cases/:id/edit`, and teacher-routes.js registers the
-// AngularJS `/cases/new` first, so this redirect does not catch it. A
-// redirect for `/cases/new` goes before this one in the list below.
+// The case pages (epic #1504): the new case page and a case's editor
+// (#1608), and a case's view (#1606), in React since 08/09 and 06/09. The new
+// case page comes before a case's view, `/cases/:id`, so that ngRoute, which
+// takes the first route that matches, gives it its own redirect;
+// `/cases/:id` does not match `/cases/:id/edit`.
+export const NEW_CASE_ROUTE = "/cases/new";
+export const CASE_EDITOR_ROUTE = "/cases/:id/edit";
 export const CASE_VIEW_ROUTE = "/cases/:id";
 
 /**
@@ -74,6 +76,8 @@ export const REACT_ROUTE_REDIRECTS = Object.freeze([
     DESIGN_EDITOR_ROUTE,
     PROFILE_PAGE_ROUTE,
     CASES_LIBRARY_ROUTE,
+    NEW_CASE_ROUTE,
+    CASE_EDITOR_ROUTE,
     CASE_VIEW_ROUTE,
 ].map(route => Object.freeze({ angularRoute: route, reactRoute: route })));
 

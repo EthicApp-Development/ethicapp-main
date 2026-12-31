@@ -30,6 +30,7 @@ const INITIAL_OPTIONS = Object.freeze({
   languages: null,
   licenses: null,
   profile: null,
+  profileLoaded: false,
   videoSupport: MATERIAL_SUPPORT.LOADING,
   documentSupport: MATERIAL_SUPPORT.LOADING,
   analysisServices: null
@@ -44,7 +45,8 @@ const INITIAL_OPTIONS = Object.freeze({
  *
  * `languages`, `licenses` and `analysisServices` are null until they load;
  * `ready` once the languages and licenses have, which the form needs to show
- * its selects. A list that fails to load is empty; a support check that fails
+ * its selects, and the profile has been asked for, which the edit page needs
+ * to tell whether the teacher is the first author. A list that fails to load is empty; a support check that fails
  * is `error`; a profile that fails stays null (no "Yo soy el primer autor").
  *
  * @param {{ services: object, locale: string, withAnalyses?: boolean }} options
@@ -73,7 +75,10 @@ export function useCaseFormOptions({ services, locale, withAnalyses = false }) {
         set({ licenses: [] });
       });
     loadProfile()
-      .then((profile) => set({ profile: profile ?? null }), report('profile'));
+      .then((profile) => set({ profile: profile ?? null, profileLoaded: true }), (error) => {
+        report('profile')(error);
+        set({ profileLoaded: true });
+      });
     casesApi.videoSupport()
       .then((support) => set({ videoSupport: supportState(support) }), (error) => {
         report('video support')(error);
@@ -112,6 +117,6 @@ export function useCaseFormOptions({ services, locale, withAnalyses = false }) {
 
   return {
     ...options,
-    ready: options.languages !== null && options.licenses !== null
+    ready: options.languages !== null && options.licenses !== null && options.profileLoaded
   };
 }

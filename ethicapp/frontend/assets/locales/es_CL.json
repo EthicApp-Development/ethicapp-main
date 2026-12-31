@@ -1133,6 +1133,8 @@
 	"case_editor_private_warning_other": "Al guardar, estos {{count}} diseños públicos que usan el caso también quedarán privados:",
 	"case_editor_analyses_on_view": "Los análisis con IA se agregan y se quitan desde la vista del caso:",
 	"case_editor_analyses_view_link": "Ver caso → Análisis",
+	"case_editor_leave_body": "Algunos cambios de este caso todavía no se han guardado. Si sales ahora, se perderán.",
+	"case_editor_load_failed": "No se pudo cargar el caso. Recarga la página para intentarlo de nuevo.",
 	"case_videos_section": "Videos",
 	"case_videos_includes_videos": "El caso incluye videos",
 	"case_videos_not_configured": "El soporte de videos no está configurado en esta instalación, por lo que no se pueden agregar videos.",

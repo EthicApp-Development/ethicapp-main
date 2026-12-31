@@ -2,7 +2,7 @@
 
 The React cases area of epic #1504. This folder holds the API clients, the case model and the links (#1602, sub-issue 02) that the case library (#1604, 04), the analysis tabs (#1605, 05), the case view (#1606, 06), the case form sections (#1607, 07) and the create and edit pages (#1608, 08) share. Each page sub-issue adds its code under `library/`, `analyses/`, `view/` or `editor/`, redirects its AngularJS route, turns its flag on in `caseLinks.js` and removes the AngularJS page.
 
-The case library is React at `/teacher/cases` since #1604 (`library/`, below), and `/home#!/cases` redirects to it with its query. The case view is React at `/teacher/cases/:id` since #1606 (`view/`, below), and `/home#!/cases/:id` redirects to it. Until #1608, the case forms are AngularJS (`#!/cases/new`, `#!/cases/:id/edit`), and every React link to them is a full navigation to `/home#!/cases...`.
+The case library is React at `/teacher/cases` since #1604 (`library/`, below), and `/home#!/cases` redirects to it with its query. The case view is React at `/teacher/cases/:id` since #1606 (`view/`, below), and the new case page and a case's editor at `/teacher/cases/new` and `/teacher/cases/:id/edit` since #1608 (`editor/`, below); `/home#!/cases/:id`, `/home#!/cases/new` and `/home#!/cases/:id/edit` redirect to them.
 
 The model is built on the AngularJS pages' plain helpers (`ethicapp/frontend/assets/js/helpers/`), imported through `@ethicapp/teacher-helpers`, so both apps show the same rows and the same view while some pages are still AngularJS. Sub-issue 09 (#1609) moves the helpers only the React app uses into this folder, with their suites.
 
@@ -86,7 +86,7 @@ Each is the AngularJS route (`/home#!/cases...`) until its flag is on, then the 
 | --- | --- | --- |
 | `library` | `casesLibraryTarget` | 04 (#1604), on |
 | `view` | `casePageTarget` | 06 (#1606), on |
-| `editor` | `newCaseTarget`, `caseEditorTarget` | 08 (#1608) |
+| `editor` | `newCaseTarget`, `caseEditorTarget` | 08 (#1608), on |
 
 `REACT_CASE_PAGES` holds them and `CASE_LINK_PAGES` gathers them; every target takes a `pages` argument, so tests pass the flags they want.
 
@@ -139,7 +139,7 @@ The helper reads a refusal as `$http` rejects it (`data.code`). `deleteFailure(e
 
 `caseVisibilityOutcome(result, previousVisibility)`, for the answer of `update`, `updateVisibility` or `updateSharing`: `{ caseId, visibility, madePrivate, affectedDesignIds, designsKeepingAccess, messages }`. `affectedDesignIds` are the designs the save made private; `messages` are what the page says, each `{ key, params }` (the helper's `values`), in order: those designs (#934), then, when the save took a public case private, the designs of other teachers that keep it (#939). This replaces the AngularJS broadcast and the pages' `$translate` calls. Users: 04 (sharing switch), 08 (save).
 
-The share switch's flow (`case-share-switch.js`) and the publication notice (`case-publication.js`) stay helpers for 04 and 08 to use. `toggleCaseShareSwitch` writes the new visibility into the case object it is given, so a React page passes it a copy, not its state.
+The share switch's flow (`case-share-switch.js`) and the publication notice (`case-publication.js`, `confirmCasePublication`) stay helpers, which 04 and 08 use. `toggleCaseShareSwitch` writes the new visibility into the case object it is given, so a React page passes it a copy, not its state.
 
 ### Case view (`caseView.js`)
 
@@ -161,7 +161,7 @@ The case library (#1604, sub-issue 04) at `/teacher/cases`, the route `cases` (i
 - `useCaseActions.js`: carries out `caseActionPlan` and `caseNoticeActionPlan`: navigation through `followTarget`; duplicate, archive and restore, delete (the dialog first, which may archive instead), import, and the sharing switch, each with its notice. Refusals go through `deleteFailure` and `importFailure`. The switch runs `toggleCaseShareSwitch` on a copy of the case, shows the visibility being saved, and says `caseVisibilityOutcome(...).messages` for 12 s. One action per case at a time.
 - `CasesTabSection.jsx` ("My cases", "Archived"), `SharedCasesSection.jsx`, `CasesTable.jsx`, `CaseRow.jsx`, `CaseRowMenu.jsx`, `SharedCasesTable.jsx`, `CasesSearch.jsx`, `CasesTableFooter.jsx`, `CasesFeedback.jsx` (the sharing messages and the notice, fixed at the bottom).
 - `DeleteCaseDialog.jsx`: the AngularJS delete dialog's port; it reads GET /cases/:id/uses when it opens and lists the designs that lose the case (`designsLosingCase`), or says why the server would refuse (`deleteRefusalOf`).
-- `CasePublicationNoticeDialog.jsx`: what the switch asks before a case becomes public (#939). The designs area's `CasePublicationDialog` says the same but edits the case's license and rights as part of sharing a design, so the switch does not use it. Sub-issue 08 can use this one before a save that makes a case public.
+- `CasePublicationNoticeDialog.jsx`: what the switch asks before a case becomes public (#939). The designs area's `CasePublicationDialog` says the same but edits the case's license and rights as part of sharing a design, so the switch does not use it. The editor pages (08) ask it before a save that makes a case public, and draw their notices with `CasesFeedback.jsx`.
 - `casesListLocation.js`: the library's last URL in this page load. `useCasesQuery` remembers each URL of the page; `casesListTarget()` gives it back as a target ("My cases" after a new page load), for the case view's "← Cases" (06). `returnToCasesList(navigate, { notice })` goes there with a notice in the router's state (`CASES_LIST_NOTICE_STATE`), which the page shows once when it opens and then clears, so a reload does not show it again: the case view's return after a delete.
 - `cases-library.scss`: the AngularJS rules of `main.css` (`.cases-*`, `.case-delete-confirm`) in the React app's look; table rows from 1200 px, compact rows below, one column below 768 px.
 
@@ -171,7 +171,7 @@ The case view (#1606, sub-issue 06) at `/teacher/cases/:id`, the route `cases/:i
 
 - `CaseViewPage.jsx`: "← Cases" (`casesListTarget()`), then the title (the only level-2 heading inside `main`), the byline, the actions, the facts, "Where it is used" and the tabs. Another `:id` (a copy's "View copy", a link) starts the page over. `services` (`caseViewServices.js`: `casesApi`, `languagesApi`, `loadProfile`, and `analysisApis` for the tabs) is a prop, for tests.
 - `useCaseView.js`: GET /cases/:id first: a 404, or an id that is not a positive integer (no request), is the not-found state (`case_view_not_found`), any other failure `case_view_load_failed`. Then the uses, the profile, the languages and the licenses, each optional (without the uses the panel says `case_view_uses_failed` and the case stays locked by `hasLaunchedDesignActivity`), and, for another teacher's case, the teacher's own and archived cases, where their copy is found. While the PDF is being rendered, GET /cases/:id/document-processing every 5 s, then the case again once it completed.
-- `useCaseViewActions.js`: carries out the plans, one at a time, with the AngularJS view's notices (`ethical_cases_duplicate_success`, `ethical_cases_archive_success`, `ethical_cases_unarchive_success`, `ethical_cases_import_success`, and their failures): "Edit" and "Replace PDF" navigate through `caseLinks.js` (the AngularJS forms until 08 turns `editor` on); "Duplicate" stays, "Duplicate to edit" opens the copy's editor; "Archive" and "Restore" stay; "Import" loads the teacher's cases again and offers "Imported · View copy"; "Delete" asks first with the library's `DeleteCaseDialog` (which may archive instead), then `returnToCasesList` with `deleteNotice`. Refusals go through `deleteFailure` (a coded one loads the view again) and `importFailure`.
+- `useCaseViewActions.js`: carries out the plans, one at a time, with the AngularJS view's notices (`ethical_cases_duplicate_success`, `ethical_cases_archive_success`, `ethical_cases_unarchive_success`, `ethical_cases_import_success`, and their failures): "Edit" and "Replace PDF" navigate through `caseLinks.js` to the editor (08); "Duplicate" stays, "Duplicate to edit" opens the copy's editor; "Archive" and "Restore" stay; "Import" loads the teacher's cases again and offers "Imported · View copy"; "Delete" asks first with the library's `DeleteCaseDialog` (which may archive instead), then `returnToCasesList` with `deleteNotice`. Refusals go through `deleteFailure` (a coded one loads the view again) and `importFailure`.
 - `CaseViewActions.jsx` ("New design with this case", the primary action, and the library's `CaseRowMenu` with the toggle named `cases_more_actions`), `CaseFacts.jsx`, `CaseUses.jsx`, `CaseRights.jsx`; the notices are the library's `CasesFeedback`.
 - The tabs are `CaseAnalysisTabs`, with the case text (`CaseDocumentViewer` of `frontend-shared/case-material/`, `keepMounted`), the material when there is any (`CaseMaterial` with `headingLevel={3}`, its heading visually hidden as the tab names it) and the rights. The open tab is the page's state, as the AngularJS view kept it out of the URL. `onAnalysisRemoved` shows `case_analysis_remove_notice`.
 - `caseDocumentText.js`: the shared viewer's `sessionDetail.*` texts read as the AngularJS view's keys ("Abrir PDF", `ethical_cases_document_processing_wait`, `ethical_cases_document_page_alt`). The viewer falls back to the PDF in a frame named `ethical_cases_document_viewer_title`, with the toolbar fragment after its URL, where the AngularJS view had an `<embed>`.
@@ -247,7 +247,7 @@ The editable views keep the AngularJS form's rules (`views/analysisDrafts.js`): 
 
 `AddCaseAnalysisDialog` reads the usable case-scoped services again when it opens (GET `/external-services?scope=case` in the page's language, `designs/api/externalServicesApi.js`), offers those the case has not chosen, asks for one at least, and sends POST `/cases/:id/analyses`; the list it answers replaces the tabs' and the first new analysis opens. `RemoveCaseAnalysisDialog` asks first, warns when a generation is running, and sends DELETE. Both stay open while their request runs and when it fails, on the shared `dashboard/corrections/ModalDialog.jsx`.
 
-`CaseAnalysisServiceChoices.jsx`, the dialog's list of services (the AngularJS `case-analysis-options` without its switch), is a separate component that the case form's analysis section (07, 08) can reuse with its own switch.
+`CaseAnalysisServiceChoices.jsx`, the dialog's list of services (the AngularJS `case-analysis-options` without its switch), is a separate component, which the case form's analysis section (`AnalysisSection`, 07) also draws under its own switch since #1608, so both offer the services alike.
 
 ### Differences from the AngularJS tabs
 
@@ -257,13 +257,23 @@ The editable views keep the AngularJS form's rules (`views/analysisDrafts.js`): 
 
 ## Editor (`editor/`)
 
-The case form's sections (#1607, sub-issue 07), laid out as `docs/design/case-editor/` and the epic's decisions of 2026-12-31 settle: one page of sections in the order title, language and tags; PDF; videos; documents; authors; visibility, rights and license; and on creation the AI analyses. The create and edit pages (#1608, 08) mount them. Until then `/teacher/dev/case-editor` draws them on the stack's catalogs (`src/dev/CaseEditorDevPage.jsx`, development only): `?caseId=42` edits case 42, `&locked=1` shows it locked, and "Save" shows what would be sent without sending it.
+The case form's sections (#1607, sub-issue 07), laid out as `docs/design/case-editor/` and the epic's decisions of 2026-12-31 settle: one page of sections in the order title, language and tags; PDF; videos; documents; authors; visibility, rights and license; and on creation the AI analyses. The create and edit pages (#1608, 08) mount them, at the routes `cases/new` and `cases/:id/edit` of `src/router/index.jsx`: the port of the AngularJS `CasesController`, `cases.new.html`, `cases.edit.html` and the `case-form-editor` component and its sections, removed with the development page that drew the sections before (`src/dev/CaseEditorDevPage.jsx`).
+
+### The pages
+
+- `NewCasePage.jsx` (`/teacher/cases/new`): the form starts private, under the default license, in the page's language when the catalog has it, with the case-scoped AI analyses once they load. Saving creates the case and opens its view (`casePageTarget`, which reaches whichever view is live; decision 10).
+- `EditCasePage.jsx` (`/teacher/cases/:id/edit`): GET `/cases/:id`, the form from it (`caseFormFromCase`), and after a save the case read again for its PDF, visibility and public designs, while the form keeps what the teacher typed. It stays on the form and says "Caso actualizado" (`ethical_cases_update_success`). A case an activity has used saves only its sharing, and its lock notice's "Duplicar para editar" opens the copy in the editor. An unknown case, or one the teacher may not read (404), shows the not-found page; another failure says `case_editor_load_failed`.
+- `CaseEditorScreen.jsx`: what both draw around the form: `CaseEditorBar`, `CaseForm`, `CasePublicationNoticeDialog` and `CasesFeedback` from `library/`, and `CaseLeaveGuard`.
+- `useCaseEditorSave.js`: the save as "What a page uses" below says, with the publication notice before a save that makes the case public (`confirmCasePublication`), the notices (12 s for what the save did to the designs that use the case, `caseVisibilityOutcome`), and the refusals through `caseSaveFailure`. One save at a time.
+- `CaseLeaveGuard.jsx`: the design editor's question (frame K, `design_editor_saving_leave_*` with `case_editor_leave_body`) while the form is `dirty`: react-router's blocker for the app's routes ("← Casos", "Cancelar", the sidebar), `beforeunload` for the rest. The design editor's `LeaveGuard` is tied to its autosave, so the case editor has its own. "Cancelar" and "← Casos" lead to the library as the teacher left it (`casesListTarget`), at once when nothing changed. After creating, the page lets its own navigation through (`allowLeaveRef`).
+- `useDocumentProcessing.js`: while the stored PDF is pending or processing, GET `/cases/:id/document-processing` every 5 s, then the case again for its page images (frame J).
+- `useCaseFormOptions`'s `ready` waits for the profile too (#1608), so the edit page knows whether the teacher is the first author.
 
 ### What a page uses
 
 | Piece | What it does |
 | --- | --- |
-| `useCaseFormOptions({ services, locale, withAnalyses })` | loads the languages, licenses, profile, YouTube and Google support and, on creation, the case-scoped AI services; `ready` once the languages and licenses have |
+| `useCaseFormOptions({ services, locale, withAnalyses })` | loads the languages, licenses, profile, YouTube and Google support and, on creation, the case-scoped AI services; `ready` once the languages and licenses have, and the profile was asked for |
 | `useCaseForm({ initialValue, mode, locked, analysisOffered })` | the form's value and starting point, `update`, `reset`, `requestSave()` (the value, or null after showing the problems and focusing their summary), `markSaved()`, `showSaveFailure(failure)`, `dirty`, `problems`, `shownProblems`, `sections` |
 | `CaseEditorBar` | the sticky bar: "← Casos", the title, the form's state ("n problemas", "Guardando…", "Sin guardar", "Sin cambios"), the "Secciones" menu below 1200 px, "Ver caso", "Cancelar" and the save |
 | `CaseForm` | the lock notice, the problem summary, the sections, the edit page's line about analyses, "Cancelar" and the save at the end, and the "En esta página" index from 1200 px |
@@ -291,7 +301,7 @@ Each takes the value and `onChange` (a patch or an updater), and reads the probl
 - `AnalysisSection` shows nothing without services.
 - A locked case shows content, material and authors as text.
 
-What 08's e2e helper (`e2e/teacher/support/case-form.js`) must follow, compared with the AngularJS form:
+What the e2e helper (`e2e/teacher/support/case-form.js`) follows since #1608, compared with the AngularJS form:
 
 - there is no "El caso incluye videos" or "El caso incluye documentos anexos" checkbox;
 - labels: the email field is `case_editor_author_email` ("Correo"), the edit page's save `case_editor_save_changes` ("Guardar cambios"), the content section `case_editor_section_content`, and the author rows are groups named `case_editor_author_number`;
@@ -300,6 +310,6 @@ What 08's e2e helper (`e2e/teacher/support/case-form.js`) must follow, compared 
 
 ## Tests
 
-Vitest, with a fake client for the API (`api/__tests__/`), and plain fixtures for the model (`model/__tests__/modelFixtures.js`) and the links (`__tests__/caseLinks.test.js`, with each flag off and on, and the other areas' case links). The editor's tests (`editor/__tests__/`) render each section with its value in state (`editorTestSupport.jsx`), and the bar with the form on one `useCaseForm`, on the fixtures of `editorFixtures.js`. The library's page (`library/__tests__/CasesLibraryPage.test.jsx`) runs over a fake client whose store the actions change.
+Vitest, with a fake client for the API (`api/__tests__/`), and plain fixtures for the model (`model/__tests__/modelFixtures.js`) and the links (`__tests__/caseLinks.test.js`, with each flag off and on, and the other areas' case links). The editor's tests (`editor/__tests__/`) render each section with its value in state (`editorTestSupport.jsx`), the bar with the form on one `useCaseForm`, on the fixtures of `editorFixtures.js`, and the create and edit pages in a memory data router over a fake client whose store the saves change (`pageTestSupport.jsx`). The library's page (`library/__tests__/CasesLibraryPage.test.jsx`) runs over a fake client whose store the actions change.
 
 The case view (`view/__tests__/CaseViewPage.test.jsx`) runs over a fake client whose store the actions change, with the analysis tabs' fakes. The analysis tabs (`analyses/__tests__/`) run on a fake case analyses API that keeps the case's analyses as the requests change them, as `e2e/teacher/support/case-analyses.js` does on the stack (`analysesTestSupport.jsx`), with fake timers for the polling: the poller's rules, each panel state, a generation that finishes while polling, a list answer that arrives after a local change, adding and removing an analysis, an unknown component name, and the edits stored with PUT, in both languages.

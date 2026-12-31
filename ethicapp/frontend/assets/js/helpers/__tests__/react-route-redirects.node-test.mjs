@@ -3,7 +3,8 @@
 // route that leaves the page, and the AngularJS routes, of which the activity
 // dashboard (#1535), the designs area (#1561), the Activities page (#1579),
 // the reports page (#1580), the launch wizard (#1581), the profile page (#1583),
-// the home (#1584) and the case library (#1604) are ported.
+// the home (#1584), the case library (#1604) and the case forms (#1608) are
+// ported.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -151,10 +152,10 @@ describe("the designs area's URLs", () => {
 
 const PORTED_ROUTES = ["/", "/activities", "/activities/new", "/activities/new/:designId", "/activities/:id",
     "/activities/:id/reports", "/designs", "/designs/new", "/designs/:id", "/designs/:id/edit", "/profile", "/cases",
-    "/cases/:id"];
+    "/cases/new", "/cases/:id/edit", "/cases/:id"];
 
 describe("the teacher routes", () => {
-    it("port the home, the Activities page, the launch wizard, the activity dashboard, the reports page, the designs area, the profile, the case library and the case view to React", () => {
+    it("port the home, the Activities page, the launch wizard, the activity dashboard, the reports page, the designs area, the profile and the cases pages to React", () => {
         assert.deepEqual(REACT_ROUTE_REDIRECTS,
             PORTED_ROUTES.map(route => ({ angularRoute: route, reactRoute: route })));
         assert.ok(Object.isFrozen(REACT_ROUTE_REDIRECTS));
@@ -281,8 +282,9 @@ describe("the teacher routes", () => {
         followRoute(home.route, home.params);
         followRoute(home.route, home.params, { from: "mail" });
         assert.deepEqual(visited, ["/teacher/", "/teacher/?from=mail"]);
-        // The case forms stay in AngularJS.
-        assert.equal(typeof routeFor(provider, "/cases/new").route.templateUrl, "string");
+        // Only the error pages stay in AngularJS.
+        assert.equal(routeFor(provider, "/error/404").pattern, "/error/:errorCode");
+        assert.equal(typeof routeFor(provider, "/error/404").route.templateUrl, "function");
     });
 
     it("send /home#!/cases to the React case library, with its query (#1604)", () => {
@@ -305,17 +307,32 @@ describe("the teacher routes", () => {
             "/teacher/cases?tab=archived",
             "/teacher/cases?status=in-use&q=%C3%A9tica",
         ]);
-
-        // The case forms stay in AngularJS until #1608.
-        for (const [path, template] of [
-            ["/cases/new", "static/views/teacher/cases.new.html"],
-            ["/cases/42/edit", "static/views/teacher/cases.edit.html"],
-        ]) {
-            assert.equal(routeFor(provider, path).route.templateUrl, template, path);
-        }
     });
 
-    it("send /home#!/cases/:id to the React case view, and leave the case forms to AngularJS (#1606)", () => {
+    it("send the case forms to the React pages, with their query (#1608)", () => {
+        const provider = fakeRouteProvider();
+        const visited = [];
+        TeacherRouter(provider);
+        registerReactRouteRedirects(provider, REACT_ROUTE_REDIRECTS, url => visited.push(url));
+
+        const follow = (path, search) => {
+            const { pattern, route, params } = routeFor(provider, path);
+            assert.equal(route.templateUrl, undefined, path);
+            followRoute(route, params, search);
+            return pattern;
+        };
+        // `/cases/new` keeps its redirect, though `/cases/:id` matches it too.
+        assert.equal(follow("/cases/new"), "/cases/new");
+        assert.equal(follow("/cases/42/edit"), "/cases/:id/edit");
+        assert.equal(follow("/cases/42/edit", { from: "mail" }), "/cases/:id/edit");
+        assert.deepEqual(visited, [
+            "/teacher/cases/new",
+            "/teacher/cases/42/edit",
+            "/teacher/cases/42/edit?from=mail",
+        ]);
+    });
+
+    it("send /home#!/cases/:id to the React case view (#1606)", () => {
         const provider = fakeRouteProvider();
         const visited = [];
         TeacherRouter(provider);
@@ -328,10 +345,9 @@ describe("the teacher routes", () => {
         followRoute(view.route, { id: "not-a-case" });
         assert.deepEqual(visited, ["/teacher/cases/42", "/teacher/cases/not-a-case"]);
 
-        // `/cases/new` is the AngularJS form's, registered before the
-        // redirect, and `/cases/:id` does not match an editor's URL.
+        // `/cases/new` keeps its own redirect, registered before the view's,
+        // and `/cases/:id` does not match an editor's URL.
         assert.equal(routeFor(provider, "/cases/new").pattern, "/cases/new");
-        assert.equal(routeFor(provider, "/cases/new").route.templateUrl, "static/views/teacher/cases.new.html");
         assert.equal(routeFor(provider, "/cases/42/edit").pattern, "/cases/:id/edit");
         assert.deepEqual(visited, ["/teacher/cases/42", "/teacher/cases/not-a-case"]);
     });

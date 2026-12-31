@@ -27,9 +27,9 @@ function refusal(status, code) {
 describe('caseActionPlan', () => {
   it('opens the editor, the case and the design form', () => {
     expect(caseActionPlan(ROW, { id: 'edit' })).toEqual({
-      kind: CASE_ACTION_KINDS.NAVIGATE, target: { kind: 'angular', href: '/home#!/cases/7/edit' }
+      kind: CASE_ACTION_KINDS.NAVIGATE, target: { kind: 'react', to: '/cases/7/edit' }
     });
-    expect(caseActionPlan(ROW, { id: 'replace-pdf' }).target).toEqual({ kind: 'angular', href: '/home#!/cases/7/edit' });
+    expect(caseActionPlan(ROW, { id: 'replace-pdf' }).target).toEqual({ kind: 'react', to: '/cases/7/edit' });
     expect(caseActionPlan(ROW, { id: 'view' }).target).toEqual({ kind: 'react', to: '/cases/7' });
     expect(caseActionPlan(ROW, { id: 'new-design' }).target).toEqual({ kind: 'react', to: '/designs/new?caseId=7' });
   });
@@ -70,7 +70,7 @@ describe('the notices', () => {
     const [editCopy, showInMine] = importNotice(30, 'Copia').actions;
     const [undo] = archiveNotice(7, 'Vacunas').actions;
 
-    expect(caseNoticeActionPlan(editCopy)).toEqual({ kind: 'navigate', target: { kind: 'angular', href: '/home#!/cases/30/edit' } });
+    expect(caseNoticeActionPlan(editCopy)).toEqual({ kind: 'navigate', target: { kind: 'react', to: '/cases/30/edit' } });
     expect(caseNoticeActionPlan(editCopy, ALL_REACT).target).toEqual({ kind: 'react', to: '/cases/30/edit' });
     expect(caseNoticeActionPlan(showInMine)).toEqual({ kind: 'show-tab', tab: 'mine' });
     expect(caseNoticeActionPlan(undo)).toMatchObject({ kind: 'set-archived', caseId: 7, archived: false });

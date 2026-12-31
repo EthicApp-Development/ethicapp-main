@@ -209,9 +209,10 @@ describe('CaseViewPage', () => {
     expect(screen.getByRole('link', { name: 'case_view_open_pdf' })).toHaveAttribute('href', '/uploads/cases/7/case.pdf');
     expect(document.querySelector('iframe')).toBeNull();
 
-    // "Edit" reaches the AngularJS form until #1608.
+    // "Edit" opens the React editor (#1608).
     fireEvent.click(screen.getByRole('button', { name: 'cases_action_edit' }));
-    expect(browserLocation.assign).toHaveBeenLastCalledWith('/home#!/cases/7/edit');
+    expect(location()).toBe('/cases/7/edit');
+    expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
   it('returns to the library as the teacher left it', async () => {
@@ -314,7 +315,7 @@ describe('CaseViewPage', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'cases_action_duplicate_to_edit' }));
-    await waitFor(() => expect(browserLocation.assign).toHaveBeenLastCalledWith('/home#!/cases/100/edit'));
+    await waitFor(() => expect(location()).toBe('/cases/100/edit'));
   });
 
   it('asks before deleting, then returns to the library as it was left, with the notice', async () => {
