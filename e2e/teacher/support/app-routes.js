@@ -76,3 +76,17 @@ export async function expectRoute(page, path, query = null) {
             .toEqual(query);
     }
 }
+
+/**
+ * Loads `url` as a new document. The AngularJS pages live in the hash of
+ * /home: going from one of them to another URL of /home only changes the
+ * hash, which keeps the page's state (and a request answered before the test
+ * routed it), and a hash change started while the previous page still loads
+ * can lose its query.
+ */
+export async function openFresh(page, url) {
+    if (new URL(page.url()).pathname === new URL(url, "http://teacher.invalid").pathname) {
+        await page.goto("about:blank");
+    }
+    await page.goto(url);
+}
