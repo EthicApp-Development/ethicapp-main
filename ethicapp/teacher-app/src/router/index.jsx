@@ -25,6 +25,10 @@ if (import.meta.env.DEV) {
     path: 'dev/rich-text',
     lazy: async () => ({ Component: (await import('../dev/RichTextEditorDevPage.jsx')).default })
   }, {
+    // A case's analysis tabs, until the React case view mounts them (#1605).
+    path: 'dev/cases/:id/analyses',
+    lazy: async () => ({ Component: (await import('../dev/CaseAnalysesDevPage.jsx')).default })
+  }, {
     // The case form's sections on the stack's catalogs (#1607).
     path: 'dev/case-editor',
     lazy: async () => ({ Component: (await import('../dev/CaseEditorDevPage.jsx')).default })
