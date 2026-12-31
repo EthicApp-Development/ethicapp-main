@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url';
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import react from '@vitejs/plugin-react';
 import nginxStaticAssets from './vite/nginx-static-assets.js';
@@ -13,29 +12,18 @@ import {
 // ethicapp container runs this dev server (entrypoint.sh) and NGINX proxies
 // /teacher/ to it (nginx/conf.d/dev.conf), WebSocket upgrade included for HMR.
 
-// Font Awesome, from ethicapp/frontend/assets/fontawesome/ (#1511):
-// src/main.jsx imports its stylesheets, and Vite bundles them with their
-// fonts.
-export const TEACHER_FONTAWESOME_DIR = fileURLToPath(new URL('../frontend/assets/fontawesome', import.meta.url));
-
-// Import aliases: the shared frontend code (#1508) and Font Awesome. The
-// catalogs are files of this app (src/i18n/locales/, #1621).
-export const TEACHER_APP_ALIASES = Object.freeze({
-  ...SHARED_ALIASES,
-  '@ethicapp/teacher-fontawesome': TEACHER_FONTAWESOME_DIR
-});
-
 export default defineConfig({
   // The shared logo, favicons, manifest and font from nginx/static, under
   // `vite` and `vite preview` only (#999).
   plugins: [react(), nginxStaticAssets()],
   base: '/teacher/',
   resolve: {
-    // `@ethicapp/shared/...`, `@ethicapp/common/...` and
-    // `@ethicapp/teacher-fontawesome/...`.
+    // `@ethicapp/shared/...` and `@ethicapp/common/...`, the shared frontend
+    // code (#1508). The catalogs, Font Awesome and the images are files of
+    // this app (src/i18n/locales/, src/assets/), imported by relative path.
     // Bare imports of shared files resolve from this app, so the bundle holds
     // a single React, markdown-it and ProseMirror (the rich text editor, #1550).
-    alias: TEACHER_APP_ALIASES,
+    alias: SHARED_ALIASES,
     dedupe: [...Object.keys(SHARED_PEER_DEPENDENCIES), ...Object.keys(RICH_TEXT_EDITOR_PEER_DEPENDENCIES)]
   },
   server: {
@@ -44,7 +32,7 @@ export default defineConfig({
     strictPort: true,
     fs: {
       // The dev server serves files outside this app only from these folders.
-      allow: [searchForWorkspaceRoot(process.cwd()), ...Object.values(TEACHER_APP_ALIASES)]
+      allow: [searchForWorkspaceRoot(process.cwd()), ...Object.values(SHARED_ALIASES)]
     }
   },
   preview: {

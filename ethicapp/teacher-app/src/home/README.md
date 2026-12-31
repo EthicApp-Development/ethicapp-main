@@ -5,7 +5,7 @@ The teacher's home (#1584, epic #1503), at `/teacher/`, the index route of `src/
 | File | |
 | --- | --- |
 | `TeacherHomePage.jsx` | The route component: the title "Taller del Docente" and its intro, the launcher and the activities. It takes the Activities page's API modules as a `services` prop (`activitiesPageServices.js`), so tests pass modules over a fake client. |
-| `HomeCards.jsx`, `homeCards.js` | The launcher's six cards, each a link with its photo (`/assets/images/cards/`, served by ethicapp) and its caption. The targets come from the pages' target functions (`designLinks.js`, `activities/model/activityLinks.js`, `cases/caseLinks.js`, with "Create case" from `newCaseTarget` and "Search cases" from `casesLibraryTarget`); every card leads to its page through the router. |
+| `HomeCards.jsx`, `homeCards.js` | The launcher's six cards, each a link with its photo (`src/assets/images/cards/`, imported so that Vite serves it under `/teacher/assets/` with a content hash) and its caption. The targets come from the pages' target functions (`designLinks.js`, `activities/model/activityLinks.js`, `cases/caseLinks.js`, with "Create case" from `newCaseTarget` and "Search cases" from `casesLibraryTarget`); every card leads to its page through the router. |
 | `HomeActivities.jsx` | "Actividades en curso" and "Terminadas recientemente". |
 | `teacher-home.scss` | The home's styles (`.home-card*`, `.home-activities*`) in the designs library's look, with the Activities page's colours for its tables. |
 

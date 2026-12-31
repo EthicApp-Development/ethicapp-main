@@ -4,14 +4,17 @@
 // ProfileController's, and the server's (backend/controllers/users/user-profile.js).
 import { resolveSupportedLocale } from '@ethicapp/shared/i18n/locales.js';
 import { API_ERROR_KINDS, isApiError } from '../api/apiError.js';
+// The placeholder when the teacher has no picture (#1621): a file of the app,
+// which Vite serves under /teacher/. `no-inline` keeps it a URL, not a data
+// URI, so that the page can add its token.
+import defaultProfileAvatar from '../assets/images/user-placeholder/incognito-user.svg?no-inline';
 
 // The server keeps the picture as JPG and accepts JPG or PNG up to 500 KB.
 export const AVATAR_MAX_BYTES = 500 * 1024;
 export const AVATAR_TYPES = Object.freeze(['image/jpeg', 'image/jpg', 'image/png']);
 export const AVATAR_ACCEPT = 'image/jpeg,image/png';
 
-// The AngularJS page's placeholder (profile.controller.js).
-export const DEFAULT_PROFILE_AVATAR = '/assets/images/user-placeholder/incognito-user.svg';
+export const DEFAULT_PROFILE_AVATAR = defaultProfileAvatar;
 
 // `sex` as the server stores it, with its catalog key, in the AngularJS order.
 export const GENDER_OPTIONS = Object.freeze([

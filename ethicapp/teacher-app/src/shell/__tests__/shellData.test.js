@@ -81,6 +81,9 @@ describe('topbarAvatarOf', () => {
   it('adds the page\'s token to the picture, or to the placeholder', () => {
     expect(topbarAvatarOf({ profile_image_topbar_path: '/uploads/u/7.jpg' }, 5)).toBe('/uploads/u/7.jpg?v=5');
     expect(topbarAvatarOf({ profile_image_topbar_path: '/a.jpg?x=1' }, 5)).toBe('/a.jpg?x=1&v=5');
-    expect(topbarAvatarOf(null, 5)).toBe(`${DEFAULT_TOPBAR_AVATAR}?v=5`);
+    // The placeholder is the app's own file (#1621); under Vitest its URL is
+    // the source path with `?no-inline`, so the token follows with `&`.
+    expect(DEFAULT_TOPBAR_AVATAR).toBe('/src/assets/images/user-placeholder/avatar-placeholder-64.svg?no-inline');
+    expect(topbarAvatarOf(null, 5)).toBe(`${DEFAULT_TOPBAR_AVATAR}&v=5`);
   });
 });

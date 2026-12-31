@@ -54,12 +54,11 @@ WORKDIR /app/teacher-app
 COPY ethicapp/teacher-app/package*.json ./
 RUN npm ci --no-audit --no-fund
 # What the app imports from outside its folder, at the same paths relative to
-# it as in the repository: the shared frontend code (#1508), the common
-# modules it imports and Font Awesome, which the shell's icons use
-# (vite.config.js aliases). The catalogs are files of the app (#1621).
+# it as in the repository: the shared frontend code (#1508) and the common
+# modules it imports (vite.config.js aliases). The catalogs, Font Awesome and
+# the images are files of the app (#1621).
 COPY frontend-shared /frontend-shared
 COPY ethicapp/common/modules /ethicapp/common/modules
-COPY ethicapp/frontend/assets/fontawesome /app/frontend/assets/fontawesome
 # The shared rich text fixtures, which the rich text editor's component test
 # loads (#1550).
 COPY canonical-schemas/rich-text /canonical-schemas/rich-text

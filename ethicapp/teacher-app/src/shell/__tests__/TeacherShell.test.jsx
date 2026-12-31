@@ -78,7 +78,8 @@ describe('TeacherShell', () => {
     expect(profileLink).toHaveAttribute('href', '/profile');
     expect(profileLink.querySelector('img')).toHaveAttribute(
       'src',
-      expect.stringMatching(/^\/assets\/images\/user-placeholder\/avatar-placeholder-64\.svg\?v=\d+$/)
+      // The app's own file, at its source path under Vitest (#1621).
+      expect.stringMatching(/^\/src\/assets\/images\/user-placeholder\/avatar-placeholder-64\.svg\?no-inline&v=\d+$/)
     );
     expect(within(banner).getByRole('link', { name: 'Exit Ethicapp' })).toHaveAttribute('href', '/logout');
   });
