@@ -24,6 +24,10 @@ if (import.meta.env.DEV) {
     // The shared rich text editor with a made-up case (#1550).
     path: 'dev/rich-text',
     lazy: async () => ({ Component: (await import('../dev/RichTextEditorDevPage.jsx')).default })
+  }, {
+    // A case's analysis tabs, until the React case view mounts them (#1605).
+    path: 'dev/cases/:id/analyses',
+    lazy: async () => ({ Component: (await import('../dev/CaseAnalysesDevPage.jsx')).default })
   });
 }
 
