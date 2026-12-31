@@ -1,0 +1,344 @@
+// The case view's tabs and analysis panels (#1605, epic #1504), from the
+// AngularJS rules of css/main.css (#651, #652, #844, #845, #1039, #1040).
+
+$analysis-rule: #eee;
+$analysis-muted: #6c757d;
+
+// The tab bar scrolls sideways when the tabs do not fit; "Add analysis"
+// sits after it, outside the scroll, and goes to the next line when the
+// tabs fill the row.
+.case-tabs-header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.case-tabs-bar {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.case-tabs-list {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.case-tabs-add-analysis {
+  flex: 0 0 auto;
+}
+
+.case-tab-status {
+  margin-left: 4px;
+}
+
+.case-tab-count {
+  color: $analysis-muted;
+  font-size: 12px;
+}
+
+.case-analysis-panel {
+  .case-analysis-panel-header {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-bottom: 12px;
+  }
+
+  .case-analysis-panel-status {
+    font-weight: 600;
+  }
+
+  // "Generate again" and "Remove analysis", at the end of the header.
+  .case-analysis-panel-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-left: auto;
+  }
+}
+
+// Fields shown without a view of their own, and the mock analysis: label
+// above value on phones, side by side from 768px.
+.case-analysis-fields {
+  margin: 0;
+}
+
+.case-analysis-field {
+  border-bottom: 1px solid $analysis-rule;
+  overflow-wrap: anywhere;
+  padding: 8px 0;
+
+  dd {
+    margin: 0;
+  }
+
+  pre {
+    margin: 0;
+    max-height: 480px;
+    overflow: auto;
+    white-space: pre-wrap;
+  }
+
+  @media (width >= 768px) {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: minmax(120px, 1fr) 3fr;
+  }
+}
+
+.mock-case-analysis-excerpt-title {
+  font-size: 1rem;
+  margin-top: 16px;
+}
+
+.mock-case-analysis-excerpt {
+  overflow-wrap: anywhere;
+}
+
+// Case Analyst: case evaluation (#844).
+.case-evaluation-view {
+  overflow-wrap: anywhere;
+
+  .case-evaluation-section {
+    margin-top: 20px;
+  }
+
+  .case-evaluation-heading {
+    font-size: 1.125rem;
+    margin: 0 0 10px;
+  }
+
+  .case-evaluation-subheading {
+    font-size: 0.95rem;
+    font-weight: bold;
+    margin: 12px 0 6px;
+  }
+
+  .case-evaluation-summary {
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+
+  .case-evaluation-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .case-evaluation-item {
+    border-bottom: 1px solid $analysis-rule;
+    padding: 8px 0;
+  }
+
+  .case-evaluation-issue {
+    margin-bottom: 12px;
+  }
+
+  .case-evaluation-issue-title {
+    margin: 8px 0;
+  }
+
+  .case-evaluation-priority {
+    display: inline-block;
+    margin-bottom: 4px;
+  }
+
+  .case-evaluation-label {
+    color: #666;
+    font-size: 12px;
+    font-weight: bold;
+    margin: 8px 0 2px;
+    text-transform: uppercase;
+  }
+
+  .case-evaluation-text {
+    margin: 0 0 6px;
+    white-space: pre-line;
+  }
+
+  .case-evaluation-quote {
+    border-left: 3px solid #ccc;
+    font-style: italic;
+    margin: 4px 0;
+    padding: 4px 12px;
+  }
+
+  .case-evaluation-sources {
+    margin: 8px 0 0;
+  }
+
+  .case-evaluation-evaluator {
+    background-color: #fff;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    margin-bottom: 8px;
+  }
+
+  .case-evaluation-evaluator-summary {
+    align-items: baseline;
+    cursor: pointer;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+
+  .case-evaluation-evaluator-name {
+    font-weight: bold;
+  }
+
+  .case-evaluation-criterion {
+    border-top: 1px solid $analysis-rule;
+    padding: 0 12px 8px;
+  }
+}
+
+// Evidence inventory (#652): facts by theme with their literal quotes,
+// exclusions, and the review form. Long quotes wrap on phones.
+.case-evidence-inventory {
+  overflow-wrap: anywhere;
+
+  .case-evidence-inventory-header,
+  .case-evidence-inventory-edit-item-header,
+  .case-evidence-inventory-form-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .case-evidence-inventory-header {
+    margin-bottom: 8px;
+  }
+
+  .case-evidence-inventory-edit-button {
+    margin-left: auto;
+  }
+
+  .case-evidence-inventory-section-title {
+    font-size: 1rem;
+    margin-top: 20px;
+  }
+
+  .case-evidence-inventory-group-title {
+    border-bottom: 1px solid #b5c2fd;
+    font-size: 0.95rem;
+    font-weight: bold;
+    padding-bottom: 4px;
+  }
+
+  .case-evidence-inventory-item {
+    margin-bottom: 12px;
+  }
+
+  .case-evidence-inventory-line {
+    margin-bottom: 4px;
+  }
+
+  .case-evidence-inventory-quote {
+    font-style: italic;
+    padding-left: 12px;
+  }
+
+  .case-evidence-inventory-edit-item {
+    margin-bottom: 12px;
+  }
+
+  .case-evidence-inventory-edit-item-header {
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .case-evidence-inventory-fieldset,
+  .case-evidence-inventory-form-actions {
+    margin-top: 20px;
+  }
+}
+
+// Topic listing (#845): the numbered topics and the edit form, whose header
+// and actions wrap on phones.
+.case-topic-listing {
+  overflow-wrap: anywhere;
+
+  .case-topic-listing-header,
+  .case-topic-listing-edit-header,
+  .case-topic-listing-add,
+  .case-topic-listing-form-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .case-topic-listing-header {
+    margin-bottom: 8px;
+  }
+
+  .case-topic-listing-edit-button,
+  .case-topic-listing-edit-actions {
+    margin-left: auto;
+  }
+
+  .case-topic-listing-edit-actions {
+    display: flex;
+    gap: 4px;
+  }
+
+  .case-topic-listing-list,
+  .case-topic-listing-edit-list {
+    list-style: none;
+    padding-left: 0;
+  }
+
+  .case-topic-listing-item {
+    align-items: flex-start;
+    border-bottom: 1px solid $analysis-rule;
+    display: flex;
+    gap: 10px;
+    padding: 8px 0;
+  }
+
+  .case-topic-listing-id {
+    flex: 0 0 auto;
+    margin-top: 2px;
+  }
+
+  .case-topic-listing-body {
+    min-width: 0;
+  }
+
+  .case-topic-listing-name {
+    margin-bottom: 2px;
+  }
+
+  .case-topic-listing-description {
+    margin-bottom: 0;
+    white-space: pre-line;
+  }
+
+  .case-topic-listing-edit-item {
+    margin-bottom: 12px;
+  }
+
+  .case-topic-listing-edit-header {
+    margin-bottom: 8px;
+  }
+
+  .case-topic-listing-edit-position {
+    font-weight: bold;
+  }
+
+  .case-topic-listing-limits {
+    margin: 0;
+  }
+
+  .case-topic-listing-form-actions {
+    margin-top: 16px;
+  }
+}
