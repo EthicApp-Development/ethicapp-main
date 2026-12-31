@@ -201,4 +201,19 @@ Each question lists its options; the frames draw the recommendation.
 
 ## Decisions
 
-Awaiting the teacher's review. The coordinator records the answers here, dated, and in epic #1504's Decisions; sub-issues 07 and 08 are adjusted to them before they start.
+Taken on 2026-12-31 and recorded in epic #1504's Decisions. Sub-issue 07 (#1607) and sub-issue 08 (#1608) follow them.
+
+- Question 1: one page with sections and a sticky index (b).
+- Question 2: the sections put the content first, in the order title, language and tags; PDF; videos; documents; authors; visibility, rights and license; analyses (b).
+- Question 3: the PDF is the second section, with a drop zone on creation and the file, its render state and its first pages on edit (b).
+- Question 4: "Guardar" sits in a sticky editor bar and is repeated at the end of the form, with no autosave (b).
+- Question 5: the analysis options stay on creation only, and the edit page points to the case view (a).
+- Question 7: a locked case saves only its visibility, rights and license, through `PATCH /cases/:id/sharing` (a).
+- Question 8: a save that makes the case private warns before saving and lists the public designs that will become private (b).
+- Question 9: leaving with unsaved changes asks first, as the design editor does (b).
+- Question 10: creating a case lands on the new case's view (b).
+
+Still open, to settle before the sub-issue that needs it:
+
+- Question 6, the videos and documents checkboxes. Needed by sub-issue 07. The frames draw the recommendation (b).
+- Where an edit lands after saving. The "After saving" state above stays on the form with "Caso actualizado"; sub-issue 08 proposed the case view. Needed by sub-issue 08.
