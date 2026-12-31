@@ -621,10 +621,10 @@ When the descriptor cannot be fetched, `available` is `false`, `name` and
 stay visible. The fields themselves come only from the next endpoint.
 
 Descriptor text follows the language the teacher UI is showing (#745). The
-design editor sends it as `locale` (`ExternalServicesCatalogService`, which
-caches listings per UI language). Without `locale`, the teacher's
-`preferred_locale` is used, or the first language of `Accept-Language` when it
-is empty. All of them are normalized with the canonical rule (`es_*` →
+teacher app sends it as `locale` with every read
+(`ethicapp/teacher-app/src/designs/api/externalServicesApi.js`). Without
+`locale`, the teacher's `preferred_locale` is used, or the first language of
+`Accept-Language` when it is empty. All of them are normalized with the canonical rule (`es_*` →
 `es_CL`, else `en_US`); both endpoints accept the parameter.
 
 ### Instance configuration
