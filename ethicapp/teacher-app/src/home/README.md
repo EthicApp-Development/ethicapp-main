@@ -1,6 +1,6 @@
 # Home
 
-The teacher's home (#1584, epic #1503), at `/teacher/`, the index route of `src/router/index.jsx`, after `docs/design/teacher-home/` (epic #1093). Sign-in lands here: the role `P` destination is `/teacher/` in auth-backend, the student app, ethicapp's impersonation start and the management console's fallback. `/home#!/` and a bare `/home` redirect here (`REACT_ROUTE_REDIRECTS`).
+The teacher's home (#1584, epic #1503), at `/teacher/`, the index route of `src/router/index.jsx`, after `docs/design/teacher-home/` (epic #1093). Sign-in lands here: the role `P` destination is `/teacher/` in auth-backend, the student app, ethicapp's impersonation start and the management console's fallback. `/home#!/` and a bare `/home` lead here: `GET /home` redirects to `/teacher/`, and `src/router/legacyHashRoutes.js` replaces an old `#!` route (#1622).
 
 | File | |
 | --- | --- |

@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router';
 import TeacherShell from '../shell/TeacherShell.jsx';
+import { replaceLegacyHashUrl } from './legacyHashRoutes.js';
 
 // The app is served under Vite's base (/teacher/), and the backend answers
 // every client route below it with index.html, so routes here are relative
@@ -106,6 +107,10 @@ export const teacherRoutes = [
     ]
   }
 ];
+
+// An old `/home#!<route>` link arrives as `/teacher/#!<route>` (#1622): the
+// URL becomes the React route it names before the router reads it.
+replaceLegacyHashUrl({ location: window.location, history: window.history, basename });
 
 const router = createBrowserRouter(teacherRoutes, { basename });
 

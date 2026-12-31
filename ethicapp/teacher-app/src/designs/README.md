@@ -2,7 +2,7 @@
 
 The teacher's designs pages (epic #1505). This folder holds the API client and the editor's document model (#1552), the library and the create page (#1553), the share switch that the library and the viewer mount, the viewer (#1554), and the design editor (#1555 to #1560).
 
-The old hash routes `/home#!/designs`, `/home#!/designs/new`, `/home#!/designs/:id` and `/home#!/designs/:id/edit` redirect here with their query (`REACT_ROUTE_REDIRECTS` in `ethicapp/frontend/assets/js/helpers/react-route-redirects.js`). The plain helpers live beside the code that uses them, each with its Vitest suite; those the launch wizard and the cases pages also use are in `model/` (`listedDesign.js`, `launchDesignList.js`, `phaseDuration.js`, `serviceConfigurationForm.js`, `serviceConfigurationSummary.js`) and `library/designActionFeedback.js`. Where a setting is stored as the earlier editor stored it, the text below says so: designs written before keep the same shape.
+The old hash routes `/home#!/designs`, `/home#!/designs/new`, `/home#!/designs/:id` and `/home#!/designs/:id/edit` lead here with their query (`GET /home` redirects to `/teacher/`, and `src/router/legacyHashRoutes.js` replaces the `#!` route, #1622). The plain helpers live beside the code that uses them, each with its Vitest suite; those the launch wizard and the cases pages also use are in `model/` (`listedDesign.js`, `launchDesignList.js`, `phaseDuration.js`, `serviceConfigurationForm.js`, `serviceConfigurationSummary.js`) and `library/designActionFeedback.js`. Where a setting is stored as the earlier editor stored it, the text below says so: designs written before keep the same shape.
 
 ## Links (`designLinks.js`, `DesignLink.jsx`)
 

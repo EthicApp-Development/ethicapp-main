@@ -2,7 +2,7 @@
 
 EthicApp is a multi-application workspace for case-based ethics education in Higher Education. The current architecture is composed of several services exposed through NGINX:
 
-- `ethicapp/`: the EthicApp application: the Express backend and the React teacher frontend (`ethicapp/teacher-app/`). `ethicapp/frontend/` holds what remains of the AngularJS teacher frontend (the `/home` shell, its error pages and the redirects of old `/home#!/...` links), which epic #1506 retires. The teacher translation catalogs are in `ethicapp/teacher-app/src/i18n/locales/`.
+- `ethicapp/`: the EthicApp application: the Express backend and the React teacher frontend (`ethicapp/teacher-app/`). `ethicapp/frontend/` holds what remains of the AngularJS teacher frontend (the shell page, which nothing renders since `GET /home` redirects to `/teacher/`, its error pages and its old redirect table), which epic #1506 retires. The teacher translation catalogs are in `ethicapp/teacher-app/src/i18n/locales/`.
 - `auth-backend/`: authentication service and React + Vite authentication frontend.
 - `ethicapp-student/`: student-facing application under active development, built with React + Vite and Express.
 - `management-console/`: super-admin management console built with React + Vite, Bootstrap 5, Express, and PostgreSQL access.
@@ -234,7 +234,7 @@ In the Docker development flow, Vite is started by the root `docker-compose.yml`
 
 The teacher app has no service of its own. The `ethicapp` image runs its component tests and builds it (`npm test`, then `npm run build`, in `ethicapp/teacher-app`, in stages of `ethicapp/Dockerfile`), and the `ethicapp` backend serves the build under `/teacher/` to role `P`, with the same session as `/home`. In development, the `ethicapp` container's entrypoint starts its Vite dev server on port 5176, and NGINX proxies `/teacher/` to it (`nginx/conf.d/dev.conf`), so `http://localhost/teacher/` updates through HMR as you edit `ethicapp/teacher-app/src/`. NGINX checks the session there; the role check belongs to the backend, which serves only the build.
 
-Every teacher page is a React page: the home (`/teacher/`, where sign-in lands), the activity dashboard, the designs area, the Activities page, the reports, the launch wizard, the profile and the cases pages (epics #1502, #1503, #1504 and #1505), drawn inside the teacher shell (#1511). The AngularJS app at `/home` keeps only its shell, its error pages and the redirects that send old `/home#!/...` links to their React URLs, until epic #1506 retires it.
+Every teacher page is a React page: the home (`/teacher/`, where sign-in lands), the activity dashboard, the designs area, the Activities page, the reports, the launch wizard, the profile and the cases pages (epics #1502, #1503, #1504 and #1505), drawn inside the teacher shell (#1511). Old `/home#!/...` links lead to their React URLs: `GET /home` redirects to `/teacher/`, the browser keeps the fragment, and the React app replaces the `#!` route with the React route it names (#1622). The AngularJS files that remain in `ethicapp/frontend/` go with epic #1506.
 
 ## 8. Tests
 

@@ -83,14 +83,18 @@ test.describe("cases tabs", () => {
         await expect(cases.rowLink(archivedTitle)).toBeVisible();
     });
 
-    // The AngularJS page redirects to the React one since #1604, with its
-    // query.
+    // The old AngularJS URL opens the React page, with its query: `GET
+    // /home` redirects to /teacher/ and the React app reads the `#!` route
+    // (#1622).
     test("an old /home#!/cases bookmark opens the React page with its query", async ({
         page, t,
     }) => {
         const cases = new TeacherCases(page, t);
         await page.goto(angularUrl("/cases", { tab: "archived" }));
         await expect.poll(() => new URL(page.url()).pathname).toBe("/teacher/cases");
+        // `GET /home` redirects to /teacher/ and the React app reads the
+        // fragment (#1622): the address bar shows the React URL, no `#!`.
+        expect(new URL(page.url()).hash).toBe("");
         await cases.expectLoaded();
         await cases.expectQuery({ tab: "archived" });
         await cases.expectCurrentTab("archived");

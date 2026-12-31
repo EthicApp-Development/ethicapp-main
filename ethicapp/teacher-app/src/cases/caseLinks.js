@@ -38,7 +38,7 @@ export const CASE_LINK_PAGES = Object.freeze({
 });
 
 // One path for both kinds: the React route below /teacher/, or the same
-// hash route below /home#!, which redirects to it (REACT_ROUTE_REDIRECTS).
+// hash route below /home#!, which leads to it (router/legacyHashRoutes.js).
 function target(route, isReact) {
   return isReact ? { kind: 'react', to: route } : { kind: 'angular', href: angularHref(route) };
 }

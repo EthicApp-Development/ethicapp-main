@@ -1,15 +1,16 @@
 // The teacher app's URLs, shared by the page helpers: the React routes below
-// /teacher/ and the AngularJS hash routes below /home#!, and the route the
-// browser is on, read the same way from either. Every page helper builds its
-// React URL with `reactUrl`; `angularUrl` builds the old /home#! routes,
-// which redirect to React, and the AngularJS error pages.
+// /teacher/ and the old AngularJS hash routes below /home#!, and the route a
+// URL or a link names, read the same way from either. Every page helper
+// builds its React URL with `reactUrl`; `angularUrl` builds an old /home#!
+// link, which `GET /home` redirects to /teacher/ with its fragment, where the
+// React app replaces it with the React route it names (#1622).
 import { expect } from "@playwright/test";
 import { escapeRegExp } from "./dashboard.js";
 
 // The React teacher app's routes, below /teacher/.
 export const APP_PATH = "/teacher";
 
-// The AngularJS teacher app's routes, in the hash of /home.
+// The old AngularJS teacher app's routes, in the hash of /home.
 export const ANGULAR_PATH = "/home#!";
 
 /** `path` with `query` as its search, leaving out empty values. */
@@ -78,11 +79,10 @@ export async function expectRoute(page, path, query = null) {
 }
 
 /**
- * Loads `url` as a new document. The AngularJS routes live in the hash of
- * /home: going from one of them to another URL of /home only changes the
- * hash, which keeps the page's state (and a request answered before the test
- * routed it), and a hash change started while the previous page still loads
- * can lose its query.
+ * Loads `url` as a new document, also when the browser is already on its
+ * path: going to a URL that differs only in its hash would not load the page
+ * again, and would keep the page's state (and a request answered before the
+ * test routed it).
  */
 export async function openFresh(page, url) {
     if (new URL(page.url()).pathname === new URL(url, "http://teacher.invalid").pathname) {
