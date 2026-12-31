@@ -4,9 +4,9 @@ import { takeoutImportSummaryView } from '@ethicapp/teacher-helpers/takeout-impo
 import { summaryLinkTarget } from '../summaryLinks.js';
 
 describe('summaryLinkTarget', () => {
-  it('leads a case to the AngularJS Cases page, on its Archived tab for an archived one', () => {
-    expect(summaryLinkTarget('cases', '#!/cases')).toEqual({ kind: 'angular', href: '/home#!/cases' });
-    expect(summaryLinkTarget('cases', '#!/cases?tab=archived')).toEqual({ kind: 'angular', href: '/home#!/cases?tab=archived' });
+  it('leads a case to the React case library, on its Archived tab for an archived one', () => {
+    expect(summaryLinkTarget('cases', '#!/cases')).toEqual({ kind: 'react', to: '/cases' });
+    expect(summaryLinkTarget('cases', '#!/cases?tab=archived')).toEqual({ kind: 'react', to: '/cases?tab=archived' });
   });
 
   it('leads a design to the React designs library, on its Archived tab for an archived one', () => {
@@ -26,7 +26,7 @@ describe('summaryLinkTarget', () => {
     };
     const view = takeoutImportSummaryView(summary, { cases: new Set(['c']), designs: new Set() });
 
-    expect(summaryLinkTarget('cases', view.cases[0].link)).toEqual({ kind: 'angular', href: '/home#!/cases?tab=archived' });
+    expect(summaryLinkTarget('cases', view.cases[0].link)).toEqual({ kind: 'react', to: '/cases?tab=archived' });
     expect(summaryLinkTarget('designs', view.designs[0].link)).toEqual({ kind: 'react', to: '/designs' });
   });
 });

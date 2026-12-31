@@ -89,7 +89,7 @@ describe('TeacherShell', () => {
     expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/profile');
   });
 
-  it('links Home, the launch wizard, Activities and Designs through the router and Cases to AngularJS, in a named navigation', async () => {
+  it('links every section through the router, in a named navigation', async () => {
     renderShell();
 
     const navigation = screen.getByRole('navigation', { name: 'Teacher navigation' });
@@ -99,7 +99,7 @@ describe('TeacherShell', () => {
       ['Launch Activity', '/activities/new'],
       ['Activities', '/activities'],
       ['Designs', '/designs'],
-      ['Cases', '/home#!/cases']
+      ['Cases', '/cases']
     ]);
     // The home is the index route (#1584), marked at `/` only.
     expect(links.filter((link) => link.hasAttribute('aria-current')).map((link) => link.textContent)).toEqual(['Home']);
@@ -142,7 +142,7 @@ describe('TeacherShell', () => {
     expect(designs).toHaveAttribute('href', '/designs');
     expect(designs).toHaveAttribute('aria-current', 'page');
     expect(designs).toHaveClass('active');
-    expect(screen.getByRole('link', { name: 'Cases' })).toHaveAttribute('href', '/home#!/cases');
+    expect(screen.getByRole('link', { name: 'Cases' })).toHaveAttribute('href', '/cases');
 
     await user.click(designs);
     expect(router.state.location.pathname).toBe('/designs');

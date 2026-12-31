@@ -86,7 +86,7 @@ describe('TeacherHomePage', () => {
     vi.restoreAllMocks();
   });
 
-  it('shows the title, the intro and the six cards, which lead to React or to the AngularJS cases', async () => {
+  it('shows the title, the intro and the six cards, which lead to React or to the AngularJS case form', async () => {
     renderHome();
 
     expect(screen.getByRole('heading', { level: 2, name: 'teacher_workbench' })).toBeInTheDocument();
@@ -94,7 +94,7 @@ describe('TeacherHomePage', () => {
     const cards = within(screen.getByRole('list', { name: 'teacher_workbench' })).getAllByRole('link');
     expect(cards.map((card) => [card.textContent, card.getAttribute('href')])).toEqual([
       ['create_case', '/home#!/cases/new'],
-      ['search_cases', '/home#!/cases'],
+      ['search_cases', '/cases'],
       ['design_activity', '/designs/new'],
       ['search_designs', '/designs'],
       ['launch_activity', '/activities/new'],

@@ -17,8 +17,9 @@
 // `/activities/:id` (#1535), and its reports page (#1580) are below it. So
 // is the launch wizard (#1581), below `/activities/new`, a section of its
 // own. The home is the index route, `/` (#1584), where sign-in lands. The
-// other sections' own pages are still in AngularJS. Labels are keys of the
-// teacher catalogs;
+// case library is `/cases` (#1604, epic #1504); a case's view and the case
+// forms below it are still in AngularJS. Labels are keys of the teacher
+// catalogs;
 // icons are the AngularJS sidebar's Font Awesome classes
 // (ethicapp/backend/views/home.ejs).
 
@@ -85,7 +86,7 @@ export const TEACHER_SECTIONS = Object.freeze([
     labelKey: 'nav_pill_title_cases',
     iconClass: 'fa fa-book',
     angularRoute: '/cases',
-    reactRoute: null
+    reactRoute: '/cases'
   }
 ].map((section) => Object.freeze(section)));
 

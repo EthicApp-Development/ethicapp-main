@@ -1,6 +1,6 @@
 // The teacher app's routes: the launch wizard's static segments rank above
-// the activity dashboard's `activities/:id` (#1581), and the home is the
-// index route (#1584).
+// the activity dashboard's `activities/:id` (#1581), the home is the index
+// route (#1584), and the case library is the index of `cases` (#1604).
 import { matchRoutes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { teacherRoutes } from '../index.jsx';
@@ -24,6 +24,11 @@ describe('teacherRoutes', () => {
     expect(leaf('/')?.index).toBe(true);
     expect(leafPath('/no/such/page')).toBe('*');
     expect(leaf('/no/such/page').element.props).toEqual({ to: '/', replace: true });
+  });
+
+  it('gives the case library the index of cases (#1604)', () => {
+    expect(leaf('/cases')?.index).toBe(true);
+    expect(matchRoutes(teacherRoutes, '/cases').at(-2).route.path).toBe('cases');
   });
 
   it('gives the profile page its route (#1583)', () => {

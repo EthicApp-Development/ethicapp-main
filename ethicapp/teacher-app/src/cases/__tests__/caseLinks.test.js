@@ -18,12 +18,16 @@ import { summaryLinkTarget } from '../../profile/takeout/summaryLinks.js';
 
 const ANGULAR_ONLY = Object.freeze({ library: false, view: false, editor: false });
 const ALL_REACT = Object.freeze({ library: true, view: true, editor: true });
+// The library is React since #1604; the view and the editor are AngularJS
+// until #1606 and #1608.
+const LIBRARY_ONLY = Object.freeze({ library: true, view: false, editor: false });
 
 describe('the cases pages\' links', () => {
-  it('lead to the AngularJS pages until each page is ported', () => {
-    expect(REACT_CASE_PAGES).toEqual(ANGULAR_ONLY);
-    expect(CASE_LINK_PAGES).toEqual(ANGULAR_ONLY);
-    expect(casesLibraryTarget()).toEqual({ kind: 'angular', href: '/home#!/cases' });
+  it('lead to the React library, and to the AngularJS pages until each one is ported', () => {
+    expect(REACT_CASE_PAGES).toEqual(LIBRARY_ONLY);
+    expect(CASE_LINK_PAGES).toEqual(LIBRARY_ONLY);
+    expect(casesLibraryTarget()).toEqual({ kind: 'react', to: '/cases' });
+    expect(casesLibraryTarget({ tab: 'archived' })).toEqual({ kind: 'react', to: '/cases?tab=archived' });
     expect(casePageTarget(7)).toEqual({ kind: 'angular', href: '/home#!/cases/7' });
     expect(newCaseTarget()).toEqual({ kind: 'angular', href: '/home#!/cases/new' });
     expect(caseEditorTarget(7)).toEqual({ kind: 'angular', href: '/home#!/cases/7/edit' });

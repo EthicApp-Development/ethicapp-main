@@ -42,6 +42,11 @@ export const DESIGN_EDITOR_ROUTE = "/designs/:id/edit";
 // since 07/09.
 export const PROFILE_PAGE_ROUTE = "/profile";
 
+// The case library (epic #1504, #1604), in React since 04/09; its query
+// (`?tab=`, `?status=`, `?q=`) is kept. A case's view and the case forms,
+// `/cases/:id`, `/cases/new` and `/cases/:id/edit`, are still AngularJS.
+export const CASES_LIBRARY_ROUTE = "/cases";
+
 /**
  * The ported routes, as `{ angularRoute, reactRoute }`:
  * - `angularRoute`: the ngRoute path, as in teacher-routes.js
@@ -62,6 +67,7 @@ export const REACT_ROUTE_REDIRECTS = Object.freeze([
     DESIGN_VIEWER_ROUTE,
     DESIGN_EDITOR_ROUTE,
     PROFILE_PAGE_ROUTE,
+    CASES_LIBRARY_ROUTE,
 ].map(route => Object.freeze({ angularRoute: route, reactRoute: route })));
 
 // `:name`, and ngRoute's `:name?` and `:name*`.

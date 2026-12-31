@@ -2,8 +2,8 @@
 // home (home.html, epic #1093), in its order, each with its photo and where
 // it leads. The targets come from the pages' own target functions, so a
 // card leads to React once its page is React: the designs and activities
-// pages already are; the cases pages (src/cases/caseLinks.js) are AngularJS
-// until epic #1504 ports each one.
+// pages already are, and so is the case library (#1604); the new case page
+// (src/cases/caseLinks.js) is AngularJS until epic #1504 ports it.
 import { casesLibraryTarget, newCaseTarget } from '../cases/caseLinks.js';
 import { designsLibraryTarget, newDesignTarget } from '../designs/designLinks.js';
 import { activitiesPageTarget, activityLaunchTarget } from '../activities/model/index.js';

@@ -4,9 +4,8 @@
 // `link` built for the AngularJS page ("#!/cases?tab=archived",
 // "/teacher/designs?tab=archived"), or null while the archived items are not
 // known; this turns it into a target of cases/caseLinks.js or
-// designs/designLinks.js, which DesignLink draws: a router link for a React
-// page, a full navigation for an AngularJS one (the case library until
-// sub-issue 04 of epic #1504).
+// designs/designLinks.js, which DesignLink draws: a router link to either
+// library, both React (the case library since #1604, epic #1504).
 import { casesLibraryTarget } from '../../cases/caseLinks.js';
 import { designsLibraryTarget } from '../../designs/designLinks.js';
 

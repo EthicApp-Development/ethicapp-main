@@ -81,6 +81,13 @@ export const teacherRoutes = [
         ]
       },
       {
+        // The case library (#1604, epic #1504).
+        path: 'cases',
+        children: [
+          { index: true, lazy: async () => ({ Component: (await import('../cases/library/CasesLibraryPage.jsx')).default }) }
+        ]
+      },
+      {
         // The profile page, with the takeout sections (#1583, epic #1503).
         path: 'profile',
         lazy: async () => ({ Component: (await import('../profile/ProfilePage.jsx')).default })
