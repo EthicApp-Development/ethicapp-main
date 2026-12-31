@@ -175,7 +175,10 @@ export function Profile({ api = defaultProfileApi, languagesApi = designsApi, ta
 
   return (
     <div className="container-xl py-4 profile-page">
-      <h2 className="h3 mb-4">{t('profile')}</h2>
+      <h2 className="h3 mb-4 text-primary">
+        <i className="fa-solid fa-user me-2" aria-hidden="true" />
+        {t('profile')}
+      </h2>
 
       <div className="profile-notice-region" role="status" aria-live="polite" aria-atomic="true">
         {notice && (

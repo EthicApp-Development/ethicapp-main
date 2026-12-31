@@ -8,7 +8,7 @@
 .teacher-home {
   // The Activities page's colours (activities-page.scss), for its tables,
   // notices and empty page on the home.
-  --activities-accent: var(--bs-link-color, #2649ec);
+  --activities-accent: var(--bs-link-color);
   --activities-line: #d9dde8;
   --activities-muted: #5f6577;
   --activities-running: #2f7d32;
