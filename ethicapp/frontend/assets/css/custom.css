@@ -275,98 +275,7 @@ body {
     display: none;
 }
 
-.teacher-index-search {
-    width: min(100%, 520px);
-    margin: 0.75rem 0 1.75rem;
-}
-
-.teacher-index-tabs {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-}
-
-.teacher-index-tabs .nav-tabs {
-    display: inline-flex;
-    min-width: max-content;
-}
-
-.case-document-viewer-heading,
-.case-document-fullscreen-heading {
-    align-items: center;
-    display: flex;
-    justify-content: space-between;
-}
-
-.case-document-fullscreen-button,
-.case-document-fullscreen-close {
-    align-items: center;
-    color: #2649ec;
-    display: inline-flex;
-    justify-content: center;
-}
-
-.case-document-fullscreen-button:hover,
-.case-document-fullscreen-button:focus,
-.case-document-fullscreen-close:hover,
-.case-document-fullscreen-close:focus {
-    color: #071c78;
-}
-
-.case-document-fullscreen-overlay {
-    background: linear-gradient(90deg, #f7faff 0%, #eef4ff 42%, #dfe9ff 100%);
-    bottom: 0;
-    left: 0;
-    padding: 18px;
-    position: fixed;
-    right: 0;
-    top: 0;
-    z-index: 2000;
-}
-
-.case-document-fullscreen-panel {
-    background: #f5f7ff;
-    border: 1px solid #b5c2fd;
-    border-radius: 8px;
-    box-shadow: 0 20px 60px rgba(7, 28, 120, 0.34);
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
-}
-
-.case-document-fullscreen-heading {
-    background: #b5c2fd;
-    color: #071c78;
-    flex: 0 0 auto;
-    padding: 10px 14px;
-}
-
-.case-document-fullscreen-body {
-    display: flex;
-    flex: 1 1 auto;
-    min-height: 0;
-    padding: 12px;
-}
-
-.case-document-fullscreen-body .case-document-image-scroll-fullscreen {
-    flex: 1 1 auto;
-    height: 100%;
-    max-height: none;
-    min-height: 0;
-    width: 100%;
-}
-
-.case-document-fullscreen-overlay .case-document-page {
-    box-shadow: 0 2px 12px rgba(7, 28, 120, 0.14);
-}
-
 @media (min-width: 768px) and (max-width: 1199px) {
-    .teacher-index-search {
-        width: min(100%, 460px);
-        margin-bottom: 2rem;
-    }
-
     .teacher-sidebar {
         padding-left: 12px;
         padding-right: 12px;
@@ -394,11 +303,6 @@ body {
 }
 
 @media (max-width: 767px) {
-    .teacher-index-search {
-        width: 100%;
-        margin-bottom: 1.25rem;
-    }
-
     .teacher-topbar {
         height: 62px;
         padding: 0 14px;
@@ -471,14 +375,6 @@ body {
 
     .teacher-main-inner {
         padding: 18px 4px 32px;
-    }
-
-    .case-document-fullscreen-overlay {
-        padding: 8px;
-    }
-
-    .case-document-fullscreen-body {
-        padding: 8px;
     }
 }
 
@@ -696,64 +592,11 @@ body {
     width: 0;
     height: 0;
 }
-  
-.slider {
-    position: absolute;
-    cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: #ccc;
-    -webkit-transition: .4s;
-    transition: .4s;
-}
-  
-.slider::before {
-    position: absolute;
-    content: "";
-    height: 13px;
-    width: 13px;
-    left: 4px;
-    bottom: 4px;
-    background-color: white;
-    -webkit-transition: .4s;
-    transition: .4s;
-}
-  
-input:checked + .slider {
-    background-color: #116329;
-}
-  
-input:focus + .slider {
-    box-shadow: 0 0 1px #116329;
-}
-  
-input:checked + .slider::before {
-    -webkit-transform: translateX(26px);
-    -ms-transform: translateX(26px);
-    transform: translateX(26px);
-}
-  
-/* Rounded sliders */
-.slider.round {
-    border-radius: 34px;
-}
-  
-.slider.round::before {
-    border-radius: 50%;
-}
 
 /* The following CSS classes are from libraries (it seems), so the kebab-case will be preserved */
 
 .error {
     border-color: #F44336 !important;
-}
-
-.vertical-align {
-    display: flex;
-    align-items: center;
-    justify-content: center;
 }
 
 .alert-info {
@@ -762,28 +605,9 @@ input:checked + .slider::before {
     color: rgb(93, 117, 223);
 }
 
-.tab-pane {
-    background-color: #fff;
-}
-
 .panel-default {
     background-color: #ffffff;
     border-color: #b5c2fd;
-}
-
-.nav-tabs>li.active>a, .nav-tabs>li.active>a:focus, .nav-tabs>li.active>a:hover {
-    color: #2649ec;
-    background-color: #fff;
-    border: 1px solid #b5c2fd;
-    border-bottom-color: transparent;
-}
-
-.nav-tabs>li>a:hover {
-    background-color: rgb(231, 235, 255);
-}
-
-.nav-tabs {
-    border-bottom: 1px solid #b5c2fd;
 }
 
 .btn-default {
@@ -798,22 +622,8 @@ input:checked + .slider::before {
     border-color: #b5c2fd;
 }
 
-.panel-default>.panel-heading {
-    color: #2649ec;
-    background-color: rgb(231, 235, 255);
-    border-color: #b5c2fd;
-}
-
-.panel-footer {
-    background-color: rgb(231, 235, 255);
-}
-
 table {
     background-color: #fff;
-}
-
-.panel-group .panel-heading+.panel-collapse>.list-group, .panel-group .panel-heading+.panel-collapse>.panel-body {
-    border-top: 1px solid #b5c2fd;
 }
 
 .design-item-panel .panel-body,
@@ -905,17 +715,4 @@ table {
         justify-self: center;
         align-self: center;
     }
-}
-
-.dropdown-menu>.active>a, .dropdown-menu>.active>a:focus, .dropdown-menu>.active>a:hover {
-    color: #fff;
-    text-decoration: none;
-    background-color: #2649ec;
-    outline: 0;
-}
-
-.btn-link {
-    font-weight: 400;
-    color: #2649ec;
-    border-radius: 0;
 }
