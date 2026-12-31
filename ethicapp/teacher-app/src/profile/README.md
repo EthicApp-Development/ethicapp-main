@@ -1,6 +1,6 @@
 # Profile area
 
-The teacher's profile (epic #1503): the profile page at `/teacher/profile` (#1583) and the takeout export and import sections it mounts (#1582). `/home#!/profile` redirects to the page (`REACT_ROUTE_REDIRECTS`), and the profile links of the React shell and of the `/home` shell lead to it.
+The teacher's profile (epic #1503): the profile page at `/teacher/profile` (#1583) and the takeout export and import sections it mounts (#1582). `/home#!/profile` leads to the page (`GET /home` redirects to `/teacher/`, and `src/router/legacyHashRoutes.js` replaces the `#!` route, #1622), and the React shell's profile link leads to it.
 
 ## The page (`ProfilePage.jsx`)
 

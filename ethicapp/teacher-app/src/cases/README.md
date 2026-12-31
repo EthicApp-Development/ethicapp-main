@@ -2,7 +2,7 @@
 
 The teacher's cases pages (epic #1504): the case library at `/teacher/cases` (`library/`), a case's view at `/teacher/cases/:id` (`view/`) with its analysis tabs (`analyses/`), and the new case page and a case's editor at `/teacher/cases/new` and `/teacher/cases/:id/edit` (`editor/`). They share the API clients (`api/`), the case model (`model/`) and the links (`caseLinks.js`).
 
-The old hash routes `/home#!/cases`, `/home#!/cases/new`, `/home#!/cases/:id` and `/home#!/cases/:id/edit` redirect to these pages, query included (`REACT_ROUTE_REDIRECTS`, `ethicapp/frontend/assets/js/helpers/react-route-redirects.js`), so bookmarks and links in emails keep working.
+The old hash routes `/home#!/cases`, `/home#!/cases/new`, `/home#!/cases/:id` and `/home#!/cases/:id/edit` lead to these pages, query included (`GET /home` redirects to `/teacher/`, and `src/router/legacyHashRoutes.js` replaces the `#!` route, #1622), so bookmarks and links in emails keep working.
 
 The model's plain helpers live beside their users, each with its Vitest suite: `model/` (`casesTable.js`, `casesFilters.js`, `casesSharedTable.js`, `caseStatus.js`, `caseViewBuilder.js`, `caseActionFeedback.js`, `casePublication.js`, `caseVisibilityResult.js`, `newDesignFromCase.js`, `orderedList.js`), `analyses/` (`caseAnalyses.js`, `caseAnalysisOptions.js`), `analyses/views/` (`caseEvaluation.js`, `evidenceInventory.js`, `topicListing.js`), `editor/` (`caseVideosForm.js`, `caseDocumentsForm.js`) and `library/` (`caseShareSwitch.js`).
 
@@ -90,7 +90,7 @@ Where the other areas take their case targets from here:
 - `profile/takeout/summaryLinks.js` takes `casesLibraryTarget`, with `tab: 'archived'` for an archived case;
 - `dashboard/rail/ActivityCard.jsx`, `designs/create/CaseSearchSelector.jsx` and `designs/share/CasePublicationDialog.jsx` draw a plain link with `targetHref(casePageTarget(id))`.
 
-The shell's navigation (`src/shell/navigation.js`, where Cases has `reactRoute: '/cases'`) and the `/home` shell's sidebar (`backend/views/home.ejs`) link to `/teacher/cases` directly.
+The shell's navigation (`src/shell/navigation.js`, where Cases has `reactRoute: '/cases'`) links to `/teacher/cases` directly.
 
 ## Model (`model/`)
 

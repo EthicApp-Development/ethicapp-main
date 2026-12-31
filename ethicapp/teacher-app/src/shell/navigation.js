@@ -3,11 +3,11 @@
 //
 // - `reactRoute`: its React route below /teacher/, which the shell links
 //   through the router.
-// - `angularRoute`: the same section's hash route in the AngularJS app at
-//   /home, which redirects to the React route (REACT_ROUTE_REDIRECTS in
-//   ethicapp/frontend/assets/js/helpers/react-route-redirects.js). The shell
+// - `angularRoute`: the same section's old hash route below /home#!, which
+//   leads to the React route: GET /home redirects to /teacher/ with the
+//   fragment, and src/router/legacyHashRoutes.js replaces it. The shell
 //   follows it only for an entry without a React route, and every entry has
-//   one; both go with the /home app (epic #1506).
+//   one; both go in epic #1506.
 // - `reactPages`: React routes inside a section whose own page is not React,
 //   on which the sidebar marks the section. No section needs it.
 //
