@@ -58,7 +58,7 @@ export class TeacherLaunchWizard {
             .getByRole("heading", { level: 2, name: this.t("launch_activity_title") });
     }
 
-    /** The route the browser is on: `{ path }` below /teacher/ or after "#!". */
+    /** The route the browser is on: `{ path }` below /teacher/. */
     route() {
         return currentRoute(this.page).path;
     }

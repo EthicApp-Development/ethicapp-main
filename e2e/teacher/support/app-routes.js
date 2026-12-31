@@ -1,9 +1,9 @@
 // The teacher app's URLs, shared by the page helpers: the React routes below
-// /teacher/ and the old AngularJS hash routes below /home#!, and the route a
-// URL or a link names, read the same way from either. Every page helper
-// builds its React URL with `reactUrl`; `angularUrl` builds an old /home#!
-// link, which `GET /home` redirects to /teacher/ with its fragment, where the
-// React app replaces it with the React route it names (#1622).
+// /teacher/, the route a URL or a link names, and the old AngularJS hash
+// routes below /home#!. Every page helper builds its React URL with
+// `reactUrl`; `angularUrl` builds an old /home#! bookmark, which `GET /home`
+// redirects to /teacher/ with its fragment, where the React app replaces it
+// with the React route it names (#1622).
 import { expect } from "@playwright/test";
 import { escapeRegExp } from "./dashboard.js";
 
@@ -37,16 +37,11 @@ export function reactUrl(route, query = {}) {
 
 /**
  * The route of a URL or of a link's `href`: its path below /teacher/ and its
- * query. An AngularJS route keeps them in the hash, after "#!". The React
- * index (/teacher/) and the AngularJS home (/home#!/) are both "/".
+ * query. The index, /teacher/, is "/".
  * @returns {{ path: string, params: URLSearchParams }}
  */
 export function routeOf(href) {
-    const url = new URL(href, "http://teacher.invalid/home");
-    if (url.hash.startsWith("#!")) {
-        const [path, search = ""] = url.hash.slice(2).split("?");
-        return { path, params: new URLSearchParams(search) };
-    }
+    const url = new URL(href, "http://teacher.invalid/");
     const path = url.pathname.replace(new RegExp(`^${APP_PATH}(?=/|$)`), "");
     return { path: path === "" ? "/" : path, params: url.searchParams };
 }
@@ -67,8 +62,8 @@ export function queryOf(params, keys) {
 }
 
 /**
- * Waits for the browser to be on the route `path` (below /teacher/ or after
- * "#!"), with `query` when given: `{ key: value }`, null for an absent key.
+ * Waits for the browser to be on the route `path` (below /teacher/), with
+ * `query` when given: `{ key: value }`, null for an absent key.
  */
 export async function expectRoute(page, path, query = null) {
     await expect.poll(() => currentRoute(page).path).toBe(path);
