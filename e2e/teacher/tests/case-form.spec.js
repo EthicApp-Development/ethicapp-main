@@ -331,6 +331,8 @@ test.describe("case videos and documents", () => {
         await expect.poll(() => saves.length).toBe(1);
         expect(saves[0].method).toBe("PATCH");
         expect(JSON.parse(saves[0].fields.videos)).toEqual([youtubeId(2), youtubeId(1)]);
+        // The form takes the saved list as its new starting point.
+        await expect(form.message(t("ethical_cases_update_success")).first()).toBeVisible();
 
         await videos.remove("Second video");
         await videos.expectItems(["First video"]);
