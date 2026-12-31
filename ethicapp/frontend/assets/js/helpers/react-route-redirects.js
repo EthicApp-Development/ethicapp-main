@@ -43,9 +43,14 @@ export const DESIGN_EDITOR_ROUTE = "/designs/:id/edit";
 export const PROFILE_PAGE_ROUTE = "/profile";
 
 // The case library (epic #1504, #1604), in React since 04/09; its query
-// (`?tab=`, `?status=`, `?q=`) is kept. A case's view and the case forms,
-// `/cases/:id`, `/cases/new` and `/cases/:id/edit`, are still AngularJS.
+// (`?tab=`, `?status=`, `?q=`) is kept.
 export const CASES_LIBRARY_ROUTE = "/cases";
+
+// The new case page and a case's editor (epic #1504, #1608), in React since
+// 08/09. The new case page comes before a case's view, `/cases/:id`, so that
+// ngRoute, which takes the first route that matches, keeps its own.
+export const NEW_CASE_ROUTE = "/cases/new";
+export const CASE_EDITOR_ROUTE = "/cases/:id/edit";
 
 /**
  * The ported routes, as `{ angularRoute, reactRoute }`:
@@ -68,6 +73,8 @@ export const REACT_ROUTE_REDIRECTS = Object.freeze([
     DESIGN_EDITOR_ROUTE,
     PROFILE_PAGE_ROUTE,
     CASES_LIBRARY_ROUTE,
+    NEW_CASE_ROUTE,
+    CASE_EDITOR_ROUTE,
 ].map(route => Object.freeze({ angularRoute: route, reactRoute: route })));
 
 // `:name`, and ngRoute's `:name?` and `:name*`.

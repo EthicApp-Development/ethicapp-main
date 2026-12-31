@@ -28,10 +28,6 @@ if (import.meta.env.DEV) {
     // A case's analysis tabs, until the React case view mounts them (#1605).
     path: 'dev/cases/:id/analyses',
     lazy: async () => ({ Component: (await import('../dev/CaseAnalysesDevPage.jsx')).default })
-  }, {
-    // The case form's sections on the stack's catalogs (#1607).
-    path: 'dev/case-editor',
-    lazy: async () => ({ Component: (await import('../dev/CaseEditorDevPage.jsx')).default })
   });
 }
 
@@ -92,7 +88,11 @@ export const teacherRoutes = [
         // The case library (#1604, epic #1504).
         path: 'cases',
         children: [
-          { index: true, lazy: async () => ({ Component: (await import('../cases/library/CasesLibraryPage.jsx')).default }) }
+          { index: true, lazy: async () => ({ Component: (await import('../cases/library/CasesLibraryPage.jsx')).default }) },
+          // The new case page and a case's editor (#1608, epic #1504). React
+          // Router ranks the static `new` above a case's `:id`.
+          { path: 'new', lazy: async () => ({ Component: (await import('../cases/editor/NewCasePage.jsx')).default }) },
+          { path: ':id/edit', lazy: async () => ({ Component: (await import('../cases/editor/EditCasePage.jsx')).default }) }
         ]
       },
       {

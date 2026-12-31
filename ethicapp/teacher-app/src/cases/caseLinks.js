@@ -9,7 +9,7 @@
 //
 // The cases pages are AngularJS until each one is ported. The sub-issue that
 // ports a page turns its flag on, in the same PR as its switch (the library
-// is on since #1604):
+// is on since #1604, the editor since #1608):
 //
 // - `library`, the library at `/cases`, by sub-issue 04 (#1604);
 // - `view`, a case's page at `/cases/:id`, by sub-issue 06 (#1606);
@@ -29,8 +29,8 @@ export const REACT_CASE_PAGES = Object.freeze({
   library: true,
   // A case's page, AngularJS until sub-issue 06 (#1606).
   view: false,
-  // The new case page and a case's editor, AngularJS until sub-issue 08 (#1608).
-  editor: false
+  // The new case page and a case's editor, React since sub-issue 08 (#1608).
+  editor: true
 });
 
 /** Every flag the targets below read. */
