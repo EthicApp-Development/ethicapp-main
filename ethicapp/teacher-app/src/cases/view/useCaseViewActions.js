@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
 import { useLatest } from '../../dashboard/bar/useLatest.js';
-import { followTarget } from '../../designs/designLinks.js';
 import { useTimedNotice } from '../../designs/library/useTimedNotice.js';
 import { caseEditorTarget } from '../caseLinks.js';
 import { returnToCasesList } from '../library/casesListLocation.js';
@@ -89,7 +88,7 @@ export function useCaseViewActions({ caseItem, casesApi, navigate, reload, updat
       return;
     }
     if (thenEdit && copy?.id) {
-      followTarget(caseEditorTarget(copy.id), navigate);
+      navigate(caseEditorTarget(copy.id));
       return;
     }
     showNotice(caseViewNotice('ethical_cases_duplicate_success'));
@@ -172,7 +171,7 @@ export function useCaseViewActions({ caseItem, casesApi, navigate, reload, updat
     }
     const plan = caseActionPlan(subject, action);
     if (plan?.kind === CASE_ACTION_KINDS.NAVIGATE) {
-      followTarget(plan.target, navigate);
+      navigate(plan.target);
       return;
     }
     const run = plan ? RUNS[plan.kind] : null;

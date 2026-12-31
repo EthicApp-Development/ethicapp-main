@@ -51,7 +51,7 @@ describe('caseViewModel', () => {
       kept: { key: 'case_view_uses_kept_other', params: { count: 2 } }
     });
     expect(view.uses.designs).toEqual([
-      { id: 21, title: 'Debate', archived: false, target: { kind: 'react', to: '/designs/21' } }
+      { id: 21, title: 'Debate', archived: false, target: '/designs/21' }
     ]);
     expect(view.rights.license).toEqual({
       label: { text: 'Creative Commons BY-NC-SA 4.0' },
@@ -62,7 +62,7 @@ describe('caseViewModel', () => {
   it('gives "New design with this case" a target in place of its URL', () => {
     const view = caseViewModel({ caseItem: viewedCase(), uses: null, profile: PROFILE });
 
-    expect(view.newDesign).toMatchObject({ id: 'new-design', target: { kind: 'react', to: '/designs/new?caseId=7' } });
+    expect(view.newDesign).toMatchObject({ id: 'new-design', target: '/designs/new?caseId=7' });
     expect(view.newDesign).not.toHaveProperty('href');
     expect(caseViewModel({ caseItem: viewedCase({ archived: true }), profile: PROFILE }).newDesign).toBeNull();
   });
@@ -98,7 +98,7 @@ describe('caseViewModel', () => {
     expect(view.primary).toMatchObject({
       id: CASE_VIEW_ACTION_VIEW_COPY,
       copyId: 30,
-      target: { kind: 'react', to: '/cases/30' }
+      target: '/cases/30'
     });
     expect(view.primary).not.toHaveProperty('href');
   });

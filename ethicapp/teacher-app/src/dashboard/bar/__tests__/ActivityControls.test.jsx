@@ -14,7 +14,7 @@ describe('ActivityControls', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'activity_reports_button' }));
 
-    expect(openTarget).toHaveBeenCalledWith({ kind: 'react', to: '/activities/10/reports' });
+    expect(openTarget).toHaveBeenCalledWith('/activities/10/reports');
     expect(screen.queryByRole('button', { name: 'end_activity_button' })).toBeNull();
   });
 

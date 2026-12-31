@@ -10,7 +10,7 @@ import { designsLibraryTarget } from '../designLinks.js';
 
 /** The router path of a tab's link: the tab alone, without filters, as the AngularJS tabs link. */
 export function tabLinkPath(tab) {
-  return designsLibraryTarget({ tab: tabSearchValue(tab) }).to;
+  return designsLibraryTarget({ tab: tabSearchValue(tab) });
 }
 
 /**

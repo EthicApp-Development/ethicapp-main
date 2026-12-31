@@ -1,6 +1,6 @@
 import { useId } from 'react';
+import { Link } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import DesignLink from '../../designs/DesignLink.jsx';
 import { newDesignTarget } from '../../designs/designLinks.js';
 import { activityLaunchTarget } from '../model/index.js';
 
@@ -28,9 +28,9 @@ export default function ActivitiesEmptyPage({ showDesignStep }) {
               <span className="activities-empty-step-number">1.</span> {t('activities_empty_page_design_title')}
             </h4>
             <p className="activities-empty-step-hint">{t('activities_empty_page_design_hint')}</p>
-            <DesignLink target={newDesignTarget()} className="btn btn-outline-secondary btn-sm">
+            <Link to={newDesignTarget()} className="btn btn-outline-secondary btn-sm">
               <i className="fa fa-plus" aria-hidden="true" /> {t('designs_new')}
-            </DesignLink>
+            </Link>
           </li>
         )}
         <li className="activities-empty-step">
@@ -39,9 +39,9 @@ export default function ActivitiesEmptyPage({ showDesignStep }) {
             {t('activities_empty_page_launch_title')}
           </h4>
           <p className="activities-empty-step-hint">{t('activities_empty_page_launch_hint')}</p>
-          <DesignLink target={activityLaunchTarget()} className="btn btn-primary btn-sm">
+          <Link to={activityLaunchTarget()} className="btn btn-primary btn-sm">
             <i className="fa fa-rocket" aria-hidden="true" /> {t('activities_launch')}
-          </DesignLink>
+          </Link>
         </li>
       </ol>
     </section>

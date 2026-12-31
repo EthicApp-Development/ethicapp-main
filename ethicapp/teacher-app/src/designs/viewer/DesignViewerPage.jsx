@@ -8,7 +8,7 @@ import { designsApi as defaultDesignsApi } from '../api/designsApi.js';
 import { externalServicesApi as defaultExternalServicesApi } from '../api/externalServicesApi.js';
 import DesignTab from '../../dashboard/tabs/DesignTab.jsx';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import { designsLibraryTarget, followTarget } from '../designLinks.js';
+import { designsLibraryTarget } from '../designLinks.js';
 import DesignShareSwitch from '../share/DesignShareSwitch.jsx';
 import DesignSummary from './DesignSummary.jsx';
 import { designIdOf, designSummary } from './designViewerData.js';
@@ -184,7 +184,7 @@ export function DesignViewer({ designId, apis = DEFAULT_APIS }) {
   const { t } = useTranslation();
   const viewer = useDesignViewer(designId, apis);
   const navigate = useNavigate();
-  const openLink = useCallback((target) => followTarget(target, navigate), [navigate]);
+  const openLink = useCallback((target) => navigate(target), [navigate]);
 
   const goBack = useCallback(() => {
     if (window.history.length > 1) {

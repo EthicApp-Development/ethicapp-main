@@ -24,7 +24,7 @@ function leavingAsks() {
 
 // The new case's view was opened through the router (caseLinks.js).
 function expectCaseViewOpened(caseId) {
-  expect(location()).toBe(casePageTarget(caseId).to);
+  expect(location()).toBe(casePageTarget(caseId));
 }
 
 describe('NewCasePage', () => {

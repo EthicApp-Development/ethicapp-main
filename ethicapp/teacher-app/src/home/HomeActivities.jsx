@@ -1,8 +1,6 @@
 import { useId, useMemo } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useTranslation } from '../i18n/useTranslation.js';
-import DesignLink from '../designs/DesignLink.jsx';
-import { followTarget } from '../designs/designLinks.js';
 import {
   ACTIVITY_TAB_FINISHED,
   ACTIVITY_TAB_ONGOING,
@@ -27,9 +25,9 @@ function SectionFooter({ shown, total, viewAllKey, target }) {
   return (
     <div className="activities-table-footer">
       <span>{t('activities_showing', { shown, total })}</span>
-      <DesignLink target={target} className="home-activities-view-all">
+      <Link to={target} className="home-activities-view-all">
         {t(viewAllKey, { count: total })}&nbsp;<span aria-hidden="true">→</span>
-      </DesignLink>
+      </Link>
     </div>
   );
 }
@@ -40,15 +38,15 @@ function OngoingCounts({ ongoing, links }) {
 
   return (
     <span className="home-activities-counts">
-      <DesignLink target={links.ongoing} className="home-activities-count" title={countTitle} aria-label={countTitle}>
+      <Link to={links.ongoing} className="home-activities-count" title={countTitle} aria-label={countTitle}>
         {ongoing.total}
-      </DesignLink>
+      </Link>
       {ongoing.notStarted > 0 && (
         <span>
           {' · '}
-          <DesignLink target={links.notStarted} className="home-activities-count home-activities-count-not-started">
+          <Link to={links.notStarted} className="home-activities-count home-activities-count-not-started">
             {t('activities_filter_not_started')} {ongoing.notStarted}
-          </DesignLink>
+          </Link>
         </span>
       )}
     </span>
@@ -85,7 +83,7 @@ export default function HomeActivities({ services }) {
   const actions = useActivityRowActions({
     activitiesApi: services.activitiesApi,
     currentTab: ACTIVITY_TAB_FINISHED,
-    showTab: (tab) => followTarget(activitiesPageTarget({ tab }), navigate),
+    showTab: (tab) => navigate(activitiesPageTarget({ tab })),
     onArchived: list.setArchived,
     onStale: list.reload,
     navigate
@@ -122,9 +120,9 @@ export default function HomeActivities({ services }) {
         {ready && !sections.hasNoActivities && ongoing.total === 0 && (
           <div className="home-activities-none">
             <span>{t('activities_empty_ongoing')}</span>
-            <DesignLink target={activityLaunchTarget()} className="btn btn-primary btn-sm">
+            <Link to={activityLaunchTarget()} className="btn btn-primary btn-sm">
               <i className="fa fa-rocket" aria-hidden="true" /> {t('activities_launch')}
-            </DesignLink>
+            </Link>
           </div>
         )}
 
@@ -152,14 +150,14 @@ export default function HomeActivities({ services }) {
           <div className="home-activities-head">
             <h3 id={finishedTitleId} className="home-activities-title">{t('home_activities_finished_title')}</h3>
             <span className="home-activities-counts">
-              <DesignLink
-                target={links.finished}
+              <Link
+                to={links.finished}
                 className="home-activities-count"
                 title={t(finished.viewAllKey, { count: finished.total })}
                 aria-label={t(finished.viewAllKey, { count: finished.total })}
               >
                 {finished.total}
-              </DesignLink>
+              </Link>
             </span>
           </div>
           <ActivitiesTable

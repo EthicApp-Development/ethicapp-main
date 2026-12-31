@@ -16,7 +16,7 @@ import searchDesignsImage from '../assets/images/cards/search-designs.jpg';
 
 /**
  * The cards, in order: `{ id, labelKey, imageSrc, target }`, where `target`
- * is `{ kind: 'react', to }` (DesignLink).
+ * is a router path (designLinks.js).
  */
 export function homeCards() {
   return [

@@ -71,7 +71,7 @@ The design viewer's claim typology reads the case's evidence inventory through `
 
 ## Links (`caseLinks.js`)
 
-Every link to a cases page goes through a target function, as `src/designs/designLinks.js` and `src/activities/model/activityLinks.js` do. A target is `{ kind: 'react', to }` or `{ kind: 'angular', href }`; `DesignLink` draws one, `followTarget` goes to one and `targetHref` gives its full URL for a plain link (`src/designs/designLinks.js`).
+Every link to a cases page goes through a target function, as `src/designs/designLinks.js` and `src/activities/model/activityLinks.js` do. A target is a router path below `/teacher/`; the router's `<Link to>` draws one, `navigate` goes to one and `reactHref` (`src/shell/navigation.js`) gives its full URL for a plain link.
 
 | Function | Leads to |
 | --- | --- |
@@ -80,15 +80,13 @@ Every link to a cases page goes through a target function, as `src/designs/desig
 | `newCaseTarget()` | `/cases/new` |
 | `caseEditorTarget(id)` | `/cases/:id/edit` |
 
-Each leads to the React route below `/teacher/`. `REACT_CASE_PAGES` holds one flag per page (`library`, `view`, `editor`), all on, and `CASE_LINK_PAGES` gathers them; every target takes a `pages` argument, and with a flag off it gives the `/home#!/cases...` hash route instead. That branch is the mechanism the pages used while they moved to React, shared with `activities/model/activityLinks.js` (`REACT_ACTIVITY_PAGES`) and the shell's `angularRoute` (`src/shell/navigation.js`); epic #1506 removes it with `/home`. The tests pass the flags they want.
-
 Where the other areas take their case targets from here:
 
 - `designs/designLinks.js` re-exports `casePageTarget` and `newCaseTarget` for the designs pages (the viewer's summary and claim typology, the create page, the case selector, the publication dialog);
 - `activities/model/activityLinks.js` takes `casePageTarget` ("Ver caso" of a row);
 - `home/homeCards.js` takes `newCaseTarget` and `casesLibraryTarget` ("Create case", "Search cases");
 - `profile/takeout/summaryLinks.js` takes `casesLibraryTarget`, with `tab: 'archived'` for an archived case;
-- `dashboard/rail/ActivityCard.jsx`, `designs/create/CaseSearchSelector.jsx` and `designs/share/CasePublicationDialog.jsx` draw a plain link with `targetHref(casePageTarget(id))`.
+- `dashboard/rail/ActivityCard.jsx`, `designs/create/CaseSearchSelector.jsx` and `designs/share/CasePublicationDialog.jsx` draw a plain link with `reactHref(casePageTarget(id))`.
 
 The shell's navigation (`src/shell/navigation.js`, where Cases has `reactRoute: '/cases'`) links to `/teacher/cases` directly.
 
@@ -150,7 +148,7 @@ The case library (#1604) at `/teacher/cases`, the route `cases` (index) of `src/
 - `CasesLibraryPage.jsx`: the head ("Import a shared case", "New case", the role line with "Create a design →"), the tabs "My cases", "Shared by others" and "Archived" with their counts, what the actions leave, and one tab at a time. `services` (`casesLibraryServices.js`: `casesApi`, and `designsApi` for GET /languages) is a prop, for tests.
 - `useCasesQuery.js`: `?tab=`, `?status=` and `?q=`, read with `casesQueryFromSearch` and written with `casesLibrarySearchParams`. A tab and a status chip add a history entry, typing replaces it (debounced 250 ms), a tab drops the filters. Nothing is removed when the teacher leaves the page. "Shared by others" keeps its search out of the URL (debounced 150 ms), and "Show more" is the page's state.
 - `useCasesLibrary.js`: the three lists and the language names; `reload()` after every change (nothing is cached); the cases whose PDF is being rendered are polled every 5 s (`processingCases`, `documentProcessing`). A failed load says `cases_load_failed`.
-- `useCaseActions.js`: carries out `caseActionPlan` and `caseNoticeActionPlan`: navigation through `followTarget`; duplicate, archive and restore, delete (the dialog first, which may archive instead), import, and the sharing switch, each with its notice. Refusals go through `deleteFailure` and `importFailure`. The switch runs `toggleCaseShareSwitch` on a copy of the case, shows the visibility being saved, and says `caseVisibilityOutcome(...).messages` for 12 s. One action per case at a time.
+- `useCaseActions.js`: carries out `caseActionPlan` and `caseNoticeActionPlan`: navigation through the router's `navigate`; duplicate, archive and restore, delete (the dialog first, which may archive instead), import, and the sharing switch, each with its notice. Refusals go through `deleteFailure` and `importFailure`. The switch runs `toggleCaseShareSwitch` on a copy of the case, shows the visibility being saved, and says `caseVisibilityOutcome(...).messages` for 12 s. One action per case at a time.
 - `CasesTabSection.jsx` ("My cases", "Archived"), `SharedCasesSection.jsx`, `CasesTable.jsx`, `CaseRow.jsx`, `CaseRowMenu.jsx`, `SharedCasesTable.jsx`, `CasesSearch.jsx`, `CasesTableFooter.jsx`, `CasesFeedback.jsx` (the sharing messages and the notice, fixed at the bottom).
 - `DeleteCaseDialog.jsx`: asks before deleting; it reads GET /cases/:id/uses when it opens and lists the designs that lose the case (`designsLosingCase`), or says why the server would refuse (`deleteRefusalOf`).
 - `CasePublicationNoticeDialog.jsx`: what the switch asks before a case becomes public (#939). The designs area's `CasePublicationDialog` says the same but edits the case's license and rights as part of sharing a design, so the switch does not use it. The editor pages ask it before a save that makes a case public, and draw their notices with `CasesFeedback.jsx`.

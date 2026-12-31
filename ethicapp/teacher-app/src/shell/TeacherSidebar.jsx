@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useTranslation } from '../i18n/useTranslation.js';
-import { INSTITUTION_LOGO_SRC, TEACHER_SECTIONS, activeSectionId, entryTarget } from './navigation.js';
+import { INSTITUTION_LOGO_SRC, TEACHER_SECTIONS, activeSectionId } from './navigation.js';
 
 function InstitutionLogo() {
   const { t } = useTranslation();
@@ -26,23 +26,17 @@ function InstitutionLogo() {
 function SectionLink({ section, active, onNavigate }) {
   const { t } = useTranslation();
   const label = t(section.labelKey);
-  const target = entryTarget(section);
-  const content = (
-    <>
-      <i className={section.iconClass} aria-hidden="true" />
-      <span className="teacher-nav-label">{label}</span>
-    </>
-  );
 
   return (
     <Link
-      to={target.to}
+      to={section.reactRoute}
       title={label}
       className={active ? 'active' : undefined}
       aria-current={active ? 'page' : undefined}
       onClick={onNavigate}
     >
-      {content}
+      <i className={section.iconClass} aria-hidden="true" />
+      <span className="teacher-nav-label">{label}</span>
     </Link>
   );
 }

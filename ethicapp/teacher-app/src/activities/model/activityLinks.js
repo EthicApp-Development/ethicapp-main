@@ -8,16 +8,11 @@
 // the Activities page (#1579), the dashboard (#1535), the reports page
 // (#1580) and the launch wizard (#1581).
 //
-// A case's page is src/cases/caseLinks.js's target. A target is `{ kind:
-// 'react', to }`; `DesignLink` draws one and `followTarget` goes to one
-// (src/designs/).
+// A case's page is src/cases/caseLinks.js's target. A target is a router
+// path below /teacher/, as in src/designs/designLinks.js.
 import { casePageTarget } from '../../cases/caseLinks.js';
 import { designViewerTarget, launchWizardTarget } from '../../designs/designLinks.js';
 import { activitiesSearchParams } from './activitiesQuery.js';
-
-function target(route) {
-  return { kind: 'react', to: route };
-}
 
 function idSegment(id) {
   return encodeURIComponent(String(id));
@@ -35,17 +30,17 @@ export function activitiesPageTarget(state = {}) {
     }
   }
   const query = search.toString();
-  return target(query ? `/activities?${query}` : '/activities');
+  return query ? `/activities?${query}` : '/activities';
 }
 
 /** An activity's dashboard. */
 export function activityDashboardTarget(sessionId) {
-  return target(`/activities/${idSegment(sessionId)}`);
+  return `/activities/${idSegment(sessionId)}`;
 }
 
 /** An activity's reports page. */
 export function activityReportsTarget(sessionId) {
-  return target(`/activities/${idSegment(sessionId)}/reports`);
+  return `/activities/${idSegment(sessionId)}/reports`;
 }
 
 /** The launch wizard, for a design or at its first step. */

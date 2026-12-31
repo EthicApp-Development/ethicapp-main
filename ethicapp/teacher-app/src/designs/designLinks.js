@@ -5,16 +5,10 @@
 // these targets. The case targets are src/cases/caseLinks.js's, re-exported
 // here for the designs pages.
 //
-// A target is `{ kind: 'react', to }`, a router path below /teacher/, as the
-// shell's `entryTarget` (src/shell/navigation.js). `DesignLink` draws one;
-// `followTarget` goes to one.
-import { reactHref } from '../shell/navigation.js';
-
+// A target is a router path below /teacher/: a router `<Link to>` draws one
+// and `navigate` goes to one; reactHref (src/shell/navigation.js) gives its
+// full URL for a plain link that leaves the router.
 export { casePageTarget, newCaseTarget } from '../cases/caseLinks.js';
-
-function reactTarget(to) {
-  return { kind: 'react', to };
-}
 
 function idSegment(designId) {
   return encodeURIComponent(String(designId));
@@ -33,53 +27,36 @@ function withQuery(path, query = {}) {
 
 /** The library, with its URL state (`{ tab, status, q }`). */
 export function designsLibraryTarget(query = {}) {
-  return reactTarget(withQuery('/designs', query));
+  return withQuery('/designs', query);
 }
 
 /** The create page, with a case to preselect (`{ caseId }`). */
 export function newDesignTarget(query = {}) {
-  return reactTarget(withQuery('/designs/new', query));
+  return withQuery('/designs/new', query);
 }
 
 /** A design's viewer. */
 export function designViewerTarget(designId) {
-  return reactTarget(`/designs/${idSegment(designId)}`);
+  return `/designs/${idSegment(designId)}`;
 }
 
 /** A design's editor. */
 export function designEditorTarget(designId) {
-  return reactTarget(`/designs/${idSegment(designId)}/edit`);
+  return `/designs/${idSegment(designId)}/edit`;
 }
 
 /** The launch wizard, for a design or, without one, at its first step. */
 export function launchWizardTarget(designId = null) {
-  return reactTarget(designId === null || designId === undefined
+  return designId === null || designId === undefined
     ? '/activities/new'
-    : `/activities/new/${idSegment(designId)}`);
+    : `/activities/new/${idSegment(designId)}`;
 }
 
-// A full navigation, for a page outside the router, behind one object so
-// tests can watch it.
+// A full navigation, for a page outside the router (the dashboard bar's
+// ActivityControls without `openTarget`), behind one object so tests can
+// watch it.
 export const browserLocation = {
   assign(href) {
     window.location.assign(href);
   }
 };
-
-/**
- * The full URL of a target, `/teacher<to>`, for a plain link that leaves the
- * router (a new tab, or a page outside the router).
- * @param {{ kind: 'react', to: string }} target
- */
-export function targetHref(target) {
-  return reactHref(target.to);
-}
-
-/**
- * Goes to a target through the router.
- * @param {{ kind: 'react', to: string }} target
- * @param {(to: string) => void} navigate - The router's `useNavigate()`.
- */
-export function followTarget(target, navigate) {
-  navigate(target.to);
-}

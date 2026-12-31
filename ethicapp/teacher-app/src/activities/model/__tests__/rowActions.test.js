@@ -22,18 +22,18 @@ function plans(row) {
 describe('rowActionPlan', () => {
   it('opens pages and copies the code from "En curso"', () => {
     expect(plans(ongoing)).toEqual({
-      'open-dashboard': { kind: ROW_ACTION_KINDS.NAVIGATE, target: { kind: 'react', to: '/activities/2' } },
+      'open-dashboard': { kind: ROW_ACTION_KINDS.NAVIGATE, target: '/activities/2' },
       'copy-code': { kind: ROW_ACTION_KINDS.COPY_CODE, code: 'k002c' },
-      reports: { kind: 'navigate', target: { kind: 'react', to: '/activities/2/reports' } },
-      'view-design': { kind: 'navigate', target: { kind: 'react', to: '/designs/42' } },
-      'view-case': { kind: 'navigate', target: { kind: 'react', to: '/cases/7' } }
+      reports: { kind: 'navigate', target: '/activities/2/reports' },
+      'view-design': { kind: 'navigate', target: '/designs/42' },
+      'view-case': { kind: 'navigate', target: '/cases/7' }
     });
   });
 
   it('launches again and archives from "Terminadas"', () => {
     expect(plans(finished)).toMatchObject({
-      reports: { kind: 'navigate', target: { kind: 'react', to: '/activities/3/reports' } },
-      'launch-again': { kind: 'navigate', target: { kind: 'react', to: '/activities/new/43' } },
+      reports: { kind: 'navigate', target: '/activities/3/reports' },
+      'launch-again': { kind: 'navigate', target: '/activities/new/43' },
       archive: {
         kind: ROW_ACTION_KINDS.SET_ARCHIVED, sessionId: 3, archived: true, title: 'Privacidad en apps de salud · Sección 3'
       }
@@ -47,8 +47,8 @@ describe('rowActionPlan', () => {
   });
 
   it('leads to the reports page and to the launch wizard', () => {
-    expect(rowActionTarget(finished, entry(finished, 'reports'))).toEqual({ kind: 'react', to: '/activities/3/reports' });
-    expect(rowActionTarget(finished, entry(finished, 'launch-again'))).toEqual({ kind: 'react', to: '/activities/new/43' });
+    expect(rowActionTarget(finished, entry(finished, 'reports'))).toEqual('/activities/3/reports');
+    expect(rowActionTarget(finished, entry(finished, 'launch-again'))).toEqual('/activities/new/43');
   });
 
   it('has no plan for a disabled, unknown or missing entry', () => {
@@ -65,6 +65,6 @@ describe('rowActionPlan', () => {
   it('gives a target only for an entry that opens a page', () => {
     expect(rowActionTarget(ongoing, entry(ongoing, 'copy-code'))).toBeNull();
     expect(rowActionTarget(archived, archived.primary)).toBeNull();
-    expect(rowActionTarget(ongoing, ongoing.primary)).toEqual({ kind: 'react', to: '/activities/2' });
+    expect(rowActionTarget(ongoing, ongoing.primary)).toEqual('/activities/2');
   });
 });

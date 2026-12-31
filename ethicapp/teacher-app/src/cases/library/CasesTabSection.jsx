@@ -1,6 +1,6 @@
+import { Link } from 'react-router';
 import { querySearchValue } from '../model/casesFilters.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import DesignLink from '../../designs/DesignLink.jsx';
 import { newCaseTarget } from '../caseLinks.js';
 import { CASES_TAB_MINE } from '../model/index.js';
 import CasesSearch from './CasesSearch.jsx';
@@ -49,7 +49,7 @@ function EmptyTab({ tab }) {
   return (
     <div className="alert alert-info">
       <span>{t('empty_cases_message')}</span>{' '}
-      <DesignLink target={newCaseTarget()}>{t('empty_cases_link')}</DesignLink>.
+      <Link to={newCaseTarget()}>{t('empty_cases_link')}</Link>.
     </div>
   );
 }

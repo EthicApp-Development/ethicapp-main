@@ -1,6 +1,6 @@
+import { Link } from 'react-router';
 import { TUTOR_MODE_ACTIONS } from '../../../dashboard/rail/tutorModes.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
-import DesignLink from '../../DesignLink.jsx';
 import { casePageTarget } from '../../designLinks.js';
 import { stanceBadgeClass } from './typologyView.js';
 
@@ -40,9 +40,9 @@ function TutorModeNote({ question, caseId, canGenerate, onGenerate }) {
         </span>
       )}
       {offersCase && (
-        <DesignLink className="ms-2" target={casePageTarget(caseId)} data-testid="tutor-mode-open-case">
+        <Link className="ms-2" to={casePageTarget(caseId)} data-testid="tutor-mode-open-case">
           {t('tutor_mode_open_case')}
-        </DesignLink>
+        </Link>
       )}
       {offersGenerate && (
         <button

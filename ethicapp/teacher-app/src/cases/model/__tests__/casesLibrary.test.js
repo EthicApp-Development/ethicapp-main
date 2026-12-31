@@ -63,7 +63,7 @@ describe('caseTables', () => {
       author: 'Ana Rojas',
       license: { text: 'CC BY-NC-SA 4.0' },
       rightsKey: 'rights_status_own_work',
-      newDesignTarget: { kind: 'react', to: '/designs/new?caseId=40' }
+      newDesignTarget: '/designs/new?caseId=40'
     });
     expect(water).not.toHaveProperty('newDesignHref');
     expect(energy).toMatchObject({ importState: CASE_IMPORT_STATE_IMPORTABLE, copyId: null });

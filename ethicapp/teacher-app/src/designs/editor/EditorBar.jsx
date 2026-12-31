@@ -1,5 +1,5 @@
+import { Link } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import DesignLink from '../DesignLink.jsx';
 import { designsLibraryTarget } from '../designLinks.js';
 
 /**
@@ -14,10 +14,10 @@ export default function EditorBar({ store, state, slots }) {
 
   return (
     <header className="design-editor-bar">
-      <DesignLink target={designsLibraryTarget()} className="design-editor-back">
+      <Link to={designsLibraryTarget()} className="design-editor-back">
         <i className="fa-solid fa-arrow-left me-1" aria-hidden="true" />
         {t('designs_page_title')}
-      </DesignLink>
+      </Link>
       <span className="design-editor-bar-separator" aria-hidden="true">/</span>
       <h1 className="design-editor-bar-title">{title || t('design_editor_untitled')}</h1>
       <SaveState store={store} state={state} />

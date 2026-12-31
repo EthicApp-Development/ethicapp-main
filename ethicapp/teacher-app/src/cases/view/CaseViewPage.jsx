@@ -2,8 +2,7 @@ import CaseDocumentViewer from '@ethicapp/shared/case-material/CaseDocumentViewe
 import CaseMaterial from '@ethicapp/shared/case-material/CaseMaterial.jsx';
 import { CaseVideosProvider } from '@ethicapp/shared/videos/CaseVideosContext.jsx';
 import { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
-import DesignLink from '../../designs/DesignLink.jsx';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import CaseAnalysisTabs from '../analyses/CaseAnalysisTabs.jsx';
 import { CASE_TAB_MATERIAL, CASE_TAB_RIGHTS, CASE_TAB_TEXT } from '../analyses/caseTabs.js';
@@ -155,9 +154,9 @@ export default function CaseViewPage({ services = CASE_VIEW_SERVICES, pollInterv
 
   return (
     <div className="case-view">
-      <DesignLink target={casesListTarget()} className="case-view-back">
+      <Link to={casesListTarget()} className="case-view-back">
         <span aria-hidden="true">←</span> {t('cases_page_title')}
-      </DesignLink>
+      </Link>
       {/* Another case (its copy, or a link) starts over. */}
       <CaseViewContent key={id} caseId={caseId} services={services} pollIntervalMs={pollIntervalMs} />
     </div>

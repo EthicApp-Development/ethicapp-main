@@ -5,8 +5,8 @@ import {
   sharedRowMatchesSearch
 } from './designsSharedTable.js';
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import DesignLink from '../DesignLink.jsx';
 import { designViewerTarget } from '../designLinks.js';
 import DesignRowMeta from './DesignRowMeta.jsx';
 import SearchField from './SearchField.jsx';
@@ -27,13 +27,13 @@ function ImportAction({ row, busy, onImport }) {
         <span className="designs-imported-label">
           <i className="fa-solid fa-check" aria-hidden="true" /> {t('designs_imported')}
         </span>
-        <DesignLink
-          target={designViewerTarget(row.copyId)}
+        <Link
+          to={designViewerTarget(row.copyId)}
           className="designs-imported-link"
           aria-label={`${t('designs_view_copy')}: ${row.title}`}
         >
           {t('designs_view_copy')}
-        </DesignLink>
+        </Link>
       </span>
     );
   }
@@ -120,7 +120,7 @@ export default function SharedDesignsSection({ rows, busyIds, onImport }) {
               {visible.map((row) => (
                 <tr key={row.id} className="designs-row designs-shared-row">
                   <td className="designs-cell designs-cell-design">
-                    <DesignLink target={designViewerTarget(row.id)} className="designs-row-title">{row.title}</DesignLink>
+                    <Link to={designViewerTarget(row.id)} className="designs-row-title">{row.title}</Link>
                     <DesignRowMeta row={row} />
                   </td>
                   <td className="designs-cell designs-shared-cell-author">

@@ -1,6 +1,5 @@
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import DesignLink from '../DesignLink.jsx';
 import { designsLibraryTarget } from '../designLinks.js';
 import DesignEditor from './DesignEditor.jsx';
 import { EDITOR_STATUS } from './editorStore.js';
@@ -18,10 +17,10 @@ function Message({ children }) {
   return (
     <div className="container py-5 text-center">
       {children}
-      <DesignLink target={designsLibraryTarget()} className="btn btn-outline-primary btn-sm mt-3">
+      <Link to={designsLibraryTarget()} className="btn btn-outline-primary btn-sm mt-3">
         <i className="fa-solid fa-arrow-left me-1" aria-hidden="true" />
         {t('designs_page_title')}
-      </DesignLink>
+      </Link>
     </div>
   );
 }

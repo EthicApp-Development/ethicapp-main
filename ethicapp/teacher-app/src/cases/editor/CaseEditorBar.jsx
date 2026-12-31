@@ -1,5 +1,5 @@
+import { Link } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import DesignLink from '../../designs/DesignLink.jsx';
 import { casePageTarget } from '../caseLinks.js';
 import { casesListTarget } from '../library/casesListLocation.js';
 import { CASE_FORM_MODES } from './caseForm.js';
@@ -25,10 +25,10 @@ export default function CaseEditorBar({ form, title = '', caseId = null, saving 
 
   return (
     <header className="case-editor-bar">
-      <DesignLink target={casesListTarget()} className="case-editor-back">
+      <Link to={casesListTarget()} className="case-editor-back">
         <i className="fa-solid fa-arrow-left me-1" aria-hidden="true" />
         {t('cases_page_title')}
-      </DesignLink>
+      </Link>
       <span className="case-editor-bar-separator" aria-hidden="true">/</span>
       <h1 className="case-editor-bar-title">{creating ? t('ethical_cases_new_title') : (title || t('ethical_cases_edit_title'))}</h1>
       <CaseFormState form={form} saving={saving} />
@@ -37,7 +37,7 @@ export default function CaseEditorBar({ form, title = '', caseId = null, saving 
           <SectionsMenu sections={form.sections} />
         </div>
         {!creating && caseId !== null && (
-          <DesignLink target={casePageTarget(caseId)} className="btn btn-link btn-sm">{t('case_editor_view_case')}</DesignLink>
+          <Link to={casePageTarget(caseId)} className="btn btn-link btn-sm">{t('case_editor_view_case')}</Link>
         )}
         <CaseFormActions mode={form.mode} saving={saving} onSave={onSave} onCancel={onCancel} />
       </div>

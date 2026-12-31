@@ -1,7 +1,7 @@
 import { useId } from 'react';
+import { Link } from 'react-router';
 import { ROW_ACTION_RESTORE } from '../library/designsTable.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import DesignLink from '../DesignLink.jsx';
 import {
   casePageTarget,
   designEditorTarget,
@@ -41,7 +41,7 @@ function OriginalDesign({ original }) {
   const { t } = useTranslation();
   const title = original.title || t('unknown');
 
-  return original.id ? <DesignLink target={designViewerTarget(original.id)}>{title}</DesignLink> : title;
+  return original.id ? <Link to={designViewerTarget(original.id)}>{title}</Link> : title;
 }
 
 function SummaryActions({ summary, onOpen, onRestore, restoring }) {
@@ -128,7 +128,7 @@ export default function DesignSummary({
           )}
           <SummaryRow label={t('design_associated_case_label')}>
             {summary.caseInfo
-              ? <DesignLink target={casePageTarget(summary.caseInfo.id)}>{summary.caseInfo.label}</DesignLink>
+              ? <Link to={casePageTarget(summary.caseInfo.id)}>{summary.caseInfo.label}</Link>
               : <span className="text-body-secondary">{t('design_no_case_associated')}</span>}
           </SummaryRow>
           <SummaryRow label={t('language')}>{languageLabel(summary.languageCode, languages)}</SummaryRow>

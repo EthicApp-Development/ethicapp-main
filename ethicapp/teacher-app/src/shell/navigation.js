@@ -70,11 +70,6 @@ export const PROFILE_ENTRY = Object.freeze({
   reactRoute: '/profile'
 });
 
-/** Where an entry leads: `{ kind: 'react', to }`, a router link below /teacher/. */
-export function entryTarget(entry) {
-  return { kind: 'react', to: entry.reactRoute };
-}
-
 function routeHolds(route, pathname) {
   if (route === '/') {
     return pathname === '/';

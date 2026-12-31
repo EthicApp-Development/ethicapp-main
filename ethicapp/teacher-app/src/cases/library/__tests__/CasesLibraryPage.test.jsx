@@ -523,17 +523,17 @@ describe('CasesLibraryPage', () => {
 
   it('remembers its last URL for the case view\'s "← Cases"', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    expect(casesListTarget()).toEqual({ kind: 'react', to: '/cases' });
+    expect(casesListTarget()).toEqual('/cases');
     renderPage({ path: '/cases?status=shared' });
     await loaded();
-    expect(casesListTarget()).toEqual({ kind: 'react', to: '/cases?status=shared' });
+    expect(casesListTarget()).toEqual('/cases?status=shared');
 
     await typeSearch(searchBox(), 'Vac');
-    expect(casesListTarget()).toEqual({ kind: 'react', to: '/cases?status=shared&q=Vac' });
+    expect(casesListTarget()).toEqual('/cases?status=shared&q=Vac');
     fireEvent.click(tab('cases_tab_archived'));
-    expect(casesListTarget()).toEqual({ kind: 'react', to: '/cases?tab=archived' });
+    expect(casesListTarget()).toEqual('/cases?tab=archived');
 
     forgetCasesList();
-    expect(casesListTarget()).toEqual({ kind: 'react', to: '/cases' });
+    expect(casesListTarget()).toEqual('/cases');
   });
 });

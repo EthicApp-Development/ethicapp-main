@@ -30,7 +30,7 @@ export function rememberCasesList(search) {
 
 /**
  * The library as the teacher last left it in this page load, else "My
- * cases": a target of caseLinks.js, for `DesignLink` or `followTarget`.
+ * cases": a target of caseLinks.js.
  */
 export function casesListTarget() {
   return casesLibraryTarget(lastQuery);
@@ -47,12 +47,12 @@ export const CASES_LIST_NOTICE_STATE = 'casesListNotice';
  * @param {{ notice?: object|null }} [options]
  */
 export function returnToCasesList(navigate, { notice = null } = {}) {
-  const { to } = casesListTarget();
+  const target = casesListTarget();
   if (notice) {
-    navigate(to, { state: { [CASES_LIST_NOTICE_STATE]: notice } });
+    navigate(target, { state: { [CASES_LIST_NOTICE_STATE]: notice } });
     return;
   }
-  navigate(to);
+  navigate(target);
 }
 
 /** Forgets the last URL, for tests. */

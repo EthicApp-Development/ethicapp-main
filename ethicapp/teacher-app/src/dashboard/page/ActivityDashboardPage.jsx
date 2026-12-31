@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { followTarget } from '../../designs/designLinks.js';
 import { DEFAULT_DASHBOARD_TAB } from '../state/activityDashboard.js';
 import { isDeadlineAdvance, isRestart } from '../state/phaseTransitionSync.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
@@ -73,7 +72,7 @@ function ActivityDashboard({ sessionId }) {
   const descriptor = selectDescriptor(state);
   // The bar's link to the reports page, a React route since #1580.
   const navigate = useNavigate();
-  const openTarget = useCallback((target) => followTarget(target, navigate), [navigate]);
+  const openTarget = useCallback((target) => navigate(target), [navigate]);
 
   useActivityDocumentTitle(descriptor);
   // The design's case (07/12): the Caso tab shows it, and is left out without one.

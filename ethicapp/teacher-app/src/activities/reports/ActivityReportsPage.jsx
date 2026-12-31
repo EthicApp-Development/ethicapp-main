@@ -2,7 +2,6 @@ import { useCallback, useId, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { activityTitleText } from '../model/activityTitle.js';
 import { useActivityDocumentTitle } from '../../dashboard/page/useActivityDocumentTitle.js';
-import { followTarget } from '../../designs/designLinks.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { activitiesApi as defaultActivitiesApi } from '../api/activitiesApi.js';
 import { activitiesPageTarget, activityDashboardTarget } from '../model/activityLinks.js';
@@ -115,7 +114,7 @@ export function ActivityReports({ sessionId, api = defaultActivitiesApi }) {
       window.history.back();
       return;
     }
-    followTarget(valid ? activityDashboardTarget(sessionId) : activitiesPageTarget(), navigate);
+    navigate(valid ? activityDashboardTarget(sessionId) : activitiesPageTarget());
   }, [navigate, sessionId, valid]);
 
   return (

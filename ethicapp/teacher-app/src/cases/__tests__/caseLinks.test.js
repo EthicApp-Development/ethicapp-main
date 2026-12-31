@@ -13,27 +13,28 @@ import * as designLinks from '../../designs/designLinks.js';
 import * as activityLinks from '../../activities/model/activityLinks.js';
 import { homeCards } from '../../home/homeCards.js';
 import { summaryLinkTarget } from '../../profile/takeout/summaryLinks.js';
+import { reactHref } from '../../shell/navigation.js';
 
 describe('the cases pages\' links', () => {
   it('lead to the library, case view and editor', () => {
-    expect(casesLibraryTarget()).toEqual({ kind: 'react', to: '/cases' });
-    expect(casesLibraryTarget({ tab: 'archived' })).toEqual({ kind: 'react', to: '/cases?tab=archived' });
-    expect(casePageTarget(7)).toEqual({ kind: 'react', to: '/cases/7' });
-    expect(newCaseTarget()).toEqual({ kind: 'react', to: '/cases/new' });
-    expect(caseEditorTarget(7)).toEqual({ kind: 'react', to: '/cases/7/edit' });
+    expect(casesLibraryTarget()).toEqual('/cases');
+    expect(casesLibraryTarget({ tab: 'archived' })).toEqual('/cases?tab=archived');
+    expect(casePageTarget(7)).toEqual('/cases/7');
+    expect(newCaseTarget()).toEqual('/cases/new');
+    expect(caseEditorTarget(7)).toEqual('/cases/7/edit');
   });
 
   it('keep the library\'s tab, status filter and search, without the defaults', () => {
     expect(casesLibraryTarget({ tab: 'mine', status: 'in-use', q: '  ética ' }))
-      .toEqual({ kind: 'react', to: '/cases?status=in-use&q=%C3%A9tica' });
-    expect(casesLibraryTarget({ tab: 'other', status: 'all', q: '   ' })).toEqual({ kind: 'react', to: '/cases' });
+      .toEqual('/cases?status=in-use&q=%C3%A9tica');
+    expect(casesLibraryTarget({ tab: 'other', status: 'all', q: '   ' })).toEqual('/cases');
     expect(casesLibrarySearchParams({ tab: 'shared', status: 'pdf-error', q: 'x' })).toEqual({ tab: 'shared', status: 'pdf-error', q: 'x' });
     expect(casesLibrarySearchParams()).toEqual({ tab: null, status: null, q: null });
   });
 
   it('encode the case id', () => {
-    expect(caseEditorTarget('7')).toEqual({ kind: 'react', to: '/cases/7/edit' });
-    expect(casePageTarget('a/b')).toEqual({ kind: 'react', to: '/cases/a%2Fb' });
+    expect(caseEditorTarget('7')).toEqual('/cases/7/edit');
+    expect(casePageTarget('a/b')).toEqual('/cases/a%2Fb');
   });
 });
 
@@ -57,6 +58,6 @@ describe('the other areas\' case links', () => {
   });
 
   it('give a plain link the full URL of a target', () => {
-    expect(designLinks.targetHref(casePageTarget(7))).toBe('/teacher/cases/7');
+    expect(reactHref(casePageTarget(7))).toBe('/teacher/cases/7');
   });
 });

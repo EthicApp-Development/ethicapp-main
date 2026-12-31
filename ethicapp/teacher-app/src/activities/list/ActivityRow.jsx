@@ -1,5 +1,5 @@
+import { Link } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import DesignLink from '../../designs/DesignLink.jsx';
 import { activityDashboardTarget } from '../model/index.js';
 import ActivityRowMenu from './ActivityRowMenu.jsx';
 
@@ -20,12 +20,12 @@ function labelText(t, label) {
 function RowTitle({ row }) {
   const { name, description } = row.title;
   return (
-    <DesignLink target={activityDashboardTarget(row.id)} className="activities-row-title">
+    <Link to={activityDashboardTarget(row.id)} className="activities-row-title">
       <span className="activities-row-name">{name}</span>
       {description && (
         <span className="activities-row-description">{name ? ' · ' : ''}{description}</span>
       )}
-    </DesignLink>
+    </Link>
   );
 }
 

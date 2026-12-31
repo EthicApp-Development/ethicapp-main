@@ -2,10 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { designsApi as defaultDesignsApi } from '../../designs/api/designsApi.js';
 import { externalServicesApi as defaultExternalServicesApi } from '../../designs/api/externalServicesApi.js';
-import { followTarget } from '../../designs/designLinks.js';
 import { useDebouncedValue } from '../../designs/library/useDebouncedValue.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import { TEACHER_SECTIONS, entryTarget } from '../../shell/navigation.js';
+import { TEACHER_SECTIONS } from '../../shell/navigation.js';
 import { activitiesApi as defaultActivitiesApi } from '../api/activitiesApi.js';
 import { activityDashboardTarget } from '../model/activityLinks.js';
 import { previousDescriptions } from '../model/launch.js';
@@ -168,12 +167,12 @@ export function LaunchWizard({ designParam, apis = DEFAULT_APIS }) {
     if (window.history.length > 1) {
       window.history.back();
     } else {
-      followTarget(entryTarget(HOME_SECTION), navigate);
+      navigate(HOME_SECTION.reactRoute);
     }
   };
 
   const openDashboard = useCallback(
-    (sessionId) => followTarget(activityDashboardTarget(sessionId), navigate),
+    (sessionId) => navigate(activityDashboardTarget(sessionId)),
     [navigate]
   );
 

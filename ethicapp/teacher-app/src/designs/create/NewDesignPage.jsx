@@ -1,9 +1,8 @@
 import { useEffect, useId, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { DESIGN_REFUSAL_CODES, isDesignRefusal } from '../api/designRefusals.js';
-import DesignLink from '../DesignLink.jsx';
-import { designEditorTarget, designsLibraryTarget, followTarget, newCaseTarget } from '../designLinks.js';
+import { designEditorTarget, designsLibraryTarget, newCaseTarget } from '../designLinks.js';
 import { DESIGNS_AREA_SERVICES } from '../library/libraryServices.js';
 import CaseSearchSelector from './CaseSearchSelector.jsx';
 import { defaultLanguageCode, newDesignFields } from './newDesignForm.js';
@@ -75,7 +74,7 @@ export default function NewDesignPage({ services = DESIGNS_AREA_SERVICES }) {
     if (window.history.length > 1) {
       navigate(-1);
     } else {
-      navigate(designsLibraryTarget().to);
+      navigate(designsLibraryTarget());
     }
   };
 
@@ -90,7 +89,7 @@ export default function NewDesignPage({ services = DESIGNS_AREA_SERVICES }) {
     setCaseErrorKey(null);
     try {
       const { id } = await designsApi.create(newDesignFields({ title, caseItem: selectedCase, tags, languageCode }));
-      followTarget(designEditorTarget(id), navigate);
+      navigate(designEditorTarget(id));
     } catch (error) {
       console.error('[NewDesignPage] Could not create the design.', error);
       // The case can no longer be pointed at (#924): say so and clear it, so
@@ -119,7 +118,7 @@ export default function NewDesignPage({ services = DESIGNS_AREA_SERVICES }) {
         <ul>
           <li>
             {t('design_new_indication_case_before_link')}{' '}
-            <DesignLink target={newCaseTarget()}>{t('design_new_indication_case_link')}</DesignLink>{' '}
+            <Link to={newCaseTarget()}>{t('design_new_indication_case_link')}</Link>{' '}
             {t('design_new_indication_case_after_link')}
           </li>
           <li>{t('design_new_indication_title_tags')}</li>

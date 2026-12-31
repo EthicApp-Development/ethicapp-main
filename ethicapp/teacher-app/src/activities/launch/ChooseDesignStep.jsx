@@ -1,4 +1,4 @@
-import DesignLink from '../../designs/DesignLink.jsx';
+import { Link } from 'react-router';
 import { designsLibraryTarget, newDesignTarget } from '../../designs/designLinks.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import AiBadge from './AiBadge.jsx';
@@ -18,7 +18,7 @@ function ErrorsLine({ count, as: Tag = 'span' }) {
     <Tag className="launch-design-list-errors">
       {t(count === 1 ? 'launch_wizard_errors_one' : 'launch_wizard_errors_other', { count })}
       {' · '}
-      <DesignLink target={designsLibraryTarget({ status: 'errors' })}>{t('launch_wizard_review_in_designs')}</DesignLink>
+      <Link to={designsLibraryTarget({ status: 'errors' })}>{t('launch_wizard_review_in_designs')}</Link>
     </Tag>
   );
 }
@@ -30,7 +30,7 @@ function NoDesigns({ designsWithErrors }) {
     <div>
       <div className="alert alert-info">
         <span>{t('empty_launch_designs_message')}</span>{' '}
-        <DesignLink target={newDesignTarget()}>{t('empty_launch_designs_link')}</DesignLink>.{' '}
+        <Link to={newDesignTarget()}>{t('empty_launch_designs_link')}</Link>.{' '}
         <span>{t('empty_launch_designs_then_return')}</span>
       </div>
       <ErrorsLine count={designsWithErrors} as="p" />

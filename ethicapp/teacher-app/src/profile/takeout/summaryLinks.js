@@ -3,8 +3,7 @@
 // item. takeoutImportSummaryView (takeoutImport.js) gives each row a `link`
 // ("/teacher/cases?tab=archived", "/teacher/designs?tab=archived"), or null
 // while the archived items are not known; this turns it into a target of
-// cases/caseLinks.js or designs/designLinks.js, which DesignLink draws as a
-// router link.
+// cases/caseLinks.js or designs/designLinks.js, a router path.
 import { casesLibraryTarget } from '../../cases/caseLinks.js';
 import { designsLibraryTarget } from '../../designs/designLinks.js';
 
@@ -13,7 +12,7 @@ const ARCHIVED_TAB = /[?&]tab=archived(?:&|$)/;
 /**
  * @param {"cases"|"designs"} kind
  * @param {string|null} link - A summary row's `link`.
- * @returns {{ kind: 'react', to: string }|null}
+ * @returns {string|null}
  */
 export function summaryLinkTarget(kind, link) {
   if (typeof link !== 'string' || link === '') {

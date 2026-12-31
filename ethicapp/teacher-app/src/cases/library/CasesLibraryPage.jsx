@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import DesignLink from '../../designs/DesignLink.jsx';
-import { followTarget, newDesignTarget } from '../../designs/designLinks.js';
+import { newDesignTarget } from '../../designs/designLinks.js';
 import { useVisibleCount } from '../../designs/library/useVisibleCount.js';
 import { casesLibraryTarget, newCaseTarget } from '../caseLinks.js';
 import {
@@ -43,7 +42,7 @@ function CasesTabs({ activeTab, counts, loaded }) {
           return (
             <li key={tab} className={`nav-item cases-tab cases-tab-${tab}`}>
               <Link
-                to={casesLibraryTarget({ tab }).to}
+                to={casesLibraryTarget({ tab })}
                 className={`nav-link${active ? ' active' : ''}`}
                 aria-current={active ? 'page' : undefined}
               >
@@ -121,16 +120,16 @@ export default function CasesLibraryPage({ services = CASES_LIBRARY_SERVICES }) 
           </h2>
           <p className="cases-page-role">
             {t('cases_page_role')}{' '}
-            <DesignLink target={newDesignTarget()} className="cases-page-design-link">
+            <Link to={newDesignTarget()} className="cases-page-design-link">
               {t('cases_page_design_link')}{' '}<span aria-hidden="true">→</span>
-            </DesignLink>
+            </Link>
           </p>
         </div>
         <div className="cases-page-actions">
           <button type="button" className="btn btn-outline-secondary cases-import-shared" onClick={() => casesQuery.selectTab(CASES_TAB_SHARED)}>
             <i className="fa-solid fa-download" aria-hidden="true" /> {t('cases_import_shared')}
           </button>
-          <button type="button" className="btn btn-primary cases-new" onClick={() => followTarget(newCaseTarget(), navigate)}>
+          <button type="button" className="btn btn-primary cases-new" onClick={() => navigate(newCaseTarget())}>
             <i className="fa fa-plus" aria-hidden="true" /> {t('cases_new')}
           </button>
         </div>

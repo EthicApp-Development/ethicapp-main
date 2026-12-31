@@ -1,5 +1,5 @@
+import { Link } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import DesignLink from '../DesignLink.jsx';
 import { designViewerTarget } from '../designLinks.js';
 import DesignShareSwitch from '../share/DesignShareSwitch.jsx';
 import DesignRowMeta from './DesignRowMeta.jsx';
@@ -44,7 +44,7 @@ export default function DesignRow({ row, busy, onAction, onSharingChanged, onNot
   return (
     <tr className="designs-row">
       <td className="designs-cell designs-cell-design">
-        <DesignLink target={designViewerTarget(row.id)} className="designs-row-title">{row.title}</DesignLink>
+        <Link to={designViewerTarget(row.id)} className="designs-row-title">{row.title}</Link>
         <DesignRowMeta row={row} />
       </td>
       <td className="designs-cell designs-cell-status">

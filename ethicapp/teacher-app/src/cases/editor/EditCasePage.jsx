@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { API_ERROR_KINDS, isApiError } from '../../api/apiError.js';
-import DesignLink from '../../designs/DesignLink.jsx';
-import { followTarget } from '../../designs/designLinks.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { caseEditorTarget } from '../caseLinks.js';
 import { casesListTarget } from '../library/casesListLocation.js';
@@ -59,10 +57,10 @@ function Message({ children }) {
   return (
     <div className="container py-5 text-center case-editor-message">
       {children}
-      <DesignLink target={casesListTarget()} className="btn btn-outline-primary btn-sm mt-3">
+      <Link to={casesListTarget()} className="btn btn-outline-primary btn-sm mt-3">
         <i className="fa-solid fa-arrow-left me-1" aria-hidden="true" />
         {t('cases_page_title')}
-      </DesignLink>
+      </Link>
     </div>
   );
 }
@@ -124,7 +122,7 @@ function EditCaseForm({ initialCase, options, services, pollIntervalMs }) {
     setDuplicating(true);
     try {
       const copy = await casesApi.duplicate(caseItem.id);
-      followTarget(caseEditorTarget(copy.id), navigate);
+      navigate(caseEditorTarget(copy.id));
     } catch (error) {
       if (!isExpired(error)) {
         console.error('[CaseEditor] Could not duplicate the case.', error);
@@ -143,7 +141,7 @@ function EditCaseForm({ initialCase, options, services, pollIntervalMs }) {
       editor={editor}
       caseItem={caseItem}
       documentProcessing={documentProcessing}
-      onCancel={() => followTarget(casesListTarget(), navigate)}
+      onCancel={() => navigate(casesListTarget())}
       onDuplicate={form.locked ? duplicate : null}
       duplicating={duplicating}
       allowLeaveRef={allowLeaveRef}

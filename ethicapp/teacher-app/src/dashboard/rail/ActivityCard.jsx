@@ -4,7 +4,6 @@ import { createActivityDateFormatter } from '../../activities/model/activityDate
 import { activityTitleParts } from '../../activities/model/activityTitle.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { casePageTarget } from '../../cases/caseLinks.js';
-import { targetHref } from '../../designs/designLinks.js';
 import { reactHref } from '../../shell/navigation.js';
 import { caseLabel } from './railData.js';
 import RailCard from './RailCard.jsx';
@@ -73,7 +72,7 @@ export default function ActivityCard({ descriptor, designCase, open, onToggle })
               {` ${t('design_associated_case_label')}:`}
             </strong>
             {' '}
-            <a href={targetHref(casePageTarget(designCase.id))}>{caseLabel(designCase)}</a>
+            <a href={reactHref(casePageTarget(designCase.id))}>{caseLabel(designCase)}</a>
           </p>
         )}
         <p>
