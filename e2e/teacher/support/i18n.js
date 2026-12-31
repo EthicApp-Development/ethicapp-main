@@ -1,7 +1,8 @@
 // The applications' own translation catalogs, so that a test asserts the
 // text a teacher sees in the project's locale without copying it:
-// - the teacher app's, ethicapp/frontend/assets/locales/ (the React teacher
-//   app bundles them; the AngularJS shell at /home reads them too);
+// - the teacher app's, ethicapp/teacher-app/src/i18n/locales/ (the React
+//   teacher app bundles them; the AngularJS shell at /home reads them too,
+//   under /assets/locales/);
 // - the sign-in page's, the auth frontend's locales.
 // An unknown key throws, so a renamed key fails loudly.
 import { readFileSync } from "node:fs";
@@ -9,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const TEACHER_LOCALES = path.join(repositoryRoot, "ethicapp/frontend/assets/locales");
+const TEACHER_LOCALES = path.join(repositoryRoot, "ethicapp/teacher-app/src/i18n/locales");
 const AUTH_LOCALES = path.join(repositoryRoot, "auth-backend/frontend/src/i18n/locales");
 
 // `{{ name }}` placeholders, as angular-translate interpolates them.

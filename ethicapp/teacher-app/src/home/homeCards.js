@@ -6,9 +6,13 @@
 import { casesLibraryTarget, newCaseTarget } from '../cases/caseLinks.js';
 import { designsLibraryTarget, newDesignTarget } from '../designs/designLinks.js';
 import { activitiesPageTarget, activityLaunchTarget } from '../activities/model/index.js';
-
-// The photos, served by ethicapp from ethicapp/frontend/assets/images/.
-const CARD_IMAGES_PATH = '/assets/images/cards';
+// The photos (#1621): Vite gives each a fingerprinted URL under /teacher/.
+import createCaseImage from '../assets/images/cards/create-case.jpg';
+import designActivityImage from '../assets/images/cards/design-activity.jpg';
+import launchActivityImage from '../assets/images/cards/launch-activity.jpg';
+import searchActivitiesImage from '../assets/images/cards/search-activities.jpg';
+import searchCasesImage from '../assets/images/cards/search-cases.jpg';
+import searchDesignsImage from '../assets/images/cards/search-designs.jpg';
 
 /**
  * The cards, in order: `{ id, labelKey, imageSrc, target }`, where `target`
@@ -16,11 +20,21 @@ const CARD_IMAGES_PATH = '/assets/images/cards';
  */
 export function homeCards() {
   return [
-    { id: 'create-case', labelKey: 'create_case', target: newCaseTarget() },
-    { id: 'search-cases', labelKey: 'search_cases', target: casesLibraryTarget() },
-    { id: 'design-activity', labelKey: 'design_activity', target: newDesignTarget() },
-    { id: 'search-designs', labelKey: 'search_designs', target: designsLibraryTarget() },
-    { id: 'launch-activity', labelKey: 'launch_activity', target: activityLaunchTarget() },
-    { id: 'search-activities', labelKey: 'view_activities', target: activitiesPageTarget({}) }
-  ].map((card) => ({ ...card, imageSrc: `${CARD_IMAGES_PATH}/${card.id}.jpg` }));
+    { id: 'create-case', labelKey: 'create_case', imageSrc: createCaseImage, target: newCaseTarget() },
+    { id: 'search-cases', labelKey: 'search_cases', imageSrc: searchCasesImage, target: casesLibraryTarget() },
+    { id: 'design-activity', labelKey: 'design_activity', imageSrc: designActivityImage, target: newDesignTarget() },
+    { id: 'search-designs', labelKey: 'search_designs', imageSrc: searchDesignsImage, target: designsLibraryTarget() },
+    {
+      id: 'launch-activity',
+      labelKey: 'launch_activity',
+      imageSrc: launchActivityImage,
+      target: activityLaunchTarget()
+    },
+    {
+      id: 'search-activities',
+      labelKey: 'view_activities',
+      imageSrc: searchActivitiesImage,
+      target: activitiesPageTarget({})
+    }
+  ];
 }

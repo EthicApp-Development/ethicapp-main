@@ -1,14 +1,103 @@
-<div class="form-signin panel panel-default">
-    <div class="panel-body">
-        <%- include("partials/logo") %>
-        <div class="row mb-1em">
-            <p class="error-message text-center">{{ "<%=message_key %>" | translate }}</p>
-        </div>
-    </div>
-    <div class="row">
-        <div class="col-sm-12 text-center">
-          <a href="/auth/login" style="margin-top: 8px">{{ "login" | translate }}</a> |
-          <a href="/auth/register" style="margin-top: 8px">{{ "register" | translate }}</a>
-        </div>
-    </div>
-</div>
+<!DOCTYPE html>
+<%# The backend's error page (#1623): a whole document, rendered with no
+    layout, with no script and no stylesheet but the shared font. Its texts
+    come translated from middleware/error-page.js. -%>
+<html lang="<%= lang %>">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>EthicApp</title>
+  <%- include("partials/favicon") %>
+  <link rel="stylesheet" href="/static/fonts/nunito/nunito.css">
+  <style>
+    :root {
+      color-scheme: light;
+      --brand: #3651ee;
+      --ink: #182033;
+      --muted: #5b667c;
+      --line: #d8deec;
+      --surface: #ffffff;
+      --page: #f3f6fb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 32px;
+      background: var(--page);
+      color: var(--ink);
+      font-family: "Nunito", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    main {
+      width: min(100%, 560px);
+      padding: 40px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: 0 18px 48px rgb(24 32 51 / 10%);
+    }
+
+    .logo img {
+      width: min(220px, 72%);
+      height: auto;
+      display: block;
+      margin-bottom: 32px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      line-height: 1.45;
+    }
+
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      margin: 28px 0 0;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+
+    .links a {
+      color: var(--brand);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .links a:hover,
+    .links a:focus-visible {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 560px) {
+      body {
+        padding: 20px;
+      }
+
+      main {
+        padding: 32px 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <%- include("partials/logo") %>
+    <h1><%= message %></h1>
+    <p class="links">
+      <a href="/auth/login"><%= signInLabel %></a>
+      <a href="/auth/register"><%= registerLabel %></a>
+    </p>
+  </main>
+</body>
+</html>
