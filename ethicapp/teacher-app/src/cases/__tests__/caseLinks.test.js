@@ -18,17 +18,17 @@ import { summaryLinkTarget } from '../../profile/takeout/summaryLinks.js';
 
 const ANGULAR_ONLY = Object.freeze({ library: false, view: false, editor: false });
 const ALL_REACT = Object.freeze({ library: true, view: true, editor: true });
-// The library is React since #1604; the view and the editor are AngularJS
-// until #1606 and #1608.
-const LIBRARY_ONLY = Object.freeze({ library: true, view: false, editor: false });
+// The library is React since #1604 and the view since #1606; the editor is
+// AngularJS until #1608.
+const LIBRARY_AND_VIEW = Object.freeze({ library: true, view: true, editor: false });
 
 describe('the cases pages\' links', () => {
-  it('lead to the React library, and to the AngularJS pages until each one is ported', () => {
-    expect(REACT_CASE_PAGES).toEqual(LIBRARY_ONLY);
-    expect(CASE_LINK_PAGES).toEqual(LIBRARY_ONLY);
+  it('lead to the React library and view, and to the AngularJS pages until each one is ported', () => {
+    expect(REACT_CASE_PAGES).toEqual(LIBRARY_AND_VIEW);
+    expect(CASE_LINK_PAGES).toEqual(LIBRARY_AND_VIEW);
     expect(casesLibraryTarget()).toEqual({ kind: 'react', to: '/cases' });
     expect(casesLibraryTarget({ tab: 'archived' })).toEqual({ kind: 'react', to: '/cases?tab=archived' });
-    expect(casePageTarget(7)).toEqual({ kind: 'angular', href: '/home#!/cases/7' });
+    expect(casePageTarget(7)).toEqual({ kind: 'react', to: '/cases/7' });
     expect(newCaseTarget()).toEqual({ kind: 'angular', href: '/home#!/cases/new' });
     expect(caseEditorTarget(7)).toEqual({ kind: 'angular', href: '/home#!/cases/7/edit' });
   });
@@ -88,7 +88,7 @@ describe('the other areas\' case links', () => {
   });
 
   it('give a plain link the full URL of a target', () => {
-    expect(designLinks.targetHref(casePageTarget(7))).toBe('/home#!/cases/7');
-    expect(designLinks.targetHref(casePageTarget(7, ALL_REACT))).toBe('/teacher/cases/7');
+    expect(designLinks.targetHref(casePageTarget(7))).toBe('/teacher/cases/7');
+    expect(designLinks.targetHref(casePageTarget(7, ANGULAR_ONLY))).toBe('/home#!/cases/7');
   });
 });

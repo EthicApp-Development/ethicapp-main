@@ -5,8 +5,8 @@
 // evidence inventory and topic listing; a generation that finishes while
 // the page polls; "Add analysis" and "Remove analysis". Written against the
 // AngularJS view (`/home#!/cases/:id`) for epic #1504; the React tabs of
-// sub-issue 05 (#1605), mounted by the view of sub-issue 06 (#1606), are to
-// pass them with only support/case-view.js changed.
+// sub-issue 05 (#1605), mounted by the view of sub-issue 06 (#1606), pass
+// them with only support/case-view.js changed.
 //
 // The stack runs no AI Additions, so the analyses requests are answered by
 // support/case-analyses.js, shaped as ethicapp answers them.

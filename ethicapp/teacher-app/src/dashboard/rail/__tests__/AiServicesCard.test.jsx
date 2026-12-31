@@ -191,7 +191,7 @@ describe('the "Activity" card', () => {
     expect(card).toHaveTextContent('Description: Section 3');
     expect(within(card).getByRole('link', { name: 'Ethics in practice' })).toHaveAttribute('href', '/teacher/designs/7');
     await waitFor(() => expect(within(card).getByRole('link', { name: 'Sebastián\'s dilemma (Ana Rojas)' }))
-      .toHaveAttribute('href', '/home#!/cases/12'));
+      .toHaveAttribute('href', '/teacher/cases/12'));
     const launch = card.querySelector('time');
     expect(launch).toHaveAttribute('datetime', '2026-03-02T12:05:00.000Z');
     expect(launch.textContent).toMatch(/Mar/);

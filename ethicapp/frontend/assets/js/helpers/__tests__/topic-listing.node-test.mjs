@@ -155,9 +155,9 @@ describe("topic listing registration and texts", () => {
     });
 
     it("every key the tab uses exists in both locales", async () => {
+        // The tab is the React teacher app's since #1606.
         const sources = await Promise.all([
-            "static/views/teacher/fragments/case-topic-listing-view.template.html",
-            "js/components/case-topic-listing-view.component.js",
+            "../../teacher-app/src/cases/analyses/views/TopicListingView.jsx",
             "js/helpers/topic-listing.js",
         ].map(path => fs.readFile(new URL(path, ASSETS), "utf8")));
         const keys = new Set(sources.join("\n").match(/case_topic_listing_[a-z_]+/g));

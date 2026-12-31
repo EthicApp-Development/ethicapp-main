@@ -61,8 +61,8 @@ function findCase(cases, id) {
  * - `toggleSharing(row)`: the sharing switch, which asks before a case
  *   becomes public and says what the change did to the designs that use
  *   it.
- * - `notice`, `dismissNotice()`, `runNoticeAction(action)`: one notice at a
- *   time, for NOTICE_TIMEOUT_MS; `sharing`, the sharing change's messages,
+ * - `notice`, `showNotice(notice)`, `dismissNotice()`,
+ *   `runNoticeAction(action)`: one notice at a time, for NOTICE_TIMEOUT_MS; `sharing`, the sharing change's messages,
  *   for SHARING_MESSAGE_TIMEOUT_MS.
  * - `busyIds`: the cases with an action running; a second action on one of
  *   them does nothing.
@@ -301,6 +301,7 @@ export function useCaseActions({ casesApi, cases, reload, showTab, navigate }) {
 
   return {
     notice,
+    showNotice,
     dismissNotice,
     runNoticeAction,
     sharing,
