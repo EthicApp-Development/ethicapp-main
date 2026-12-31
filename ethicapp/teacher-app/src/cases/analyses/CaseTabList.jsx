@@ -2,11 +2,10 @@ import { useRef } from 'react';
 import { caseTabForKey } from './caseTabs.js';
 
 /**
- * The tab bar of the case view (#1605), the AngularJS `case-view-tabs` bar:
- * an accessible tab list (WAI-ARIA tabs with automatic activation) in
- * Bootstrap's tab styles, which scrolls sideways when the tabs do not fit.
- * The arrow keys, Home and End move between the tabs and open them; only
- * the open tab is in the tab order.
+ * The tab bar of the case view (#1605): an accessible tab list (WAI-ARIA tabs
+ * with automatic activation) in Bootstrap's tab styles, which scrolls sideways
+ * when the tabs do not fit. The arrow keys, Home and End move between the tabs
+ * and open them; only the open tab is in the tab order.
  *
  * - `tabs`: `{ key, label, icon?, count?, status? }`, in order. `icon` is a
  *   Font Awesome class shown before the label, `count` a number after it,

@@ -1,11 +1,11 @@
-// The case view (#1018, epic #1008), `#!/cases/:id`: who is looking at the
+// The case view (#1018, epic #1008), `/teacher/cases/:id`: who is looking at the
 // case, its status, its actions, its facts as chips, the designs that use it
 // and its rights details.
 //
 // Plain functions over the payloads of GET /cases/:id and GET /cases/:id/uses,
-// so the view's controller only wires them to the template. The status and
-// the primary action follow the rules of the cases table (`case-status.js`,
-// `cases-table.js`), so the view and the list agree.
+// so the page only wires them to its components. The status and the
+// primary action follow the rules of the cases table (`caseStatus.js`,
+// `casesTable.js`), so the view and the list agree.
 //
 // The author sees the case's status from every design that uses it, and the
 // counts of other teachers' designs. Another teacher sees the case's document

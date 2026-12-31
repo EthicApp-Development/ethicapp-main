@@ -1,8 +1,8 @@
 // The teacher app's URLs, shared by the page helpers: the React routes below
 // /teacher/ and the AngularJS hash routes below /home#!, and the route the
-// browser is on, read the same way from either. A page helper builds its
-// page's URL with `angularUrl` or `reactUrl` in one place, so the sub-issue
-// that ports the page to React changes that call and nothing else.
+// browser is on, read the same way from either. Every page helper builds its
+// React URL with `reactUrl`; `angularUrl` builds the old /home#! routes,
+// which redirect to React, and the AngularJS error pages.
 import { expect } from "@playwright/test";
 import { escapeRegExp } from "./dashboard.js";
 
@@ -78,7 +78,7 @@ export async function expectRoute(page, path, query = null) {
 }
 
 /**
- * Loads `url` as a new document. The AngularJS pages live in the hash of
+ * Loads `url` as a new document. The AngularJS routes live in the hash of
  * /home: going from one of them to another URL of /home only changes the
  * hash, which keeps the page's state (and a request answered before the test
  * routed it), and a hash change started while the previous page still loads

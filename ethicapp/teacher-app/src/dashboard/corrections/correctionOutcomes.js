@@ -11,8 +11,6 @@
 //   `applyToDesign`): what was applied, what was skipped and why, or why the
 //   design was left as it is. `design-changed` links to the design editor,
 //   since the teacher must correct the design by hand.
-//
-// Plain ES module with no AngularJS.
 
 import { designErrorMessage } from '../../designs/editor/problems/designErrorView.js';
 import {

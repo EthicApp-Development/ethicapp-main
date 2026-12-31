@@ -1,14 +1,13 @@
 // The notices that follow a row action (#1578, epic #1503): "Código
 // copiado", "Se archivó" with "Deshacer" and "Ver Archivadas", "Se restauró"
-// with "Ver en Terminadas", and why an action failed. They are the
-// AngularJS pages' (activityActionFeedback.js, moved here in #1585):
-// `{ messageKey, params, tone, actions }`,
-// shown one at a time for NOTICE_TIMEOUT_MS. The title is a parameter,
-// rendered as text.
+// with "Ver en Terminadas", and why an action failed. They come from
+// activityActionFeedback.js: `{ messageKey, params, tone, actions }`, shown
+// one at a time for NOTICE_TIMEOUT_MS. The title is a parameter, rendered as
+// text.
 //
-// The helper reads a refusal as AngularJS's $http rejects (`status`,
-// `data.code`); archiveChangeFailure reads the React client's ApiError
-// (`status`, `code`) and hands the helper that shape.
+// The helper reads a refusal as `{ status, data: { code } }`, the shape it
+// was written for under AngularJS; archiveChangeFailure reads the React
+// client's ApiError (`status`, `code`) and hands the helper that shape.
 import {
   NOTICE_ACTION_SHOW_ARCHIVED,
   NOTICE_ACTION_SHOW_FINISHED,

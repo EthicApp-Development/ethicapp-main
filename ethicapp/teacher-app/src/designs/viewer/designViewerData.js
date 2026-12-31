@@ -3,7 +3,7 @@
 // status and the one action the library offers for it. Plain functions over
 // a design of GET /designs (`{ design, id, caseId, tags, visibility,
 // archived, inUse, complete, available, userOwned, associatedCase, ... }`),
-// with the AngularJS helpers for the status, its label and the action.
+// with the library's helpers for the status, its label and the action.
 import {
   activityCountsByDesign,
   deriveDesignStatus,

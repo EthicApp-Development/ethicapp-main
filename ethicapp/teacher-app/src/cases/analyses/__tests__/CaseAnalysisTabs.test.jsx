@@ -1,7 +1,6 @@
-// The case view's analysis tabs (#1605), as the AngularJS `case-view-tabs`
-// (#651, #1039, #1040) shows them: one tab per analysis between the case
-// view's fixed tabs, the polling while a generation runs, "Add analysis"
-// and "Remove analysis".
+// The case view's analysis tabs (#1605; #651, #1039, #1040): one tab per
+// analysis between the case view's fixed tabs, the polling while a generation
+// runs, "Add analysis" and "Remove analysis".
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CaseAnalysisTabs from '../CaseAnalysisTabs.jsx';

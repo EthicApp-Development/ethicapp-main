@@ -6,9 +6,8 @@
 // "New design with this case" (#1019). Also the tab's search, over the
 // title, the authors and the tags.
 //
-// Plain functions over the payloads of GET /cases, so the page's controller
-// only wires them to the template. The teacher's copy is found by
-// `case-status.js`.
+// Plain functions over the payloads of GET /cases, so the page only wires
+// them to its components. The teacher's copy is found by `caseStatus.js`.
 
 import { findImportedCopy, importedCopiesBySource } from './caseStatus.js';
 import { caseMetaParts } from './casesTable.js';

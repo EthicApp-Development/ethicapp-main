@@ -1,6 +1,6 @@
 // Small readers the claim typology panel and its questions share (#1554,
-// epic #1505), over the AngularJS viewer's helpers, claimTypology.js and
-// case-analyses.js: what a refused generation means, the stance badges in
+// epic #1505), over claimTypology.js and src/cases/analyses/caseAnalyses.js:
+// what a refused generation means, the stance badges in
 // Bootstrap 5, and the time a typology was generated.
 import { designRefusalOf, DESIGN_REFUSAL_CODES } from '../../api/designRefusals.js';
 import { isApiError } from '../../../api/apiError.js';

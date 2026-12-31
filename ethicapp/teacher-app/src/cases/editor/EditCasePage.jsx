@@ -171,9 +171,8 @@ function CaseEditorForId({ caseId, services, pollIntervalMs }) {
 }
 
 /**
- * A case's editor (#1608, epic #1504) at /teacher/cases/:id/edit: the port of
- * the AngularJS `#!/cases/:id/edit` (CasesController, cases.edit.html), on
- * the form of sub-issue 07 (#1607) in the layout docs/design/case-editor/
+ * A case's editor (#1608, epic #1504) at /teacher/cases/:id/edit, on the
+ * form of sub-issue 07 (#1607) in the layout docs/design/case-editor/
  * settled. It shows the stored PDF with the state of its page images, read
  * again while they are being rendered. "Guardar cambios" saves (asking first
  * when the case becomes public) and stays on the form with "Caso

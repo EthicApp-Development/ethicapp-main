@@ -66,8 +66,8 @@ function LosingDesigns({ designs }) {
 }
 
 /**
- * Asks before deleting a case (#1604, epic #1504), as the AngularJS dialog
- * (services/case-delete-confirm.service.js, #1017): the case is deleted for
+ * Asks before deleting a case (#1604, epic #1504; #1017): the case is
+ * deleted for
  * good with its PDF, pages, videos, documents and analyses; the teacher's
  * designs that will lose it are listed (GET /cases/:id/uses, read when the
  * dialog opens); its copies are kept. It offers to archive instead unless

@@ -22,8 +22,7 @@ import { useMountedRef } from '../useMountedRef.js';
 import { isBlankText, topicListingDraftMissesTexts, trimmedTopicListingDraft } from './analysisDrafts.js';
 
 /**
- * The topic listing tab (#1605, #845), as the AngularJS
- * `case-topic-listing-view`: the review panel of the
+ * The topic listing tab (#1605, #845): the review panel of the
  * `case-analyst-topic-listing` analysis (document topic-listing/v1). The
  * teacher reads the topics participants must address, edits, adds, removes
  * and reorders them, and saves the listing as reviewed (PUT
@@ -118,7 +117,7 @@ export default function TopicListingView({ analysis, caseId, onAnalysisUpdated, 
     const topic = draft.topics[index];
     const position = index + offset;
     setDraft(moved);
-    // Names are appended to the translated text, as the AngularJS view does.
+    // The topic's name follows the translated text, which does not hold it.
     setAnnouncement(`${t('case_topic_listing_moved_announcement', {
       position: position + 1,
       count: moved.topics.length

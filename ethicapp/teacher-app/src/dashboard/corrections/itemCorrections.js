@@ -12,8 +12,6 @@
 // Values compare as JSON stores them (backend correction-values.js): key
 // order does not matter, a property holding `undefined` is a missing one, and
 // a missing field equals its default (a missing content type is text/plain).
-//
-// Plain ES module with no AngularJS.
 
 import { MIN_JUSTIFICATION_LENGTH } from '@ethicapp/common/design-templates/sd.template.js';
 import { ITEM_CORRECTION_RULES } from './itemCorrectionRules.js';

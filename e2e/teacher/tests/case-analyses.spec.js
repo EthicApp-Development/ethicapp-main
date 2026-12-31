@@ -3,10 +3,10 @@
 // material and before the rights, each with its status; the panel's
 // processing, ready and failed states; the views of case evaluation,
 // evidence inventory and topic listing; a generation that finishes while
-// the page polls; "Add analysis" and "Remove analysis". Written against the
-// AngularJS view (`/home#!/cases/:id`) for epic #1504; the React tabs of
-// sub-issue 05 (#1605), mounted by the view of sub-issue 06 (#1606), pass
-// them with only support/case-view.js changed.
+// the page polls; "Add analysis" and "Remove analysis". They run against the
+// React case view (`/teacher/cases/:id`, #1606) and its tabs (#1605); they
+// were written against the AngularJS view (#1601) and kept their
+// assertions.
 //
 // The stack runs no AI Additions, so the analyses requests are answered by
 // support/case-analyses.js, shaped as ethicapp answers them.

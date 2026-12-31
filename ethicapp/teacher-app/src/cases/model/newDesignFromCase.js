@@ -26,8 +26,8 @@ function caseIdOf(value) {
 }
 
 /**
- * The React form's link with the case, a full navigation out of the
- * AngularJS app, or null for an invalid id.
+ * The form's full URL with the case (`/teacher/designs/new?caseId=7`), or
+ * null for an invalid id.
  */
 export function newDesignFromCaseHref(caseId) {
   const id = caseIdOf(caseId);

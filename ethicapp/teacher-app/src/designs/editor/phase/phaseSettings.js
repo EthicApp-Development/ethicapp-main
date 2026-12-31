@@ -1,7 +1,7 @@
 // The rules of the phase's settings in the inspector (#1557, epic #1505),
 // those of the AngularJS editor's components: grouping-mode-selector,
 // numeric-input-with-spinbutton (group size from 2 to 10, duration from 1 to
-// 180 minutes, helpers/phase-duration.js) and previous-phases-selector.
+// 180 minutes, model/phaseDuration.js) and previous-phases-selector.
 // Plain functions, no React.
 import {
   PHASE_DURATION_MAX_MINUTES,
@@ -20,7 +20,7 @@ export const GROUPING_OPTIONS = Object.freeze([
 /** The group size field's limits, as today's editor offers them. */
 export const GROUP_SIZE_LIMITS = Object.freeze({ min: 2, max: 10 });
 
-/** The duration field's limits, the server's (helpers/phase-duration.js). */
+/** The duration field's limits, the server's (backend/helpers/phase-duration.js). */
 export const DURATION_LIMITS = Object.freeze({ min: PHASE_DURATION_MIN_MINUTES, max: PHASE_DURATION_MAX_MINUTES });
 
 /**

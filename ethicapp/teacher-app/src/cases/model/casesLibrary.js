@@ -1,11 +1,9 @@
-// The rows of the case library (#1602, epic #1504), built by the AngularJS
-// Cases page's plain helpers (cases-table.js, cases-shared-table.js,
-// cases-filters.js and case-status.js, through @ethicapp/teacher-helpers),
-// so both apps show the same rows while the library is AngularJS. Sub-issue
-// 09 (#1609) moves the helpers here once no AngularJS page uses them.
+// The rows of the case library (#1602, epic #1504), built by the plain
+// helpers beside this module (casesTable.js, casesSharedTable.js,
+// casesFilters.js and caseStatus.js).
 //
 // `caseTables` sorts the three lists of GET /cases into the tabs, newest
-// first, as the AngularJS page's refresh does:
+// first:
 //
 // - `mine` and `archived`: `buildCaseRow`'s rows, `id`, `caseItem`, `title`,
 //   `meta` (the pages, videos, documents and language), `statusInfo`,
@@ -133,7 +131,7 @@ export function caseTabCounts(tables) {
 /**
  * The cases of "My cases" and "Archived" whose PDF is being rendered: the
  * page asks for their document processing (casesApi.documentProcessing)
- * until none is left, as the AngularJS page polls them.
+ * until none is left.
  * @returns {object[]} The cases, as GET /cases lists them.
  */
 export function processingCases(tables) {
@@ -157,8 +155,8 @@ function filteredRows(tables, tab, { status, query }) {
  * What a tab shows with its filters:
  *
  * - "My cases": the URL's status filter and search, and its chips;
- * - "Shared by others": its own search, which the AngularJS page keeps out
- *   of the URL (over the title, the authors and the tags);
+ * - "Shared by others": its own search, kept out of the URL (over the
+ *   title, the authors and the tags);
  * - "Archived": every row.
  *
  * @param {{ mine: object[], shared: object[], archived: object[] }} tables

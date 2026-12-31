@@ -1,6 +1,5 @@
 /* The React rich text editor (#1550), on Bootstrap 5: a toolbar over an
    editable area styled as a form control, and the cards of case videos. The
-   AngularJS editor's rules are in ethicapp/frontend/assets/css/main.css. The
    .ProseMirror rules are the editor's required base styles, from
    prosemirror-view/style/prosemirror.css (MIT). */
 .rich-text-editor .ProseMirror {

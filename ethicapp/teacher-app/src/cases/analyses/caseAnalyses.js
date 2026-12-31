@@ -1,11 +1,10 @@
 // Pure helpers for the case view tabs (#651, epic #647): one tab for the case
 // text, then one per analysis chosen for the case (GET /cases/:id/analyses).
 
-// AngularJS cannot load a component named by the manifest, so only the
-// components listed here are compiled for an analysis tab: `ui.component` of
-// the service's manifest entry → element name of a component registered in
-// teacher-admin.mjs. Services whose component is missing or not listed get the
-// generic panel.
+// The allowlist of analysis views: `ui.component` of the service's manifest
+// entry → the name of the view that draws it (caseAnalysisViews.js keys its
+// views by these names). The manifest cannot choose arbitrary code, so a
+// service whose component is missing or not listed gets the generic panel.
 export const CASE_ANALYSIS_COMPONENTS = Object.freeze({
   'mock-case-analysis':      'mock-case-analysis-view',
   // Case Analyst: case evaluation (#844).

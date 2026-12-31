@@ -203,8 +203,9 @@ function editElement(document, path, edit, details) {
 }
 
 /**
- * Changes a phase with a function that edits it in place, for the AngularJS
- * helpers that write into a phase: updatePhaseMode, togglePreviousPhase,
+ * Changes a phase with a function that edits it in place, for the helpers
+ * that write into a phase (phaseEditionHelpers.js, written for the AngularJS
+ * editor): updatePhaseMode, togglePreviousPhase,
  * setPhaseDurationEnabled, setContextItemSelected... The function receives a
  * deep copy of the phase and the document (to read, never to change). `path`,
  * relative to the phase, says which setting changed, for the change's

@@ -1,6 +1,6 @@
 // The views of the Case Analyst analyses (#1605): the case evaluation
 // (#844), and the evidence inventory (#652) and topic listing (#845) with
-// the edits they store with PUT, as the AngularJS views show and store them.
+// the edits they store with PUT.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import CaseEvaluationView from '../views/CaseEvaluationView.jsx';

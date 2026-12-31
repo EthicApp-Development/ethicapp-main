@@ -1,10 +1,9 @@
 // The analyses chosen for one case, as the case view's tabs follow them
-// (#1605, epic #1504): a port of the list handling of the AngularJS
-// `case-view-tabs` component (#651, #1039, #1040), with no React in it.
+// (#1605, epic #1504; #651, #1039, #1040), with no React in it.
 //
 // - The list (GET /cases/:id/analyses, statuses without documents) is read
 //   when the poller starts and again every CASE_ANALYSES_POLL_INTERVAL_MS
-//   (helpers/case-analyses.js, 5 s) while a generation is in flight.
+//   (caseAnalyses.js, 5 s) while a generation is in flight.
 // - One list request runs at a time: a refresh asked while one runs sends one
 //   more request after it, and the next poll is scheduled only once a
 //   request settled, so polls never overlap.

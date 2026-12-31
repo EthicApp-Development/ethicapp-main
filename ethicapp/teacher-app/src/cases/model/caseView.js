@@ -1,18 +1,14 @@
-// What the case view shows of a case (#1602, epic #1504), built by the
-// AngularJS view's plain helper (case-view.js, through
-// @ethicapp/teacher-helpers); the view is React since #1606 (cases/view/).
-// Sub-issue 09 (#1609) moves the helper here.
+// What the case view (cases/view/, #1606) shows of a case (#1602, epic
+// #1504), built by the plain helper caseViewBuilder.js.
 //
-// `caseViewModel` is the helper's buildCaseView with what the AngularJS
-// CaseViewController worked out around it (who the teacher is, and their
-// copy of another teacher's case), and with targets where the helper builds
-// URLs for the AngularJS page:
+// `caseViewModel` is the helper's buildCaseView with what the page works
+// out around it (who the teacher is, and their copy of another teacher's
+// case), and with targets in place of the helper's full URLs (`href`):
 //
 // - `newDesign.target`: the design form with the case (designLinks.js), for
 //   the helper's `href`;
 // - `primary.target` of "Imported · View copy": the copy's page
-//   (caseLinks.js), for the helper's `#!/cases/:id`, which only the
-//   AngularJS app resolves;
+//   (caseLinks.js);
 // - `uses.designs[].target`: each design's viewer (designLinks.js).
 //
 // The rest is the helper's: `id`, `title`, `authors`, `createdOn`,
@@ -88,7 +84,7 @@ function usesWithTargets(uses) {
  * @param {object[]} [input.licenses] - GET /licenses (casesApi.licenses),
  *     for the rights tab's license name and link.
  * @param {string} [input.uiLanguage] - "es_CL" or "en_US", for `createdOn`.
- * @param {object} [input.pages] - The React page flags (caseLinks.js).
+ * @param {object} [input.pages] - The page flags of caseLinks.js, all on.
  */
 export function caseViewModel({
   caseItem,

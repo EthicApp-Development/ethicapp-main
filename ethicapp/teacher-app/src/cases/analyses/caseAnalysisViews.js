@@ -1,8 +1,8 @@
 // The views of the analysis tabs (#1605), keyed by the component name the
 // service's manifest gives (`ui.component`). Only the names listed here get
 // a view of their own, so the manifest cannot choose arbitrary code; any
-// other name gets the panel's generic view. The names are the AngularJS
-// allowlist's (CASE_ANALYSIS_COMPONENTS, helpers/case-analyses.js).
+// other name gets the panel's generic view. The names are those of the
+// allowlist (CASE_ANALYSIS_COMPONENTS, caseAnalyses.js).
 //
 // A view receives:
 //   analysis           the analysis with its document (GET /cases/:id/analyses/:serviceId)

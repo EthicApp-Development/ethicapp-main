@@ -58,7 +58,7 @@ const STRUCTURE_NOTES = Object.freeze({
  * the item's texts, its structural fields with what changing them does, an
  * optional note and "Also apply to the original design".
  *
- * What it sends follows helpers/item-corrections.js: a text change of a
+ * What it sends follows itemCorrections.js: a text change of a
  * started phase's item instance or of a phase not started yet, or a
  * structural change with the phase's whole item list, which for the phase in
  * progress restarts the phase once the teacher confirms.

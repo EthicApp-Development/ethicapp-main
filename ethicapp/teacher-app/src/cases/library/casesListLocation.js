@@ -4,9 +4,9 @@
 // changes (useCasesQuery.js); the case view (#1606, sub-issue 06) reads it
 // with `casesListTarget()`.
 //
-// It lives in the page's memory, as the AngularJS CasesListLocationService
-// did: a router navigation keeps it, and a new page load forgets it, so a
-// case view opened directly (a bookmark, a reload) returns to "My cases".
+// It lives in the page's memory: a router navigation keeps it, and a new
+// page load forgets it, so a case view opened directly (a bookmark, a
+// reload) returns to "My cases".
 //
 // The case view returns to the library after deleting its case, with the
 // notice that says so (`returnToCasesList`): the notice travels in the
@@ -32,7 +32,7 @@ export function rememberCasesList(search) {
 /**
  * The library as the teacher last left it in this page load, else "My
  * cases": a target of caseLinks.js, for `DesignLink` or `followTarget`.
- * @param {object} [pages] - The React page flags (caseLinks.js).
+ * @param {object} [pages] - The page flags of caseLinks.js, all on.
  */
 export function casesListTarget(pages = CASE_LINK_PAGES) {
   return casesLibraryTarget(lastQuery, pages);
@@ -47,7 +47,7 @@ export const CASES_LIST_NOTICE_STATE = 'casesListNotice';
  * caseNotices.js), as the case view does after a delete.
  * @param {(to: string, options?: object) => void} navigate - The router's.
  * @param {{ notice?: object|null }} [options]
- * @param {object} [pages] - The React page flags (caseLinks.js).
+ * @param {object} [pages] - The page flags of caseLinks.js, all on.
  */
 export function returnToCasesList(navigate, { notice = null } = {}, pages = CASE_LINK_PAGES) {
   const target = casesListTarget(pages);

@@ -6,7 +6,7 @@ import { TEACHER_SOURCE_CATALOGS } from '../catalogs.js';
 import { keysMissingFrom, staticTranslationKeys } from './translationKeys.js';
 
 // The shared rich text editor (#1550) reads its texts with the teacher
-// catalogs' keys, which the AngularJS editor uses too: its toolbar labels,
+// catalogs' keys: its toolbar labels,
 // the literal keys it passes to `t`, and those the video card passes to
 // `translate`.
 const CARD_KEY = /translate\(\s*'([^']+)'\s*\)/g;

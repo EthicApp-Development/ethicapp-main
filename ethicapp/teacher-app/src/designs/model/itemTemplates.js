@@ -1,6 +1,6 @@
 // The item types the design editor can add, each with the builder of a new
-// item (#1552, epic #1505). The builders are the common templates the
-// AngularJS editor and the create page use (common/modules/design-templates/).
+// item (#1552, epic #1505). The builders are the common templates the create
+// page also uses (common/modules/design-templates/).
 // Rankable list, open response and multiple choice join here with the epics
 // of roadmap #1294 that make them available.
 import {

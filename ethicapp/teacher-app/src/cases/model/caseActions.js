@@ -1,7 +1,6 @@
 // What each action of the case library's rows and of the case view does
-// (#1602, epic #1504), as the AngularJS CasesPageController and
-// CaseViewController run them, without the doing: a plain plan the page
-// carries out.
+// (#1602, epic #1504), without the doing: a plain plan the page carries
+// out.
 //
 // - `navigate`: open a page, `target` from caseLinks.js or designLinks.js.
 //   "Edit" and "Replace PDF" open the editor, "View" the case's page, "New
@@ -15,8 +14,8 @@
 //   instead), then casesApi.remove(caseId).
 // - `import`: casesApi.importCase(caseId), the case view's "Import".
 //
-// A missing, disabled or unknown action has no plan (null), as the AngularJS
-// pages ignore it. "Imported · View copy" of the case view is a link: its
+// A missing, disabled or unknown action has no plan (null): the page ignores
+// it. "Imported · View copy" of the case view is a link: its
 // action carries its `target` (caseView.js).
 import {
   CASES_TAB_MINE,
@@ -82,7 +81,7 @@ const PLANS = {
  * `row.menu`) or of the case view (`view.primary`, `view.menu`), or null.
  * @param {{ id: number, title?: string }} subject - The row, or the view.
  * @param {{ id: string, disabled?: boolean }} action
- * @param {object} [pages] - The React page flags (caseLinks.js).
+ * @param {object} [pages] - The page flags of caseLinks.js, all on.
  */
 export function caseActionPlan(subject, action, pages = CASE_LINK_PAGES) {
   if (!subject || subject.id === null || subject.id === undefined || !action || action.disabled === true) {
@@ -107,8 +106,7 @@ export function caseActionTarget(subject, action, pages = CASE_LINK_PAGES) {
  * What a notice's link does (caseNotices.js): "Edit copy" opens the copy in
  * the editor, "View in My cases" opens that tab, and "Undo" restores the
  * case just archived; its notice has no title, so the page names the case
- * from its lists (findCaseTitle), as the AngularJS page does. Null for an
- * unknown link.
+ * from its lists (findCaseTitle). Null for an unknown link.
  * @param {{ id: string, caseId?: number }} action
  * @param {object} [pages]
  */

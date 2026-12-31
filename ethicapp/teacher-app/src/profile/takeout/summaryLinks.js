@@ -1,11 +1,10 @@
 // Where an imported item of the import summary leads (#1582): the case
 // library or the React designs library, on its Archived tab for an archived
-// item. takeoutImportSummaryView of the AngularJS helpers gives each row a
-// `link` built for the AngularJS page ("#!/cases?tab=archived",
-// "/teacher/designs?tab=archived"), or null while the archived items are not
-// known; this turns it into a target of cases/caseLinks.js or
-// designs/designLinks.js, which DesignLink draws: a router link to either
-// library, both React (the case library since #1604, epic #1504).
+// item. takeoutImportSummaryView (takeoutImport.js) gives each row a `link`
+// ("/teacher/cases?tab=archived", "/teacher/designs?tab=archived"), or null
+// while the archived items are not known; this turns it into a target of
+// cases/caseLinks.js or designs/designLinks.js, which DesignLink draws as a
+// router link.
 import { casesLibraryTarget } from '../../cases/caseLinks.js';
 import { designsLibraryTarget } from '../../designs/designLinks.js';
 

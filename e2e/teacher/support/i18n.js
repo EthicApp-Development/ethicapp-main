@@ -1,7 +1,7 @@
 // The applications' own translation catalogs, so that a test asserts the
 // text a teacher sees in the project's locale without copying it:
-// - the teacher app's, the AngularJS app's locales (the React teacher app
-//   reads the same files, epic #1501);
+// - the teacher app's, ethicapp/frontend/assets/locales/ (the React teacher
+//   app bundles them; the AngularJS shell at /home reads them too);
 // - the sign-in page's, the auth frontend's locales.
 // An unknown key throws, so a renamed key fails loudly.
 import { readFileSync } from "node:fs";

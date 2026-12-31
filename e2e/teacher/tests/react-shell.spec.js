@@ -1,8 +1,8 @@
 // The React teacher shell (#1511, epic #1501): the way from the AngularJS
 // app to the React home under /teacher/ (#1584), both drawn in the same
-// shell, and the session expiry on both sides. A case's view is the last
-// AngularJS page (epic #1504); the error pages stay AngularJS until the app
-// goes (epic #1506), so they stand for it here.
+// shell, and the session expiry on both sides. Every teacher page is React;
+// the AngularJS app at /home keeps its shell and error pages until epic
+// #1506, so an error page stands for it here.
 import { test, expect } from "../support/fixtures.js";
 
 test.describe("React shell", () => {

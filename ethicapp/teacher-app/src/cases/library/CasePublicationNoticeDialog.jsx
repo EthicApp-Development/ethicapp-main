@@ -2,12 +2,11 @@ import ModalDialog from '../../dashboard/corrections/ModalDialog.jsx';
 import { useTranslation } from '../../i18n/useTranslation.js';
 
 /**
- * Asks a case's author to confirm its publication (#1604, epic #1504), as
- * the AngularJS dialog (services/case-publication-notice.service.js, #939):
- * teachers who use the case in their designs keep access to it, to its
+ * Asks a case's author to confirm its publication (#1604, epic #1504;
+ * #939): teachers who use the case in their designs keep access to it, to its
  * document and to its pages, even if it is made private later, and making
  * it private later only stops new uses. The sharing switch opens it before
- * a case becomes public (case-share-switch.js).
+ * a case becomes public (caseShareSwitch.js).
  *
  * The designs area's CasePublicationDialog (designs/share/) says the same,
  * but edits the case's license and rights and saves them as part of sharing

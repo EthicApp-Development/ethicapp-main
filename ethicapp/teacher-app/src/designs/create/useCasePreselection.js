@@ -10,9 +10,9 @@ import { useSearchParams } from 'react-router';
 import { ShellDataContext } from '../../shell/ShellDataContext.js';
 
 /**
- * "New design with this case" (#1019), `/designs/new?caseId=<id>`, as the
- * AngularJS create page does it (helpers/new-design-from-case.js): the case
- * of the URL is read once, and its parameter removed, replacing the history
+ * "New design with this case" (#1019), `/designs/new?caseId=<id>`, with the
+ * rules of src/cases/model/newDesignFromCase.js: the case of the URL is read
+ * once, and its parameter removed, replacing the history
  * entry, so Back still returns to the page the teacher came from. The case
  * is preselected when the teacher may point a design at it: their own case
  * that is not archived, or another teacher's public case. Otherwise

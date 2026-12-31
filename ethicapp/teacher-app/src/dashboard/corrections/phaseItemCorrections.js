@@ -7,8 +7,6 @@
 // touches the phase's AI service context items: a correction may change only
 // the items (wave 3 contract 12). The server drops a removed item's key from
 // the context items itself, and an added item does not join them.
-//
-// Plain ES module with no AngularJS.
 
 import { fitsAnotherItemOfType } from '@ethicapp/common/item-type-limits.js';
 import {

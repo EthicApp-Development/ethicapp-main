@@ -1,7 +1,6 @@
-// The polling rules of the case view's analysis tabs (#1605), as the
-// AngularJS `case-view-tabs` follows the list (helpers/case-analyses.js):
-// every 5 s while a generation is in flight, one request at a time, and a
-// local change wins over an older list response.
+// The polling rules of the case view's analysis tabs (#1605), as they follow
+// the list (caseAnalyses.js): every 5 s while a generation is in flight, one
+// request at a time, and a local change wins over an older list response.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCaseAnalysesPoller, NO_CASE_ANALYSES } from '../caseAnalysesPoller.js';
 import { analysis, deferred, fakeCaseAnalysesApi, quietLogger, SERVICES, summaryOf } from './analysesTestSupport.jsx';

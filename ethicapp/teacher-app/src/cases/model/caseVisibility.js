@@ -6,11 +6,9 @@
 // `designsKeepingAccess`, the designs of other teachers that keep reading
 // the case (#934, #939, epic #923).
 //
-// The AngularJS CasesCatalogService broadcast those designs on $rootScope
-// ("caseVisibilityUpdatedDesigns") and the pages translated the messages of
-// case-visibility-result.js with $translate. Here the outcome returns them:
-// the page says so with `messages`, each `{ key, params }` for `t(key,
-// params)`, and a page that lists designs updates `affectedDesignIds`.
+// The outcome returns them: the page says so with `messages`
+// (caseVisibilityResult.js), each `{ key, params }` for `t(key, params)`,
+// and a page that lists designs updates `affectedDesignIds`.
 import {
   caseAffectedDesignIds,
   caseDesignsKeepingAccess,

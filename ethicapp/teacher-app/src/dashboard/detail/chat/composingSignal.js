@@ -1,8 +1,7 @@
 // The teacher's composing signal from a group chat (epic #601, #1200): it
 // tells the group's participants, over the teacher socket, that the teacher
-// is writing. A plain ES module with no AngularJS, so the teacher frontend
-// of #904 can reuse it; the chat component only feeds it the chat's target
-// and the draft's edits, blurs and submits.
+// is writing. The chat component (GroupChat.jsx) only feeds it the chat's
+// target and the draft's edits, blurs and submits.
 //
 // - `composing` goes out on the first edit, and again on an edit at least
 //   `intervalMs` after the last one sent; a keypress never sends more.
@@ -22,7 +21,9 @@
 
 // The contract's names and client timing. The server's copy is
 // ethicapp/backend/helpers/composing-signal.js; ethicapp-student keeps its
-// own. The tests check this copy against the server's.
+// own. The backend's suite checks this copy against the server's
+// (backend/helpers/__tests__/composing-signal.node-test.mjs), so this module
+// imports nothing.
 export const CHAT_COMPOSING_EVENT = 'chatComposing';
 export const COMPOSING_KIND = 'composing';
 export const STOPPED_KIND = 'stopped';

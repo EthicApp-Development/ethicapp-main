@@ -76,9 +76,8 @@ function useArrivalNotice(showNotice) {
 }
 
 /**
- * The case library (#1604, epic #1504) at /teacher/cases: the React port of
- * the AngularJS page `#!/cases` (CasesPageController, cases.index.html,
- * epic #1008), which follows docs/design/cases-index/. Its tabs are "My
+ * The case library (#1604, epic #1504) at /teacher/cases, which follows
+ * docs/design/cases-index/ (epic #1008). Its tabs are "My
  * cases", "Shared by others" and "Archived", kept in the URL with the
  * search and the status filter of "My cases" (useCasesQuery). Each row of
  * "My cases" and "Archived" has its sharing switch, one visible action and
@@ -93,8 +92,7 @@ export default function CasesLibraryPage({ services = CASES_LIBRARY_SERVICES }) 
   const navigate = useNavigate();
   const casesQuery = useCasesQuery();
   const { tab, status, query } = casesQuery;
-  // "Shared by others" keeps its search out of the URL, as the AngularJS
-  // page did.
+  // "Shared by others" keeps its search out of the URL.
   const [sharedQuery, setSharedQuery] = useState('');
   const library = useCasesLibrary(services);
   const actions = useCaseActions({

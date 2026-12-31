@@ -56,11 +56,10 @@ function SharedCaseActions({ row, busy, onImport }) {
 }
 
 /**
- * The table of "Shared by others" (#1604, epic #1504), as the AngularJS
- * page drew it (#1016): one row per case another teacher shares, from
- * buildSharedCaseRow (the case model's caseTables), with its author, its
- * license and rights status, and its one import action. Below 1200 px the
- * styles draw each row as a compact row.
+ * The table of "Shared by others" (#1604, epic #1504; #1016): one row per case
+ * another teacher shares, from buildSharedCaseRow (the case model's
+ * caseTables), with its author, its license and rights status, and its one
+ * import action. Below 1200 px the styles draw each row as a compact row.
  *
  * - `rows` (the rows to draw), `busyIds`, `onImport(row)`.
  */

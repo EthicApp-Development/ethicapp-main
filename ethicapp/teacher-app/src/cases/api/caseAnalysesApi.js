@@ -1,9 +1,8 @@
 // The analyses chosen for a case (#1602, epic #1504): the routes of
 // ethicapp/backend/controllers/case-analyses.js, which only the case's
-// creator may call; any other case answers 404. A port of the AngularJS
-// CaseAnalysesService (services/case-analyses.service.js), request for
-// request, for the case view's analysis tabs (sub-issue 05) and the design
-// viewer's claim typology, which reads the case's evidence inventory (#1554).
+// creator may call; any other case answers 404. It serves the case view's
+// analysis tabs (#1605) and the design viewer's claim typology, which reads
+// the case's evidence inventory (#1554).
 //
 // Methods resolve the useful part of the answer. A refused request rejects
 // with the client's ApiError (its `status`, `code` and `kind`); an answer of
@@ -20,7 +19,7 @@ export const CASE_ANALYSIS_GENERATE_OUTCOMES = Object.freeze({
   DISABLED: 'disabled'
 });
 
-// The refusals the AngularJS service resolves instead of rejecting.
+// The refusals the client resolves instead of rejecting.
 const ANALYSIS_NOT_FOUND = 'CASE_ANALYSIS_NOT_FOUND';
 const SERVICE_DISABLED = 'CASE_ANALYSIS_SERVICE_DISABLED';
 
@@ -51,8 +50,8 @@ export function createCaseAnalysesApi(api) {
     /**
      * The services chosen for the case with their status, `ui` and
      * `usable`, without documents (GET /cases/:id/analyses). Resolves [] when
-     * the teacher may not read the case's analyses (403, 404), as the
-     * AngularJS service does: the case view then shows no analysis tab.
+     * the teacher may not read the case's analyses (403, 404): the case
+     * view then shows no analysis tab.
      * @returns {Promise<object[]>}
      */
     async list(caseId) {

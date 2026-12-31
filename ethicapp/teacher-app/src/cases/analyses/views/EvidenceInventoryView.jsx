@@ -122,8 +122,7 @@ function EditItemHeader({ id, badgeClass, onRemove }) {
 }
 
 /**
- * The evidence inventory tab (#1605, #652), as the AngularJS
- * `case-evidence-inventory-view`: the review panel of the
+ * The evidence inventory tab (#1605, #652): the review panel of the
  * `case-analyst-evidence-inventory` analysis (document
  * evidence-inventory/v1). The teacher reads the facts by theme with their
  * quotes, edits, adds and removes facts and exclusions, and saves the

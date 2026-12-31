@@ -2,11 +2,11 @@
 // confirmation says, and the notices that follow a duplicate, an archive, a
 // restore, a delete or an import, or say why one failed.
 //
-// The notices are the Designs page's (`design-action-feedback.js`, #978):
-// plain data with a message key and its parameters, a tone, and the links
-// they offer. A case notice's links carry the case's id as `caseId`. The
-// page shows one notice at a time, for `NOTICE_TIMEOUT_MS`, and the teacher
-// can dismiss it.
+// The notices are those of the designs library
+// (`designs/library/designActionFeedback.js`, #978): plain data with a
+// message key and its parameters, a tone, and the links they offer. A case
+// notice's links carry the case's id as `caseId`. The page shows one notice
+// at a time, for `NOTICE_TIMEOUT_MS`, and the teacher can dismiss it.
 
 import {
   NOTICE_ACTION_EDIT_COPY,

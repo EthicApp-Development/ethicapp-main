@@ -6,9 +6,8 @@ import { MATERIAL_SUPPORT } from '../useCaseFormOptions.js';
 
 /**
  * The list and the add field the videos and the documents sections share
- * (#1607; frames C, E and F), a port of the AngularJS form's videos and of
- * `case-attached-documents-editor`, without the "El caso incluye…" checkbox
- * (decision of 2026-12-31): the list in the case's order, empty or not, and
+ * (#1607; frames C, E and F), with no "El caso incluye…" checkbox (decision
+ * of 2026-12-31): the list in the case's order, empty or not, and
  * under it the URL field. "Agregar" (or Enter) checks the URL and asks for
  * its preview; "Agregar al caso" adds it, "Descartar" drops it. Items move
  * with ↑ ↓, which keep the keyboard on the moved item, or by dragging their

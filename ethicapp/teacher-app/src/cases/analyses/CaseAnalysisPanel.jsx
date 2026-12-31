@@ -37,8 +37,8 @@ function ErrorDetail({ titleKey, summary }) {
 }
 
 /**
- * The content of one analysis tab (#1605), the port of the AngularJS
- * `case-analysis-panel` (#651, #1040). It exists only while its tab is open,
+ * The content of one analysis tab (#1605, #651, #1040). It exists only while
+ * its tab is open,
  * so the analysis's document is read only then, and again when the list
  * reports another state. It shows the status and the latest error, offers
  * "Generate again" with a confirmation, renders the document with the view

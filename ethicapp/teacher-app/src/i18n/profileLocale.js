@@ -1,5 +1,5 @@
-// The account's preferred locale, read from the profile the AngularJS app
-// reads (`GET /users/profile`, ethicapp/backend/controllers/users/user-profile.js).
+// The account's preferred locale, read from the profile (`GET
+// /users/profile`, ethicapp/backend/controllers/users/user-profile.js).
 // The i18n provider takes this loader as a prop, so the shell (#1511) can
 // pass one built on the app's API client instead.
 

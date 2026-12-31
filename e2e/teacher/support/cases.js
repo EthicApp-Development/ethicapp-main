@@ -1,9 +1,8 @@
 // The Cases page as a teacher sees it: the React case library
-// `/teacher/cases` (#1604, epic #1504), the port of the AngularJS page
-// `/home#!/cases` (epic #1008), which now redirects to it. Its tabs are "My
-// cases", "Shared by others" and "Archived", with the filters of "My cases"
-// in the query (`?tab=`, `?status=`, `?q=`). The port changed `casesUrl`
-// only: the tests kept their assertions.
+// `/teacher/cases` (#1604, epic #1504), which the old `/home#!/cases`
+// redirects to. Its tabs are "My cases", "Shared by others" and "Archived",
+// with the filters of "My cases" in the query (`?tab=`, `?status=`,
+// `?q=`).
 //
 // Only this module knows the page's URL and mechanics. Controls are found by
 // role and by the translated text of the catalogs. A row is found by its

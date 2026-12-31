@@ -1,10 +1,7 @@
 // The case view as a teacher sees it: the React view `/teacher/cases/:id`
-// (#1606, epic #1504), the port of the AngularJS view `/home#!/cases/:id`
-// (#1018, epic #1008), which now redirects to it, with its tabs: the case
-// text, its material, one per AI analysis (#651, the analysis tabs of
-// #1605) and its rights. The tests were written against the AngularJS view;
-// the port changed `caseViewUrl` and the case text's PDF below, and the tests
-// kept their assertions.
+// (#1606, epic #1504), which the old `/home#!/cases/:id` redirects to, with
+// its tabs: the case text, its material, one per AI analysis (#651, #1605)
+// and its rights.
 //
 // Only this module knows the view's URL and mechanics. Controls are found by
 // role and by the translated text of the catalogs.

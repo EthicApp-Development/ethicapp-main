@@ -1,7 +1,7 @@
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { labelText } from '../library/labelText.js';
 
-// The icon of a chip, by its tone or kind, as the AngularJS view drew them.
+// The icon of a chip, by its tone or kind.
 function chipIcon(chip) {
   if (chip.tone === 'ready' || chip.tone === 'shared') {
     return 'fa-solid fa-circle';

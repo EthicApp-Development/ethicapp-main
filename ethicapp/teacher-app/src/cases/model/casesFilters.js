@@ -1,7 +1,7 @@
 // The search and the status filters of "My cases" (#1015, epic #1008).
 //
 // The status chips are "All", "Ready", "In use", "Shared" and "PDF error · n",
-// in that order. A case's status comes from `helpers/case-status.js`, so each
+// in that order. A case's status comes from `caseStatus.js`, so each
 // chip lists exactly the rows whose Status column says it: "Ready" lists the
 // ready cases only, not the ones whose PDF is still being processed, which
 // only "All" lists. "Shared" is a flag beside the status and lists the cases
@@ -11,10 +11,11 @@
 // The search covers the title, the authors' names and the tags' labels,
 // without accents or case: every word must appear in one of them.
 //
-// Both live in the URL beside the tab (`#!/cases?status=in-use&q=ética`), so
-// other pages can link to a filtered list and Back from a case restores them.
+// Both live in the URL beside the tab
+// (`/teacher/cases?status=in-use&q=ética`), so other pages can link to a
+// filtered list and Back from a case restores them.
 //
-// Plain functions over the rows of `helpers/cases-table.js`.
+// Plain functions over the rows of `casesTable.js`.
 
 import {
   CASE_STATUS_IN_USE,

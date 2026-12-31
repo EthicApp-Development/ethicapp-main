@@ -425,7 +425,7 @@ describe('CaseViewPage', () => {
     expect(tab('case_analysis_tab_case_text')).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('keeps the AngularJS view\'s words for the case text', async () => {
+  it('gives the case text the teacher catalogs\' words', async () => {
     renderView({
       language: SPANISH,
       cases: [viewedCase({

@@ -4,8 +4,8 @@
 // sharing switch, one visible action chosen by its state, and the entries of
 // its "⋯" menu.
 //
-// Plain functions over the payloads of GET /cases, so the page's controller
-// only wires them to the template. The status comes from `case-status.js`.
+// Plain functions over the payloads of GET /cases, so the page only wires
+// them to its components. The status comes from `caseStatus.js`.
 
 import {
   CASE_STATUS_IN_USE,

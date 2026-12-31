@@ -1,8 +1,8 @@
 // The status of a case in the cases table (#1011, epic #1008), and the
 // teacher's imported copy of a case another teacher shares.
 //
-// Plain functions over the payloads of GET /cases, so the page's controller
-// only wires them to the table.
+// Plain functions over the payloads of GET /cases, so the page only wires
+// them to the table.
 //
 // A case's status is one of, in this order of precedence:
 // - "in-use": an activity was launched from a design that uses the case

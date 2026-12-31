@@ -69,8 +69,7 @@ function CaseViewContent({ caseId, services, pollIntervalMs }) {
     updateCase: data.updateCase,
     setOwnCases: data.setOwnCases
   });
-  // The open tab is the page's state: the AngularJS view kept it out of the
-  // URL too.
+  // The open tab is the page's state, kept out of the URL.
   const [activeTab, setActiveTab] = useState(CASE_TAB_TEXT);
   const { caseItem, uses, profile, ownCases, languages, licenses } = data;
   const view = useMemo(
@@ -139,9 +138,8 @@ function CaseViewContent({ caseId, services, pollIntervalMs }) {
 }
 
 /**
- * The case view (#1606, epic #1504) at /teacher/cases/:id: the React port of
- * the AngularJS view `#!/cases/:id` (CaseViewController, cases.view.html,
- * #1018). "← Cases" returns to the library as the teacher left it in this
+ * The case view (#1606, epic #1504; #1018) at /teacher/cases/:id. "← Cases"
+ * returns to the library as the teacher left it in this
  * page load; then the case's title, byline and actions, its facts as chips,
  * "Where it is used", and the tabs: the case text, its material, one per
  * AI analysis (CaseAnalysisTabs, #1605) and its rights. A case the server

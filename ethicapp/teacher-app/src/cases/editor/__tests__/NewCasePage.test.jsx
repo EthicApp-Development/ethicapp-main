@@ -23,7 +23,8 @@ function leavingAsks() {
   return event.defaultPrevented;
 }
 
-// The new case's view, React or AngularJS (caseLinks.js), was opened.
+// The new case's view was opened, by the router for a React target
+// (caseLinks.js), else by a full navigation.
 function expectCaseViewOpened(caseId) {
   const target = casePageTarget(caseId);
   if (target.kind === 'react') {

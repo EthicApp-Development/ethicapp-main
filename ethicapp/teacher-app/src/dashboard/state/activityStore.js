@@ -1,8 +1,8 @@
 // The live state of one open activity for the React dashboard (#1526, epic
 // #1502): a port of the AngularJS ActivityStateService
 // (ethicapp/frontend/assets/js/services/activity-state.service.js) and of
-// the loading and event handling of its DashboardController, on the shared
-// helpers of ethicapp/frontend/assets/js/helpers/.
+// the loading and event handling of its DashboardController, on the plain
+// helpers beside it.
 //
 // The store is plain JavaScript, with no React: `getState()` and
 // `subscribe(listener)` for useSyncExternalStore, `onNotice(listener)` for

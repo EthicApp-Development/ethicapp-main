@@ -106,7 +106,7 @@ export function createTakeoutApi(api) {
      * Uploads a package for an import and resolves the import the server
      * recorded. A refusal rejects with the ApiError, whose `body` holds the
      * route's `code`, and `maxBytes` or `import` when it sends them
-     * (takeoutImportUploadFailure of helpers/takeout-import.js reads them).
+     * (takeoutImportUploadFailure of takeoutImport.js reads them).
      * @param {File} file
      * @param {{ onProgress?: (event: ProgressEvent) => void, signal?: AbortSignal }} [options]
      */

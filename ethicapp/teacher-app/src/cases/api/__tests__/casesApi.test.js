@@ -1,6 +1,6 @@
 // @vitest-environment node
-// The cases client (#1602): every request the AngularJS CasesCatalogService
-// sends, with the same paths, queries and bodies, the multipart bodies of
+// The cases client (#1602): every request with its path, query and body,
+// the multipart bodies of
 // create and edit, a failed request and an answer the client does not
 // expect.
 import { describe, expect, it } from 'vitest';
@@ -15,7 +15,7 @@ import {
 
 const ok = (result) => [200, { status: 'ok', result }];
 
-// The case form's value, as the AngularJS form model holds it.
+// The case form's value, as caseFormData gives it.
 function caseData(overrides = {}) {
   return {
     title: 'Privacidad en apps de salud',
@@ -50,7 +50,7 @@ function sentFormData(server, index = 0) {
 }
 
 describe('the lists', () => {
-  it('reads the own, shared and archived cases with the AngularJS scopes', async () => {
+  it('reads the own, shared and archived cases with their scopes', async () => {
     const server = fakeServer(ok([{ id: 1 }]), ok([{ id: 2 }]), ok([{ id: 3 }]));
     const api = createCasesApi(server.client);
 
@@ -141,7 +141,7 @@ describe('videos and documents', () => {
     expect(error.message).toBe('Unexpected answer from /cases/videos/support.');
   });
 
-  it('previews a pasted URL with the AngularJS body', async () => {
+  it('previews a pasted URL with the body the server expects', async () => {
     const video = { youtubeVideoId: 'dQw4w9WgXcQ', url: 'https://youtu.be/dQw4w9WgXcQ', metadata: {}, availability: {} };
     const document = { kind: 'document', id: 'doc-1', url: 'https://docs.google.com/document/d/doc-1/edit', name: 'Doc' };
     const server = fakeServer([200, video], [200, document]);
@@ -176,8 +176,7 @@ describe('create and edit', () => {
     const sent = sentFormData(server);
     expect(sent).toMatchObject({ url: '/cases', method: 'POST' });
     expect(sent.body).toBeInstanceOf(FormData);
-    // The browser sets the multipart boundary, as $http does with
-    // `Content-Type: undefined`.
+    // No Content-Type, so the browser sets it with the multipart boundary.
     expect(sent.headers['Content-Type']).toBeUndefined();
     expect(fields(sent.body)).toEqual([
       ['title', 'Privacidad en apps de salud'],
@@ -198,7 +197,7 @@ describe('create and edit', () => {
     ]);
   });
 
-  it('sends the AngularJS defaults for empty fields, and no videos, documents or analyses when there are none', () => {
+  it('sends the defaults for empty fields, and no videos, documents or analyses when there are none', () => {
     const body = createCaseFormData({ title: 'Caso', pdf: PDF });
 
     expect(fields(body)).toEqual([
@@ -281,7 +280,7 @@ describe('create and edit', () => {
 });
 
 describe('the case\'s actions', () => {
-  it('deletes, imports, duplicates, archives and restores with the AngularJS bodies', async () => {
+  it('deletes, imports, duplicates, archives and restores with the bodies the server expects', async () => {
     const server = fakeServer(
       [200, { status: 'ok', message: 'Case deleted.' }],
       [201, { status: 'ok', result: { id: 30, title: 'Copia' } }],

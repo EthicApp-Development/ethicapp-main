@@ -15,7 +15,7 @@
 //   saved (`associatedCase`, else null). The caller updates its copy of the
 //   design: the switch shows `design.visibility`.
 // - `onNotice(notice)`: why sharing failed, as a notice of
-//   @ethicapp/teacher-helpers/design-action-feedback.js
+//   src/designs/library/designActionFeedback.js
 //   (`{ messageKey, params, tone, actions }`, tone "danger" or "warning").
 //   Without it, the switch shows the message under itself.
 // - `disabled`: the caller's own reason to hold the switch (another action

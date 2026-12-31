@@ -44,8 +44,7 @@ function NewCaseForm({ options, services, initialValue }) {
 }
 
 /**
- * The new case page (#1608, epic #1504) at /teacher/cases/new: the port of
- * the AngularJS `#!/cases/new` (CasesController, cases.new.html), on the form
+ * The new case page (#1608, epic #1504) at /teacher/cases/new, on the form
  * of sub-issue 07 (#1607) in the layout docs/design/case-editor/ settled.
  * It starts private, under the default license, in the page's language when
  * the catalog has it, and offers the case-scoped AI analyses once they load.

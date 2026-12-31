@@ -209,9 +209,10 @@ export function takeoutImportFileProblem(file, maxBytes) {
 }
 
 /**
- * What to tell the teacher about a refused or failed upload, from the $http
- * rejection. An expired session is handled by the session expiry
- * interceptor before this is asked.
+ * What to tell the teacher about a refused or failed upload, from the
+ * request's answer as `{ status, data }` (takeoutImportController.js reads
+ * the API error that way). An expired session is handled before this is
+ * asked.
  *
  * - A 413 with PACKAGE_TOO_LARGE is a package over `maxBytes`, which the
  *   body carries (the route, and the NGINX edge since #1482). A 413

@@ -60,7 +60,7 @@ describe('caseViewModel', () => {
     });
   });
 
-  it('gives "New design with this case" a target in place of the AngularJS link', () => {
+  it('gives "New design with this case" a target in place of its URL', () => {
     const view = caseViewModel({ caseItem: viewedCase(), uses: null, profile: PROFILE });
 
     expect(view.newDesign).toMatchObject({ id: 'new-design', target: { kind: 'react', to: '/designs/new?caseId=7' } });

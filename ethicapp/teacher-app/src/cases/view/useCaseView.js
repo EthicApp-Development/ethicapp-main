@@ -9,7 +9,7 @@ export const CASE_VIEW_STATES = Object.freeze({
 });
 
 // How often the case's document processing is asked about while its PDF is
-// being rendered, as the AngularJS view polled it.
+// being rendered.
 export const DOCUMENT_PROCESSING_POLL_MS = 5000;
 
 const ACTIVE_RENDER_STATUSES = new Set(['pending', 'processing']);
@@ -91,8 +91,8 @@ async function loadCaseView(caseId, { casesApi, languagesApi, loadProfile }) {
 }
 
 /**
- * What the case view shows of case `caseId` (#1606, epic #1504), loaded as
- * the AngularJS CaseViewController loaded it: GET /cases/:id first (a 404,
+ * What the case view shows of case `caseId` (#1606, epic #1504): GET
+ * /cases/:id first (a 404,
  * or an id that is none, is the not-found state; any other failure the
  * failed state), then its uses, the profile, the languages and the
  * licenses, each optional, and, for another teacher's case, the teacher's

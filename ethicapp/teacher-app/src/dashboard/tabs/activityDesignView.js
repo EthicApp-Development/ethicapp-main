@@ -4,8 +4,8 @@
 // what the teacher may change on it while the activity runs.
 //
 // The capabilities are data, worked out here with the rules of
-// helpers/item-corrections.js, so the templates only show what an element
-// carries:
+// ../corrections/itemCorrections.js, so the templates only show what an
+// element carries:
 //
 // - a phase's `instructions` and `questions` (add, remove, reorder): the
 //   phase in progress or a later one;
@@ -29,8 +29,6 @@
 // context (`number`, `key`, `status`, `stageId`, `instructions`,
 // `instructionsContentType`, `snapshotItems`, and per item `number`, `key`,
 // `type`, `definition`, `itemInstanceId`, `revision`).
-//
-// Plain ES module with no AngularJS.
 
 import { itemView } from '../itemViews/dashboardItemViews.js';
 import { toPlainText } from '@ethicapp/shared/rich-text/richText.js';

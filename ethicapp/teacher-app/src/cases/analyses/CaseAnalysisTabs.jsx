@@ -39,11 +39,10 @@ function TabPanel({ id, tabId, hidden, labelled, className = '', children }) {
 }
 
 /**
- * The tabs of the case view with its analyses (#1605, epic #1504), the port
- * of the AngularJS `case-view-tabs` component (#651, #1039, #1040). The
- * case view (#1606) gives its fixed tabs; this adds one tab per analysis
- * chosen for the case between them, in the server's order, each with its
- * status, and for the case's creator "Add analysis" after the tab bar and
+ * The tabs of the case view with its analyses (#1605, epic #1504; #651, #1039,
+ * #1040). The case view (#1606) gives its fixed tabs; this adds one tab per
+ * analysis chosen for the case between them, in the server's order, each with
+ * its status, and for the case's creator "Add analysis" after the tab bar and
  * "Remove analysis" in each analysis's panel. A case with a single tab and
  * nothing to add shows no tab bar.
  *
@@ -60,7 +59,7 @@ function TabPanel({ id, tabId, hidden, labelled, className = '', children }) {
  *   analyses, `{ key, label, icon?, count?, content, keepMounted?,
  *   className? }` (caseTabs.js names their keys). The first leading tab is
  *   the default one. A tab with `keepMounted` stays rendered, hidden, while
- *   another is open, as the AngularJS view keeps the case text; the others
+ *   another is open, so the case text keeps its place; the others
  *   render only while open.
  * - `activeTab`, `onActiveTabChange(key)`: the open tab, by key (a fixed
  *   tab's or an analysis's service id), when the view keeps it. A key that

@@ -1,6 +1,5 @@
-// How the design editors edit a semantic differential definition (#1329,
-// #1558): the AngularJS sd-item-editor and the React design editor share
-// these.
+// How the design editor edits a semantic differential definition (#1329,
+// #1558), with the rules of the AngularJS sd-item-editor it replaced.
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 

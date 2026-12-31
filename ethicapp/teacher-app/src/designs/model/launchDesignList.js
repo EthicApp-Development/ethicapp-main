@@ -2,8 +2,9 @@
 // of the teacher's designs can be launched, in which order, which ones a
 // search finds, and what each row and the preview say about a design.
 //
-// Plain functions over the payloads of GET /designs and GET /activities, so
-// the wizard's controller only wires them to the page.
+// Plain functions over the payloads of GET /designs and GET /activities;
+// the wizard (src/activities/launch/launchDesigns.js) and the designs
+// library build on them.
 
 import {
   isListedDesignAvailable,
