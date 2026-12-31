@@ -5,7 +5,6 @@ import externalServicesRouter, {
     listExternalServices,
     listRegisteredServiceIds,
     processCallback,
-    resolveTeacherLocale,
 } from "../external-services.js";
 import externalServicesRegistry from "../../services/external-services.service.js";
 import { requestRouter } from "./fake-pg-pool.mjs";
@@ -688,39 +687,5 @@ test("instance configuration: 404 for unknown, disabled and undescribed services
         const { status, body } = await getConfiguration(registry, serviceId, "en_US");
         assert.equal(status, 404, serviceId);
         assert.equal(body.status, "err");
-    }
-});
-
-test("resolveTeacherLocale: preferred_locale, then Accept-Language, canonical rule", () => {
-    const cases = [
-        [{ preferredLocale: "es_CL", acceptedLanguages: ["en-US"] }, "es_CL"],
-        [{ preferredLocale: "en_US", acceptedLanguages: ["es-CL"] }, "en_US"],
-        [{ preferredLocale: "es-AR" }, "es_CL"],
-        [{ preferredLocale: "pt_BR" }, "en_US"],
-        [{ preferredLocale: null, acceptedLanguages: ["es-CL", "en"] }, "es_CL"],
-        [{ preferredLocale: "", acceptedLanguages: ["*", "es"] }, "es_CL"],
-        [{ preferredLocale: null, acceptedLanguages: ["fr", "es"] }, "en_US"],
-        [{ preferredLocale: null, acceptedLanguages: [] }, "en_US"],
-    ];
-
-    for (const [input, expected] of cases) {
-        assert.equal(resolveTeacherLocale(input), expected, JSON.stringify(input));
-    }
-});
-
-test("resolveTeacherLocale: the UI's locale wins over the stored and browser ones", () => {
-    const cases = [
-        [{ requestedLocale: "es_CL", preferredLocale: "en_US", acceptedLanguages: ["en"] },
-            "es_CL"],
-        [{ requestedLocale: "en_US", preferredLocale: "es_CL", acceptedLanguages: ["es"] },
-            "en_US"],
-        [{ requestedLocale: "es", preferredLocale: "en_US" }, "es_CL"],
-        [{ requestedLocale: "fr_FR", preferredLocale: "es_CL" }, "en_US"],
-        [{ requestedLocale: "  ", preferredLocale: "es_CL" }, "es_CL"],
-        [{ requestedLocale: null, acceptedLanguages: ["es-CL"] }, "es_CL"],
-    ];
-
-    for (const [input, expected] of cases) {
-        assert.equal(resolveTeacherLocale(input), expected, JSON.stringify(input));
     }
 });

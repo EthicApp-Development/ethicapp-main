@@ -1,8 +1,11 @@
 import express from "express";
-import * as config from "../config/database.config.js";
-import { execSQL, param } from "../db/rest-pg-2.js";
 import { requireRole } from "../helpers/auth-helper.js";
 import { describeError } from "../helpers/log-safety.js";
+import {
+    normalizeLocale,
+    resolveLocale,
+    resolveRequestLocale,
+} from "../helpers/request-locale.js";
 import externalServicesRegistry, { SERVICE_SCOPES } from "../services/external-services.service.js";
 import { callbackAuthMiddleware } from "../middleware/external-services-callback-auth.middleware.js";
 
@@ -87,27 +90,8 @@ export async function processCallback({ serviceId, eventType, correlationId, eve
     }
 }
 
-// Canonical locale rule (AGENTS.md): Spanish only when the locale is Spanish.
-function normalizeLocale(value) {
-    return /^es(?:[-_]|$)/iu.test(String(value || "").trim()) ? "es_CL" : "en_US";
-}
-
 function hasText(value) {
     return typeof value === "string" && value.trim().length > 0;
-}
-
-// The language for descriptor text: the `locale` the teacher UI sends with the
-// language it is showing (#745); without it, the teacher's stored
-// `preferred_locale`, or else the first language of Accept-Language (#728).
-export function resolveTeacherLocale({ requestedLocale, preferredLocale, acceptedLanguages = [] }) {
-    if (hasText(requestedLocale)) {
-        return normalizeLocale(requestedLocale);
-    }
-    if (hasText(preferredLocale)) {
-        return normalizeLocale(preferredLocale);
-    }
-
-    return normalizeLocale(acceptedLanguages.find(language => language !== "*"));
 }
 
 // What the listing tells the design editor about a service's capability
@@ -227,30 +211,16 @@ export async function getExternalServiceInstanceConfiguration({
     };
 }
 
-async function loadPreferredLocale(userId) {
-    try {
-        const rows = await execSQL({
-            dbcon:     config.dbconnString,
-            sql:       "SELECT preferred_locale FROM users WHERE id = $1 LIMIT 1",
-            sqlParams: [param("plain", userId)],
-        });
-        return rows[0]?.preferred_locale ?? null;
-    } catch (error) {
-        console.warn("[external-services] Could not read the teacher's preferred locale.", error);
-        return null;
-    }
-}
-
+// The language for descriptor text: the `locale` the teacher UI sends with the
+// language it is showing (#745); without it, the teacher's stored
+// `preferred_locale`, or else the first language of Accept-Language (#728).
 async function teacherLocale(req) {
     const requestedLocale = typeof req.query.locale === "string" ? req.query.locale : null;
     if (hasText(requestedLocale)) {
-        return resolveTeacherLocale({ requestedLocale });
+        return resolveLocale({ requestedLocale });
     }
 
-    return resolveTeacherLocale({
-        preferredLocale:   await loadPreferredLocale(req.session.uid),
-        acceptedLanguages: req.acceptsLanguages(),
-    });
+    return resolveRequestLocale(req);
 }
 
 router.post("/external-services/callbacks", callbackAuthMiddleware, async (req, res) => {
