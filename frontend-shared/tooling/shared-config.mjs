@@ -32,8 +32,8 @@ export const SHARED_PEER_DEPENDENCIES = Object.freeze({
  * Packages the rich text editor (rich-text-editor/) imports, on top of
  * SHARED_PEER_DEPENDENCIES (#1550). Only an app that uses the editor installs
  * them, with the versions the AngularJS teacher app had when the editor's
- * helpers moved here (ethicapp/frontend/package.json, which dropped them in
- * #1585 once nothing there used them).
+ * helpers moved here (its package.json dropped them in #1585 once nothing
+ * there used them).
  */
 export const RICH_TEXT_EDITOR_PEER_DEPENDENCIES = Object.freeze({
   'prosemirror-commands': '^1.7.2',

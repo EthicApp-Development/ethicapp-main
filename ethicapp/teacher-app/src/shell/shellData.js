@@ -3,8 +3,7 @@
 // - the profile, `GET /users/profile`: the name, the top bar's avatar and the
 //   preferred locale, as the AngularJS shell's ProfileController reads them;
 // - the session flags, `GET /users/session`: the role, and whether an
-//   administrator impersonates the teacher, which home.ejs reads from the
-//   server-rendered page.
+//   administrator impersonates the teacher.
 //
 // Both go through the app's API client, so an expired session starts the
 // expiry flow (src/api/sessionExpiry.js). Each is read once per page: the i18n

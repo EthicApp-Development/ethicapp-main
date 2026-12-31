@@ -141,7 +141,6 @@ Each renderer's test suite reads `fixtures.json` and checks every case: `parse(i
 
 Read the file relative to the test module, for example `new URL("../../../../canonical-schemas/rich-text/fixtures.json", import.meta.url)` from `ethicapp/backend/<dir>/__tests__/`.
 
-- **`ethicapp/frontend`** runs its tests on the host only; the `ethicapp` Docker build does not run them.
 - **`frontend-shared/`** holds the React frontends' renderer (`rich-text/`). Its tests run in the `ethicapp-student/frontend` suite, on the host and in the `frontend-test` stage of `ethicapp-student/Dockerfile`, which copies `canonical-schemas/rich-text` to the same relative path as in the repository.
 - **`ethicapp/backend`** tests also run in the `backend-test` stage of `ethicapp/Dockerfile`, which copies only `ethicapp/backend` and `ethicapp/common`. The first backend or `ethicapp/common` test that reads the fixtures must add `COPY canonical-schemas/rich-text /canonical-schemas/rich-text` to that stage. The stage runs from `/app/backend`, so the relative path from the test file stays the same as in the repository.
 

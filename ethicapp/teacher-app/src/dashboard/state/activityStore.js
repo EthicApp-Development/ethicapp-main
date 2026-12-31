@@ -1,6 +1,6 @@
 // The live state of one open activity for the React dashboard (#1526, epic
 // #1502): a port of the AngularJS ActivityStateService
-// (ethicapp/frontend/assets/js/services/activity-state.service.js) and of
+// (activity-state.service.js) and of
 // the loading and event handling of its DashboardController, on the plain
 // helpers beside it.
 //

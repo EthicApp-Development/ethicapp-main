@@ -8,7 +8,6 @@ This repository is a multi-project workspace. Important areas:
 
 - `ethicapp/`: the EthicApp application (Express backend and the React teacher app).
   - `ethicapp/teacher-app/`: the React teacher frontend (Vite + React 19 (JS) + React Router + Bootstrap 5 and Sass, epics #1501 to #1505). It serves teachers every page: the home (`/teacher/`, where sign-in lands), the Activities page, the launch wizard, the activity dashboard and its reports page, the designs area, the cases area and the profile. The `ethicapp` image builds it and the backend serves it under `/teacher/`; in development the `ethicapp` container runs its Vite dev server (port 5176) behind NGINX. Section 8 gives its conventions.
-  - `ethicapp/frontend/`: what remains of the AngularJS teacher app (`GET /home`): its shell, its error pages and the redirects that send old `/home#!/...` links to the React pages, until epic #1506 retires it. It keeps a copy of the Font Awesome stylesheet and fonts and of the top bar's placeholder avatar for that shell (#1621). The backend's error page reads the teacher catalogs from `ethicapp/teacher-app/src/i18n/locales/`.
   - Serves the backend API, Socket.IO namespaces and protected uploads that `ethicapp-student` uses; it no longer has a student UI of its own.
   - Has no administration UI; `management-console` handles administration. ethicapp only keeps the server side of the console's teacher impersonation, under `/api/admin/impersonation/`, the console's AI Additions catalog read and connection test, under `/api/admin/ai-services/` (see `EXTERNAL.md`), and the count and finishing of a teacher's open activities before the teacher is forgotten, under `/api/admin/users/:id/` (`controllers/admin/teacher-activities.js`). These are reached over the internal network only, except the impersonation stop endpoint, which is served at the edge for the "back to management console" button: it ends the impersonation and returns to `/mng/users`.
 - `auth-backend/`: authentication app/service (login, logout, sign-up, password recovery, password change).
@@ -85,12 +84,6 @@ The React teacher app's component tests use Vitest with Testing Library on happy
 cd ethicapp/teacher-app && npm test
 ```
 
-The AngularJS shell in `ethicapp/frontend` has a small `node:test` suite (the redirects, the translation id guard, the session expiry service and the shell's profile link), run with fakes and no browser. The `ethicapp` image build does not run it:
-
-```bash
-cd ethicapp/frontend && npm test
-```
-
 The teacher browser suite (Playwright, `e2e/teacher/`) runs against a running Compose stack, in `es_CL` and `en_US`. No image build runs it (`TESTING.md`, section 1.3):
 
 ```bash
@@ -103,11 +96,8 @@ Common repository-level commands (run from repository root when available):
 ```bash
 npm run lint-js
 npm run lint-js:react
-npm run lint-html
-npm run lint-css
 npm run lint-sql
 npm run fix-js
-npm run fix-css
 npm run fix-sql
 ```
 
@@ -301,7 +291,7 @@ Teachers use the React teacher app in `ethicapp/teacher-app/` (Vite + React 19 (
   - `index.html` for every client route, never cached (`no-store`), and 404 for a missing file (a path under `assets/` or whose last segment has a dot);
   - long-lived, immutable caching for the hashed files under `assets/`.
 - A backend URL no route answers, and every error that reaches Express's last handler, end on the error page (`middleware/error-page.js`, `views/error.ejs`, #1623), for every role:
-  - a whole document rendered with no layout (`app.js` sets no default layout), with no script, no AngularJS and no Bootstrap 3: the logo, the status's message and links to sign in and to register;
+  - a whole document, the backend's only view, with no script, no AngularJS and no Bootstrap 3: the logo, the status's message and links to sign in and to register;
   - translated on the server from the teacher catalogs (`helpers/teacher-catalogs.js`, from `ethicapp/teacher-app/src/i18n/locales/`, which the backend names only in `TEACHER_APP_LOCALES_DIR`, `controllers/teacher-app.js`), in the signed-in user's stored `preferred_locale`, else Accept-Language, by the canonical rule (`helpers/request-locale.js`, which the external services listing also uses);
   - HTML for every request, including those that ask for JSON. Without a session NGINX and `requireLegacyAuth` send a navigation to sign-in first, so a visitor sees it only on the routes that need no session.
 - In production, `/teacher/` reaches `ethicapp` through NGINX's general location. In development, the `ethicapp` container runs the Vite dev server (port 5176) and `nginx/conf.d/dev.conf` proxies `/teacher/` to it, behind the session check; the dev server does not check the role.
@@ -346,10 +336,6 @@ Teachers use the React teacher app in `ethicapp/teacher-app/` (Vite + React 19 (
 4. Build the page or component in its area of `ethicapp/teacher-app/src/`, with its logic in plain modules beside it, and add a new page to `src/router/index.jsx`; a new section also needs its entry in `src/shell/navigation.js`.
 5. Add the texts to both catalogs and read them with `t(...)`.
 6. Add Vitest tests beside the code, and an e2e test in `e2e/teacher/` when the flow crosses pages or depends on the server.
-
-### What remains of AngularJS
-
-`GET /home` redirects to `/teacher/` (see Routes), so nothing renders `home.ejs` or boots the AngularJS app any more; their files stay until #1625 deletes them. `home.ejs`, inside `layouts/teacher-app.ejs`, boots the AngularJS module `TeacherApp` from `ethicapp/frontend/` (`assets/js/modules/teacher/teacher-admin.mjs`, `teacher-routes.js`). It holds a copy of the shell's top bar and sidebar, its own client-side error pages (`assets/static/views/teacher/error.*.html`; the backend's error page no longer uses AngularJS), the session expiry notice and the redirects of `REACT_ROUTE_REDIRECTS`, which `src/router/legacyHashRoutes.js` replaces; its stylesheets are `assets/css/custom.css` and `main.css`, and `ethicapp/scripts/build-frontend-assets.sh` (with `watch-frontend-assets.sh` in development) bundles it with esbuild into `assets/js/dist/`, which is not committed. Epic #1506 retires it. Add no feature there. It reads the teacher catalogs under `/assets/locales/`, which the backend serves from `ethicapp/teacher-app/src/i18n/locales/` (`TEACHER_APP_LOCALES_DIR` in `backend/controllers/teacher-app.js`), the folder the backend's error page also reads; its Font Awesome (`assets/fontawesome/css/all.min.css` and `webfonts/`) and top bar placeholder (`assets/images/user-placeholder/avatar-placeholder-64.svg`) are its own copies of the teacher app's files (#1621).
 
 ### Case documents and rendered representations
 
@@ -416,7 +402,6 @@ Use this policy for all new i18n-related changes in this repository.
   - The shell passes the profile read of `src/shell/shellData.js` as `loadProfileLocale`, and no `persistLocale`: the shell has no language switcher, and a teacher changes the language on the profile page.
   - Each locale also holds the shared components' texts (`sessionDetail.`, `frontend-shared/i18n/componentCatalogs.js`), and a key missing from `es_CL` shows its `en_US` text.
   - React renders translations as text. A key whose value holds HTML needs a React form (for example, separate keys around an element) before a React page uses it; the catalog key test fails on markup in a key the app uses.
-  - The AngularJS shell at `/home` reads the same files with angular-translate, under `/assets/locales/` (the backend mounts that path on the teacher app's folder, `TEACHER_APP_LOCALES_DIR`), and applies the profile's `preferred_locale` under the same rule (the `run` block of `teacher-admin.mjs`), until epic #1506.
   - `src/i18n/__tests__/catalogKeys.test.js` checks that every key passed to `t` as a literal in `src/` has a text in both catalogs, with the same placeholders. A key built at run time is not found by that scan and needs its own test.
 
 ### Translation change checklist

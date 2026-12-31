@@ -1,7 +1,6 @@
 // The teacher app's catalogs (#1509): the JSON files of locales/ beside this
 // module (#1621), bundled at build time so that the first render needs no
-// request. The ethicapp backend also serves them under /assets/locales/ for
-// the AngularJS shell at /home until epic #1506 removes it; keys are flat and
+// request. The ethicapp backend's error page also reads them; keys are flat and
 // use `{{name}}` placeholders, which the shared translator fills.
 //
 // Each locale also holds the shared components' texts (`sessionDetail.`,

@@ -1,8 +1,8 @@
 // The teacher's activities (#1578, epic #1503): the client the Activities
 // page, the launch wizard, the reports page and the home share, over the
 // teacher app's API client (src/api/apiClient.js). It ports what the
-// AngularJS ActivityCatalogService and ActivityReportsService send
-// (ethicapp/frontend/assets/js/services/), request for request:
+// AngularJS ActivityCatalogService and ActivityReportsService sent, request
+// for request:
 //
 // - GET /activities, the list (controllers/activities/activities-teacher.js);
 // - POST /sessions then POST /activities, the launch, with the same bodies;

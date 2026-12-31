@@ -1,7 +1,7 @@
 // The designs endpoints (#1552, epic #1505), over the teacher app's API
 // client (src/api/apiClient.js): ethicapp/backend/controllers/designs.js. A
 // port of the AngularJS DesignCatalogService
-// (ethicapp/frontend/assets/js/services/design-catalog.service.js) without
+// (design-catalog.service.js) without
 // its cached list: a page that keeps the list keeps it itself.
 //
 // A design is answered as `{ design, ...row }` (#1326): the stored

@@ -2,7 +2,7 @@
 //
 // Every failed call rejects with an ApiError whose `kind` is one of the
 // shared API_ERROR_KINDS. The kinds follow the AngularJS app's session expiry
-// interceptor (ethicapp/frontend/assets/js/services/session-expiry.service.js)
+// interceptor (session-expiry.service.js)
 // and the NGINX edge: a 401 from anywhere, or an HTML page delivered to an API
 // call, means the session expired; 403 is a refusal; 502, 503 and 504, or the
 // edge's {"status":"unavailable"}, are an outage. Any other answer is the
