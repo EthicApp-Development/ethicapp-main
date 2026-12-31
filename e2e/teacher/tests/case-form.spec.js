@@ -432,8 +432,8 @@ test.describe("editing a case", () => {
     });
 
     // After saving, the teacher keeps editing: the page stays on the form and
-    // says the case was updated (`CasesController.updateCase`; decision of
-    // 2026-12-31 in epic #1504, kept by sub-issue 08, #1608).
+    // says the case was updated (decision of 2026-12-31 in epic #1504,
+    // #1608).
     test("after saving changes, the teacher stays on the form with a notice", async ({
         page, t, teacherApi,
     }, testInfo) => {
