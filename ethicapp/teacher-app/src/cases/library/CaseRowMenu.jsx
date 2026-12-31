@@ -16,16 +16,19 @@ function menuItems(menu) {
  *
  * - `title`: the case's title, for the toggle's name
  *   "<cases_more_actions>: <title>".
+ * - `label`: the toggle's name instead, where the case is the page's own
+ *   (the case view's head says "<cases_more_actions>", #1606).
+ * - `toggleClassName`: the toggle's size, small by default.
  * - `entries`, `disabled` (an action on the row is running), `onRun(entry)`.
  */
-export default function CaseRowMenu({ title, entries, disabled = false, onRun }) {
+export default function CaseRowMenu({ title, label: givenLabel, toggleClassName = 'btn-sm', entries, disabled = false, onRun }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const toggleRef = useRef(null);
   const menuRef = useRef(null);
   const menuId = useId();
-  const label = `${t('cases_more_actions')}: ${title}`;
+  const label = givenLabel ?? `${t('cases_more_actions')}: ${title}`;
 
   useEffect(() => {
     if (!open) {
@@ -80,7 +83,7 @@ export default function CaseRowMenu({ title, entries, disabled = false, onRun })
       <button
         ref={toggleRef}
         type="button"
-        className="btn btn-outline-secondary btn-sm cases-row-menu-toggle"
+        className={['btn btn-outline-secondary', toggleClassName, 'cases-row-menu-toggle'].filter(Boolean).join(' ')}
         aria-haspopup="menu"
         aria-expanded={open ? 'true' : 'false'}
         aria-controls={open ? menuId : undefined}

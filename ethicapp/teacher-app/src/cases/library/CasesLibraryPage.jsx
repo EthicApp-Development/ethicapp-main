@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import DesignLink from '../../designs/DesignLink.jsx';
 import { followTarget, newDesignTarget } from '../../designs/designLinks.js';
@@ -15,6 +15,7 @@ import {
 import CasePublicationNoticeDialog from './CasePublicationNoticeDialog.jsx';
 import CasesFeedback from './CasesFeedback.jsx';
 import { CASES_LIBRARY_SERVICES } from './casesLibraryServices.js';
+import { CASES_LIST_NOTICE_STATE } from './casesListLocation.js';
 import CasesTabSection from './CasesTabSection.jsx';
 import DeleteCaseDialog from './DeleteCaseDialog.jsx';
 import SharedCasesSection from './SharedCasesSection.jsx';
@@ -57,6 +58,23 @@ function CasesTabs({ activeTab, counts, loaded }) {
   );
 }
 
+// A notice that came with the navigation (returnToCasesList, from the case
+// view after a delete), shown once: the router state is cleared, so a reload
+// or Back does not show it again.
+function useArrivalNotice(showNotice) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const notice = location.state?.[CASES_LIST_NOTICE_STATE] ?? null;
+
+  useEffect(() => {
+    if (!notice) {
+      return;
+    }
+    showNotice(notice);
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
+  }, [notice, location.pathname, location.search, navigate, showNotice]);
+}
+
 /**
  * The case library (#1604, epic #1504) at /teacher/cases: the React port of
  * the AngularJS page `#!/cases` (CasesPageController, cases.index.html,
@@ -65,7 +83,8 @@ function CasesTabs({ activeTab, counts, loaded }) {
  * search and the status filter of "My cases" (useCasesQuery). Each row of
  * "My cases" and "Archived" has its sharing switch, one visible action and
  * a "⋯" menu; each row of "Shared by others" its import action. Every
- * action ends with a notice (useCaseActions).
+ * action ends with a notice (useCaseActions), and so does the case view's
+ * delete, which returns here (useArrivalNotice).
  *
  * - `services`: the API modules (casesLibraryServices.js), for tests.
  */
@@ -85,6 +104,7 @@ export default function CasesLibraryPage({ services = CASES_LIBRARY_SERVICES }) 
     showTab: casesQuery.selectTab,
     navigate
   });
+  useArrivalNotice(actions.showNotice);
   const shared = tab === CASES_TAB_SHARED;
   const [visibleCount, showMore] = useVisibleCount(`${tab}|${status}|${query}|${shared ? sharedQuery : ''}`, CASES_PAGE_SIZE);
 
