@@ -59,8 +59,6 @@ import { LocalesController } from "../../controllers/common/locales.controller.j
 import { ErrorController } from "../../controllers/teacher/error.controller.js";
 import { VoidController } from "../../controllers/common/void.controller.js";
 import { CasesController } from "../../controllers/teacher/cases.controller.js";
-// The Cases page (#1013, epic #1008).
-import { CasesPageController } from "../../controllers/teacher/cases-page.controller.js";
 // The case view (#1018, epic #1008), and the list URL its "← Cases" returns to.
 import { CaseViewController } from "../../controllers/teacher/case-view.controller.js";
 import {
@@ -153,10 +151,6 @@ app.controller("CasesController",
     ["$scope", "$routeParams", "$window", "$translate", "toast",
         "CasesCatalogService", "LanguageCatalogService", "UserProfileService",
         "CasePublicationNoticeService", CasesController]);
-app.controller("CasesPageController",
-    ["$scope", "$location", "$translate", "$interval", "toast",
-        "CasesCatalogService", "LanguageCatalogService", "CasePublicationNoticeService",
-        "$timeout", "CaseDeleteConfirmService", "$window", CasesPageController]);
 app.factory("CasesListLocationService", [CasesListLocationService]);
 app.run(["$rootScope", "$location", "CasesListLocationService", trackCasesListLocation]);
 app.controller("CaseViewController",

@@ -12,8 +12,8 @@
 // it, epic #1008 decision of 2026-11-02), the dialog says why instead of
 // offering "Delete case": the list it was opened from may be stale.
 //
-// It does not depend on the page that opens it: the Cases page and the case
-// view (#1018) both call `confirm`.
+// It does not depend on the page that opens it: the case view (#1018) calls
+// `confirm`; the React case library has its own dialog (#1604).
 
 import {
     DELETE_CHOICE_ARCHIVE,

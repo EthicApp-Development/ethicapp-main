@@ -1,6 +1,6 @@
 /*eslint func-style: ["error", "expression"]*/
 // The case creation and edit forms (`#!/cases/new`, `#!/cases/:id/edit`). The
-// list is `CasesPageController` and the view `CaseViewController` (epic #1008).
+// view is `CaseViewController` (epic #1008); the list is React's (#1604).
 import {
     caseVideoFieldErrorKeys,
     caseVideoIds,
