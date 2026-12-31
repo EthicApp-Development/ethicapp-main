@@ -115,6 +115,12 @@ describe("the AngularJS shell's links to the React pages", () => {
         assert.doesNotMatch(html, /isTeacherNavActive\('\/activities/);
     });
 
+    it("leads Cases to the React case library, with no entry marked (#1609)", async () => {
+        const html = await render();
+        assert.match(html, /<a href="\/teacher\/cases" ng-click="teacherSidebarOpen = false" title="\{\{ 'nav_pill_title_cases' \| translate \}\}">/);
+        assert.doesNotMatch(html, /isTeacherNavActive/);
+    });
+
     it("has one entry for the React home, without the old preview entry (#1585)", async () => {
         const html = await render();
         const nav = html.slice(html.indexOf("<nav"), html.indexOf("</nav>"));
