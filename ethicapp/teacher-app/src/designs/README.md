@@ -13,9 +13,9 @@ Every link to a design's viewer, its editor and the launch wizard goes through o
 | `designsLibraryTarget({ tab, status, q })`, `newDesignTarget({ caseId })` | `/designs`, `/designs/new` |
 | `designViewerTarget(id)`, `designEditorTarget(id)` | `/designs/:id`, `/designs/:id/edit` |
 | `launchWizardTarget(id?)` | `/activities/new[/:id]`, the React launch wizard (#1581) |
-| `casePageTarget(id)`, `newCaseTarget()` | `/home#!/cases/:id`, `/home#!/cases/new` |
+| `casePageTarget(id)`, `newCaseTarget()` | re-exported from `src/cases/caseLinks.js` (#1602): `/home#!/cases/:id` and `/home#!/cases/new` until sub-issues 06 and 08 of epic #1504 turn their flags on |
 
-The viewer's and the editor's flags went with the switch (#1561), and the launch wizard's (`launchWizard` of `REACT_DESIGN_PAGES`) with its own (#1581, epic #1503). A target is `{ kind: 'react', to }` or `{ kind: 'angular', href }`, as the shell's `entryTarget`. `<DesignLink target>` draws one (a router link or a plain link); `followTarget(target, navigate)` goes to one, a full navigation going through `browserLocation.assign`, which tests can watch.
+The viewer's and the editor's flags went with the switch (#1561), and the launch wizard's (`launchWizard` of `REACT_DESIGN_PAGES`) with its own (#1581, epic #1503). A target is `{ kind: 'react', to }` or `{ kind: 'angular', href }`, as the shell's `entryTarget`. `<DesignLink target>` draws one (a router link or a plain link); `followTarget(target, navigate)` goes to one, a full navigation going through `browserLocation.assign`, which tests can watch. `targetHref(target)` is a target's full URL, for a plain link that leaves the router (a new tab): the case page links of `CaseSearchSelector`, `CasePublicationDialog` and the dashboard rail's `ActivityCard` use it, so they follow the case page's flag.
 
 ## Library (`library/`) and create page (`create/`)
 
@@ -40,14 +40,13 @@ The switch is disabled, with the reason as its title and description, for an arc
 
 ## API (`api/`)
 
-One module per backend controller, each a factory over an API client (`src/api/apiClient.js`) plus an instance over `teacherApi` for the pages. Tests build their own client with a fake fetch (`api/__tests__/apiTestSupport.js`).
+One module per backend controller, each a factory over an API client (`src/api/apiClient.js`) plus an instance over `teacherApi` for the pages. Tests build their own client with a fake fetch (`api/__tests__/apiTestSupport.js`). The cases client (`search`, `byId`, `updateSharing` and the rest) and the case analyses client, whose `get` the claim typology reads, are in `src/cases/api/` (#1602; see its README).
 
 | Module | Methods | Routes |
 | --- | --- | --- |
 | `designsApi.js` | `list()`, `get(id)`, `getWithTags(id)`, `create(fields)`, `update(id, fields)`, `togglePublic(id)`, `setArchived(id, archived)`, `duplicate(id)`, `remove(id)`, `isValid(id)`, `aiServices(id)` (the launch wizard's, #1581), `designCase(id)`, `checkCaseInputs({ design, caseId, designId })`, `licenses()`, `languages()` | `controllers/designs.js` |
 | `designAnalysesApi.js` | `list(id)`, `get(id, serviceId)`, `save(id, serviceId, document)`, `generate(id, serviceId)` | `controllers/design-analyses.js` |
 | `externalServicesApi.js` | `catalog({ scopes, locale })`, `registeredIds()`, `instanceConfiguration(serviceId, { locale })` | `controllers/external-services.js` |
-| `casesApi.js` | `search(query)`, `byId(caseId)`, `archived()` (the takeout import's summary links, #1582), `updateSharing(caseId, sharing)` | `controllers/cases.js` |
 | `tagsApi.js` | `search(query, { scope = 'design', locale })` | `controllers/tags.js` |
 | `activitiesApi.js` | `list()` | `GET /activities` |
 
@@ -114,9 +113,9 @@ Each change is plain data the UI turns into text with a translation key per `kin
 The route `designs/:id` (#1554), the port of the AngularJS `#!/designs/:id`. `DesignViewerPage` reads the design from GET /designs, as the AngularJS viewer did, so the summary has its tags, author, lineage and case; an id it does not list is "unavailable".
 
 - `designViewerData.js` builds the summary: the status and its label (`library/designStatus.js`, `library/designsTable.js`) and the owner's actions, "Launch activity" for a complete, available design that is not archived, and the library's action for the state ("Edit", "Fix" or "Restore"; "View" is left out).
-- Its links go through the area's targets (`designLinks.js` above): the launch wizard (#1581), the library, the editor and the viewer of an original design are React routes, and the cases are AngularJS (`casePageTarget`).
+- Its links go through the area's targets (`designLinks.js` above): the launch wizard (#1581), the library, the editor and the viewer of an original design are React routes, and the case page is `casePageTarget`'s (AngularJS until epic #1504 ports it).
 - The phases are the dashboard's `DesignTab` with two render props, `renderPhaseFooter(phase)` and `renderItemFooter(phase, item)`: each phase closes with its AI services (`PhaseServicesSummary`, over the rail's reader and `PhaseServiceList` with `expandReady`), and each tutor question is followed by its claim typology. Without the props the dashboard's tab is unchanged.
-- `typology/` is the claim typology: `useClaimTypology(design)` reads the analysis and the case's evidence inventory, polls while a generation is in flight and asks for a new one after the teacher confirms; `ClaimTypologyPanel` shows its state; `ClaimTypologyQuestion` goes under the question's item (a unit's id is its item's key).
+- `typology/` is the claim typology: `useClaimTypology(design)` reads the analysis and the case's evidence inventory (`caseAnalysesApi.get` of `src/cases/api/`), polls while a generation is in flight and asks for a new one after the teacher confirms; `ClaimTypologyPanel` shows its state; `ClaimTypologyQuestion` goes under the question's item (a unit's id is its item's key).
 - The owner's summary mounts `share/DesignShareSwitch.jsx` in `DesignSummary`'s `shareControl` slot. A change updates the visibility shown (`replaceDesign`), and a failure shows in the viewer's notice above the summary, where a failed restore shows too.
 
 ## Editor (`editor/`)

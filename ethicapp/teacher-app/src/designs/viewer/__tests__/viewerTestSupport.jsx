@@ -49,7 +49,7 @@ export function fakeApis({
       get: vi.fn(async () => analysis),
       generate: vi.fn(async () => ({ status: 'requested' }))
     },
-    caseAnalysisApi: { get: vi.fn(async () => inventory) },
+    caseAnalysesApi: { get: vi.fn(async () => inventory) },
     externalServicesApi: {
       catalog: vi.fn(async () => [{ id: 'mock-ai-response-review', descriptor: null }]),
       instanceConfiguration: vi.fn(async () => ({ available: false }))

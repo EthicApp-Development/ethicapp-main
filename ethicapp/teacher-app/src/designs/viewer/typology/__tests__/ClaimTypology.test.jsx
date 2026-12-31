@@ -81,7 +81,7 @@ describe('the claim typology panel', () => {
 
     expect(screen.getByTestId('tutor-mode-phase-note')).toHaveAttribute('data-phase-number', '2');
     expect(apis.analysesApi.get).toHaveBeenCalledWith(7, SERVICE_ID);
-    expect(apis.caseAnalysisApi.get).toHaveBeenCalledWith(3, 'case-analyst-evidence-inventory');
+    expect(apis.caseAnalysesApi.get).toHaveBeenCalledWith(3, 'case-analyst-evidence-inventory');
   });
 
   it('asks before generating the typology again, then reads it again', async () => {
@@ -192,10 +192,10 @@ describe('useClaimTypology', () => {
         .mockResolvedValue(selection()),
       generate: vi.fn()
     };
-    const caseAnalysisApi = { get: vi.fn(async () => INVENTORY) };
+    const caseAnalysesApi = { get: vi.fn(async () => INVENTORY) };
     const { result } = renderHook(() => useClaimTypology(design, {
       analysesApi,
-      caseAnalysisApi,
+      caseAnalysesApi,
       pollIntervalMs: 200,
       logger
     }));
@@ -204,13 +204,13 @@ describe('useClaimTypology', () => {
     await waitFor(() => expect(result.current.state).toBe('ready'));
     expect(analysesApi.get).toHaveBeenCalledTimes(2);
     // The same document's facts are read once.
-    expect(caseAnalysisApi.get).toHaveBeenCalledTimes(1);
+    expect(caseAnalysesApi.get).toHaveBeenCalledTimes(1);
   });
 
   it('gives each question by its item\'s key, and each basic-selected phase\'s note', async () => {
     const analysesApi = { get: vi.fn(async () => selection()), generate: vi.fn() };
-    const caseAnalysisApi = { get: vi.fn(async () => null) };
-    const { result } = renderHook(() => useClaimTypology(design, { analysesApi, caseAnalysisApi, logger }));
+    const caseAnalysesApi = { get: vi.fn(async () => null) };
+    const { result } = renderHook(() => useClaimTypology(design, { analysesApi, caseAnalysesApi, logger }));
 
     await waitFor(() => expect(result.current.loaded).toBe(true));
     expect(result.current.questionFor(ITEM_KEYS.first)).toMatchObject({ questionNumber: 1, outOfDate: false });

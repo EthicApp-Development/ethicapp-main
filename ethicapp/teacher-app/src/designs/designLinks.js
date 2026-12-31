@@ -5,20 +5,20 @@
 // these targets, so that one place decides whether a page is React or
 // AngularJS. The library, the create page, the viewer and the editor are
 // React routes, and their AngularJS routes redirect to them (#1561), as do
-// the launch wizard's (#1581, epic #1503). Cases stay in AngularJS.
+// the launch wizard's (#1581, epic #1503). The case targets are
+// src/cases/caseLinks.js's, re-exported here for the designs pages: AngularJS
+// until epic #1504 ports each cases page.
 //
 // A target is `{ kind: 'react', to }`, a router path below /teacher/, or
 // `{ kind: 'angular', href }`, a full navigation, as the shell's
 // `entryTarget` (src/shell/navigation.js). `DesignLink` draws one;
 // `followTarget` goes to one.
-import { angularHref } from '../shell/navigation.js';
+import { reactHref } from '../shell/navigation.js';
+
+export { casePageTarget, newCaseTarget } from '../cases/caseLinks.js';
 
 function reactTarget(to) {
   return { kind: 'react', to };
-}
-
-function angularTarget(route) {
-  return { kind: 'angular', href: angularHref(route) };
 }
 
 function idSegment(designId) {
@@ -63,22 +63,22 @@ export function launchWizardTarget(designId = null) {
     : `/activities/new/${idSegment(designId)}`);
 }
 
-/** A case's page, still in AngularJS (epic #1504 ports it). */
-export function casePageTarget(caseId) {
-  return angularTarget(`/cases/${encodeURIComponent(String(caseId))}`);
-}
-
-/** The new case page, still in AngularJS. */
-export function newCaseTarget() {
-  return angularTarget('/cases/new');
-}
-
 // The full navigations, behind one object so tests can watch them.
 export const browserLocation = {
   assign(href) {
     window.location.assign(href);
   }
 };
+
+/**
+ * The full URL of a target, for a plain link that leaves the router (a new
+ * tab, or a page outside the router): `/teacher<to>` for a React page, the
+ * AngularJS URL otherwise.
+ * @param {{ kind: string, to?: string, href?: string }} target
+ */
+export function targetHref(target) {
+  return target.kind === 'react' ? reactHref(target.to) : target.href;
+}
 
 /**
  * Goes to a target: through the router for a React page, by a full

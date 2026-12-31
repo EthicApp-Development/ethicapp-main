@@ -10,7 +10,7 @@
 // availability, which the "Insert a case video" dialog and the video cards
 // show; it is read once per case and editor.
 import { createContext, useContext, useEffect, useState } from 'react';
-import { casesApi as defaultCasesApi } from '../../api/casesApi.js';
+import { casesApi as defaultCasesApi } from '../../../cases/api/casesApi.js';
 
 /** The cases API the rich text fields read the full case with; tests provide a fake. */
 export const CaseVideosApiContext = createContext(defaultCasesApi);

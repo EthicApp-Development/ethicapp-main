@@ -12,14 +12,12 @@
 // - `activities`, REACT_ACTIVITY_PAGES, by sub-issue 03 (#1579);
 // - `reports`, REACT_ACTIVITY_PAGES, by sub-issue 04 (#1580).
 //
-// Cases stay in AngularJS until epic #1504. A target is `{ kind: 'react',
-// to }` or `{ kind: 'angular', href }`; `DesignLink` draws one and
-// `followTarget` goes to one (src/designs/).
-import {
-  casePageTarget,
-  designViewerTarget,
-  launchWizardTarget
-} from '../../designs/designLinks.js';
+// A case's page is src/cases/caseLinks.js's target, AngularJS until epic
+// #1504 ports it. A target is `{ kind: 'react', to }` or `{ kind: 'angular',
+// href }`; `DesignLink` draws one and `followTarget` goes to one
+// (src/designs/).
+import { casePageTarget } from '../../cases/caseLinks.js';
+import { designViewerTarget, launchWizardTarget } from '../../designs/designLinks.js';
 import { angularHref } from '../../shell/navigation.js';
 import { activitiesSearchParams } from './activitiesQuery.js';
 

@@ -48,7 +48,7 @@ Every link the activities pages draw goes through a target function, as `src/des
 | `activityReportsTarget(id)` | `/activities/:id/reports` (React since #1580, `reports` on) |
 | `activityLaunchTarget(designId?)` | `/activities/new[/:id]`, React since #1581 |
 | `activityDashboardTarget(id)` | `/activities/:id`, React since #1535 |
-| `designViewerTarget(id)`, `casePageTarget(id)` | `/designs/:id` (React); `/home#!/cases/:id` (AngularJS until epic #1504) |
+| `designViewerTarget(id)`, `casePageTarget(id)` | `/designs/:id` (React); the case's page, `src/cases/caseLinks.js`'s target (`/home#!/cases/:id` until sub-issue 06 of epic #1504 turns its `view` flag on) |
 
 The flags, each turned on by the sub-issue that ports the page, in the same PR as its switch:
 

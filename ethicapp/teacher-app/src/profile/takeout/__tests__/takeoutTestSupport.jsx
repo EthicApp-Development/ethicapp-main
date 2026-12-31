@@ -7,7 +7,7 @@ import { createCatalogTranslator } from '@ethicapp/shared/i18n/translator.js';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { API_ERROR_KINDS, ApiError } from '../../../api/apiError.js';
-import { createCasesApi } from '../../../designs/api/casesApi.js';
+import { createCasesApi } from '../../../cases/api/casesApi.js';
 import { createDesignsApi } from '../../../designs/api/designsApi.js';
 import { TEACHER_CATALOGS } from '../../../i18n/catalogs.js';
 import { createTakeoutApi } from '../takeoutApi.js';

@@ -53,7 +53,7 @@ What they keep from the AngularJS sections:
 - the first read on mount, then a poll every `TAKEOUT_POLL_INTERVAL_MS` while a package is built or an import runs, scheduled only once the previous read settles; a failed poll keeps what is shown, a failed first read offers to try again, and nothing polls once the section is gone;
 - the file checks before an upload (a `.zip` within the limit), the upload's progress, and the refusals of `takeoutImportUploadFailure`;
 - an expired session stops the import's polling and adds nothing: the app's expiry notice, started by `teacherApi`, takes over;
-- the summary's links once the teacher's archived cases and designs are known: a case links to the AngularJS Cases page (`/home#!/cases`, `?tab=archived` for an archived one), a design to the React library (`/designs`, `?tab=archived`) through the router (`summaryLinks.js`).
+- the summary's links once the teacher's archived cases and designs are known: a case links to the case library (`casesLibraryTarget` of `src/cases/caseLinks.js`: `/home#!/cases` until sub-issue 04 of epic #1504, `?tab=archived` for an archived one), a design to the React library (`/designs`, `?tab=archived`) through the router (`summaryLinks.js`).
 
 What differs:
 
@@ -77,7 +77,7 @@ The pure helpers: `takeout/takeoutRequest.js` (states, error keys, dates, the do
 
 A refusal rejects with the client's `ApiError`, whose `body` carries the route's `code` and its `maxBytes` or `import`; an answer of another shape rejects with an `Error`. The upload goes through the client's `upload` method, which sends the body on XMLHttpRequest because fetch reports no upload progress; it answers with the same results, errors and expiry as the client's other calls.
 
-The import's summary also reads the teacher's archived cases (`casesApi.archived()`, GET `/cases?scope=archived`) and designs (`designsApi.list()`), from `src/designs/api/`.
+The import's summary also reads the teacher's archived cases (`casesApi.archived()` of `src/cases/api/`, GET `/cases?scope=archived`) and designs (`designsApi.list()` of `src/designs/api/`).
 
 ## Tests
 

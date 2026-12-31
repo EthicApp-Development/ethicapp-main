@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { useTranslation } from '../../../i18n/useTranslation.js';
-import { casesApi as defaultCasesApi } from '../../api/casesApi.js';
+import { casesApi as defaultCasesApi } from '../../../cases/api/casesApi.js';
 import CaseSearchSelector from '../../create/CaseSearchSelector.jsx';
 import { caseLabel } from '../../create/newDesignForm.js';
 

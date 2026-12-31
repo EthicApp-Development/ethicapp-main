@@ -2,7 +2,7 @@
 // Pages take them as a `services` prop, so tests pass modules built on a
 // fake API client.
 import { activitiesApi } from '../api/activitiesApi.js';
-import { casesApi } from '../api/casesApi.js';
+import { casesApi } from '../../cases/api/casesApi.js';
 import { designsApi } from '../api/designsApi.js';
 import { tagsApi } from '../api/tagsApi.js';
 
