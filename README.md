@@ -2,7 +2,7 @@
 
 EthicApp is a multi-application workspace for case-based ethics education in Higher Education. The current architecture is composed of several services exposed through NGINX:
 
-- `ethicapp/`: the EthicApp application: the Express backend and the React teacher frontend (`ethicapp/teacher-app/`). `ethicapp/frontend/` holds what remains of the AngularJS teacher frontend (the `/home` shell, its error pages and the redirects of old `/home#!/...` links), the teacher translation catalogs and Font Awesome; epic #1506 retires the AngularJS part.
+- `ethicapp/`: the EthicApp application: the Express backend and the React teacher frontend (`ethicapp/teacher-app/`). `ethicapp/frontend/` holds what remains of the AngularJS teacher frontend (the `/home` shell, its error pages and the redirects of old `/home#!/...` links), which epic #1506 retires. The teacher translation catalogs are in `ethicapp/teacher-app/src/i18n/locales/`.
 - `auth-backend/`: authentication service and React + Vite authentication frontend.
 - `ethicapp-student/`: student-facing application under active development, built with React + Vite and Express.
 - `management-console/`: super-admin management console built with React + Vite, Bootstrap 5, Express, and PostgreSQL access.
