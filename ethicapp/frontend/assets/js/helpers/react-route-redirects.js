@@ -43,9 +43,15 @@ export const DESIGN_EDITOR_ROUTE = "/designs/:id/edit";
 export const PROFILE_PAGE_ROUTE = "/profile";
 
 // The case library (epic #1504, #1604), in React since 04/09; its query
-// (`?tab=`, `?status=`, `?q=`) is kept. A case's view and the case forms,
-// `/cases/:id`, `/cases/new` and `/cases/:id/edit`, are still AngularJS.
+// (`?tab=`, `?status=`, `?q=`) is kept.
 export const CASES_LIBRARY_ROUTE = "/cases";
+
+// A case's view (epic #1504, #1606), in React since 06/09. The case forms,
+// `/cases/new` and `/cases/:id/edit`, are still AngularJS: `/cases/:id`
+// does not match `/cases/:id/edit`, and teacher-routes.js registers the
+// AngularJS `/cases/new` first, so this redirect does not catch it. A
+// redirect for `/cases/new` goes before this one in the list below.
+export const CASE_VIEW_ROUTE = "/cases/:id";
 
 /**
  * The ported routes, as `{ angularRoute, reactRoute }`:
@@ -68,6 +74,7 @@ export const REACT_ROUTE_REDIRECTS = Object.freeze([
     DESIGN_EDITOR_ROUTE,
     PROFILE_PAGE_ROUTE,
     CASES_LIBRARY_ROUTE,
+    CASE_VIEW_ROUTE,
 ].map(route => Object.freeze({ angularRoute: route, reactRoute: route })));
 
 // `:name`, and ngRoute's `:name?` and `:name*`.

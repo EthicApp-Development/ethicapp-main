@@ -95,16 +95,18 @@ describe('caseViewModel', () => {
     const shared = viewedCase({ creator: 99, visibility: 'public', public: true });
     const ownCases = [caseItem({ id: 30, importedFromCaseId: 7 })];
 
-    const angular = caseViewModel({ caseItem: shared, profile: PROFILE, ownCases });
-    expect(angular.primary).toMatchObject({
+    // The case view is React since #1606.
+    const react = caseViewModel({ caseItem: shared, profile: PROFILE, ownCases });
+    expect(react.primary).toMatchObject({
       id: CASE_VIEW_ACTION_VIEW_COPY,
       copyId: 30,
-      target: { kind: 'angular', href: '/home#!/cases/30' }
+      target: { kind: 'react', to: '/cases/30' }
     });
-    expect(angular.primary).not.toHaveProperty('href');
+    expect(react.primary).not.toHaveProperty('href');
 
-    const react = caseViewModel({ caseItem: shared, profile: PROFILE, ownCases, pages: ALL_REACT });
-    expect(react.primary.target).toEqual({ kind: 'react', to: '/cases/30' });
+    const viewOff = { ...ALL_REACT, view: false };
+    const angular = caseViewModel({ caseItem: shared, profile: PROFILE, ownCases, pages: viewOff });
+    expect(angular.primary.target).toEqual({ kind: 'angular', href: '/home#!/cases/30' });
   });
 
   it('finds the teacher\'s copy among their own and archived cases', () => {

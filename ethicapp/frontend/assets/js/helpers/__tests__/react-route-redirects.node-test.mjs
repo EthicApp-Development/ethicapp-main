@@ -116,12 +116,12 @@ describe("registerReactRouteRedirects", () => {
 
     it("leaves the other routes as they are", () => {
         const provider = fakeRouteProvider();
-        const caseView = { templateUrl: "static/views/teacher/cases.view.html" };
-        provider.when("/cases/:id", caseView);
+        const caseEditor = { templateUrl: "static/views/teacher/cases.edit.html" };
+        provider.when("/cases/:id/edit", caseEditor);
 
         registerReactRouteRedirects(provider, [{ angularRoute: "/", reactRoute: "/" }], () => {});
 
-        assert.equal(provider.routes.get("/cases/:id"), caseView);
+        assert.equal(provider.routes.get("/cases/:id/edit"), caseEditor);
         assert.equal(typeof provider.routes.get("/").redirectTo, "function");
     });
 
@@ -150,10 +150,11 @@ describe("the designs area's URLs", () => {
 });
 
 const PORTED_ROUTES = ["/", "/activities", "/activities/new", "/activities/new/:designId", "/activities/:id",
-    "/activities/:id/reports", "/designs", "/designs/new", "/designs/:id", "/designs/:id/edit", "/profile", "/cases"];
+    "/activities/:id/reports", "/designs", "/designs/new", "/designs/:id", "/designs/:id/edit", "/profile", "/cases",
+    "/cases/:id"];
 
 describe("the teacher routes", () => {
-    it("port the home, the Activities page, the launch wizard, the activity dashboard, the reports page, the designs area, the profile and the case library to React", () => {
+    it("port the home, the Activities page, the launch wizard, the activity dashboard, the reports page, the designs area, the profile, the case library and the case view to React", () => {
         assert.deepEqual(REACT_ROUTE_REDIRECTS,
             PORTED_ROUTES.map(route => ({ angularRoute: route, reactRoute: route })));
         assert.ok(Object.isFrozen(REACT_ROUTE_REDIRECTS));
@@ -280,8 +281,8 @@ describe("the teacher routes", () => {
         followRoute(home.route, home.params);
         followRoute(home.route, home.params, { from: "mail" });
         assert.deepEqual(visited, ["/teacher/", "/teacher/?from=mail"]);
-        // A case's view stays in AngularJS.
-        assert.equal(typeof routeFor(provider, "/cases/7").route.templateUrl, "string");
+        // The case forms stay in AngularJS.
+        assert.equal(typeof routeFor(provider, "/cases/new").route.templateUrl, "string");
     });
 
     it("send /home#!/cases to the React case library, with its query (#1604)", () => {
@@ -305,15 +306,34 @@ describe("the teacher routes", () => {
             "/teacher/cases?status=in-use&q=%C3%A9tica",
         ]);
 
-        // A case's view and the case forms stay in AngularJS until #1606 and
-        // #1608.
+        // The case forms stay in AngularJS until #1608.
         for (const [path, template] of [
             ["/cases/new", "static/views/teacher/cases.new.html"],
-            ["/cases/42", "static/views/teacher/cases.view.html"],
             ["/cases/42/edit", "static/views/teacher/cases.edit.html"],
         ]) {
             assert.equal(routeFor(provider, path).route.templateUrl, template, path);
         }
+    });
+
+    it("send /home#!/cases/:id to the React case view, and leave the case forms to AngularJS (#1606)", () => {
+        const provider = fakeRouteProvider();
+        const visited = [];
+        TeacherRouter(provider);
+        registerReactRouteRedirects(provider, REACT_ROUTE_REDIRECTS, url => visited.push(url));
+
+        const view = routeFor(provider, "/cases/42");
+        assert.equal(view.pattern, "/cases/:id");
+        assert.equal(view.route.templateUrl, undefined);
+        followRoute(view.route, view.params);
+        followRoute(view.route, { id: "not-a-case" });
+        assert.deepEqual(visited, ["/teacher/cases/42", "/teacher/cases/not-a-case"]);
+
+        // `/cases/new` is the AngularJS form's, registered before the
+        // redirect, and `/cases/:id` does not match an editor's URL.
+        assert.equal(routeFor(provider, "/cases/new").pattern, "/cases/new");
+        assert.equal(routeFor(provider, "/cases/new").route.templateUrl, "static/views/teacher/cases.new.html");
+        assert.equal(routeFor(provider, "/cases/42/edit").pattern, "/cases/:id/edit");
+        assert.deepEqual(visited, ["/teacher/cases/42", "/teacher/cases/not-a-case"]);
     });
 
     it("send /home#!/profile to the React profile page (#1583)", () => {

@@ -202,10 +202,10 @@ describe('CaseForm on the edit page', () => {
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(caseItem.title);
     expect(screen.getByRole('banner')).toHaveTextContent('case_editor_state_clean');
-    expect(screen.getByRole('link', { name: 'case_editor_view_case' })).toHaveAttribute('href', '/home#!/cases/42');
+    expect(screen.getByRole('link', { name: 'case_editor_view_case' })).toHaveAttribute('href', '/cases/42');
     expect(screen.queryByRole('group', { name: 'case_analysis_section' })).not.toBeInTheDocument();
     expect(screen.getByText('case_editor_analyses_on_view')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'case_editor_analyses_view_link' })).toHaveAttribute('href', '/home#!/cases/42');
+    expect(screen.getByRole('link', { name: 'case_editor_analyses_view_link' })).toHaveAttribute('href', '/cases/42');
     expect(screen.getAllByRole('button', { name: 'case_editor_save_changes' })).toHaveLength(2);
     expect(screen.getByRole('textbox', { name: 'title' })).toHaveValue(caseItem.title);
   });

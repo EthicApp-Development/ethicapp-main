@@ -27,7 +27,7 @@ describe('rowActionPlan', () => {
       'copy-code': { kind: ROW_ACTION_KINDS.COPY_CODE, code: 'k002c' },
       reports: { kind: 'navigate', target: { kind: 'react', to: '/activities/2/reports' } },
       'view-design': { kind: 'navigate', target: { kind: 'react', to: '/designs/42' } },
-      'view-case': { kind: 'navigate', target: { kind: 'angular', href: '/home#!/cases/7' } }
+      'view-case': { kind: 'navigate', target: { kind: 'react', to: '/cases/7' } }
     });
   });
 

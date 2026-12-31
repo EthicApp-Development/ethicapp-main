@@ -83,7 +83,7 @@ describe('NewDesignPage', () => {
     const { fake } = renderPage({ path: '/designs/new?caseId=5' });
 
     await waitFor(() => expect(selectedCaseLink()).toHaveTextContent('Own case'));
-    expect(selectedCaseLink()).toHaveAttribute('href', '/home#!/cases/5');
+    expect(selectedCaseLink()).toHaveAttribute('href', '/teacher/cases/5');
     expect(location()).toBe('/designs/new');
     expect(screen.getByRole('textbox', { name: 'design_associated_case_label' })).toHaveValue('Own case');
 
