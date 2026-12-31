@@ -1,9 +1,9 @@
 // @vitest-environment node
 // The other endpoints the designs area reads (#1552): design analyses, the
-// AI services catalog, cases, tags and activities.
+// AI services catalog, tags and activities. The cases client moved to
+// src/cases/api/ (#1602).
 import { describe, expect, it } from 'vitest';
 import { createActivitiesApi } from '../activitiesApi.js';
-import { createCasesApi } from '../casesApi.js';
 import { createDesignAnalysesApi } from '../designAnalysesApi.js';
 import { DESIGN_REFUSAL_CODES, designRefusalOf } from '../designRefusals.js';
 import { createExternalServicesApi } from '../externalServicesApi.js';
@@ -103,41 +103,6 @@ describe('createExternalServicesApi', () => {
       '/external-services/registered-ids',
       '/external-services/polyadic/instance-configuration?locale=en_US'
     ]);
-  });
-});
-
-describe('createCasesApi', () => {
-  it('searches cases from two characters on', async () => {
-    const server = fakeServer([200, { status: 'ok', result: [{ id: 4 }] }]);
-    const api = createCasesApi(server.client);
-
-    await expect(api.search(' a ')).resolves.toEqual([]);
-    await expect(api.search(' ana ')).resolves.toEqual([{ id: 4 }]);
-    expect(server.requests().map((request) => request.url)).toEqual(['/cases/search?q=ana']);
-  });
-
-  it('reads a case and saves only the sharing fields given', async () => {
-    const server = fakeServer(
-      [200, { status: 'ok', result: { id: 4, title: 'Caso' } }],
-      [200, { status: 'ok', result: { id: 4, visibility: 'public', affectedDesignIds: [] } }]
-    );
-    const api = createCasesApi(server.client);
-
-    await expect(api.byId(4)).resolves.toEqual({ id: 4, title: 'Caso' });
-    await expect(api.updateSharing(4, { visibility: 'public', licenseCode: 'CC-BY-4.0', other: 'x' }))
-      .resolves.toMatchObject({ visibility: 'public' });
-    expect(server.requests()).toEqual([
-      { method: 'GET', url: '/cases/4', body: undefined },
-      { method: 'PATCH', url: '/cases/4/sharing', body: { visibility: 'public', licenseCode: 'CC-BY-4.0' } }
-    ]);
-  });
-
-  it('lists the teacher\'s archived cases', async () => {
-    const server = fakeServer([200, { status: 'ok', result: [{ id: 5, caseUuid: 'c-5' }] }]);
-    const api = createCasesApi(server.client);
-
-    await expect(api.archived()).resolves.toEqual([{ id: 5, caseUuid: 'c-5' }]);
-    expect(server.requests()).toEqual([{ method: 'GET', url: '/cases?scope=archived', body: undefined }]);
   });
 });
 

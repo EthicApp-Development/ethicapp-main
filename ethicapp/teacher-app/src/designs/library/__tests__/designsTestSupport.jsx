@@ -7,7 +7,7 @@ import { render } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { API_ERROR_KINDS, ApiError } from '../../../api/apiError.js';
 import { createActivitiesApi } from '../../api/activitiesApi.js';
-import { createCasesApi } from '../../api/casesApi.js';
+import { createCasesApi } from '../../../cases/api/casesApi.js';
 import { createDesignsApi } from '../../api/designsApi.js';
 import { createTagsApi } from '../../api/tagsApi.js';
 import LocationProbe from './LocationProbe.jsx';

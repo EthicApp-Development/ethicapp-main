@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { CaseVideosProvider } from '@ethicapp/shared/videos/CaseVideosContext.jsx';
 import { activitiesApi as defaultActivitiesApi } from '../api/activitiesApi.js';
-import { casesApi as defaultCasesApi } from '../api/casesApi.js';
+import { casesApi as defaultCasesApi } from '../../cases/api/casesApi.js';
 import { designAnalysesApi as defaultAnalysesApi } from '../api/designAnalysesApi.js';
 import { designsApi as defaultDesignsApi } from '../api/designsApi.js';
 import { externalServicesApi as defaultExternalServicesApi } from '../api/externalServicesApi.js';
@@ -15,7 +15,7 @@ import { designIdOf, designSummary } from './designViewerData.js';
 import PhaseServicesSummary from './PhaseServicesSummary.jsx';
 import ClaimTypologyPanel from './typology/ClaimTypologyPanel.jsx';
 import ClaimTypologyQuestion from './typology/ClaimTypologyQuestion.jsx';
-import { caseAnalysisApi as defaultCaseAnalysisApi } from './typology/caseAnalysisApi.js';
+import { caseAnalysesApi as defaultCaseAnalysesApi } from '../../cases/api/caseAnalysesApi.js';
 import TutorPhaseNote from './typology/TutorPhaseNote.jsx';
 import { useClaimTypology } from './typology/useClaimTypology.js';
 import { useDesignViewer, VIEWER_STATUS } from './useDesignViewer.js';
@@ -27,7 +27,7 @@ const DEFAULT_APIS = Object.freeze({
   activitiesApi: defaultActivitiesApi,
   casesApi: defaultCasesApi,
   analysesApi: defaultAnalysesApi,
-  caseAnalysisApi: defaultCaseAnalysisApi,
+  caseAnalysesApi: defaultCaseAnalysesApi,
   externalServicesApi: defaultExternalServicesApi
 });
 
@@ -73,7 +73,7 @@ function ViewerNotice({ notice, onDismiss }) {
 function DesignViewerContent({ viewer, apis, openLink, onBack }) {
   const { t } = useTranslation();
   const { design, activities, languages, designCase, reload, replaceDesign } = viewer;
-  const typology = useClaimTypology(design, { analysesApi: apis.analysesApi, caseAnalysisApi: apis.caseAnalysisApi });
+  const typology = useClaimTypology(design, { analysesApi: apis.analysesApi, caseAnalysesApi: apis.caseAnalysesApi });
   const [servicesApi] = useState(() => createViewerServicesApi(apis.externalServicesApi));
   const [restoring, setRestoring] = useState(false);
   const [notice, setNotice] = useState(null);

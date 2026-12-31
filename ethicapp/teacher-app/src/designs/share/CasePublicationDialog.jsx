@@ -2,7 +2,7 @@ import { casePublicationSummary } from '@ethicapp/teacher-helpers/case-publicati
 import { useEffect, useId, useState } from 'react';
 import ModalDialog from '../../dashboard/corrections/ModalDialog.jsx';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import { casesApi as defaultCasesApi } from '../api/casesApi.js';
+import { casesApi as defaultCasesApi } from '../../cases/api/casesApi.js';
 import { designsApi as defaultDesignsApi } from '../api/designsApi.js';
 import { casePageTarget } from '../designLinks.js';
 import CaseRightsFields from './CaseRightsFields.jsx';

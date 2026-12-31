@@ -22,7 +22,7 @@ import {
   evidenceFactsById
 } from './claimTypology.js';
 import { designAnalysesApi as defaultAnalysesApi } from '../../api/designAnalysesApi.js';
-import { caseAnalysisApi as defaultCaseAnalysisApi } from './caseAnalysisApi.js';
+import { caseAnalysesApi as defaultCaseAnalysesApi } from '../../../cases/api/caseAnalysesApi.js';
 import { generateRefusalOutcome } from './typologyView.js';
 
 // What the panel holds before the first read, or when the read fails.
@@ -39,7 +39,7 @@ const NO_FACTS = Object.freeze({});
 
 // The statements of the evidence the typology cites, from the case's
 // evidence inventory; read again only when the document changes.
-async function factsFor({ caseAnalysisApi, caseId, document, factsCache }) {
+async function factsFor({ caseAnalysesApi, caseId, document, factsCache }) {
   const key = document ? JSON.stringify(document) : null;
   if (key === factsCache.current.key) {
     return factsCache.current.facts;
@@ -47,7 +47,7 @@ async function factsFor({ caseAnalysisApi, caseId, document, factsCache }) {
   let facts = NO_FACTS;
   if (caseId && citesEvidence(document)) {
     try {
-      const inventory = await caseAnalysisApi.get(caseId, EVIDENCE_INVENTORY_SERVICE_ID);
+      const inventory = await caseAnalysesApi.get(caseId, EVIDENCE_INVENTORY_SERVICE_ID);
       facts = evidenceFactsById(inventory?.document);
     } catch {
       // Without the inventory, the cited ids are shown alone.
@@ -58,16 +58,16 @@ async function factsFor({ caseAnalysisApi, caseId, document, factsCache }) {
 }
 
 // One read of the typology and the facts it cites.
-async function readTypology({ analysesApi, caseAnalysisApi, designId, caseId, factsCache }) {
+async function readTypology({ analysesApi, caseAnalysesApi, designId, caseId, factsCache }) {
   const selection = (await analysesApi.get(designId, CLAIM_TYPOLOGY_SERVICE_ID)) ?? EMPTY_SELECTION;
-  const facts = await factsFor({ caseAnalysisApi, caseId, document: selection.analysis?.document ?? null, factsCache });
+  const facts = await factsFor({ caseAnalysesApi, caseId, document: selection.analysis?.document ?? null, factsCache });
   return { loaded: true, loadFailed: false, selection, facts };
 }
 
 /**
  * @param {object|null} design - The design as GET /designs lists it (`id`,
  *     `caseId`, `userOwned`).
- * @param {{ analysesApi?: object, caseAnalysisApi?: object,
+ * @param {{ analysesApi?: object, caseAnalysesApi?: object,
  *     pollIntervalMs?: number, logger?: { error: Function } }} [options]
  * @returns {{
  *   visible: boolean, loaded: boolean, loadFailed: boolean,
@@ -84,7 +84,7 @@ async function readTypology({ analysesApi, caseAnalysisApi, designId, caseId, fa
  */
 export function useClaimTypology(design, {
   analysesApi = defaultAnalysesApi,
-  caseAnalysisApi = defaultCaseAnalysisApi,
+  caseAnalysesApi = defaultCaseAnalysesApi,
   pollIntervalMs = CLAIM_TYPOLOGY_POLL_INTERVAL_MS,
   logger = console
 } = {}) {
@@ -104,7 +104,7 @@ export function useClaimTypology(design, {
       return undefined;
     }
     let active = true;
-    readTypology({ analysesApi, caseAnalysisApi, designId, caseId, factsCache: factsRef }).then(
+    readTypology({ analysesApi, caseAnalysesApi, designId, caseId, factsCache: factsRef }).then(
       (next) => {
         if (active) {
           setRead(next);
@@ -121,7 +121,7 @@ export function useClaimTypology(design, {
       // A read that answers after the page closed is dropped.
       active = false;
     };
-  }, [analysesApi, caseAnalysisApi, caseId, designId, logger, owned, version]);
+  }, [analysesApi, caseAnalysesApi, caseId, designId, logger, owned, version]);
 
   const reload = useCallback(() => setVersion((value) => value + 1), []);
 

@@ -30,7 +30,7 @@ import { failureNotice } from '@ethicapp/teacher-helpers/design-action-feedback.
 import { isDesignShared, sharingState } from '../library/designsTable.js';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import { casesApi as defaultCasesApi } from '../api/casesApi.js';
+import { casesApi as defaultCasesApi } from '../../cases/api/casesApi.js';
 import { designsApi as defaultDesignsApi } from '../api/designsApi.js';
 import CasePublicationDialog from './CasePublicationDialog.jsx';
 import { SHARING_OUTCOMES, toggleDesignSharing } from './designPublication.js';

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import { CASE_SEARCH_MIN_LENGTH } from '../api/casesApi.js';
+import { CASE_SEARCH_MIN_LENGTH } from '../../cases/api/casesApi.js';
 import { casePageTarget } from '../designLinks.js';
 import { caseLabel } from './newDesignForm.js';
 import { useSearchResults } from './useSearchResults.js';
