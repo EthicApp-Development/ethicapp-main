@@ -2,7 +2,7 @@
 // that follow "Copiar código", an archive and a restore, or say why one
 // failed.
 //
-// The notices are the Designs page's (`design-action-feedback.js`, #978):
+// The notices are the Designs page's (`designActionFeedback.js`, #978):
 // plain data with a message key and its parameters, a tone, and the links
 // they offer. An activity notice's links carry the session's id as
 // `sessionId`. The page shows one notice at a time, for `NOTICE_TIMEOUT_MS`,

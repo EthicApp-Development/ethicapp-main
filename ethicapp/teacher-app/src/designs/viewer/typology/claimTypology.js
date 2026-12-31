@@ -153,7 +153,7 @@ export function claimTypologyView({ analysis, questions, unitsReason = null, tut
 
 // The translation key that explains an error code of the typology.
 // Analyses of cases and designs share the adapters' error codes, so the
-// mapping lives in one place (ERROR_KEYS in case-analyses.js).
+// mapping lives in one place (ERROR_KEYS in caseAnalyses.js).
 export function claimTypologyErrorKey(errorCode) {
   return caseAnalysisErrorKey(errorCode);
 }

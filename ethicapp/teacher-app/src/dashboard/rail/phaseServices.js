@@ -2,7 +2,7 @@
 // #1502): one entry per enabled service, with its name in the UI language,
 // a one-line digest of its settings and what its details show. The same
 // reading as the AngularJS phase-external-services-summary component, over
-// the helpers of service-configuration-summary.js.
+// the helpers of serviceConfigurationSummary.js.
 import {
   compactSettingsLine,
   phaseEnabledServiceIds,

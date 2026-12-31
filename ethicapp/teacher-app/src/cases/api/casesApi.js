@@ -90,9 +90,9 @@ function appendCaseFields(formData, caseData) {
  * (`{ authorFirstname, authorLastname, authorEmail }`), `visibility`,
  * `licenseCode`, `rightsStatus`, `languageCode`, `attributionText`,
  * `licenseNotes`, `permissionStatement`, `commercialSource`, `tags` (`{ id
- * }`), `videos` and `initialVideoIds` (case-videos-form.js), `documents`
- * and `initialDocumentKeys` (case-documents-form.js), and
- * `analysisEnabled` and `analysisSelection` (case-analysis-options.js).
+ * }`), `videos` and `initialVideoIds` (caseVideosForm.js), `documents`
+ * and `initialDocumentKeys` (caseDocumentsForm.js), and
+ * `analysisEnabled` and `analysisSelection` (caseAnalysisOptions.js).
  * @param {object} caseData
  * @returns {FormData}
  */
@@ -255,7 +255,7 @@ export function createCasesApi(api) {
      * }`, #780): `{ youtubeVideoId, url, metadata, availability }`. A failed
      * lookup rejects with its ApiError, whose `code` (invalid_url,
      * not_found, private, not_embeddable, not_configured, unavailable,
-     * throttled) names the message (case-videos-form.js).
+     * throttled) names the message (caseVideosForm.js).
      */
     async previewVideo(url) {
       return previewOf(await api.post('/cases/videos/preview', { url }), '/cases/videos/preview');
@@ -274,7 +274,7 @@ export function createCasesApi(api) {
      * A pasted Google document URL's preview (POST /cases/documents/preview
      * with `{ url }`, #791): `{ kind, product, id, resourceKey, url, name,
      * mimeType, modifiedTime }`. A failed check rejects with its ApiError,
-     * whose `code` names the message (case-documents-form.js).
+     * whose `code` names the message (caseDocumentsForm.js).
      */
     async previewDocument(url) {
       return previewOf(await api.post('/cases/documents/preview', { url }), '/cases/documents/preview');

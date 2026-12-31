@@ -8,7 +8,7 @@ const TONE_CLASSES = Object.freeze({
 
 /**
  * The notice after a row action, an import or a sharing change (#1553, epic
- * #1505), from design-action-feedback.js: what happened, with its links
+ * #1505), from designActionFeedback.js: what happened, with its links
  * ("Edit copy", "Undo", "View in My designs"), or why it failed. The live
  * region stays in the page, so screen readers announce each new notice.
  */
