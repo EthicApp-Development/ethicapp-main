@@ -1,6 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { browserLocation } from '../../../designs/designLinks.js';
 import { createDesignsApi } from '../../../designs/api/designsApi.js';
 import { createFakeClient, ok, refusal, renderAt } from '../../../designs/library/__tests__/designsTestSupport.jsx';
 import { createCasesApi } from '../../api/casesApi.js';
@@ -104,7 +103,6 @@ async function typeSearch(box, text) {
 describe('CasesLibraryPage', () => {
   beforeEach(() => {
     forgetCasesList();
-    vi.spyOn(browserLocation, 'assign').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -238,7 +236,6 @@ describe('CasesLibraryPage', () => {
 
     fireEvent.click(entry(openMenu(rowOf('Ética de datos')), 'cases_action_view'));
     expect(location()).toBe('/cases/1');
-    expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
   it('opens the editor', async () => {
@@ -247,7 +244,6 @@ describe('CasesLibraryPage', () => {
 
     fireEvent.click(within(rowOf('Ética de datos')).getByRole('button', { name: 'cases_action_edit' }));
     expect(location()).toBe('/cases/1/edit');
-    expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
   it('opens a new design with the case', async () => {
@@ -527,17 +523,17 @@ describe('CasesLibraryPage', () => {
 
   it('remembers its last URL for the case view\'s "← Cases"', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    expect(casesListTarget()).toEqual({ kind: 'react', to: '/cases' });
+    expect(casesListTarget()).toEqual('/cases');
     renderPage({ path: '/cases?status=shared' });
     await loaded();
-    expect(casesListTarget()).toEqual({ kind: 'react', to: '/cases?status=shared' });
+    expect(casesListTarget()).toEqual('/cases?status=shared');
 
     await typeSearch(searchBox(), 'Vac');
-    expect(casesListTarget()).toEqual({ kind: 'react', to: '/cases?status=shared&q=Vac' });
+    expect(casesListTarget()).toEqual('/cases?status=shared&q=Vac');
     fireEvent.click(tab('cases_tab_archived'));
-    expect(casesListTarget()).toEqual({ kind: 'react', to: '/cases?tab=archived' });
+    expect(casesListTarget()).toEqual('/cases?tab=archived');
 
     forgetCasesList();
-    expect(casesListTarget()).toEqual({ kind: 'react', to: '/cases' });
+    expect(casesListTarget()).toEqual('/cases');
   });
 });

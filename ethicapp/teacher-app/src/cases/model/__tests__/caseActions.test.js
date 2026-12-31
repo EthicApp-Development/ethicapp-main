@@ -17,7 +17,6 @@ import {
 } from '../index.js';
 import { libraryCases } from './modelFixtures.js';
 
-const ALL_REACT = Object.freeze({ library: true, view: true, editor: true });
 const ROW = Object.freeze({ id: 7, title: 'Vacunas' });
 
 function refusal(status, code) {
@@ -27,16 +26,16 @@ function refusal(status, code) {
 describe('caseActionPlan', () => {
   it('opens the editor, the case and the design form', () => {
     expect(caseActionPlan(ROW, { id: 'edit' })).toEqual({
-      kind: CASE_ACTION_KINDS.NAVIGATE, target: { kind: 'react', to: '/cases/7/edit' }
+      kind: CASE_ACTION_KINDS.NAVIGATE, target: '/cases/7/edit'
     });
-    expect(caseActionPlan(ROW, { id: 'replace-pdf' }).target).toEqual({ kind: 'react', to: '/cases/7/edit' });
-    expect(caseActionPlan(ROW, { id: 'view' }).target).toEqual({ kind: 'react', to: '/cases/7' });
-    expect(caseActionPlan(ROW, { id: 'new-design' }).target).toEqual({ kind: 'react', to: '/designs/new?caseId=7' });
+    expect(caseActionPlan(ROW, { id: 'replace-pdf' }).target).toEqual('/cases/7/edit');
+    expect(caseActionPlan(ROW, { id: 'view' }).target).toEqual('/cases/7');
+    expect(caseActionPlan(ROW, { id: 'new-design' }).target).toEqual('/designs/new?caseId=7');
   });
 
-  it('opens the React pages once their flags are on', () => {
-    expect(caseActionTarget(ROW, { id: 'edit' }, ALL_REACT)).toEqual({ kind: 'react', to: '/cases/7/edit' });
-    expect(caseActionTarget(ROW, { id: 'view' }, ALL_REACT)).toEqual({ kind: 'react', to: '/cases/7' });
+  it('gives the target of a navigating action, for a link', () => {
+    expect(caseActionTarget(ROW, { id: 'edit' })).toEqual('/cases/7/edit');
+    expect(caseActionTarget(ROW, { id: 'view' })).toEqual('/cases/7');
   });
 
   it('plans the requests: duplicate, duplicate to edit, archive, restore, delete and import', () => {
@@ -70,8 +69,7 @@ describe('the notices', () => {
     const [editCopy, showInMine] = importNotice(30, 'Copia').actions;
     const [undo] = archiveNotice(7, 'Vacunas').actions;
 
-    expect(caseNoticeActionPlan(editCopy)).toEqual({ kind: 'navigate', target: { kind: 'react', to: '/cases/30/edit' } });
-    expect(caseNoticeActionPlan(editCopy, ALL_REACT).target).toEqual({ kind: 'react', to: '/cases/30/edit' });
+    expect(caseNoticeActionPlan(editCopy)).toEqual({ kind: 'navigate', target: '/cases/30/edit' });
     expect(caseNoticeActionPlan(showInMine)).toEqual({ kind: 'show-tab', tab: 'mine' });
     expect(caseNoticeActionPlan(undo)).toMatchObject({ kind: 'set-archived', caseId: 7, archived: false });
     expect(caseNoticeActionPlan({ id: 'other' })).toBeNull();

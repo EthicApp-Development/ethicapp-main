@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import DesignLink from '../../designs/DesignLink.jsx';
 import { designsLibraryTarget } from '../../designs/designLinks.js';
 import { useVisibleCount } from '../../designs/library/useVisibleCount.js';
 import {
@@ -44,7 +43,7 @@ function ActivitiesTabs({ activeTab, counts, loaded }) {
           return (
             <li key={tab} className="nav-item">
               <Link
-                to={activitiesPageTarget({ tab }).to}
+                to={activitiesPageTarget({ tab })}
                 className={`nav-link${active ? ' active' : ''}`}
                 aria-current={active ? 'page' : undefined}
               >
@@ -106,15 +105,15 @@ export default function ActivitiesPage({ services = ACTIVITIES_PAGE_SERVICES }) 
           </h2>
           <p className="activities-page-role">
             {t('activities_page_role')}{' '}
-            <DesignLink target={designsLibraryTarget()} className="activities-page-design-link">
+            <Link to={designsLibraryTarget()} className="activities-page-design-link">
               {t('activities_page_design_link')}{' '}<span aria-hidden="true">→</span>
-            </DesignLink>
+            </Link>
           </p>
         </div>
         <div className="activities-page-actions">
-          <DesignLink target={activityLaunchTarget()} className="btn btn-primary">
+          <Link to={activityLaunchTarget()} className="btn btn-primary">
             <i className="fa fa-rocket" aria-hidden="true" /> {t('activities_launch')}
-          </DesignLink>
+          </Link>
         </div>
       </header>
 

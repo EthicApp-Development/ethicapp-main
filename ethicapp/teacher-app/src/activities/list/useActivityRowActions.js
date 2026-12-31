@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
 import { useLatest } from '../../dashboard/bar/useLatest.js';
-import { followTarget } from '../../designs/designLinks.js';
 import { useTimedNotice } from '../../designs/library/useTimedNotice.js';
 import {
   NOTICE_TIMEOUT_MS,
@@ -108,7 +107,7 @@ export function useActivityRowActions({ activitiesApi, currentTab, showTab, onAr
     }
     const plan = rowActionPlan(row, action);
     if (plan?.kind === ROW_ACTION_KINDS.NAVIGATE) {
-      followTarget(plan.target, navigate);
+      navigate(plan.target);
     } else if (plan?.kind === ROW_ACTION_KINDS.COPY_CODE) {
       copyCode(row);
     } else if (plan?.kind === ROW_ACTION_KINDS.SET_ARCHIVED) {

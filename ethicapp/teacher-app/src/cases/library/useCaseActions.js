@@ -1,7 +1,6 @@
 import { SHARE_SWITCH_FAILED, SHARE_SWITCH_SAVED, toggleCaseShareSwitch } from './caseShareSwitch.js';
 import { useCallback, useRef, useState } from 'react';
 import { useLatest } from '../../dashboard/bar/useLatest.js';
-import { followTarget } from '../../designs/designLinks.js';
 import { useTimedNotice } from '../../designs/library/useTimedNotice.js';
 import { caseEditorTarget } from '../caseLinks.js';
 import {
@@ -147,7 +146,7 @@ export function useCaseActions({ casesApi, cases, reload, showTab, navigate }) {
     await reload();
     if (thenEdit) {
       if (copy?.id) {
-        followTarget(caseEditorTarget(copy.id), navigate);
+        navigate(caseEditorTarget(copy.id));
       }
       return;
     }
@@ -200,7 +199,7 @@ export function useCaseActions({ casesApi, cases, reload, showTab, navigate }) {
   const runPlan = useCallback((plan) => {
     switch (plan?.kind) {
       case CASE_ACTION_KINDS.NAVIGATE:
-        followTarget(plan.target, navigate);
+        navigate(plan.target);
         break;
       case CASE_ACTION_KINDS.DUPLICATE:
         withBusy(plan.caseId, () => duplicate(plan));

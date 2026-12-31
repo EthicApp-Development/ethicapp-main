@@ -12,8 +12,7 @@
 // notice that says so (`returnToCasesList`): the notice travels in the
 // router's state, and the library shows it when it opens
 // (`CASES_LIST_NOTICE_STATE`).
-import { followTarget } from '../../designs/designLinks.js';
-import { CASE_LINK_PAGES, casesLibraryTarget } from '../caseLinks.js';
+import { casesLibraryTarget } from '../caseLinks.js';
 import { casesQueryFromSearch } from '../model/index.js';
 
 let lastQuery = {};
@@ -31,11 +30,10 @@ export function rememberCasesList(search) {
 
 /**
  * The library as the teacher last left it in this page load, else "My
- * cases": a target of caseLinks.js, for `DesignLink` or `followTarget`.
- * @param {object} [pages] - The page flags of caseLinks.js, all on.
+ * cases": a target of caseLinks.js.
  */
-export function casesListTarget(pages = CASE_LINK_PAGES) {
-  return casesLibraryTarget(lastQuery, pages);
+export function casesListTarget() {
+  return casesLibraryTarget(lastQuery);
 }
 
 /** The key of the router state that carries a notice to the library. */
@@ -47,15 +45,14 @@ export const CASES_LIST_NOTICE_STATE = 'casesListNotice';
  * caseNotices.js), as the case view does after a delete.
  * @param {(to: string, options?: object) => void} navigate - The router's.
  * @param {{ notice?: object|null }} [options]
- * @param {object} [pages] - The page flags of caseLinks.js, all on.
  */
-export function returnToCasesList(navigate, { notice = null } = {}, pages = CASE_LINK_PAGES) {
-  const target = casesListTarget(pages);
-  if (target.kind === 'react' && notice) {
-    navigate(target.to, { state: { [CASES_LIST_NOTICE_STATE]: notice } });
+export function returnToCasesList(navigate, { notice = null } = {}) {
+  const target = casesListTarget();
+  if (notice) {
+    navigate(target, { state: { [CASES_LIST_NOTICE_STATE]: notice } });
     return;
   }
-  followTarget(target, navigate);
+  navigate(target);
 }
 
 /** Forgets the last URL, for tests. */

@@ -1,5 +1,5 @@
+import { Link } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import DesignLink from '../../designs/DesignLink.jsx';
 import { casePageTarget } from '../caseLinks.js';
 import CaseRowMenu from './CaseRowMenu.jsx';
 import { labelText } from './labelText.js';
@@ -17,7 +17,7 @@ export function CaseTitleCell({ row }) {
 
   return (
     <td className="cases-cell cases-cell-case">
-      <DesignLink target={casePageTarget(row.id)} className="cases-row-title">{row.title}</DesignLink>
+      <Link to={casePageTarget(row.id)} className="cases-row-title">{row.title}</Link>
       <span className="cases-row-meta">{row.meta.map((part) => labelText(t, part)).join(' · ')}</span>
     </td>
   );

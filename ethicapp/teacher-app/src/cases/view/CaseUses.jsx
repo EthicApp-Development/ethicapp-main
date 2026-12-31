@@ -1,4 +1,4 @@
-import DesignLink from '../../designs/DesignLink.jsx';
+import { Link } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
 
 /**
@@ -29,9 +29,9 @@ export default function CaseUses({ uses, failed }) {
         <ul className="case-view-uses-designs">
           {uses.designs.map((design) => (
             <li key={design.id} className="case-view-uses-design">
-              <DesignLink target={design.target} className="case-view-uses-link">
+              <Link to={design.target} className="case-view-uses-link">
                 {design.title || t('case_view_uses_untitled')}
-              </DesignLink>
+              </Link>
               {design.archived && <span className="case-view-uses-archived">{t('case_view_uses_design_archived')}</span>}
             </li>
           ))}

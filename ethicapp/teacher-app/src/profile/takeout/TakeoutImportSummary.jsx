@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import DesignLink from '../../designs/DesignLink.jsx';
+import { Link } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { summaryLinkTarget } from './summaryLinks.js';
 
@@ -31,7 +31,7 @@ function ItemRow({ row, kind, seeKey, children }) {
     <li className={row.failed ? 'text-danger' : undefined}>
       <strong>{row.title || t('takeout_import_untitled')}</strong>
       {' — '}{t(row.outcomeKey)}
-      {target && <> <DesignLink target={target}>{t(seeKey)}</DesignLink></>}
+      {target && <> <Link to={target}>{t(seeKey)}</Link></>}
       {children}
     </li>
   );

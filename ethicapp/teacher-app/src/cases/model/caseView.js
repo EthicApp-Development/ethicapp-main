@@ -21,7 +21,7 @@ import { findImportedCopy, importedCopiesBySource } from './caseStatus.js';
 import { languageNamesByCode } from './casesTable.js';
 import { buildCaseView, isCaseAuthor } from './caseViewBuilder.js';
 import { designViewerTarget, newDesignTarget } from '../../designs/designLinks.js';
-import { CASE_LINK_PAGES, casePageTarget } from '../caseLinks.js';
+import { casePageTarget } from '../caseLinks.js';
 
 export {
   CASE_VIEW_ACTION_IMPORT,
@@ -50,11 +50,11 @@ function withTarget(item, target) {
   return copy;
 }
 
-function primaryWithTarget(primary, pages) {
+function primaryWithTarget(primary) {
   if (!primary || primary.copyId === undefined || primary.copyId === null) {
     return primary;
   }
-  return withTarget(primary, casePageTarget(primary.copyId, pages));
+  return withTarget(primary, casePageTarget(primary.copyId));
 }
 
 function usesWithTargets(uses) {
@@ -84,7 +84,6 @@ function usesWithTargets(uses) {
  * @param {object[]} [input.licenses] - GET /licenses (casesApi.licenses),
  *     for the rights tab's license name and link.
  * @param {string} [input.uiLanguage] - "es_CL" or "en_US", for `createdOn`.
- * @param {object} [input.pages] - The page flags of caseLinks.js, all on.
  */
 export function caseViewModel({
   caseItem,
@@ -93,8 +92,7 @@ export function caseViewModel({
   ownCases = [],
   languages = [],
   licenses = [],
-  uiLanguage = 'en_US',
-  pages = CASE_LINK_PAGES
+  uiLanguage = 'en_US'
 }) {
   const isAuthor = isCaseAuthor(caseItem, profile, uses);
   const view = buildCaseView({
@@ -109,7 +107,7 @@ export function caseViewModel({
   return {
     ...view,
     newDesign: view.newDesign ? withTarget(view.newDesign, newDesignTarget({ caseId: view.id })) : null,
-    primary: primaryWithTarget(view.primary, pages),
+    primary: primaryWithTarget(view.primary),
     uses: usesWithTargets(view.uses)
   };
 }

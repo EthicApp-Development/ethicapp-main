@@ -4,7 +4,7 @@ import ModalDialog from '../../dashboard/corrections/ModalDialog.jsx';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { casesApi as defaultCasesApi } from '../../cases/api/casesApi.js';
 import { designsApi as defaultDesignsApi } from '../api/designsApi.js';
-import { casePageTarget, targetHref } from '../designLinks.js';
+import { casePageTarget } from '../designLinks.js';
 import CaseRightsFields from './CaseRightsFields.jsx';
 import {
   VISIBILITY_OPTIONS,
@@ -13,6 +13,7 @@ import {
   publishesCase,
   withRightsStatus
 } from './caseSharingForm.js';
+import { reactHref } from '../../shell/navigation.js';
 
 function useCaseAndLicenses(caseId, { casesApi, designsApi }) {
   const [state, setState] = useState({ status: 'loading', caseItem: null, licenses: [] });
@@ -184,7 +185,7 @@ export default function CasePublicationDialog({
           <p>
             {/* The case page (casePageTarget), opened in a new tab. */}
             <a
-              href={targetHref(casePageTarget(loaded.caseItem.id))}
+              href={reactHref(casePageTarget(loaded.caseItem.id))}
               className="btn btn-outline-secondary btn-sm"
               target="_blank"
               rel="noopener noreferrer"

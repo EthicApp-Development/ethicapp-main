@@ -1,4 +1,4 @@
-import DesignLink from '../../designs/DesignLink.jsx';
+import { Link } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import CaseRowMenu from '../library/CaseRowMenu.jsx';
 
@@ -21,14 +21,14 @@ export default function CaseViewActions({ view, busy, onRun }) {
   return (
     <div className="case-view-actions">
       {newDesign && (
-        <DesignLink target={newDesign.target} className="btn btn-outline-secondary case-view-new-design" data-action={newDesign.id}>
+        <Link to={newDesign.target} className="btn btn-outline-secondary case-view-new-design" data-action={newDesign.id}>
           <i className={newDesign.icon} aria-hidden="true" /> {t(newDesign.key)}
-        </DesignLink>
+        </Link>
       )}
       {primary?.target && (
-        <DesignLink target={primary.target} className="btn btn-outline-secondary case-view-primary case-view-view-copy" data-action={primary.id}>
+        <Link to={primary.target} className="btn btn-outline-secondary case-view-primary case-view-view-copy" data-action={primary.id}>
           <i className={primary.icon} aria-hidden="true" /> {t(primary.key)}
-        </DesignLink>
+        </Link>
       )}
       {primary && !primary.target && (
         <button type="button" className="btn btn-primary case-view-primary" data-action={primary.id} disabled={busy} onClick={() => onRun(primary)}>

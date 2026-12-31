@@ -1,9 +1,7 @@
 // @vitest-environment node
-// Where the activities pages lead, with each page's flag off and on (#1578).
+// Where the activities pages lead (#1578).
 import { describe, expect, it } from 'vitest';
 import {
-  ACTIVITY_LINK_PAGES,
-  REACT_ACTIVITY_PAGES,
   activitiesPageTarget,
   activityDashboardTarget,
   activityLaunchTarget,
@@ -13,55 +11,28 @@ import {
   homeActivityTargets
 } from '../index.js';
 
-const ALL_REACT = Object.freeze({ activities: true, reports: true });
-
 describe('the activities pages\' links', () => {
-  it('lead to the React Activities and reports pages', () => {
-    expect(REACT_ACTIVITY_PAGES).toEqual({ activities: true, reports: true });
-    expect(ACTIVITY_LINK_PAGES).toEqual({ activities: true, reports: true });
-    expect(activitiesPageTarget()).toEqual({ kind: 'react', to: '/activities' });
-    expect(activitiesPageTarget({ tab: 'archived', query: 'salud' })).toEqual({ kind: 'react', to: '/activities?tab=archived&q=salud' });
-    expect(activityReportsTarget(12)).toEqual({ kind: 'react', to: '/activities/12/reports' });
+  it('lead to the Activities page with its URL state, and to the reports page', () => {
+    expect(activitiesPageTarget()).toEqual('/activities');
+    expect(activitiesPageTarget({ tab: 'archived', query: 'salud' })).toEqual('/activities?tab=archived&q=salud');
+    expect(activitiesPageTarget({ tab: 'finished' })).toEqual('/activities?tab=finished');
+    expect(activitiesPageTarget({ status: 'not-started' })).toEqual('/activities?status=not-started');
+    expect(activityReportsTarget(12)).toEqual('/activities/12/reports');
   });
 
-  it('lead to the AngularJS Activities page with its flag off', () => {
-    const angularOnly = { activities: false, reports: false };
-    expect(activitiesPageTarget({}, angularOnly)).toEqual({ kind: 'angular', href: '/home#!/activities' });
-    expect(activitiesPageTarget({ tab: 'archived', query: 'salud' }, angularOnly)).toEqual({ kind: 'angular', href: '/home#!/activities?tab=archived&q=salud' });
-  });
-
-  it('lead to the React pages once their flags are on', () => {
-    expect(activitiesPageTarget({ tab: 'finished' }, ALL_REACT)).toEqual({ kind: 'react', to: '/activities?tab=finished' });
-    expect(activitiesPageTarget({ status: 'not-started' }, ALL_REACT)).toEqual({ kind: 'react', to: '/activities?status=not-started' });
-    expect(activityReportsTarget(12, ALL_REACT)).toEqual({ kind: 'react', to: '/activities/12/reports' });
-  });
-
-  it('turn each page on by its own flag', () => {
-    const reportsOnly = { activities: false, reports: true };
-
-    expect(activityReportsTarget(12, reportsOnly).kind).toBe('react');
-    expect(activitiesPageTarget({}, reportsOnly).kind).toBe('angular');
-  });
-
-  it('keep the dashboard, the launch wizard, the design viewer and the case view on React, whatever the flags', () => {
-    expect(activityDashboardTarget(12)).toEqual({ kind: 'react', to: '/activities/12' });
-    expect(activityLaunchTarget(41)).toEqual({ kind: 'react', to: '/activities/new/41' });
-    expect(activityLaunchTarget()).toEqual({ kind: 'react', to: '/activities/new' });
-    expect(designViewerTarget(41)).toEqual({ kind: 'react', to: '/designs/41' });
-    expect(casePageTarget(7)).toEqual({ kind: 'react', to: '/cases/7' });
+  it('lead to the dashboard, the launch wizard, the design viewer and the case view', () => {
+    expect(activityDashboardTarget(12)).toEqual('/activities/12');
+    expect(activityLaunchTarget(41)).toEqual('/activities/new/41');
+    expect(activityLaunchTarget()).toEqual('/activities/new');
+    expect(designViewerTarget(41)).toEqual('/designs/41');
+    expect(casePageTarget(7)).toEqual('/cases/7');
   });
 
   it('give the home its links to the Activities page', () => {
-    expect(homeActivityTargets()).toEqual(homeActivityTargets(ALL_REACT));
-    expect(homeActivityTargets({ activities: false, reports: false, launchWizard: false })).toEqual({
-      ongoing: { kind: 'angular', href: '/home#!/activities' },
-      notStarted: { kind: 'angular', href: '/home#!/activities?status=not-started' },
-      finished: { kind: 'angular', href: '/home#!/activities?tab=finished' }
-    });
-    expect(homeActivityTargets(ALL_REACT)).toEqual({
-      ongoing: { kind: 'react', to: '/activities' },
-      notStarted: { kind: 'react', to: '/activities?status=not-started' },
-      finished: { kind: 'react', to: '/activities?tab=finished' }
+    expect(homeActivityTargets()).toEqual({
+      ongoing: '/activities',
+      notStarted: '/activities?status=not-started',
+      finished: '/activities?tab=finished'
     });
   });
 });

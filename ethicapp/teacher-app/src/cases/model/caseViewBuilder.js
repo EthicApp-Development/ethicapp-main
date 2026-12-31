@@ -26,8 +26,9 @@ import {
   statusLabel,
 } from './casesTable.js';
 import { newDesignFromCaseHref } from './newDesignFromCase.js';
-import { designViewerTarget, targetHref } from '../../designs/designLinks.js';
+import { designViewerTarget } from '../../designs/designLinks.js';
 import { casePageTarget } from '../caseLinks.js';
+import { reactHref } from '../../shell/navigation.js';
 
 export const CASE_VIEW_ACTION_IMPORT = 'import';
 export const CASE_VIEW_ACTION_VIEW_COPY = 'view-copy';
@@ -169,7 +170,7 @@ export function caseViewActions(statusInfo, {
     if (copyId !== null) {
       return {
         primary: action(CASE_VIEW_ACTION_VIEW_COPY, 'case_view_action_view_copy',
-          'fa-solid fa-check', { href: targetHref(casePageTarget(copyId)), copyId }),
+          'fa-solid fa-check', { href: reactHref(casePageTarget(copyId)), copyId }),
         menu: [],
       };
     }
@@ -283,7 +284,7 @@ function designLinks(ownDesigns) {
       id:       idOf(design.id),
       title:    textOf(design.title) || null,
       archived: design.archived === true,
-      href:     targetHref(designViewerTarget(idOf(design.id))),
+      href:     reactHref(designViewerTarget(idOf(design.id))),
     }));
 }
 

@@ -21,14 +21,7 @@ import {
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import DesignLink from '../DesignLink.jsx';
-import {
-  designEditorTarget,
-  designViewerTarget,
-  followTarget,
-  launchWizardTarget,
-  newDesignTarget
-} from '../designLinks.js';
+import { designEditorTarget, designViewerTarget, launchWizardTarget, newDesignTarget } from '../designLinks.js';
 import DeleteDesignDialog from './DeleteDesignDialog.jsx';
 import DesignNotice from './DesignNotice.jsx';
 import { DESIGNS_AREA_SERVICES } from './libraryServices.js';
@@ -105,10 +98,10 @@ export default function DesignsLibraryPage({ services = DESIGNS_AREA_SERVICES })
     switch (action.id) {
       case ROW_ACTION_EDIT:
       case ROW_ACTION_FIX:
-        followTarget(designEditorTarget(row.id), navigate);
+        navigate(designEditorTarget(row.id));
         break;
       case ROW_ACTION_VIEW:
-        followTarget(designViewerTarget(row.id), navigate);
+        navigate(designViewerTarget(row.id));
         break;
       case ROW_ACTION_DUPLICATE:
         actions.duplicate(row.id);
@@ -142,7 +135,7 @@ export default function DesignsLibraryPage({ services = DESIGNS_AREA_SERVICES })
   const runNoticeAction = (action) => {
     dismissNotice();
     if (action?.id === NOTICE_ACTION_EDIT_COPY) {
-      followTarget(designEditorTarget(action.designId), navigate);
+      navigate(designEditorTarget(action.designId));
     } else if (action?.id === NOTICE_ACTION_SHOW_IN_MINE) {
       libraryQuery.selectTab(DESIGNS_TAB_MINE);
     } else if (action?.id === NOTICE_ACTION_UNDO_ARCHIVE) {
@@ -161,16 +154,16 @@ export default function DesignsLibraryPage({ services = DESIGNS_AREA_SERVICES })
           </h2>
           <p className="designs-page-role">
             {t('designs_page_role')}{' '}
-            <DesignLink target={launchWizardTarget()} className="designs-page-launch-link">
+            <Link to={launchWizardTarget()} className="designs-page-launch-link">
               {t('designs_page_launch_link')}{' '}<span aria-hidden="true">→</span>
-            </DesignLink>
+            </Link>
           </p>
         </div>
         <div className="designs-page-actions">
           <button type="button" className="btn btn-outline-secondary" onClick={() => libraryQuery.selectTab(DESIGNS_TAB_SHARED)}>
             <i className="fa-solid fa-download" aria-hidden="true" /> {t('designs_import_shared')}
           </button>
-          <Link to={newDesignTarget().to} className="btn btn-primary">
+          <Link to={newDesignTarget()} className="btn btn-primary">
             <i className="fa fa-plus" aria-hidden="true" /> {t('designs_new')}
           </Link>
         </div>

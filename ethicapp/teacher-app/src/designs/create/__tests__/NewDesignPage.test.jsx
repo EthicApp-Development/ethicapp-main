@@ -1,7 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShellDataContext } from '../../../shell/ShellDataContext.js';
-import { browserLocation } from '../../designLinks.js';
 import {
   createFakeClient,
   ok,
@@ -47,7 +46,6 @@ const selectedCaseLink = () => screen.getByText('design_associated_case_current'
 
 describe('NewDesignPage', () => {
   beforeEach(() => {
-    vi.spyOn(browserLocation, 'assign').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -72,7 +70,6 @@ describe('NewDesignPage', () => {
     submit();
 
     await waitFor(() => expect(location()).toBe('/designs/77/edit'));
-    expect(browserLocation.assign).not.toHaveBeenCalled();
     const [creation] = fake.callsTo('POST', '/designs');
     expect(creation.body).toMatchObject({ caseId: null, tagIds: [], languageCode: 'en_US' });
     expect(creation.body.design).toMatchObject({ schemaVersion: 'ethicapp-design/v2', title: 'Truth and friendship' });
@@ -171,7 +168,6 @@ describe('NewDesignPage', () => {
     submit();
     expect(await screen.findByRole('alert')).toHaveTextContent('save_design_case_not_available');
     expect(screen.getByText('design_no_case_associated')).toBeInTheDocument();
-    expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
   it('says when the design could not be created', async () => {

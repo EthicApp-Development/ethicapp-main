@@ -1,5 +1,5 @@
+import { Link } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import DesignLink from '../../designs/DesignLink.jsx';
 import { casePageTarget } from '../caseLinks.js';
 import { CASE_IMPORT_STATE_IMPORTABLE, CASE_IMPORT_STATE_IMPORTED } from '../model/index.js';
 import { CaseTitleCell } from './CaseRow.jsx';
@@ -31,25 +31,25 @@ function SharedCaseActions({ row, busy, onImport }) {
           <span className="cases-shared-imported-label">
             <i className="fa-solid fa-check" aria-hidden="true" /> {t('cases_shared_imported')}
           </span>
-          <DesignLink
-            target={casePageTarget(row.copyId)}
+          <Link
+            to={casePageTarget(row.copyId)}
             className="cases-shared-view-copy"
             data-action="view-copy"
             aria-label={`${t('cases_shared_view_copy')}: ${row.title}`}
           >
             {t('cases_shared_view_copy')}
-          </DesignLink>
+          </Link>
         </span>
       )}
       {row.newDesignTarget && (
-        <DesignLink
-          target={row.newDesignTarget}
+        <Link
+          to={row.newDesignTarget}
           className="btn btn-link btn-sm cases-shared-new-design"
           data-action="new-design"
           aria-label={`${t('cases_new_design_action')}: ${row.title}`}
         >
           <i className="fa-solid fa-plus" aria-hidden="true" /> {t('cases_new_design_action')}
-        </DesignLink>
+        </Link>
       )}
     </td>
   );

@@ -45,21 +45,19 @@ describe('DesignViewer', () => {
   });
 
   it('launches the design in the React wizard (#1581)', async () => {
-    const { assignLocation } = renderViewer();
+    renderViewer();
     await heading();
 
     fireEvent.click(screen.getByRole('button', { name: 'Lanzar Actividad' }));
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/activities\/new\/7$/);
-    expect(assignLocation).not.toHaveBeenCalled();
   });
 
   it('edits the design in the React editor', async () => {
-    const { assignLocation } = renderViewer();
+    renderViewer();
     await heading();
 
     fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/designs\/7\/edit$/);
-    expect(assignLocation).not.toHaveBeenCalled();
   });
 
   it('offers "Fix" and no launch for a design with errors, with their count', async () => {
@@ -176,13 +174,12 @@ describe('DesignViewer', () => {
   });
 
   it('says a design the teacher cannot read is unavailable', async () => {
-    const { assignLocation } = renderViewer({ designId: 8 });
+    renderViewer({ designId: 8 });
 
     expect(await screen.findByRole('heading', { name: 'Diseño no disponible' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Volver a la página anterior' }));
     expect(await screen.findByText('Biblioteca')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/designs$/);
-    expect(assignLocation).not.toHaveBeenCalled();
   });
 
   it('says an id that is none is unavailable, without asking the server', () => {

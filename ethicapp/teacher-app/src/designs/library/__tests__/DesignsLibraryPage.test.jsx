@@ -1,6 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { browserLocation } from '../../designLinks.js';
 import DesignsLibraryPage from '../DesignsLibraryPage.jsx';
 import {
   createFakeClient,
@@ -30,7 +29,6 @@ const loaded = () => waitFor(() => expect(tab('designs_tab_mine')).toHaveAccessi
 
 describe('DesignsLibraryPage', () => {
   beforeEach(() => {
-    vi.spyOn(browserLocation, 'assign').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -91,7 +89,6 @@ describe('DesignsLibraryPage', () => {
 
     fireEvent.click(within(ready).getByRole('button', { name: 'designs_action_edit', exact: true }));
     expect(location()).toBe('/designs/1/edit');
-    expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
   it('keeps the tab in the URL, and its links drop the filters', async () => {

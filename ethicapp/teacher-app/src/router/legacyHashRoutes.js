@@ -1,6 +1,5 @@
 // Old links into the AngularJS teacher app, `/home#!<route>` (#1622, epic
-// #1506): bookmarks, links in e-mails, and the `{ kind: 'angular' }` targets
-// and `angularRoute` entries that src/shell/navigation.js still builds.
+// #1506): bookmarks and links in e-mails; the teacher app itself builds none.
 // `GET /home` answers `302 /teacher/` (backend/controllers/teacher-home.js),
 // and the browser keeps the fragment across a redirect whose Location has
 // none, so such a link arrives as `/teacher/#!<route>`. Before the router

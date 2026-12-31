@@ -1,6 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { browserLocation } from '../../../designs/designLinks.js';
 import { createDesignsApi } from '../../../designs/api/designsApi.js';
 import {
   createFakeClient,
@@ -66,7 +65,6 @@ const notice = () => screen.getAllByRole('status').find((region) => region.class
 
 describe('ActivitiesPage', () => {
   beforeEach(() => {
-    vi.spyOn(browserLocation, 'assign').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -213,7 +211,6 @@ describe('ActivitiesPage', () => {
     expect(entry(bareMenu, 'activities_action_view_case')).toHaveTextContent('activities_meta_no_case');
     fireEvent.click(entry(bareMenu, 'activities_action_view_case'));
     expect(screen.getByRole('menu')).toBeInTheDocument();
-    expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
   it('opens the reports page through the router', async () => {
@@ -230,7 +227,6 @@ describe('ActivitiesPage', () => {
 
     fireEvent.click(entry(openMenu(rowOf('Waiting')), 'activities_action_view_case'));
     expect(location()).toBe('/cases/7');
-    expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
   it('opens the dashboard through the router', async () => {
@@ -247,7 +243,6 @@ describe('ActivitiesPage', () => {
 
     fireEvent.click(entry(openMenu(rowOf('Done')), 'activities_action_launch_again'));
     expect(location()).toBe('/activities/new/43');
-    expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
   it('opens the reports page from Terminadas through the router', async () => {

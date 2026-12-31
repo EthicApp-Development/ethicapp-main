@@ -8,7 +8,6 @@ import { I18nContext } from '@ethicapp/shared/i18n/i18nContext.js';
 import { createCatalogTranslator } from '@ethicapp/shared/i18n/translator.js';
 import { ApiError } from '../../../api/apiError.js';
 import { TEACHER_CATALOGS } from '../../../i18n/catalogs.js';
-import { browserLocation } from '../../designLinks.js';
 import { DesignViewer } from '../DesignViewerPage.jsx';
 import { ownDesign } from './viewerFixtures.js';
 
@@ -59,11 +58,9 @@ export function fakeApis({
 
 /**
  * Renders the viewer of `designId`, in Spanish, with `apis`, at
- * `/designs/:id`, beside a stand-in library at `/designs`. Full
- * navigations (AngularJS pages) go to `assignLocation`.
+ * `/designs/:id`, beside a stand-in library at `/designs`.
  */
 export function renderViewer({ designId = 7, apis = fakeApis() } = {}) {
-  const assignLocation = vi.spyOn(browserLocation, 'assign').mockImplementation(() => {});
   // The router's path, for the tests of in-app navigation.
   const LocationProbe = () => <output data-testid="location">{useLocation().pathname}</output>;
   const view = render(
@@ -77,5 +74,5 @@ export function renderViewer({ designId = 7, apis = fakeApis() } = {}) {
       </MemoryRouter>
     </I18nContext.Provider>
   );
-  return { ...view, apis, assignLocation };
+  return { ...view, apis };
 }

@@ -5,13 +5,13 @@ import { summaryLinkTarget } from '../summaryLinks.js';
 
 describe('summaryLinkTarget', () => {
   it('leads a case to the React case library, on its Archived tab for an archived one', () => {
-    expect(summaryLinkTarget('cases', '/teacher/cases')).toEqual({ kind: 'react', to: '/cases' });
-    expect(summaryLinkTarget('cases', '/teacher/cases?tab=archived')).toEqual({ kind: 'react', to: '/cases?tab=archived' });
+    expect(summaryLinkTarget('cases', '/teacher/cases')).toEqual('/cases');
+    expect(summaryLinkTarget('cases', '/teacher/cases?tab=archived')).toEqual('/cases?tab=archived');
   });
 
   it('leads a design to the React designs library, on its Archived tab for an archived one', () => {
-    expect(summaryLinkTarget('designs', '/teacher/designs')).toEqual({ kind: 'react', to: '/designs' });
-    expect(summaryLinkTarget('designs', '/teacher/designs?tab=archived')).toEqual({ kind: 'react', to: '/designs?tab=archived' });
+    expect(summaryLinkTarget('designs', '/teacher/designs')).toEqual('/designs');
+    expect(summaryLinkTarget('designs', '/teacher/designs?tab=archived')).toEqual('/designs?tab=archived');
   });
 
   it('links nothing for a row without a link', () => {
@@ -26,7 +26,7 @@ describe('summaryLinkTarget', () => {
     };
     const view = takeoutImportSummaryView(summary, { cases: new Set(['c']), designs: new Set() });
 
-    expect(summaryLinkTarget('cases', view.cases[0].link)).toEqual({ kind: 'react', to: '/cases?tab=archived' });
-    expect(summaryLinkTarget('designs', view.designs[0].link)).toEqual({ kind: 'react', to: '/designs' });
+    expect(summaryLinkTarget('cases', view.cases[0].link)).toEqual('/cases?tab=archived');
+    expect(summaryLinkTarget('designs', view.designs[0].link)).toEqual('/designs');
   });
 });

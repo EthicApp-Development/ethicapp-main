@@ -40,17 +40,17 @@ Plain functions, no React; `model/index.js` exports them all.
 
 ### Links (`activityLinks.js`)
 
-Every link the activities pages draw goes through a target function, as `src/designs/designLinks.js` does. A target is `{ kind: 'react', to }` or `{ kind: 'angular', href }`; `DesignLink` draws one and `followTarget` goes to one (`src/designs/`).
+Every link the activities pages draw goes through a target function, as `src/designs/designLinks.js` does. A target is a router path below `/teacher/`; the router's `<Link to>` draws one and `navigate` goes to one.
 
 | Function | Leads to |
 | --- | --- |
-| `activitiesPageTarget({ tab, status, query })` | `/activities[?…]` (React since #1579); `/home#!/activities[?…]` with the `activities` flag off |
-| `activityReportsTarget(id)` | `/activities/:id/reports` (React since #1580, `reports` on) |
-| `activityLaunchTarget(designId?)` | `/activities/new[/:id]`, React since #1581 |
-| `activityDashboardTarget(id)` | `/activities/:id`, React since #1535 |
+| `activitiesPageTarget({ tab, status, query })` | `/activities[?…]` (#1579) |
+| `activityReportsTarget(id)` | `/activities/:id/reports` (#1580) |
+| `activityLaunchTarget(designId?)` | `/activities/new[/:id]` (#1581) |
+| `activityDashboardTarget(id)` | `/activities/:id` (#1535) |
 | `designViewerTarget(id)`, `casePageTarget(id)` | `/designs/:id`; the case's page, `/cases/:id` (`src/cases/caseLinks.js`) |
 
-`REACT_ACTIVITY_PAGES` holds the flags `activities` and `reports`, both on, and `ACTIVITY_LINK_PAGES` gathers them; the targets of those pages take a `pages` argument, and with a flag off they give the `/home#!/...` hash route. That branch is the mechanism the pages used while they moved to React, shared with `src/cases/caseLinks.js` and the shell's `angularRoute`; epic #1506 removes it with `/home`. The tests pass the flags they want. The dashboard bar's "Activity reports" also goes through `activityReportsTarget`.
+The dashboard bar's "Activity reports" also goes through `activityReportsTarget`.
 
 ### Rows by tab (`activityTables.js`)
 
@@ -107,7 +107,7 @@ Used by `src/home/HomeActivities.jsx` (#1584).
 | --- | --- |
 | `useActivitiesQuery.js` | the tab, status filter and search in the URL, by `activitiesQuery.js`; a tab and a chip add a history entry, typing replaces it; nothing is removed on leaving |
 | `useActivitiesList.js` | GET /activities (also the home's), and for a teacher with none, `designStepNeeded` (`activitiesEmptyPage.js`) over GET /designs; a failed load is its own state with `retry`, not the empty page; `reload` after a 409; `setArchived` with the stored flag |
-| `useActivityRowActions.js` | carries out `rowActionPlan` and `noticeActionPlan`: navigation through `followTarget`, the clipboard, archive and restore through `archiveChangeNotice` and `archiveChangeFailure`; one notice at a time (the designs library's `useTimedNotice`), and the busy rows |
+| `useActivityRowActions.js` | carries out `rowActionPlan` and `noticeActionPlan`: navigation through the router's `navigate`, the clipboard, archive and restore through `archiveChangeNotice` and `archiveChangeFailure`; one notice at a time (the designs library's `useTimedNotice`), and the busy rows |
 | `ActivitiesTabSection.jsx` | one tab from `activitiesTabView`: the filter bar (`ActivitiesFilters.jsx`, search debounced 250 ms and the chips of "En curso"), the no-matches line, the table (`ActivitiesTable.jsx`, `ActivityRow.jsx`, `ActivityRowMenu.jsx`), the footer with "Mostrar más" (the designs library's `useVisibleCount`) and the empty tab's line |
 | `ActivityNotice.jsx` | the notice region, a live region that stays in the page |
 | `ActivitiesEmptyPage.jsx` | the empty page in place of "En curso", with "Prepara un diseño" only while the teacher has no design ready to launch; the home (#1584) shows it too |

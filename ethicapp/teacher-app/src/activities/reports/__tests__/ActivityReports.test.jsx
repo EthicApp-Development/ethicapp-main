@@ -10,7 +10,6 @@ import { createCatalogTranslator } from '@ethicapp/shared/i18n/translator.js';
 import { ApiError } from '../../../api/apiError.js';
 import { TEACHER_CATALOGS } from '../../../i18n/catalogs.js';
 import { teacherRoutes } from '../../../router/index.jsx';
-import { browserLocation } from '../../../designs/designLinks.js';
 import ActivityReportsPage, { ActivityReports } from '../ActivityReportsPage.jsx';
 import { reportWindow } from '../reportWindow.js';
 import { reportsSessionId } from '../useActivityReports.js';
@@ -74,11 +73,9 @@ function page(t) {
 
 describe('ActivityReports', () => {
   let opened;
-  let assigned;
 
   beforeEach(() => {
     opened = vi.spyOn(reportWindow, 'open').mockImplementation(() => {});
-    assigned = vi.spyOn(browserLocation, 'assign').mockImplementation(() => {});
   });
 
   afterEach(() => {
@@ -240,7 +237,6 @@ describe('ActivityReports', () => {
     const invalid = renderReports({ id: 'x' });
     fireEvent.click(page(t).back());
     expect(invalid.location()).toBe('/activities');
-    expect(assigned).not.toHaveBeenCalled();
   });
 });
 

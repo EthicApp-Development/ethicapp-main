@@ -26,7 +26,6 @@ import {
   ROW_ACTION_VIEW_DESIGN
 } from './activitiesTable.js';
 import {
-  ACTIVITY_LINK_PAGES,
   activityDashboardTarget,
   activityLaunchTarget,
   activityReportsTarget,
@@ -50,7 +49,7 @@ function setArchived(row, archived) {
 
 const PLANS = {
   [ROW_ACTION_OPEN_DASHBOARD]: (row) => navigate(activityDashboardTarget(row.id)),
-  [ROW_ACTION_REPORTS]: (row, pages) => navigate(activityReportsTarget(row.id, pages)),
+  [ROW_ACTION_REPORTS]: (row) => navigate(activityReportsTarget(row.id)),
   [ROW_ACTION_VIEW_DESIGN]: (row) => (row.designId ? navigate(designViewerTarget(row.designId)) : null),
   [ROW_ACTION_VIEW_CASE]: (row) => (row.caseId ? navigate(casePageTarget(row.caseId)) : null),
   [ROW_ACTION_LAUNCH_AGAIN]: (row) => (row.designId ? navigate(activityLaunchTarget(row.designId)) : null),
@@ -63,23 +62,22 @@ const PLANS = {
  * The plan of a row's entry (`row.primary` or one of `row.menu`), or null.
  * @param {object} row - A row of activityTables.
  * @param {{ id: string, disabled?: boolean }} action
- * @param {object} [pages] - The React page flags (activityLinks.js).
  */
-export function rowActionPlan(row, action, pages = ACTIVITY_LINK_PAGES) {
+export function rowActionPlan(row, action) {
   if (!row || row.id === null || row.id === undefined || !action || action.disabled === true) {
     return null;
   }
   if (!Object.hasOwn(PLANS, action.id)) {
     return null;
   }
-  return PLANS[action.id](row, pages);
+  return PLANS[action.id](row);
 }
 
 /**
  * The target of a navigating entry, for a page that draws it as a link
  * (so it can open in a new tab), else null.
  */
-export function rowActionTarget(row, action, pages = ACTIVITY_LINK_PAGES) {
-  const plan = rowActionPlan(row, action, pages);
+export function rowActionTarget(row, action) {
+  const plan = rowActionPlan(row, action);
   return plan?.kind === ROW_ACTION_KINDS.NAVIGATE ? plan.target : null;
 }

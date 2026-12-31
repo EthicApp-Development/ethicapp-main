@@ -2,7 +2,6 @@ import { useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { defaultLanguageCode } from '../../designs/create/newDesignForm.js';
-import { followTarget } from '../../designs/designLinks.js';
 import { casePageTarget } from '../caseLinks.js';
 import { casesListTarget } from '../library/casesListLocation.js';
 import { CASE_EDITOR_SERVICES } from './caseEditorServices.js';
@@ -27,7 +26,7 @@ function NewCaseForm({ options, services, initialValue }) {
       // The new case's view, where its pages and the analyses chosen appear
       // (decision of 2026-12-31, question 10). Nothing is left to lose.
       allowLeaveRef.current = true;
-      followTarget(casePageTarget(created.id), navigate);
+      navigate(casePageTarget(created.id));
     }
   });
 
@@ -37,7 +36,7 @@ function NewCaseForm({ options, services, initialValue }) {
       options={options}
       services={services}
       editor={editor}
-      onCancel={() => followTarget(casesListTarget(), navigate)}
+      onCancel={() => navigate(casesListTarget())}
       allowLeaveRef={allowLeaveRef}
     />
   );

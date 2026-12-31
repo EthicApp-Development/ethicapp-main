@@ -127,7 +127,7 @@ export default function OwnDesignsSection({
       )}
       {mine && rows.length === 0 && (
         <div className="alert alert-info">
-          {t('empty_designs_message')} <Link to={newDesignTarget().to}>{t('empty_designs_link')}</Link>.
+          {t('empty_designs_message')} <Link to={newDesignTarget()}>{t('empty_designs_link')}</Link>.
         </div>
       )}
       {!mine && rows.length === 0 && (

@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import { ROW_ACTION_KINDS, activityTables, rowActionPlan, rowActionTarget } from '../index.js';
 import { ARCHIVED, BARE, FINISHED, IN_PROGRESS, TABLE_OPTIONS } from './modelFixtures.js';
 
-const ALL_REACT = Object.freeze({ activities: true, reports: true });
 const tables = activityTables([IN_PROGRESS, FINISHED, ARCHIVED, BARE], TABLE_OPTIONS);
 const ongoing = tables.ongoing.find((row) => row.id === 2);
 const finished = tables.finished[0];
@@ -16,25 +15,25 @@ function entry(row, id) {
   return [row.primary, ...row.menu].find((action) => action.id === id);
 }
 
-function plans(row, pages) {
-  return Object.fromEntries([row.primary, ...row.menu].map((action) => [action.id, rowActionPlan(row, action, pages)]));
+function plans(row) {
+  return Object.fromEntries([row.primary, ...row.menu].map((action) => [action.id, rowActionPlan(row, action)]));
 }
 
 describe('rowActionPlan', () => {
   it('opens pages and copies the code from "En curso"', () => {
     expect(plans(ongoing)).toEqual({
-      'open-dashboard': { kind: ROW_ACTION_KINDS.NAVIGATE, target: { kind: 'react', to: '/activities/2' } },
+      'open-dashboard': { kind: ROW_ACTION_KINDS.NAVIGATE, target: '/activities/2' },
       'copy-code': { kind: ROW_ACTION_KINDS.COPY_CODE, code: 'k002c' },
-      reports: { kind: 'navigate', target: { kind: 'react', to: '/activities/2/reports' } },
-      'view-design': { kind: 'navigate', target: { kind: 'react', to: '/designs/42' } },
-      'view-case': { kind: 'navigate', target: { kind: 'react', to: '/cases/7' } }
+      reports: { kind: 'navigate', target: '/activities/2/reports' },
+      'view-design': { kind: 'navigate', target: '/designs/42' },
+      'view-case': { kind: 'navigate', target: '/cases/7' }
     });
   });
 
   it('launches again and archives from "Terminadas"', () => {
     expect(plans(finished)).toMatchObject({
-      reports: { kind: 'navigate', target: { kind: 'react', to: '/activities/3/reports' } },
-      'launch-again': { kind: 'navigate', target: { kind: 'react', to: '/activities/new/43' } },
+      reports: { kind: 'navigate', target: '/activities/3/reports' },
+      'launch-again': { kind: 'navigate', target: '/activities/new/43' },
       archive: {
         kind: ROW_ACTION_KINDS.SET_ARCHIVED, sessionId: 3, archived: true, title: 'Privacidad en apps de salud · Sección 3'
       }
@@ -47,9 +46,9 @@ describe('rowActionPlan', () => {
     });
   });
 
-  it('leads to the React reports page once its flag is on, and to the React launch wizard', () => {
-    expect(rowActionTarget(finished, entry(finished, 'reports'), ALL_REACT)).toEqual({ kind: 'react', to: '/activities/3/reports' });
-    expect(rowActionTarget(finished, entry(finished, 'launch-again'))).toEqual({ kind: 'react', to: '/activities/new/43' });
+  it('leads to the reports page and to the launch wizard', () => {
+    expect(rowActionTarget(finished, entry(finished, 'reports'))).toEqual('/activities/3/reports');
+    expect(rowActionTarget(finished, entry(finished, 'launch-again'))).toEqual('/activities/new/43');
   });
 
   it('has no plan for a disabled, unknown or missing entry', () => {
@@ -66,6 +65,6 @@ describe('rowActionPlan', () => {
   it('gives a target only for an entry that opens a page', () => {
     expect(rowActionTarget(ongoing, entry(ongoing, 'copy-code'))).toBeNull();
     expect(rowActionTarget(archived, archived.primary)).toBeNull();
-    expect(rowActionTarget(ongoing, ongoing.primary)).toEqual({ kind: 'react', to: '/activities/2' });
+    expect(rowActionTarget(ongoing, ongoing.primary)).toEqual('/activities/2');
   });
 });

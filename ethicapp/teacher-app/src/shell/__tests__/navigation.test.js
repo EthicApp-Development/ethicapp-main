@@ -3,16 +3,13 @@ import { TEACHER_SOURCE_CATALOGS } from '../../i18n/catalogs.js';
 import {
   PROFILE_ENTRY,
   TEACHER_SECTIONS,
-  activeSectionId,
-  angularHref,
-  entryTarget
+  activeSectionId
 } from '../navigation.js';
 
-// The navigation map (#1511): each section's React home, and the AngularJS
-// route that redirects to it.
+// The navigation map (#1511): each section's home.
 describe('the navigation map', () => {
-  it('lists the AngularJS sidebar\'s sections, in its order', () => {
-    expect(TEACHER_SECTIONS.map((section) => [section.id, section.angularRoute])).toEqual([
+  it('lists the sidebar\'s sections, in order', () => {
+    expect(TEACHER_SECTIONS.map((section) => [section.id, section.reactRoute])).toEqual([
       ['home', '/'],
       ['launch-activity', '/activities/new'],
       ['activities', '/activities'],
@@ -23,23 +20,8 @@ describe('the navigation map', () => {
     expect(TEACHER_SECTIONS.every((section) => Object.isFrozen(section))).toBe(true);
   });
 
-  it('points every section and the profile at React', () => {
-    expect(TEACHER_SECTIONS.map(entryTarget)).toEqual([
-      { kind: 'react', to: '/' },
-      { kind: 'react', to: '/activities/new' },
-      { kind: 'react', to: '/activities' },
-      { kind: 'react', to: '/designs' },
-      { kind: 'react', to: '/cases' }
-    ]);
-    expect(entryTarget(PROFILE_ENTRY)).toEqual({ kind: 'react', to: '/profile' });
-  });
-
-  it('points a ported section at its React route', () => {
-    expect(entryTarget({ angularRoute: '/designs', reactRoute: '/designs' })).toEqual({
-      kind: 'react',
-      to: '/designs'
-    });
-    expect(angularHref('/cases/7')).toBe('/home#!/cases/7');
+  it('points the profile at its page', () => {
+    expect(PROFILE_ENTRY.reactRoute).toBe('/profile');
   });
 
   // The labels are keys built from data, which the catalog key scan of
@@ -55,8 +37,7 @@ describe('activeSectionId', () => {
   const ported = [
     { id: 'home', reactRoute: '/' },
     { id: 'launch-activity', reactRoute: '/activities/new' },
-    { id: 'activities', reactRoute: '/activities' },
-    { id: 'cases', reactRoute: null }
+    { id: 'activities', reactRoute: '/activities' }
   ];
 
   it('marks the section whose React route holds the path, the longest first', () => {
@@ -91,8 +72,6 @@ describe('activeSectionId', () => {
     expect(activeSectionId(TEACHER_SECTIONS, '/activities/42/reports')).toBe('activities');
     expect(activeSectionId(TEACHER_SECTIONS, '/activitiesx')).toBeNull();
     expect(activeSectionId(TEACHER_SECTIONS, '/dev/activity/42')).toBeNull();
-    expect(entryTarget(TEACHER_SECTIONS.find((section) => section.id === 'activities')))
-      .toEqual({ kind: 'react', to: '/activities' });
   });
 
   // Designs is ported (#1561): its React route holds the library, the
@@ -102,8 +81,6 @@ describe('activeSectionId', () => {
       expect(activeSectionId(TEACHER_SECTIONS, path), path).toBe('designs');
     }
     expect(activeSectionId(TEACHER_SECTIONS, '/designsx')).toBeNull();
-    expect(entryTarget(TEACHER_SECTIONS.find((section) => section.id === 'designs')))
-      .toEqual({ kind: 'react', to: '/designs' });
   });
 
   // The launch wizard is ported (#1581): its React route holds both of its
@@ -112,14 +89,5 @@ describe('activeSectionId', () => {
     expect(activeSectionId(TEACHER_SECTIONS, '/activities/new')).toBe('launch-activity');
     expect(activeSectionId(TEACHER_SECTIONS, '/activities/new/7')).toBe('launch-activity');
     expect(activeSectionId(TEACHER_SECTIONS, '/activities/42')).toBe('activities');
-  });
-
-  it('prefers a React route to a React page', () => {
-    const sections = [
-      { id: 'launch-activity', reactRoute: '/activities/new' },
-      { id: 'activities', reactRoute: null, reactPages: ['/activities/:id'] }
-    ];
-    expect(activeSectionId(sections, '/activities/new')).toBe('launch-activity');
-    expect(activeSectionId(sections, '/activities/42')).toBe('activities');
   });
 });

@@ -97,7 +97,7 @@ describe('ActivityBar', () => {
     expect(end).toBeNull();
     expect(reports).toBeInTheDocument();
     fireEvent.click(reports);
-    expect(openTarget).toHaveBeenCalledWith({ kind: 'react', to: '/activities/10/reports' });
+    expect(openTarget).toHaveBeenCalledWith('/activities/10/reports');
   });
 
   it('starts the next phase once the control is held for 2.5 s', async () => {

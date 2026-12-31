@@ -12,7 +12,7 @@
 // know reads as an unexpected error, an unknown outcome or another reason.
 
 import { casesLibraryTarget } from '../../cases/caseLinks.js';
-import { designsLibraryTarget, targetHref } from '../../designs/designLinks.js';
+import { designsLibraryTarget } from '../../designs/designLinks.js';
 
 import {
   TAKEOUT_IMPORT_ERROR_CODES,
@@ -20,6 +20,7 @@ import {
   TAKEOUT_IMPORT_REASON_CODES,
   TAKEOUT_IMPORT_STAGES,
 } from './takeoutImportCodes.js';
+import { reactHref } from '../../shell/navigation.js';
 
 export {
   TAKEOUT_IMPORT_ERROR_CODES,
@@ -59,12 +60,12 @@ const FILE_REFUSALS = new Set(['IMPERSONATION_NOT_ALLOWED', 'INVALID_FILE_TYPE',
 const LINKED_OUTCOMES = new Set(['imported', 'imported-as-copy']);
 const ITEM_PAGES = Object.freeze({
   cases: {
-    active:   targetHref(casesLibraryTarget()),
-    archived: targetHref(casesLibraryTarget({ tab: 'archived' })),
+    active:   reactHref(casesLibraryTarget()),
+    archived: reactHref(casesLibraryTarget({ tab: 'archived' })),
   },
   designs: {
-    active:   targetHref(designsLibraryTarget()),
-    archived: targetHref(designsLibraryTarget({ tab: 'archived' })),
+    active:   reactHref(designsLibraryTarget()),
+    archived: reactHref(designsLibraryTarget({ tab: 'archived' })),
   },
 });
 

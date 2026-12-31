@@ -4,27 +4,21 @@ import {
   ETHICAPP_LOGO_SRC,
   IMPERSONATION_STOP_PATH,
   LOGOUT_PATH,
-  PROFILE_ENTRY,
-  entryTarget
+  PROFILE_ENTRY
 } from './navigation.js';
 import { displayNameOf, topbarAvatarOf } from './shellData.js';
 
 function ProfileLink({ profile, avatarToken }) {
   const { t } = useTranslation();
   const name = displayNameOf(profile) || t(PROFILE_ENTRY.labelKey);
-  const target = entryTarget(PROFILE_ENTRY);
-  const content = (
-    <>
-      <img src={topbarAvatarOf(profile, avatarToken)} alt="" className="circle_profile" />
-      <span className="teacher-profile-name">{name}</span>
-    </>
-  );
 
   // The name is hidden on narrow screens, so the link carries it too.
-  if (target.kind === 'react') {
-    return <Link to={target.to} className="teacher-profile-link" aria-label={name}>{content}</Link>;
-  }
-  return <a href={target.href} className="teacher-profile-link" aria-label={name}>{content}</a>;
+  return (
+    <Link to={PROFILE_ENTRY.reactRoute} className="teacher-profile-link" aria-label={name}>
+      <img src={topbarAvatarOf(profile, avatarToken)} alt="" className="circle_profile" />
+      <span className="teacher-profile-name">{name}</span>
+    </Link>
+  );
 }
 
 /**

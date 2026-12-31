@@ -1,5 +1,5 @@
+import { Link } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation.js';
-import DesignLink from '../../designs/DesignLink.jsx';
 import { casePageTarget } from '../caseLinks.js';
 import { CASE_FORM_MODES } from './caseForm.js';
 import CaseFormActions from './CaseFormActions.jsx';
@@ -100,7 +100,7 @@ export default function CaseForm({
           <p className="case-editor-analyses-note">
             {t('case_editor_analyses_on_view')}
             {' '}
-            <DesignLink target={casePageTarget(caseItem.id)}>{t('case_editor_analyses_view_link')}</DesignLink>
+            <Link to={casePageTarget(caseItem.id)}>{t('case_editor_analyses_view_link')}</Link>
           </p>
         )}
         <CaseFormActions mode={mode} saving={saving} onSave={onSave} onCancel={onCancel} className="case-editor-actions-end" />

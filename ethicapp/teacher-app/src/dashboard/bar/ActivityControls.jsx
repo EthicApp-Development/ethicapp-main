@@ -5,10 +5,9 @@ import { useTranslation } from '../../i18n/useTranslation.js';
 import { reactHref } from '../../shell/navigation.js';
 import HoldToConfirmButton from './HoldToConfirmButton.jsx';
 
-// A target as a full navigation: a React route below /teacher/, or an
-// AngularJS URL.
+// A target as a full navigation, for a page outside the router.
 function fullNavigation(target) {
-  browserLocation.assign(target.kind === 'react' ? reactHref(target.to) : target.href);
+  browserLocation.assign(reactHref(target));
 }
 
 /**
@@ -24,8 +23,8 @@ function fullNavigation(target) {
  * after the teacher ended the activity from the keyboard.
  *
  * `openTarget` goes to a link target (src/activities/model/activityLinks.js):
- * the dashboard page passes one that follows a React target through the
- * router; without it, every target is a full navigation.
+ * the dashboard page passes the router's `navigate`; without it, the target
+ * is a full navigation.
  */
 export default function ActivityControls({
   sessionId,

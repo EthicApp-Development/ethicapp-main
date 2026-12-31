@@ -4,7 +4,7 @@ The teacher's designs pages (epic #1505). This folder holds the API client and t
 
 The old hash routes `/home#!/designs`, `/home#!/designs/new`, `/home#!/designs/:id` and `/home#!/designs/:id/edit` lead here with their query (`GET /home` redirects to `/teacher/`, and `src/router/legacyHashRoutes.js` replaces the `#!` route, #1622). The plain helpers live beside the code that uses them, each with its Vitest suite; those the launch wizard and the cases pages also use are in `model/` (`listedDesign.js`, `launchDesignList.js`, `phaseDuration.js`, `serviceConfigurationForm.js`, `serviceConfigurationSummary.js`) and `library/designActionFeedback.js`. Where a setting is stored as the earlier editor stored it, the text below says so: designs written before keep the same shape.
 
-## Links (`designLinks.js`, `DesignLink.jsx`)
+## Links (`designLinks.js`)
 
 Every link to a design's viewer, its editor and the launch wizard goes through one target function:
 
@@ -15,7 +15,7 @@ Every link to a design's viewer, its editor and the launch wizard goes through o
 | `launchWizardTarget(id?)` | `/activities/new[/:id]`, the React launch wizard (#1581) |
 | `casePageTarget(id)`, `newCaseTarget()` | re-exported from `src/cases/caseLinks.js` (#1602): `/cases/:id`, `/cases/new` |
 
-A target is `{ kind: 'react', to }` or `{ kind: 'angular', href }`, as the shell's `entryTarget`; every designs target is a React one, and the `angular` kind serves the case and activity targets' flags until epic #1506 removes them with `/home`. `<DesignLink target>` draws one (a router link or a plain link); `followTarget(target, navigate)` goes to one, a full navigation going through `browserLocation.assign`, which tests can watch. `targetHref(target)` is a target's full URL, for a plain link that leaves the router (a new tab): the case page links of `CaseSearchSelector`, `CasePublicationDialog` and the dashboard rail's `ActivityCard` use it.
+A target is a router path below `/teacher/`, such as `/designs/7/edit`, as in the case and activity targets. The router's `<Link to={target}>` draws one and its `navigate(target)` goes to one. `reactHref(target)` (`src/shell/navigation.js`) is a target's full URL, `/teacher/designs/7/edit`, for a plain link that leaves the router (a new tab): the case page links of `CaseSearchSelector`, `CasePublicationDialog` and the dashboard rail's `ActivityCard` use it. `browserLocation.assign` is a full navigation that tests can watch; only the dashboard bar's `ActivityControls` uses it, when no router is around.
 
 ## Library (`library/`) and create page (`create/`)
 
