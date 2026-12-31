@@ -54,13 +54,11 @@ WORKDIR /app/teacher-app
 COPY ethicapp/teacher-app/package*.json ./
 RUN npm ci --no-audit --no-fund
 # What the app imports from outside its folder, at the same paths relative to
-# it as in the repository: the shared frontend code (#1508), the common
-# modules it imports, the teacher catalogs and Font Awesome, which the
-# shell's icons use (vite.config.js aliases).
+# it as in the repository: the shared frontend code (#1508) and the common
+# modules it imports (vite.config.js aliases). The catalogs, Font Awesome and
+# the images are files of the app (#1621).
 COPY frontend-shared /frontend-shared
 COPY ethicapp/common/modules /ethicapp/common/modules
-COPY ethicapp/frontend/assets/locales /app/frontend/assets/locales
-COPY ethicapp/frontend/assets/fontawesome /app/frontend/assets/fontawesome
 # The shared rich text fixtures, which the rich text editor's component test
 # loads (#1550).
 COPY canonical-schemas/rich-text /canonical-schemas/rich-text
@@ -103,6 +101,9 @@ COPY ethicapp/common /app/common
 COPY ethicapp/frontend /app/frontend
 COPY ethicapp/scripts /app/scripts
 COPY --from=teacher-app-build /app/teacher-app/dist /app/teacher-app/dist
+# The teacher catalogs, which the backend serves under /assets/locales/ for the
+# AngularJS shell at /home (#1621), at the same path as in the repository.
+COPY ethicapp/teacher-app/src/i18n/locales /app/teacher-app/src/i18n/locales
 COPY database/seeds /database/seeds
 # The copies of ethicapp-ai-additions' student result schemas, against which
 # documents published to students are validated (#1131). The backend reads

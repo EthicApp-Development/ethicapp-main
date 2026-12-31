@@ -15,7 +15,7 @@ const usedKeys = staticTranslationKeys(SOURCES);
 // React renders a translation as text, so markup in it would show as is.
 const HTML_MARKUP = /<\/?[a-z][^>]*>|&(?:[a-z]+|#\d+|#x[\da-f]+);/i;
 
-describe('the teacher catalogs (ethicapp/frontend/assets/locales/)', () => {
+describe('the teacher catalogs (src/i18n/locales/)', () => {
   it('are flat maps of texts, which the shared translator reads by key', () => {
     for (const locale of LOCALES) {
       const entries = Object.entries(TEACHER_SOURCE_CATALOGS[locale]);

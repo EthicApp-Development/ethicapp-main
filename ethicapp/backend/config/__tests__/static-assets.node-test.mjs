@@ -8,9 +8,11 @@ import { after, before, describe, it } from "node:test";
 
 import { mountStaticAssets } from "../static-assets.js";
 
-// A frontend tree with the files the UI needs and the files it must not expose.
+// A frontend tree with the files the UI needs and the files it must not expose,
+// and the teacher app's catalogs, which /assets/locales serves (#1621).
 const frontendRoot = path.join(os.tmpdir(), `ethicapp-static-test-${crypto.randomUUID()}`);
 const assetsRoot = path.join(frontendRoot, "assets");
+const localesRoot = path.join(frontendRoot, "teacher-app/src/i18n/locales");
 const files = {
     "package.json":                          "{}",
     "package-lock.json":                     "{}",
@@ -25,8 +27,9 @@ const files = {
     "assets/images/cards/create-case.jpg":   "jpg",
     "assets/static/views/teacher/home.html": "<p>home</p>",
     "assets/static/views/teacher/notes.txt": "notes",
-    "assets/locales/en_US.json":             "{}",
-    "assets/locales/.env":                   "SECRET=1",
+    "assets/locales/old.json":               "{}",
+    "teacher-app/src/i18n/locales/en_US.json": "{}",
+    "teacher-app/src/i18n/locales/.env":     "SECRET=1",
     "assets/fontawesome/css/all.min.css":    "fa",
     "assets/fontawesome/webfonts/fa.woff2":  "font",
     "assets/fontawesome/LICENSE.txt":        "license",
@@ -40,7 +43,7 @@ let productionBaseUrl;
 
 async function startServer(options) {
     const app = express();
-    mountStaticAssets(app, assetsRoot, options);
+    mountStaticAssets(app, assetsRoot, { directoryRoots: { locales: localesRoot }, ...options });
     app.use((req, res) => res.status(404).send("not found"));
 
     const server = app.listen(0, "127.0.0.1");
@@ -102,6 +105,7 @@ describe("static assets", () => {
             "/css/main.css",
             "/assets/static/views/teacher/notes.txt",
             "/assets/locales/.env",
+            "/assets/locales/old.json",
             "/assets/fontawesome/LICENSE.txt",
             "/assets/uploads/abc/pdf/case.pdf",
             "/uploads/abc/pdf/case.pdf",
