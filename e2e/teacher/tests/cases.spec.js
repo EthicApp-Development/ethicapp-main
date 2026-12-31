@@ -14,8 +14,9 @@ import * as api from "../support/case-api.js";
 import * as designApi from "../support/design-api.js";
 import { uniqueTitle } from "../support/activity-data.js";
 import { TeacherCases, showCaseLists } from "../support/cases.js";
+import { TeacherDesigns } from "../support/designs.js";
 import { routeCaseAsSharedByAnotherTeacher, routeCaseList } from "../support/case-routes.js";
-import { angularUrl, currentRoute, expectRoute } from "../support/app-routes.js";
+import { angularUrl, expectRoute } from "../support/app-routes.js";
 
 // The cases each tab lists, by the API's account.
 async function tabCounts(teacherApi) {
@@ -359,7 +360,10 @@ test.describe("cases rows", () => {
         await cases.open({ q: stamp });
         await cases.runRowMenuAction(title, "cases_new_design_action");
         await expect.poll(() => new URL(page.url()).pathname).toBe("/teacher/designs/new");
-        expect(currentRoute(page).params.get("caseId")).toBe(String(caseId));
+        // The create page drops `?caseId=` once it reads it, and the React
+        // library reaches it through the router, before the URL can be read
+        // (#1604): the page shows the case it preselected instead.
+        await expect(new TeacherDesigns(page, t).selectedCase(title)).toBeVisible();
 
         // "Duplicate to edit" opens the copy of a case in use in its form.
         await cases.open({ q: stamp });
