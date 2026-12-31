@@ -1,19 +1,20 @@
-// The case view as a teacher sees it: the AngularJS view `/home#!/cases/:id`
-// (#1018, epic #1008) with its tabs: the case text, its material, one per AI
-// analysis (#651) and its rights. Sub-issue 06 of epic #1504 (#1606) ports
-// it to `/teacher/cases/:id`, with the analysis tabs of sub-issue 05
-// (#1605): they change `caseViewUrl` and the mechanics below, and the tests
-// keep their assertions.
+// The case view as a teacher sees it: the React view `/teacher/cases/:id`
+// (#1606, epic #1504), the port of the AngularJS view `/home#!/cases/:id`
+// (#1018, epic #1008), which now redirects to it, with its tabs: the case
+// text, its material, one per AI analysis (#651, the analysis tabs of
+// #1605) and its rights. The tests were written against the AngularJS view;
+// the port changed `caseViewUrl` and the case text's PDF below, and the tests
+// kept their assertions.
 //
 // Only this module knows the view's URL and mechanics. Controls are found by
 // role and by the translated text of the catalogs.
 import { expect } from "@playwright/test";
 import { escapeRegExp } from "./dashboard.js";
-import { angularUrl, currentRoute, openFresh, startsWith } from "./app-routes.js";
+import { currentRoute, openFresh, reactUrl, startsWith } from "./app-routes.js";
 
 /** The URL of case `id`'s view. */
 export function caseViewUrl(id) {
-    return angularUrl(`/cases/${id}`);
+    return reactUrl(`/cases/${id}`);
 }
 
 export class TeacherCaseView {
@@ -225,9 +226,16 @@ export class TeacherCaseView {
         return this.main.getByText(this.t("ethical_cases_document_processing_wait"));
     }
 
-    /** The PDF the case text falls back to while its pages are not rendered. */
+    /**
+     * The PDF the case text falls back to while its pages are not rendered:
+     * the frame of the shared case document viewer (frontend-shared/), named
+     * as the case's document, where the AngularJS view had an `<embed>`.
+     */
     get embeddedPdf() {
-        return this.main.locator("embed[type='application/pdf']").filter({ visible: true });
+        const title = this.t("ethical_cases_document_viewer_title");
+        return this.main.locator("iframe")
+            .and(this.main.getByTitle(title, { exact: true }))
+            .filter({ visible: true });
     }
 
     get openPdfLink() {
