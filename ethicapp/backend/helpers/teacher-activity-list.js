@@ -39,7 +39,7 @@ const STUDENT_ROLE = "A";
 //
 // A participant is a session user whose role is the student role or no role,
 // as the dashboard's bar counts them (`connectedStudentCount` in
-// frontend/assets/js/helpers/activity-bar.js). The teacher, who joins the
+// teacher-app/src/dashboard/bar/activityBar.js). The teacher, who joins the
 // session when creating it, is left out.
 export const TEACHER_ACTIVITIES_SQL = `
     SELECT

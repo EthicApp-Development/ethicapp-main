@@ -167,6 +167,33 @@ function shouldBypassSessionPolicy(req) {
   return method === 'GET' && PUBLIC_AUTH_VIEW_PATHS.has(path);
 }
 
+// Whether the request carries a signed-in session that the middleware below
+// would let through: a signed-in user, the session's policy record, the
+// account's current session version (a password change or reset bumps it),
+// and neither timeout passed. The middleware does not run on the public paths
+// (shouldBypassSessionPolicy), so a public route that trusts the session asks
+// this instead. A session without a policy record does not count: every
+// sign-in writes one (initializeSessionPolicy).
+function hasLiveSignedInSession(req, nowMs = Date.now()) {
+  const authenticated = typeof req.isAuthenticated === 'function'
+    ? req.isAuthenticated()
+    : Boolean(req.user);
+
+  if (!authenticated || !req.user || !req.session?.authPolicy) {
+    return false;
+  }
+
+  const sessionPolicy = req.session.authPolicy;
+  const currentSessionVersion = getUserSessionVersion(req.user);
+
+  if (Number(sessionPolicy.sessionVersion || currentSessionVersion) !== currentSessionVersion) {
+    return false;
+  }
+
+  const role = req.user.role || req.user.roleCode || '';
+  return !sessionExpired(sessionPolicy, getRoleSessionPolicy(role), nowMs);
+}
+
 function createSessionPolicyMiddleware({ nowProvider = Date.now } = {}) {
   return function sessionPolicyMiddleware(req, res, next) {
     if (shouldBypassSessionPolicy(req)) {
@@ -227,6 +254,7 @@ export {
   getRoleSessionPolicy,
   getSessionTouchIntervalMs,
   getUserSessionVersion,
+  hasLiveSignedInSession,
   initializeSessionPolicy,
   shouldBypassSessionPolicy
 };

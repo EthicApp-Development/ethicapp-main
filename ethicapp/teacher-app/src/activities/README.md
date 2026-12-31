@@ -7,7 +7,7 @@ The React activities area of epic #1503. This folder holds the API client and th
 - `launch/`: the launch wizard at `/teacher/activities/new[/:designId]` (#1581). `/home#!/activities/new[/:designId]` redirects there with its query (see [Launch wizard](#launch-wizard-launch)).
 - The home (#1584) is in `src/home/` (its README), with the list's table, notices, empty page and row actions.
 
-The model is built on the AngularJS pages' plain helpers, imported through `@ethicapp/teacher-helpers` (`ethicapp/frontend/assets/js/helpers/`), so both apps show the same rows while some pages are still AngularJS. Sub-issue 09 (#1585) moves the helpers only the React app then uses into this folder, with their suites.
+The model was built on the AngularJS pages' plain helpers, so both apps showed the same rows while some pages were still AngularJS. Sub-issue 09 (#1585) moved those only the React app uses into this folder, with their suites: `model/activitiesTable.js`, `activitiesFilters.js`, `activityListStatus.js`, `activityDates.js`, `activityOrder.js`, `activityTitle.js`, `activityActionFeedback.js`, `activityReportDownloads.js`, `homeActivitySections.js` and `launchPreviousDescriptions.js`, `list/activitiesEmptyPage.js`, and `launch/launchAiServices.js` and `launchTimeMode.js`; the activity bar's status, which `activityListStatus.js` reads, is `src/dashboard/bar/activityBar.js`. The launch list's helpers (`launch-design-list.js` and those it builds on), which the cases pages share, still come through `@ethicapp/teacher-helpers` (`ethicapp/frontend/assets/js/helpers/`).
 
 ## API (`api/activitiesApi.js`)
 
@@ -67,7 +67,7 @@ The flags, each turned on by the sub-issue that ports the page, in the same PR a
 | `activitiesTabView(tables, tab, { status, query, visibleCount })` | one tab with the URL's filters: `columns`, `total`, `rows`, `visibleRows`, `hasMore`, `chips` ("En curso" only), `footer` (`showingKey`, `hintKey`, `params: { shown, total }`), `hasNoMatches` and `noMatches` (`messageKey`, `clearKey`) |
 | `activityTabCounts(tables)`, `hasNoActivities(tables)` | the tab counts; whether the empty page replaces "En curso" |
 
-A row is `buildActivityRow`'s (`helpers/activities-table.js`): `id` (the session), `titleText`, `meta`, `status`, `participants`, `launched`, `finished`, `primary` (the visible action) and `menu` (the "⋯" entries, each with `disabled` and its `reason`). Labels are translation keys with parameters, or plain `text`. "Mostrar más" adds `ACTIVITIES_PAGE_SIZE` to `visibleCount`. Users: 03, and 08 through `homeActivitySections`.
+A row is `buildActivityRow`'s (`activitiesTable.js`): `id` (the session), `titleText`, `meta`, `status`, `participants`, `launched`, `finished`, `primary` (the visible action) and `menu` (the "⋯" entries, each with `disabled` and its `reason`). Labels are translation keys with parameters, or plain `text`. "Mostrar más" adds `ACTIVITIES_PAGE_SIZE` to `visibleCount`. Users: 03, and 08 through `homeActivitySections`.
 
 ### The URL (`activitiesQuery.js`)
 
@@ -90,7 +90,7 @@ The AngularJS page removed its parameters when the teacher left it, which also s
 
 A disabled, unknown or missing entry has no plan (null). `rowActionTarget(row, action)` is the target of a navigating entry, for a page that draws it as a link. The page keeps a second action on a busy row from running, and shows one notice at a time for `NOTICE_TIMEOUT_MS`. `noticeActionPlan(action)` says what a notice's link does: "Deshacer" is a `set-archived` restore, "Ver Archivadas" and "Ver en Terminadas" are `{ kind: 'show-tab', tab }`. The home (08) passes `currentTab: 'finished'`, as the AngularJS home did, and its `show-tab` opens `activitiesPageTarget({ tab })`. Users: 03 and 08.
 
-`activity-action-feedback.js` reads a refusal as `$http` rejects it (`data.code`); `archiveChangeFailure` hands it the `ApiError`'s `code` in that shape, so the "not finished" notice shows. Pass refusals through it, not to the helper directly.
+`activityActionFeedback.js` reads a refusal as `$http` rejects it (`data.code`); `archiveChangeFailure` hands it the `ApiError`'s `code` in that shape, so the "not finished" notice shows. Pass refusals through it, not to the helper directly.
 
 ### Home (`homeActivities.js`)
 
@@ -104,7 +104,7 @@ Used by `src/home/HomeActivities.jsx` (#1584).
 
 ### Reports (`activityReports.js`)
 
-`reportDownloads(id, itemTypes, { includeSuperseded })`: one responses download per item type of `reports(id)`, with its label key, and the chat transcript, as server URLs the page opens with `window.open(href, '_blank', 'noopener')`. The URLs come from `activity-report-downloads.js`, so the files are the AngularJS page's. User: 04.
+`reportDownloads(id, itemTypes, { includeSuperseded })`: one responses download per item type of `reports(id)`, with its label key, and the chat transcript, as server URLs the page opens with `window.open(href, '_blank', 'noopener')`. The URLs come from `activityReportDownloads.js`, so the files are the AngularJS page's. User: 04.
 
 ## Activities page (`list/`)
 
@@ -113,7 +113,7 @@ Used by `src/home/HomeActivities.jsx` (#1584).
 | File | |
 | --- | --- |
 | `useActivitiesQuery.js` | the tab, status filter and search in the URL, by `activitiesQuery.js`; a tab and a chip add a history entry, typing replaces it; nothing is removed on leaving |
-| `useActivitiesList.js` | GET /activities (also the home's), and for a teacher with none, `designStepNeeded` (`helpers/activities-empty-page.js`) over GET /designs; a failed load is its own state with `retry`, not the empty page; `reload` after a 409; `setArchived` with the stored flag |
+| `useActivitiesList.js` | GET /activities (also the home's), and for a teacher with none, `designStepNeeded` (`activitiesEmptyPage.js`) over GET /designs; a failed load is its own state with `retry`, not the empty page; `reload` after a 409; `setArchived` with the stored flag |
 | `useActivityRowActions.js` | carries out `rowActionPlan` and `noticeActionPlan`: navigation through `followTarget`, the clipboard, archive and restore through `archiveChangeNotice` and `archiveChangeFailure`; one notice at a time (the designs library's `useTimedNotice`), and the busy rows |
 | `ActivitiesTabSection.jsx` | one tab from `activitiesTabView`: the filter bar (`ActivitiesFilters.jsx`, search debounced 250 ms and the chips of "En curso"), the no-matches line, the table (`ActivitiesTable.jsx`, `ActivityRow.jsx`, `ActivityRowMenu.jsx`), the footer with "Mostrar más" (the designs library's `useVisibleCount`) and the empty tab's line |
 | `ActivityNotice.jsx` | the notice region, a live region that stays in the page |
@@ -130,7 +130,7 @@ The route `activities/:id/reports` (#1580, sub-issue 04), the React port of the 
 - `ActivityReportsPage.jsx`: the route reads `:id` with `reportsSessionId` (a positive integer, or null) and draws `ActivityReports({ sessionId, api })`, keyed by the id. The heading "Reportes de actividad", the notice and its consent; once accepted, the downloads of `reportDownloads` (one responses report per item type, then the chat transcript) and "include superseded", which adds what phase restarts replaced to both. Each download opens the server's URL in a new tab without an opener (`reportWindow.js`), as the AngularJS page did, so the files are the same.
 - `useActivityReports.js`: `activitiesApi.reports(id)` gives the item types; its states are `invalid` (no request), `loading`, `ready` and `failed`, a refusal or an answer without `itemTypes`, which shows the load error. As on the AngularJS page, a failed read keeps "include superseded" and the transcript. Apart, `activitiesApi.list()` gives the activity's title, shown under the heading and in the browser tab (`useActivityDocumentTitle` of the dashboard); a failed list, or one without the activity, only leaves the title out. The AngularJS page showed no title.
 - "Back" returns to the page before; without one, it opens the activity's dashboard, or the Activities page for an invalid id.
-- The dashboard bar's "Activity reports" (`src/dashboard/bar/ActivityControls.jsx`) follows `activityReportsTarget` through the router; the AngularJS row actions open `/teacher/activities/:id/reports` with a full navigation (`activityReportsUrl` in `react-route-redirects.js`).
+- The dashboard bar's "Activity reports" (`src/dashboard/bar/ActivityControls.jsx`) follows `activityReportsTarget` through the router; the rows of the Activities page and the home follow it too.
 
 ## Launch wizard (`launch/`)
 
@@ -144,7 +144,7 @@ The launch wizard (#1581, sub-issue 05) at `/teacher/activities/new` and `/teach
 | `launchDesigns.js` | Step 1's list (`launchList`), the preview (`designPreview`) and the preselection, over the AngularJS helpers `launch-design-list.js`, `listed-design.js`, `phase-duration.js` and `service-configuration-summary.js` through `@ethicapp/teacher-helpers`. |
 | `useServiceListing.js` | GET `/external-services` in the UI language (`externalServicesApi.catalog({ locale })`), once per language, only once a design with AI services is previewed or step 2 opens. |
 | `ChooseDesignStep.jsx`, `DesignPreview.jsx`, `AiBadge.jsx` | Step 1: the search, the count, the rows (a double click moves on), "Show more", the errors line with "Review in Designs", the preview (a panel from 1200 px, inside the chosen row below) with "View design" in a new tab, and the action bar with "Cancel" and "Next". |
-| `LaunchActivityStep.jsx`, `useLaunchStep.js`, `AiServicesCard.jsx`, `TimeModeCard.jsx` | Step 2: the chosen design, the description with the earlier descriptions as chips, the AI services card (GET `/designs/:id/ai-services` through `designsApi.aiServices`, GET `/external-services/registered-ids`, `launch-ai-services.js`), the time mode (`launch-time-mode.js`), the activity card preview, and the launch: GET `/designs/:id/valid` (`designsApi.isValid`), then `activitiesApi.launch()`, then the React dashboard through the router. A failure stays on step 2 with `launchErrorKey`'s message. |
+| `LaunchActivityStep.jsx`, `useLaunchStep.js`, `AiServicesCard.jsx`, `TimeModeCard.jsx` | Step 2: the chosen design, the description with the earlier descriptions as chips, the AI services card (GET `/designs/:id/ai-services` through `designsApi.aiServices`, GET `/external-services/registered-ids`, `launchAiServices.js`), the time mode (`launchTimeMode.js`), the activity card preview, and the launch: GET `/designs/:id/valid` (`designsApi.isValid`), then `activitiesApi.launch()`, then the React dashboard through the router. A failure stays on step 2 with `launchErrorKey`'s message. |
 | `launch-wizard.scss` | The AngularJS wizard's rules, with the same class names. The action bar sticks to the bottom of the page's column instead of being fixed to the viewport, so it follows the shell's sidebar; Bootstrap 5's switch and radios replace the hand-drawn ones. |
 
 Differences from the AngularJS wizard, on purpose:

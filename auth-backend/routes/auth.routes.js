@@ -14,6 +14,7 @@ import recaptchaService from '../services/recaptcha.service.js';
 import authMessages from '../i18n/messages/auth-messages.js';
 import { inferPreferredLocaleFromRequest, normalizePreferredLocale, translateMessage } from '../i18n/locale.js';
 import { csrfTokenHandler } from '../middleware/csrfProtection.js';
+import { hasLiveSignedInSession } from '../middleware/sessionPolicy.js';
 import { getPasswordPolicy, isStrongPassword } from '../services/password-policy.js';
 import passwordResetService from '../services/password-reset.service.js';
 import { hasAiAdditionsConnection, parseAnonymizationSchedule } from '../services/installation-facts.js';
@@ -1156,15 +1157,48 @@ router.get('/logout', handleLogout);
 router.post('/logout', handleLogout);
 
 /**
+ * Whether the request comes from a signed-in user asking for a reset of
+ * their own address (epic #1503, decision of 2026-12-30; #1593): the
+ * profile page's "change password", which sends no reCAPTCHA token.
+ *
+ * reCAPTCHA keeps automated clients from mailing reset links to anyone's
+ * address. This request needs no such check: the session cookie is
+ * SameSite=Lax, so another site cannot send this POST with the user's
+ * session (the same reasoning as POST /users/profile in ethicapp), the
+ * route's CSRF check still applies, and the link only goes to the user's
+ * own mailbox.
+ *
+ * The session is checked as the session policy would check it (the path is
+ * public, so the policy middleware does not run on it). The address is
+ * compared with `req.user.email`, which passport's deserializer reads from
+ * the users table on every request; the session itself stores only the
+ * user id, so an address changed since the sign-in is the current one.
+ * The rule holds for every role.
+ *
+ * @param {import('express').Request} req
+ * @param {string} email the requested address, trimmed and in lower case
+ */
+function isSignedInUsersOwnAddress(req, email) {
+  if (!hasLiveSignedInSession(req)) {
+    return false;
+  }
+
+  const ownAddress = String(req.user.email || '').trim().toLowerCase();
+  return ownAddress !== '' && ownAddress === email;
+}
+
+/**
  * POST /forgot
  *
  * Expects:
  * {
- *   email
+ *   email,
+ *   recaptcha_token   (not needed for a signed-in user's own address)
  * }
  *
- * This implementation stores a reset token digest and expiry in the users table
- * and then sends an email with the reset link.
+ * Stores a reset token digest in pass_reset and then sends an email with
+ * the reset link. The answer is the same whether the address has an
+ * account or not.
  */
 router.post('/forgot', async (req, res) => {
   try {
@@ -1178,16 +1212,18 @@ router.post('/forgot', async (req, res) => {
       });
     }
 
-    const isHuman = await recaptchaService.verifyRecaptchaToken({
-      token: recaptchaToken,
-      remoteIp: req.ip,
-      userAgent: req.get('user-agent') || ''
-    });
-
-    if (!isHuman) {
-      return res.status(400).json({
-        error: t(req, 'invalidRecaptcha')
+    if (!isSignedInUsersOwnAddress(req, email)) {
+      const isHuman = await recaptchaService.verifyRecaptchaToken({
+        token: recaptchaToken,
+        remoteIp: req.ip,
+        userAgent: req.get('user-agent') || ''
       });
+
+      if (!isHuman) {
+        return res.status(400).json({
+          error: t(req, 'invalidRecaptcha')
+        });
+      }
     }
 
     const userResult = await db.query(

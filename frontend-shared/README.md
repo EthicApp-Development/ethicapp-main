@@ -50,7 +50,7 @@ Each consuming app declares these in its `dependencies`:
 | `markdown-it` | `^15.0.3` |
 | `react` | `^19.2.4` |
 
-An app that uses the rich text editor (`rich-text-editor/`) also declares these, which are `RICH_TEXT_EDITOR_PEER_DEPENDENCIES`, with the versions of the AngularJS teacher app (`ethicapp/frontend/package.json`):
+An app that uses the rich text editor (`rich-text-editor/`) also declares these, which are `RICH_TEXT_EDITOR_PEER_DEPENDENCIES`, with the versions the AngularJS teacher app had when the editor's modules moved here (it dropped them in #1585):
 
 | Package | Version |
 | --- | --- |

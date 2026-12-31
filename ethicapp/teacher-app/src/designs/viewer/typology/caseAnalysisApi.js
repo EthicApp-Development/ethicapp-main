@@ -4,7 +4,7 @@
 // AngularJS panel reads it through CaseAnalysesService.getAnalysis. Only
 // the case's creator may read it; the panel then shows the cited ids alone.
 import { teacherApi } from '../../../api/teacherApi.js';
-import { isPlainObject, okResult, pathSegment, positiveId } from '../../api/apiAnswers.js';
+import { isPlainObject, okResult, pathSegment, positiveId } from '../../../api/apiAnswers.js';
 
 /**
  * @param {{ get: Function }} api - An API client (createApiClient), such as

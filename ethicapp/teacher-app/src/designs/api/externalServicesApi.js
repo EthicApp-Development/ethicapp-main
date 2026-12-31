@@ -5,7 +5,7 @@
 // without its caches. Every read sends the language the page shows
 // (`locale`, #745), so service names and field labels match the screen.
 import { teacherApi } from '../../api/teacherApi.js';
-import { isPlainObject, okResult, pathSegment } from './apiAnswers.js';
+import { isPlainObject, okResult, pathSegment } from '../../api/apiAnswers.js';
 
 /** The scopes GET /external-services accepts. */
 export const SERVICE_SCOPES = Object.freeze(['case', 'design', 'response', 'chat']);

@@ -8,6 +8,7 @@ import {
   getRoleSessionPolicy,
   getSessionTouchIntervalMs,
   getUserSessionVersion,
+  hasLiveSignedInSession,
   initializeSessionPolicy,
   shouldBypassSessionPolicy
 } from '../sessionPolicy.js';
@@ -339,5 +340,60 @@ describe('auth-backend session policy', () => {
     assert.equal(destroyed, true);
     assert.equal(res.statusCode, 401);
     assert.equal(res.ended, true);
+  });
+
+  // POST /api/auth/forgot is public, so the middleware does not run on it;
+  // the route asks this before trusting the session (#1593).
+  describe('hasLiveSignedInSession', () => {
+    function signedInRequest({ authPolicy, user } = {}) {
+      return {
+        user: { role: 'P', sessionVersion: 3, ...user },
+        isAuthenticated() {
+          return Boolean(this.user);
+        },
+        session: {
+          authPolicy: {
+            role: 'P',
+            sessionVersion: 3,
+            createdAt: 1000,
+            lastSeenAt: 1000,
+            ...authPolicy
+          }
+        }
+      };
+    }
+
+    it('accepts a session the middleware would let through', () => {
+      assert.equal(hasLiveSignedInSession(signedInRequest(), 1000 + DAY_MS), true);
+      assert.equal(hasLiveSignedInSession(signedInRequest({ user: { role: 'S' } }), 1000 + HOUR_MS), true);
+    });
+
+    it('refuses a request without a signed-in user or without a policy record', () => {
+      assert.equal(hasLiveSignedInSession({ session: {} }, 1000), false);
+      assert.equal(hasLiveSignedInSession({ user: { role: 'P' }, isAuthenticated: () => false, session: {} }, 1000), false);
+      const withoutPolicy = signedInRequest();
+      delete withoutPolicy.session.authPolicy;
+      assert.equal(hasLiveSignedInSession(withoutPolicy, 1000), false);
+    });
+
+    it('refuses a session from an earlier session version', () => {
+      assert.equal(hasLiveSignedInSession(signedInRequest({ authPolicy: { sessionVersion: 2 } }), 1000), false);
+    });
+
+    it('refuses a session past its idle or absolute timeout, by role', () => {
+      assert.equal(hasLiveSignedInSession(signedInRequest(), 1000 + (7 * DAY_MS) + 1), false);
+      assert.equal(hasLiveSignedInSession(signedInRequest({ user: { role: 'S' } }), 1000 + (2 * HOUR_MS) + 1), false);
+      assert.equal(
+        hasLiveSignedInSession(signedInRequest({ authPolicy: { lastSeenAt: 1000 + (29 * DAY_MS) } }), 1000 + (30 * DAY_MS) + 1),
+        false
+      );
+    });
+
+    it('does not change the session', () => {
+      const req = signedInRequest();
+      const before = structuredClone(req.session);
+      hasLiveSignedInSession(req, 1000 + DAY_MS);
+      assert.deepEqual(req.session, before);
+    });
   });
 });

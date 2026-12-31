@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { activityDocumentTitleKeeper } from '@ethicapp/teacher-helpers/activity-title.js';
+import { activityDocumentTitleKeeper } from '../../activities/model/activityTitle.js';
 
 /**
  * Titles the browser tab by the activity while the dashboard is open

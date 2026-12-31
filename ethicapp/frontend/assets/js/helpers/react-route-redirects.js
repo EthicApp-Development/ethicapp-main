@@ -105,49 +105,6 @@ export function buildReactUrl(reactRoute, pathParams = {}, search = {}) {
 }
 
 /**
- * The React Activities page, with its URL state: `/teacher/activities`,
- * `/teacher/activities?tab=finished`, `/teacher/activities?status=not-started`.
- * @param {{ tab?: string, status?: string, q?: string }} [query]
- * @returns {string}
- */
-export function activitiesPageUrl(query = {}) {
-    return buildReactUrl(ACTIVITIES_PAGE_ROUTE, {}, query);
-}
-
-/**
- * The React dashboard of an activity: `/teacher/activities/42`. The AngularJS
- * pages open it with a full navigation, not through the redirect.
- * @param {number | string} sessionId
- * @returns {string}
- */
-export function activityDashboardUrl(sessionId) {
-    return buildReactUrl(ACTIVITY_DASHBOARD_ROUTE, { id: sessionId });
-}
-
-/**
- * The React reports page of an activity: `/teacher/activities/42/reports`.
- * The AngularJS pages open it with a full navigation, not through the
- * redirect.
- * @param {number | string} sessionId
- * @returns {string}
- */
-export function activityReportsUrl(sessionId) {
-    return buildReactUrl(ACTIVITY_REPORTS_ROUTE, { id: sessionId });
-}
-
-/**
- * The React launch wizard: `/teacher/activities/new/42` for a design, or
- * `/teacher/activities/new` at its first step.
- * @param {number | string | null} [designId]
- * @returns {string}
- */
-export function launchWizardUrl(designId = null) {
-    return designId === null || designId === undefined
-        ? buildReactUrl(LAUNCH_WIZARD_ROUTE)
-        : buildReactUrl(LAUNCH_WIZARD_DESIGN_ROUTE, { designId });
-}
-
-/**
  * The React designs library, with its URL state: `/teacher/designs`,
  * `/teacher/designs?status=errors`, `/teacher/designs?tab=archived`.
  * @param {{ tab?: string, status?: string, q?: string }} [query]

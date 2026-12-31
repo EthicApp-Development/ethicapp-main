@@ -22,3 +22,18 @@ cannot use them from a browser.
 Production deployments must set the same `AUTH_INTERNAL_SERVICE_TOKEN` value in
 both `auth-backend` and `management-console`. The development fallback exists
 only to keep local Docker Compose usable when the variable is not set.
+
+## Session policy
+
+`sessionPolicy.js` ends a signed-in session after its role's idle or absolute
+timeout, or once the account's `session_version` has changed (a password
+change or reset). It does not run on the public paths of
+`PUBLIC_AUTH_API_PATHS` and `PUBLIC_AUTH_VIEW_PATHS`, so that a stale session
+cannot block signing in or recovering a password.
+
+A public route that trusts the session asks `hasLiveSignedInSession(req)`,
+which applies the same checks without ending the session. `POST
+/api/auth/forgot` uses it to skip reCAPTCHA when a signed-in user asks for a
+reset of their own address (#1593, epic #1503): the session cookie is
+SameSite=Lax, so another site cannot send that POST with the session, and the
+CSRF check still applies.

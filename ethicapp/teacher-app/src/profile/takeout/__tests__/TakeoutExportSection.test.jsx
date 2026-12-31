@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TAKEOUT_POLL_INTERVAL_MS } from '@ethicapp/teacher-helpers/takeout.js';
+import { TAKEOUT_POLL_INTERVAL_MS } from '../takeoutRequest.js';
 import TakeoutExportSection from '../TakeoutExportSection.jsx';
 import { createTakeoutApi } from '../takeoutApi.js';
 import { answers, createFakeClient, deferred, refusal, renderSection } from './takeoutTestSupport.jsx';

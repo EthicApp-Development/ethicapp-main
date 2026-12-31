@@ -25,6 +25,11 @@ export const STUDENTS = [1, 2, 3].map(number => ({
     password: process.env[`E2E_STUDENT${number}_PASSWORD`] || "alumno123!!",
 }));
 
+// Tests that make the stack send real mail run only with E2E_SEND_MAIL=1:
+// auth-backend mails through the stack's SMTP settings (`SMTP_*` in
+// `.env.shared`), and the development Compose file has no mail sink.
+export const SEND_MAIL = process.env.E2E_SEND_MAIL === "1";
+
 export function storageStatePath(account) {
     return path.join(AUTH_DIRECTORY, `${account.key}.json`);
 }

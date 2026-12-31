@@ -24,7 +24,7 @@ An expired session shows no notice of its own: the app's expiry notice takes ove
 
 Fixes over the AngularJS page: the gender options are always in the page's language (AngularJS translated them once and missed later language changes); each label names its own control (the "Change password" label pointed at the gender select); the picture's alternative text is translated (`profile_avatar_alt`); es_CL's `gender` reads "Género". The dialog's close button is named "Cerrar"/"Close" (`profile_password_reset_close`) so that it is not a second "Cancelar".
 
-The password reset sends what the AngularJS page sent, POST `/api/auth/forgot` with the teacher's email, plus the CSRF token auth-backend requires of every POST (GET `/api/auth/csrf-token`), which the AngularJS page did not send. auth-backend still checks reCAPTCHA on that endpoint, and the page sends no token: while `RECAPTCHA_ENABLED` is true, auth-backend refuses the request, and the dialog says the recovery could not start (see the PR of #1583).
+The password reset sends what the AngularJS page sent, POST `/api/auth/forgot` with the teacher's email, plus the CSRF token auth-backend requires of every POST (GET `/api/auth/csrf-token`), which the AngularJS page did not send. It sends no reCAPTCHA token: auth-backend asks for none when a signed-in user asks for their own address (#1593, decision of 2026-12-30 in the epic). During an administrator's impersonation, auth-backend's session is the administrator's, so it still asks for a token and the dialog says the recovery could not start.
 
 ## API (`profileApi.js`)
 
@@ -61,7 +61,7 @@ What differs:
 - A ready package that expires while the section is open stops offering its download at its expiry, through a timer; the AngularJS digest read the clock on every change.
 - StrictMode starts and stops each section once as it mounts. A status read still in flight is kept, so the first read is sent once.
 
-The pure helpers come from the AngularJS app through `@ethicapp/teacher-helpers`: `takeout.js` (states, error keys, dates, the download URL, decimal sizes) and `takeout-import.js` (states, codes, file checks, upload failures, the summary view). No AngularJS code uses them since #1583; sub-issue 09 (#1585) moves them here.
+The pure helpers: `takeout/takeoutRequest.js` (states, error keys, dates, the download URL, decimal sizes), the AngularJS app's `takeout.js`, moved here in #1585; and `takeout-import.js` (states, codes, file checks, upload failures, the summary view), which no AngularJS code uses since #1583 but which stays in the AngularJS helpers, read through `@ethicapp/teacher-helpers`, because its `node:test` suite checks its codes against the backend's.
 
 ## API (`takeout/takeoutApi.js`)
 
@@ -85,4 +85,4 @@ The import's summary also reads the teacher's archived cases (`casesApi.archived
 
 `takeout/__tests__/` covers every state of both sections over a fake API client (`takeoutTestSupport.jsx`), with fake timers for the polling and the expiry, plus the API module, the sizes and the links.
 
-`e2e/teacher/tests/profile.spec.js` runs against the page, the takeout tests included, and saves the name and the language once, restoring them when it ends.
+`e2e/teacher/tests/profile.spec.js` runs against the page, the takeout tests included, sends the password reset request to auth-backend once per locale when `E2E_SEND_MAIL=1`, and saves the name and the language once, restoring them when it ends.

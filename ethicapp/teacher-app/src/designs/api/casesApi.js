@@ -3,7 +3,7 @@
 // (ethicapp/backend/controllers/cases.js). The AngularJS pages call the same
 // routes through CasesCatalogService (services/cases-catalog.service.js).
 import { teacherApi } from '../../api/teacherApi.js';
-import { isPlainObject, okResult, positiveId } from './apiAnswers.js';
+import { isPlainObject, okResult, positiveId } from '../../api/apiAnswers.js';
 
 /** The shortest query GET /cases/search answers with cases. */
 export const CASE_SEARCH_MIN_LENGTH = 2;

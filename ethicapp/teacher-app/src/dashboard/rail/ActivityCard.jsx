@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { activityDesignTitle } from '@ethicapp/teacher-helpers/activities-table.js';
-import { createActivityDateFormatter } from '@ethicapp/teacher-helpers/activity-dates.js';
-import { activityTitleParts } from '@ethicapp/teacher-helpers/activity-title.js';
+import { activityDesignTitle } from '../../activities/model/activitiesTable.js';
+import { createActivityDateFormatter } from '../../activities/model/activityDates.js';
+import { activityTitleParts } from '../../activities/model/activityTitle.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { angularHref, reactHref } from '../../shell/navigation.js';
 import { caseLabel } from './railData.js';

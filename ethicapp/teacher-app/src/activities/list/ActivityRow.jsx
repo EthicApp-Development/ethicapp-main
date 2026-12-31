@@ -48,7 +48,7 @@ function RowStatus({ status }) {
 
 /**
  * A row of a tab's table (#1579, epic #1503), from buildActivityRow
- * (helpers/activities-table.js): the title, which opens the dashboard, with
+ * (model/activitiesTable.js): the title, which opens the dashboard, with
  * the design and case under it; the status with its "IA" mark; the
  * participants; the code with its copy button ("En curso" only); the launch
  * or the end, with the full date on hover; the one visible action and the

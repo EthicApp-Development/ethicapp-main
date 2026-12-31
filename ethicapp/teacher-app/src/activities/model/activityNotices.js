@@ -1,8 +1,8 @@
 // The notices that follow a row action (#1578, epic #1503): "Código
 // copiado", "Se archivó" with "Deshacer" and "Ver Archivadas", "Se restauró"
 // with "Ver en Terminadas", and why an action failed. They are the
-// AngularJS pages' (helpers/activity-action-feedback.js, through
-// `@ethicapp/teacher-helpers`): `{ messageKey, params, tone, actions }`,
+// AngularJS pages' (activityActionFeedback.js, moved here in #1585):
+// `{ messageKey, params, tone, actions }`,
 // shown one at a time for NOTICE_TIMEOUT_MS. The title is a parameter,
 // rendered as text.
 //
@@ -16,8 +16,8 @@ import {
   archiveChangeFailureNotice,
   archiveNotice,
   restoreNotice
-} from '@ethicapp/teacher-helpers/activity-action-feedback.js';
-import { ACTIVITY_TAB_ARCHIVED, ACTIVITY_TAB_FINISHED } from '@ethicapp/teacher-helpers/activities-table.js';
+} from './activityActionFeedback.js';
+import { ACTIVITY_TAB_ARCHIVED, ACTIVITY_TAB_FINISHED } from './activitiesTable.js';
 
 export {
   ACTIVITY_NOT_FINISHED,
@@ -29,7 +29,7 @@ export {
   NOTICE_TONE_SUCCESS,
   codeCopiedNotice,
   copyFailureNotice
-} from '@ethicapp/teacher-helpers/activity-action-feedback.js';
+} from './activityActionFeedback.js';
 
 /**
  * The notice after an archive or a restore. Its tab link is left out on the

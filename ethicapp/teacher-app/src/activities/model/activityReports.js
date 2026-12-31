@@ -2,10 +2,10 @@
 // responses report per item type that activitiesApi.reports lists, and the
 // chat transcript. They are server URLs the page opens in a new tab
 // (`window.open(href, '_blank', 'noopener')`), built by the AngularJS page's
-// helper (helpers/activity-report-downloads.js, through
-// `@ethicapp/teacher-helpers`), so the files are the same.
+// helper (activityReportDownloads.js, moved here in #1585), so the files are
+// the same.
 // `includeSuperseded` adds what phase restarts replaced (epic #1414).
-import { chatTranscriptUrl, itemTypeLabelKey, responsesReportUrl } from '@ethicapp/teacher-helpers/activity-report-downloads.js';
+import { chatTranscriptUrl, itemTypeLabelKey, responsesReportUrl } from './activityReportDownloads.js';
 
 /**
  * @param {number} sessionId

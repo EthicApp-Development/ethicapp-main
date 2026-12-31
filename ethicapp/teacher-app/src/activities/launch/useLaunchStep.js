@@ -11,12 +11,12 @@ import {
   AI_SERVICES_STATE,
   launchAiServicesFlag,
   launchAiServicesView
-} from '@ethicapp/teacher-helpers/launch-ai-services.js';
+} from './launchAiServices.js';
 import {
   DEFAULT_LAUNCH_TIME_MODE,
   launchTimeModeField,
   launchTimeModeView
-} from '@ethicapp/teacher-helpers/launch-time-mode.js';
+} from './launchTimeMode.js';
 import { launchErrorKey } from '../model/launch.js';
 
 const CHECKING = Object.freeze({ loading: true, failed: false, services: [], registeredIds: null });

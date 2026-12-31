@@ -5,7 +5,7 @@
 // them to designStatus.js. The library works without them: a
 // design in use is still told by the list's `inUse`.
 import { teacherApi } from '../../api/teacherApi.js';
-import { invalidAnswer } from './apiAnswers.js';
+import { invalidAnswer } from '../../api/apiAnswers.js';
 
 /**
  * @param {{ get: Function }} api - An API client (createApiClient), such as

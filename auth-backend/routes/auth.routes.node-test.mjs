@@ -1,4 +1,4 @@
-import { test, mock, describe, beforeEach } from 'node:test';
+import { test, mock, describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import express from 'express';
@@ -47,6 +47,9 @@ const textAcceptanceMock = {
 mock.module('../services/text-acceptance.js', { namedExports: textAcceptanceMock });
 
 const { default: authRoutes } = await import('./auth.routes.js');
+// The real reCAPTCHA check, outside the module mock, for the tests that run
+// with RECAPTCHA_ENABLED true.
+const { verifyRecaptchaToken: realVerifyRecaptchaToken } = await import('../services/recaptcha.service.js?real');
 
 // The request of the last call, to look at its session and req.login.
 let lastRequest = null;
@@ -74,9 +77,22 @@ app.use((req, res, next) => {
   req.user = testUserId
     ? {
         id: testUserId,
-        role: req.get('X-Test-User-Role') || 'A'
+        role: req.get('X-Test-User-Role') || 'A',
+        email: req.get('X-Test-User-Email'),
+        sessionVersion: 1
       }
     : undefined;
+  if (req.user) {
+    // The session policy record a sign-in writes, last seen
+    // X-Test-Session-Idle-Ms ago, at X-Test-Session-Version.
+    const lastSeenAt = Date.now() - Number(req.get('X-Test-Session-Idle-Ms') || 0);
+    req.session.authPolicy = {
+      role: req.user.role,
+      sessionVersion: Number(req.get('X-Test-Session-Version') || 1),
+      createdAt: lastSeenAt,
+      lastSeenAt
+    };
+  }
   req.isAuthenticated = mock.fn(() => Boolean(req.user));
   next();
 });
@@ -748,6 +764,115 @@ describe('Auth Routes', () => {
     assert.match(mailArgs.rawToken, /^[a-f0-9]{64}$/);
     assert.strictEqual(sha256Hex(mailArgs.rawToken), insertCall.arguments[1][1]);
     assert.strictEqual(mailArgs.preferredLocale, 'es_CL');
+  });
+
+  // A signed-in user's own address needs no reCAPTCHA token (#1593, epic
+  // #1503): the profile page's "change password". Run with reCAPTCHA
+  // enabled through the real service, which refuses a missing token before
+  // any network call.
+  describe('POST /forgot - a signed-in user\'s own address', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    let previousRecaptchaEnabled;
+
+    beforeEach(() => {
+      previousRecaptchaEnabled = process.env.RECAPTCHA_ENABLED;
+      process.env.RECAPTCHA_ENABLED = 'true';
+      recaptchaMock.verifyRecaptchaToken.mock.mockImplementation(realVerifyRecaptchaToken);
+      dbMock.query.mock.mockImplementation((queryStr, params) => {
+        if (queryStr.includes('SELECT id, mail, active') && params[0] === 'teacher@example.com') {
+          return Promise.resolve({
+            rowCount: 1,
+            rows: [{ id: 7, mail: 'Teacher@Example.com', active: true, email_confirmed: true }]
+          });
+        }
+
+        return Promise.resolve({ rowCount: 0, rows: [] });
+      });
+      mailMock.sendPasswordResetEmail.mock.mockImplementation(() => Promise.resolve());
+    });
+
+    afterEach(() => {
+      if (previousRecaptchaEnabled === undefined) {
+        delete process.env.RECAPTCHA_ENABLED;
+      } else {
+        process.env.RECAPTCHA_ENABLED = previousRecaptchaEnabled;
+      }
+    });
+
+    function signedIn(request, { role = 'P', email = 'Teacher@Example.com' } = {}) {
+      return request
+        .set('X-Test-User-Id', '7')
+        .set('X-Test-User-Role', role)
+        .set('X-Test-User-Email', email);
+    }
+
+    function assertRefusedForRecaptcha(res) {
+      assert.strictEqual(res.status, 400);
+      assert.deepStrictEqual(res.body, { error: 'Invalid reCAPTCHA validation' });
+      assert.strictEqual(recaptchaMock.verifyRecaptchaToken.mock.calls.length, 1);
+      assert.strictEqual(dbMock.query.mock.calls.length, 0);
+      assert.strictEqual(mailMock.sendPasswordResetEmail.mock.calls.length, 0);
+    }
+
+    // The rule is the same for every role: the profile page is the
+    // teacher's, but only the address's owner gets the link either way.
+    for (const role of ['P', 'A', 'S']) {
+      test(`role ${role}, without a token, gets the generic answer and the mail`, async () => {
+        const res = await signedIn(supertest(app).post('/forgot'), { role })
+          .set('Accept-Language', 'en-US')
+          .send({ email: ' teacher@EXAMPLE.com ' });
+
+        assert.strictEqual(res.status, 200);
+        assert.deepStrictEqual(res.body, {
+          message: 'If the email exists, you will receive instructions to reset your password'
+        });
+        assert.strictEqual(recaptchaMock.verifyRecaptchaToken.mock.calls.length, 0);
+
+        const insertCall = dbMock.query.mock.calls.find((call) => call.arguments[0].includes('INSERT INTO pass_reset'));
+        assert.strictEqual(insertCall.arguments[1][0], 'Teacher@Example.com');
+        assert.match(insertCall.arguments[1][1], /^[a-f0-9]{64}$/);
+        assert.strictEqual(insertCall.arguments[1][2], 'password_reset');
+
+        assert.strictEqual(mailMock.sendPasswordResetEmail.mock.calls.length, 1);
+        const mailArgs = mailMock.sendPasswordResetEmail.mock.calls[0].arguments[0];
+        assert.strictEqual(mailArgs.to, 'Teacher@Example.com');
+        assert.strictEqual(sha256Hex(mailArgs.rawToken), insertCall.arguments[1][1]);
+        assert.strictEqual(mailArgs.preferredLocale, 'en_US');
+      });
+    }
+
+    test('another address, without a token, is refused for reCAPTCHA', async () => {
+      const res = await signedIn(supertest(app).post('/forgot'))
+        .send({ email: 'someone.else@example.com' });
+
+      assertRefusedForRecaptcha(res);
+    });
+
+    test('no session, without a token, is refused for reCAPTCHA', async () => {
+      // An inactive or unconfirmed account has no signed-in user either:
+      // passport's deserializer drops it (app.js).
+      const res = await supertest(app)
+        .post('/forgot')
+        .send({ email: 'teacher@example.com' });
+
+      assertRefusedForRecaptcha(res);
+    });
+
+    test('a session past its idle timeout is refused for reCAPTCHA', async () => {
+      const res = await signedIn(supertest(app).post('/forgot'))
+        .set('X-Test-Session-Idle-Ms', String(8 * DAY_MS))
+        .send({ email: 'teacher@example.com' });
+
+      assertRefusedForRecaptcha(res);
+    });
+
+    test('a session from before a password change is refused for reCAPTCHA', async () => {
+      const res = await signedIn(supertest(app).post('/forgot'))
+        .set('X-Test-Session-Version', '2')
+        .send({ email: 'teacher@example.com' });
+
+      assertRefusedForRecaptcha(res);
+    });
   });
 
   test('POST /reset-password - rejects invalid or expired tokens', async () => {

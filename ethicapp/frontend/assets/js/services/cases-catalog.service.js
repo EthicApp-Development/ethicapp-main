@@ -117,11 +117,6 @@ let CasesCatalogService = ($rootScope, $http) => {
             return response.data.result;
         },
 
-        async getCaseDownloadLink(caseId) {
-            const response = await $http.get(`/cases/${caseId}/download-link`);
-            return response.data.result;
-        },
-
         async getCaseDocumentProcessing(caseId) {
             const response = await $http.get(`/cases/${caseId}/document-processing`);
             return response.data.result;

@@ -1,21 +1,16 @@
-// Builds DOM nodes from a rich text tree (#765). Text only ever goes into text
+// Builds the DOM of a YouTube video as the case views show it (#785, #788):
+// a click-to-load facade built from the video id only, which requests nothing
+// from YouTube or Google until it is activated. Text only ever goes into text
 // nodes, and attributes are set only to values EthicApp builds or validates,
-// as canonical-schemas/rich-text/README.md requires:
-// - links (#785) keep the tree's http or https href and open in a new tab;
-// - videos (#785) show a click-to-load facade built from the video id only,
-//   which requests nothing from YouTube or Google until it is activated. The
-//   case views (#788) build the same facade for the case's own videos.
+// as canonical-schemas/rich-text/README.md requires.
+//
+// Until #1585 it also built the rich text of the AngularJS designs and
+// dashboard pages from a parsed tree (#765); those pages are React now, and
+// draw rich text with frontend-shared/rich-text/.
 
 import {
     canonicalYoutubeUrl, isYoutubeVideoId, youtubeEmbedUrl,
 } from "../../../../common/modules/youtube-urls.js";
-
-const BLOCK_ELEMENTS = { paragraph: "p" };
-const INLINE_ELEMENTS = { strong: "strong", emphasis: "em" };
-
-// The tree only holds http and https links with a host; anything else is
-// refused here too, and shows its text only.
-const HTTP_URL = /^https?:\/\/[^/?#]/iu;
 
 /** The class of the button that replaces itself with the player when activated. */
 export const VIDEO_FACADE_CLASS = "rich-text-video-facade";
@@ -57,13 +52,6 @@ export function formatVideoDuration(seconds) {
         : `${minutes}:${rest}`;
 }
 
-function appendNodes(document, parent, nodes, context) {
-    for (const node of nodes) {
-        parent.appendChild(buildNode(document, node, context));
-    }
-    return parent;
-}
-
 function buildLinkElement(document, href) {
     const link = document.createElement("a");
     link.setAttribute("href", href);
@@ -76,22 +64,6 @@ function appendNewTabNotice(document, link, labels) {
     link.appendChild(document.createTextNode(" "));
     link.appendChild(element(document, "span", "sr-only", labels.opensInNewTab));
     return link;
-}
-
-function buildLink(document, node, context) {
-    if (typeof node.href !== "string" || !HTTP_URL.test(node.href)) {
-        return appendNodes(document, document.createDocumentFragment(), node.children, context);
-    }
-    const link = appendNodes(document, buildLinkElement(document, node.href), node.children,
-        context);
-    return appendNewTabNotice(document, link, context.labels);
-}
-
-// The case's data for a video: its metadata, or null when the view has no
-// case data, the case does not list the video, or YouTube was unreachable.
-function videoMetadata(context, videoId) {
-    const video = context.videos.find(item => item?.youtubeVideoId === videoId);
-    return video?.metadata || null;
 }
 
 function buildVideoFacade(document, { videoId, title, metadata }, labels) {
@@ -139,7 +111,8 @@ function buildUnavailableVideo(document, { videoId, title }, labels) {
  * removed, private or not embeddable.
  * - `video`: `{ videoId, title, metadata }`; `videoId` must be a valid YouTube
  *   id, and `metadata` may be null.
- * - `labels`: as for `buildRichTextFragment`.
+ * - `labels`: translated `playVideo`, `videoUnavailable` and `opensInNewTab`;
+ *   English texts stand in for missing ones.
  */
 export function buildVideoBlock(document, video, labels) {
     if (!isYoutubeVideoId(video?.videoId)) {
@@ -153,81 +126,6 @@ export function buildVideoBlock(document, video, labels) {
     const box = element(document, "div", "rich-text-video");
     box.appendChild(buildVideoFacade(document, video, allLabels));
     return box;
-}
-
-function buildVideo(document, node, context) {
-    if (node.provider !== "youtube" || !isYoutubeVideoId(node.videoId)) {
-        return element(document, "p", null, node.title);
-    }
-    return buildVideoBlock(document, {
-        videoId:  node.videoId,
-        title:    node.title,
-        metadata: videoMetadata(context, node.videoId),
-    }, context.labels);
-}
-
-// An item with a single paragraph, nested lists aside, shows that paragraph's
-// text directly in the <li>, as CommonMark renders tight lists. Items with
-// several paragraphs keep their <p> elements.
-function buildListItem(document, item, context) {
-    const listItem = document.createElement("li");
-    const paragraphs = item.children.filter(child => child.type === "paragraph");
-    for (const child of item.children) {
-        if (paragraphs.length === 1 && child.type === "paragraph") {
-            appendNodes(document, listItem, child.children, context);
-        } else {
-            listItem.appendChild(buildNode(document, child, context));
-        }
-    }
-    return listItem;
-}
-
-function buildList(document, list, context) {
-    const listElement = document.createElement(list.ordered ? "ol" : "ul");
-    if (list.ordered && Number.isInteger(list.start) && list.start !== 1) {
-        listElement.setAttribute("start", String(list.start));
-    }
-    for (const item of list.items) {
-        listElement.appendChild(buildListItem(document, item, context));
-    }
-    return listElement;
-}
-
-function buildNode(document, node, context) {
-    switch (node.type) {
-    case "text":
-        return document.createTextNode(node.value);
-    case "break":
-        return document.createElement("br");
-    case "list":
-        return buildList(document, node, context);
-    case "link":
-        return buildLink(document, node, context);
-    case "video":
-        return buildVideo(document, node, context);
-    default: {
-        const tag = BLOCK_ELEMENTS[node.type] || INLINE_ELEMENTS[node.type];
-        if (!tag) {
-            return document.createTextNode("");
-        }
-        return appendNodes(document, document.createElement(tag), node.children, context);
-    }
-    }
-}
-
-/**
- * A DocumentFragment with the tree's blocks, built with `document`.
- * - `videos`: the case's videos (`GET /cases/:id`), for durations and
- *   availability; without them, videos show no duration.
- * - `labels`: translated `playVideo`, `videoUnavailable` and `opensInNewTab`.
- */
-export function buildRichTextFragment(document, tree, { videos, labels } = {}) {
-    const context = {
-        videos: Array.isArray(videos) ? videos : [],
-        labels: { ...DEFAULT_LABELS, ...labels },
-    };
-    const blocks = Array.isArray(tree) ? tree : [];
-    return appendNodes(document, document.createDocumentFragment(), blocks, context);
 }
 
 /**

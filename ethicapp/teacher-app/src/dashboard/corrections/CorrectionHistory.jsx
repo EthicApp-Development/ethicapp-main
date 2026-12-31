@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { correctionHistoryEntries } from './activityCorrectionsView.js';
-import { createActivityDateFormatter } from '@ethicapp/teacher-helpers/activity-dates.js';
+import { createActivityDateFormatter } from '../../activities/model/activityDates.js';
 import { isRestart } from '../state/phaseTransitionSync.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { ACTIVITY_NOTICES } from '../state/activityStore.js';

@@ -135,17 +135,13 @@ export class TeacherProfile {
     }
 
     /**
-     * Answers the password reset request (POST /api/auth/forgot) itself, so
-     * no email is sent, and resolves with the requests it answered.
+     * Resolves with auth-backend's answer to the next password reset
+     * request, POST /api/auth/forgot, which goes to the server (#1593).
      */
-    async interceptPasswordReset() {
-        const requests = [];
-        const isReset = url => new URL(url).pathname === "/api/auth/forgot";
-        await this.page.route(isReset, async (route) => {
-            requests.push(route.request().postDataJSON());
-            await route.fulfill({ json: { success: true } });
-        });
-        return requests;
+    waitForPasswordReset() {
+        return this.page.waitForResponse(response =>
+            new URL(response.url()).pathname === "/api/auth/forgot"
+            && response.request().method() === "POST");
     }
 
     /** A toast or notice of the page, by its text. */
