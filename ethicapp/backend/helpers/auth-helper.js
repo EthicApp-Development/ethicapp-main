@@ -68,9 +68,9 @@ export function isSuperAdminSession(req) {
 
 /**
  * Whether an administrator (role "S") impersonates the session's teacher.
- * Both teacher shells then show the "back to management console" form, which
- * posts to /api/admin/impersonation/stop: the AngularJS one from home.ejs,
- * the React one from GET /users/session (#1511).
+ * The React teacher shell then shows the "back to management console" form,
+ * which posts to /api/admin/impersonation/stop; it reads the flag from
+ * GET /users/session (#1511).
  *
  * @param {Object|undefined} session - The legacy Express session.
  * @returns {boolean}

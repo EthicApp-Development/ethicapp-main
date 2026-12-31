@@ -72,7 +72,7 @@ const teacherSocketInit = createTeacherSocketInit();
 
 /*
  * Teacher-Student socket notifications (from backend), emitted on the
- * /teacher namespace. The teacher's activity dashboard (ethicapp/frontend)
+ * /teacher namespace. The teacher's activity dashboard (ethicapp/teacher-app)
  * consumes them.
  *
  * Room `session-<sessionId>`, joined with `joinSession` by the session's

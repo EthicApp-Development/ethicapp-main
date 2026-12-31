@@ -1,15 +1,9 @@
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import vm from "node:vm";
 import { afterEach, describe, it } from "node:test";
 
 import { isKey, newKey } from "../../../../common/modules/item-keys.js";
 
-const ITEM_KEYS_PATH = fileURLToPath(
-    new URL("../../../../common/modules/item-keys.js", import.meta.url),
-);
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 function assertDistinctKeys(generate, count = 200) {
@@ -72,62 +66,5 @@ describe("item keys (#1323)", () => {
         ]) {
             assert.equal(isKey(value), false, JSON.stringify(value));
         }
-    });
-});
-
-// The editor imports item-keys.js into the teacher bundle, which esbuild
-// builds for the browser (ethicapp/scripts/build-frontend-assets.sh). esbuild
-// is a dependency of ethicapp/frontend, not of the backend, so this check runs
-// where the frontend's dependencies are installed and is skipped in the image's
-// backend test stage.
-function loadEsbuild() {
-    try {
-        const frontendRequire = createRequire(
-            new URL("../../../../frontend/package.json", import.meta.url),
-        );
-        return frontendRequire("esbuild");
-    } catch {
-        return null;
-    }
-}
-
-describe("item keys in a browser bundle (#1323)", () => {
-    const esbuild = loadEsbuild();
-    const skip = esbuild ? false : "esbuild is not installed in ethicapp/frontend";
-
-    async function bundle() {
-        const result = await esbuild.build({
-            entryPoints: [ITEM_KEYS_PATH],
-            bundle:      true,
-            platform:    "browser",
-            format:      "iife",
-            globalName:  "itemKeys",
-            write:       false,
-            logLevel:    "silent",
-        });
-        return result.outputFiles[0].text;
-    }
-
-    // A context with only the given globals: no require, process or Buffer.
-    function runBundle(code, globals) {
-        return vm.runInNewContext(`${code}\nitemKeys;`, { ...globals });
-    }
-
-    it("bundles for the browser and generates keys with crypto.randomUUID", { skip }, async () => {
-        const code = await bundle();
-        assert.doesNotMatch(code, /\brequire\(|\bprocess\.|\bBuffer\b/);
-        const { newKey: bundledNewKey, isKey: bundledIsKey } = runBundle(code, {
-            crypto: { randomUUID: () => webcrypto.randomUUID() },
-        });
-        assertDistinctKeys(bundledNewKey);
-        assert.equal(bundledIsKey(bundledNewKey()), true);
-    });
-
-    it("generates keys outside a secure context, with only getRandomValues", { skip }, async () => {
-        const code = await bundle();
-        const { newKey: bundledNewKey } = runBundle(code, {
-            crypto: { getRandomValues: array => webcrypto.getRandomValues(array) },
-        });
-        assertDistinctKeys(bundledNewKey);
     });
 });

@@ -33,8 +33,6 @@
     "dotenv": "^16.6.1",
     "ejs": "^7.0.2",
     "express": "^5.2.1",
-    "express-asset-versions": "^0.1.2",
-    "express-ejs-layouts": "^2.5.1",
     "express-session": "^1.19.0",
     "fflate": "^0.8.4",
     "http-parser": "^1.0.3",

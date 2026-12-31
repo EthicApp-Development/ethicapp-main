@@ -111,7 +111,7 @@ router.post("/api/admin/impersonation/professor/:id", async (req, res) => {
 });
 
 // Ends the impersonation when the admin goes back to management-console
-// (the "back to management console" form in home.ejs). The ethicapp session
+// (the teacher shell's "back to management console" form). The ethicapp session
 // is destroyed rather than turned back into the admin's own identity, which
 // has no use in ethicapp; the next ethicapp request starts a fresh session.
 router.post("/api/admin/impersonation/stop", (req, res) => {

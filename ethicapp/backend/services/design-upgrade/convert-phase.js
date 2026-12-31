@@ -144,8 +144,7 @@ function rankingPrompt(phase, path, log) {
 
 /**
  * `prevPhasesResponse` as phase keys. In v1 it holds phase numbers, counted
- * from 1: the editor offers phases 1 to n-1 for phase n
- * (frontend/assets/js/components/previous-phases-selector.component.js), and
+ * from 1: the v1 editor offered phases 1 to n-1 for phase n, and
  * the runtime matches them against `stages.number`, which is the phase's
  * position plus one (helpers/phase-start-helper.js;
  * normalizePhaseNumberList in helpers/student-activity-state-helper.js).

@@ -1,14 +1,8 @@
 import assert from "node:assert/strict";
-import ejs from "ejs";
 import express from "express";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 
 import impersonationRouter, { IMPERSONATION_START_PATH } from "../impersonation.js";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const homeView = path.join(__dirname, "../../../views/home.ejs");
 
 function impersonatingAdminSession(overrides = {}) {
     return {
@@ -161,24 +155,5 @@ describe("letter case of the impersonation routes", () => {
             assert.equal(response.status, 404, path);
             assert.equal(destroyed, false);
         }
-    });
-});
-
-describe("home.ejs back to management console", () => {
-    const render = (locals) => ejs.renderFile(homeView, locals);
-
-    it("posts to the stop endpoint while an admin impersonates", async () => {
-        const html = await render({ administratorImpersonation: true });
-
-        const form = '<form method="post" action="/api/admin/impersonation/stop"';
-        assert.ok(html.includes(form));
-        assert.match(html.slice(html.indexOf(form)), /^[^>]*>\s*<button type="submit"/);
-        assert.doesNotMatch(html, /href="\/mng\/users"/);
-    });
-
-    it("shows no button outside an impersonation", async () => {
-        const html = await render({ administratorImpersonation: false });
-
-        assert.doesNotMatch(html, /impersonation\/stop/);
     });
 });
