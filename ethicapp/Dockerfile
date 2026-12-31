@@ -40,6 +40,10 @@ COPY ethicapp/teacher-app/package.json /app/teacher-app/package.json
 COPY ethicapp/teacher-app/src/dashboard/detail/chat/composingSignal.js /app/teacher-app/src/dashboard/detail/chat/composingSignal.js
 COPY ethicapp/teacher-app/src/dashboard/corrections/itemCorrectionRules.js /app/teacher-app/src/dashboard/corrections/itemCorrectionRules.js
 COPY ethicapp/teacher-app/src/profile/takeout/takeoutImportCodes.js /app/teacher-app/src/profile/takeout/takeoutImportCodes.js
+# The teacher catalogs, which the error page reads at runtime and its tests
+# check (#1623), at the path of TEACHER_APP_LOCALES_DIR
+# (controllers/teacher-app.js), as in the final stage.
+COPY ethicapp/teacher-app/src/i18n/locales /app/teacher-app/src/i18n/locales
 # The test script fails a test after 60 s (--test-timeout); this bound fails
 # the build if a test leaves a handle open that keeps the run alive (#1340).
 RUN timeout 1800 npm test && touch /tmp/backend-tests-passed
@@ -102,7 +106,8 @@ COPY ethicapp/frontend /app/frontend
 COPY ethicapp/scripts /app/scripts
 COPY --from=teacher-app-build /app/teacher-app/dist /app/teacher-app/dist
 # The teacher catalogs, which the backend serves under /assets/locales/ for the
-# AngularJS shell at /home (#1621), at the same path as in the repository.
+# AngularJS shell at /home (#1621) and the error page reads (#1623), at the
+# same path as in the repository.
 COPY ethicapp/teacher-app/src/i18n/locales /app/teacher-app/src/i18n/locales
 COPY database/seeds /database/seeds
 # The copies of ethicapp-ai-additions' student result schemas, against which
