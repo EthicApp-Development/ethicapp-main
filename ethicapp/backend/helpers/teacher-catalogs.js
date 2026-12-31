@@ -3,17 +3,15 @@
 // the same catalogs.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { TEACHER_APP_LOCALES_DIR } from "../controllers/teacher-app.js";
 
 /**
- * The folder of `es_CL.json` and `en_US.json`, the only place the backend
- * names it. The image copies it to the same path relative to the backend
- * (ethicapp/Dockerfile), and the development stack mounts `ethicapp/` whole.
+ * The folder of `es_CL.json` and `en_US.json`: the teacher app's catalogs
+ * (`TEACHER_APP_LOCALES_DIR`, the only place the backend names it). The image
+ * copies it to the same path relative to the backend (ethicapp/Dockerfile),
+ * and the development stack mounts `ethicapp/` whole.
  */
-export const TEACHER_CATALOG_DIRECTORY = path.resolve(
-    path.dirname(fileURLToPath(import.meta.url)),
-    "../../frontend/assets/locales",
-);
+export const TEACHER_CATALOG_DIRECTORY = TEACHER_APP_LOCALES_DIR;
 
 const catalogs = new Map();
 

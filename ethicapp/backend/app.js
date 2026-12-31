@@ -12,7 +12,7 @@ import assetVersions from "express-asset-versions";
 import { getLegacySessionMiddleware } from "./config/session.config.js";
 
 import teacherHome from "./controllers/teacher-home.js";
-import teacherApp from "./controllers/teacher-app.js";
+import teacherApp, { TEACHER_APP_LOCALES_DIR } from "./controllers/teacher-app.js";
 import user_profile from "./controllers/users/user-profile.js";
 // The teacher shell's session flags (#1511): GET /users/session.
 import teacherSession from "./controllers/users/teacher-session.js";
@@ -79,9 +79,10 @@ const __dirname = path.dirname(__filename);
 // No CORS headers: the pages that call this backend are served from its own
 // origin, behind the NGINX edge, so no other origin is given access.
 
-// Asset handling: only the public asset directories are served (#706).
+// Asset handling: only the public asset directories are served (#706). The
+// catalogs under /assets/locales are the teacher app's files (#1621).
 const assetPath = path.join(__dirname, "../frontend/assets");
-mountStaticAssets(app, assetPath);
+mountStaticAssets(app, assetPath, { directoryRoots: { locales: TEACHER_APP_LOCALES_DIR } });
 app.use(assetVersions("/assets", assetPath));
 
 // view engine setup

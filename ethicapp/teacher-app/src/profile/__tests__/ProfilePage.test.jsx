@@ -92,7 +92,8 @@ describe('the profile page', () => {
     expect(within(main).getByText('Profesor Demo', { exact: true })).toBeInTheDocument();
     expect(within(main).getByText('Profesor', { exact: true })).toBeInTheDocument();
     expect(within(main).getByRole('img', { name: 'Foto de perfil' }))
-      .toHaveAttribute('src', expect.stringMatching(/^\/assets\/images\/user-placeholder\/incognito-user\.svg\?v=\d+$/));
+      // The app's own file, at its source path under Vitest (#1621).
+      .toHaveAttribute('src', expect.stringMatching(/^\/src\/assets\/images\/user-placeholder\/incognito-user\.svg\?no-inline&v=\d+$/));
     expect(screen.getByRole('textbox', { name: 'Nombre' })).toHaveValue('Profesor');
     expect(screen.getByRole('textbox', { name: 'Apellido' })).toHaveValue('Demo');
     await waitFor(() => expect(language).toHaveValue('es_CL'));

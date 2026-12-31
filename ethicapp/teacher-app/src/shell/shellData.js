@@ -12,11 +12,15 @@
 // page (#1583) hands the saved profile back with `publishProfile`, so the top
 // bar shows the new name and picture without another read.
 
+// The placeholder when the teacher has no picture (#1621): a file of the app,
+// which Vite serves under /teacher/. `no-inline` keeps it a URL, not a data
+// URI, so that topbarAvatarOf can add its token.
+import defaultTopbarAvatar from '../assets/images/user-placeholder/avatar-placeholder-64.svg?no-inline';
+
 export const PROFILE_PATH = '/users/profile';
 export const SESSION_PATH = '/users/session';
 
-// The AngularJS shell's placeholder (profile.controller.js).
-export const DEFAULT_TOPBAR_AVATAR = '/assets/images/user-placeholder/avatar-placeholder-64.svg';
+export const DEFAULT_TOPBAR_AVATAR = defaultTopbarAvatar;
 
 /**
  * @param {{ get: (url: string) => Promise<any> }} api - An API client

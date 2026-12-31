@@ -19,6 +19,16 @@ export const DEFAULT_TEACHER_APP_DIST = path.resolve(
     "../../teacher-app/dist"
 );
 
+// The teacher translation catalogs, {es_CL,en_US}.json (#1621): files of the
+// teacher app, which bundles them, at <repo>/ethicapp/teacher-app/src/i18n/locales,
+// the same path as in the image (/app/teacher-app/src/i18n/locales). The
+// backend serves them under /assets/locales/ for the AngularJS shell at /home
+// (app.js), until epic #1506 removes it.
+export const TEACHER_APP_LOCALES_DIR = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../../teacher-app/src/i18n/locales"
+);
+
 // Vite writes the bundles under assets/ with a content hash in each name, so
 // a file there never changes. index.html names the current bundles and holds
 // the teacher's page, so it is never stored. Other build files (Vite's public

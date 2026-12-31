@@ -3,8 +3,8 @@
 // Activities page.
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import enUSSource from '@ethicapp/teacher-locales/en_US.json?raw';
-import esCLSource from '@ethicapp/teacher-locales/es_CL.json?raw';
+import enUSSource from '../../../i18n/locales/en_US.json?raw';
+import esCLSource from '../../../i18n/locales/es_CL.json?raw';
 import { TEACHER_SOURCE_CATALOGS } from '../../../i18n/catalogs.js';
 
 const LOCALE_NAMES = ['es_CL', 'en_US'];

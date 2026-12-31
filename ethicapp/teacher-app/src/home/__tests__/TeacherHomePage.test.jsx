@@ -100,8 +100,10 @@ describe('TeacherHomePage', () => {
       ['launch_activity', '/activities/new'],
       ['view_activities', '/activities']
     ]);
-    expect(cards[0].querySelector('img')).toHaveAttribute('src', '/assets/images/cards/create-case.jpg');
-    expect(cards[5].querySelector('img')).toHaveAttribute('src', '/assets/images/cards/search-activities.jpg');
+    // The app's own photos: Vitest resolves an imported file to its source
+    // path, where the build gives /teacher/assets/<name>-<hash>.jpg (#1621).
+    expect(cards[0].querySelector('img')).toHaveAttribute('src', '/src/assets/images/cards/create-case.jpg');
+    expect(cards[5].querySelector('img')).toHaveAttribute('src', '/src/assets/images/cards/search-activities.jpg');
     await loaded();
 
     fireEvent.click(cards[3]);
