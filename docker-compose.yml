@@ -31,7 +31,6 @@ services:
       - ./ethicapp/.env
     environment:
       - NODE_ENV=development
-      - ETHICAPP_WATCH_FRONTEND=true
       - EXTERNAL_MOCK_SERVICE_URL=http://external-mock-service:8510
       # Registers the development-only mock adapters (#812); images leave them out.
       - EXTERNAL_SERVICES_DEVELOPMENT_ADAPTERS=true
@@ -61,7 +60,6 @@ services:
       - ./canonical-schemas/design:/canonical-schemas/design:ro
       - ./canonical-schemas/items:/canonical-schemas/items:ro
       - ethicapp_backend_node_modules:/app/backend/node_modules
-      - ethicapp_frontend_node_modules:/app/frontend/node_modules
       - ethicapp_teacher_app_node_modules:/app/teacher-app/node_modules
       # Shared frontend code for the teacher app's dev server, at the same
       # paths relative to it as in the repository (#1508, epic #1501).
@@ -294,7 +292,6 @@ volumes:
   auth_frontend_node_modules:
   ethicapp_backend_node_modules:
   ethicapp_pdf_worker_backend_node_modules:
-  ethicapp_frontend_node_modules:
   ethicapp_teacher_app_node_modules:
   ethicapp_student_backend_node_modules:
   ethicapp_student_frontend_node_modules:

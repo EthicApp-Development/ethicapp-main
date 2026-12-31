@@ -19,7 +19,7 @@ read_installed_dependency_state() {
 
 # Development only. The Compose stack mounts the source over /app and keeps
 # node_modules in named volumes, so the entrypoint installs every dependency,
-# dev ones included (nodemon, esbuild), when a volume is empty or its recorded
+# dev ones included (nodemon, vite), when a volume is empty or its recorded
 # state does not match package.json and package-lock.json. A volume that
 # Docker filled from the image's production install records the omit-dev
 # state, which never matches here, so it is reinstalled in full.
@@ -64,12 +64,6 @@ check_production_dependencies() {
   fi
 
   echo "Using the image's dependencies in $directory."
-}
-
-start_asset_watcher() {
-  echo "Starting EthicApp frontend asset watcher..."
-  /app/scripts/watch-frontend-assets.sh &
-  WATCH_PIDS="$WATCH_PIDS $!"
 }
 
 # The React teacher app's Vite dev server (#1507), on the port, base and host
@@ -166,15 +160,6 @@ if [ "${ETHICAPP_PROCESS_ROLE:-web}" = "pdf-render-worker" ]; then
 fi
 
 if [ "$NODE_ENV" = "development" ]; then
-  install_dependencies /app/frontend node_modules/esbuild
-
-  if [ "${ETHICAPP_WATCH_FRONTEND:-true}" = "true" ]; then
-    WATCH_PIDS=""
-    start_asset_watcher
-  else
-    echo "EthicApp frontend asset watcher disabled."
-  fi
-
   install_dependencies /app/teacher-app node_modules/vite
   start_teacher_app_dev_server
 fi

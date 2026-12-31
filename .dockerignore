@@ -9,9 +9,7 @@
 auth-backend/frontend/dist/
 ethicapp-student/frontend/dist/
 management-console/frontend/dist/
-# Built inside the image; local copies may hold stale bundles.
-ethicapp/frontend/assets/js/dist/
-ethicapp/frontend/assets/css/dist/
+# Built inside the image; a local copy may hold a stale build.
 ethicapp/teacher-app/dist/
 
 npm-debug.log*
