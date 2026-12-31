@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newSemanticDifferentialItem } from '@ethicapp/common/design-templates/sd.template.js';
-import esCL from '@ethicapp/teacher-locales/es_CL.json';
-import enUS from '@ethicapp/teacher-locales/en_US.json';
+import esCL from '../../../../i18n/locales/es_CL.json';
+import enUS from '../../../../i18n/locales/en_US.json';
 import { ADDABLE_ITEM_TYPES } from '../../../model/index.js';
 import {
   ITEM_TYPES,

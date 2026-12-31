@@ -3,8 +3,8 @@ import viteConfig from './vite.config.js';
 
 // Component tests of the teacher app (#1512, epic #1501), with Testing Library
 // on happy-dom. Built on vite.config.js, so tests resolve the same aliases
-// (`@ethicapp/shared`, `@ethicapp/common`, `@ethicapp/teacher-locales`,
-// `@ethicapp/teacher-fontawesome`) and the same React plugin as the app. The
+// (`@ethicapp/shared`, `@ethicapp/common`, `@ethicapp/teacher-fontawesome`)
+// and the same React plugin as the app. The
 // `ethicapp` image's teacher-app-test stage runs them (`npm test`), and a
 // failure stops the image build.
 
