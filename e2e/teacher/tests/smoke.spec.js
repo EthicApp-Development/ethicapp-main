@@ -62,11 +62,12 @@ test.describe("main pages", () => {
             heading: "designs_page_title",
             path:    /\/teacher\/designs$/,
         },
+        // The React case library (#1604).
         {
             name:    "cases",
             link:    "nav_pill_title_cases",
             heading: "cases_page_title",
-            path:    /#!\/cases$/,
+            path:    /\/teacher\/cases$/,
         },
     ];
 

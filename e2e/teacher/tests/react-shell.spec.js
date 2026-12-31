@@ -1,6 +1,7 @@
-// The React teacher shell (#1511, epic #1501): the round trip between the
-// AngularJS app and the React home under /teacher/ (#1584), both drawn in
-// the same shell, and the session expiry on both sides.
+// The React teacher shell (#1511, epic #1501): the way from the AngularJS
+// app to the React home under /teacher/ (#1584), both drawn in the same
+// shell, and the session expiry on both sides. The case forms and a case's
+// view are the last AngularJS pages (epic #1504).
 import { test, expect } from "../support/fixtures.js";
 
 test.describe("React shell", () => {
@@ -12,7 +13,7 @@ test.describe("React shell", () => {
         const displayName = fullName || profile.name;
 
         // The AngularJS sidebar's Home leads to the React home (#1584).
-        await page.goto("/home#!/cases");
+        await page.goto("/home#!/cases/new");
         await page.getByRole("navigation", { name: t("teacher_shell_navigation") })
             .getByRole("link", { name: t("nav_pill_title_home"), exact: true }).click();
 
@@ -47,10 +48,10 @@ test.describe("React shell", () => {
         await page.goBack();
         await expect(page).toHaveURL(/\/teacher\/$/);
 
-        // Back to an AngularJS section by a full navigation.
+        // Cases is a React section too (#1604), reached through the router.
         await navigation.getByRole("link", { name: t("nav_pill_title_cases"), exact: true })
             .click();
-        await expect(page).toHaveURL(/\/home#!\/cases$/);
+        await expect(page).toHaveURL(/\/teacher\/cases$/);
         await expect(main.getByRole("heading", { level: 2, name: t("cases_page_title") }))
             .toBeVisible();
 
@@ -91,7 +92,7 @@ test.describe("session expiry", () => {
     // same notice, then go to a plain sign-in page.
     for (const { name, path } of [
         // /home itself leaves for the React home since #1584.
-        { name: "AngularJS", path: "/home#!/cases" },
+        { name: "AngularJS", path: "/home#!/cases/new" },
         { name: "React", path: "/teacher/" },
     ]) {
         test(`the ${name} app shows the notice and goes to sign-in`, async ({ page, t }) => {
