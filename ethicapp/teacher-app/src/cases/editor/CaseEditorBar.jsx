@@ -1,6 +1,7 @@
 import { useTranslation } from '../../i18n/useTranslation.js';
 import DesignLink from '../../designs/DesignLink.jsx';
-import { casePageTarget, casesLibraryTarget } from '../caseLinks.js';
+import { casePageTarget } from '../caseLinks.js';
+import { casesListTarget } from '../library/casesListLocation.js';
 import { CASE_FORM_MODES } from './caseForm.js';
 import CaseFormActions from './CaseFormActions.jsx';
 import CaseFormState from './CaseFormState.jsx';
@@ -9,7 +10,8 @@ import './case-editor.scss';
 
 /**
  * The case editor's bar (#1607; frames A to K of docs/design/case-editor/),
- * sticky at the top of the page: "← Casos", the page's title ("Crear caso",
+ * sticky at the top of the page: "← Casos" (the library as the teacher
+ * left it, casesListTarget), the page's title ("Crear caso",
  * or the case's title on edit), the form's state, the "Secciones" menu
  * below 1200 px, "Ver caso" on edit, "Cancelar" and the save. The create and
  * edit pages (#1608) place it above CaseForm.
@@ -23,7 +25,7 @@ export default function CaseEditorBar({ form, title = '', caseId = null, saving 
 
   return (
     <header className="case-editor-bar">
-      <DesignLink target={casesLibraryTarget()} className="case-editor-back">
+      <DesignLink target={casesListTarget()} className="case-editor-back">
         <i className="fa-solid fa-arrow-left me-1" aria-hidden="true" />
         {t('cases_page_title')}
       </DesignLink>

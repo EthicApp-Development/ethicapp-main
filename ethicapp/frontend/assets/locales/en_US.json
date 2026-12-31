@@ -1134,6 +1134,8 @@
 	"case_editor_private_warning_other": "When you save, these {{count}} public designs that use the case will become private too:",
 	"case_editor_analyses_on_view": "AI analyses are added and removed from the case view:",
 	"case_editor_analyses_view_link": "View case → Analyses",
+	"case_editor_leave_body": "Some changes to this case have not been saved yet. If you leave now, they will be lost.",
+	"case_editor_load_failed": "The case could not be loaded. Reload the page to try again.",
 	"case_videos_section": "Videos",
 	"case_videos_includes_videos": "The case includes videos",
 	"case_videos_not_configured": "Video support is not configured in this installation, so videos cannot be added.",
