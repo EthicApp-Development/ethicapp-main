@@ -14,6 +14,8 @@ const DOCUMENT_TYPE_KEYS = Object.freeze({
   file: 'sessionDetail.attachedDocumentTypeFile'
 });
 
+const HEADING_TAGS = Object.freeze({ 2: 'h2', 3: 'h3', 4: 'h4' });
+
 // A video whose metadata is missing (YouTube unreachable, or video support not
 // configured): its watch link and a notice instead of the facade.
 function MissingVideoMetadata({ watchUrl, t }) {
@@ -117,7 +119,10 @@ function CaseDocumentItem({ document, t }) {
 // the case's order. Nothing shows for a case without either. The facades read
 // durations and availability from CaseVideosProvider. Documents are plain
 // links: nothing is requested from Google before a click.
-export default function CaseMaterial({ videos, documents, t }) {
+//
+// `headingLevel` (2 by default) is the level of the section's heading, for a
+// page whose own title is a level-2 heading, such as the teacher's case view.
+export default function CaseMaterial({ videos, documents, t, headingLevel = 2 }) {
   const headingId = useId();
   const materialVideos = useMemo(() => caseMaterialVideos(videos), [videos]);
   const materialDocuments = useMemo(() => caseMaterialDocuments(documents), [documents]);
@@ -125,12 +130,13 @@ export default function CaseMaterial({ videos, documents, t }) {
   if (materialVideos.length === 0 && materialDocuments.length === 0) {
     return null;
   }
+  const Heading = HEADING_TAGS[headingLevel] ?? 'h2';
 
   return (
     <section className="case-material" aria-labelledby={headingId}>
-      <h2 id={headingId} className="case-material__heading h5">
+      <Heading id={headingId} className="case-material__heading h5">
         {t('sessionDetail.caseMaterialHeading')}
-      </h2>
+      </Heading>
       {materialVideos.length > 0 ? (
         <ol className="case-material__list">
           {materialVideos.map((video) => (
