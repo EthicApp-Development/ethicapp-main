@@ -194,7 +194,7 @@ describe('TakeoutImportSection', () => {
     expect(summary).toHaveTextContent('takeout_import_activities_note');
 
     const row = (title) => within(summary).getByText(title).closest('li');
-    expect(await within(row('Caso nuevo')).findByRole('link', { name: 'takeout_import_see_cases' })).toHaveAttribute('href', '/home#!/cases');
+    expect(await within(row('Caso nuevo')).findByRole('link', { name: 'takeout_import_see_cases' })).toHaveAttribute('href', '/cases');
     expect(row('Caso nuevo')).toHaveTextContent('takeout_import_reason_tags_dropped');
     expect(row('Caso nuevo')).toHaveTextContent('takeout_import_dropped_tag tx / cat / tag (takeout_import_reason_tag_unknown)');
     expect(within(row('Caso repetido')).queryByRole('link')).not.toBeInTheDocument();

@@ -2,8 +2,8 @@
 // #1501): the React URL of a ported route, its registration as an ngRoute
 // route that leaves the page, and the AngularJS routes, of which the activity
 // dashboard (#1535), the designs area (#1561), the Activities page (#1579),
-// the reports page (#1580), the launch wizard (#1581), the profile page (#1583)
-// and the home (#1584) are ported.
+// the reports page (#1580), the launch wizard (#1581), the profile page (#1583),
+// the home (#1584) and the case library (#1604) are ported.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -116,12 +116,12 @@ describe("registerReactRouteRedirects", () => {
 
     it("leaves the other routes as they are", () => {
         const provider = fakeRouteProvider();
-        const cases = { templateUrl: "static/views/teacher/cases.index.html" };
-        provider.when("/cases", cases);
+        const caseView = { templateUrl: "static/views/teacher/cases.view.html" };
+        provider.when("/cases/:id", caseView);
 
         registerReactRouteRedirects(provider, [{ angularRoute: "/", reactRoute: "/" }], () => {});
 
-        assert.equal(provider.routes.get("/cases"), cases);
+        assert.equal(provider.routes.get("/cases/:id"), caseView);
         assert.equal(typeof provider.routes.get("/").redirectTo, "function");
     });
 
@@ -150,10 +150,10 @@ describe("the designs area's URLs", () => {
 });
 
 const PORTED_ROUTES = ["/", "/activities", "/activities/new", "/activities/new/:designId", "/activities/:id",
-    "/activities/:id/reports", "/designs", "/designs/new", "/designs/:id", "/designs/:id/edit", "/profile"];
+    "/activities/:id/reports", "/designs", "/designs/new", "/designs/:id", "/designs/:id/edit", "/profile", "/cases"];
 
 describe("the teacher routes", () => {
-    it("port the home, the Activities page, the launch wizard, the activity dashboard, the reports page, the designs area and the profile to React", () => {
+    it("port the home, the Activities page, the launch wizard, the activity dashboard, the reports page, the designs area, the profile and the case library to React", () => {
         assert.deepEqual(REACT_ROUTE_REDIRECTS,
             PORTED_ROUTES.map(route => ({ angularRoute: route, reactRoute: route })));
         assert.ok(Object.isFrozen(REACT_ROUTE_REDIRECTS));
@@ -280,8 +280,40 @@ describe("the teacher routes", () => {
         followRoute(home.route, home.params);
         followRoute(home.route, home.params, { from: "mail" });
         assert.deepEqual(visited, ["/teacher/", "/teacher/?from=mail"]);
-        // The cases stay in AngularJS.
-        assert.equal(typeof routeFor(provider, "/cases").route.templateUrl, "string");
+        // A case's view stays in AngularJS.
+        assert.equal(typeof routeFor(provider, "/cases/7").route.templateUrl, "string");
+    });
+
+    it("send /home#!/cases to the React case library, with its query (#1604)", () => {
+        const provider = fakeRouteProvider();
+        const visited = [];
+        TeacherRouter(provider);
+        registerReactRouteRedirects(provider, REACT_ROUTE_REDIRECTS, url => visited.push(url));
+
+        const follow = (path, search) => {
+            const { pattern, route, params } = routeFor(provider, path);
+            assert.equal(pattern, "/cases");
+            assert.equal(route.templateUrl, undefined);
+            followRoute(route, params, search);
+        };
+        follow("/cases");
+        follow("/cases", { tab: "archived" });
+        follow("/cases", { status: "in-use", q: "ética" });
+        assert.deepEqual(visited, [
+            "/teacher/cases",
+            "/teacher/cases?tab=archived",
+            "/teacher/cases?status=in-use&q=%C3%A9tica",
+        ]);
+
+        // A case's view and the case forms stay in AngularJS until #1606 and
+        // #1608.
+        for (const [path, template] of [
+            ["/cases/new", "static/views/teacher/cases.new.html"],
+            ["/cases/42", "static/views/teacher/cases.view.html"],
+            ["/cases/42/edit", "static/views/teacher/cases.edit.html"],
+        ]) {
+            assert.equal(routeFor(provider, path).route.templateUrl, template, path);
+        }
     });
 
     it("send /home#!/profile to the React profile page (#1583)", () => {

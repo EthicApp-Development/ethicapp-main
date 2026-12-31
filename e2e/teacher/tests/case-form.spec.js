@@ -17,6 +17,7 @@ import * as api from "../support/case-api.js";
 import { uniqueTitle } from "../support/activity-data.js";
 import { TeacherCaseForm } from "../support/case-form.js";
 import { TeacherCaseView } from "../support/case-view.js";
+import { expectRoute } from "../support/app-routes.js";
 import {
     CASE_ANALYSIS_SERVICES as SERVICES, analysisLabel, routeCaseAnalysisServices,
 } from "../support/case-analyses.js";
@@ -99,7 +100,10 @@ test.describe("creating a case", () => {
         // A public case asks first.
         await form.save();
         await form.confirmPublication();
-        await expect(form.message(t("ethical_cases_create_success"))).toBeVisible();
+        // The form returns to the case library, React since #1604: a full
+        // navigation, which loses the AngularJS toast "Case created". #1608
+        // lands on the new case's view instead.
+        await expectRoute(page, "/cases");
 
         const stored = await storedCase(teacherApi, title);
         expect(stored).toMatchObject({
@@ -234,7 +238,8 @@ test.describe("creating a case", () => {
         // A private case is saved without asking.
         await form.choose("visibility", t("visibility_private"));
         await form.save();
-        await expect(form.message(t("ethical_cases_create_success"))).toBeVisible();
+        // Back to the React case library, without the toast (see above).
+        await expectRoute(page, "/cases");
         expect((await storedCase(teacherApi, title)).visibility).toBe("private");
     });
 

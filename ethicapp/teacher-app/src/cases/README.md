@@ -2,7 +2,7 @@
 
 The React cases area of epic #1504. This folder holds the API clients, the case model and the links (#1602, sub-issue 02) that the case library (#1604, 04), the analysis tabs (#1605, 05), the case view (#1606, 06), the case form sections (#1607, 07) and the create and edit pages (#1608, 08) share. Each page sub-issue adds its code under `library/`, `analyses/`, `view/` or `editor/`, redirects its AngularJS route, turns its flag on in `caseLinks.js` and removes the AngularJS page.
 
-Until then the cases pages are AngularJS (`#!/cases`, `#!/cases/new`, `#!/cases/:id`, `#!/cases/:id/edit`), and every React link to them is a full navigation to `/home#!/cases...`.
+The case library is React at `/teacher/cases` since #1604 (`library/`, below), and `/home#!/cases` redirects to it with its query. Until their sub-issues, the other cases pages are AngularJS (`#!/cases/new`, `#!/cases/:id`, `#!/cases/:id/edit`), and every React link to them is a full navigation to `/home#!/cases...`.
 
 The model is built on the AngularJS pages' plain helpers (`ethicapp/frontend/assets/js/helpers/`), imported through `@ethicapp/teacher-helpers`, so both apps show the same rows and the same view while some pages are still AngularJS. Sub-issue 09 (#1609) moves the helpers only the React app uses into this folder, with their suites.
 
@@ -84,7 +84,7 @@ Each is the AngularJS route (`/home#!/cases...`) until its flag is on, then the 
 
 | Flag | Pages | Turned on by |
 | --- | --- | --- |
-| `library` | `casesLibraryTarget` | 04 (#1604) |
+| `library` | `casesLibraryTarget` | 04 (#1604), on |
 | `view` | `casePageTarget` | 06 (#1606) |
 | `editor` | `newCaseTarget`, `caseEditorTarget` | 08 (#1608) |
 
@@ -98,7 +98,7 @@ Where the other areas take their case targets from here:
 - `profile/takeout/summaryLinks.js` takes `casesLibraryTarget`, with `tab: 'archived'` for an archived case;
 - `dashboard/rail/ActivityCard.jsx`, `designs/create/CaseSearchSelector.jsx` and `designs/share/CasePublicationDialog.jsx` draw a plain link with `targetHref(casePageTarget(id))`.
 
-The shell's navigation (`src/shell/navigation.js`, Cases with `reactRoute: null`) and the AngularJS sidebar (`backend/views/home.ejs`) are not targets: 04 changes them with its switch.
+The shell's navigation (`src/shell/navigation.js`) and the AngularJS sidebar (`backend/views/home.ejs`) are not targets: 04 pointed both at `/teacher/cases` with its switch (Cases has `reactRoute: '/cases'`).
 
 ## Model (`model/`)
 
@@ -150,6 +150,20 @@ The share switch's flow (`case-share-switch.js`) and the publication notice (`ca
 - `uses.designs[].target`: each design's viewer.
 
 Without the uses answer (`uses` null) the view still shows the case, and a case in use stays locked by its `hasLaunchedDesignActivity`. User: 06.
+
+## Library (`library/`)
+
+The case library (#1604, sub-issue 04) at `/teacher/cases`, the route `cases` (index) of `src/router/index.jsx`: the port of the AngularJS page (`CasesPageController`, `cases.index.html` and its fragments, removed), after `docs/design/cases-index/`.
+
+- `CasesLibraryPage.jsx`: the head ("Import a shared case", "New case", the role line with "Create a design →"), the tabs "My cases", "Shared by others" and "Archived" with their counts, what the actions leave, and one tab at a time. `services` (`casesLibraryServices.js`: `casesApi`, and `designsApi` for GET /languages) is a prop, for tests.
+- `useCasesQuery.js`: `?tab=`, `?status=` and `?q=`, read with `casesQueryFromSearch` and written with `casesLibrarySearchParams`. A tab and a status chip add a history entry, typing replaces it (debounced 250 ms), a tab drops the filters. Nothing is removed when the teacher leaves the page. "Shared by others" keeps its search out of the URL (debounced 150 ms), and "Show more" is the page's state, as in AngularJS.
+- `useCasesLibrary.js`: the three lists and the language names; `reload()` after every change (nothing is cached); the cases whose PDF is being rendered are polled every 5 s (`processingCases`, `documentProcessing`). A failed load says `cases_load_failed`.
+- `useCaseActions.js`: carries out `caseActionPlan` and `caseNoticeActionPlan`: navigation through `followTarget`; duplicate, archive and restore, delete (the dialog first, which may archive instead), import, and the sharing switch, each with its notice. Refusals go through `deleteFailure` and `importFailure`. The switch runs `toggleCaseShareSwitch` on a copy of the case, shows the visibility being saved, and says `caseVisibilityOutcome(...).messages` for 12 s. One action per case at a time.
+- `CasesTabSection.jsx` ("My cases", "Archived"), `SharedCasesSection.jsx`, `CasesTable.jsx`, `CaseRow.jsx`, `CaseRowMenu.jsx`, `SharedCasesTable.jsx`, `CasesSearch.jsx`, `CasesTableFooter.jsx`, `CasesFeedback.jsx` (the sharing messages and the notice, fixed at the bottom).
+- `DeleteCaseDialog.jsx`: the AngularJS delete dialog's port; it reads GET /cases/:id/uses when it opens and lists the designs that lose the case (`designsLosingCase`), or says why the server would refuse (`deleteRefusalOf`).
+- `CasePublicationNoticeDialog.jsx`: what the switch asks before a case becomes public (#939). The designs area's `CasePublicationDialog` says the same but edits the case's license and rights as part of sharing a design, so the switch does not use it. Sub-issue 08 can use this one before a save that makes a case public.
+- `casesListLocation.js`: the library's last URL in this page load. `useCasesQuery` remembers each URL of the page; `casesListTarget()` gives it back as a target ("My cases" after a new page load), for the case view's "← Cases" (06). The AngularJS view cannot read it: until 06 its "← Cases" and its return after a delete reach `/teacher/cases` without the filters (two `test.fail()` marks in `e2e/teacher/tests/case-view.spec.js`, which 06 removes).
+- `cases-library.scss`: the AngularJS rules of `main.css` (`.cases-*`, `.case-delete-confirm`) in the React app's look; table rows from 1200 px, compact rows below, one column below 768 px.
 
 ## Analysis tabs (`analyses/`)
 
@@ -272,6 +286,6 @@ What 08's e2e helper (`e2e/teacher/support/case-form.js`) must follow, compared 
 
 ## Tests
 
-Vitest, with a fake client for the API (`api/__tests__/`), and plain fixtures for the model (`model/__tests__/modelFixtures.js`) and the links (`__tests__/caseLinks.test.js`, with each flag off and on, and the other areas' case links). The editor's tests (`editor/__tests__/`) render each section with its value in state (`editorTestSupport.jsx`), and the bar with the form on one `useCaseForm`, on the fixtures of `editorFixtures.js`.
+Vitest, with a fake client for the API (`api/__tests__/`), and plain fixtures for the model (`model/__tests__/modelFixtures.js`) and the links (`__tests__/caseLinks.test.js`, with each flag off and on, and the other areas' case links). The editor's tests (`editor/__tests__/`) render each section with its value in state (`editorTestSupport.jsx`), and the bar with the form on one `useCaseForm`, on the fixtures of `editorFixtures.js`. The library's page (`library/__tests__/CasesLibraryPage.test.jsx`) runs over a fake client whose store the actions change.
 
 The analysis tabs (`analyses/__tests__/`) run on a fake case analyses API that keeps the case's analyses as the requests change them, as `e2e/teacher/support/case-analyses.js` does on the stack (`analysesTestSupport.jsx`), with fake timers for the polling: the poller's rules, each panel state, a generation that finishes while polling, a list answer that arrives after a local change, adding and removing an analysis, an unknown component name, and the edits stored with PUT, in both languages.

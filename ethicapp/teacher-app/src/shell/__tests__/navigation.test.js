@@ -10,7 +10,7 @@ import {
 
 // The navigation map (#1511): each section's current home, AngularJS until
 // it is ported. Designs (#1561), Activities (#1579), the launch wizard
-// (#1581) and the home (#1584) are ported.
+// (#1581), the home (#1584) and the case library (#1604) are ported.
 describe('the navigation map', () => {
   it('lists the AngularJS sidebar\'s sections, in its order', () => {
     expect(TEACHER_SECTIONS.map((section) => [section.id, section.angularRoute])).toEqual([
@@ -24,13 +24,13 @@ describe('the navigation map', () => {
     expect(TEACHER_SECTIONS.every((section) => Object.isFrozen(section))).toBe(true);
   });
 
-  it('points the home, the launch wizard, Activities, Designs and the profile at React, and Cases at AngularJS', () => {
+  it('points every section and the profile at React', () => {
     expect(TEACHER_SECTIONS.map(entryTarget)).toEqual([
       { kind: 'react', to: '/' },
       { kind: 'react', to: '/activities/new' },
       { kind: 'react', to: '/activities' },
       { kind: 'react', to: '/designs' },
-      { kind: 'angular', href: '/home#!/cases' }
+      { kind: 'react', to: '/cases' }
     ]);
     expect(entryTarget(PROFILE_ENTRY)).toEqual({ kind: 'react', to: '/profile' });
   });
@@ -71,7 +71,12 @@ describe('activeSectionId', () => {
   it('marks none for a path outside every React route', () => {
     expect(activeSectionId(ported, '/activitiesx')).toBeNull();
     expect(activeSectionId(ported, '/cases')).toBeNull();
-    expect(activeSectionId(TEACHER_SECTIONS, '/cases')).toBeNull();
+  });
+
+  // The case library is ported (#1604): its React route holds its page.
+  it('marks Cases on the case library', () => {
+    expect(activeSectionId(TEACHER_SECTIONS, '/cases')).toBe('cases');
+    expect(activeSectionId(TEACHER_SECTIONS, '/casesx')).toBeNull();
   });
 
   // Activities is ported (#1579): its React route holds its page, the

@@ -4,8 +4,8 @@
 // actions and their notices, the delete confirmation, the sharing switch
 // with its publication dialog, "Shared by others" with its import, and the
 // empty tabs. Written against the AngularJS page for epic #1504; the React
-// page of sub-issue 04 (#1604) is to pass them with only support/cases.js
-// changed.
+// page of sub-issue 04 (#1604) passes them with only support/cases.js
+// changed, and adds the redirect of an old bookmark.
 //
 // Each test makes its own cases through the API, titled with a stamp unique
 // to the run, the project and the test, and finds its rows by their titles.
@@ -14,8 +14,9 @@ import * as api from "../support/case-api.js";
 import * as designApi from "../support/design-api.js";
 import { uniqueTitle } from "../support/activity-data.js";
 import { TeacherCases, showCaseLists } from "../support/cases.js";
+import { TeacherDesigns } from "../support/designs.js";
 import { routeCaseAsSharedByAnotherTeacher, routeCaseList } from "../support/case-routes.js";
-import { currentRoute, expectRoute } from "../support/app-routes.js";
+import { angularUrl, expectRoute } from "../support/app-routes.js";
 
 // The cases each tab lists, by the API's account.
 async function tabCounts(teacherApi) {
@@ -80,6 +81,19 @@ test.describe("cases tabs", () => {
         await cases.open({ tab: "archived" });
         await cases.expectCurrentTab("archived");
         await expect(cases.rowLink(archivedTitle)).toBeVisible();
+    });
+
+    // The AngularJS page redirects to the React one since #1604, with its
+    // query.
+    test("an old /home#!/cases bookmark opens the React page with its query", async ({
+        page, t,
+    }) => {
+        const cases = new TeacherCases(page, t);
+        await page.goto(angularUrl("/cases", { tab: "archived" }));
+        await expect.poll(() => new URL(page.url()).pathname).toBe("/teacher/cases");
+        await cases.expectLoaded();
+        await cases.expectQuery({ tab: "archived" });
+        await cases.expectCurrentTab("archived");
     });
 
     test("the head leads to a new case, the shared cases and a new design", async ({
@@ -346,7 +360,10 @@ test.describe("cases rows", () => {
         await cases.open({ q: stamp });
         await cases.runRowMenuAction(title, "cases_new_design_action");
         await expect.poll(() => new URL(page.url()).pathname).toBe("/teacher/designs/new");
-        expect(currentRoute(page).params.get("caseId")).toBe(String(caseId));
+        // The create page drops `?caseId=` once it reads it, and the React
+        // library reaches it through the router, before the URL can be read
+        // (#1604): the page shows the case it preselected instead.
+        await expect(new TeacherDesigns(page, t).selectedCase(title)).toBeVisible();
 
         // "Duplicate to edit" opens the copy of a case in use in its form.
         await cases.open({ q: stamp });

@@ -1,15 +1,15 @@
-// The Cases page as a teacher sees it: the AngularJS page `/home#!/cases`
-// (epic #1008), with its tabs ("My cases", "Shared by others", "Archived")
-// and the filters of "My cases" in the query (`?tab=`, `?status=`, `?q=`).
-// Sub-issue 04 of epic #1504 (#1604) ports it to `/teacher/cases`: it
-// changes `casesUrl` and the mechanics below, and the tests keep their
-// assertions.
+// The Cases page as a teacher sees it: the React case library
+// `/teacher/cases` (#1604, epic #1504), the port of the AngularJS page
+// `/home#!/cases` (epic #1008), which now redirects to it. Its tabs are "My
+// cases", "Shared by others" and "Archived", with the filters of "My cases"
+// in the query (`?tab=`, `?status=`, `?q=`). The port changed `casesUrl`
+// only: the tests kept their assertions.
 //
 // Only this module knows the page's URL and mechanics. Controls are found by
 // role and by the translated text of the catalogs. A row is found by its
 // case's title link, unique to the test.
 import { expect } from "@playwright/test";
-import { angularUrl, currentRoute, openFresh, queryOf, startsWith } from "./app-routes.js";
+import { currentRoute, openFresh, queryOf, reactUrl, startsWith } from "./app-routes.js";
 
 // The page's route and the keys of its state in the query.
 const CASES_ROUTE = "/cases";
@@ -17,7 +17,7 @@ const QUERY_KEYS = ["tab", "status", "q"];
 
 /** The Cases page's URL with `query`: `{ tab, status, q }`. */
 export function casesUrl(query = {}) {
-    return angularUrl(CASES_ROUTE, query);
+    return reactUrl(CASES_ROUTE, query);
 }
 
 // The catalog keys of the tabs, by their `?tab=` value ("mine" has none).
