@@ -6,7 +6,7 @@
 import { test, expect } from "../support/fixtures.js";
 import * as caseApi from "../support/case-api.js";
 import { uniqueTitle } from "../support/activity-data.js";
-import { reactUrl } from "../support/app-routes.js";
+import { expectRoute, reactUrl } from "../support/app-routes.js";
 import { TeacherHome } from "../support/home.js";
 import { TeacherActivities } from "../support/activities.js";
 import { TeacherCases } from "../support/cases.js";
@@ -208,7 +208,10 @@ test.describe("old /home#! links", () => {
         const home = new TeacherHome(page, t);
         await page.goto(reactUrl("/profile"));
         await page.goto("/home#!/no/such/page?x=1");
-        await expect(page).toHaveURL(shownUrl("/"));
+        // The router's catch-all navigates to its index, which React Router
+        // writes as `/teacher`, without the trailing slash.
+        await expectRoute(page, "/");
+        expect(new URL(page.url()).hash).toBe("");
         await expect(home.heading).toBeVisible();
 
         await page.goBack();
