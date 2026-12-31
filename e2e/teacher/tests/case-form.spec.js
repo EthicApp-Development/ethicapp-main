@@ -435,20 +435,21 @@ test.describe("editing a case", () => {
             .toBe("Edited in the browser suite.");
     });
 
-    // AngularJS stays on the edit form after saving
-    // (`CasesController.updateCase`). Sub-issue 08 (#1608) opens the case's
-    // view after saving.
-    test("after saving changes, the teacher lands on the case's view", async ({
+    // After saving, the teacher keeps editing: the page stays on the form and
+    // says the case was updated (`CasesController.updateCase`; decision of
+    // 2026-12-31 in epic #1504, kept by sub-issue 08, #1608).
+    test("after saving changes, the teacher stays on the form with a notice", async ({
         page, t, teacherApi,
     }, testInfo) => {
-        test.fail();
-        const title = uniqueTitle(testInfo, "edit lands");
+        const title = uniqueTitle(testInfo, "edit stays");
         const caseId = await api.createCase(teacherApi, title);
         const form = new TeacherCaseForm(page, t);
         await form.openEdit(caseId);
         await form.field("title").fill(`${title} edited`);
         await form.save();
-        await new TeacherCaseView(page, t).expectViewOf(caseId, `${title} edited`);
+        await expect(form.message(t("ethical_cases_update_success"))).toBeVisible();
+        await form.expectEditing(caseId);
+        await expect(form.field("title")).toHaveValue(`${title} edited`);
     });
 
     test("replacing the PDF renders the new one", async ({ page, t, teacherApi }, testInfo) => {
