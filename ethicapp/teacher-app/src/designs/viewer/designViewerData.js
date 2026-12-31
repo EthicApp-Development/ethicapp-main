@@ -3,7 +3,7 @@
 // status and the one action the library offers for it. Plain functions over
 // a design of GET /designs (`{ design, id, caseId, tags, visibility,
 // archived, inUse, complete, available, userOwned, associatedCase, ... }`),
-// with the AngularJS helpers for the status, its label and the action.
+// with the library's helpers for the status, its label and the action.
 import {
   activityCountsByDesign,
   deriveDesignStatus,
@@ -19,8 +19,8 @@ import {
   isListedDesignValid,
   listedDesignPhases,
   listedDesignTitle
-} from '@ethicapp/teacher-helpers/listed-design.js';
-import { plannedDesignDurationText } from '@ethicapp/teacher-helpers/phase-duration.js';
+} from '../model/listedDesign.js';
+import { plannedDesignDurationText } from '../model/phaseDuration.js';
 
 /** The design id of the route's `:id`, or null when it is not one. */
 export function designIdOf(param) {

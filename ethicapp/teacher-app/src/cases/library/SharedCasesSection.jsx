@@ -3,15 +3,14 @@ import CasesSearch from './CasesSearch.jsx';
 import CasesTableFooter from './CasesTableFooter.jsx';
 import SharedCasesTable from './SharedCasesTable.jsx';
 
-// The AngularJS page's `ng-model-options="{ debounce: 150 }"` of this search.
+// How long typing pauses before this search filters the rows.
 export const SHARED_SEARCH_DEBOUNCE_MS = 150;
 
 /**
- * "Shared by others" (#1604, epic #1504), as the AngularJS page drew it
- * (#1016): a banner saying the two ways to use a shared case, a search over
- * the title, the authors and the tags, which stays out of the URL, the
- * table and its footer, and what the tab says when it is empty or when the
- * search matches nothing.
+ * "Shared by others" (#1604, epic #1504; #1016): a banner saying the two ways
+ * to use a shared case, a search over the title, the authors and the tags,
+ * which stays out of the URL, the table and its footer, and what the tab says
+ * when it is empty or when the search matches nothing.
  *
  * - `view`: the tab as casesTabView gives it, filtered by `query`;
  * - `onQueryChange(text)`, `onShowMore`, `busyIds`, `onImport(row)`.

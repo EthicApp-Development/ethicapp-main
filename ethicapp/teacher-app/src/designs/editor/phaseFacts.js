@@ -2,7 +2,7 @@
 // #1505): the outline row, the phase pills, the settings chips and the
 // design's summary all read these facts, so they say the same thing. Plain
 // functions over an ethicapp-design/v2 document.
-import { isValidPhaseDuration } from '@ethicapp/teacher-helpers/phase-duration.js';
+import { isValidPhaseDuration } from '../model/phaseDuration.js';
 import { itemsOf, phasesOf } from '../model/designDocument.js';
 
 function enabledServiceIdsOf(phase) {

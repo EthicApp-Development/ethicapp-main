@@ -7,7 +7,7 @@ const TOOLS_ID = CASE_FORM_FIELD_IDS.analysisTools;
 
 /**
  * "Análisis con IA" (#1607), on the create page only (decision of
- * 2026-12-31, question 5), a port of `case-analysis-options`: the switch,
+ * 2026-12-31, question 5): the switch,
  * then the case-scoped services to run on the new case, with the data
  * notice, drawn by the "Add analysis" dialog's list
  * (CaseAnalysisServiceChoices, #1605), so both offer the services alike

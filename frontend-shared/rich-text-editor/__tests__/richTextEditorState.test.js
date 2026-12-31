@@ -7,8 +7,8 @@ import {
   EDITOR_COMMANDS, TOOLBAR_GROUPS, contentAttributes, createEditorState, shortcutPrefix, toolbarState,
 } from '../richTextEditorState.js';
 
-// The commands and keyboard shortcuts both editors run (#767, #1550). Run by
-// the AngularJS frontend's node:test suite, which has ProseMirror installed.
+// The commands and keyboard shortcuts the editor runs (#767, #1550). Run by
+// the teacher app's Vitest suite, which has ProseMirror installed.
 
 const MARKDOWN = 'text/markdown';
 

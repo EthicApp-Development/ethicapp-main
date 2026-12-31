@@ -1,4 +1,4 @@
-import { NOTICE_TIMEOUT_MS } from '@ethicapp/teacher-helpers/design-action-feedback.js';
+import { NOTICE_TIMEOUT_MS } from './designActionFeedback.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**

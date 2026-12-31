@@ -149,7 +149,7 @@ Read the file relative to the test module, for example `new URL("../../../../can
 
 ## How the Editor Writes Markdown
 
-The design editor (#767, `ethicapp/frontend/assets/js/helpers/rich-text-markdown.js`) loads text through the same parser as the views, and writes it back as follows. Its tests check that every fixture survives a round trip (load, write, parse to the same tree), plus thousands of random documents.
+The design editor (#767, `frontend-shared/rich-text-editor/richTextMarkdown.js`) loads text through the same parser as the views, and writes it back as follows. Its tests check that every fixture survives a round trip (load, write, parse to the same tree), plus thousands of random documents.
 
 - **Breaks and escapes.**
   - Line breaks are a backslash at the end of the line.

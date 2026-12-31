@@ -3,12 +3,12 @@ import {
   caseAnalysisServiceDescription,
   caseAnalysisServiceLabel,
   caseAnalysisServiceUsesLlm
-} from '@ethicapp/teacher-helpers/case-analysis-options.js';
+} from './caseAnalysisOptions.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 
 /**
- * The case-scoped services to choose from (#1605), the list of the AngularJS
- * `case-analysis-options` (#650, #1039) without its switch: one checkbox per
+ * The case-scoped services to choose from (#1605, #650, #1039), without the
+ * case form's switch: one checkbox per
  * service, named by its label and description in the page's language, the
  * notice of the services that use a language model, the choice's error and
  * the data notice.

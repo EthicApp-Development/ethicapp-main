@@ -1,4 +1,4 @@
-import { SHARE_SWITCH_FAILED, SHARE_SWITCH_SAVED, toggleCaseShareSwitch } from '@ethicapp/teacher-helpers/case-share-switch.js';
+import { SHARE_SWITCH_FAILED, SHARE_SWITCH_SAVED, toggleCaseShareSwitch } from './caseShareSwitch.js';
 import { useCallback, useRef, useState } from 'react';
 import { useLatest } from '../../dashboard/bar/useLatest.js';
 import { followTarget } from '../../designs/designLinks.js';
@@ -31,7 +31,7 @@ import {
 const LOG_PREFIX = '[CasesLibraryPage]';
 
 // Long enough to read what a sharing change did to the designs that use the
-// case, as the AngularJS page's toast.
+// case.
 export const SHARING_MESSAGE_TIMEOUT_MS = 12 * 1000;
 
 const SAVE_FAILURE_NOTICE = Object.freeze({
@@ -46,8 +46,8 @@ function findCase(cases, id) {
 }
 
 /**
- * The case library's actions and what they say (#1604, epic #1504), as the
- * AngularJS CasesPageController carried them out: each one's plan comes
+ * The case library's actions and what they say (#1604, epic #1504): each
+ * one's plan comes
  * from the case model (caseActionPlan, caseNoticeActionPlan), and this hook
  * does it, loads the lists again and shows its notice. The page stays on its
  * tab.
@@ -119,8 +119,7 @@ export function useCaseActions({ casesApi, cases, reload, showTab, navigate }) {
     });
   }, []);
 
-  // The dialogs answer through a promise, so each flow reads as the
-  // AngularJS one did.
+  // The dialogs answer through a promise, so each flow reads top to bottom.
   const askDelete = useCallback((dialog) => new Promise((resolve) => setDeleting({ ...dialog, resolve })), []);
   const askPublication = useCallback(() => new Promise((resolve) => setPublishing({ resolve })), []);
 
@@ -261,7 +260,7 @@ export function useCaseActions({ casesApi, cases, reload, showTab, navigate }) {
     });
   }, [casesApi, casesRef, reload, showNotice, withBusy]);
 
-  // The sharing switch (#939, #1013), through case-share-switch.js, which
+  // The sharing switch (#939, #1013), through caseShareSwitch.js, which
   // asks before a publication and writes the visibility into the case it
   // gets: it gets a copy. The switch shows the new visibility while the
   // save runs. A saved change says what it did to the designs that use the

@@ -1,8 +1,8 @@
 import { useTranslation } from '../../../i18n/useTranslation.js';
 
 /**
- * The view of the development analysis `mock-case-analysis` (#1605), as the
- * AngularJS `mock-case-analysis-view`: document `mock-case-analysis/v1`, the
+ * The view of the development analysis `mock-case-analysis` (#1605):
+ * document `mock-case-analysis/v1`, the
  * case text's word and character counts and its beginning.
  */
 export default function MockCaseAnalysisView({ analysis }) {

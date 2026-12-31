@@ -1,7 +1,6 @@
 // The case form's value and rules (#1607, epic #1504): plain functions, no
 // React, that the form's sections (07) and the create and edit pages (08)
-// share. They port what the AngularJS CasesController and case-form-editor
-// kept on `vm.form`, in the layout docs/design/case-editor/ decided:
+// share, in the layout docs/design/case-editor/ decided:
 //
 // - the form's value, empty or from GET /cases/:id, and back to the form
 //   model casesApi.create and casesApi.update read (caseFormData), or to the
@@ -12,27 +11,28 @@
 //   complete or have problems;
 // - the lock of a case an activity has used, and what a refused save marks.
 //
-// The value keeps the AngularJS form model's names, plus what only the page
-// shows: `currentPdfPath`, `uploadErrorKey`, `videoFieldErrors`,
-// `documentFieldErrors` and `isFirstAuthorCurrentUser`.
+// The value holds the fields casesApi.create and casesApi.update read
+// (caseFormData), plus what only the page shows: `currentPdfPath`,
+// `uploadErrorKey`, `videoFieldErrors`, `documentFieldErrors` and
+// `isFirstAuthorCurrentUser`.
 import { getPdfUrl, getRenderedImages } from '@ethicapp/shared/case-material/caseDocument.js';
 import {
   caseAnalysisSaveErrorKey,
   hasMissingCaseAnalysisSelection,
   selectedCaseAnalysisServiceIds
-} from '@ethicapp/teacher-helpers/case-analysis-options.js';
+} from '../analyses/caseAnalysisOptions.js';
 import {
   caseDocumentFieldErrorKeys,
   caseDocumentKeys,
   caseDocumentSaveErrorKey,
   caseDocumentsFromCase
-} from '@ethicapp/teacher-helpers/case-documents-form.js';
+} from './caseDocumentsForm.js';
 import {
   caseVideoFieldErrorKeys,
   caseVideoIds,
   caseVideoSaveErrorKey,
   caseVideosFromCase
-} from '@ethicapp/teacher-helpers/case-videos-form.js';
+} from './caseVideosForm.js';
 import { DEFAULT_CASE_LICENSE, missingSharingFields } from '../../designs/share/caseSharingForm.js';
 
 /** The form creates a case, or edits one. */
@@ -43,8 +43,7 @@ export const MAX_CASE_PDF_BYTES = 5 * 1024 * 1024;
 
 const PDF_MIME_TYPE = 'application/pdf';
 const DEFAULT_LANGUAGE_CODE = 'es_CL';
-// An address with a name, "@" and a domain with a dot, as the AngularJS
-// author editor checks it.
+// An address with a name, "@" and a domain with a dot.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
@@ -151,8 +150,8 @@ function authorsOf(caseItem) {
 }
 
 /**
- * The value of the edit form, from GET /cases/:id, as CasesController.loadCase
- * fills it. The first author is the teacher when their email is the profile's.
+ * The value of the edit form, from GET /cases/:id. The first author is the
+ * teacher when their email is the profile's.
  * @param {object} caseItem
  * @param {{ profile?: object|null }} [options]
  */
@@ -449,7 +448,7 @@ function authorPayload(author) {
 
 /**
  * The form model casesApi.create and casesApi.update read
- * (createCaseFormData, updateCaseFormData), the AngularJS form's: `title`,
+ * (createCaseFormData, updateCaseFormData): `title`,
  * `pdf`, `authors`, the sharing and rights fields, `languageCode`, `tags`,
  * `videos` with `initialVideoIds`, `documents` with `initialDocumentKeys`,
  * and `analysisEnabled` with `analysisSelection`, which only creation sends.
@@ -533,8 +532,8 @@ export function savedCaseForm(form) {
 }
 
 /**
- * An ApiError in the shape the case form helpers read, as $http rejected a
- * request: `{ status, data: { code, fields } }`. The API client keeps the
+ * An ApiError in the shape the case form helpers read:
+ * `{ status, data: { code, fields } }`. The API client keeps the
  * body in `body` and its code in `code`.
  */
 export function helperErrorOf(error) {
@@ -572,7 +571,7 @@ function saveErrorKey(refusal) {
 
 /**
  * What a refused save (an ApiError of casesApi.create, update or
- * updateSharing) says, as CasesController did: `messageKey` for the page's
+ * updateSharing) says: `messageKey` for the page's
  * notice, `uploadErrorKey` for the PDF section, and the videos and documents
  * the case API refused, by item, for their lists.
  */

@@ -1,11 +1,9 @@
 // The drafts of the editable analysis views (#1605): the evidence inventory
-// (evidence-inventory.js) and the topic listing (topic-listing.js), over the
-// AngularJS helpers. React lists need a stable key per row, which the
-// AngularJS views did not; the evidence inventory's rows carry a local
-// `localKey`, dropped from what is stored. The AngularJS form trimmed what
-// the teacher typed (`ng-trim`), and its `required` fields refused blank
-// text; these do the same.
-import { createEditableInventory, createEmptyExclusion, createEmptyFact } from '@ethicapp/teacher-helpers/evidence-inventory.js';
+// (evidenceInventory.js) and the topic listing (topicListing.js). React
+// lists need a stable key per row, so the evidence inventory's rows carry a
+// local `localKey`, dropped from what is stored. The texts the teacher typed
+// are stored trimmed, and a blank required text blocks the save.
+import { createEditableInventory, createEmptyExclusion, createEmptyFact } from './evidenceInventory.js';
 
 // The texts of an inventory's rows.
 const FACT_TEXTS = Object.freeze(['group', 'label', 'statement', 'sourceQuote', 'countingNote']);
@@ -81,7 +79,7 @@ export function topicListingDraftMissesTexts(draft) {
   return (draft?.topics ?? []).some((topic) => isBlankText(topic?.topic) || isBlankText(topic?.description));
 }
 
-/** The topic listing draft with its topics' texts trimmed, as `ng-trim` kept them. */
+/** The topic listing draft with its topics' texts trimmed. */
 export function trimmedTopicListingDraft(draft) {
   return {
     ...draft,

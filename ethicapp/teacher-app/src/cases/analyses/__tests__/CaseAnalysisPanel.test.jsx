@@ -1,9 +1,9 @@
-// One analysis tab's panel (#1605), as the AngularJS `case-analysis-panel`
-// (#651) shows it: each state, "Generate again" and its outcomes, the views
-// of the allowlisted components and the generic view of any other.
+// One analysis tab's panel (#1605, #651): each state, "Generate again" and its
+// outcomes, the views of the allowlisted components and the generic view of any
+// other.
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { CASE_ANALYSIS_COMPONENTS } from '@ethicapp/teacher-helpers/case-analyses.js';
+import { CASE_ANALYSIS_COMPONENTS } from '../caseAnalyses.js';
 import CaseAnalysisPanel from '../CaseAnalysisPanel.jsx';
 import { CASE_ANALYSIS_VIEWS, registeredCaseAnalysisView } from '../caseAnalysisViews.js';
 import {
@@ -213,7 +213,7 @@ describe('"Generate again"', () => {
 });
 
 describe('the views', () => {
-  it('registers a view for each name of the AngularJS allowlist, and no other', () => {
+  it('registers a view for each name of the allowlist, and no other', () => {
     expect(Object.keys(CASE_ANALYSIS_VIEWS).sort()).toEqual(Object.keys(CASE_ANALYSIS_COMPONENTS).sort());
     expect(registeredCaseAnalysisView('case-topic-listing')).toBe('case-topic-listing');
     expect(registeredCaseAnalysisView('toString')).toBeNull();

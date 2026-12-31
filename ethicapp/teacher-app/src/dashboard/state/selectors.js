@@ -1,6 +1,6 @@
 // What the dashboard's components read from an activity store's state
-// (activityStore.js), through the shared helpers of
-// ethicapp/frontend/assets/js/helpers/ (#1526, epic #1502).
+// (activityStore.js), through the dashboard's plain helpers (#1526, epic
+// #1502).
 //
 // A started phase's data has the shape the helpers take, as in the
 // AngularJS DashboardController:

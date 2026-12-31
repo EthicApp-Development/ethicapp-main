@@ -711,36 +711,6 @@ router.get("/cases/search", async (req, res) => {
     }
 });
 
-router.get("/cases/:id/download-link", async (req, res) => {
-    if (!requireRole(req, res, ["P", "A"])) {
-        return;
-    }
-
-    const caseId = parseCaseId(req.params.id);
-    if (!caseId) {
-        return res.status(400).json({ status: "err", message: "Invalid case id." });
-    }
-
-    try {
-        const caseObj = await getReadableCaseWithDocumentProcessing(caseId, req.session.uid);
-
-        if (!caseObj || !caseObj.id) {
-            return res.status(404).json({ status: "err", message: "Case not found." });
-        }
-
-        return res.status(200).json({
-            status: "ok",
-            result: {
-                id: caseObj.id,
-                downloadUrl: caseObj.pdf_path,
-            },
-        });
-    } catch (error) {
-        console.error("Error retrieving case download link:", error);
-        return res.status(500).json({ status: "err", message: "Failed to load case file link." });
-    }
-});
-
 router.get("/cases/:id/document-processing", async (req, res) => {
     if (!requireRole(req, res, ["P", "A"])) {
         return;

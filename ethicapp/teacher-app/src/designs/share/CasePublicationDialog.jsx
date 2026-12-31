@@ -1,4 +1,4 @@
-import { casePublicationSummary } from '@ethicapp/teacher-helpers/case-publication.js';
+import { casePublicationSummary } from '../../cases/model/casePublication.js';
 import { useEffect, useId, useState } from 'react';
 import ModalDialog from '../../dashboard/corrections/ModalDialog.jsx';
 import { useTranslation } from '../../i18n/useTranslation.js';

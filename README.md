@@ -2,7 +2,7 @@
 
 EthicApp is a multi-application workspace for case-based ethics education in Higher Education. The current architecture is composed of several services exposed through NGINX:
 
-- `ethicapp/`: legacy EthicApp application: the Express backend, the React teacher frontend (`ethicapp/teacher-app/`) and the AngularJS teacher frontend, which only serves the cases pages until epic #1504 ports them.
+- `ethicapp/`: the EthicApp application: the Express backend and the React teacher frontend (`ethicapp/teacher-app/`). `ethicapp/frontend/` holds what remains of the AngularJS teacher frontend (the `/home` shell, its error pages and the redirects of old `/home#!/...` links), the teacher translation catalogs and Font Awesome; epic #1506 retires the AngularJS part.
 - `auth-backend/`: authentication service and React + Vite authentication frontend.
 - `ethicapp-student/`: student-facing application under active development, built with React + Vite and Express.
 - `management-console/`: super-admin management console built with React + Vite, Bootstrap 5, Express, and PostgreSQL access.
@@ -56,7 +56,7 @@ Contributors should be comfortable with:
 - Node.js and npm.
 - Docker and Docker Compose.
 
-AngularJS is still needed to maintain the cases pages of the legacy teacher frontend in `ethicapp/`. New frontend development should use React + Vite, following the patterns in `auth-backend/`, `ethicapp-student/`, and `management-console/`.
+Frontend development uses React + Vite, following the patterns in `ethicapp/teacher-app/`, `auth-backend/`, `ethicapp-student/`, and `management-console/`.
 
 PostgreSQL knowledge is useful when working on schema, migrations, seeds, reports, or backend data access.
 
@@ -205,7 +205,7 @@ The worker shares the protected `uploads` volume with `ethicapp`, but uses its o
 
 ### 7.1. Legacy EthicApp assets
 
-The legacy teacher frontend in `ethicapp/frontend` requires bundled static assets. In Docker development, the `ethicapp` container starts the asset watcher from its entrypoint, so host-side `build-devel` and `watch-devel` scripts are no longer used.
+The AngularJS shell in `ethicapp/frontend` requires bundled static assets. In Docker development, the `ethicapp` container starts the asset watcher from its entrypoint, so host-side `build-devel` and `watch-devel` scripts are no longer used.
 
 ```bash
 docker compose up --build
@@ -234,7 +234,7 @@ In the Docker development flow, Vite is started by the root `docker-compose.yml`
 
 The teacher app has no service of its own. The `ethicapp` image runs its component tests and builds it (`npm test`, then `npm run build`, in `ethicapp/teacher-app`, in stages of `ethicapp/Dockerfile`), and the `ethicapp` backend serves the build under `/teacher/` to role `P`, with the same session as `/home`. In development, the `ethicapp` container's entrypoint starts its Vite dev server on port 5176, and NGINX proxies `/teacher/` to it (`nginx/conf.d/dev.conf`), so `http://localhost/teacher/` updates through HMR as you edit `ethicapp/teacher-app/src/`. NGINX checks the session there; the role check belongs to the backend, which serves only the build.
 
-Every React page is drawn inside a copy of the AngularJS shell (#1511). The React app serves the home (`/teacher/`, where sign-in lands), the activity dashboard, the designs area, the Activities page, the reports, the launch wizard and the profile (epics #1502, #1505 and #1503); the AngularJS app (`/home`) serves only the cases pages, until epic #1504. Old `/home#!/...` links to a ported page redirect to its React URL.
+Every teacher page is a React page: the home (`/teacher/`, where sign-in lands), the activity dashboard, the designs area, the Activities page, the reports, the launch wizard, the profile and the cases pages (epics #1502, #1503, #1504 and #1505), drawn inside the teacher shell (#1511). The AngularJS app at `/home` keeps only its shell, its error pages and the redirects that send old `/home#!/...` links to their React URLs, until epic #1506 retires it.
 
 ## 8. Tests
 

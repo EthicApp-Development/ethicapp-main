@@ -28,7 +28,7 @@ import {
   takeoutImportState,
   takeoutImportUploadFailure,
   uploadPercent
-} from '@ethicapp/teacher-helpers/takeout-import.js';
+} from './takeoutImport.js';
 import { API_ERROR_KINDS, isApiError } from '../../api/apiError.js';
 import { createSectionStore } from './sectionStore.js';
 
@@ -43,8 +43,8 @@ function isExpired(error) {
   return isApiError(error) && error.kind === API_ERROR_KINDS.EXPIRED;
 }
 
-// A refused upload as takeoutImportUploadFailure reads it, `{ status, data }`
-// as $http rejected: an upload that got no answer has status 0.
+// A refused upload as takeoutImportUploadFailure reads it, `{ status, data }`:
+// an upload that got no answer has status 0.
 function uploadRejection(error) {
   if (!isApiError(error)) {
     return {};

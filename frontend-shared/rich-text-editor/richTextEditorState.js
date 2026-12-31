@@ -1,9 +1,7 @@
-// The rich text editor's state, commands and toolbar (#767, #1550), which
-// the AngularJS component and the React RichTextEditor shared, so the same
-// edits gave the same Markdown in both, until the AngularJS designs editor
-// went (#1561). Bold, italic, bulleted and numbered lists, line breaks
-// (Shift+Enter) and clear formatting, with undo and redo; Tab and Shift+Tab
-// indent and outdent list items.
+// The rich text editor's state, commands and toolbar (#767, #1550), used by
+// the React RichTextEditor. Bold, italic, bulleted and numbered lists, line
+// breaks (Shift+Enter) and clear formatting, with undo and redo; Tab and
+// Shift+Tab indent and outdent list items.
 import { baseKeymap, toggleMark } from 'prosemirror-commands';
 import { history, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';

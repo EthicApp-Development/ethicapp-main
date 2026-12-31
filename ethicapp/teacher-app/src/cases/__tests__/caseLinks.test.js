@@ -80,8 +80,8 @@ describe('the other areas\' case links', () => {
   });
 
   it('lead the takeout summary\'s cases to the library, on its Archived tab for an archived one', () => {
-    expect(summaryLinkTarget('cases', '#!/cases')).toEqual(casesLibraryTarget());
-    expect(summaryLinkTarget('cases', '#!/cases?tab=archived')).toEqual(casesLibraryTarget({ tab: 'archived' }));
+    expect(summaryLinkTarget('cases', '/teacher/cases')).toEqual(casesLibraryTarget());
+    expect(summaryLinkTarget('cases', '/teacher/cases?tab=archived')).toEqual(casesLibraryTarget({ tab: 'archived' }));
   });
 
   it('give a plain link the full URL of a target', () => {

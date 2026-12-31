@@ -366,7 +366,7 @@ describe('saving the form', () => {
     expect(hasCaseFormChanges(saved, saved)).toBe(false);
   });
 
-  it('reads a refused save as CasesController did', () => {
+  it('reads a refused save by its code', () => {
     expect(caseSaveFailure(apiRefusal(400, 'FILE_TOO_LARGE'))).toMatchObject({
       messageKey: 'ethical_cases_validation_pdf_too_large',
       uploadErrorKey: 'ethical_cases_validation_pdf_too_large'

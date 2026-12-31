@@ -1,8 +1,8 @@
-// The teacher app's catalogs (#1509): the AngularJS app's own JSON files
-// (ethicapp/frontend/assets/locales/), bundled at build time so that the first
-// render needs no request. They stay the single source of truth for both
-// frontends during the migration; keys are flat and use `{{name}}`
-// placeholders, which the shared translator fills.
+// The teacher app's catalogs (#1509): the JSON files of
+// ethicapp/frontend/assets/locales/, bundled at build time so that the first
+// render needs no request. The AngularJS shell at /home reads the same files
+// until epic #1506; keys are flat and use `{{name}}` placeholders, which the
+// shared translator fills.
 //
 // Each locale also holds the shared components' texts (`sessionDetail.`,
 // frontend-shared/i18n/componentCatalogs.js), under the teacher keys. A key
@@ -14,7 +14,7 @@ import { SUPPORTED_LOCALES } from '@ethicapp/shared/i18n/locales.js';
 import enUS from '@ethicapp/teacher-locales/en_US.json';
 import esCL from '@ethicapp/teacher-locales/es_CL.json';
 
-/** The JSON files as AngularJS reads them, by locale. */
+/** The JSON files as they are, by locale. */
 export const TEACHER_SOURCE_CATALOGS = Object.freeze({
   [SUPPORTED_LOCALES.EN_US]: enUS,
   [SUPPORTED_LOCALES.ES_CL]: esCL

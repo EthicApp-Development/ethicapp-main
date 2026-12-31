@@ -16,7 +16,7 @@ import {
   isNotFinishedRefusal,
   restoreNotice,
 } from '../activityActionFeedback.js';
-import { NOTICE_TIMEOUT_MS as DESIGNS_NOTICE_TIMEOUT_MS } from '@ethicapp/teacher-helpers/design-action-feedback.js';
+import { NOTICE_TIMEOUT_MS as DESIGNS_NOTICE_TIMEOUT_MS } from '../../../designs/library/designActionFeedback.js';
 
 const catalog = name => TEACHER_SOURCE_CATALOGS[name];
 

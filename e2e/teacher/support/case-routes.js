@@ -1,6 +1,6 @@
 // Answers the cases pages' requests that the Compose stack cannot answer as a
-// test needs, with `page.route`, at the HTTP level: whichever page sends
-// them, AngularJS or React, gets the same answers.
+// test needs, with `page.route`, at the HTTP level, so the React pages get
+// them as the server would send them.
 //
 // - YouTube and Google are never reached: video and document support, their
 //   previews, and the saves that would check videos or documents on them.

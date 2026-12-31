@@ -58,7 +58,7 @@ describe('TeacherI18nProvider', () => {
   it.each([
     ['en_US', "Teacher's Workbench"],
     ['es_CL', 'Taller del Docente']
-  ])('translates in %s from the AngularJS catalogs', (locale, title) => {
+  ])('translates in %s from the teacher catalogs', (locale, title) => {
     renderProbe({ initialLocale: () => locale }, [['teacher_workbench']]);
 
     expect(screen.getByText(title)).toBeInTheDocument();

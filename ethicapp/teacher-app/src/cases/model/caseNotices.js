@@ -1,14 +1,13 @@
 // The notices of the case library and the case view (#1602, epic #1504):
 // what the delete dialog lists, and the notices after a duplicate, an
-// archive, a restore, a delete or an import, or why one failed. They are
-// the AngularJS pages' (case-action-feedback.js, through
-// @ethicapp/teacher-helpers): `{ messageKey, params, tone, actions }`, shown
+// archive, a restore, a delete or an import, or why one failed. They come
+// from caseActionFeedback.js: `{ messageKey, params, tone, actions }`, shown
 // one at a time for NOTICE_TIMEOUT_MS; a notice's links carry the case's id
 // as `caseId` (caseNoticeActionPlan in caseActions.js says what each does).
 // The title is a parameter, rendered as text.
 //
-// The helper reads a refusal as AngularJS's $http rejects it (`status`,
-// `data.code`); the failures below read the React client's ApiError
+// The helper reads a refusal as `{ status, data: { code } }`; the failures
+// below read the API client's ApiError
 // (`status`, `code`) and hand the helper that shape. Pass refusals through
 // them, not to the helper directly: an ApiError given to the helper always
 // gets the generic message.
@@ -16,7 +15,7 @@ import {
   deleteFailureNotice as helperDeleteFailureNotice,
   importFailureNotice as helperImportFailureNotice,
   isCodedDeleteRefusal as helperIsCodedDeleteRefusal
-} from '@ethicapp/teacher-helpers/case-action-feedback.js';
+} from './caseActionFeedback.js';
 
 export {
   DELETE_CHOICE_ARCHIVE,
@@ -41,12 +40,12 @@ export {
   importNotice,
   restoreFailureNotice,
   restoreNotice
-} from '@ethicapp/teacher-helpers/case-action-feedback.js';
+} from './caseActionFeedback.js';
 
 // The refusal of POST /cases/:id/import when the case stopped being shared.
 const CASE_NOT_IMPORTABLE = 'CASE_NOT_IMPORTABLE';
 
-// An ApiError (or any error) in the shape of an $http rejection.
+// An ApiError (or any error) in the shape the helper reads.
 function httpRejection(error) {
   const status = Number.isInteger(error?.status) ? error.status : null;
   const code = typeof error?.code === 'string' ? error.code : null;

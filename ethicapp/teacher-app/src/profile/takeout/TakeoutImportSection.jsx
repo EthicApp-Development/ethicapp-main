@@ -6,7 +6,7 @@ import {
   takeoutImportProgress,
   takeoutImportStageKey,
   takeoutImportSummaryView
-} from '@ethicapp/teacher-helpers/takeout-import.js';
+} from './takeoutImport.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { formatImportSize } from './importSizes.js';
 import { createTakeoutImportController, takeoutImportView } from './takeoutImportController.js';

@@ -1,12 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { takeoutImportSummaryView } from '@ethicapp/teacher-helpers/takeout-import.js';
+import { takeoutImportSummaryView } from '../takeoutImport.js';
 import { summaryLinkTarget } from '../summaryLinks.js';
 
 describe('summaryLinkTarget', () => {
   it('leads a case to the React case library, on its Archived tab for an archived one', () => {
-    expect(summaryLinkTarget('cases', '#!/cases')).toEqual({ kind: 'react', to: '/cases' });
-    expect(summaryLinkTarget('cases', '#!/cases?tab=archived')).toEqual({ kind: 'react', to: '/cases?tab=archived' });
+    expect(summaryLinkTarget('cases', '/teacher/cases')).toEqual({ kind: 'react', to: '/cases' });
+    expect(summaryLinkTarget('cases', '/teacher/cases?tab=archived')).toEqual({ kind: 'react', to: '/cases?tab=archived' });
   });
 
   it('leads a design to the React designs library, on its Archived tab for an archived one', () => {
@@ -19,7 +19,7 @@ describe('summaryLinkTarget', () => {
     expect(summaryLinkTarget('cases', '')).toBeNull();
   });
 
-  it('reads the links the AngularJS summary view builds', () => {
+  it('reads the links the summary view builds', () => {
     const summary = {
       cases: [{ uuid: 'c', outcome: 'imported' }],
       designs: [{ uuid: 'd', outcome: 'imported-as-copy' }]

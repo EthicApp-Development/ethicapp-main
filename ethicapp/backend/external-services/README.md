@@ -621,10 +621,10 @@ When the descriptor cannot be fetched, `available` is `false`, `name` and
 stay visible. The fields themselves come only from the next endpoint.
 
 Descriptor text follows the language the teacher UI is showing (#745). The
-design editor sends it as `locale` (`ExternalServicesCatalogService`, which
-caches listings per UI language). Without `locale`, the teacher's
-`preferred_locale` is used, or the first language of `Accept-Language` when it
-is empty. All of them are normalized with the canonical rule (`es_*` →
+teacher app sends it as `locale` with every read
+(`ethicapp/teacher-app/src/designs/api/externalServicesApi.js`). Without
+`locale`, the teacher's `preferred_locale` is used, or the first language of
+`Accept-Language` when it is empty. All of them are normalized with the canonical rule (`es_*` →
 `es_CL`, else `en_US`); both endpoints accept the parameter.
 
 ### Instance configuration
@@ -1942,7 +1942,7 @@ it is stale, and generating again recovers it.
 
 Adapters record failures with the codes below, so the case view can explain
 each one in the teacher's language: `ERROR_KEYS` in
-`ethicapp/frontend/assets/js/helpers/case-analyses.js` maps every code to a
+`ethicapp/teacher-app/src/cases/analyses/caseAnalyses.js` maps every code to a
 `case_analysis_error_*` key defined in both locales. Other codes show a generic
 explanation. `error_message` holds an English detail, shown under it.
 
@@ -2018,13 +2018,14 @@ opened, and the list is polled while a generation is in flight.
 For the case's creator, "Add analysis", at the end of the tab bar, offers the
 usable case-scoped services (`GET /external-services?scope=case`) the case has
 not chosen. It shows only when there is one, opens a dialog with the creation
-form's options (`case-analysis-options` in `add` mode) and calls `POST
+form's service choices (`AddCaseAnalysisDialog.jsx`) and calls `POST
 /cases/:id/analyses`; the new tabs appear in their processing state and the
 list is polled as after creation.
 
-AngularJS cannot load a component named by the manifest, so the frontend keeps
-an allowlist from `ui.component` to registered components
-(`CASE_ANALYSIS_COMPONENTS` in `ethicapp/frontend/assets/js/helpers/case-analyses.js`).
+The frontend does not load code named by the manifest: it keeps an allowlist
+from `ui.component` to its own views (`CASE_ANALYSIS_VIEWS` in
+`ethicapp/teacher-app/src/cases/analyses/caseAnalysisViews.js`, whose names are those of
+`CASE_ANALYSIS_COMPONENTS` in `caseAnalyses.js`).
 A service whose component is missing or not in the allowlist gets the generic
 panel, which shows the document's fields read-only. Either way the tab shows
 the status, the latest error and "Generate again" (with a confirmation), which
@@ -2044,12 +2045,14 @@ again.
 To add a view for a new service:
 
 1. Declare `ui: { component: "<name>" }` in its manifest entry.
-2. Register an AngularJS component in `ethicapp/frontend/assets/js/modules/teacher/teacher-admin.mjs` with
-   the bindings `analysis` (the analysis with its `document`), `caseItem` and
-   `onAnalysisUpdated` (call it with the analysis a `PUT` returns).
-3. Map `<name>` to the component's element name in `CASE_ANALYSIS_COMPONENTS`.
+2. Write a React view under `ethicapp/teacher-app/src/cases/analyses/views/`. It receives
+   `analysis` (the analysis with its `document`), `caseId`,
+   `onAnalysisUpdated` (call it with the analysis a `PUT` returns),
+   `caseAnalysesApi` (its `save` stores an edit) and `logger`.
+3. Add `<name>` to `CASE_ANALYSIS_COMPONENTS` in `caseAnalyses.js` and map it
+   to the view in `CASE_ANALYSIS_VIEWS` in `caseAnalysisViews.js`.
 
-`mock-case-analysis` has one (`mock-case-analysis-view`).
+`mock-case-analysis` has one (`views/MockCaseAnalysisView.jsx`).
 
 ### Case evaluation (Case Analyst)
 
@@ -2096,8 +2099,8 @@ The result is a `callback-received` with serviceId `case-analyst-evaluation`,
 
 The evaluation is feedback for the author, so the adapter exports no
 validator and `PUT` answers `405`. The tab component `case-evaluation`
-(`case-evaluation-view`, helpers in
-`ethicapp/frontend/assets/js/helpers/case-evaluation.js`) shows the final
+(`views/CaseEvaluationView.jsx`, helpers in
+`ethicapp/teacher-app/src/cases/analyses/views/caseEvaluation.js`) shows the final
 feedback and the issues worth revising first, then the feedback of each
 evaluator by criterion. Criterion and evaluator names are translated with
 `case_evaluation_criterion_*` and `case_evaluation_evaluator_*`; a criterion
@@ -2157,8 +2160,8 @@ the same test cases, so keep them in sync. Case Analyst's Sebastián example
 (request text and completed result) is kept in
 `helpers/__tests__/fixtures/evidence-inventory/` for the tests.
 
-The tab component `case-evidence-inventory` (`case-evidence-inventory-view`,
-helpers in `ethicapp/frontend/assets/js/helpers/evidence-inventory.js`) shows
+The tab component `case-evidence-inventory` (`views/EvidenceInventoryView.jsx`,
+helpers in `ethicapp/teacher-app/src/cases/analyses/views/evidenceInventory.js`) shows
 the facts by theme with their quotes, marks the quotes the server did not
 find, and lets the teacher edit, add and remove facts and exclusions and save
 them as reviewed (`reviewedAt`). Edits are offered only while no fresh
@@ -2211,8 +2214,8 @@ generated draft, so it is copied from the stored listing (`currentDocument`)
 and never taken from the edit. Invalid edits answer `400` with the problems as
 `details`, for example a duplicate id, a blank text or more than 20 topics.
 
-The tab component `case-topic-listing` (`case-topic-listing-view`, helpers in
-`ethicapp/frontend/assets/js/helpers/topic-listing.js`) lists the topics with
+The tab component `case-topic-listing` (`views/TopicListingView.jsx`, helpers in
+`ethicapp/teacher-app/src/cases/analyses/views/topicListing.js`) lists the topics with
 their ids, shows whether the listing is a draft or reviewed, and edits it:
 change, add, remove and reorder topics with up and down buttons that keep the
 keyboard focus and announce each move. Saving stores the listing as reviewed

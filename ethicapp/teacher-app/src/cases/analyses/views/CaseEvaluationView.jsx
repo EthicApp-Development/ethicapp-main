@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { buildCaseEvaluationView } from '@ethicapp/teacher-helpers/case-evaluation.js';
+import { buildCaseEvaluationView } from './caseEvaluation.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 
-// A label of case-evaluation.js: a translation key, or the text to show.
+// A label of caseEvaluation.js: a translation key, or the text to show.
 function labelText(t, label) {
   return label?.key ? t(label.key) : label?.fallback ?? '';
 }
@@ -23,8 +23,8 @@ function Quotes({ quotes }) {
 }
 
 /**
- * The read-only view of the Case Analyst case evaluation (#1605, #844), as
- * the AngularJS `case-evaluation-view`: document `case-evaluation/v1`, the
+ * The read-only view of the Case Analyst case evaluation (#1605, #844):
+ * document `case-evaluation/v1`, the
  * final feedback and the issues worth revising first, then the feedback of
  * each evaluator, criterion by criterion, each evaluator folded.
  */

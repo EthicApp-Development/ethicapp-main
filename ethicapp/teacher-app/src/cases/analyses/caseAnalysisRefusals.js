@@ -1,7 +1,7 @@
-// The AngularJS helpers of the analysis tabs read a refused request as
-// `$http` rejects it: `status` and the body as `data` (`data.code`,
-// `data.details`). The React API client rejects with an ApiError, whose body
-// is `body`; this hands the helpers the shape they read.
+// The analysis helpers (caseAnalyses.js, the views' helpers) read a refused
+// request as `{ status, data }`, the body as `data` (`data.code`,
+// `data.details`). The API client rejects with an ApiError, whose body is
+// `body`; this hands the helpers the shape they read.
 import { isApiError } from '../../api/apiError.js';
 
 function isPlainObject(value) {

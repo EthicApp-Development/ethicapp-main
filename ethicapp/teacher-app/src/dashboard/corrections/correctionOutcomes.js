@@ -11,15 +11,13 @@
 //   `applyToDesign`): what was applied, what was skipped and why, or why the
 //   design was left as it is. `design-changed` links to the design editor,
 //   since the teacher must correct the design by hand.
-//
-// Plain ES module with no AngularJS.
 
 import { designErrorMessage } from '../../designs/editor/problems/designErrorView.js';
 import {
   CORRECTION_ACTIONS,
   PHASE_STATUS,
   structureEditable,
-} from '@ethicapp/teacher-helpers/item-corrections.js';
+} from './itemCorrections.js';
 import { toPlainText } from '@ethicapp/shared/rich-text/richText.js';
 
 /** The steps of a correction dialog: editing, confirming a restart, the result. */

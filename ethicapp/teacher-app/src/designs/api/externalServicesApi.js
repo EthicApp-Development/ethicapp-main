@@ -1,17 +1,16 @@
-// The AI services catalog the design editor and viewer read (#1552, epic
-// #1505): the teacher routes of ethicapp/backend/controllers/
-// external-services.js. A port of the AngularJS
-// ExternalServicesCatalogService (services/external-services-catalog.service.js)
-// without its caches. Every read sends the language the page shows
-// (`locale`, #745), so service names and field labels match the screen.
+// The AI services catalog the design editor and viewer, the launch wizard and
+// the case pages read (#1552, epic #1505): the teacher routes of
+// ethicapp/backend/controllers/external-services.js, without caches. Every
+// read sends the language the page shows (`locale`, #745), so service names
+// and field labels match the screen.
 import { teacherApi } from '../../api/teacherApi.js';
 import { isPlainObject, okResult, pathSegment } from '../../api/apiAnswers.js';
 
 /** The scopes GET /external-services accepts. */
 export const SERVICE_SCOPES = Object.freeze(['case', 'design', 'response', 'chat']);
 
-// The server reads repeated `scope` parameters as a list, as $http sends an
-// array; the API client's `query` would join them with commas.
+// The server reads repeated `scope` parameters as a list; the API client's
+// `query` would join them with commas.
 function catalogPath(scopes, locale) {
   const params = new URLSearchParams();
   for (const scope of scopes) {

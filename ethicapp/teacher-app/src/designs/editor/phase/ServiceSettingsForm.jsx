@@ -11,7 +11,7 @@ import {
   readControlValue,
   setConfigurationValue,
   settingNotices
-} from '@ethicapp/teacher-helpers/service-configuration-form.js';
+} from '../../model/serviceConfigurationForm.js';
 import { isUnset } from '@ethicapp/common/service-configuration-rules.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { useProblemTarget } from '../problems/problemsContext.js';
@@ -93,7 +93,7 @@ function useInstanceConfiguration(serviceId, locale) {
  * capability descriptor (GET /external-services/:id/instance-configuration),
  * in the page's language, and stored in
  * `phase.externalServices.configurations[serviceId]` (#729) with the helpers
- * of service-configuration-form.js, on the rules the server's validator also
+ * of serviceConfigurationForm.js, on the rules the server's validator also
  * uses (common/modules/configuration-conditions.js,
  * service-configuration-rules.js):
  *

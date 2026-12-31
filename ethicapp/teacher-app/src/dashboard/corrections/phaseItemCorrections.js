@@ -7,15 +7,13 @@
 // touches the phase's AI service context items: a correction may change only
 // the items (wave 3 contract 12). The server drops a removed item's key from
 // the context items itself, and an added item does not join them.
-//
-// Plain ES module with no AngularJS.
 
 import { fitsAnotherItemOfType } from '@ethicapp/common/item-type-limits.js';
 import {
   SEMANTIC_DIFFERENTIAL_TYPE,
   newSemanticDifferentialItem,
 } from '@ethicapp/common/design-templates/sd.template.js';
-import { classifyDefinitionChange } from '@ethicapp/teacher-helpers/item-corrections.js';
+import { classifyDefinitionChange } from './itemCorrections.js';
 
 /** The type of the questions a correction adds, as the design editor adds. */
 export const ADDED_ITEM_TYPE = SEMANTIC_DIFFERENTIAL_TYPE;

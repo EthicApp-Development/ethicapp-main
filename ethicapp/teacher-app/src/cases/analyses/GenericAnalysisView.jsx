@@ -1,9 +1,9 @@
-import { genericCaseAnalysisFields } from '@ethicapp/teacher-helpers/case-analyses.js';
+import { genericCaseAnalysisFields } from './caseAnalyses.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 
 /**
  * The read-only view of an analysis whose component has no registered view
- * (#1605), as the AngularJS panel's generic view (#651): one field per
+ * (#1605, #651): one field per
  * top-level key of the document, or the value alone, nested values as
  * indented JSON.
  */

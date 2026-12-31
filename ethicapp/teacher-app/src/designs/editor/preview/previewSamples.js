@@ -4,7 +4,7 @@
 // sample content, marked as such in the panel's notice and in its texts;
 // nothing here reads or sends anything. Every function is pure.
 import { formatRemaining, TIMER_STATES } from '@ethicapp/shared/participant-phase/phaseTimerText.js';
-import { isValidPhaseDuration } from '@ethicapp/teacher-helpers/phase-duration.js';
+import { isValidPhaseDuration } from '../../model/phaseDuration.js';
 
 // A sample group never shows more members than this, whatever its size.
 const MAX_SAMPLE_MEMBERS = 3;

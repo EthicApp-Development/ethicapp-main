@@ -3,8 +3,8 @@ import { CASES_TAB_ARCHIVED } from '../model/index.js';
 import CaseRow from './CaseRow.jsx';
 
 /**
- * The table of "My cases" or "Archived" (#1604, epic #1504), as the
- * AngularJS `cases-table` fragment drew it: the case, its status, the
+ * The table of "My cases" or "Archived" (#1604, epic #1504): the case, its
+ * status, the
  * designs that use it, its sharing, and an actions column without a visible
  * header.
  *

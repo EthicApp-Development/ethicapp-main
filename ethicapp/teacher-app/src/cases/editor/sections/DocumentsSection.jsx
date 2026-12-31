@@ -15,7 +15,7 @@ import {
   isPublishedCaseDocument,
   moveCaseDocument,
   removeCaseDocument
-} from '@ethicapp/teacher-helpers/case-documents-form.js';
+} from '../caseDocumentsForm.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { helperErrorOf } from '../caseForm.js';
 import EditorSection from './EditorSection.jsx';

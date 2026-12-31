@@ -34,7 +34,7 @@ function LockedAuthors({ authors }) {
 }
 
 /**
- * "Autores" (#1607; frame C), a port of `case-author-editor`: one row per
+ * "Autores" (#1607; frame C): one row per
  * author with their first name, last name and email, all required; the
  * first is "Autor principal", with "Yo soy el primer autor", which fills it
  * from the profile and keeps it so. An email is checked as an address and

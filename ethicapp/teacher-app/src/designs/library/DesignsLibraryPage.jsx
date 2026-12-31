@@ -4,7 +4,7 @@ import {
   NOTICE_ACTION_EDIT_COPY,
   NOTICE_ACTION_SHOW_IN_MINE,
   NOTICE_ACTION_UNDO_ARCHIVE
-} from '@ethicapp/teacher-helpers/design-action-feedback.js';
+} from './designActionFeedback.js';
 import {
   DESIGNS_TABS,
   DESIGNS_TAB_ARCHIVED,

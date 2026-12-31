@@ -32,6 +32,14 @@ COPY database/seeds/canonical-activities/manifest.json /database/seeds/canonical
 # the server's own functions and the teacher app's test checks the preview
 # against. At the same path relative to the tests as in the repository.
 COPY ethicapp/teacher-app/src/designs/editor/preview/__tests__/fixtures /app/teacher-app/src/designs/editor/preview/__tests__/fixtures
+# The teacher app's copies of server rules, which backend tests compare with
+# the server's own (#1609): the composing signal, the item correction rules
+# and the takeout import codes. Each module imports nothing; the app's
+# package.json makes Node load them as ES modules.
+COPY ethicapp/teacher-app/package.json /app/teacher-app/package.json
+COPY ethicapp/teacher-app/src/dashboard/detail/chat/composingSignal.js /app/teacher-app/src/dashboard/detail/chat/composingSignal.js
+COPY ethicapp/teacher-app/src/dashboard/corrections/itemCorrectionRules.js /app/teacher-app/src/dashboard/corrections/itemCorrectionRules.js
+COPY ethicapp/teacher-app/src/profile/takeout/takeoutImportCodes.js /app/teacher-app/src/profile/takeout/takeoutImportCodes.js
 # The test script fails a test after 60 s (--test-timeout); this bound fails
 # the build if a test leaves a handle open that keeps the run alive (#1340).
 RUN timeout 1800 npm test && touch /tmp/backend-tests-passed
@@ -47,17 +55,12 @@ COPY ethicapp/teacher-app/package*.json ./
 RUN npm ci --no-audit --no-fund
 # What the app imports from outside its folder, at the same paths relative to
 # it as in the repository: the shared frontend code (#1508), the common
-# modules it imports, the teacher catalogs, the AngularJS app's Font
-# Awesome, which the shell's icons use, and the AngularJS helpers the React
-# app shares with the cases pages (#1526, #1535, #1561, #1585), with
-# the common modules they import by a path relative to their own folder
-# (vite.config.js aliases).
+# modules it imports, the teacher catalogs and Font Awesome, which the
+# shell's icons use (vite.config.js aliases).
 COPY frontend-shared /frontend-shared
 COPY ethicapp/common/modules /ethicapp/common/modules
 COPY ethicapp/frontend/assets/locales /app/frontend/assets/locales
 COPY ethicapp/frontend/assets/fontawesome /app/frontend/assets/fontawesome
-COPY ethicapp/frontend/assets/js/helpers /app/frontend/assets/js/helpers
-COPY ethicapp/common/modules /app/common/modules
 # The shared rich text fixtures, which the rich text editor's component test
 # loads (#1550).
 COPY canonical-schemas/rich-text /canonical-schemas/rich-text

@@ -1,6 +1,6 @@
 // The AI services listing the launch wizard names services from (#1581,
 // epic #1503): GET /external-services in the UI language, as the AngularJS
-// wizard reads it (ExternalServicesCatalogService.getServices), once per
+// wizard read it (ExternalServicesCatalogService.getServices), once per
 // language and only once a design with AI services is previewed or step 2
 // opens. A failed read leaves the names out (the page shows a generic name)
 // and is not kept: the next language, or the next page, asks again.

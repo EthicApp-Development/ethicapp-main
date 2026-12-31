@@ -34,8 +34,9 @@ function SectionLink({ section, active, onNavigate }) {
     </>
   );
 
-  // A section still in AngularJS is a full navigation to /home#!<route>. It
-  // is active on its React pages (`reactPages`).
+  // An entry without a React route is a full navigation to /home#!<route>,
+  // active on its React pages (`reactPages`). Every section has a React
+  // route; the branch goes with the /home app (epic #1506).
   if (target.kind === 'angular') {
     return (
       <a

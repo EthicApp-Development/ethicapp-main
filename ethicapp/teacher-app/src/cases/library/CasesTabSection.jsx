@@ -1,4 +1,4 @@
-import { querySearchValue } from '@ethicapp/teacher-helpers/cases-filters.js';
+import { querySearchValue } from '../model/casesFilters.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import DesignLink from '../../designs/DesignLink.jsx';
 import { newCaseTarget } from '../caseLinks.js';
@@ -7,8 +7,7 @@ import CasesSearch from './CasesSearch.jsx';
 import CasesTable from './CasesTable.jsx';
 import CasesTableFooter from './CasesTableFooter.jsx';
 
-// How long typing pauses before the search goes into the URL, as the
-// AngularJS page's `ng-model-options="{ debounce: 250 }"`.
+// How long typing pauses before the search goes into the URL.
 export const SEARCH_DEBOUNCE_MS = 250;
 
 function urlSearchValue(text) {

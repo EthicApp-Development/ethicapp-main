@@ -1,7 +1,6 @@
 // @vitest-environment node
-// The case analyses client (#1602): the requests the AngularJS
-// CaseAnalysesService sends, with the same bodies, and the refusals it
-// resolves instead of rejecting.
+// The case analyses client (#1602): its requests and bodies, and the
+// refusals it resolves instead of rejecting.
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../../api/apiError.js';
 import { fakeServer, rejectionOf } from '../../../designs/api/__tests__/apiTestSupport.js';
@@ -44,7 +43,7 @@ describe('list', () => {
 });
 
 describe('add, get, save and remove', () => {
-  it('sends the AngularJS requests and bodies', async () => {
+  it('sends the requests and bodies the server expects', async () => {
     const reserved = { ...ANALYSIS, status: 'processing' };
     const server = fakeServer(
       ok([ANALYSIS, reserved]),

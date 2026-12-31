@@ -1,11 +1,11 @@
-// Characterization tests of the Cases page (`/home#!/cases`, epic #1008):
-// its tabs and the filters of "My cases" in the URL, each row's status,
-// designs, visible action and "⋯" menu with its disabled reasons, the
-// actions and their notices, the delete confirmation, the sharing switch
-// with its publication dialog, "Shared by others" with its import, and the
-// empty tabs. Written against the AngularJS page for epic #1504; the React
-// page of sub-issue 04 (#1604) passes them with only support/cases.js
-// changed, and adds the redirect of an old bookmark.
+// Characterization tests of the case library (`/teacher/cases`, #1604; the
+// old `/home#!/cases` redirects there): its tabs and the filters of "My
+// cases" in the URL, each row's status, designs, visible action and "⋯" menu
+// with its disabled reasons, the actions and their notices, the delete
+// confirmation, the sharing switch with its publication dialog, "Shared by
+// others" with its import, and the empty tabs, and the redirect of an old
+// bookmark. Written against the AngularJS page of epic #1008 (#1601), they
+// kept their assertions.
 //
 // Each test makes its own cases through the API, titled with a stamp unique
 // to the run, the project and the test, and finds its rows by their titles.

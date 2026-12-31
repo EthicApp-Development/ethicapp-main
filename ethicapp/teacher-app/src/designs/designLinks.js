@@ -2,12 +2,10 @@
 // create page, a design's viewer and editor, and the launch wizard.
 //
 // Every link to the viewer, the editor and the launch wizard goes through
-// these targets, so that one place decides whether a page is React or
-// AngularJS. The library, the create page, the viewer and the editor are
+// these targets. The library, the create page, the viewer and the editor are
 // React routes, and their AngularJS routes redirect to them (#1561), as do
 // the launch wizard's (#1581, epic #1503). The case targets are
-// src/cases/caseLinks.js's, re-exported here for the designs pages: AngularJS
-// until epic #1504 ports each cases page.
+// src/cases/caseLinks.js's, re-exported here for the designs pages.
 //
 // A target is `{ kind: 'react', to }`, a router path below /teacher/, or
 // `{ kind: 'angular', href }`, a full navigation, as the shell's

@@ -1,5 +1,5 @@
-// The tabs of the case view (#1605, epic #1504), as the AngularJS
-// `case-view-tabs` component orders them (#651, #1018): the case text first
+// The tabs of the case view (#1605, epic #1504; #651, #1018), in order: the
+// case text first
 // and by default, its material, one tab per analysis chosen for the case,
 // then its rights. The case view (#1606) gives the fixed tabs; the analysis
 // tabs come from GET /cases/:id/analyses.
@@ -22,7 +22,7 @@ export function isFixedCaseTab(key) {
 
 /**
  * The tab to show: `requested` when it is among `keys`, else the first tab,
- * as the AngularJS view opens the case text when the open tab goes away.
+ * so the view opens the case text when the open tab goes away.
  * @param {string[]} keys - The tabs' keys, in order.
  * @param {string|null|undefined} requested
  * @returns {string|null}

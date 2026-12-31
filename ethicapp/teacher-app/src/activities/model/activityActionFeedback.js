@@ -2,7 +2,7 @@
 // that follow "Copiar código", an archive and a restore, or say why one
 // failed.
 //
-// The notices are the Designs page's (`design-action-feedback.js`, #978):
+// The notices are the Designs page's (`designActionFeedback.js`, #978):
 // plain data with a message key and its parameters, a tone, and the links
 // they offer. An activity notice's links carry the session's id as
 // `sessionId`. The page shows one notice at a time, for `NOTICE_TIMEOUT_MS`,
@@ -15,14 +15,14 @@ import {
   NOTICE_TONE_SUCCESS,
   failureNotice,
   titledNotice,
-} from '@ethicapp/teacher-helpers/design-action-feedback.js';
+} from '../../designs/library/designActionFeedback.js';
 
 export {
   NOTICE_ACTION_UNDO_ARCHIVE,
   NOTICE_TIMEOUT_MS,
   NOTICE_TONE_DANGER,
   NOTICE_TONE_SUCCESS,
-} from '@ethicapp/teacher-helpers/design-action-feedback.js';
+} from '../../designs/library/designActionFeedback.js';
 
 /** Links that open another tab of the page. */
 export const NOTICE_ACTION_SHOW_ARCHIVED = 'show-archived';

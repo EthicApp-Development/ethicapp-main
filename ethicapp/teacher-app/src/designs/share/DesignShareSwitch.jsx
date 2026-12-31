@@ -15,7 +15,7 @@
 //   saved (`associatedCase`, else null). The caller updates its copy of the
 //   design: the switch shows `design.visibility`.
 // - `onNotice(notice)`: why sharing failed, as a notice of
-//   @ethicapp/teacher-helpers/design-action-feedback.js
+//   src/designs/library/designActionFeedback.js
 //   (`{ messageKey, params, tone, actions }`, tone "danger" or "warning").
 //   Without it, the switch shows the message under itself.
 // - `disabled`: the caller's own reason to hold the switch (another action
@@ -26,7 +26,7 @@
 // an archived design, one with errors, and one not available yet
 // (sharingState of designsTable.js). Sharing a design whose case is not
 // public opens the case publication dialog (CasePublicationDialog.jsx).
-import { failureNotice } from '@ethicapp/teacher-helpers/design-action-feedback.js';
+import { failureNotice } from '../library/designActionFeedback.js';
 import { isDesignShared, sharingState } from '../library/designsTable.js';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../i18n/useTranslation.js';

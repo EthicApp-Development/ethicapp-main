@@ -1,11 +1,4 @@
-// No template uses ngAnimate directly, but angular-ui-bootstrap waits on it
-// for Bootstrap's CSS transitions: modals fade out on close. Without it they
-// close at once (#1514).
-import 'angular-animate';
-import { CasesCatalogService } from "../../services/cases-catalog.service.js";
-import { ExternalServicesCatalogService } from "../../services/external-services-catalog.service.js";
 import { LanguageCatalogService } from "../../services/language-catalog.service.js";
-import { TeacherToastService } from "../../services/teacher-toast.service.js";
 import UserProfileService from "../../services/user-profile.service.js";
 import { guardTranslationInstant } from "../../helpers/translation-id-guard.js";
 import {
@@ -14,19 +7,14 @@ import {
     sessionExpiryInterceptor
 } from "../../services/session-expiry.service.js";
 
+// ngSanitize serves angular-translate's "sanitizeParameters" strategy below.
 var app = angular.module("TeacherApp", ["ngSanitize",
-    "ui.bootstrap", "ngFileUpload",
     "pascalprecht.translate",
-    "ngRoute",
-    'ngAnimate']
+    "ngRoute"]
 );
 
-app.factory("ExternalServicesCatalogService",
-        ["$http", "LanguageCatalogService", ExternalServicesCatalogService])
-    .factory("UserProfileService", ["$http", UserProfileService])
-    .factory("CasesCatalogService", ["$rootScope", "$http", CasesCatalogService])
-    .factory("LanguageCatalogService", ["$http", "$translate", LanguageCatalogService]);
-app.service("toast", ["$rootScope", "$timeout", TeacherToastService]);
+app.factory("UserProfileService", ["$http", UserProfileService])
+    .factory("LanguageCatalogService", [LanguageCatalogService]);
 
 // One notice and one redirect to sign-in when API calls find the session expired.
 app.service("SessionExpiryService", ["$timeout", "$window", SessionExpiryService]);
@@ -45,24 +33,6 @@ import { TeacherShellProfileController }
 
 import { TeacherRouter } from "./teacher-routes.js";
 app.config(TeacherRouter);
-
-app.run(function($rootScope, $location) {
-    $rootScope.navigateTo = function(path) {
-        //console.log(`[navigateTo] navigating to ${path}`);
-        $rootScope.$applyAsync(() => {
-            $location.path(path);
-        });
-    };
-
-    $rootScope.isTeacherNavActive = function(path) {
-        const currentPath = $location.path() || "/";
-        if (path === "/") {
-            return currentPath === "/";
-        }
-
-        return currentPath === path || currentPath.startsWith(`${path}/`);
-    };
-});
 
 app.run(function($rootScope) {
     $rootScope.$on('$routeChangeError', function(event, current, previous, rejection) {
@@ -127,13 +97,3 @@ app.controller("ErrorController",
 app.controller("VoidController", [VoidController]);
 app.controller("TeacherShellProfileController",
     ["$scope", "UserProfileService", TeacherShellProfileController]);
-
-import tooltipDirective from   '../../directives/tooltip.directive.js';
-
-app.directive("tooltip", ["$translate", "$timeout", tooltipDirective]);
-
-import caseAnalysisOptionsComponent from "../../components/case-analysis-options.component.js";
-import teacherToastComponent from "../../components/teacher-toast.component.js";
-
-app.component("caseAnalysisOptions", caseAnalysisOptionsComponent);
-app.component("toast", teacherToastComponent);

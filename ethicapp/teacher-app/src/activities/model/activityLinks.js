@@ -4,18 +4,14 @@
 //
 // Every link the activities, reports, launch and home pages draw goes
 // through these targets, as the designs area's links do
-// (src/designs/designLinks.js), so one place decides whether a page is React
-// or AngularJS. The dashboard, the designs pages, the launch wizard (#1581),
-// the Activities page and the reports page are React routes. The flags below
-// were turned on by the sub-issue that ported each page:
+// (src/designs/designLinks.js). Every one of these pages is a React route.
+// REACT_ACTIVITY_PAGES holds the flags that switched the Activities page
+// (#1579) and the reports page (#1580) to React; both are on, and the
+// AngularJS targets they would choose go with the /home app (epic #1506).
 //
-// - `activities`, REACT_ACTIVITY_PAGES, by sub-issue 03 (#1579);
-// - `reports`, REACT_ACTIVITY_PAGES, by sub-issue 04 (#1580).
-//
-// A case's page is src/cases/caseLinks.js's target, AngularJS until epic
-// #1504 ports it. A target is `{ kind: 'react', to }` or `{ kind: 'angular',
-// href }`; `DesignLink` draws one and `followTarget` goes to one
-// (src/designs/).
+// A case's page is src/cases/caseLinks.js's target. A target is `{ kind:
+// 'react', to }` or `{ kind: 'angular', href }`; `DesignLink` draws one and
+// `followTarget` goes to one (src/designs/).
 import { casePageTarget } from '../../cases/caseLinks.js';
 import { designViewerTarget, launchWizardTarget } from '../../designs/designLinks.js';
 import { angularHref } from '../../shell/navigation.js';

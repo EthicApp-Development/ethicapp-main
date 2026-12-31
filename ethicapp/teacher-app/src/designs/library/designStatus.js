@@ -29,12 +29,12 @@
 // `shared` and `archived` are flags beside the status, not statuses: an
 // archived design keeps its status in the Archived tab.
 
-import { launchStatsByDesign } from '@ethicapp/teacher-helpers/launch-design-list.js';
+import { launchStatsByDesign } from '../model/launchDesignList.js';
 import {
   isListedDesignAvailable,
   isListedDesignValid,
   listedDesignErrorCount,
-} from '@ethicapp/teacher-helpers/listed-design.js';
+} from '../model/listedDesign.js';
 
 export const DESIGN_STATUS_READY = 'ready';
 export const DESIGN_STATUS_ERRORS = 'errors';

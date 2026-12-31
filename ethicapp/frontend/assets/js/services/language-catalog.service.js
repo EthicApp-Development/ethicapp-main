@@ -1,4 +1,7 @@
-let LanguageCatalogService = ($http, $translate) => {
+// The interface language for a locale: es_* (or es) is es_CL, any other
+// locale en_US (AGENTS.md section 9). The run block of teacher-admin.mjs
+// applies the profile's `preferred_locale` with it.
+let LanguageCatalogService = () => {
     function normalizeUiLanguage(languageCode) {
         const normalized = String(languageCode || "").replace("-", "_");
         if (normalized === "es" || normalized.startsWith("es_")) {
@@ -7,43 +10,11 @@ let LanguageCatalogService = ($http, $translate) => {
         return "en_US";
     }
 
-    const service = {
-        languages: [],
-
-        async getLanguages(reload = false) {
-            if (reload || service.languages.length === 0) {
-                const response = await $http.get("/languages");
-                service.languages = Array.isArray(response.data.result) ? response.data.result : [];
-            }
-            return service.languages;
-        },
-
-        getCurrentUiLanguageCode() {
-            return normalizeUiLanguage(
-                $translate.use() ||
-                $translate.proposedLanguage() ||
-                $translate.preferredLanguage()
-            );
-        },
-
+    return {
         getUiLanguageCodeForLocale(languageCode) {
             return normalizeUiLanguage(languageCode);
         },
-
-        getDefaultLanguageCode(languages = service.languages, fallback = null) {
-            const uiLanguageCode = service.getCurrentUiLanguageCode();
-            const availableLanguages = Array.isArray(languages) ? languages : [];
-            if (availableLanguages.some((language) => language.code === uiLanguageCode)) {
-                return uiLanguageCode;
-            }
-            if (fallback && availableLanguages.some((language) => language.code === fallback)) {
-                return fallback;
-            }
-            return availableLanguages[0]?.code || fallback || uiLanguageCode;
-        },
     };
-
-    return service;
 };
 
 export { LanguageCatalogService };

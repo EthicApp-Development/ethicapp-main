@@ -1,9 +1,8 @@
 // What the launch wizard's first step shows (#1581, epic #1503): the list of
 // the teacher's launchable designs and the preview of the chosen one, built
-// as the AngularJS wizard builds them (launch-activity-wizard.controller.js,
-// #971) from the plain helpers it shares with the remaining AngularJS pages,
-// through `@ethicapp/teacher-helpers`: launch-design-list.js, listed-design.js,
-// phase-duration.js and service-configuration-summary.js.
+// as the AngularJS wizard built them (launch-activity-wizard.controller.js,
+// #971) from the designs model's plain helpers: launchDesignList.js,
+// listedDesign.js, phaseDuration.js and serviceConfigurationSummary.js.
 import {
   LAUNCH_LIST_PAGE_SIZE,
   buildLaunchList,
@@ -12,10 +11,10 @@ import {
   isLaunchableDesign,
   launchSummary,
   phaseCountKey
-} from '@ethicapp/teacher-helpers/launch-design-list.js';
-import { listedDesignPhases, listedDesignTitle } from '@ethicapp/teacher-helpers/listed-design.js';
-import { plannedDesignDuration, plannedDurationListText } from '@ethicapp/teacher-helpers/phase-duration.js';
-import { serviceDisplayName } from '@ethicapp/teacher-helpers/service-configuration-summary.js';
+} from '../../designs/model/launchDesignList.js';
+import { listedDesignPhases, listedDesignTitle } from '../../designs/model/listedDesign.js';
+import { plannedDesignDuration, plannedDurationListText } from '../../designs/model/phaseDuration.js';
+import { serviceDisplayName } from '../../designs/model/serviceConfigurationSummary.js';
 
 export { LAUNCH_LIST_PAGE_SIZE, isLaunchableDesign };
 

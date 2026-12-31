@@ -12,8 +12,8 @@ import { useTranslation } from '../../i18n/useTranslation.js';
  *
  * - Leaving for another route of the teacher app ("← Casos", "Cancelar",
  *   a sidebar link) goes through react-router's blocker.
- * - Leaving the page (an AngularJS page, a reload, closing the tab) goes
- *   through `beforeunload`, which the browser asks about.
+ * - Leaving the page (a page outside the teacher app, a reload, closing
+ *   the tab) goes through `beforeunload`, which the browser asks about.
  *
  * Needs a data router (createBrowserRouter), as the teacher app's.
  *

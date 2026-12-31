@@ -1,14 +1,14 @@
-// Characterization tests of the case view (`/home#!/cases/:id`, #1018, epic
-// #1008): its head, byline, facts and "Where it is used"; its actions and
-// "⋯" menu for the author, for a case in use, for an archived case and for
-// another teacher's shared case; its tabs: the case text with its rendered
-// pages and the PDF while they are not ready, the material and the rights;
-// "← Cases" back to the list as the teacher left it; and a case it cannot
-// show. Written against the AngularJS view for epic #1504; the React view
-// of sub-issue 06 (#1606, `/teacher/cases/:id`) passes them with
-// support/case-view.js changed and one assertion: the PDF's frame carries
-// the shared viewer's fragment after the PDF's URL. The analysis tabs have
-// their own spec, case-analyses.spec.js.
+// Characterization tests of the case view (`/teacher/cases/:id`, #1606; the
+// old `/home#!/cases/:id` redirects there): its head, byline, facts and
+// "Where it is used"; its actions and "⋯" menu for the author, for a case in
+// use, for an archived case and for another teacher's shared case; its tabs:
+// the case text with its rendered pages and the PDF while they are not
+// ready, the material and the rights; "← Cases" back to the list as the
+// teacher left it; and a case it cannot show. Written against the AngularJS
+// view of epic #1008 (#1601), they run against the React view with one
+// assertion changed: the PDF's frame carries the shared viewer's fragment
+// after the PDF's URL. The analysis tabs have their own spec,
+// case-analyses.spec.js.
 import { test, expect } from "../support/fixtures.js";
 import * as api from "../support/case-api.js";
 import { uniqueTitle } from "../support/activity-data.js";

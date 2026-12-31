@@ -56,7 +56,7 @@ function DesignUnavailable({ onBack }) {
   );
 }
 
-// What the viewer says after an action: a notice of design-action-feedback.js
+// What the viewer says after an action: a notice of designActionFeedback.js
 // (`{ messageKey, params, tone }`), shown above the summary.
 function ViewerNotice({ notice, onDismiss }) {
   const { t } = useTranslation();

@@ -44,7 +44,7 @@ export function useActivityCase(store) {
  * `caseId` changes: `{ status, caseItem }`, `status` being one of
  * CASE_READ_STATUS. While its PDF renders, where the rendering stands is
  * read every `pollIntervalMs`, and the case again once its pages are ready,
- * as the AngularJS case view does; a failed check is tried again at the next
+ * as the case view does (src/cases/view/useCaseView.js); a failed check is tried again at the next
  * interval.
  * @param {number|string|null} caseId
  * @param {{ api?: ReturnType<import('./tabsApi.js').createTabsApi>,

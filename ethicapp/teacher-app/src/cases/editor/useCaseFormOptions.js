@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   CASE_ANALYSIS_SCOPE,
   caseAnalysisServicesToAdd
-} from '@ethicapp/teacher-helpers/case-analysis-options.js';
+} from '../analyses/caseAnalysisOptions.js';
 import { API_ERROR_KINDS, isApiError } from '../../api/apiError.js';
 
 /** The state of the installation's YouTube or Google support. */
@@ -37,17 +37,17 @@ const INITIAL_OPTIONS = Object.freeze({
 });
 
 /**
- * What the case form offers, loaded once per page (#1607), as the AngularJS
- * form loaded it: the languages and licenses, the teacher's profile, whether
- * YouTube and Google support are configured, and on creation the
- * case-scoped AI services (GET /external-services?scope=case), asked in the
- * page's language.
+ * What the case form offers, loaded once per page (#1607): the languages and
+ * licenses, the teacher's profile, whether YouTube and Google support are
+ * configured, and on creation the case-scoped AI services (GET
+ * /external-services?scope=case), asked in the page's language.
  *
  * `languages`, `licenses` and `analysisServices` are null until they load;
  * `ready` once the languages and licenses have, which the form needs to show
- * its selects, and the profile has been asked for, which the edit page needs
- * to tell whether the teacher is the first author. A list that fails to load is empty; a support check that fails
- * is `error`; a profile that fails stays null (no "Yo soy el primer autor").
+ * its selects, and the profile has been asked for, which the edit page needs to
+ * tell whether the teacher is the first author. A list that fails to load is
+ * empty; a support check that fails is `error`; a profile that fails stays null
+ * (no "Yo soy el primer autor").
  *
  * @param {{ services: object, locale: string, withAnalyses?: boolean }} options
  *     `services`: CASE_EDITOR_SERVICES or fakes.

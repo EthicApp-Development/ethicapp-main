@@ -14,7 +14,7 @@ import {
   caseAnalysisErrorKey,
   caseAnalysisState,
   isCaseAnalysisInFlight,
-} from '@ethicapp/teacher-helpers/case-analyses.js';
+} from '../../../cases/analyses/caseAnalyses.js';
 import { claimTypologyUnitsReasonKey, tutorModeNote, tutorPhaseNotes } from '../../../dashboard/rail/tutorModes.js';
 
 export const CLAIM_TYPOLOGY_SERVICE_ID = 'case-analyst-claim-typology';
@@ -153,7 +153,7 @@ export function claimTypologyView({ analysis, questions, unitsReason = null, tut
 
 // The translation key that explains an error code of the typology.
 // Analyses of cases and designs share the adapters' error codes, so the
-// mapping lives in one place (ERROR_KEYS in case-analyses.js).
+// mapping lives in one place (ERROR_KEYS in caseAnalyses.js).
 export function claimTypologyErrorKey(errorCode) {
   return caseAnalysisErrorKey(errorCode);
 }

@@ -14,9 +14,8 @@ export const DESIGNS_AREA_SERVICES = Object.freeze({
 });
 
 /**
- * An ApiError as the AngularJS helpers read a failure, `{ status, data:
- * { code } }`: design-action-feedback.js picks its notice by
- * `error.data.code`.
+ * An ApiError in the shape designActionFeedback.js reads a failure in,
+ * `{ status, data: { code } }`: it picks its notice by `error.data.code`.
  */
 export function legacyErrorShape(error) {
   return { status: error?.status ?? null, data: { code: error?.code ?? null } };

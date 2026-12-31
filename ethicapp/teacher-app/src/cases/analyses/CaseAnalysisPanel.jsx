@@ -7,7 +7,7 @@ import {
   caseAnalysisState,
   hasLatestGenerationFailed,
   showsPreviousCaseAnalysisResult
-} from '@ethicapp/teacher-helpers/case-analyses.js';
+} from './caseAnalyses.js';
 import { formatGeneratedAt } from '../../designs/viewer/typology/typologyView.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { CASE_ANALYSIS_VIEWS, registeredCaseAnalysisView } from './caseAnalysisViews.js';
@@ -37,8 +37,8 @@ function ErrorDetail({ titleKey, summary }) {
 }
 
 /**
- * The content of one analysis tab (#1605), the port of the AngularJS
- * `case-analysis-panel` (#651, #1040). It exists only while its tab is open,
+ * The content of one analysis tab (#1605, #651, #1040). It exists only while
+ * its tab is open,
  * so the analysis's document is read only then, and again when the list
  * reports another state. It shows the status and the latest error, offers
  * "Generate again" with a confirmation, renders the document with the view

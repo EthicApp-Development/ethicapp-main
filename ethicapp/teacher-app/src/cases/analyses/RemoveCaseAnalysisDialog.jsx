@@ -4,8 +4,8 @@ import { useTranslation } from '../../i18n/useTranslation.js';
 import { useMountedRef } from './useMountedRef.js';
 
 /**
- * The case view's "Remove analysis" dialog (#1605, #1040), the port of the
- * AngularJS CaseAnalysisRemoveDialogService. It asks before removing an
+ * The case view's "Remove analysis" dialog (#1605, #1040). It asks before
+ * removing an
  * analysis from the case: its result and the teacher's changes are deleted,
  * and it can be added again later. While a generation is in flight it adds
  * that the service may still finish its work, but its result will be

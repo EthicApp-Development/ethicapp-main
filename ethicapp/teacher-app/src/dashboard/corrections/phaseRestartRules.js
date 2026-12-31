@@ -13,8 +13,6 @@
 // - Every restart sends `expectedStartedAt`, the phase clock's `startedAt`,
 //   so a double click, or a second dashboard, restarts the phase once: the
 //   second request gets 409 PHASE_RESTARTED.
-//
-// Plain ES module with no AngularJS.
 
 import { phaseResponses } from '../state/submittedResponses.js';
 

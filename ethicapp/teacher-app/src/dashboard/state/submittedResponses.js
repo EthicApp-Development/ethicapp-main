@@ -8,7 +8,7 @@
 //       submittedAt, phaseId }
 //
 // and is merged here, so the tables update without reading every response
-// again. Plain ES module with no AngularJS.
+// again.
 
 // The fields of a response the dashboard keeps.
 const RESPONSE_FIELDS = Object.freeze([

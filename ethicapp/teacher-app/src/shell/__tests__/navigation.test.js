@@ -8,9 +8,8 @@ import {
   entryTarget
 } from '../navigation.js';
 
-// The navigation map (#1511): each section's current home, AngularJS until
-// it is ported. Designs (#1561), Activities (#1579), the launch wizard
-// (#1581), the home (#1584) and the case library (#1604) are ported.
+// The navigation map (#1511): each section's React home, and the AngularJS
+// route that redirects to it.
 describe('the navigation map', () => {
   it('lists the AngularJS sidebar\'s sections, in its order', () => {
     expect(TEACHER_SECTIONS.map((section) => [section.id, section.angularRoute])).toEqual([

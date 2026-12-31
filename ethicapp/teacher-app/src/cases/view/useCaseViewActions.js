@@ -36,12 +36,11 @@ function failure(messageKey) {
 }
 
 /**
- * The case view's actions and what they say (#1606, epic #1504), as the
- * AngularJS CaseViewController carried them out; each one's plan comes from
- * the case model (caseActionPlan):
+ * The case view's actions and what they say (#1606, epic #1504); each one's
+ * plan comes from the case model (caseActionPlan):
  *
  * - "Edit", "Replace PDF" and "New design with this case" navigate
- *   (caseLinks.js decides whether the editor is React or AngularJS);
+ *   to targets of caseLinks.js and designLinks.js;
  * - "Duplicate" stays and says so; "Duplicate to edit", for a case in use,
  *   opens the copy in the editor;
  * - "Archive" and "Restore" stay, change the case on screen and say so;

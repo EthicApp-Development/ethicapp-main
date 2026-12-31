@@ -1,9 +1,8 @@
 // The case forms as a teacher sees them: the React pages
 // `/teacher/cases/new` and `/teacher/cases/:id/edit` (#1608, epic #1504), on
 // the form of sub-issue 07 (#1607) in the layout the prototype of sub-issue
-// 03 (#1603) settled. These tests were written against the AngularJS forms
-// (`CasesController`, `case-form-editor`), which `/home#!/cases/new` and
-// `/home#!/cases/:id/edit` now redirect from.
+// 03 (#1603) settled. The old `/home#!/cases/new` and
+// `/home#!/cases/:id/edit` redirect there.
 //
 // Only this module knows the form's structure: its sections (groups named
 // by their headings), the author rows (groups named "Autor n"), where "Save"

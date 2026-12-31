@@ -4,7 +4,7 @@ import {
   caseAnalysisAddErrorKey,
   caseAnalysisServicesToAdd,
   selectedCaseAnalysisServiceIds
-} from '@ethicapp/teacher-helpers/case-analysis-options.js';
+} from './caseAnalysisOptions.js';
 import ModalDialog from '../../dashboard/corrections/ModalDialog.jsx';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import CaseAnalysisServiceChoices from './CaseAnalysisServiceChoices.jsx';
@@ -12,8 +12,8 @@ import { httpRejectionOf } from './caseAnalysisRefusals.js';
 import { useMountedRef } from './useMountedRef.js';
 
 /**
- * The case view's "Add analysis" dialog (#1605, #1039), the port of the
- * AngularJS CaseAnalysisAddDialogService: the usable case-scoped services
+ * The case view's "Add analysis" dialog (#1605, #1039): the usable
+ * case-scoped services
  * the case has not chosen, read again when it opens (the operator may have
  * changed the policy). "Add" sends the choice (POST /cases/:id/analyses);
  * while it runs the dialog cannot be closed, so a second click sends

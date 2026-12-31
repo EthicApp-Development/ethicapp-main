@@ -55,7 +55,7 @@ In order to work in the project you should be familiar with the following:
 - [JavaScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Language_overview)
 - [HTML](https://developer.mozilla.org/en-US/docs/Learn/HTML/Introduction_to_HTML)
 - [CSS](https://developer.mozilla.org/en-US/docs/Learn/CSS/First_steps)
-- [AngularJS](https://angularjs.org/)
+- [React](https://react.dev/)
 - [NodeJS](https://nodejs.org/en)
 
 Knowledge of (Docker)[https://www.docker.com/] and (PostgreSQL)[https://www.postgresql.org/] could be helpful, but not required
@@ -72,7 +72,7 @@ Knowledge of (Docker)[https://www.docker.com/] and (PostgreSQL)[https://www.post
 
 ### 4.3. Frontend
 
-- UI design with AngularJS.
+- UI design with React and Bootstrap 5.
 - DOM manipulation in JavaScript.
 
 ## 5. Recommended skills

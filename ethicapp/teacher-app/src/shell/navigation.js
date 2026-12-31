@@ -1,27 +1,23 @@
 // The teacher shell's navigation map (#1511, epic #1501): one entry per
-// section, pointing at the section's current home.
+// section, pointing at the section's home.
 //
-// - `angularRoute`: its AngularJS hash route, reached by a full navigation to
-//   `/home#!<route>`, while the section is not ported.
-// - `reactRoute`: its React route below /teacher/, once it is; the shell then
-//   links it through the router, and the AngularJS route redirects to it
-//   (REACT_ROUTE_REDIRECTS in
-//   ethicapp/frontend/assets/js/helpers/react-route-redirects.js).
-// - `reactPages`: React routes of pages inside a section whose own page is
-//   still in AngularJS, on which the sidebar marks the section, as the
-//   AngularJS sidebar does. No section needs it since Activities was ported.
+// - `reactRoute`: its React route below /teacher/, which the shell links
+//   through the router.
+// - `angularRoute`: the same section's hash route in the AngularJS app at
+//   /home, which redirects to the React route (REACT_ROUTE_REDIRECTS in
+//   ethicapp/frontend/assets/js/helpers/react-route-redirects.js). The shell
+//   follows it only for an entry without a React route, and every entry has
+//   one; both go with the /home app (epic #1506).
+// - `reactPages`: React routes inside a section whose own page is not React,
+//   on which the sidebar marks the section. No section needs it.
 //
-// Designs is ported (epic #1505, #1561): its library, create page, viewer
-// and editor are React routes below `/designs`. Activities is ported
-// (#1579): its page is `/activities`, and the activity dashboard,
-// `/activities/:id` (#1535), and its reports page (#1580) are below it. So
-// is the launch wizard (#1581), below `/activities/new`, a section of its
-// own. The home is the index route, `/` (#1584), where sign-in lands. The
-// case library is `/cases` (#1604, epic #1504); a case's view and the case
-// forms below it are still in AngularJS. Labels are keys of the teacher
-// catalogs;
-// icons are the AngularJS sidebar's Font Awesome classes
-// (ethicapp/backend/views/home.ejs).
+// The sections: the home, the index route `/`, where sign-in lands (#1584);
+// the launch wizard below `/activities/new` (#1581); Activities at
+// `/activities`, with an activity's dashboard (#1535) and reports page
+// (#1580) below it (#1579); the designs area below `/designs` (#1561); and
+// the cases area below `/cases` (epic #1504). Labels are keys of the teacher
+// catalogs; icons are the Font Awesome classes of the AngularJS shell's
+// sidebar (ethicapp/backend/views/home.ejs), which shows the same sections.
 
 import { matchPath } from 'react-router';
 

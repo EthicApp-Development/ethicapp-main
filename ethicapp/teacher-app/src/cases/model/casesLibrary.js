@@ -1,11 +1,9 @@
-// The rows of the case library (#1602, epic #1504), built by the AngularJS
-// Cases page's plain helpers (cases-table.js, cases-shared-table.js,
-// cases-filters.js and case-status.js, through @ethicapp/teacher-helpers),
-// so both apps show the same rows while the library is AngularJS. Sub-issue
-// 09 (#1609) moves the helpers here once no AngularJS page uses them.
+// The rows of the case library (#1602, epic #1504), built by the plain
+// helpers beside this module (casesTable.js, casesSharedTable.js,
+// casesFilters.js and caseStatus.js).
 //
 // `caseTables` sorts the three lists of GET /cases into the tabs, newest
-// first, as the AngularJS page's refresh does:
+// first:
 //
 // - `mine` and `archived`: `buildCaseRow`'s rows, `id`, `caseItem`, `title`,
 //   `meta` (the pages, videos, documents and language), `statusInfo`,
@@ -24,7 +22,7 @@
 // `casesTabView` is what one tab shows once filtered: its rows, the first
 // `visibleCount` of them ("Show more" adds CASES_PAGE_SIZE), and for "My
 // cases" its status chips.
-import { CASE_STATUS_PROCESSING } from '@ethicapp/teacher-helpers/case-status.js';
+import { CASE_STATUS_PROCESSING } from './caseStatus.js';
 import {
   CASES_PAGE_SIZE,
   CASES_TAB_ARCHIVED,
@@ -33,15 +31,15 @@ import {
   CASES_TABS,
   buildCaseTables,
   tabFromSearch
-} from '@ethicapp/teacher-helpers/cases-table.js';
-import { buildSharedCaseRows, sharedCaseMatchesSearch } from '@ethicapp/teacher-helpers/cases-shared-table.js';
+} from './casesTable.js';
+import { buildSharedCaseRows, sharedCaseMatchesSearch } from './casesSharedTable.js';
 import {
   CASES_FILTER_ALL,
   filterCaseRows,
   queryFromSearch,
   statusFilterChips,
   statusFilterFromSearch
-} from '@ethicapp/teacher-helpers/cases-filters.js';
+} from './casesFilters.js';
 import { newDesignTarget } from '../../designs/designLinks.js';
 
 export {
@@ -49,7 +47,7 @@ export {
   CASE_STATUS_PDF_ERROR,
   CASE_STATUS_PROCESSING,
   CASE_STATUS_READY
-} from '@ethicapp/teacher-helpers/case-status.js';
+} from './caseStatus.js';
 export {
   CASES_PAGE_SIZE,
   CASES_TAB_ARCHIVED,
@@ -66,11 +64,11 @@ export {
   ROW_ACTION_RESTORE,
   ROW_ACTION_VIEW,
   languageNamesByCode
-} from '@ethicapp/teacher-helpers/cases-table.js';
+} from './casesTable.js';
 export {
   CASE_IMPORT_STATE_IMPORTABLE,
   CASE_IMPORT_STATE_IMPORTED
-} from '@ethicapp/teacher-helpers/cases-shared-table.js';
+} from './casesSharedTable.js';
 export {
   CASES_FILTER_ALL,
   CASES_FILTER_IN_USE,
@@ -79,7 +77,7 @@ export {
   CASES_FILTER_SHARED,
   CASES_FILTERS,
   CASES_QUERY_MAX_LENGTH
-} from '@ethicapp/teacher-helpers/cases-filters.js';
+} from './casesFilters.js';
 
 function listOf(value) {
   return Array.isArray(value) ? value : [];
@@ -133,7 +131,7 @@ export function caseTabCounts(tables) {
 /**
  * The cases of "My cases" and "Archived" whose PDF is being rendered: the
  * page asks for their document processing (casesApi.documentProcessing)
- * until none is left, as the AngularJS page polls them.
+ * until none is left.
  * @returns {object[]} The cases, as GET /cases lists them.
  */
 export function processingCases(tables) {
@@ -157,8 +155,8 @@ function filteredRows(tables, tab, { status, query }) {
  * What a tab shows with its filters:
  *
  * - "My cases": the URL's status filter and search, and its chips;
- * - "Shared by others": its own search, which the AngularJS page keeps out
- *   of the URL (over the title, the authors and the tags);
+ * - "Shared by others": its own search, kept out of the URL (over the
+ *   title, the authors and the tags);
  * - "Archived": every row.
  *
  * @param {{ mine: object[], shared: object[], archived: object[] }} tables

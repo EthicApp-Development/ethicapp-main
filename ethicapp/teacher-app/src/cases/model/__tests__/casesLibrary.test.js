@@ -1,6 +1,6 @@
 // @vitest-environment node
-// The case library's rows (#1602): the tabs as the AngularJS page builds
-// them, a tab's filters, and the library's state in the URL.
+// The case library's rows (#1602): the tabs as the library builds them, a
+// tab's filters, and the library's state in the URL.
 import { describe, expect, it } from 'vitest';
 import {
   CASES_PAGE_SIZE,

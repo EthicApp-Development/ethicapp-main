@@ -1,7 +1,7 @@
 // @vitest-environment node
 // The plain parts of the analysis tabs (#1605): the tab keys and keyboard
 // moves, the drafts of the editable views, and the refusals handed to the
-// AngularJS helpers.
+// analysis helpers.
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../../api/apiError.js';
 import { httpRejectionOf } from '../caseAnalysisRefusals.js';
@@ -86,8 +86,8 @@ describe('analysis drafts', () => {
   });
 });
 
-describe('refusals for the AngularJS helpers', () => {
-  it('hands an ApiError over as $http rejects, and anything else as it is', () => {
+describe('refusals for the analysis helpers', () => {
+  it('hands an ApiError over as { status, data }, and anything else as it is', () => {
     const error = new ApiError({ kind: 'application', status: 400, code: 'X', body: { status: 'err', details: ['d'] } });
     expect(httpRejectionOf(error)).toEqual({ status: 400, data: { status: 'err', details: ['d'], code: 'X' } });
     const plain = new Error('offline');

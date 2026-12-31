@@ -7,8 +7,7 @@ export const LIBRARY_STATES = Object.freeze({
   READY: 'ready'
 });
 
-// How often the cases whose PDF is being rendered are asked about, as the
-// AngularJS page polled them.
+// How often the cases whose PDF is being rendered are asked about.
 export const DOCUMENT_PROCESSING_POLL_MS = 5000;
 
 const LOG_PREFIX = '[CasesLibraryPage]';
@@ -36,8 +35,8 @@ function withDocumentProcessing(cases, updates) {
  * cases other teachers share and the archived ones (GET /cases, with
  * `?scope=public` and `?scope=archived`), and the language names of the
  * rows (GET /languages; without them a row shows the language's code).
- * Nothing is cached: the page loads the lists again after each change, as
- * the AngularJS catalog did. The cases whose PDF is being rendered are asked
+ * Nothing is cached: the page loads the lists again after each change. The
+ * cases whose PDF is being rendered are asked
  * about every DOCUMENT_PROCESSING_POLL_MS until none is left.
  *
  * - `state`: LIBRARY_STATES.LOADING, FAILED or READY;

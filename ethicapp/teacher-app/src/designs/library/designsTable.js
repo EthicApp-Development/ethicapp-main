@@ -14,14 +14,14 @@ import {
   activityCountsByDesign,
   deriveDesignStatus,
 } from './designStatus.js';
-import { orderDesignsForLaunch, phaseCountKey } from '@ethicapp/teacher-helpers/launch-design-list.js';
+import { orderDesignsForLaunch, phaseCountKey } from '../model/launchDesignList.js';
 import {
   isListedDesignAvailable,
   isListedDesignValid,
   listedDesignPhases,
   listedDesignTitle,
-} from '@ethicapp/teacher-helpers/listed-design.js';
-import { plannedDurationListText } from '@ethicapp/teacher-helpers/phase-duration.js';
+} from '../model/listedDesign.js';
+import { plannedDurationListText } from '../model/phaseDuration.js';
 
 export const DESIGNS_TAB_MINE = 'mine';
 export const DESIGNS_TAB_SHARED = 'shared';

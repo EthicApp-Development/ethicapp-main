@@ -1,25 +1,20 @@
 // The case endpoints (#1602, epic #1504): the client the cases pages, the
-// designs area and the profile's takeout import share, over the teacher
-// app's API client (src/api/apiClient.js). It moved here from
-// src/designs/api/ (#1552, epic #1505), which used it to pick, read and
-// publish a design's case, and it ports what the AngularJS
-// CasesCatalogService (services/cases-catalog.service.js) sends, request for
-// request, with the same paths, queries and bodies
-// (ethicapp/backend/controllers/cases.js, case-videos.js, case-documents.js
-// and designs.js for GET /licenses).
+// designs area and the profile's takeout import share, built on the teacher
+// app's API client (src/api/apiClient.js): the routes of
+// ethicapp/backend/controllers/cases.js, case-videos.js, case-documents.js
+// and designs.js for GET /licenses.
 //
 // Methods resolve the useful part of the answer. A refused request rejects
 // with the client's ApiError (its `status`, `code` and `kind`); an answer of
 // another shape rejects with an Error; an id that is not one throws a
 // TypeError before any request.
 //
-// The AngularJS service also kept the three lists, reloaded them after every
-// change and broadcast the designs a save made private on $rootScope. Here
-// nothing is cached: the page loads what it shows again, and reads the
-// designs made private from the answer (model/caseVisibility.js).
-import { caseAnalysisServiceIdsPayload } from '@ethicapp/teacher-helpers/case-analysis-options.js';
-import { caseDocumentsPayload } from '@ethicapp/teacher-helpers/case-documents-form.js';
-import { caseVideosPayload } from '@ethicapp/teacher-helpers/case-videos-form.js';
+// Nothing is cached: the page loads what it shows again after a change, and
+// reads the designs a save made private from the answer
+// (model/caseVisibility.js).
+import { caseAnalysisServiceIdsPayload } from '../analyses/caseAnalysisOptions.js';
+import { caseDocumentsPayload } from '../editor/caseDocumentsForm.js';
+import { caseVideosPayload } from '../editor/caseVideosForm.js';
 import { teacherApi } from '../../api/teacherApi.js';
 import { invalidAnswer, isPlainObject, okResult, positiveId } from '../../api/apiAnswers.js';
 
@@ -48,7 +43,7 @@ const SHARING_FIELDS = Object.freeze([
   'commercialSource'
 ]);
 
-// The defaults the AngularJS service sends for an empty field.
+// The defaults sent for an empty field.
 const DEFAULT_VISIBILITY = 'private';
 const DEFAULT_LICENSE_CODE = 'CC-BY-NC-SA-4.0';
 const DEFAULT_RIGHTS_STATUS = 'own_work';
@@ -59,11 +54,10 @@ function casePath(caseId) {
 }
 
 /**
- * Appends the fields create and edit share, in the AngularJS service's order
- * (appendCaseSharingFields): the authors, the sharing and rights fields, the
- * language and the tags, then `videos` and `documents` only when their list
- * changed, since the case API keeps a case's videos (#781) and documents
- * (#792) when the field is absent.
+ * Appends the fields create and edit share, in this order: the authors, the
+ * sharing and rights fields, the language and the tags, then `videos` and
+ * `documents` only when their list changed, since the case API keeps a case's
+ * videos (#781) and documents (#792) when the field is absent.
  */
 function appendCaseFields(formData, caseData) {
   formData.append('authors', JSON.stringify(caseData.authors || []));
@@ -88,18 +82,17 @@ function appendCaseFields(formData, caseData) {
 }
 
 /**
- * The multipart body of POST /cases, as CasesCatalogService.createCase
- * builds it: `title`, the `pdf`, the shared fields, and the AI analyses
- * chosen for the case (`analysisServiceIds`, #650), which only creation
- * sends.
+ * The multipart body of POST /cases: `title`, the `pdf`, the shared fields, and
+ * the AI analyses chosen for the case (`analysisServiceIds`, #650), which only
+ * creation sends.
  *
  * `caseData` is the case form's value: `title`, `pdf` (a File), `authors`
  * (`{ authorFirstname, authorLastname, authorEmail }`), `visibility`,
  * `licenseCode`, `rightsStatus`, `languageCode`, `attributionText`,
  * `licenseNotes`, `permissionStatement`, `commercialSource`, `tags` (`{ id
- * }`), `videos` and `initialVideoIds` (case-videos-form.js), `documents`
- * and `initialDocumentKeys` (case-documents-form.js), and
- * `analysisEnabled` and `analysisSelection` (case-analysis-options.js).
+ * }`), `videos` and `initialVideoIds` (caseVideosForm.js), `documents`
+ * and `initialDocumentKeys` (caseDocumentsForm.js), and
+ * `analysisEnabled` and `analysisSelection` (caseAnalysisOptions.js).
  * @param {object} caseData
  * @returns {FormData}
  */
@@ -116,9 +109,9 @@ export function createCaseFormData(caseData) {
 }
 
 /**
- * The multipart body of PATCH /cases/:id, as CasesCatalogService.updateCase
- * builds it: `title`, the shared fields, and a new `pdf` only when one was
- * chosen. `caseData` as for createCaseFormData; the analyses are not sent.
+ * The multipart body of PATCH /cases/:id: `title`, the shared fields, and a new
+ * `pdf` only when one was chosen. `caseData` as for createCaseFormData; the
+ * analyses are not sent.
  * @param {object} caseData
  * @returns {FormData}
  */
@@ -250,8 +243,7 @@ export function createCasesApi(api) {
 
     /**
      * Whether this installation can look videos up on YouTube (GET
-     * /cases/videos/support, #780): `{ enabled }`. The AngularJS service
-     * read it once per page load; here the caller keeps it.
+     * /cases/videos/support, #780): `{ enabled }`. The caller keeps it.
      * @returns {Promise<{ enabled: boolean }>}
      */
     async videoSupport() {
@@ -263,7 +255,7 @@ export function createCasesApi(api) {
      * }`, #780): `{ youtubeVideoId, url, metadata, availability }`. A failed
      * lookup rejects with its ApiError, whose `code` (invalid_url,
      * not_found, private, not_embeddable, not_configured, unavailable,
-     * throttled) names the message (case-videos-form.js).
+     * throttled) names the message (caseVideosForm.js).
      */
     async previewVideo(url) {
       return previewOf(await api.post('/cases/videos/preview', { url }), '/cases/videos/preview');
@@ -282,7 +274,7 @@ export function createCasesApi(api) {
      * A pasted Google document URL's preview (POST /cases/documents/preview
      * with `{ url }`, #791): `{ kind, product, id, resourceKey, url, name,
      * mimeType, modifiedTime }`. A failed check rejects with its ApiError,
-     * whose `code` names the message (case-documents-form.js).
+     * whose `code` names the message (caseDocumentsForm.js).
      */
     async previewDocument(url) {
       return previewOf(await api.post('/cases/documents/preview', { url }), '/cases/documents/preview');

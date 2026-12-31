@@ -3,7 +3,7 @@ import {
   isPhaseDurationEnabled,
   isValidPhaseDuration,
   setPhaseDurationEnabled
-} from '@ethicapp/teacher-helpers/phase-duration.js';
+} from '../../model/phaseDuration.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 import { useProblemTarget } from '../problems/problemsContext.js';
 import { phaseTarget } from '../problems/problemTargets.js';
@@ -16,7 +16,7 @@ import { useTypingProblem, useWholeNumberDraft } from './useTypingProblem.js';
  * "Tiempo" in the "Fase" tab (#1557, frame B): the phase's optional
  * duration (#1107), `durationMinutes`, whole minutes from 1 to 180. "Definir
  * duración" turns it on with 10 minutes (or the valid value it had) and off
- * by deleting the key (helpers/phase-duration.js). A duration the server
+ * by deleting the key (model/phaseDuration.js). A duration the server
  * would refuse holds saving; the minutes are where "Ir" goes for it
  * (problems/, #1559).
  */

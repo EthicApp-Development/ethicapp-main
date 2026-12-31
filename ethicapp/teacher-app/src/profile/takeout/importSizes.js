@@ -2,7 +2,7 @@
 // of the chosen file (#1582). The server's limit is a binary one
 // (ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES, 100 MiB or 104857600 bytes by
 // default), so these sizes read in binary units: "100 MiB", not "104,9 MB"
-// as formatTakeoutSize of the AngularJS helpers writes it (decimal units,
+// as formatTakeoutSize (takeoutRequest.js) writes it (decimal units,
 // kept for the export's package size). The number is in the UI language; the
 // unit comes from the catalog.
 
