@@ -7,7 +7,7 @@ It is the port of the AngularJS home (`home.html`, `HomeActivitiesController`, `
 | File | |
 | --- | --- |
 | `TeacherHomePage.jsx` | The route component: the title "Taller del Docente" and its intro, the launcher and the activities. It takes the Activities page's API modules as a `services` prop (`activitiesPageServices.js`), so tests pass modules over a fake client. |
-| `HomeCards.jsx`, `homeCards.js` | The launcher's six cards, in the AngularJS order, each a link with its photo (`/assets/images/cards/`, served by ethicapp) and its caption. The targets come from the pages' target functions (`designLinks.js`, `activities/model/activityLinks.js`) and the shell's navigation map for the cases list, so a card follows its page when it is ported: the designs and activities cards lead to React through the router, the cases cards to `/home#!/cases...` by a full navigation (epic #1504). |
+| `HomeCards.jsx`, `homeCards.js` | The launcher's six cards, in the AngularJS order, each a link with its photo (`/assets/images/cards/`, served by ethicapp) and its caption. The targets come from the pages' target functions (`designLinks.js`, `activities/model/activityLinks.js`, `cases/caseLinks.js`), so a card follows its page when it is ported: the designs and activities cards lead to React through the router; "Create case" (`newCaseTarget`) and "Search cases" (`casesLibraryTarget`) lead to `/home#!/cases...` by a full navigation until sub-issues 08 and 04 of epic #1504 turn their flags on. |
 | `HomeActivities.jsx` | "Actividades en curso" and "Terminadas recientemente". |
 | `teacher-home.scss` | The AngularJS rules (`.home-card*`, `.home-activities*` of `main.css`) in the designs library's look, with the Activities page's colours for its tables. |
 
