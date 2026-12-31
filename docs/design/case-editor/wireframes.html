@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case Editor Wireframes</title>
+<style>
+  /* The page around the frames. */
+  :root {
+    --doc-ink: #2b2b2b; --doc-muted: #6b6b6b; --doc-paper: #ffffff; --doc-page: #d9dde3;
+    --note: #c2410c; --fold: #d61f69; --ok-line: #2f7d32;
+    /* The React teacher app: Bootstrap 5 with EthicApp's blue as primary (teacher-app.scss). */
+    --primary: #2649ec; --primary-dark: #071c78; --primary-soft: rgba(38, 73, 236, .1); --primary-ink: #ffffff;
+    --body: #f5f7ff; --surface: #ffffff; --ink: #212529; --muted: #6c757d; --border: #dee2e6; --input: #ced4da;
+    --nav-ink: #5f6b85; --readonly: #e9ecef; --subtle: #f1f3f9;
+    --danger: #dc3545; --danger-soft: #f8d7da; --danger-ink: #842029;
+    --warning-soft: #fff3cd; --warning-line: #ffe69c; --warning-ink: #664d03;
+    --info-soft: #e7ecff; --info-line: #b9c6fb; --info-ink: #1b2f8f;
+    --success: #198754; --success-soft: #d1e7dd;
+    --topbar: linear-gradient(90deg, #f7faff 0%, #eef4ff 42%, #dfe9ff 100%);
+    --active: linear-gradient(135deg, #2649ec 0%, #526df0 100%);
+    --shade: rgba(7, 28, 120, .35);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --doc-ink: #e6e6e6; --doc-muted: #a9a9a9; --doc-paper: #232323; --doc-page: #15171a; --note: #ff9a5c; --fold: #ff6fae; --ok-line: #7fd18a;
+      --primary: #6f8bff; --primary-dark: #c9d3ff; --primary-soft: rgba(111, 139, 255, .16); --primary-ink: #0b1230;
+      --body: #12151d; --surface: #1c2030; --ink: #e3e6ee; --muted: #9aa3b5; --border: #343a4e; --input: #454c63;
+      --nav-ink: #aab3c8; --readonly: #2a2f40; --subtle: #232838;
+      --danger: #ff7b86; --danger-soft: #45222a; --danger-ink: #ffb3ba;
+      --warning-soft: #3d3418; --warning-line: #6b5a1e; --warning-ink: #ffe08a;
+      --info-soft: #1f2748; --info-line: #3a4a8f; --info-ink: #c3ceff;
+      --success: #63c58f; --success-soft: #1d3a2c;
+      --topbar: linear-gradient(90deg, #1a1f30 0%, #1d2440 100%);
+      --active: linear-gradient(135deg, #3f5ef0 0%, #5c75f2 100%);
+      --shade: rgba(0, 0, 0, .55);
+    }
+  }
+  :root[data-theme="dark"] {
+    --doc-ink: #e6e6e6; --doc-muted: #a9a9a9; --doc-paper: #232323; --doc-page: #15171a; --note: #ff9a5c; --fold: #ff6fae; --ok-line: #7fd18a;
+    --primary: #6f8bff; --primary-dark: #c9d3ff; --primary-soft: rgba(111, 139, 255, .16); --primary-ink: #0b1230;
+    --body: #12151d; --surface: #1c2030; --ink: #e3e6ee; --muted: #9aa3b5; --border: #343a4e; --input: #454c63;
+    --nav-ink: #aab3c8; --readonly: #2a2f40; --subtle: #232838;
+    --danger: #ff7b86; --danger-soft: #45222a; --danger-ink: #ffb3ba;
+    --warning-soft: #3d3418; --warning-line: #6b5a1e; --warning-ink: #ffe08a;
+    --info-soft: #1f2748; --info-line: #3a4a8f; --info-ink: #c3ceff;
+    --success: #63c58f; --success-soft: #1d3a2c;
+    --topbar: linear-gradient(90deg, #1a1f30 0%, #1d2440 100%);
+    --active: linear-gradient(135deg, #3f5ef0 0%, #5c75f2 100%);
+    --shade: rgba(0, 0, 0, .55);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 16px 64px; background: var(--doc-page); color: var(--doc-ink);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .doc { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 40px 0 6px; }
+  .lede { color: var(--doc-muted); margin: 0 0 16px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--doc-muted); margin: 8px 0 0; }
+  .legend span::before { content: ""; display: inline-block; width: 18px; height: 0; border-top: 2px dashed var(--fold); vertical-align: middle; margin-right: 6px; }
+  .legend span.n::before { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--note); }
+  .pending { background: var(--doc-paper); border-left: 4px solid var(--note); border-radius: 6px; padding: 10px 16px; font-size: 14px; margin: 12px 0 0; }
+  .notes { background: var(--doc-paper); border-radius: 6px; padding: 12px 18px 12px 36px; margin: 12px 0 0; font-size: 14px; }
+  .notes li { margin: 4px 0; }
+  .notes li::marker { color: var(--note); font-weight: 700; }
+  body.solo { padding: 0; background: var(--doc-paper); }
+  body.solo .doc > :not(.solo-host) { display: none; }
+  body.solo .doc { max-width: none; }
+
+  /* A frame draws a viewport at its real pixel size, scaled down to fit. */
+  .frame-wrap { position: relative; overflow: hidden; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.25); background: var(--doc-paper); margin-top: 10px; }
+  .frame { position: absolute; top: 0; left: 0; transform-origin: 0 0; background: var(--body); overflow: hidden; }
+  .fold { position: absolute; left: 0; right: 0; border-top: 3px dashed var(--fold); z-index: 40; }
+  .fold::after { content: attr(data-label); position: absolute; right: 8px; top: -26px; background: var(--fold); color: #fff; font-size: 18px; padding: 2px 8px; border-radius: 4px; }
+  .n { position: absolute; width: 34px; height: 34px; border-radius: 50%; background: var(--note); color: #fff; font: 700 18px/34px sans-serif; text-align: center; z-index: 45; }
+
+  /* The React shell (teacher-shell.scss): top bar 68 px, sidebar 244 px or 76 px with icons. */
+  .wf { color: var(--ink); font: 16px/1.5 Nunito, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .topbar { position: absolute; left: 0; right: 0; top: 0; height: 68px; background: var(--topbar); box-shadow: 0 4px 18px rgba(7, 28, 120, .08); display: flex; align-items: center; gap: 18px; padding: 0 28px; z-index: 6; color: var(--primary-dark); }
+  .topbar .logo { font-size: 30px; font-weight: 800; color: var(--primary); letter-spacing: -.5px; }
+  .topbar .grow { flex: 1; }
+  .topbar .me { color: var(--primary); font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .topbar .avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--border); }
+  .sidebar { position: absolute; left: 0; top: 68px; bottom: 0; width: 244px; background: var(--surface); box-shadow: 7px 0 25px rgba(7, 28, 120, .08); padding: 28px 16px; z-index: 5; }
+  .sidebar .it { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 12px 14px; border-radius: 12px; color: var(--nav-ink); margin: 0 0 8px; white-space: nowrap; }
+  .sidebar .it i { font-style: normal; width: 22px; text-align: center; color: var(--primary); }
+  .sidebar .it.on { background: var(--active); color: #fff; }
+  .sidebar .it.on i { color: #fff; }
+  .sidebar.icons { width: 76px; padding: 28px 12px; }
+  .sidebar.icons .it { justify-content: center; padding: 12px 10px; }
+  .sidebar.icons .it span { display: none; }
+  .content { position: absolute; top: 68px; right: 0; }
+
+  /* The editor bar, sticky at the top of the content. */
+  .ebar { position: absolute; left: 0; right: 0; top: 0; height: 64px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; padding: 0 24px; z-index: 4; }
+  .ebar .crumb { color: var(--primary); white-space: nowrap; }
+  .ebar .sep { color: var(--muted); }
+  .ebar .title { font-size: 20px; font-weight: 700; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .ebar .grow { flex: 1; }
+  .ebar .state { font-size: 14px; color: var(--muted); white-space: nowrap; }
+  .ebar .state.dirty { color: var(--warning-ink); font-weight: 700; }
+  .ebar .state.err { color: var(--danger); font-weight: 700; }
+
+  /* The page under the bar: the form column and the section index. */
+  .viewport { position: absolute; left: 0; right: 0; top: 64px; bottom: 0; overflow: hidden; }
+  .scroller { position: absolute; left: 0; right: 0; top: 0; }
+  .page { padding: 24px 28px 40px; display: grid; gap: 28px; align-items: start; }
+  .formcol { min-width: 0; }
+  .index { position: absolute; top: 24px; width: 230px; }
+  .index h6 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .index a { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-left: 3px solid var(--border); color: var(--ink); text-decoration: none; font-size: 15px; }
+  .index a.on { border-left-color: var(--primary); color: var(--primary); font-weight: 700; background: var(--primary-soft); }
+  .index a .mk { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .index a .mk.ok { color: var(--success); }
+  .index a .mk.err { color: var(--danger); font-weight: 700; }
+  .index a .mk.lock { color: var(--muted); }
+  .index .foot { margin-top: 14px; font-size: 13px; color: var(--muted); padding: 0 12px; }
+
+  /* Bootstrap 5 vocabulary, in viewport pixels. */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin: 0 0 20px; }
+  .card-h { padding: 14px 20px 0; display: flex; align-items: baseline; gap: 10px; }
+  .card-h h3 { margin: 0; font-size: 19px; font-weight: 700; }
+  .card-h .aside { margin-left: auto; font-size: 14px; color: var(--muted); }
+  .card-b { padding: 12px 20px 18px; }
+  .card.locked { background: var(--subtle); }
+  .row { display: grid; gap: 16px; }
+  .mb { margin: 0 0 14px; }
+  .form-label { display: block; font-size: 15px; font-weight: 600; margin: 0 0 6px; }
+  .req { color: var(--danger); }
+  .form-control { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 12px; border: 1px solid var(--input); border-radius: 6px; background: var(--surface); font-size: 16px; overflow: hidden; white-space: nowrap; }
+  .form-control.ph { color: var(--muted); }
+  .form-control.area { min-height: 62px; align-items: flex-start; white-space: normal; }
+  .form-control.select::after { content: "⌄"; margin-left: auto; color: var(--muted); }
+  .form-control.focus { border-color: #94a6f6; box-shadow: 0 0 0 4px rgba(38, 73, 236, .25); }
+  .form-control.is-invalid { border-color: var(--danger); }
+  .form-control.is-invalid.focus { box-shadow: 0 0 0 4px rgba(220, 53, 69, .25); }
+  .form-control.ro { background: var(--readonly); border-color: transparent; }
+  .plain { font-size: 16px; padding: 2px 0; }
+  .plain .muted, .muted { color: var(--muted); }
+  .form-text { font-size: 14px; color: var(--muted); margin-top: 4px; }
+  .invalid-feedback { font-size: 14px; color: var(--danger); margin-top: 4px; }
+  .check { display: flex; align-items: flex-start; gap: 8px; font-size: 16px; margin: 0 0 8px; }
+  .check .bx { width: 18px; height: 18px; border: 1px solid var(--input); border-radius: 4px; flex: none; margin-top: 3px; background: var(--surface); display: grid; place-items: center; font-size: 12px; color: var(--primary-ink); }
+  .check .bx.on { background: var(--primary); border-color: var(--primary); }
+  .check .bx.on::after { content: "✓"; }
+  .check .bx.sw { width: 34px; height: 18px; border-radius: 999px; position: relative; }
+  .check .bx.sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--input); }
+  .check .bx.sw.on::after { left: 19px; background: #fff; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid transparent; border-radius: 6px; font-size: 16px; white-space: nowrap; background: transparent; color: var(--ink); line-height: 1.5; }
+  .btn-sm { padding: 3px 9px; font-size: 14px; border-radius: 5px; }
+  .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+  .btn-outline-primary { border-color: var(--primary); color: var(--primary); }
+  .btn-outline-secondary { border-color: var(--muted); color: var(--muted); }
+  .btn-outline-danger { border-color: var(--danger); color: var(--danger); }
+  .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .btn-link { color: var(--primary); padding-left: 0; padding-right: 0; }
+  .btn.disabled { opacity: .5; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 1px 10px; font-size: 13px; font-weight: 600; border: 1px solid var(--border); background: var(--subtle); white-space: nowrap; }
+  .badge.ok { background: var(--success-soft); border-color: transparent; color: var(--success); }
+  .badge.warn { background: var(--warning-soft); border-color: var(--warning-line); color: var(--warning-ink); }
+  .badge.err { background: var(--danger-soft); border-color: transparent; color: var(--danger-ink); }
+  .badge.pri { background: var(--primary-soft); border-color: transparent; color: var(--primary); }
+  .badge .x { color: var(--muted); font-weight: 400; }
+  .alert { border: 1px solid; border-radius: 8px; padding: 12px 16px; margin: 0 0 18px; font-size: 15px; }
+  .alert-warning { background: var(--warning-soft); border-color: var(--warning-line); color: var(--warning-ink); }
+  .alert-danger { background: var(--danger-soft); border-color: transparent; color: var(--danger-ink); }
+  .alert-info { background: var(--info-soft); border-color: var(--info-line); color: var(--info-ink); }
+  .alert-success { background: var(--success-soft); border-color: transparent; color: var(--success); }
+  .alert ul { margin: 6px 0 0; padding-left: 20px; }
+  .alert a { color: inherit; font-weight: 700; }
+  .alert .acts { display: flex; gap: 8px; margin-top: 10px; }
+
+  /* The case's PDF. */
+  .drop { border: 2px dashed var(--input); border-radius: 8px; padding: 18px; display: flex; align-items: center; gap: 16px; background: var(--subtle); }
+  .drop.is-invalid { border-color: var(--danger); background: var(--danger-soft); }
+  .drop .big { font-size: 30px; }
+  .file { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; }
+  .file .icon { width: 44px; height: 54px; border: 1px solid var(--border); border-radius: 4px; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: var(--danger); background: var(--surface); }
+  .file .name { font-weight: 700; }
+  .file .meta { font-size: 14px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .file .acts { display: flex; gap: 8px; }
+  .pages { display: flex; gap: 10px; margin-top: 12px; }
+  .pages i { width: 64px; height: 84px; border: 1px solid var(--border); border-radius: 3px; background: var(--surface); position: relative; }
+  .pages i::before { content: ""; position: absolute; left: 8px; right: 8px; top: 10px; height: 34px; background: repeating-linear-gradient(var(--border) 0 2px, transparent 2px 7px); }
+  .pages i b { position: absolute; bottom: 3px; right: 6px; font-size: 11px; font-weight: 400; color: var(--muted); font-style: normal; }
+  .pages i.pend { background: var(--subtle); border-style: dashed; }
+  .pages i.pend::before { display: none; }
+
+  /* Videos and documents: ordered lists with a handle and per-item actions. */
+  .mlist { list-style: none; margin: 0 0 14px; padding: 0; border: 1px solid var(--border); border-radius: 8px; }
+  .mlist li { display: grid; grid-template-columns: 22px 26px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--border); }
+  .mlist li:first-child { border-top: 0; }
+  .mlist li.new { background: var(--primary-soft); }
+  .mlist .grip { color: var(--muted); letter-spacing: -2px; font-size: 14px; }
+  .mlist .pos { color: var(--muted); font-weight: 700; text-align: right; }
+  .mlist .t { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mlist .m { font-size: 14px; color: var(--muted); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .mlist .acts { display: flex; gap: 4px; }
+  .mlist.ro li { grid-template-columns: 26px 1fr; }
+  .addrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .preview { border: 1px solid var(--primary); border-radius: 8px; padding: 14px 16px; margin-top: 12px; box-shadow: 0 0 0 4px var(--primary-soft); }
+  .preview .kick { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .preview .pt { font-size: 18px; font-weight: 700; margin: 2px 0 4px; }
+  .preview .grid { display: grid; grid-template-columns: 200px 1fr; gap: 16px; }
+  .thumb { width: 200px; height: 112px; border-radius: 6px; background: var(--readonly); display: grid; place-items: center; font-size: 30px; color: var(--muted); }
+  .doc-ico { width: 26px; height: 32px; border-radius: 3px; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 800; }
+  .doc-ico.docs { background: #4285f4; }
+  .doc-ico.sheets { background: #0f9d58; }
+
+  /* Authors. */
+  .author { display: grid; grid-template-columns: 1fr 1fr 1.4fr 38px; gap: 12px; align-items: end; padding: 12px 0; border-top: 1px solid var(--border); }
+  .author:first-of-type { border-top: 0; padding-top: 4px; }
+  .author .head { grid-column: 1 / 5; display: flex; align-items: center; gap: 12px; margin-bottom: -4px; }
+  .author.ro { grid-template-columns: 1fr; }
+
+  /* Overlays. */
+  .shade { position: absolute; inset: 0; background: var(--shade); z-index: 25; }
+  .modal { position: absolute; background: var(--surface); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.3); z-index: 30; overflow: hidden; }
+  .modal .mh { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; }
+  .modal .mh h4 { margin: 0; font-size: 20px; flex: 1; }
+  .modal .mb2 { padding: 16px 20px; }
+  .modal .mb2 p { margin: 0 0 10px; }
+  .modal .mf { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+  .toast { position: absolute; right: 24px; background: var(--surface); border: 1px solid var(--border); border-left: 5px solid var(--success); border-radius: 8px; box-shadow: 0 8px 22px rgba(0,0,0,.18); padding: 12px 16px; z-index: 22; font-size: 15px; width: 440px; }
+  .toast b { display: block; margin-bottom: 4px; }
+  .formfoot { display: flex; gap: 8px; align-items: center; padding: 6px 0 0; }
+  .formfoot .grow { flex: 1; }
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>Case editor: layout wireframes</h1>
+  <p class="lede">Low fidelity, for discussing the layout of the React case editor (#1603, epic #1504): the create and edit pages of a case, with its PDF, its YouTube videos and its Google documents. Each frame is drawn at its real viewport size and scaled down; the dashed line is the fold. The frames use the React teacher app's shell, Bootstrap 5 and EthicApp's blue. Labels are in Spanish, as a teacher sees them in es-CL, taken from the teacher catalogs where a key exists. The case and its texts are fictional.</p>
+  <div class="legend"><span>fold (bottom of the viewport)</span><span class="n">numbered notes, explained under each frame</span></div>
+
+  <div class="pending"><b>Decisions:</b> awaiting the teacher's review. The open questions and the recommendations are in the README; the frames draw the recommendations.</div>
+
+  <h2>A. 1920 × 1080: creating a case</h2>
+  <div id="A"></div>
+  <ol class="notes">
+    <li><b>Editor bar</b>, always in view: back to "Casos", the page's title, the form's state ("Sin guardar" once something changed), "Cancelar" and "Guardar". The save never leaves the screen.</li>
+    <li><b>Section index</b> ("En esta página"): one link per section, which scrolls to it. The section in view is marked; a section with problems shows how many; a required section shows ✓ once complete. It is a table of contents, not tabs: every section stays on the page.</li>
+    <li><b>The case's content first</b>: title, language and tags, then the PDF, then its material. Language moves here from "Idioma y visibilidad", since it describes the content; visibility goes with the rights, where sharing is decided.</li>
+    <li><b>The PDF</b>, required on creation, as a drop zone that also opens the file picker, with its limits (PDF, up to 5 MB) stated before the teacher picks a file.</li>
+    <li>The form column keeps a readable width (820 px) at every viewport instead of a Bootstrap 3 container; the extra width at 1920 goes to the index and to the margins.</li>
+  </ol>
+
+  <h2>B. 1366 × 768: creating a case, a PDF chosen</h2>
+  <div id="B"></div>
+  <ol class="notes">
+    <li>With the full sidebar (244 px), the form column and the index still fit side by side.</li>
+    <li>The chosen PDF shows its name, size and "Quitar". Its pages are generated after saving, so the state appears on the case view and on the edit page (frames C and J).</li>
+    <li><b>Videos and documents without the "El caso incluye…" checkboxes</b>: each section shows its list, empty here with today's empty text, and the field to add one. Removing every item empties the list; there is no "remove all" switch to confirm.</li>
+    <li>The rest of the form is below the fold, reachable from the index.</li>
+  </ol>
+
+  <h2>C. 1366 × 768: editing a case, the whole page</h2>
+  <div id="C"></div>
+  <ol class="notes">
+    <li>The title of the bar is the case's title, so the teacher knows which case is open. "Ver caso" opens the case view.</li>
+    <li><b>The PDF and its rendering state</b>: the file name, its pages, the state of its page images with the Cases page's labels ("Listo", "Procesando PDF" or "PDF con error", frame J), the first pages as thumbnails, and "Abrir PDF" and "Reemplazar PDF".</li>
+    <li><b>Videos</b> in their order: a handle to drag, the position, title, source, duration and channel, and the ↑ ↓ and remove buttons for the keyboard. The field to add one is under the list (frame E).</li>
+    <li><b>Documentos anexos</b>, with the same list and field (frame F).</li>
+    <li><b>Autores</b> as one row per author: first name, last name, email and remove. The first is "Autor principal", with "Yo soy el primer autor", which fills the row from the profile.</li>
+    <li><b>Visibilidad, derechos y licencia</b>: the visibility, with today's help text, then <code>CaseRightsFields</code> from the designs area.</li>
+    <li>"Análisis con IA" is not on the edit page: a line says analyses are added from the case view, where #1039 already does it.</li>
+    <li>"Cancelar" and "Guardar Cambios" are repeated at the end of the form for a teacher who reads down to it.</li>
+  </ol>
+
+  <h2>D. 1366 × 768: a case an activity has used</h2>
+  <div id="D"></div>
+  <ol class="notes">
+    <li>The lock notice says what is locked and what stays editable, and offers "Duplicar para editar" to edit a copy (as on the Cases page, epic #1008) and a link down to the one editable section.</li>
+    <li>The locked sections show their values as text, not as greyed-out fields, and the index marks them with 🔒. The PDF can still be opened.</li>
+    <li><b>Visibility, rights and license stay editable</b> (epic #1008, decision of 2026-11-02). "Guardar Cambios" saves only them, through <code>PATCH /cases/:id/sharing</code>; today's form disables every field and the save button.</li>
+  </ol>
+
+  <h2>E. 1366 × 768: adding a video</h2>
+  <div id="E"></div>
+  <ol class="notes">
+    <li>The page scrolled to "Videos"; the bar and the index stay. The index marks the section in view.</li>
+    <li>The URL field and "Agregar": Enter or the button asks for the preview (<code>POST /cases/videos/preview</code>). An invalid URL, a duplicate or a failed preview shows today's message under the field.</li>
+    <li>The preview: the thumbnail space, the title, source, duration and channel, and the description, collapsed when long, with "Agregar al caso" and "Descartar".</li>
+    <li>A video just added is marked in the list, and the screen reader hears "Video agregado" with its title (today's announcements). The limit (50) is stated when reached.</li>
+  </ol>
+
+  <h2>F. 1366 × 768: adding a Google document</h2>
+  <div id="F"></div>
+  <ol class="notes">
+    <li>The same pattern as the videos: the link, "Agregar", the preview, "Agregar al caso".</li>
+    <li>The preview names the document, its type ("Documento de Google Docs") and when it was modified; a document that is not public is refused with today's long help on how to share it.</li>
+    <li>Documents already in the case keep their availability warnings ("Este documento ya no es público…") in the list, as today (not drawn here).</li>
+  </ol>
+
+  <h2>G. 1366 × 768: the problems before saving</h2>
+  <div id="G"></div>
+  <ol class="notes">
+    <li>"Guardar" with problems does not save. A summary at the top lists them, each a link to its field, and focus moves to the summary. Today the page stays where it is: at the bottom, four of the six messages are out of view.</li>
+    <li>The bar says how many problems there are, and the index marks the sections that have them.</li>
+    <li>Each field keeps today's message under it, with Bootstrap's invalid style.</li>
+  </ol>
+
+  <h2>H. 1366 × 768: making a public case private</h2>
+  <div id="H"></div>
+  <ol class="notes">
+    <li>Choosing "Privado" for a public case says, before saving, which public designs that use it become private (<code>publicDesigns</code> of <code>GET /cases/:id</code>). Today the teacher learns it only after saving.</li>
+    <li>After saving, the notice repeats what changed, with today's texts (#934, #939): the designs made private, and how many designs of other teachers keep the case.</li>
+  </ol>
+
+  <h2>I. 1366 × 768: the publication notice</h2>
+  <div id="I"></div>
+  <ol class="notes">
+    <li>Saving a case that becomes public, on creation or on edit, asks first, with today's notice (#939): who keeps reading the case after it is made private again.</li>
+    <li>"Hacer público" saves; "Cancelar" returns to the form with nothing saved and "Público" still chosen.</li>
+  </ol>
+
+  <h2>J. 1024 × 768: the form with the sidebar as icons</h2>
+  <div id="J"></div>
+  <ol class="notes">
+    <li>Below 1200 px the sidebar shows only icons (as in the React shell) and the index folds into a "Secciones" menu in the bar.</li>
+    <li>The form takes the width of the content (892 px), with no index column.</li>
+    <li>A PDF whose pages are still being generated: the state says so, and that participants see the PDF meanwhile.</li>
+  </ol>
+
+  <h2>K. 1366 × 768: leaving with unsaved changes</h2>
+  <div id="K"></div>
+  <ol class="notes">
+    <li>Leaving the page with unsaved changes (a sidebar link, "← Casos", "Cancelar", the browser's back) asks first, as the design editor's <code>LeaveGuard</code> does, with its texts. Closing or reloading the tab gets the browser's own question.</li>
+  </ol>
+</div>
+
+<script>
+  // ?theme=light or ?theme=dark forces a theme, as for the PNG renders.
+  const forcedTheme = new URLSearchParams(location.search).get("theme");
+  if (forcedTheme) document.documentElement.dataset.theme = forcedTheme;
+
+  // ---- The fictional case, shared by every frame. ----
+  const CASE = {
+    title: "Sebastián y la prueba filtrada",
+    tags: ["Integridad académica", "Negligencia"],
+    pdf: { name: "sebastian-prueba-filtrada.pdf", size: "412 KB", pages: 3 },
+    videos: [
+      { title: "Dilemas éticos en el aula: ¿avisar o callar?", duration: "12:34", channel: "Ética en la Escuela" },
+      { title: "Integridad académica: conversación con una profesora", duration: "21:05", channel: "Canal Universitario" },
+    ],
+    documents: [{ name: "Pauta de discusión en grupos", type: "Documento de Google Docs", modified: "12-12-2026, 12:20 p. m.", ico: "docs" }],
+    authors: [["Profesor", "Demo", "profesor@test"], ["Ana", "Rojas", "ana.rojas@example.com"]],
+  };
+
+  const SECTIONS = [
+    ["data", "Título, idioma y etiquetas"],
+    ["pdf", "PDF del caso"],
+    ["videos", "Videos"],
+    ["documents", "Documentos anexos"],
+    ["authors", "Autores"],
+    ["sharing", "Visibilidad, derechos y licencia"],
+    ["analysis", "Análisis con IA"],
+  ];
+
+  // ---- Shell. ----
+  function shell(f, nav) {
+    f.insertAdjacentHTML("beforeend", `<div class="topbar"><span style="font-size:22px">☰</span><span class="logo">EthicApp</span><span class="grow"></span><span class="me"><span class="avatar"></span>Profesor Demo</span><span style="font-size:22px;color:var(--primary)">⇥</span></div>`);
+    const items = [["⌂", "Inicio"], ["🚀", "Lanzar Actividad"], ["♫", "Actividades"], ["✎", "Diseños"], ["▤", "Casos"]];
+    if (nav === "none") return 0;
+    f.insertAdjacentHTML("beforeend", `<div class="sidebar ${nav === "icons" ? "icons" : ""}">${items.map(([i, l]) => `<div class="it ${l === "Casos" ? "on" : ""}"><i>${i}</i><span>${l}</span></div>`).join("")}</div>`);
+    return nav === "icons" ? 76 : 244;
+  }
+
+  function editorBar({ mode = "edit", state = "clean", problems = 0, sectionsMenu = false, locked = false }) {
+    const title = mode === "create" ? "Crear caso" : CASE.title;
+    const label = mode === "create" ? "Guardar" : "Guardar Cambios";
+    const st = problems
+      ? `<span class="state err" data-role="state">⚠ ${problems} problemas</span>`
+      : { clean: `<span class="state" data-role="state">${mode === "create" ? "" : "✓ Sin cambios"}</span>`, dirty: `<span class="state dirty" data-role="state">● Sin guardar</span>` }[state];
+    return `<div class="ebar" data-role="ebar"><span class="crumb">← Casos</span><span class="sep">/</span><span class="title">${title}</span>${st}<span class="grow"></span>
+      ${sectionsMenu ? `<span class="btn btn-outline-secondary btn-sm" data-role="sections-menu">☰ Secciones ⌄</span>` : ""}
+      ${mode === "edit" ? `<span class="btn btn-link" data-role="view-case">Ver caso</span>` : ""}
+      <span class="btn btn-outline-secondary">Cancelar</span><span class="btn btn-primary ${locked && state === "clean" ? "disabled" : ""}" data-role="save">${label}</span></div>`;
+  }
+
+  function sectionIndex({ mode, active, marks = {} }) {
+    const links = SECTIONS.filter(([id]) => mode === "create" || id !== "analysis").map(([id, label]) => {
+      const m = marks[id];
+      const mk = !m ? "" : m === "ok" ? `<span class="mk ok">✓</span>` : m === "lock" ? `<span class="mk lock">🔒</span>` : m === "opt" ? `<span class="mk">opcional</span>` : `<span class="mk err">● ${m}</span>`;
+      return `<a class="${id === active ? "on" : ""}" data-role="idx-${id}">${label}${mk}</a>`;
+    }).join("");
+    return `<div class="index" data-role="index"><h6>En esta página</h6>${links}<div class="foot"><span class="req">*</span> campo obligatorio</div></div>`;
+  }
+
+  // ---- Sections. ----
+  const field = (label, value, { req = false, ph = false, cls = "", help = "", err = "", attrs = "" } = {}) =>
+    `<div class="mb" ${attrs}><span class="form-label">${label}${req ? ' <span class="req">*</span>' : ""}</span><div class="form-control ${ph ? "ph" : ""} ${cls}">${value}</div>${err ? `<div class="invalid-feedback">${err}</div>` : ""}${help ? `<div class="form-text">${help}</div>` : ""}</div>`;
+  const plainField = (label, value) => `<div class="mb"><span class="form-label">${label}</span><div class="plain">${value}</div></div>`;
+  const card = (id, title, body, { aside = "", locked = false } = {}) =>
+    `<section class="card ${locked ? "locked" : ""}" data-role="sec-${id}"><div class="card-h"><h3>${title}</h3>${aside ? `<span class="aside">${aside}</span>` : ""}</div><div class="card-b">${body}</div></section>`;
+  const tagChips = (locked) => CASE.tags.map((t) => `<span class="badge pri">${t}${locked ? "" : ' <span class="x">✕</span>'}</span>`).join(" ");
+
+  function dataSection(o) {
+    if (o.locked) {
+      return card("data", "Título, idioma y etiquetas", `<div class="row" style="grid-template-columns:2fr 1fr">${plainField("Título", CASE.title)}${plainField("Idioma", "Español (Chile)")}</div>${plainField("Etiquetas semánticas", tagChips(true))}`, { locked: true, aside: "🔒" });
+    }
+    const empty = o.empty;
+    const titleErr = o.errors.includes("title");
+    return card("data", "Título, idioma y etiquetas", `
+      <div class="row" style="grid-template-columns:${o.narrow ? "1fr" : "2fr 1fr"}">
+        ${field("Título", empty ? "" : CASE.title, { req: true, cls: (titleErr ? "is-invalid " : "") + (o.focusTitle ? "focus" : ""), err: titleErr ? "Este campo es obligatorio." : "", attrs: 'data-role="f-title"' })}
+        ${field("Idioma", "Español (Chile)", { req: true, cls: "select" })}
+      </div>
+      <div class="mb"><span class="form-label">Etiquetas semánticas</span>${empty ? "" : `<div style="display:flex;gap:6px;margin-bottom:8px">${tagChips(false)}</div>`}<div class="form-control ph">Buscar etiquetas</div><div class="form-text">Selecciona hasta 5 etiquetas.</div></div>`);
+  }
+
+  function pdfSection(o) {
+    const st = {
+      ready: `<span class="badge ok">● Listo</span>`,
+      processing: `<span class="badge warn">⟳ Procesando PDF</span>`,
+    };
+    if (o.pdf === "empty" || o.pdf === "missing") {
+      const missing = o.pdf === "missing";
+      return card("pdf", 'PDF del caso <span class="req">*</span>', `<div class="drop ${missing ? "is-invalid" : ""}" data-role="drop"><span class="big">⇪</span><div><div><b>Arrastra el PDF del caso aquí</b> o <span style="color:var(--primary);font-weight:700">elige un archivo</span></div><div class="form-text" style="margin:0">Un archivo PDF de hasta 5 MB. Es el texto del caso que leen los participantes.</div></div></div>${missing ? `<div class="invalid-feedback" data-role="f-pdf">Debes seleccionar un archivo PDF.</div>` : ""}`);
+    }
+    if (o.pdf === "chosen") {
+      return card("pdf", 'PDF del caso <span class="req">*</span>', `<div class="file" data-role="file"><span class="icon">PDF</span><div><div class="name">${CASE.pdf.name}</div><div class="meta">${CASE.pdf.size} · se sube al guardar el caso</div></div><div class="acts"><span class="btn btn-outline-secondary btn-sm">Cambiar archivo</span><span class="btn btn-outline-danger btn-sm">Quitar</span></div></div>`);
+    }
+    const pages = Array.from({ length: CASE.pdf.pages }, (_, i) => o.pdf === "processing" ? `<i class="pend"><b>${i + 1}</b></i>` : `<i><b>${i + 1}</b></i>`).join("");
+    const note = o.pdf === "processing" ? `<div class="form-text">Mientras se generan las páginas, los participantes ven el PDF.</div>` : "";
+    return card("pdf", "PDF del caso", `<div class="file" data-role="file"><span class="icon">PDF</span><div><div class="name">${CASE.pdf.name}</div><div class="meta">${CASE.pdf.pages} páginas · ${CASE.pdf.size} ${st[o.pdf]}</div></div><div class="acts"><span class="btn btn-outline-secondary btn-sm">Abrir PDF</span>${o.locked ? "" : `<span class="btn btn-outline-primary btn-sm">Reemplazar PDF</span>`}</div></div><div class="pages" data-role="pages">${pages}</div>${note}`, { locked: o.locked, aside: o.locked ? "🔒" : "" });
+  }
+
+  function itemActions(i, n) {
+    return `<span class="acts"><span class="btn btn-outline-secondary btn-sm ${i === 0 ? "disabled" : ""}">↑</span><span class="btn btn-outline-secondary btn-sm ${i === n - 1 ? "disabled" : ""}">↓</span><span class="btn btn-outline-danger btn-sm">🗑</span></span>`;
+  }
+
+  function videosSection(o) {
+    const vids = o.empty ? [] : CASE.videos.slice();
+    if (o.videoAdd === "added") vids.push({ title: "¿Qué es el plagio? Explicado en cinco minutos", duration: "5:12", channel: "Biblioteca Central", isNew: true });
+    if (o.locked) {
+      return card("videos", "Videos", `<ol class="mlist ro">${vids.map((v, i) => `<li><span class="pos">${i + 1}.</span><div><div class="t">${v.title}</div><div class="m"><span class="badge">YouTube</span>${v.duration} · ${v.channel}</div></div></li>`).join("")}</ol>`, { locked: true, aside: "🔒" });
+    }
+    const list = vids.length
+      ? `<ol class="mlist" data-role="video-list">${vids.map((v, i) => `<li class="${v.isNew ? "new" : ""}" ${v.isNew ? 'data-role="video-new"' : ""}><span class="grip">⋮⋮</span><span class="pos">${i + 1}.</span><div style="min-width:0"><div class="t">${v.title}</div><div class="m"><span class="badge">YouTube</span><span>Duración: ${v.duration}</span><span>Canal: ${v.channel}</span>${v.isNew ? '<span class="badge pri">Recién agregado</span>' : ""}</div></div>${itemActions(i, vids.length)}</li>`).join("")}</ol>`
+      : `<p class="form-text" style="margin:0 0 12px">Aún no hay videos. Pega la URL de un video de YouTube para agregarlo.</p>`;
+    const url = o.videoAdd === "preview" ? "https://www.youtube.com/watch?v=ScMzIvxBSi4" : "https://www.youtube.com/watch?v=...";
+    const preview = o.videoAdd === "preview" ? `<div class="preview" data-role="video-preview"><div class="grid"><div class="thumb">▶</div><div><div class="kick">Vista previa del video</div><div class="pt">¿Qué es el plagio? Explicado en cinco minutos</div><div class="m" style="font-size:14px;color:var(--muted);display:flex;gap:10px;align-items:center"><span class="badge">YouTube</span><span>Duración: 5:12</span><span>Canal: Biblioteca Central</span></div><p style="margin:8px 0 10px;font-size:15px">Qué cuenta como plagio, por qué importa y cómo citar bien las fuentes en un trabajo académico. Un video breve para comenzar la discusión del caso.</p><span class="btn btn-primary btn-sm">＋ Agregar al caso</span> <span class="btn btn-outline-secondary btn-sm">Descartar</span></div></div></div>` : "";
+    return card("videos", "Videos", `${list}<div data-role="video-add"><span class="form-label">URL del video de YouTube</span><div class="addrow"><div class="form-control ${o.videoAdd === "preview" ? "" : "ph"} ${o.videoAdd === "preview" ? "focus" : ""}">${url}</div><span class="btn btn-outline-primary">＋ Agregar</span></div><div class="form-text">Pega el enlace de un video de YouTube y presiona Agregar para revisar sus datos antes de agregarlo.</div></div>${preview}`, { aside: `${vids.length} de 50` });
+  }
+
+  function documentsSection(o) {
+    const docs = o.empty ? [] : CASE.documents.slice();
+    if (o.locked) {
+      return card("documents", "Documentos anexos", `<ol class="mlist ro">${docs.map((d, i) => `<li><span class="pos">${i + 1}.</span><div><div class="t">${d.name}</div><div class="m">${d.type} · Modificado: ${d.modified}</div></div></li>`).join("")}</ol>`, { locked: true, aside: "🔒" });
+    }
+    const list = docs.length
+      ? `<ol class="mlist" data-role="doc-list">${docs.map((d, i) => `<li><span class="grip">⋮⋮</span><span class="doc-ico ${d.ico}">${d.ico === "docs" ? "W" : "X"}</span><div style="min-width:0"><div class="t">${d.name}</div><div class="m"><span>${d.type}</span><span>Modificado: ${d.modified}</span></div></div>${itemActions(i, docs.length)}</li>`).join("")}</ol>`
+      : `<p class="form-text" style="margin:0 0 12px">Aún no hay documentos. Pega el enlace de un documento de Google Drive para agregarlo.</p>`;
+    const adding = o.docAdd === "preview";
+    const preview = adding ? `<div class="preview" data-role="doc-preview"><div class="kick">Vista previa del documento</div><div style="display:flex;gap:12px;align-items:center;margin:6px 0 10px"><span class="doc-ico sheets">X</span><div><div class="pt" style="margin:0">Datos de la encuesta de integridad 2026</div><div class="m" style="font-size:14px;color:var(--muted)">Hoja de cálculo de Google · Modificado: 03-12-2026, 9:41 a. m.</div></div></div><span class="btn btn-primary btn-sm">＋ Agregar al caso</span> <span class="btn btn-outline-secondary btn-sm">Descartar</span></div>` : "";
+    return card("documents", "Documentos anexos", `${list}<div data-role="doc-add"><span class="form-label">Enlace del documento de Google</span><div class="addrow"><div class="form-control ${adding ? "focus" : "ph"}">${adding ? "https://docs.google.com/spreadsheets/d/1Encuesta…/edit" : "https://docs.google.com/document/d/..."}</div><span class="btn btn-outline-primary">＋ Agregar</span></div><div class="form-text">Pega el enlace de un documento de Google Docs, Hojas de cálculo o Presentaciones, o de un archivo de Google Drive, y presiona Agregar para revisarlo antes de agregarlo.</div></div>${preview}`, { aside: `${docs.length} de 20` });
+  }
+
+  function authorsSection(o) {
+    if (o.locked) {
+      return card("authors", "Autores", CASE.authors.map((a, i) => `<div class="plain" style="margin-bottom:6px">${a[0]} ${a[1]} <span class="muted">· ${a[2]}</span>${i === 0 ? ' <span class="badge">Autor principal</span>' : ""}</div>`).join(""), { locked: true, aside: "🔒" });
+    }
+    const errs = o.errors.includes("authors");
+    const rows = (o.empty ? [["", "", ""]] : CASE.authors).map((a, i) => {
+      const ro = i === 0 && !o.empty ? "ro" : "";
+      const inv = errs ? "is-invalid" : "";
+      const cell = (label, v) => `<div><span class="form-label">${label} <span class="req">*</span></span><div class="form-control ${ro} ${inv}">${v}</div>${errs ? '<div class="invalid-feedback">Este campo es obligatorio.</div>' : ""}</div>`;
+      const head = i === 0 ? `<div class="head"><span class="badge">Autor principal</span><span class="check" style="margin:0"><span class="bx sw ${o.empty ? "" : "on"}"></span>Yo soy el primer autor</span></div>` : "";
+      const cols = o.narrow ? "1fr 1fr 38px" : "1fr 1fr 1.4fr 38px";
+      return `<div class="author" style="grid-template-columns:${cols}" ${i === 0 ? 'data-role="author-0"' : ""}>${head.replace('class="head"', `class="head" style="grid-column:1 / ${o.narrow ? 4 : 5}"`)}${cell("Nombre del autor", a[0])}${cell("Apellido del autor", a[1])}${o.narrow ? "<span></span>" : ""}<div ${o.narrow ? 'style="grid-column:1 / 3"' : ""}><span class="form-label">Correo <span class="req">*</span></span><div class="form-control ${ro} ${inv}">${a[2]}</div>${errs ? '<div class="invalid-feedback">Este campo es obligatorio.</div>' : ""}</div><span class="btn btn-outline-danger btn-sm ${(o.empty ? 1 : CASE.authors.length) > 1 ? "" : "disabled"}" title="Quitar autor" style="justify-content:center;height:38px">🗑</span></div>`;
+    }).join("");
+    return card("authors", 'Autores <span class="req">*</span>', `${rows}<span class="btn btn-outline-primary btn-sm">＋ Agregar autor</span>`);
+  }
+
+  function sharingSection(o) {
+    const vis = o.visibility === "public" ? "Público" : "Privado";
+    const warn = o.visibility === "to-private" ? `<div class="alert alert-warning" style="margin:8px 0 0" data-role="private-warning"><b>Al guardar, estos 2 diseños públicos que usan el caso también quedarán privados:</b><ul><li>Sebastián y la prueba filtrada, tres fases</li><li>Integridad académica en la sala de clases</li></ul></div>` : "";
+    const publicHelp = `<div class="form-text">Una vez público, los docentes que usen este caso en sus diseños conservan el acceso a él, a su documento y a sus páginas, aunque después lo hagas privado. Hacerlo privado solo impide nuevos usos.</div>`;
+    return card("sharing", 'Visibilidad, derechos y licencia <span class="req">*</span>', `
+      <div class="mb" data-role="f-visibility"><span class="form-label">Visibilidad <span class="req">*</span></span><div class="form-control select ${o.visibility === "to-private" || o.focusVisibility ? "focus" : ""}" style="max-width:360px">${vis}</div>${publicHelp}${warn}</div>
+      <div class="row" style="grid-template-columns:${o.narrow ? "1fr" : "1fr 1fr"}">${field("Estado de derechos", "Obra propia", { req: true, cls: "select" })}${field("Licencia", "Creative Commons Attribution-NonCommercial-ShareAlike 4.0", { req: true, cls: "select" })}</div>
+      ${field("Texto de atribución", o.empty ? "" : "Caso escrito para el curso de ética profesional.", { cls: "area" })}
+      ${field("Notas de licencia", "", { cls: "area" })}`);
+  }
+
+  function analysisSection(o) {
+    const errs = o.errors.includes("analysis");
+    return card("analysis", "Análisis con IA", `
+      <div class="check"><span class="bx ${o.analysisOn ? "on" : ""}"></span><span>Analizar este caso con herramientas de IA<div class="form-text" style="margin:2px 0 0">Después puedes agregar más análisis desde la vista del caso. Editar el caso no activa ni desactiva los análisis.</div></span></div>
+      ${o.analysisOn ? `<div style="margin:10px 0 0 26px"><span class="form-label">Herramientas a usar</span><div class="check"><span class="bx"></span><span><b>Evaluación del caso</b> · Revisa si el caso plantea un dilema y sugiere mejoras.<div class="form-text" style="margin:0">Usa un modelo de lenguaje de IA.</div></span></div><div class="check"><span class="bx"></span><span><b>Inventario de evidencias</b> · Lista los hechos y afirmaciones del caso.<div class="form-text" style="margin:0">Usa un modelo de lenguaje de IA.</div></span></div>${errs ? '<div class="invalid-feedback" data-role="f-analysis">Elige al menos una herramienta o desactiva el análisis con IA.</div>' : ""}<div class="alert alert-info" style="margin:10px 0 0">El documento del caso se enviará a las herramientas seleccionadas, que son servicios externos, para que lo analicen.</div></div>` : ""}`, { aside: "opcional" });
+  }
+
+  function editAnalysisLine() {
+    return `<p class="form-text" data-role="analysis-line" style="margin:0 0 20px">Los análisis con IA se agregan y se quitan desde la vista del caso: <span style="color:var(--primary);font-weight:700">Ver caso → Análisis</span>.</p>`;
+  }
+
+  function lockNotice() {
+    return `<div class="alert alert-warning" data-role="lock"><b>🔒 Una actividad ya usó este caso.</b> Su contenido, autores y material no se pueden cambiar, para que las actividades sigan mostrando lo mismo. Puedes cambiar su visibilidad, derechos y licencia, o duplicarlo para editar una copia.<div class="acts"><span class="btn btn-outline-secondary btn-sm">⧉ Duplicar para editar</span><span class="btn btn-outline-secondary btn-sm">↓ Ir a visibilidad, derechos y licencia</span></div></div>`;
+  }
+
+  function errorSummary() {
+    return `<div class="alert alert-danger" data-role="summary"><b>Revisa 4 campos antes de guardar:</b><ul><li><a>Título</a>: Este campo es obligatorio.</li><li><a>PDF del caso</a>: Debes seleccionar un archivo PDF.</li><li><a>Autores</a>: faltan el nombre, el apellido y el correo del autor principal.</li><li><a>Análisis con IA</a>: Elige al menos una herramienta o desactiva el análisis con IA.</li></ul></div>`;
+  }
+
+  function form(o) {
+    o = { mode: "edit", errors: [], pdf: "ready", visibility: "private", ...o };
+    const parts = [];
+    if (o.locked) parts.push(lockNotice());
+    if (o.summary) parts.push(errorSummary());
+    parts.push(dataSection(o), pdfSection(o), videosSection(o), documentsSection(o), authorsSection(o), sharingSection(o));
+    if (o.mode === "create") parts.push(analysisSection(o)); else parts.push(editAnalysisLine());
+    parts.push(`<div class="formfoot" data-role="formfoot"><span class="grow"></span><span class="btn btn-outline-secondary">Cancelar</span><span class="btn btn-primary">${o.mode === "create" ? "Guardar" : "Guardar Cambios"}</span></div>`);
+    return parts.join("");
+  }
+
+  // ---- Frame builder. ----
+  function frame(hostId, opts) {
+    const { width, height, extra = 0, nav = "full", notes = [], build } = opts;
+    const host = document.getElementById(hostId);
+    const solo = new URLSearchParams(location.search).get("frame");
+    if (solo && solo !== hostId) return;
+    if (solo) { document.body.classList.add("solo"); host.classList.add("solo-host"); host.parentElement.appendChild(host); }
+    const wrap = document.createElement("div");
+    wrap.className = "frame-wrap";
+    const f = document.createElement("div");
+    f.className = "frame wf";
+    f.style.width = width + "px";
+    f.style.height = height + extra + "px";
+    const navWidth = shell(f, nav);
+    const content = document.createElement("div");
+    content.className = "content";
+    content.style.left = navWidth + "px";
+    content.style.height = height + extra - 68 + "px";
+    f.appendChild(content);
+    const after = build(content, { navWidth, width, height, contentWidth: width - navWidth });
+    const fold = document.createElement("div");
+    fold.className = "fold";
+    fold.style.top = height + "px";
+    fold.dataset.label = `fold · ${width} × ${height}`;
+    f.appendChild(fold);
+    wrap.appendChild(f);
+    host.appendChild(wrap);
+    const place = () => {
+      const s = Math.min(1, wrap.clientWidth / width);
+      f.style.transform = `scale(${s})`;
+      wrap.style.height = Math.round((height + extra) * s) + "px";
+    };
+    place();
+    window.addEventListener("resize", place);
+    if (typeof after === "function") after(f);
+    const s = Math.min(1, wrap.clientWidth / width);
+    const origin = f.getBoundingClientRect();
+    for (const [selector, number, dx = 0, dy = 0] of notes) {
+      const el = f.querySelector(selector);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      const n = document.createElement("span");
+      n.className = "n";
+      n.textContent = number;
+      n.style.left = Math.max(0, (r.left - origin.left) / s - 14 + dx) + "px";
+      n.style.top = Math.max(0, (r.top - origin.top) / s - 14 + dy) + "px";
+      f.appendChild(n);
+    }
+  }
+
+  // The editor page: the bar, then the form column, scrolled by `scroll`
+  // pixels, and the index, which stays in place.
+  function editorPage(content, { contentWidth }, { bar, formOptions, index = null, scroll = 0, formWidth = 820 }) {
+    content.insertAdjacentHTML("beforeend", bar);
+    const viewport = document.createElement("div");
+    viewport.className = "viewport";
+    const withIndex = index !== null;
+    const used = formWidth + (withIndex ? 28 + 230 : 0);
+    const left = Math.max(28, Math.round((contentWidth - used) / 2));
+    viewport.innerHTML = `<div class="scroller" style="top:${-scroll}px"><div class="page" style="grid-template-columns:${formWidth}px;padding-left:${left}px"><div class="formcol" data-role="form">${form(formOptions)}</div></div></div>${withIndex ? sectionIndex(index).replace('class="index"', `class="index" style="left:${left + formWidth + 28}px"`) : ""}`;
+    content.appendChild(viewport);
+    return viewport;
+  }
+
+  // A: 1920 × 1080, creating a case.
+  frame("A", {
+    width: 1920, height: 1080, extra: 420,
+    notes: [[".ebar .title", 1, 0, 36], ["[data-role=index] h6", 2, -40], ["[data-role=sec-data] h3", 3, -44], ["[data-role=drop]", 4, -44], ["[data-role=sec-documents]", 5, -44, 40]],
+    build(content, ctx) {
+      editorPage(content, ctx, {
+        bar: editorBar({ mode: "create" }),
+        formOptions: { mode: "create", empty: true, pdf: "empty", focusTitle: true, analysisOn: false },
+        index: { mode: "create", active: "data", marks: { pdf: "", analysis: "opt" } },
+      });
+    },
+  });
+
+  // B: 1366 × 768, creating a case with a PDF chosen.
+  frame("B", {
+    width: 1366, height: 768, extra: 220,
+    notes: [[".sidebar .it.on", 1, 180], ["[data-role=file]", 2, -44], ["[data-role=sec-videos] .form-text", 3, -44], ["[data-role=idx-authors]", 4, 200]],
+    build(content, ctx) {
+      editorPage(content, ctx, {
+        bar: editorBar({ mode: "create", state: "dirty" }),
+        formOptions: { mode: "create", empty: true, pdf: "chosen" },
+        index: { mode: "create", active: "pdf", marks: { data: "ok", pdf: "ok", analysis: "opt" } },
+        scroll: 0,
+      });
+      // The title is filled in.
+      content.querySelector("[data-role=f-title] .form-control").textContent = CASE.title;
+    },
+  });
+
+  // C: 1366 × 768, editing a case, the whole page.
+  frame("C", {
+    width: 1366, height: 768, extra: 1520,
+    notes: [[".ebar .title", 1, 0, 36], ["[data-role=file]", 2, -44], ["[data-role=video-list]", 3, -44], ["[data-role=doc-list]", 4, -44], ["[data-role=author-0]", 5, -44], ["[data-role=f-visibility]", 6, -44], ["[data-role=analysis-line]", 7, -44], ["[data-role=formfoot] .btn-outline-secondary", 8, -44]],
+    build(content, ctx) {
+      editorPage(content, ctx, {
+        bar: editorBar({ mode: "edit" }),
+        formOptions: { mode: "edit" },
+        index: { mode: "edit", active: "data", marks: { data: "ok", pdf: "ok", authors: "ok", sharing: "ok" } },
+      });
+    },
+  });
+
+  // D: 1366 × 768, the locked case.
+  frame("D", {
+    width: 1366, height: 768, extra: 700,
+    notes: [["[data-role=lock] .btn", 1, -44], ["[data-role=sec-data] .aside", 2, -44], ["[data-role=sec-sharing] h3", 3, -44]],
+    build(content, ctx) {
+      editorPage(content, ctx, {
+        bar: editorBar({ mode: "edit", locked: true }),
+        formOptions: { mode: "edit", locked: true },
+        index: { mode: "edit", active: "data", marks: { data: "lock", pdf: "lock", videos: "lock", documents: "lock", authors: "lock" } },
+      });
+    },
+  });
+
+  // E: 1366 × 768, adding a video.
+  frame("E", {
+    width: 1366, height: 768,
+    notes: [["[data-role=idx-videos]", 1, -40], ["[data-role=video-add] .addrow", 2, -44], ["[data-role=video-preview] .pt", 3, -40], ["[data-role=sec-videos] .card-h .aside", 4, -40]],
+    build(content, ctx) {
+      const viewport = editorPage(content, ctx, {
+        bar: editorBar({ mode: "edit", state: "clean" }),
+        formOptions: { mode: "edit", videoAdd: "preview" },
+        index: { mode: "edit", active: "videos", marks: { data: "ok", pdf: "ok", authors: "ok", sharing: "ok" } },
+      });
+      return () => {
+        const sec = viewport.querySelector("[data-role=sec-videos]");
+        viewport.querySelector(".scroller").style.top = -(sec.offsetTop - 16) + "px";
+      };
+    },
+  });
+
+  // F: 1366 × 768, adding a Google document.
+  frame("F", {
+    width: 1366, height: 768,
+    notes: [["[data-role=doc-add] .addrow", 1, -44], ["[data-role=doc-preview] .pt", 2, -40], ["[data-role=doc-list]", 3, -44]],
+    build(content, ctx) {
+      const viewport = editorPage(content, ctx, {
+        bar: editorBar({ mode: "edit", state: "dirty" }),
+        formOptions: { mode: "edit", videoAdd: "added", docAdd: "preview" },
+        index: { mode: "edit", active: "documents", marks: { data: "ok", pdf: "ok", authors: "ok", sharing: "ok" } },
+      });
+      return () => {
+        const sec = viewport.querySelector("[data-role=sec-documents]");
+        viewport.querySelector(".scroller").style.top = -(sec.offsetTop - 16) + "px";
+      };
+    },
+  });
+
+  // G: 1366 × 768, the problems before saving.
+  frame("G", {
+    width: 1366, height: 768, extra: 260,
+    notes: [["[data-role=summary]", 1, -44], ["[data-role=state]", 2, 0, 36], ["[data-role=f-title] .invalid-feedback", 3, -44]],
+    build(content, ctx) {
+      editorPage(content, ctx, {
+        bar: editorBar({ mode: "create", problems: 4 }),
+        formOptions: { mode: "create", empty: true, pdf: "missing", summary: true, analysisOn: true, errors: ["title", "authors", "analysis"] },
+        index: { mode: "create", active: "data", marks: { data: 1, pdf: 1, authors: 1, analysis: 1 } },
+      });
+    },
+  });
+
+  // H: 1366 × 768, making a public case private.
+  frame("H", {
+    width: 1366, height: 768,
+    notes: [["[data-role=private-warning]", 1, -44], [".toast", 2, -30]],
+    build(content, ctx) {
+      const viewport = editorPage(content, ctx, {
+        bar: editorBar({ mode: "edit", state: "dirty" }),
+        formOptions: { mode: "edit", visibility: "to-private" },
+        index: { mode: "edit", active: "sharing", marks: { data: "ok", pdf: "ok", authors: "ok", sharing: "ok" } },
+      });
+      content.insertAdjacentHTML("beforeend", `<div class="toast" style="top:520px"><b>Caso actualizado</b> Los 2 diseños públicos que usan este caso también quedaron privados. Un diseño de otro docente usa este caso. Su autor conserva el acceso al caso, a su documento y a sus páginas: hacerlo privado solo impide nuevos usos.</div>`);
+      return () => {
+        const sec = viewport.querySelector("[data-role=sec-sharing]");
+        viewport.querySelector(".scroller").style.top = -(sec.offsetTop - 16) + "px";
+      };
+    },
+  });
+
+  // I: 1366 × 768, the publication notice.
+  frame("I", {
+    width: 1366, height: 768,
+    notes: [[".modal .mh h4", 1, -40], [".modal .mf .btn-primary", 2, -40]],
+    build(content, ctx) {
+      const viewport = editorPage(content, ctx, {
+        bar: editorBar({ mode: "edit", state: "dirty" }),
+        formOptions: { mode: "edit", visibility: "public", focusVisibility: true },
+        index: { mode: "edit", active: "sharing", marks: { data: "ok", pdf: "ok", authors: "ok", sharing: "ok" } },
+      });
+      content.insertAdjacentHTML("beforeend", `<div class="shade"></div><div class="modal" style="left:${Math.round((ctx.contentWidth - 560) / 2)}px;top:150px;width:560px">
+        <div class="mh"><h4>¿Hacer público este caso?</h4><span class="muted">✕</span></div>
+        <div class="mb2"><p>Los docentes que usen este caso en sus diseños conservarán el acceso a él, a su documento y a sus páginas, aunque más adelante lo hagas privado.</p><p style="margin:0">Hacerlo privado más adelante solo impedirá nuevos usos.</p></div>
+        <div class="mf"><span class="btn btn-outline-secondary">Cancelar</span><span class="btn btn-primary">Hacer público</span></div></div>`);
+      return () => {
+        const sec = viewport.querySelector("[data-role=sec-sharing]");
+        viewport.querySelector(".scroller").style.top = -(sec.offsetTop - 16) + "px";
+      };
+    },
+  });
+
+  // J: 1024 × 768, the sidebar as icons, the index as a menu.
+  frame("J", {
+    width: 1024, height: 768, extra: 420, nav: "icons",
+    notes: [["[data-role=sections-menu]", 1, 0, 36], ["[data-role=form]", 2, -20, 40], ["[data-role=pages]", 3, -44]],
+    build(content, ctx) {
+      editorPage(content, ctx, {
+        bar: editorBar({ mode: "edit", sectionsMenu: true }),
+        formOptions: { mode: "edit", pdf: "processing" },
+        formWidth: ctx.contentWidth - 56,
+      });
+      const menu = document.createElement("div");
+      menu.className = "card";
+      menu.style.cssText = "position:absolute;top:56px;width:300px;z-index:8;padding:8px 0;box-shadow:0 8px 22px rgba(0,0,0,.18)";
+      menu.innerHTML = SECTIONS.filter(([id]) => id !== "analysis").map(([id, label], i) => `<div style="padding:8px 16px;${i === 0 ? "background:var(--primary-soft);color:var(--primary);font-weight:700" : ""}">${label}</div>`).join("");
+      content.appendChild(menu);
+      return () => {
+        const btn = content.querySelector("[data-role=sections-menu]");
+        menu.style.left = (btn.offsetLeft) + "px";
+      };
+    },
+  });
+
+  // K: 1366 × 768, leaving with unsaved changes.
+  frame("K", {
+    width: 1366, height: 768,
+    notes: [[".modal .mh h4", 1, -40]],
+    build(content, ctx) {
+      editorPage(content, ctx, {
+        bar: editorBar({ mode: "edit", state: "dirty" }),
+        formOptions: { mode: "edit", videoAdd: "added" },
+        index: { mode: "edit", active: "data", marks: { data: "ok", pdf: "ok", authors: "ok", sharing: "ok" } },
+      });
+      content.insertAdjacentHTML("beforeend", `<div class="shade"></div><div class="modal" style="left:${Math.round((ctx.contentWidth - 520) / 2)}px;top:170px;width:520px">
+        <div class="mh"><h4>¿Salir sin guardar?</h4><span class="muted">✕</span></div>
+        <div class="mb2"><p style="margin:0">Algunos cambios de este caso todavía no se han guardado. Si sales ahora, se perderán.</p></div>
+        <div class="mf"><span class="btn btn-outline-danger">Salir sin guardar</span><span class="btn btn-primary">Quedarme</span></div></div>`);
+    },
+  });
+</script>
+</body>
+</html>
