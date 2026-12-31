@@ -1,7 +1,8 @@
 // The React teacher shell (#1511, epic #1501): the way from the AngularJS
 // app to the React home under /teacher/ (#1584), both drawn in the same
-// shell, and the session expiry on both sides. The case forms and a case's
-// view are the last AngularJS pages (epic #1504).
+// shell, and the session expiry on both sides. A case's view is the last
+// AngularJS page (epic #1504); the error pages stay AngularJS until the app
+// goes (epic #1506), so they stand for it here.
 import { test, expect } from "../support/fixtures.js";
 
 test.describe("React shell", () => {
@@ -13,7 +14,7 @@ test.describe("React shell", () => {
         const displayName = fullName || profile.name;
 
         // The AngularJS sidebar's Home leads to the React home (#1584).
-        await page.goto("/home#!/cases/new");
+        await page.goto("/home#!/error/404");
         await page.getByRole("navigation", { name: t("teacher_shell_navigation") })
             .getByRole("link", { name: t("nav_pill_title_home"), exact: true }).click();
 
@@ -92,7 +93,7 @@ test.describe("session expiry", () => {
     // same notice, then go to a plain sign-in page.
     for (const { name, path } of [
         // /home itself leaves for the React home since #1584.
-        { name: "AngularJS", path: "/home#!/cases/new" },
+        { name: "AngularJS", path: "/home#!/error/404" },
         { name: "React", path: "/teacher/" },
     ]) {
         test(`the ${name} app shows the notice and goes to sign-in`, async ({ page, t }) => {

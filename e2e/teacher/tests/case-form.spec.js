@@ -1,13 +1,14 @@
-// Characterization tests of the case forms (`/home#!/cases/new` and
-// `/home#!/cases/:id/edit`, `CasesController` and `case-form-editor`):
-// creating a case with its PDF, tags, authors, language, visibility, license
-// and rights; the validation messages; the publication dialog; YouTube
-// videos and Google documents through their previews, their order and the
-// limit; the AI analysis options at creation; editing a case, the lock on a
-// case an activity used, and replacing the PDF. Written against the
-// AngularJS forms for epic #1504; the React forms of sub-issues 07 and 08
-// (#1607, #1608) are to pass them with support/case-form.js changed, and
-// with what the prototype's decisions (#1603) change.
+// Characterization tests of the case forms: creating a case with its PDF,
+// tags, authors, language, visibility, license and rights; the validation
+// messages; the publication dialog; YouTube videos and Google documents
+// through their previews, their order and the limit; the AI analysis
+// options at creation; editing a case, the lock on a case an activity used,
+// and replacing the PDF. Written against the AngularJS forms for epic #1504
+// (#1601), they run against the React pages `/teacher/cases/new` and
+// `/teacher/cases/:id/edit` since #1608, with support/case-form.js changed
+// and with what the prototype's decisions (#1603, docs/design/case-editor/)
+// change: no "includes videos/documents" checkboxes, creating lands on the
+// new case's view, and a case an activity used keeps its sharing editable.
 //
 // YouTube and Google are never reached: their support, their previews and
 // the saves that carry videos or documents are answered by
@@ -17,7 +18,6 @@ import * as api from "../support/case-api.js";
 import { uniqueTitle } from "../support/activity-data.js";
 import { TeacherCaseForm } from "../support/case-form.js";
 import { TeacherCaseView } from "../support/case-view.js";
-import { expectRoute } from "../support/app-routes.js";
 import {
     CASE_ANALYSIS_SERVICES as SERVICES, analysisLabel, routeCaseAnalysisServices,
 } from "../support/case-analyses.js";
@@ -100,12 +100,10 @@ test.describe("creating a case", () => {
         // A public case asks first.
         await form.save();
         await form.confirmPublication();
-        // The form returns to the case library, React since #1604: a full
-        // navigation, which loses the AngularJS toast "Case created". #1608
-        // lands on the new case's view instead.
-        await expectRoute(page, "/cases");
 
+        // Creating lands on the new case's view (#1608).
         const stored = await storedCase(teacherApi, title);
+        await new TeacherCaseView(page, t).expectViewOf(stored.id, title);
         expect(stored).toMatchObject({
             title,
             visibility:          "public",
@@ -126,13 +124,11 @@ test.describe("creating a case", () => {
         expect(processing.pageCount).toBe(2);
     });
 
-    // AngularJS returns to the Cases page after creating a case
-    // (`CasesController.createCase` navigates to `/cases`). Issue #1601 and
-    // sub-issue 08 (#1608) want the new case's view instead.
+    // AngularJS returned to the Cases page after creating a case; the React
+    // page opens the new case's view (decision of 2026-12-31, #1608).
     test("after creating a case, the teacher lands on its view", async ({
         page, t, teacherApi,
     }, testInfo) => {
-        test.fail();
         const title = uniqueTitle(testInfo, "create lands");
         const form = new TeacherCaseForm(page, t);
         await form.openNew();
@@ -188,12 +184,10 @@ test.describe("creating a case", () => {
         expect(saves).toEqual([]);
     });
 
-    // AngularJS's own email check empties the model of an address without
-    // "@", so the form calls a filled email field missing ("This field is
-    // required.") instead of invalid (`case-author-editor`). Recorded for
-    // sub-issue 07 (#1607).
+    // AngularJS's own email check emptied the model of an address without
+    // "@", so its form called a filled email field missing instead of
+    // invalid (`case-author-editor`). The React form (#1607) calls it invalid.
     test("an email without @ is called invalid, not missing", async ({ page, t }) => {
-        test.fail();
         const form = new TeacherCaseForm(page, t);
         await form.openNew();
         await form.fillAuthor(0, { firstname: "Ada", lastname: "Lovelace", email: "not an email" });
@@ -204,15 +198,12 @@ test.describe("creating a case", () => {
             .toHaveCount(0);
     });
 
-    // The AngularJS tag selector searches as the teacher types, but shows
-    // the results only at the next digest (`tag-selector` sets its
-    // suggestions after an `await`, outside any digest): the last letters
-    // typed show no suggestion, or an earlier search's. Recorded for
-    // sub-issue 07 (#1607).
+    // The AngularJS tag selector showed a search's results only at the next
+    // digest, so the last letters typed showed no suggestion, or an earlier
+    // search's. The React TagSelector (#1607) shows them as they come.
     test("typing a tag's first letters suggests it", async ({
         page, t, appLocale, teacherApi,
     }) => {
-        test.fail();
         const tag = await caseTag(teacherApi, appLocale, "priva");
         const form = new TeacherCaseForm(page, t);
         await form.openNew();
@@ -235,12 +226,12 @@ test.describe("creating a case", () => {
         expect(form.isOpen()).toBe(true);
         expect(await api.casesTitled(teacherApi, title)).toEqual([]);
 
-        // A private case is saved without asking.
+        // A private case is saved without asking, and its view opens.
         await form.choose("visibility", t("visibility_private"));
         await form.save();
-        // Back to the React case library, without the toast (see above).
-        await expectRoute(page, "/cases");
-        expect((await storedCase(teacherApi, title)).visibility).toBe("private");
+        const stored = await storedCase(teacherApi, title);
+        expect(stored.visibility).toBe("private");
+        await new TeacherCaseView(page, t).expectViewOf(stored.id, title);
     });
 
     test("offers the AI analyses to run, and requires one once turned on", async ({
@@ -357,7 +348,6 @@ test.describe("case videos and documents", () => {
         const videos = form.videos;
 
         await form.openEdit(caseId);
-        await expect(videos.toggle).toBeChecked();
         await expect(videos.items).toHaveCount(50);
         await expect(videos.message(t("case_videos_limit_reached", { max: 50 }))).toBeVisible();
         await expect(videos.addButton).toBeDisabled();
@@ -398,10 +388,11 @@ test.describe("case videos and documents", () => {
         await routeMaterialSupport(page, { videos: false, documents: false });
         const form = new TeacherCaseForm(page, t);
         await form.openNew();
-        await expect(form.videos.toggle).toBeDisabled();
+        // No checkbox to turn them on any more (#1603): no URL field.
         await expect(form.videos.message(t("case_videos_not_configured"))).toBeVisible();
-        await expect(form.documents.toggle).toBeDisabled();
+        await expect(form.videos.urlField).toHaveCount(0);
         await expect(form.documents.message(t("case_documents_not_configured"))).toBeVisible();
+        await expect(form.documents.urlField).toHaveCount(0);
     });
 });
 
@@ -471,27 +462,43 @@ test.describe("editing a case", () => {
         expect(processing.pageCount).toBe(3);
     });
 
+    // The lock covers the content, the material and the authors, which show
+    // as text; the sharing stays editable and is saved through
+    // PATCH /cases/:id/sharing (epic #1008; decision of 2026-12-31, #1603).
     test("a case an activity used is locked", async ({ page, t, teacherApi }, testInfo) => {
         const title = uniqueTitle(testInfo, "locked");
         const caseId = await api.createCase(teacherApi, title);
         await api.useCaseInLaunchedActivity(teacherApi, caseId, `${title} design`);
+        const saves = [];
+        page.on("request", request => {
+            const { pathname } = new URL(request.url());
+            if (request.method() === "PATCH" && pathname.startsWith(`/cases/${caseId}`)) {
+                saves.push(pathname);
+            }
+        });
         const form = new TeacherCaseForm(page, t);
 
         await form.openEdit(caseId);
         await expect(form.lockedNote).toBeVisible();
-        await expect(form.field("title")).not.toBeEditable();
-        await expect(form.authorField(0, "email")).not.toBeEditable();
-        await expect(form.field("pdf")).toBeDisabled();
-        await expect(form.field("language")).toBeDisabled();
-        await expect(form.videos.toggle).toBeDisabled();
-        await expect(form.documents.toggle).toBeDisabled();
+        await expect(form.field("title")).toHaveCount(0);
+        await expect(form.main.getByText(title, { exact: true }).first()).toBeVisible();
+        await expect(form.authorField(0, "email")).toHaveCount(0);
+        await expect(form.main.getByText(api.SUITE_AUTHOR.authorEmail, { exact: false }))
+            .toBeVisible();
+        await expect(form.field("pdf")).toHaveCount(0);
+        await expect(form.field("language")).toHaveCount(0);
+        await expect(form.videos.urlField).toHaveCount(0);
+        await expect(form.documents.urlField).toHaveCount(0);
         await expect(form.tagSearch).toHaveCount(0);
-        // The server refuses any change to it through the form
-        // (PATCH /cases/:id answers 409), its sharing included: the form
-        // cannot be saved. Its sharing changes from the Cases page.
-        await expect(form.field("visibility")).toBeDisabled();
-        await expect(form.field("license")).toBeDisabled();
-        await expect(form.field("rightsStatus")).toBeDisabled();
-        await expect(form.saveButton).toBeDisabled();
+
+        await expect(form.field("visibility")).toBeEnabled();
+        await expect(form.field("license")).toBeEnabled();
+        await expect(form.field("rightsStatus")).toBeEnabled();
+        await form.field("attributionText").fill("Shared again by the suite.");
+        await form.save();
+        await expect(form.message(t("ethical_cases_update_success"))).toBeVisible();
+        expect(saves).toEqual([`/cases/${caseId}/sharing`]);
+        expect((await api.getCase(teacherApi, caseId)).attributionText)
+            .toBe("Shared again by the suite.");
     });
 });

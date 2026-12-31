@@ -1,28 +1,28 @@
-// The case forms as a teacher sees them: the AngularJS pages
-// `/home#!/cases/new` and `/home#!/cases/:id/edit` (`CasesController` with
-// the `case-form-editor` component). Sub-issues 07 and 08 of epic #1504
-// (#1607, #1608) port them to `/teacher/cases/new` and
-// `/teacher/cases/:id/edit`, in the layout the prototype of sub-issue 03
-// (#1603) settles: they change the URLs and the mechanics below, and the
-// tests keep their assertions.
+// The case forms as a teacher sees them: the React pages
+// `/teacher/cases/new` and `/teacher/cases/:id/edit` (#1608, epic #1504), on
+// the form of sub-issue 07 (#1607) in the layout the prototype of sub-issue
+// 03 (#1603) settled. These tests were written against the AngularJS forms
+// (`CasesController`, `case-form-editor`), which `/home#!/cases/new` and
+// `/home#!/cases/:id/edit` now redirect from.
 //
-// Only this module knows the form's structure: its sections (fieldsets named
-// by their legends), the order of its fields, where "Save" is, how a field
-// shows its validation message, and how videos and documents are added
-// through their previews. The tests say what a teacher enters and check
-// what the form shows and what the server stores.
+// Only this module knows the form's structure: its sections (groups named
+// by their headings), the author rows (groups named "Autor n"), where "Save"
+// is (the editor bar's), how a field shows its validation message (in its
+// `.case-editor-field`), and how videos and documents are added through
+// their previews. The tests say what a teacher enters and check what the
+// form shows and what the server stores.
 import { expect } from "@playwright/test";
 import { escapeRegExp } from "./dashboard.js";
-import { angularUrl, currentRoute, openFresh, startsWith } from "./app-routes.js";
+import { currentRoute, openFresh, reactUrl, startsWith } from "./app-routes.js";
 
 /** The URL of the form that creates a case. */
 export function newCaseUrl() {
-    return angularUrl("/cases/new");
+    return reactUrl("/cases/new");
 }
 
 /** The URL of the form that edits case `id`. */
 export function editCaseUrl(id) {
-    return angularUrl(`/cases/${id}/edit`);
+    return reactUrl(`/cases/${id}/edit`);
 }
 
 // The fields of a case, by the names the tests use: their role and the
@@ -44,7 +44,7 @@ const FIELDS = Object.freeze({
 const AUTHOR_LABELS = Object.freeze({
     firstname: "author_firstname",
     lastname:  "author_lastname",
-    email:     "email",
+    email:     "case_editor_author_email",
 });
 
 export class TeacherCaseForm {
@@ -72,12 +72,15 @@ export class TeacherCaseForm {
         await this.expectEditing(id);
     }
 
-    /** Waits for the edit form of case `id`, filled with the case. */
+    /**
+     * Waits for the edit form of case `id`, filled with the case: the editor
+     * bar's heading is the case's title. A case an activity has used shows
+     * its content as text, without a title field.
+     */
     async expectEditing(id) {
         await expect.poll(() => currentRoute(this.page).path).toBe(`/cases/${id}/edit`);
-        await expect(this.heading).toHaveText(this.t("ethical_cases_edit_title"));
-        await expect(this.field("title")).not.toHaveValue("");
-        await this.expectOptionsLoaded();
+        await expect(this.heading).not.toHaveText("");
+        await expect(this.field("license").locator("option")).not.toHaveCount(0);
     }
 
     async expectOptionsLoaded() {
@@ -85,8 +88,9 @@ export class TeacherCaseForm {
         await expect(this.field("language").locator("option")).not.toHaveCount(0);
     }
 
+    /** The editor bar's heading: "Create case", or the case's title. */
     get heading() {
-        return this.main.getByRole("heading", { level: 2 });
+        return this.main.getByRole("heading", { level: 1 });
     }
 
     /** Whether the browser is on a case form. */
@@ -107,8 +111,8 @@ export class TeacherCaseForm {
 
     /** The field of author `index` (from 0), by its name in AUTHOR_LABELS. */
     authorField(index, name) {
-        return this.main.getByRole("textbox", { name: this.t(AUTHOR_LABELS[name]), exact: true })
-            .nth(index);
+        return this.authorPanel(index)
+            .getByRole("textbox", { name: this.t(AUTHOR_LABELS[name]), exact: true });
     }
 
     /** Fills author `index`'s name and email: `{ firstname, lastname, email }`. */
@@ -130,15 +134,17 @@ export class TeacherCaseForm {
             .getByRole("button", { name: this.t("remove_author"), exact: true });
     }
 
+    /** The row of author `index` (from 0), a group named "Author n". */
     authorPanel(index) {
-        return this.authorField(index, "firstname")
-            .locator("xpath=ancestor::*[contains(@class, 'panel-body')][1]");
+        return this.main.getByRole("group", {
+            name: this.t("case_editor_author_number", { number: index + 1 }), exact: true,
+        });
     }
 
     /** "I am the primary author", which fills the first author from the profile. */
     get primaryAuthorIsMe() {
         return this.main
-            .getByRole("checkbox", { name: this.t("ethical_cases_i_am_primary_author") });
+            .getByRole("switch", { name: this.t("ethical_cases_i_am_primary_author") });
     }
 
     /** Chooses an option of a select field by its label. */
@@ -156,10 +162,10 @@ export class TeacherCaseForm {
         await this.field("pdf").setInputFiles(file);
     }
 
-    /** The link to the case's current PDF, on the edit form. */
+    /** The link that opens the case's current PDF, on the edit form. */
     get currentPdfLink() {
         return this.main
-            .getByRole("link", { name: this.t("ethical_cases_current_file"), exact: true });
+            .getByRole("link", { name: this.t("case_view_open_pdf"), exact: true });
     }
 
     // Tags
@@ -178,31 +184,23 @@ export class TeacherCaseForm {
         return this.main.getByRole("button", { name: startsWith(label) });
     }
 
-    /**
-     * Adds the tag labelled `label`, searching it by its first letters. The
-     * AngularJS tag selector shows a search's results only at the next
-     * digest (see the failing test in case-form.spec.js), so the search is
-     * typed again until the suggestion shows and its click adds the tag.
-     */
+    /** Adds the tag labelled `label`, searching it by its first letters. */
     async addTag(label) {
-        await expect(async () => {
-            await this.tagSearch.fill(label.slice(0, 4));
-            await this.tagSearch.pressSequentially(label.slice(4, 6), { delay: 300 });
-            await this.tagSuggestion(label).first().click({ timeout: 2_000 });
-            await expect(this.selectedTag(label)).toBeVisible({ timeout: 1_000 });
-        }).toPass({ timeout: 20_000 });
+        await this.searchTag(label.slice(0, 6));
+        await this.tagSuggestion(label).first().click();
+        await expect(this.selectedTag(label)).toBeVisible();
     }
 
     /** A chosen tag, by its label. */
     selectedTag(label) {
-        return this.main.locator(".tag-selector-chip").filter({ hasText: label });
+        return this.main.locator(".design-tag-chip").filter({ hasText: label });
     }
 
     // Validation
 
     /** The block of the form that holds field `name` and its messages. */
     fieldBlock(control) {
-        return control.locator("xpath=ancestor::*[contains(@class, 'form-group')][1]");
+        return control.locator("xpath=ancestor::*[contains(@class, 'case-editor-field')][1]");
     }
 
     /** A validation message shown at field `name`. */
@@ -222,12 +220,15 @@ export class TeacherCaseForm {
 
     // Saving
 
-    /** "Save" on the create form, "Save changes" on the edit form. */
+    /**
+     * "Save" on the create form, "Save changes" on the edit form: the editor
+     * bar's (the end of the form repeats it).
+     */
     get saveButton() {
         return this.main.getByRole("button", {
             name: new RegExp(`^(${escapeRegExp(this.t("save"))}`
-                + `|${escapeRegExp(this.t("saveChanges"))})$`),
-        });
+                + `|${escapeRegExp(this.t("case_editor_save_changes"))})$`),
+        }).first();
     }
 
     async save() {
@@ -235,7 +236,7 @@ export class TeacherCaseForm {
     }
 
     get cancelButton() {
-        return this.main.getByRole("button", { name: this.t("cancel"), exact: true });
+        return this.main.getByRole("button", { name: this.t("cancel"), exact: true }).first();
     }
 
     /** The dialog that asks before a case becomes public. */
@@ -260,7 +261,7 @@ export class TeacherCaseForm {
 
     /** The note that an activity's use locks the case. */
     get lockedNote() {
-        return this.main.getByText(this.t("case_locked_by_activity_explanation"));
+        return this.main.getByText(this.t("case_editor_locked_title"));
     }
 
     // Videos
@@ -269,7 +270,6 @@ export class TeacherCaseForm {
     get videos() {
         return new CaseMaterialSection(this, {
             sectionKey:  "case_videos_section",
-            toggleKey:   "case_videos_includes_videos",
             urlKey:      "case_videos_url_label",
             addKey:      "case_videos_add",
             confirmKey:  "case_videos_add_to_case",
@@ -288,7 +288,6 @@ export class TeacherCaseForm {
     get documents() {
         return new CaseMaterialSection(this, {
             sectionKey:  "case_documents_section",
-            toggleKey:   "case_documents_includes_documents",
             urlKey:      "case_documents_url_label",
             addKey:      "case_documents_add",
             confirmKey:  "case_documents_add_to_case",
@@ -309,7 +308,7 @@ export class TeacherCaseForm {
     }
 
     get analysisSwitch() {
-        return this.analysisSection.getByRole("checkbox", { name: this.t("case_analysis_enable") });
+        return this.analysisSection.getByRole("switch", { name: this.t("case_analysis_enable") });
     }
 
     /** The option of the service labelled `label`. */
@@ -321,6 +320,8 @@ export class TeacherCaseForm {
 /**
  * The videos or the documents of the form: a list in the case's order, and
  * a URL field whose "Add" asks for a preview before the item joins the list.
+ * There is no "The case includes videos" checkbox any more (decision of
+ * 2026-12-31): the list and the field are always shown.
  */
 class CaseMaterialSection {
     constructor(form, keys) {
@@ -335,16 +336,8 @@ class CaseMaterialSection {
             .getByRole("group", { name: this.t(this.keys.sectionKey), exact: true });
     }
 
-    /** "The case includes videos" (or documents). */
-    get toggle() {
-        return this.section.getByRole("checkbox", { name: this.t(this.keys.toggleKey) });
-    }
-
-    /** Shows the section's list and URL field. */
+    /** Waits for the section's URL field. */
     async show() {
-        if (!await this.toggle.isChecked()) {
-            await this.toggle.check();
-        }
         await expect(this.urlField).toBeVisible();
     }
 
