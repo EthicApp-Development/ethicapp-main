@@ -81,7 +81,7 @@ A phase may hold at most one rankable-list item.
 
 ## Items per phase
 
-Each registry entry declares `maxItemsPerPhase`, the most items of its type one phase may hold (epic #1364, decision J, #1397), and the registry refuses an entry without one. The entries read the limits from `ethicapp/common/modules/item-type-limits.js`, which the AngularJS editor also reads to stop offering a type once a phase holds its limit:
+Each registry entry declares `maxItemsPerPhase`, the most items of its type one phase may hold (epic #1364, decision J, #1397), and the registry refuses an entry without one. The entries read the limits from `ethicapp/common/modules/item-type-limits.js`, which the design editor (`ethicapp/teacher-app/src/designs/model/itemOperations.js`) also reads to stop offering a type once a phase holds its limit:
 
 | Type | Items per phase |
 | --- | --- |

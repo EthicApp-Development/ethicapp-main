@@ -1542,11 +1542,12 @@ silently.
   and only after a `composing`.
 
 A client therefore sends at most 13 signals per minute. Without a working
-socket the student app polls, and no notice can reach it. The legacy teacher
-chat keeps this timing in
-`ethicapp/frontend/assets/js/helpers/composing-signal.js`, a plain ES module
-the teacher frontend of #904 can reuse, and sends nothing while the teacher
-socket is disconnected.
+socket the student app polls, and no notice can reach it. The teacher
+dashboard's group chat keeps this timing in
+`ethicapp/teacher-app/src/dashboard/detail/chat/composingSignal.js`, which a
+backend test compares with the server's names and timing
+(`ethicapp/backend/helpers/__tests__/composing-signal.node-test.mjs`), and
+sends nothing while the teacher socket is disconnected.
 
 **AI services.** Participants' signals, coalesced per participant and chat
 room to the first `composing`, then at most one every 12 s, and a
@@ -1922,14 +1923,11 @@ group chats from:
 GET /external-services?scope=response&scope=chat
 ```
 
-Frontend clients: the React design editor's (`ethicapp/teacher-app/src/designs/api/externalServicesApi.js`)
-and the AngularJS launch wizard's and cases page's:
+Frontend client: `ethicapp/teacher-app/src/designs/api/externalServicesApi.js`,
+which the design editor, the launch wizard and the case pages (with
+`scope=case`, for the analysis options and tabs) use.
 
-```text
-ethicapp/frontend/assets/js/services/external-services-catalog.service.js
-```
-
-Design editor integration, in the React teacher app since #1561 (epic #1505):
+Design editor integration:
 
 ```text
 ethicapp/teacher-app/src/designs/editor/phase/ServicesSection.jsx
@@ -1956,7 +1954,7 @@ Schema"); turning a service off keeps them.
 Settings form (#732): when an enabled service has a capability descriptor, the
 editor shows its fields below the service, in the UI language
 (`ethicapp/teacher-app/src/designs/editor/phase/ServiceSettingsForm.jsx`, over
-`ethicapp/frontend/assets/js/helpers/service-configuration-form.js`):
+`ethicapp/teacher-app/src/designs/model/serviceConfigurationForm.js`):
 
 - one control per field: a select for `enum`, a number input for `integer` and
   `number`, a checkbox for `boolean`, a text input or textarea for `text`;
@@ -1990,8 +1988,8 @@ editor shows its fields below the service, in the UI language
   runs the snapshot of the design it was launched with (#1368);
 - services that use a language model carry a notice.
 
-The design and activity views show the same settings read-only (#757):
-`components/phase-external-services-summary.component.js` lists, below each
+The design viewer shows the same settings read-only (#757):
+`ethicapp/teacher-app/src/designs/viewer/PhaseServicesSummary.jsx` lists, below each
 phase that enables services, each service's name and its settings in the UI
 language, with defaults marked and the editor's lifecycle notices. When a
 service does not respond, or is not available in the installation, the view

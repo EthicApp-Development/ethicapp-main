@@ -2,7 +2,7 @@
 
 The data layer of the React activity dashboard (#1526, epic #1502). It loads one activity, follows the events of its session room on the `/teacher` socket, and offers the actions that start the next phase and finish the activity. It has no UI; `/teacher/dev/activity/:id` (development builds only) shows what it holds.
 
-It ports `ActivityStateService` and the loading and event handling of `DashboardController` from the AngularJS dashboard, which this dashboard replaced (12/12 of the epic, #1535). The plain modules the AngularJS dashboard and this one shared moved here with that switch (`activityDashboard.js`, `dashboardDataJoiners.js`, `phaseClockState.js`, `phaseDeadlineNotice.js`, `phaseTransitionSync.js` and `submittedResponses.js` in this folder; others beside the components that use them). The AngularJS helpers that remaining AngularJS pages still use are imported through the `@ethicapp/teacher-helpers` alias (`ethicapp/frontend/assets/js/helpers/`).
+Its plain modules live in this folder (`activityDashboard.js`, `dashboardDataJoiners.js`, `phaseClockState.js`, `phaseDeadlineNotice.js`, `phaseTransitionSync.js` and `submittedResponses.js`), and others beside the components that use them, each with its Vitest suite. The rules below follow the dashboard this one replaced (#1535), whose names (`ActivityStateService`, `DashboardController`) they still cite.
 
 ## Files
 
@@ -61,15 +61,15 @@ A started phase's data is `{ descriptor, items, state, chatMessageCount }`, the 
 
 `ACTIVITY_NOTICES`: `phaseTransition`, `itemsCorrected`, `resynced`, `deadlineReached` and `externalServiceInstantiated`, as `ActivityStateService` notified its listeners.
 
-## Behaviour kept from the AngularJS dashboard
+## Read order and refreshes
 
 - The first read and the reads after a transition, a correction, a finish or a reconnect follow the order `ActivityStateService` used, one at a time.
 - This dashboard's own phase start holds the `onPhaseTransition` it causes, and its own finish holds `onActivityFinished`.
 - A team phase shows once its groups are read. Its groups and counts are read again after a response, a join (current phase), a chat message (at most every 3 s, and once after the last) and every 10 s without one while the current phase's chat is open.
 
-## Differences
+## Rows, late events and the design
 
-- The rows of a phase are built from scratch on each change, with no `previousState`. An individual phase's rows follow the users list, so their order could differ from the AngularJS table's only after the list is read again on a reconnect, or for a participant who answered and is no longer listed. A team phase's rows are ordered by group and name in both.
+- The rows of a phase are built from scratch on each change, with no `previousState`. An individual phase's rows follow the users list, so their order can change after the list is read again on a reconnect, or for a participant who answered and is no longer listed. A team phase's rows are ordered by group and name.
 - A participant who joins, or a response that arrives, while the activity is being read is applied again on top of what the read returns.
 - A team phase whose groups cannot be read again keeps the groups it had.
 - Events from other activities, which the teacher's socket may receive, are ignored, `onChatMessage` and `onExternalServiceInstantiated` included.

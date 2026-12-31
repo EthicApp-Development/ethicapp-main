@@ -1,17 +1,17 @@
 # Profile area
 
-The React profile area of epic #1503: the profile page at `/teacher/profile` (#1583, sub-issue 07) and the takeout export and import sections it mounts (#1582, sub-issue 06). The AngularJS route `#!/profile` redirects to the page (`REACT_ROUTE_REDIRECTS`), both shells' profile links lead to it, and the AngularJS page, its controller and its takeout components are gone.
+The teacher's profile (epic #1503): the profile page at `/teacher/profile` (#1583) and the takeout export and import sections it mounts (#1582). `/home#!/profile` redirects to the page (`REACT_ROUTE_REDIRECTS`), and the profile links of the React shell and of the `/home` shell lead to it.
 
 ## The page (`ProfilePage.jsx`)
 
-The route `profile`. `Profile` takes `api` (the profile API), `languagesApi` (`{ languages() }`, `designsApi` by default) and `takeout` (whether to mount the takeout sections) for tests. It holds, as the AngularJS page did:
+The route `profile`. `Profile` takes `api` (the profile API), `languagesApi` (`{ languages() }`, `designsApi` by default) and `takeout` (whether to mount the takeout sections) for tests. It holds:
 
 - the picture, with its "change" button over a hidden file input (`accept` JPG and PNG), the name and the role. A chosen picture shows at once from an object URL, with its file name; a file that is not a JPG or PNG, or larger than 500 KB, is refused before it is sent (`avatarFileProblem`), as the server would refuse it;
 - the first and last name, the gender and the preferred language (GET `/languages`, labelled by their native names), saved together with the picture by "Save profile";
 - "Change password", whose dialog (`PasswordResetDialog.jsx`, on the dashboard's `ModalDialog`) asks before emailing the reset link;
 - the takeout export and import sections, below.
 
-`useProfilePage.js` keeps the state: the profile (read once on mount, GET `/users/profile`), the form, the chosen picture, the save, and one notice at a time (`useTimedNotice` of the designs library). `profileForm.js` holds the plain rules: the form's values (an unknown gender is "O"), the language the select shows (the profile's, else the page's locale, else the first, as the AngularJS page chose), the picture's checks, the save's refusals by the server's `error` (`profile_avatar_*`, else `profile_update_error`) and the saved profile.
+`useProfilePage.js` keeps the state: the profile (read once on mount, GET `/users/profile`), the form, the chosen picture, the save, and one notice at a time (`useTimedNotice` of the designs library). `profileForm.js` holds the plain rules: the form's values (an unknown gender is "O"), the language the select shows (the profile's, else the page's locale, else the first), the picture's checks, the save's refusals by the server's `error` (`profile_avatar_*`, else `profile_update_error`) and the saved profile.
 
 What a save does:
 
@@ -22,9 +22,9 @@ What a save does:
 
 An expired session shows no notice of its own: the app's expiry notice takes over.
 
-Fixes over the AngularJS page: the gender options are always in the page's language (AngularJS translated them once and missed later language changes); each label names its own control (the "Change password" label pointed at the gender select); the picture's alternative text is translated (`profile_avatar_alt`); es_CL's `gender` reads "Género". The dialog's close button is named "Cerrar"/"Close" (`profile_password_reset_close`) so that it is not a second "Cancelar".
+The gender options follow the page's language when it changes; each label names its own control; the picture's alternative text is translated (`profile_avatar_alt`); es_CL's `gender` reads "Género". The dialog's close button is named "Cerrar"/"Close" (`profile_password_reset_close`) so that it is not a second "Cancelar".
 
-The password reset sends what the AngularJS page sent, POST `/api/auth/forgot` with the teacher's email, plus the CSRF token auth-backend requires of every POST (GET `/api/auth/csrf-token`), which the AngularJS page did not send. It sends no reCAPTCHA token: auth-backend asks for none when a signed-in user asks for their own address (#1593, decision of 2026-12-30 in the epic). During an administrator's impersonation, auth-backend's session is the administrator's, so it still asks for a token and the dialog says the recovery could not start.
+The password reset sends POST `/api/auth/forgot` with the teacher's email and the CSRF token auth-backend requires of every POST (GET `/api/auth/csrf-token`). It sends no reCAPTCHA token: auth-backend asks for none when a signed-in user asks for their own address (#1593, decision of 2026-12-30 in the epic). During an administrator's impersonation, auth-backend's session is the administrator's, so it still asks for a token and the dialog says the recovery could not start.
 
 ## API (`profileApi.js`)
 
@@ -38,34 +38,34 @@ The password reset sends what the AngularJS page sent, POST `/api/auth/forgot` w
 
 ## Takeout sections (`takeout/`)
 
-| Component | Ports | Props |
+| Component | Section | Props |
 | --- | --- | --- |
 | `TakeoutExportSection.jsx` | "Download my data", epic #1296 | `api` (the takeout API) and `now` (the clock), both for tests |
 | `TakeoutImportSection.jsx` | "Import my data", epic #1460 | `services`, `{ takeoutApi, casesApi, designsApi }` (`takeoutServices.js`), for tests |
 
 Each section is a `<section>` labelled by its `h2` heading, so it reads as a region named "Descargar mis datos" or "Importar mis datos". The profile page places them below the password section.
 
-Both keep their state in a small store (`sectionStore.js`) that a plain controller updates from promises and timers, as the AngularJS controllers updated their `vm`: `takeoutExportController.js` and `takeoutImportController.js`. `useSectionController.js` creates the controller once, starts it on mount, stops it on unmount and reads the store with `useSyncExternalStore`. `takeoutExportView(state, now)` and `takeoutImportView(state)` derive what the markup shows (the status, which buttons, the file problem).
+Both keep their state in a small store (`sectionStore.js`) that a plain controller updates from promises and timers: `takeoutExportController.js` and `takeoutImportController.js`. `useSectionController.js` creates the controller once, starts it on mount, stops it on unmount and reads the store with `useSyncExternalStore`. `takeoutExportView(state, now)` and `takeoutImportView(state)` derive what the markup shows (the status, which buttons, the file problem).
 
-What they keep from the AngularJS sections:
+How they behave:
 
-- the same states and texts, with the AngularJS catalogs' `takeout_*` and `takeout_import_*` keys;
+- their states and texts use the `takeout_*` and `takeout_import_*` keys;
 - the first read on mount, then a poll every `TAKEOUT_POLL_INTERVAL_MS` while a package is built or an import runs, scheduled only once the previous read settles; a failed poll keeps what is shown, a failed first read offers to try again, and nothing polls once the section is gone;
 - the file checks before an upload (a `.zip` within the limit), the upload's progress, and the refusals of `takeoutImportUploadFailure`;
 - an expired session stops the import's polling and adds nothing: the app's expiry notice, started by `teacherApi`, takes over;
-- the summary's links once the teacher's archived cases and designs are known: a case links to the case library (`casesLibraryTarget` of `src/cases/caseLinks.js`: `/home#!/cases` until sub-issue 04 of epic #1504, `?tab=archived` for an archived one), a design to the React library (`/designs`, `?tab=archived`) through the router (`summaryLinks.js`).
+- the summary's links once the teacher's archived cases and designs are known: a case links to the case library (`casesLibraryTarget` of `src/cases/caseLinks.js`: `/cases`, `?tab=archived` for an archived one), a design to the React library (`/designs`, `?tab=archived`) through the router (`summaryLinks.js`).
 
-What differs:
+Sizes and timers:
 
-- The import names its limit and file sizes in binary units, the unit of the server's limit (`ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES`, 100 MiB by default): "100 MiB" where the AngularJS section showed "104,9 MB" (`importSizes.js`, keys `takeout_import_size_*`). The export's package size keeps the decimal units of `formatTakeoutSize`.
-- A ready package that expires while the section is open stops offering its download at its expiry, through a timer; the AngularJS digest read the clock on every change.
+- The import names its limit and file sizes in binary units, the unit of the server's limit (`ETHICAPP_TAKEOUT_IMPORT_MAX_BYTES`, 100 MiB by default), so it shows "100 MiB" (`importSizes.js`, keys `takeout_import_size_*`). The export's package size keeps the decimal units of `formatTakeoutSize`.
+- A ready package that expires while the section is open stops offering its download at its expiry, through a timer.
 - StrictMode starts and stops each section once as it mounts. A status read still in flight is kept, so the first read is sent once.
 
-The pure helpers: `takeout/takeoutRequest.js` (states, error keys, dates, the download URL, decimal sizes), the AngularJS app's `takeout.js`, moved here in #1585; and `takeout-import.js` (states, codes, file checks, upload failures, the summary view), which no AngularJS code uses since #1583 but which stays in the AngularJS helpers, read through `@ethicapp/teacher-helpers`, because its `node:test` suite checks its codes against the backend's.
+The pure helpers: `takeout/takeoutRequest.js` (states, error keys, dates, the download URL, decimal sizes) and `takeout/takeoutImport.js` (states, codes, file checks, upload failures, the summary view). The import's codes are the backend's closed lists, copied into `takeout/takeoutImportCodes.js`, which imports nothing so that the backend's suite can load it and compare it with its own lists (`backend/services/takeout-import/__tests__/import-codes.node-test.mjs`); `takeoutImport.test.js` checks that both locales translate every code.
 
 ## API (`takeout/takeoutApi.js`)
 
-`createTakeoutApi(api)` over an API client (`src/api/apiClient.js`), and `takeoutApi` over `teacherApi`. It sends what the AngularJS `TakeoutService` sends.
+`createTakeoutApi(api)` over an API client (`src/api/apiClient.js`), and `takeoutApi` over `teacherApi`, over the routes of `backend/controllers/takeout.js` and `takeout-imports.js`.
 
 | Method | Requests | Resolves |
 | --- | --- | --- |

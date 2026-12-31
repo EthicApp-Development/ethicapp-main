@@ -1,6 +1,6 @@
 # frontend-shared
 
-Frontend code that more than one EthicApp app uses (#1508, epic #1501): plain ES modules and React components, with their tests. `ethicapp-student/frontend` and the React teacher app (`ethicapp/teacher-app/`) use it; the AngularJS teacher app (`ethicapp/frontend/`) imported the rich text editor's ProseMirror helpers until its designs editor was removed (#1550, #1561).
+Frontend code that more than one EthicApp app uses (#1508, epic #1501): plain ES modules and React components, with their tests. `ethicapp-student/frontend` and the React teacher app (`ethicapp/teacher-app/`) use it.
 
 The folder has no `package.json` and no `node_modules`. Each consuming app imports it through an alias, installs the packages it needs, and runs its tests.
 
@@ -9,7 +9,7 @@ The folder has no `package.json` and no `node_modules`. Each consuming app impor
 | Folder | Contents |
 | --- | --- |
 | `rich-text/` | `RichText.jsx`, which renders teacher-written text by content type; `richText.js`, the parser bound to markdown-it; `richTextElements.js`, the tree-to-elements mapping (#764, #766, #786). |
-| `rich-text-editor/` | `RichTextEditor.jsx`, the React editor of teacher-written texts, and its stylesheet `richTextEditor.css`; its ProseMirror modules, which the AngularJS designs editor also ran until #1561: `richTextEditorSchema.js`, the document model; `richTextMarkdown.js`, loading text by content type and saving it as Markdown; `richTextEditorVideo.js`, case videos (insertion, the trailing paragraph, the card); `richTextEditorState.js`, the state, commands, shortcuts, toolbar and the editable area's attributes (#767, #787, #1550). |
+| `rich-text-editor/` | `RichTextEditor.jsx`, the React editor of teacher-written texts, and its stylesheet `richTextEditor.css`; its ProseMirror modules: `richTextEditorSchema.js`, the document model; `richTextMarkdown.js`, loading text by content type and saving it as Markdown; `richTextEditorVideo.js`, case videos (insertion, the trailing paragraph, the card); `richTextEditorState.js`, the state, commands, shortcuts, toolbar and the editable area's attributes (#767, #787, #1550). |
 | `videos/` | `VideoFacade.jsx`, the YouTube facade; `videoFacade.js`, its pure helpers; `CaseVideosContext.jsx`, the case's video metadata by id (#786). |
 | `case-material/` | `CaseDocumentViewer.jsx` and `caseDocument.js`, the rendered case pages with the protected PDF as fallback; `CaseMaterial.jsx` and `caseMaterial.js`, the case's videos and Google documents (#788, #794). |
 | `participant-items/` | What draws an item of a phase to a participant and checks an answer (#1551): `itemRenderers.js`, the renderer registry by item type and definition schema; `SemanticDifferentialItemForm.jsx`, `PreviousPhaseResponsesAccordion.jsx`, `UnavailableItemView.jsx` and `PhaseInstructions.jsx`; `semanticDifferentialAnswer.js`, the server's response rules; `phaseItems.js` and `phaseInstructions.js`, pure helpers on a phase's item instances. See "Participant items" below. |
@@ -28,7 +28,7 @@ Tests sit in `__tests__/` beside the code. Pure logic lives in `.js` modules, te
 | `@ethicapp/shared/...` | `frontend-shared/` |
 | `@ethicapp/common/...` | `ethicapp/common/modules/` |
 
-The rich text parser (`rich-text.js`) and the URL modules (`youtube-urls.js`, `google-document-urls.js`) stay in `ethicapp/common/modules/` because the backend and the AngularJS teacher app import them too (the AngularJS app imports them by relative path, not through the alias). Shared code imports them through `@ethicapp/common`, and imports its own files with relative paths. `tooling/shared-config.mjs` defines both aliases once, as absolute paths computed from its own location.
+The rich text parser (`rich-text.js`) and the URL modules (`youtube-urls.js`, `google-document-urls.js`) stay in `ethicapp/common/modules/` because the backend imports them too. Shared code imports them through `@ethicapp/common`, and imports its own files with relative paths. `tooling/shared-config.mjs` defines both aliases once, as absolute paths computed from its own location.
 
 ## Package resolution
 
@@ -36,8 +36,6 @@ Shared files import `react` and `markdown-it`, but no `node_modules` sits above 
 
 - **Vite.** `resolve.alias` maps the aliases, and `resolve.dedupe` lists the peer dependencies, so Vite resolves them from the app's root and the bundle holds one React. `server.fs.allow` adds both folders, so the dev server serves them and nothing else outside the app.
 - **Node test runner.** The app's `npm test` loads a setup file with `node --import`, which calls `registerSharedAliases` from `tooling/node-test-aliases.mjs` with the app's `package.json`. Its `module.registerHooks` resolve hook maps the aliases, and resolves a bare import made from a shared file as if the app had made it. Node propagates `--import` to the processes that run each test file.
-
-The AngularJS bundle (esbuild) imports nothing from `frontend-shared/` since #1561; it did, with its own aliases, while the AngularJS designs editor used the rich text editor's modules (#1550).
 
 The tooling modules use the `.mjs` extension so that Node and Vite's config loader read them as ES modules where no `package.json` declares `"type": "module"`, as inside the image build stages.
 
@@ -50,7 +48,7 @@ Each consuming app declares these in its `dependencies`:
 | `markdown-it` | `^15.0.3` |
 | `react` | `^19.2.4` |
 
-An app that uses the rich text editor (`rich-text-editor/`) also declares these, which are `RICH_TEXT_EDITOR_PEER_DEPENDENCIES`, with the versions the AngularJS teacher app had when the editor's modules moved here (it dropped them in #1585):
+An app that uses the rich text editor (`rich-text-editor/`) also declares these, which are `RICH_TEXT_EDITOR_PEER_DEPENDENCIES`:
 
 | Package | Version |
 | --- | --- |

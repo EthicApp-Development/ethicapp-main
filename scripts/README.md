@@ -18,9 +18,9 @@ npm run audit:teacher-css -- --json
 ```
 
 The audit is conservative: suspicious selectors are review candidates, not
-automatic deletion targets. It scans `custom.css` and `main.css` against
-teacher-facing AngularJS templates, controllers, components, directives,
-services, and helpers.
+automatic deletion targets. It scans `custom.css` and `main.css`, the
+stylesheets of the AngularJS shell at `/home`, against that shell's EJS views,
+templates and code (its error pages and redirects remain until epic #1506).
 
 Production PostgreSQL and protected uploads backups are intended for host-level
 cron jobs:
