@@ -2,7 +2,6 @@
 // for Bootstrap's CSS transitions: modals fade out on close. Without it they
 // close at once (#1514).
 import 'angular-animate';
-import { CasePublicationNoticeService } from "../../services/case-publication-notice.service.js";
 import { CaseDeleteConfirmService } from "../../services/case-delete-confirm.service.js";
 import { CasesCatalogService } from "../../services/cases-catalog.service.js";
 import { CaseAnalysesService } from "../../services/case-analyses.service.js";
@@ -14,7 +13,6 @@ import {
 } from "../../services/case-analysis-remove-dialog.service.js";
 import { ExternalServicesCatalogService } from "../../services/external-services-catalog.service.js";
 import { LanguageCatalogService } from "../../services/language-catalog.service.js";
-import { TagCatalogService } from "../../services/tag-catalog.service.js";
 import { TeacherToastService } from "../../services/teacher-toast.service.js";
 import UserProfileService from "../../services/user-profile.service.js";
 import { guardTranslationInstant } from "../../helpers/translation-id-guard.js";
@@ -31,8 +29,7 @@ var app = angular.module("TeacherApp", ["ngSanitize",
     'ngAnimate']
 );
 
-app.factory("CasePublicationNoticeService", ["$uibModal", CasePublicationNoticeService])
-    .factory("CaseDeleteConfirmService",
+app.factory("CaseDeleteConfirmService",
         ["$uibModal", "CasesCatalogService", CaseDeleteConfirmService])
     .factory("ExternalServicesCatalogService",
         ["$http", "LanguageCatalogService", ExternalServicesCatalogService])
@@ -43,8 +40,7 @@ app.factory("CasePublicationNoticeService", ["$uibModal", CasePublicationNoticeS
         ["$uibModal", "CaseAnalysesService", CaseAnalysisAddDialogService])
     .factory("CaseAnalysisRemoveDialogService",
         ["$uibModal", "CaseAnalysesService", CaseAnalysisRemoveDialogService])
-    .factory("LanguageCatalogService", ["$http", "$translate", LanguageCatalogService])
-    .factory("TagCatalogService", ["$http", "$translate", TagCatalogService]);
+    .factory("LanguageCatalogService", ["$http", "$translate", LanguageCatalogService]);
 app.service("toast", ["$rootScope", "$timeout", TeacherToastService]);
 
 // One notice and one redirect to sign-in when API calls find the session expired.
@@ -58,7 +54,6 @@ app.component("sessionExpiredNotice", sessionExpiredNoticeComponent);
 import { LocalesController } from "../../controllers/common/locales.controller.js";
 import { ErrorController } from "../../controllers/teacher/error.controller.js";
 import { VoidController } from "../../controllers/common/void.controller.js";
-import { CasesController } from "../../controllers/teacher/cases.controller.js";
 // The case view (#1018, epic #1008), and the list URL its "← Cases" returns to.
 import { CaseViewController } from "../../controllers/teacher/case-view.controller.js";
 import {
@@ -147,10 +142,6 @@ app.run(["$translate", "UserProfileService", "LanguageCatalogService", function(
 // Inject controllers into application
 app.controller("LocalesController", 
     ["$translate", "$scope", "$rootScope", LocalesController]); 
-app.controller("CasesController",
-    ["$scope", "$routeParams", "$window", "$translate", "toast",
-        "CasesCatalogService", "LanguageCatalogService", "UserProfileService",
-        "CasePublicationNoticeService", CasesController]);
 app.factory("CasesListLocationService", [CasesListLocationService]);
 app.run(["$rootScope", "$location", "CasesListLocationService", trackCasesListLocation]);
 app.controller("CaseViewController",
@@ -186,13 +177,7 @@ import caseEvidenceInventoryViewComponent
 // Case Analyst: topic listing (#845).
 import caseTopicListingViewComponent from "../../components/case-topic-listing-view.component.js";
 import videoFacadeComponent from "../../components/video-facade.component.js";
-import caseAuthorEditorComponent from "../../components/case-author-editor.component.js";
-import caseFormEditorComponent from "../../components/case-form-editor.component.js";
-import caseAttachedDocumentsEditorComponent
-    from "../../components/case-attached-documents-editor.component.js";
 import caseAnalysisOptionsComponent from "../../components/case-analysis-options.component.js";
-import caseRightsEditorComponent from "../../components/case-rights-editor.component.js";
-import tagSelectorComponent from "../../components/tag-selector.component.js";
 import teacherToastComponent from "../../components/teacher-toast.component.js";
 
 app.component("caseDocumentViewer", caseDocumentViewerComponent);
@@ -206,10 +191,5 @@ app.component("caseEvidenceInventoryView", caseEvidenceInventoryViewComponent);
 // Case Analyst: topic listing (#845).
 app.component("caseTopicListingView", caseTopicListingViewComponent);
 app.component("videoFacade", videoFacadeComponent);
-app.component("caseAuthorEditor", caseAuthorEditorComponent);
-app.component("caseFormEditor", caseFormEditorComponent);
-app.component("caseAttachedDocumentsEditor", caseAttachedDocumentsEditorComponent);
 app.component("caseAnalysisOptions", caseAnalysisOptionsComponent);
-app.component("caseRightsEditor", caseRightsEditorComponent);
-app.component("tagSelector", tagSelectorComponent);
 app.component("toast", teacherToastComponent);
