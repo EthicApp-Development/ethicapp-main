@@ -1,17 +1,11 @@
 // "Import my data" (#1466, epic #1460): the section's pure helpers, and the
 // guard that every code the import API can show has a translation in both
-// locales.
+// locales. The backend's suite checks that the codes are its own
+// (backend/services/takeout-import/__tests__/import-codes.node-test.mjs).
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { TEACHER_SOURCE_CATALOGS } from "../../../i18n/catalogs.js";
 
-import {
-    IMPORT_ERROR_CODES,
-    ITEM_OUTCOME_CODES,
-    ITEM_REASON_CODES,
-} from "../../../../../backend/services/takeout-import/import-codes.js";
-import { TAKEOUT_IMPORT_STAGES as BACKEND_STAGES }
-    from "../../../../../backend/services/takeout-import/import-store.js";
 import {
     TAKEOUT_IMPORT_ERROR_CODES,
     TAKEOUT_IMPORT_NETWORK_ERROR_KEY,
@@ -39,8 +33,6 @@ import {
 const LOCALES = Object.fromEntries(["es_CL", "en_US"].map(language => [language,
     TEACHER_SOURCE_CATALOGS[language]]));
 
-const sorted = list => [...list].sort();
-
 function assertTranslated(key, what) {
     for (const [language, strings] of Object.entries(LOCALES)) {
         assert.equal(typeof strings[key], "string", `${language} has no ${key} for ${what}`);
@@ -49,31 +41,24 @@ function assertTranslated(key, what) {
 }
 
 describe("takeout import codes", () => {
-    it("are the backend's closed lists", () => {
-        assert.deepEqual(sorted(TAKEOUT_IMPORT_ERROR_CODES), sorted(IMPORT_ERROR_CODES));
-        assert.deepEqual(sorted(TAKEOUT_IMPORT_OUTCOME_CODES), sorted(ITEM_OUTCOME_CODES));
-        assert.deepEqual(sorted(TAKEOUT_IMPORT_REASON_CODES), sorted(ITEM_REASON_CODES));
-        assert.deepEqual(TAKEOUT_IMPORT_STAGES, BACKEND_STAGES);
-    });
-
     it("each have a translation in es_CL and en_US", () => {
-        for (const code of IMPORT_ERROR_CODES) {
+        for (const code of TAKEOUT_IMPORT_ERROR_CODES) {
             const key = takeoutImportErrorKey(code);
             assert.notEqual(key, TAKEOUT_IMPORT_UNKNOWN_ERROR_KEY, code);
             assertTranslated(key, code);
         }
-        for (const code of ITEM_OUTCOME_CODES) {
+        for (const code of TAKEOUT_IMPORT_OUTCOME_CODES) {
             for (const key of [takeoutImportOutcomeKey(code), takeoutImportTotalKey(code)]) {
                 assert.notEqual(key, "takeout_import_outcome_unknown", code);
                 assertTranslated(key, code);
             }
         }
-        for (const code of ITEM_REASON_CODES) {
+        for (const code of TAKEOUT_IMPORT_REASON_CODES) {
             const key = takeoutImportReasonKey(code);
             assert.notEqual(key, "takeout_import_reason_unknown", code);
             assertTranslated(key, code);
         }
-        for (const stage of [...BACKEND_STAGES, null]) {
+        for (const stage of [...TAKEOUT_IMPORT_STAGES, null]) {
             assertTranslated(takeoutImportStageKey(stage), `stage ${stage}`);
         }
     });
@@ -306,7 +291,7 @@ describe("takeoutImportSummaryView", () => {
             failed:      false,
             reasons:     [{ code: "tags-dropped", key: "takeout_import_reason_tags_dropped" }],
             droppedTags: [{ code: "topic / area / x", reasonKey: "takeout_import_reason_tag_unknown" }],
-            link:        "#!/cases",
+            link:        "/teacher/cases",
         });
         assert.equal(failed.failed, true);
         assert.equal(failed.link, null);
@@ -336,7 +321,7 @@ describe("takeoutImportSummaryView", () => {
     it("links archived items to the Archived tab, and nothing while that is unknown", () => {
         const archived = takeoutImportSummaryView(SUMMARY,
             { cases: new Set(["c1"]), designs: new Set(["d9"]) });
-        assert.equal(archived.cases[0].link, "#!/cases?tab=archived");
+        assert.equal(archived.cases[0].link, "/teacher/cases?tab=archived");
         assert.equal(archived.designs[0].link, "/teacher/designs?tab=archived");
 
         const unknown = takeoutImportSummaryView(SUMMARY);

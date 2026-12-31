@@ -10,7 +10,7 @@
 // (backend/helpers/design-case-association.js): not archived, and the
 // teacher's own or public. `POST /designs` checks the case again (#924).
 
-import { newDesignUrl } from "@ethicapp/teacher-helpers/react-route-redirects.js";
+import { newDesignTarget, targetHref } from "../../designs/designLinks.js";
 
 export const NEW_DESIGN_CASE_PARAM = "caseId";
 
@@ -31,7 +31,7 @@ function caseIdOf(value) {
  */
 export function newDesignFromCaseHref(caseId) {
     const id = caseIdOf(caseId);
-    return id === null ? null : newDesignUrl({ [NEW_DESIGN_CASE_PARAM]: id });
+    return id === null ? null : targetHref(newDesignTarget({ [NEW_DESIGN_CASE_PARAM]: id }));
 }
 
 /**

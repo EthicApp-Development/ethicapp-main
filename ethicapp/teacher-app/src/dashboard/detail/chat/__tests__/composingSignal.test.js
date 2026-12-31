@@ -1,10 +1,11 @@
 // The teacher's composing signal (epic #601, #1200) with a fake clock, fake
 // timers and a fake channel: when `composing` and `stopped` go out, where to,
-// and that nothing about the draft does.
+// and that nothing about the draft does. The backend's suite checks the
+// names, the timing and the payload against the server's
+// (backend/helpers/__tests__/composing-signal.node-test.mjs).
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
-import * as serverContract from "../../../../../../backend/helpers/composing-signal.js";
 import {
     CHAT_COMPOSING_EVENT,
     COMPOSING_CLIENT_INTERVAL_MS,
@@ -81,14 +82,6 @@ function kinds(channel) {
 }
 
 describe("the teacher's composing signal", () => {
-    it("keeps the contract's names and client timing of the server", () => {
-        assert.equal(CHAT_COMPOSING_EVENT, serverContract.CHAT_COMPOSING_EVENT);
-        assert.equal(COMPOSING_KIND, serverContract.COMPOSING_KIND);
-        assert.equal(STOPPED_KIND, serverContract.STOPPED_KIND);
-        assert.equal(COMPOSING_CLIENT_INTERVAL_MS, serverContract.COMPOSING_CLIENT_INTERVAL_MS);
-        assert.equal(COMPOSING_IDLE_MS, serverContract.COMPOSING_IDLE_MS);
-    });
-
     it("sends composing on the first edit, with the chat room's id and the kind only (#1378)", () => {
         const { signal, channel } = setUp();
         signal.edited();
@@ -96,8 +89,7 @@ describe("the teacher's composing signal", () => {
             event:   "chatComposing",
             payload: { chatRoomId: 88, kind: "composing" },
         }]);
-        assert.deepEqual(Object.keys(channel.emitted[0].payload),
-            serverContract.CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS);
+        assert.deepEqual(Object.keys(channel.emitted[0].payload), ["chatRoomId", "kind"]);
     });
 
     it("sends composing again at most every 5 s while edits continue", () => {

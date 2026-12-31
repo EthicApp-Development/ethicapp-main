@@ -26,12 +26,11 @@ import {
     statusLabel,
 } from "./casesTable.js";
 import { newDesignFromCaseHref } from "./newDesignFromCase.js";
-import { designViewerUrl } from "@ethicapp/teacher-helpers/react-route-redirects.js";
+import { designViewerTarget, targetHref } from "../../designs/designLinks.js";
+import { casePageTarget } from "../caseLinks.js";
 
 export const CASE_VIEW_ACTION_IMPORT = "import";
 export const CASE_VIEW_ACTION_VIEW_COPY = "view-copy";
-
-const CASE_ROUTE_PREFIX = "#!/cases/";
 
 // Non-Creative Commons license codes of the `licenses` table, by chip key.
 const LICENSE_KEYS = {
@@ -170,7 +169,7 @@ export function caseViewActions(statusInfo, {
         if (copyId !== null) {
             return {
                 primary: action(CASE_VIEW_ACTION_VIEW_COPY, "case_view_action_view_copy",
-                    "fa-solid fa-check", { href: `${CASE_ROUTE_PREFIX}${copyId}`, copyId }),
+                    "fa-solid fa-check", { href: targetHref(casePageTarget(copyId)), copyId }),
                 menu: [],
             };
         }
@@ -284,7 +283,7 @@ function designLinks(ownDesigns) {
             id:       idOf(design.id),
             title:    textOf(design.title) || null,
             archived: design.archived === true,
-            href:     designViewerUrl(idOf(design.id)),
+            href:     targetHref(designViewerTarget(idOf(design.id))),
         }));
 }
 

@@ -122,35 +122,6 @@ export function buildReactUrl(reactRoute, pathParams = {}, search = {}) {
 }
 
 /**
- * The React designs library, with its URL state: `/teacher/designs`,
- * `/teacher/designs?status=errors`, `/teacher/designs?tab=archived`.
- * @param {{ tab?: string, status?: string, q?: string }} [query]
- * @returns {string}
- */
-export function designsLibraryUrl(query = {}) {
-    return buildReactUrl(DESIGNS_LIBRARY_ROUTE, {}, query);
-}
-
-/**
- * The React create page, with a case to preselect:
- * `/teacher/designs/new?caseId=7`.
- * @param {{ caseId?: number | string }} [query]
- * @returns {string}
- */
-export function newDesignUrl(query = {}) {
-    return buildReactUrl(NEW_DESIGN_ROUTE, {}, query);
-}
-
-/**
- * The React viewer of a design: `/teacher/designs/42`.
- * @param {number | string} designId
- * @returns {string}
- */
-export function designViewerUrl(designId) {
-    return buildReactUrl(DESIGN_VIEWER_ROUTE, { id: designId });
-}
-
-/**
  * Registers each redirect as an ngRoute route whose `redirectTo` leaves the
  * AngularJS app: it calls `navigate` with the React URL and returns nothing,
  * so ngRoute keeps the empty route until the browser leaves the page.

@@ -28,6 +28,13 @@ import {
     DROPPED_TAG_REASONS,
 } from "../import-summary.js";
 import { PACKAGE_READ_ERROR_CODES } from "../package-errors.js";
+import { TAKEOUT_IMPORT_STAGES } from "../import-store.js";
+import {
+    TAKEOUT_IMPORT_ERROR_CODES,
+    TAKEOUT_IMPORT_OUTCOME_CODES,
+    TAKEOUT_IMPORT_REASON_CODES,
+    TAKEOUT_IMPORT_STAGES as TAKEOUT_IMPORT_STAGES_COPY,
+} from "../../../../teacher-app/src/profile/takeout/takeoutImportCodes.js";
 
 const BACKEND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -137,5 +144,19 @@ describe("takeout import codes (#1465)", () => {
         assert.deepEqual([...ITEM_OUTCOME_CODES].sort(), [
             "already-present", "failed", "imported", "imported-as-copy", "left-out", "not-imported",
         ]);
+    });
+});
+
+// The teacher app keeps a copy of the lists, since its bundle holds no
+// backend module (#1609). The image's backend-test stage copies that module
+// to the same path relative to this file (ethicapp/Dockerfile).
+describe("the teacher app's copy of the codes", () => {
+    const sorted = list => [...list].sort();
+
+    it("is the backend's closed lists, and its stages in their order", () => {
+        assert.deepEqual(sorted(TAKEOUT_IMPORT_ERROR_CODES), sorted(IMPORT_ERROR_CODES));
+        assert.deepEqual(sorted(TAKEOUT_IMPORT_OUTCOME_CODES), sorted(ITEM_OUTCOME_CODES));
+        assert.deepEqual(sorted(TAKEOUT_IMPORT_REASON_CODES), sorted(ITEM_REASON_CODES));
+        assert.deepEqual(TAKEOUT_IMPORT_STAGES_COPY, TAKEOUT_IMPORT_STAGES);
     });
 });

@@ -18,6 +18,10 @@ import {
     COMPOSING_SIGNALS_PER_WINDOW,
     isComposingKind,
 } from "../composing-signal.js";
+// The teacher app's signal (#1609). The image's backend-test stage copies it
+// to the same path relative to this file (ethicapp/Dockerfile).
+import * as teacherSignal
+    from "../../../teacher-app/src/dashboard/detail/chat/composingSignal.js";
 
 test("the contract names its events, payload fields and kinds", () => {
     assert.equal(CHAT_COMPOSING_EVENT, "chatComposing");
@@ -59,4 +63,21 @@ test("isComposingKind accepts only composing and stopped", () => {
     for (const kind of ["typing", "Composing", "", null, undefined, 1]) {
         assert.equal(isComposingKind(kind), false);
     }
+});
+
+test("the teacher app's signal keeps the server's names, client timing and payload", () => {
+    assert.equal(teacherSignal.CHAT_COMPOSING_EVENT, composingSignal.CHAT_COMPOSING_EVENT);
+    assert.equal(teacherSignal.COMPOSING_KIND, composingSignal.COMPOSING_KIND);
+    assert.equal(teacherSignal.STOPPED_KIND, composingSignal.STOPPED_KIND);
+    assert.equal(teacherSignal.COMPOSING_CLIENT_INTERVAL_MS, COMPOSING_CLIENT_INTERVAL_MS);
+    assert.equal(teacherSignal.COMPOSING_IDLE_MS, COMPOSING_IDLE_MS);
+
+    const emitted = [];
+    const channel = { isConnected: () => true, emit: (event, payload) => emitted.push({ event, payload }) };
+    const timers = { setTimeout: () => 1, clearTimeout: () => {} };
+    const signal = teacherSignal.createComposingSignal({ timers, now: () => 0 });
+    signal.update({ channel, chatRoomId: 88, enabled: true });
+    signal.edited();
+    assert.equal(emitted[0].event, CHAT_COMPOSING_EVENT);
+    assert.deepEqual(Object.keys(emitted[0].payload), CHAT_COMPOSING_ROOM_PAYLOAD_FIELDS);
 });

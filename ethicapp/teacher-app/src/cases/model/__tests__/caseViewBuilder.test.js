@@ -139,7 +139,7 @@ describe("caseViewActions", () => {
         const copied = caseViewActions({ status: "ready" },
             { importable: true, importedCopy: { id: 31 } });
         assert.equal(copied.primary.id, CASE_VIEW_ACTION_VIEW_COPY);
-        assert.equal(copied.primary.href, "#!/cases/31");
+        assert.equal(copied.primary.href, "/teacher/cases/31");
         assert.deepEqual(copied.menu, []);
     });
 

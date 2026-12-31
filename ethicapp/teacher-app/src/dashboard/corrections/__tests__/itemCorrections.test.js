@@ -1,12 +1,13 @@
 // What the dashboard may correct and which request a correction takes (epic
 // #1414, #1423): the text/structural split mirrors the item type registry's
-// correction rules (backend/services/item-types/semantic-differential.js).
+// correction rules (backend/services/item-types/semantic-differential.js),
+// which the backend's suite compares with ITEM_CORRECTION_RULES
+// (backend/services/item-types/__tests__/corrections.node-test.mjs).
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import {
     CORRECTION_ACTIONS,
-    ITEM_CORRECTION_RULES,
     PHASE_STATUS,
     activityTakesCorrections,
     changedDefinitionFields,
@@ -21,9 +22,6 @@ import {
     structureEditable,
     textEditorKind,
 } from "../itemCorrections.js";
-import {
-    SEMANTIC_DIFFERENTIAL_CORRECTIONS,
-} from "../../../../../backend/services/item-types/semantic-differential.js";
 
 const SD = "semantic-differential";
 const DEFINITION = Object.freeze({
@@ -37,13 +35,6 @@ const DEFINITION = Object.freeze({
 });
 
 describe("correction rules", () => {
-    it("mirror the server registry's rules for semantic differential", () => {
-        assert.deepEqual([...ITEM_CORRECTION_RULES[SD].textFields],
-            [...SEMANTIC_DIFFERENTIAL_CORRECTIONS.textFields]);
-        assert.deepEqual({ ...ITEM_CORRECTION_RULES[SD].defaults },
-            { ...SEMANTIC_DIFFERENTIAL_CORRECTIONS.defaults });
-    });
-
     it("know only the types the dashboard can correct", () => {
         assert.equal(isCorrectableType(SD), true);
         for (const type of ["rankable-list", "", null, "toString"]) {

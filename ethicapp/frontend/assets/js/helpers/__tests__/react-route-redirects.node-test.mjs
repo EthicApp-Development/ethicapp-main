@@ -11,9 +11,6 @@ import { describe, it } from "node:test";
 import {
     REACT_ROUTE_REDIRECTS,
     buildReactUrl,
-    designViewerUrl,
-    designsLibraryUrl,
-    newDesignUrl,
     registerReactRouteRedirects,
 } from "../react-route-redirects.js";
 import { TeacherRouter } from "../../modules/teacher/teacher-routes.js";
@@ -135,18 +132,6 @@ describe("registerReactRouteRedirects", () => {
             ),
             TypeError
         );
-    });
-});
-
-describe("the designs area's URLs", () => {
-    it("are the React library, create page and viewer, with their query", () => {
-        assert.equal(designsLibraryUrl(), "/teacher/designs");
-        assert.equal(designsLibraryUrl({ status: "errors" }), "/teacher/designs?status=errors");
-        assert.equal(designsLibraryUrl({ tab: "archived" }), "/teacher/designs?tab=archived");
-        assert.equal(newDesignUrl(), "/teacher/designs/new");
-        assert.equal(newDesignUrl({ caseId: 7 }), "/teacher/designs/new?caseId=7");
-        assert.equal(designViewerUrl(42), "/teacher/designs/42");
-        assert.equal(designViewerUrl("7"), "/teacher/designs/7");
     });
 });
 

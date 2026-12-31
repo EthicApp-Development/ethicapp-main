@@ -15,6 +15,11 @@ import {
     validateCorrectedDefinition,
 } from "../index.js";
 import { changedFields, sameValue, withoutUndefined } from "../correction-values.js";
+import { SEMANTIC_DIFFERENTIAL_CORRECTIONS } from "../semantic-differential.js";
+// The teacher app's copy of the rules (#1609). The image's backend-test stage
+// copies it to the same path relative to this file (ethicapp/Dockerfile).
+import { ITEM_CORRECTION_RULES }
+    from "../../../../teacher-app/src/dashboard/corrections/itemCorrectionRules.js";
 
 // Correction rules of the item type registry (epic #1414, #1416), against the
 // canonical schemas.
@@ -491,5 +496,14 @@ describe("validateCorrectedDefinition (#1416)", () => {
             ).errors.map(({ code }) => code),
             [COMPLETENESS_ERROR_CODES.EMPTY_TEXT],
         );
+    });
+});
+
+describe("the teacher app's correction rules", () => {
+    it("cover the types the dashboard corrects with the registry's rules", () => {
+        assert.deepEqual(Object.keys(ITEM_CORRECTION_RULES), [SEMANTIC_DIFFERENTIAL]);
+        const rules = ITEM_CORRECTION_RULES[SEMANTIC_DIFFERENTIAL];
+        assert.deepEqual([...rules.textFields], [...SEMANTIC_DIFFERENTIAL_CORRECTIONS.textFields]);
+        assert.deepEqual({ ...rules.defaults }, { ...SEMANTIC_DIFFERENTIAL_CORRECTIONS.defaults });
     });
 });

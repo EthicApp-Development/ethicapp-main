@@ -15,29 +15,15 @@
 //
 // Plain ES module with no AngularJS.
 
-import {
-    MIN_JUSTIFICATION_LENGTH,
-    SEMANTIC_DIFFERENTIAL_TYPE,
-} from "@ethicapp/common/design-templates/sd.template.js";
+import { MIN_JUSTIFICATION_LENGTH } from "@ethicapp/common/design-templates/sd.template.js";
+import { ITEM_CORRECTION_RULES } from "./itemCorrectionRules.js";
+
+export { ITEM_CORRECTION_RULES };
 
 /** The scale a semantic differential's `points` may take, as the design editor offers. */
 export const SCALE_POINTS = Object.freeze({ MIN: 2, MAX: 10 });
 
-const TEXT_PLAIN = "text/plain";
 const TEXT_MARKDOWN = "text/markdown";
-
-/**
- * The correction rules of each item type the dashboard can correct, as the
- * server's registry declares them (SEMANTIC_DIFFERENTIAL_CORRECTIONS):
- * `textFields` may change without a restart; every other definition field is
- * structural. `defaults` stand for missing fields.
- */
-export const ITEM_CORRECTION_RULES = Object.freeze({
-    [SEMANTIC_DIFFERENTIAL_TYPE]: Object.freeze({
-        textFields: Object.freeze(["q_text", "l_pole", "r_pole"]),
-        defaults:   Object.freeze({ q_text_content_type: TEXT_PLAIN }),
-    }),
-});
 
 /** Where a phase stands for a correction. */
 export const PHASE_STATUS = Object.freeze({
