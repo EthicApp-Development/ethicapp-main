@@ -27,7 +27,7 @@ describe('DesignViewer', () => {
     expect(summary()).toHaveTextContent('Listo');
     expect(summary()).toHaveTextContent('Este es un diseño válido que puede utilizarse para lanzar actividades');
     expect(within(summaryValue('Caso asociado')).getByRole('link', { name: 'El informe (Ana Rojas)' }))
-      .toHaveAttribute('href', '/home#!/cases/3');
+      .toHaveAttribute('href', '/cases/3');
     expect(summaryValue('Idioma')).toHaveTextContent('Español');
     expect(summaryValue('Etiquetas semánticas')).toHaveTextContent('Honestidad');
     expect(summaryValue('Licencia')).toHaveTextContent('CC-BY-4.0');

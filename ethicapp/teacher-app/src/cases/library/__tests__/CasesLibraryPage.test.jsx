@@ -4,9 +4,10 @@ import { browserLocation } from '../../../designs/designLinks.js';
 import { createDesignsApi } from '../../../designs/api/designsApi.js';
 import { createFakeClient, ok, refusal, renderAt } from '../../../designs/library/__tests__/designsTestSupport.jsx';
 import { createCasesApi } from '../../api/casesApi.js';
+import { deleteNotice } from '../../model/index.js';
 import { LANGUAGES, caseItem, libraryCases } from '../../model/__tests__/modelFixtures.js';
 import CasesLibraryPage from '../CasesLibraryPage.jsx';
-import { casesListTarget, forgetCasesList } from '../casesListLocation.js';
+import { CASES_LIST_NOTICE_STATE, casesListTarget, forgetCasesList } from '../casesListLocation.js';
 import { DOCUMENT_PROCESSING_POLL_MS } from '../useCasesLibrary.js';
 
 const SCOPES = { public: 'shared', archived: 'archived' };
@@ -146,7 +147,7 @@ describe('CasesLibraryPage', () => {
     expect(ready).toHaveTextContent('cases_designs_none');
     expect(shareSwitch('Ética de datos')).toHaveAttribute('aria-checked', 'false');
     expect(within(ready).getByRole('button', { name: 'cases_action_edit' })).toBeInTheDocument();
-    expect(titleLink('Ética de datos')).toHaveAttribute('href', '/home#!/cases/1');
+    expect(titleLink('Ética de datos')).toHaveAttribute('href', '/cases/1');
 
     const inUse = rowOf('Vacunas');
     expect(inUse).toHaveTextContent('cases_status_in_use_other[2]');
@@ -231,22 +232,40 @@ describe('CasesLibraryPage', () => {
     expect(screen.queryByRole('button', { name: 'cases_show_more' })).not.toBeInTheDocument();
   });
 
-  it('opens the editor, the case and a new design with the case', async () => {
-    const { unmount } = renderPage();
+  it('opens the case', async () => {
+    renderPage();
     await loaded();
 
     fireEvent.click(entry(openMenu(rowOf('Ética de datos')), 'cases_action_view'));
-    expect(browserLocation.assign).toHaveBeenLastCalledWith('/home#!/cases/1');
+    expect(location()).toBe('/cases/1');
+    expect(browserLocation.assign).not.toHaveBeenCalled();
+  });
+
+  it('opens the editor', async () => {
+    renderPage();
+    await loaded();
+
+    fireEvent.click(within(rowOf('Ética de datos')).getByRole('button', { name: 'cases_action_edit' }));
+    expect(location()).toBe('/cases/1/edit');
+    expect(browserLocation.assign).not.toHaveBeenCalled();
+  });
+
+  it('opens a new design with the case', async () => {
+    renderPage();
+    await loaded();
 
     fireEvent.click(entry(openMenu(rowOf('Ética de datos')), 'cases_new_design_action'));
     expect(location()).toBe('/designs/new?caseId=1');
-    unmount();
+  });
 
-    // The editor is React since #1608.
-    renderPage();
+  it('shows the notice the case view sent after a delete, once', async () => {
+    renderPage({ path: { pathname: '/cases', search: '?q=agua', state: { [CASES_LIST_NOTICE_STATE]: deleteNotice('Agua') } } });
     await loaded();
-    fireEvent.click(within(rowOf('Ética de datos')).getByRole('button', { name: 'cases_action_edit' }));
-    expect(location()).toBe('/cases/1/edit');
+
+    expect(notice()).toHaveTextContent('cases_notice_deleted[Agua]');
+    // The state is cleared, the URL kept.
+    expect(location()).toBe('/cases?q=agua');
+    expect(rowTitles()).toEqual(['Copia de Agua']);
   });
 
   it('names the copy after a duplicate, with Edit copy', async () => {
@@ -416,7 +435,7 @@ describe('CasesLibraryPage', () => {
     // "Agua" has a copy in My cases.
     const imported = rowOf('Agua');
     expect(imported).toHaveTextContent('cases_shared_imported');
-    expect(within(imported).getByRole('link', { name: 'cases_shared_view_copy: Agua' })).toHaveAttribute('href', '/home#!/cases/4');
+    expect(within(imported).getByRole('link', { name: 'cases_shared_view_copy: Agua' })).toHaveAttribute('href', '/cases/4');
     expect(within(imported).getByRole('link', { name: 'cases_new_design_action: Agua' })).toHaveAttribute('href', '/designs/new?caseId=40');
 
     await typeSearch(screen.getByRole('searchbox', { name: 'cases_shared_search_label' }), 'Ener');
@@ -428,7 +447,7 @@ describe('CasesLibraryPage', () => {
 
     fireEvent.click(within(rowOf('Energía')).getByRole('button', { name: 'cases_shared_action_import: Energía' }));
     await waitFor(() => expect(notice()).toHaveTextContent('cases_notice_imported[Energía]'));
-    expect(within(rowOf('Energía')).getByRole('link', { name: 'cases_shared_view_copy: Energía' })).toHaveAttribute('href', '/home#!/cases/100');
+    expect(within(rowOf('Energía')).getByRole('link', { name: 'cases_shared_view_copy: Energía' })).toHaveAttribute('href', '/cases/100');
     expect(tab('cases_tab_mine')).toHaveAccessibleName('cases_tab_mine 5');
 
     fireEvent.click(within(notice()).getByRole('button', { name: 'cases_notice_show_in_mine' }));

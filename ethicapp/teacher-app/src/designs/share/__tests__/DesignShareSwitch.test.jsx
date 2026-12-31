@@ -110,7 +110,7 @@ describe('DesignShareSwitch', () => {
     expect(await within(dialog).findByRole('combobox', { name: 'visibility' })).toHaveValue('private');
     expect(dialog).toHaveTextContent('The case');
     expect(dialog).toHaveTextContent('Ana Pérez');
-    expect(within(dialog).getByRole('link', { name: /open_case_in_new_tab/ })).toHaveAttribute('href', '/home#!/cases/5');
+    expect(within(dialog).getByRole('link', { name: /open_case_in_new_tab/ })).toHaveAttribute('href', '/teacher/cases/5');
 
     fireEvent.click(within(dialog).getAllByRole('button', { name: 'cancel' }).at(-1));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

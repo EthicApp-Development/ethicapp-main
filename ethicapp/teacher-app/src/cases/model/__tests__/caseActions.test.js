@@ -30,7 +30,7 @@ describe('caseActionPlan', () => {
       kind: CASE_ACTION_KINDS.NAVIGATE, target: { kind: 'react', to: '/cases/7/edit' }
     });
     expect(caseActionPlan(ROW, { id: 'replace-pdf' }).target).toEqual({ kind: 'react', to: '/cases/7/edit' });
-    expect(caseActionPlan(ROW, { id: 'view' }).target).toEqual({ kind: 'angular', href: '/home#!/cases/7' });
+    expect(caseActionPlan(ROW, { id: 'view' }).target).toEqual({ kind: 'react', to: '/cases/7' });
     expect(caseActionPlan(ROW, { id: 'new-design' }).target).toEqual({ kind: 'react', to: '/designs/new?caseId=7' });
   });
 

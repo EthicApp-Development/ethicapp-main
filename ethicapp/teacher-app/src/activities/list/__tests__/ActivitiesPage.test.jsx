@@ -216,14 +216,21 @@ describe('ActivitiesPage', () => {
     expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
-  it('opens the reports page through the router, and the cases by a full navigation', async () => {
+  it('opens the reports page through the router', async () => {
+    renderPage();
+    await loaded();
+
+    fireEvent.click(entry(openMenu(rowOf('Waiting')), 'activities_action_reports'));
+    expect(location()).toBe('/activities/1/reports');
+  });
+
+  it('opens the case through the router', async () => {
     renderPage();
     await loaded();
 
     fireEvent.click(entry(openMenu(rowOf('Waiting')), 'activities_action_view_case'));
-    expect(browserLocation.assign).toHaveBeenLastCalledWith('/home#!/cases/7');
-    fireEvent.click(entry(openMenu(rowOf('Waiting')), 'activities_action_reports'));
-    expect(location()).toBe('/activities/1/reports');
+    expect(location()).toBe('/cases/7');
+    expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
   it('opens the dashboard through the router', async () => {

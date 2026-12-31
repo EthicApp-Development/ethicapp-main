@@ -43,12 +43,12 @@ describe('the activities pages\' links', () => {
     expect(activitiesPageTarget({}, reportsOnly).kind).toBe('angular');
   });
 
-  it('keep the dashboard, the launch wizard and the design viewer on React, and cases on AngularJS, whatever the flags', () => {
+  it('keep the dashboard, the launch wizard, the design viewer and the case view on React, whatever the flags', () => {
     expect(activityDashboardTarget(12)).toEqual({ kind: 'react', to: '/activities/12' });
     expect(activityLaunchTarget(41)).toEqual({ kind: 'react', to: '/activities/new/41' });
     expect(activityLaunchTarget()).toEqual({ kind: 'react', to: '/activities/new' });
     expect(designViewerTarget(41)).toEqual({ kind: 'react', to: '/designs/41' });
-    expect(casePageTarget(7)).toEqual({ kind: 'angular', href: '/home#!/cases/7' });
+    expect(casePageTarget(7)).toEqual({ kind: 'react', to: '/cases/7' });
   });
 
   it('give the home its links to the Activities page', () => {

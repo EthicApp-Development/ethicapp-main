@@ -18,17 +18,14 @@ import { summaryLinkTarget } from '../../profile/takeout/summaryLinks.js';
 
 const ANGULAR_ONLY = Object.freeze({ library: false, view: false, editor: false });
 const ALL_REACT = Object.freeze({ library: true, view: true, editor: true });
-// The library is React since #1604 and the editor since #1608; the view is
-// AngularJS until #1606.
-const ON_NOW = Object.freeze({ library: true, view: false, editor: true });
 
 describe('the cases pages\' links', () => {
-  it('lead to the React library and editor, and to the AngularJS view until it is ported', () => {
-    expect(REACT_CASE_PAGES).toEqual(ON_NOW);
-    expect(CASE_LINK_PAGES).toEqual(ON_NOW);
+  it('lead to the React library, case view and editor', () => {
+    expect(REACT_CASE_PAGES).toEqual(ALL_REACT);
+    expect(CASE_LINK_PAGES).toEqual(ALL_REACT);
     expect(casesLibraryTarget()).toEqual({ kind: 'react', to: '/cases' });
     expect(casesLibraryTarget({ tab: 'archived' })).toEqual({ kind: 'react', to: '/cases?tab=archived' });
-    expect(casePageTarget(7)).toEqual({ kind: 'angular', href: '/home#!/cases/7' });
+    expect(casePageTarget(7)).toEqual({ kind: 'react', to: '/cases/7' });
     expect(newCaseTarget()).toEqual({ kind: 'react', to: '/cases/new' });
     expect(caseEditorTarget(7)).toEqual({ kind: 'react', to: '/cases/7/edit' });
   });
@@ -88,7 +85,7 @@ describe('the other areas\' case links', () => {
   });
 
   it('give a plain link the full URL of a target', () => {
-    expect(designLinks.targetHref(casePageTarget(7))).toBe('/home#!/cases/7');
-    expect(designLinks.targetHref(casePageTarget(7, ALL_REACT))).toBe('/teacher/cases/7');
+    expect(designLinks.targetHref(casePageTarget(7))).toBe('/teacher/cases/7');
+    expect(designLinks.targetHref(casePageTarget(7, ANGULAR_ONLY))).toBe('/home#!/cases/7');
   });
 });

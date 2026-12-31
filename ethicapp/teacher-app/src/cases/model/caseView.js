@@ -1,7 +1,7 @@
 // What the case view shows of a case (#1602, epic #1504), built by the
 // AngularJS view's plain helper (case-view.js, through
-// @ethicapp/teacher-helpers), so both apps show the same view while the
-// case view is AngularJS. Sub-issue 09 (#1609) moves the helper here.
+// @ethicapp/teacher-helpers); the view is React since #1606 (cases/view/).
+// Sub-issue 09 (#1609) moves the helper here.
 //
 // `caseViewModel` is the helper's buildCaseView with what the AngularJS
 // CaseViewController worked out around it (who the teacher is, and their

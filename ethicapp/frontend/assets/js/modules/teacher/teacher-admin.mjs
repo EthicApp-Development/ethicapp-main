@@ -2,15 +2,7 @@
 // for Bootstrap's CSS transitions: modals fade out on close. Without it they
 // close at once (#1514).
 import 'angular-animate';
-import { CaseDeleteConfirmService } from "../../services/case-delete-confirm.service.js";
 import { CasesCatalogService } from "../../services/cases-catalog.service.js";
-import { CaseAnalysesService } from "../../services/case-analyses.service.js";
-import {
-    CaseAnalysisAddDialogService,
-} from "../../services/case-analysis-add-dialog.service.js";
-import {
-    CaseAnalysisRemoveDialogService,
-} from "../../services/case-analysis-remove-dialog.service.js";
 import { ExternalServicesCatalogService } from "../../services/external-services-catalog.service.js";
 import { LanguageCatalogService } from "../../services/language-catalog.service.js";
 import { TeacherToastService } from "../../services/teacher-toast.service.js";
@@ -29,17 +21,10 @@ var app = angular.module("TeacherApp", ["ngSanitize",
     'ngAnimate']
 );
 
-app.factory("CaseDeleteConfirmService",
-        ["$uibModal", "CasesCatalogService", CaseDeleteConfirmService])
-    .factory("ExternalServicesCatalogService",
+app.factory("ExternalServicesCatalogService",
         ["$http", "LanguageCatalogService", ExternalServicesCatalogService])
     .factory("UserProfileService", ["$http", UserProfileService])
     .factory("CasesCatalogService", ["$rootScope", "$http", CasesCatalogService])
-    .factory("CaseAnalysesService", ["$http", CaseAnalysesService])
-    .factory("CaseAnalysisAddDialogService",
-        ["$uibModal", "CaseAnalysesService", CaseAnalysisAddDialogService])
-    .factory("CaseAnalysisRemoveDialogService",
-        ["$uibModal", "CaseAnalysesService", CaseAnalysisRemoveDialogService])
     .factory("LanguageCatalogService", ["$http", "$translate", LanguageCatalogService]);
 app.service("toast", ["$rootScope", "$timeout", TeacherToastService]);
 
@@ -54,12 +39,6 @@ app.component("sessionExpiredNotice", sessionExpiredNoticeComponent);
 import { LocalesController } from "../../controllers/common/locales.controller.js";
 import { ErrorController } from "../../controllers/teacher/error.controller.js";
 import { VoidController } from "../../controllers/common/void.controller.js";
-// The case view (#1018, epic #1008), and the list URL its "← Cases" returns to.
-import { CaseViewController } from "../../controllers/teacher/case-view.controller.js";
-import {
-    CasesListLocationService,
-    trackCasesListLocation,
-} from "../../services/cases-list-location.service.js";
 // The shell's profile link; the profile page is React's since #1583.
 import { TeacherShellProfileController }
     from "../../controllers/common/teacher-shell-profile.controller.js";
@@ -142,13 +121,6 @@ app.run(["$translate", "UserProfileService", "LanguageCatalogService", function(
 // Inject controllers into application
 app.controller("LocalesController", 
     ["$translate", "$scope", "$rootScope", LocalesController]); 
-app.factory("CasesListLocationService", [CasesListLocationService]);
-app.run(["$rootScope", "$location", "CasesListLocationService", trackCasesListLocation]);
-app.controller("CaseViewController",
-    ["$scope", "$routeParams", "$interval", "$translate", "toast",
-        "CasesCatalogService", "LanguageCatalogService", "UserProfileService",
-        "CasesListLocationService", "$location", "CaseDeleteConfirmService",
-        CaseViewController]);
 app.controller("ErrorController", 
     ["$scope", "$window", "$routeParams",
         ErrorController]);
@@ -157,39 +129,11 @@ app.controller("TeacherShellProfileController",
     ["$scope", "UserProfileService", TeacherShellProfileController]);
 
 import tooltipDirective from   '../../directives/tooltip.directive.js';
-import { caseAnalysisComponentHostDirective }
-    from "../../directives/case-analysis-component-host.directive.js";
 
 app.directive("tooltip", ["$translate", "$timeout", tooltipDirective]);
-app.directive("caseAnalysisComponentHost", ["$compile", caseAnalysisComponentHostDirective]);
 
-import caseDocumentViewerComponent from "../../components/case-document-viewer.component.js";
-import caseMaterialComponent from "../../components/case-material.component.js";
-import caseViewTabsComponent from "../../components/case-view-tabs.component.js";
-import caseAnalysisPanelComponent from "../../components/case-analysis-panel.component.js";
-// Components of analysis tabs, compiled by `ui.component` through the allowlist
-// in helpers/case-analyses.js (CASE_ANALYSIS_COMPONENTS).
-import mockCaseAnalysisViewComponent from "../../components/mock-case-analysis-view.component.js";
-// Case Analyst: case evaluation (#844).
-import caseEvaluationViewComponent from "../../components/case-evaluation-view.component.js";
-import caseEvidenceInventoryViewComponent
-    from "../../components/case-evidence-inventory-view.component.js";
-// Case Analyst: topic listing (#845).
-import caseTopicListingViewComponent from "../../components/case-topic-listing-view.component.js";
-import videoFacadeComponent from "../../components/video-facade.component.js";
 import caseAnalysisOptionsComponent from "../../components/case-analysis-options.component.js";
 import teacherToastComponent from "../../components/teacher-toast.component.js";
 
-app.component("caseDocumentViewer", caseDocumentViewerComponent);
-app.component("caseMaterial", caseMaterialComponent);
-app.component("caseViewTabs", caseViewTabsComponent);
-app.component("caseAnalysisPanel", caseAnalysisPanelComponent);
-app.component("mockCaseAnalysisView", mockCaseAnalysisViewComponent);
-// Case Analyst: case evaluation (#844).
-app.component("caseEvaluationView", caseEvaluationViewComponent);
-app.component("caseEvidenceInventoryView", caseEvidenceInventoryViewComponent);
-// Case Analyst: topic listing (#845).
-app.component("caseTopicListingView", caseTopicListingViewComponent);
-app.component("videoFacade", videoFacadeComponent);
 app.component("caseAnalysisOptions", caseAnalysisOptionsComponent);
 app.component("toast", teacherToastComponent);

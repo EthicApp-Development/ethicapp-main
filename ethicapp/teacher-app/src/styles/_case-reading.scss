@@ -1,0 +1,246 @@
+// The rules of the case's reading components shared by the dashboard's Caso
+// tab (#1530) and the case view (#1606): the video facades of
+// frontend-shared/videos/, the rendered pages of CaseDocumentViewer and the
+// list of CaseMaterial (frontend-shared/case-material/). Each page includes
+// them inside its own block.
+
+$tab-border: #dee2e6;
+$accent: #2649ec;
+$accent-dark: #071c78;
+
+// Video blocks in rich text and the case's videos (#786, #788).
+@mixin video-facades {
+  .video-facade {
+    background: $accent-dark;
+    border-radius: 0.5rem;
+    font-weight: 400;
+    margin-bottom: 1rem;
+    overflow: hidden;
+  }
+
+  .video-facade__button {
+    background:
+      radial-gradient(120% 90% at 20% 0%, rgba(255, 255, 255, 0.18), transparent 60%),
+      linear-gradient(135deg, $accent 0%, $accent-dark 100%);
+    border: 0;
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    text-align: left;
+
+    &:focus-visible {
+      outline: 3px solid #ffc107;
+      outline-offset: -3px;
+    }
+  }
+
+  .video-facade__play {
+    align-items: center;
+    display: flex;
+    flex: 1 1 auto;
+    justify-content: center;
+
+    > i {
+      align-items: center;
+      background: rgba(255, 255, 255, 0.92);
+      border-radius: 50%;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+      color: $accent-dark;
+      display: inline-flex;
+      font-size: 1.4rem;
+      height: 3.5rem;
+      justify-content: center;
+      padding-left: 0.2rem;
+      width: 3.5rem;
+    }
+  }
+
+  .video-facade__caption {
+    background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.35) 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.6rem 0.85rem 0.7rem;
+  }
+
+  .video-facade__title {
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .video-facade__details {
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 0.85rem;
+    gap: 0.75rem;
+    opacity: 0.9;
+  }
+
+  .video-facade__player {
+    border: 0;
+  }
+
+  .video-facade-unavailable {
+    align-items: flex-start;
+    background: #f8f9fa;
+    border: 1px solid $tab-border;
+    border-radius: 0.5rem;
+    display: flex;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .video-facade-unavailable__icon {
+    color: #6c757d;
+    margin-top: 0.2rem;
+  }
+
+  .video-facade-unavailable__body {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .video-facade-unavailable__title {
+    font-weight: 600;
+    margin-bottom: 0.15rem;
+  }
+
+  .video-facade-unavailable__notice {
+    color: #6c757d;
+    margin-bottom: 0.25rem;
+  }
+}
+
+// The rendered pages in their own scroll box, as tall as the window allows.
+@mixin case-document-pages {
+  .case-document-image-scroll {
+    background: #f7f7f7;
+    border: 1px solid $tab-border;
+    border-radius: 4px;
+    height: clamp(22rem, calc(100dvh - 16rem), 60rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px;
+  }
+
+  .case-document-page {
+    border: 1px solid $tab-border;
+    flex: 0 0 auto;
+    padding: 10px;
+  }
+
+  .case-document-page-image {
+    height: auto;
+    max-width: 100%;
+  }
+}
+
+// The case's videos, then its documents.
+@mixin case-material {
+  .case-material__heading {
+    margin-bottom: 0.75rem;
+  }
+
+  .case-material__list {
+    display: grid;
+    gap: 1.25rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .case-material__item {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .case-material__source {
+    font-weight: 600;
+  }
+
+  .case-material__description {
+    margin-bottom: 0;
+    white-space: pre-line;
+
+    &.is-collapsed {
+      max-height: 6em;
+      overflow: hidden;
+    }
+  }
+
+  .case-material__toggle {
+    margin-top: 0.25rem;
+  }
+
+  .case-material__documents {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .case-material__list + .case-material__documents {
+    margin-top: 1.25rem;
+  }
+
+  .case-material__document {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .case-material__document-link,
+  .case-material__document-unavailable {
+    align-items: center;
+    border: 1px solid $tab-border;
+    border-radius: 0.5rem;
+    display: flex;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .case-material__document-link {
+    background: #fff;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      background: #f5f9ff;
+      border-color: #86b7fe;
+      text-decoration: underline;
+    }
+  }
+
+  .case-material__document-unavailable {
+    background: #f8f9fa;
+    color: #6c757d;
+  }
+
+  .case-material__document-icon {
+    flex: 0 0 auto;
+    font-size: 1.25rem;
+    text-align: center;
+    width: 1.25em;
+  }
+
+  .case-material__document-name {
+    min-width: 0;
+  }
+
+  .case-material__document-status {
+    font-weight: 600;
+  }
+
+  .case-material__document-notice {
+    color: #6c757d;
+    font-size: 0.875rem;
+    margin: 0.25rem 0 0;
+  }
+}

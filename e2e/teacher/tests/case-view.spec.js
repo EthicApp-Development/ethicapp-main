@@ -5,8 +5,10 @@
 // pages and the PDF while they are not ready, the material and the rights;
 // "← Cases" back to the list as the teacher left it; and a case it cannot
 // show. Written against the AngularJS view for epic #1504; the React view
-// of sub-issue 06 (#1606) is to pass them with only support/case-view.js
-// changed. The analysis tabs have their own spec, case-analyses.spec.js.
+// of sub-issue 06 (#1606, `/teacher/cases/:id`) passes them with
+// support/case-view.js changed and one assertion: the PDF's frame carries
+// the shared viewer's fragment after the PDF's URL. The analysis tabs have
+// their own spec, case-analyses.spec.js.
 import { test, expect } from "../support/fixtures.js";
 import * as api from "../support/case-api.js";
 import { uniqueTitle } from "../support/activity-data.js";
@@ -141,14 +143,9 @@ test.describe("case view head", () => {
         await expect.poll(async () => (await api.getCase(teacherApi, caseId)).archived).toBe(false);
     });
 
-    // Since #1604 the AngularJS view returns to the React case library by a
-    // full navigation, without the list's filters, and the toast that says
-    // the case was deleted does not survive it. #1606 ports the view and
-    // removes this mark.
     test("deleting asks first, then returns to the list and says so", async ({
         page, t, teacherApi,
     }, testInfo) => {
-        test.fail();
         const title = uniqueTitle(testInfo, "view delete");
         const caseId = await api.createCase(teacherApi, title);
         await routeCaseAnalyses(page, caseId);
@@ -246,7 +243,10 @@ test.describe("case view tabs", () => {
         await expect(view.facts.first()).toHaveText(t("cases_status_processing"));
         await expect(view.processingNote).toBeVisible();
         await expect(view.renderedPages).toHaveCount(0);
-        await expect(view.embeddedPdf).toHaveAttribute("src", `/uploads/cases/${caseId}/case.pdf`);
+        // The shared viewer hides the browser's PDF toolbar with a fragment
+        // after the PDF's URL (frontend-shared/case-material/caseDocument.js).
+        await expect(view.embeddedPdf)
+            .toHaveAttribute("src", new RegExp(`^/uploads/cases/${caseId}/case\\.pdf(#|$)`));
         await expect(view.openPdfLink).toHaveAttribute("href", `/uploads/cases/${caseId}/case.pdf`);
     });
 
@@ -293,14 +293,9 @@ test.describe("case view tabs", () => {
 });
 
 test.describe("case view navigation", () => {
-    // The case library is React since #1604, and the AngularJS view cannot
-    // read the list URL it keeps (src/cases/library/casesListLocation.js):
-    // its "← Cases" goes to `/teacher/cases` without the tab and filters
-    // until #1606 ports the view, which removes this mark.
     test("← Cases returns to the list with the tab and the filters it had", async ({
         page, t, teacherApi,
     }, testInfo) => {
-        test.fail();
         const title = uniqueTitle(testInfo, "back");
         const archivedTitle = `${title} archived`;
         const caseId = await api.createCase(teacherApi, title);
