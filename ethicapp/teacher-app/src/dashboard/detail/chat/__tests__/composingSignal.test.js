@@ -3,227 +3,220 @@
 // and that nothing about the draft does. The backend's suite checks the
 // names, the timing and the payload against the server's
 // (backend/helpers/__tests__/composing-signal.node-test.mjs).
-import assert from "node:assert/strict";
-import { describe, it } from "vitest";
+import assert from 'node:assert/strict';
+import { describe, it } from 'vitest';
 
-import {
-    CHAT_COMPOSING_EVENT,
-    COMPOSING_CLIENT_INTERVAL_MS,
-    COMPOSING_IDLE_MS,
-    COMPOSING_KIND,
-    STOPPED_KIND,
-    createComposingSignal,
-} from "../composingSignal.js";
+import { COMPOSING_IDLE_MS, createComposingSignal } from '../composingSignal.js';
 
 // A clock and timers that move only when the test says so.
 function createFakeTime(start = 1762959845000) {
-    let time = start;
-    let nextId = 1;
-    const pending = new Map();
-    return {
-        now:    () => time,
-        timers: {
-            setTimeout: (callback, delay) => {
-                const id = nextId++;
-                pending.set(id, { at: time + delay, callback });
-                return id;
-            },
-            clearTimeout: id => pending.delete(id),
-        },
-        pendingCount: () => pending.size,
-        advance(ms) {
-            const until = time + ms;
-            for (;;) {
-                const due = [...pending.entries()]
-                    .filter(([, timer]) => timer.at <= until)
-                    .sort(([, left], [, right]) => left.at - right.at)[0];
-                if (!due) {
-                    break;
-                }
-                const [id, timer] = due;
-                pending.delete(id);
-                time = timer.at;
-                timer.callback();
-            }
-            time = until;
-        },
-    };
+  let time = start;
+  let nextId = 1;
+  const pending = new Map();
+  return {
+    now:    () => time,
+    timers: {
+      setTimeout: (callback, delay) => {
+        const id = nextId++;
+        pending.set(id, { at: time + delay, callback });
+        return id;
+      },
+      clearTimeout: id => pending.delete(id),
+    },
+    pendingCount: () => pending.size,
+    advance(ms) {
+      const until = time + ms;
+      for (;;) {
+        const due = [...pending.entries()]
+          .filter(([, timer]) => timer.at <= until)
+          .sort(([, left], [, right]) => left.at - right.at)[0];
+        if (!due) {
+          break;
+        }
+        const [id, timer] = due;
+        pending.delete(id);
+        time = timer.at;
+        timer.callback();
+      }
+      time = until;
+    },
+  };
 }
 
 function createFakeChannel({ connected = true } = {}) {
-    const emitted = [];
-    return {
-        connected,
-        emitted,
-        failing: false,
-        isConnected() {
-            return this.connected;
-        },
-        emit(event, payload) {
-            if (this.failing) {
-                throw new Error("socket closed");
-            }
-            emitted.push({ event, payload });
-        },
-    };
+  const emitted = [];
+  return {
+    connected,
+    emitted,
+    failing: false,
+    isConnected() {
+      return this.connected;
+    },
+    emit(event, payload) {
+      if (this.failing) {
+        throw new Error('socket closed');
+      }
+      emitted.push({ event, payload });
+    },
+  };
 }
 
 const TARGET = Object.freeze({ chatRoomId: 88 });
 
 function setUp({ channel = createFakeChannel(), enabled = true } = {}) {
-    const time = createFakeTime();
-    const signal = createComposingSignal({ timers: time.timers, now: time.now });
-    signal.update({ channel, ...TARGET, enabled });
-    return { time, signal, channel };
+  const time = createFakeTime();
+  const signal = createComposingSignal({ timers: time.timers, now: time.now });
+  signal.update({ channel, ...TARGET, enabled });
+  return { time, signal, channel };
 }
 
 function kinds(channel) {
-    return channel.emitted.map(({ payload }) => payload.kind);
+  return channel.emitted.map(({ payload }) => payload.kind);
 }
 
 describe("the teacher's composing signal", () => {
-    it("sends composing on the first edit, with the chat room's id and the kind only (#1378)", () => {
-        const { signal, channel } = setUp();
-        signal.edited();
-        assert.deepEqual(channel.emitted, [{
-            event:   "chatComposing",
-            payload: { chatRoomId: 88, kind: "composing" },
-        }]);
-        assert.deepEqual(Object.keys(channel.emitted[0].payload), ["chatRoomId", "kind"]);
-    });
+  it("sends composing on the first edit, with the chat room's id and the kind only (#1378)", () => {
+    const { signal, channel } = setUp();
+    signal.edited();
+    assert.deepEqual(channel.emitted, [{
+      event:   'chatComposing',
+      payload: { chatRoomId: 88, kind: 'composing' },
+    }]);
+    assert.deepEqual(Object.keys(channel.emitted[0].payload), ['chatRoomId', 'kind']);
+  });
 
-    it("sends composing again at most every 5 s while edits continue", () => {
-        const { time, signal, channel } = setUp();
-        signal.edited();
-        for (let step = 0; step < 12; step += 1) {
-            time.advance(1000);
-            signal.edited();
-        }
-        // Edits at 0 s and every second up to 12 s: composing at 0, 5 and 10 s.
-        assert.deepEqual(kinds(channel), ["composing", "composing", "composing"]);
-    });
+  it('sends composing again at most every 5 s while edits continue', () => {
+    const { time, signal, channel } = setUp();
+    signal.edited();
+    for (let step = 0; step < 12; step += 1) {
+      time.advance(1000);
+      signal.edited();
+    }
+    // Edits at 0 s and every second up to 12 s: composing at 0, 5 and 10 s.
+    assert.deepEqual(kinds(channel), ['composing', 'composing', 'composing']);
+  });
 
-    it("sends at most 13 signals a minute however fast the teacher types", () => {
-        const { time, signal, channel } = setUp();
-        for (let step = 0; step < 600; step += 1) {
-            signal.edited();
-            time.advance(100);
-        }
-        assert.ok(channel.emitted.length <= 13, `${channel.emitted.length} signals`);
-    });
+  it('sends at most 13 signals a minute however fast the teacher types', () => {
+    const { time, signal, channel } = setUp();
+    for (let step = 0; step < 600; step += 1) {
+      signal.edited();
+      time.advance(100);
+    }
+    assert.ok(channel.emitted.length <= 13, `${channel.emitted.length} signals`);
+  });
 
-    it("sends stopped 8 s after the last edit, once", () => {
-        const { time, signal, channel } = setUp();
-        signal.edited();
-        time.advance(3000);
-        signal.edited();
-        time.advance(7999);
-        assert.deepEqual(kinds(channel), ["composing"]);
-        time.advance(1);
-        assert.deepEqual(kinds(channel), ["composing", "stopped"]);
-        time.advance(60000);
-        assert.deepEqual(kinds(channel), ["composing", "stopped"]);
-        assert.equal(time.pendingCount(), 0);
-    });
+  it('sends stopped 8 s after the last edit, once', () => {
+    const { time, signal, channel } = setUp();
+    signal.edited();
+    time.advance(3000);
+    signal.edited();
+    time.advance(7999);
+    assert.deepEqual(kinds(channel), ['composing']);
+    time.advance(1);
+    assert.deepEqual(kinds(channel), ['composing', 'stopped']);
+    time.advance(60000);
+    assert.deepEqual(kinds(channel), ['composing', 'stopped']);
+    assert.equal(time.pendingCount(), 0);
+  });
 
-    it("starts over with composing on the next edit after a stopped", () => {
-        const { time, signal, channel } = setUp();
-        signal.edited();
-        time.advance(COMPOSING_IDLE_MS);
-        time.advance(1000);
-        signal.edited();
-        assert.deepEqual(kinds(channel), ["composing", "stopped", "composing"]);
-    });
+  it('starts over with composing on the next edit after a stopped', () => {
+    const { time, signal, channel } = setUp();
+    signal.edited();
+    time.advance(COMPOSING_IDLE_MS);
+    time.advance(1000);
+    signal.edited();
+    assert.deepEqual(kinds(channel), ['composing', 'stopped', 'composing']);
+  });
 
-    it("sends stopped on stop(), for a blur or a submit, only after a composing", () => {
-        const { signal, channel } = setUp();
-        signal.stop();
-        assert.deepEqual(channel.emitted, []);
+  it('sends stopped on stop(), for a blur or a submit, only after a composing', () => {
+    const { signal, channel } = setUp();
+    signal.stop();
+    assert.deepEqual(channel.emitted, []);
 
-        signal.edited();
-        signal.stop();
-        signal.stop();
-        assert.deepEqual(kinds(channel), ["composing", "stopped"]);
-    });
+    signal.edited();
+    signal.stop();
+    signal.stop();
+    assert.deepEqual(kinds(channel), ['composing', 'stopped']);
+  });
 
-    it("sends stopped to the previous chat room when the room changes", () => {
-        const { signal, channel } = setUp();
-        signal.edited();
-        signal.update({ channel, chatRoomId: 89, enabled: true });
-        signal.edited();
-        signal.update({ channel, chatRoomId: 90, enabled: true });
+  it('sends stopped to the previous chat room when the room changes', () => {
+    const { signal, channel } = setUp();
+    signal.edited();
+    signal.update({ channel, chatRoomId: 89, enabled: true });
+    signal.edited();
+    signal.update({ channel, chatRoomId: 90, enabled: true });
 
-        assert.deepEqual(channel.emitted.map(({ payload }) => [payload.chatRoomId, payload.kind]), [
-            [88, "composing"],
-            [88, "stopped"],
-            [89, "composing"],
-            [89, "stopped"],
-        ]);
-    });
+    assert.deepEqual(channel.emitted.map(({ payload }) => [payload.chatRoomId, payload.kind]), [
+      [88, 'composing'],
+      [88, 'stopped'],
+      [89, 'composing'],
+      [89, 'stopped'],
+    ]);
+  });
 
-    it("sends nothing on an update with the same target", () => {
-        const { signal, channel } = setUp();
-        signal.edited();
-        signal.update({ channel, ...TARGET, enabled: true });
-        assert.deepEqual(kinds(channel), ["composing"]);
-    });
+  it('sends nothing on an update with the same target', () => {
+    const { signal, channel } = setUp();
+    signal.edited();
+    signal.update({ channel, ...TARGET, enabled: true });
+    assert.deepEqual(kinds(channel), ['composing']);
+  });
 
-    it("sends stopped when the chat stops accepting messages, and nothing while it is closed", () => {
-        const { signal, channel } = setUp();
-        signal.edited();
-        signal.update({ channel, ...TARGET, enabled: false });
-        signal.edited();
-        assert.deepEqual(kinds(channel), ["composing", "stopped"]);
-    });
+  it('sends stopped when the chat stops accepting messages, and nothing while it is closed', () => {
+    const { signal, channel } = setUp();
+    signal.edited();
+    signal.update({ channel, ...TARGET, enabled: false });
+    signal.edited();
+    assert.deepEqual(kinds(channel), ['composing', 'stopped']);
+  });
 
-    it("sends nothing for an incomplete target or without a channel", () => {
-        const channel = createFakeChannel();
-        const time = createFakeTime();
-        const signal = createComposingSignal({ timers: time.timers, now: time.now });
+  it('sends nothing for an incomplete target or without a channel', () => {
+    const channel = createFakeChannel();
+    const time = createFakeTime();
+    const signal = createComposingSignal({ timers: time.timers, now: time.now });
 
-        signal.update({ channel, chatRoomId: undefined, enabled: true });
-        signal.edited();
-        signal.update({ channel, chatRoomId: 0, enabled: true });
-        signal.edited();
-        signal.update({ channel: null, ...TARGET, enabled: true });
-        signal.edited();
+    signal.update({ channel, chatRoomId: undefined, enabled: true });
+    signal.edited();
+    signal.update({ channel, chatRoomId: 0, enabled: true });
+    signal.edited();
+    signal.update({ channel: null, ...TARGET, enabled: true });
+    signal.edited();
 
-        assert.deepEqual(channel.emitted, []);
-    });
+    assert.deepEqual(channel.emitted, []);
+  });
 
-    it("sends nothing while the socket is disconnected, and composing once it is back", () => {
-        const channel = createFakeChannel({ connected: false });
-        const { signal } = setUp({ channel });
-        signal.edited();
-        assert.deepEqual(channel.emitted, []);
+  it('sends nothing while the socket is disconnected, and composing once it is back', () => {
+    const channel = createFakeChannel({ connected: false });
+    const { signal } = setUp({ channel });
+    signal.edited();
+    assert.deepEqual(channel.emitted, []);
 
-        channel.connected = true;
-        signal.edited();
-        assert.deepEqual(kinds(channel), ["composing"]);
-    });
+    channel.connected = true;
+    signal.edited();
+    assert.deepEqual(kinds(channel), ['composing']);
+  });
 
-    it("ignores an emit that throws, and keeps working afterwards", () => {
-        const channel = createFakeChannel();
-        const { signal } = setUp({ channel });
-        channel.failing = true;
-        assert.doesNotThrow(() => signal.edited());
-        channel.failing = false;
-        signal.edited();
-        assert.deepEqual(kinds(channel), ["composing"]);
-    });
+  it('ignores an emit that throws, and keeps working afterwards', () => {
+    const channel = createFakeChannel();
+    const { signal } = setUp({ channel });
+    channel.failing = true;
+    assert.doesNotThrow(() => signal.edited());
+    channel.failing = false;
+    signal.edited();
+    assert.deepEqual(kinds(channel), ['composing']);
+  });
 
-    it("sends a pending stopped on dispose(), cancels its timer and then does nothing", () => {
-        const { time, signal, channel } = setUp();
-        signal.edited();
-        signal.dispose();
-        assert.deepEqual(kinds(channel), ["composing", "stopped"]);
-        assert.equal(time.pendingCount(), 0);
+  it('sends a pending stopped on dispose(), cancels its timer and then does nothing', () => {
+    const { time, signal, channel } = setUp();
+    signal.edited();
+    signal.dispose();
+    assert.deepEqual(kinds(channel), ['composing', 'stopped']);
+    assert.equal(time.pendingCount(), 0);
 
-        signal.update({ channel, ...TARGET, enabled: true });
-        signal.edited();
-        signal.stop();
-        signal.dispose();
-        time.advance(60000);
-        assert.deepEqual(kinds(channel), ["composing", "stopped"]);
-    });
+    signal.update({ channel, ...TARGET, enabled: true });
+    signal.edited();
+    signal.stop();
+    signal.dispose();
+    time.advance(60000);
+    assert.deepEqual(kinds(channel), ['composing', 'stopped']);
+  });
 });

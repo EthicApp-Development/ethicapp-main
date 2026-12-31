@@ -6,8 +6,8 @@
 // teachers that use the case: their authors keep reading it, with its
 // document and its pages, after it becomes private (epic #923).
 
-const PUBLIC_VISIBILITY = "public";
-const PRIVATE_VISIBILITY = "private";
+const PUBLIC_VISIBILITY = 'public';
+const PRIVATE_VISIBILITY = 'private';
 
 /**
  * The ids of the designs the save turned private, as positive integers.
@@ -15,8 +15,8 @@ const PRIVATE_VISIBILITY = "private";
  * @returns {number[]}
  */
 export function caseAffectedDesignIds(result) {
-    const ids = Array.isArray(result?.affectedDesignIds) ? result.affectedDesignIds : [];
-    return ids.map(Number).filter(id => Number.isSafeInteger(id) && id > 0);
+  const ids = Array.isArray(result?.affectedDesignIds) ? result.affectedDesignIds : [];
+  return ids.map(Number).filter(id => Number.isSafeInteger(id) && id > 0);
 }
 
 /**
@@ -26,17 +26,17 @@ export function caseAffectedDesignIds(result) {
  * @returns {{key: string, values: {count: number}}|null}
  */
 export function designsMadePrivateMessage(result) {
-    const count = caseAffectedDesignIds(result).length;
-    if (count === 0) {
-        return null;
-    }
+  const count = caseAffectedDesignIds(result).length;
+  if (count === 0) {
+    return null;
+  }
 
-    return {
-        key: count === 1
-            ? "ethical_cases_designs_made_private_one"
-            : "ethical_cases_designs_made_private_other",
-        values: { count },
-    };
+  return {
+    key: count === 1
+      ? 'ethical_cases_designs_made_private_one'
+      : 'ethical_cases_designs_made_private_other',
+    values: { count },
+  };
 }
 
 /**
@@ -46,12 +46,12 @@ export function designsMadePrivateMessage(result) {
  * @returns {number|null}
  */
 export function caseDesignsKeepingAccess(result) {
-    const value = result?.designsKeepingAccess;
-    if (value === null || value === undefined || value === "") {
-        return null;
-    }
-    const count = Number(value);
-    return Number.isSafeInteger(count) && count >= 0 ? count : null;
+  const value = result?.designsKeepingAccess;
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+  const count = Number(value);
+  return Number.isSafeInteger(count) && count >= 0 ? count : null;
 }
 
 /**
@@ -61,7 +61,7 @@ export function caseDesignsKeepingAccess(result) {
  * @returns {boolean}
  */
 export function isCaseMadePrivate(previousVisibility, nextVisibility) {
-    return previousVisibility === PUBLIC_VISIBILITY && nextVisibility === PRIVATE_VISIBILITY;
+  return previousVisibility === PUBLIC_VISIBILITY && nextVisibility === PRIVATE_VISIBILITY;
 }
 
 /**
@@ -72,18 +72,18 @@ export function isCaseMadePrivate(previousVisibility, nextVisibility) {
  * @returns {{key: string, values: {count: number}}|null}
  */
 export function designsKeepingAccessMessage(result) {
-    const count = caseDesignsKeepingAccess(result);
-    if (count === null) {
-        return null;
-    }
+  const count = caseDesignsKeepingAccess(result);
+  if (count === null) {
+    return null;
+  }
 
-    let key = "ethical_cases_designs_keeping_access_other";
-    if (count === 0) {
-        key = "ethical_cases_designs_keeping_access_none";
-    } else if (count === 1) {
-        key = "ethical_cases_designs_keeping_access_one";
-    }
-    return { key, values: { count } };
+  let key = 'ethical_cases_designs_keeping_access_other';
+  if (count === 0) {
+    key = 'ethical_cases_designs_keeping_access_none';
+  } else if (count === 1) {
+    key = 'ethical_cases_designs_keeping_access_one';
+  }
+  return { key, values: { count } };
 }
 
 /**
@@ -95,9 +95,9 @@ export function designsKeepingAccessMessage(result) {
  * @returns {{key: string, values: {count: number}}[]}
  */
 export function caseVisibilityResultMessages(result, previousVisibility) {
-    const messages = [designsMadePrivateMessage(result)];
-    if (isCaseMadePrivate(previousVisibility, result?.visibility)) {
-        messages.push(designsKeepingAccessMessage(result));
-    }
-    return messages.filter(Boolean);
+  const messages = [designsMadePrivateMessage(result)];
+  if (isCaseMadePrivate(previousVisibility, result?.visibility)) {
+    messages.push(designsKeepingAccessMessage(result));
+  }
+  return messages.filter(Boolean);
 }

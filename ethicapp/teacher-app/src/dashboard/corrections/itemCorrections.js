@@ -15,38 +15,38 @@
 //
 // Plain ES module with no AngularJS.
 
-import { MIN_JUSTIFICATION_LENGTH } from "@ethicapp/common/design-templates/sd.template.js";
-import { ITEM_CORRECTION_RULES } from "./itemCorrectionRules.js";
+import { MIN_JUSTIFICATION_LENGTH } from '@ethicapp/common/design-templates/sd.template.js';
+import { ITEM_CORRECTION_RULES } from './itemCorrectionRules.js';
 
 export { ITEM_CORRECTION_RULES };
 
 /** The scale a semantic differential's `points` may take, as the design editor offers. */
 export const SCALE_POINTS = Object.freeze({ MIN: 2, MAX: 10 });
 
-const TEXT_MARKDOWN = "text/markdown";
+const TEXT_MARKDOWN = 'text/markdown';
 
 /** Where a phase stands for a correction. */
 export const PHASE_STATUS = Object.freeze({
-    FINISHED: "finished",
-    CURRENT:  "current",
-    PENDING:  "pending",
+  FINISHED: 'finished',
+  CURRENT:  'current',
+  PENDING:  'pending',
 });
 
 /** The request a correction takes (see correctionPlan). */
 export const CORRECTION_ACTIONS = Object.freeze({
-    NONE:          "none",
-    TEXT_INSTANCE: "text-instance",
-    TEXT_SNAPSHOT: "text-snapshot",
-    STRUCTURAL:    "structural",
-    REFUSED:       "refused",
+  NONE:          'none',
+  TEXT_INSTANCE: 'text-instance',
+  TEXT_SNAPSHOT: 'text-snapshot',
+  STRUCTURAL:    'structural',
+  REFUSED:       'refused',
 });
 
 function isPlainObject(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value);
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function definedKeys(object) {
-    return Object.keys(object).filter(key => object[key] !== undefined);
+  return Object.keys(object).filter(key => object[key] !== undefined);
 }
 
 /**
@@ -56,20 +56,20 @@ function definedKeys(object) {
  * @returns {boolean}
  */
 export function sameValue(left, right) {
-    if (Object.is(left, right)) {
-        return true;
-    }
-    if (Array.isArray(left) || Array.isArray(right)) {
-        return Array.isArray(left) && Array.isArray(right) && left.length === right.length
+  if (Object.is(left, right)) {
+    return true;
+  }
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left) && Array.isArray(right) && left.length === right.length
             && left.every((value, index) => sameValue(value, right[index]));
-    }
-    if (isPlainObject(left) && isPlainObject(right)) {
-        const leftKeys = definedKeys(left);
-        const rightKeys = definedKeys(right);
-        return leftKeys.length === rightKeys.length
+  }
+  if (isPlainObject(left) && isPlainObject(right)) {
+    const leftKeys = definedKeys(left);
+    const rightKeys = definedKeys(right);
+    return leftKeys.length === rightKeys.length
             && leftKeys.every(key => Object.hasOwn(right, key) && sameValue(left[key], right[key]));
-    }
-    return false;
+  }
+  return false;
 }
 
 /**
@@ -78,19 +78,19 @@ export function sameValue(left, right) {
  * @param {unknown} itemType
  */
 export function correctionRules(itemType) {
-    return typeof itemType === "string" && Object.hasOwn(ITEM_CORRECTION_RULES, itemType)
-        ? ITEM_CORRECTION_RULES[itemType]
-        : null;
+  return typeof itemType === 'string' && Object.hasOwn(ITEM_CORRECTION_RULES, itemType)
+    ? ITEM_CORRECTION_RULES[itemType]
+    : null;
 }
 
 /** Whether the dashboard can correct an item of this type. */
 export function isCorrectableType(itemType) {
-    return correctionRules(itemType) !== null;
+  return correctionRules(itemType) !== null;
 }
 
 function valueOf(object, field, defaults) {
-    const value = object?.[field];
-    return value === undefined && Object.hasOwn(defaults, field) ? defaults[field] : value;
+  const value = object?.[field];
+  return value === undefined && Object.hasOwn(defaults, field) ? defaults[field] : value;
 }
 
 /**
@@ -101,11 +101,11 @@ function valueOf(object, field, defaults) {
  * @returns {string[]}
  */
 export function changedDefinitionFields(before, after, defaults = {}) {
-    const fields = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]);
-    return [...fields]
-        .filter(field => !sameValue(valueOf(before, field, defaults),
-            valueOf(after, field, defaults)))
-        .sort();
+  const fields = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]);
+  return [...fields]
+    .filter(field => !sameValue(valueOf(before, field, defaults),
+      valueOf(after, field, defaults)))
+    .sort();
 }
 
 /**
@@ -121,22 +121,22 @@ export function changedDefinitionFields(before, after, defaults = {}) {
  *   textFields: string[], structuralFields: string[] }}
  */
 export function classifyDefinitionChange(itemType, before, after) {
-    const rules = correctionRules(itemType);
-    const changedFields = changedDefinitionFields(before, after, rules?.defaults ?? {});
-    const textFields = changedFields.filter(field => rules?.textFields.includes(field));
-    const structuralFields = changedFields.filter(field => !textFields.includes(field));
-    let kind = "none";
-    if (structuralFields.length > 0) {
-        kind = "structural";
-    } else if (textFields.length > 0) {
-        kind = "text";
-    }
-    return { kind, changedFields, textFields, structuralFields };
+  const rules = correctionRules(itemType);
+  const changedFields = changedDefinitionFields(before, after, rules?.defaults ?? {});
+  const textFields = changedFields.filter(field => rules?.textFields.includes(field));
+  const structuralFields = changedFields.filter(field => !textFields.includes(field));
+  let kind = 'none';
+  if (structuralFields.length > 0) {
+    kind = 'structural';
+  } else if (textFields.length > 0) {
+    kind = 'text';
+  }
+  return { kind, changedFields, textFields, structuralFields };
 }
 
 function phaseNumberOf(value) {
-    const number = Number(value);
-    return Number.isInteger(number) && number > 0 ? number : null;
+  const number = Number(value);
+  return Number.isInteger(number) && number > 0 ? number : null;
 }
 
 /**
@@ -145,7 +145,7 @@ function phaseNumberOf(value) {
  * @param {{ status?: string, archived?: boolean }|null} descriptor
  */
 export function activityTakesCorrections(descriptor) {
-    return Boolean(descriptor) && descriptor.status !== "finished" && descriptor.archived !== true;
+  return Boolean(descriptor) && descriptor.status !== 'finished' && descriptor.archived !== true;
 }
 
 /**
@@ -157,15 +157,15 @@ export function activityTakesCorrections(descriptor) {
  * @returns {"finished"|"current"|"pending"}
  */
 export function phaseCorrectionStatus(phaseNumber, descriptor) {
-    const number = phaseNumberOf(phaseNumber);
-    const current = phaseNumberOf(descriptor?.currentPhase?.number);
-    if (number === null || current === null || number > current) {
-        return PHASE_STATUS.PENDING;
-    }
-    // A finished activity has no phase in progress.
-    return number === current && descriptor?.status !== "finished"
-        ? PHASE_STATUS.CURRENT
-        : PHASE_STATUS.FINISHED;
+  const number = phaseNumberOf(phaseNumber);
+  const current = phaseNumberOf(descriptor?.currentPhase?.number);
+  if (number === null || current === null || number > current) {
+    return PHASE_STATUS.PENDING;
+  }
+  // A finished activity has no phase in progress.
+  return number === current && descriptor?.status !== 'finished'
+    ? PHASE_STATUS.CURRENT
+    : PHASE_STATUS.FINISHED;
 }
 
 /**
@@ -173,7 +173,7 @@ export function phaseCorrectionStatus(phaseNumber, descriptor) {
  * a restart) or a later one. A finished phase only takes text corrections.
  */
 export function structureEditable(phaseStatus) {
-    return phaseStatus === PHASE_STATUS.CURRENT || phaseStatus === PHASE_STATUS.PENDING;
+  return phaseStatus === PHASE_STATUS.CURRENT || phaseStatus === PHASE_STATUS.PENDING;
 }
 
 /**
@@ -192,24 +192,24 @@ export function structureEditable(phaseStatus) {
  * @returns {{ action: string, restart: boolean }}
  */
 export function correctionPlan({ phaseStatus, kind }) {
-    if (kind === "text") {
-        return {
-            action: phaseStatus === PHASE_STATUS.PENDING
-                ? CORRECTION_ACTIONS.TEXT_SNAPSHOT
-                : CORRECTION_ACTIONS.TEXT_INSTANCE,
-            restart: false,
-        };
+  if (kind === 'text') {
+    return {
+      action: phaseStatus === PHASE_STATUS.PENDING
+        ? CORRECTION_ACTIONS.TEXT_SNAPSHOT
+        : CORRECTION_ACTIONS.TEXT_INSTANCE,
+      restart: false,
+    };
+  }
+  if (kind === 'structural') {
+    if (!structureEditable(phaseStatus)) {
+      return { action: CORRECTION_ACTIONS.REFUSED, restart: false };
     }
-    if (kind === "structural") {
-        if (!structureEditable(phaseStatus)) {
-            return { action: CORRECTION_ACTIONS.REFUSED, restart: false };
-        }
-        return {
-            action:  CORRECTION_ACTIONS.STRUCTURAL,
-            restart: phaseStatus === PHASE_STATUS.CURRENT,
-        };
-    }
-    return { action: CORRECTION_ACTIONS.NONE, restart: false };
+    return {
+      action:  CORRECTION_ACTIONS.STRUCTURAL,
+      restart: phaseStatus === PHASE_STATUS.CURRENT,
+    };
+  }
+  return { action: CORRECTION_ACTIONS.NONE, restart: false };
 }
 
 /**
@@ -220,7 +220,7 @@ export function correctionPlan({ phaseStatus, kind }) {
  * @returns {"markdown"|"plain"}
  */
 export function textEditorKind(contentType) {
-    return contentType === TEXT_MARKDOWN ? "markdown" : "plain";
+  return contentType === TEXT_MARKDOWN ? 'markdown' : 'plain';
 }
 
 /**
@@ -233,19 +233,19 @@ export function textEditorKind(contentType) {
  * @returns {object}
  */
 export function normalizeJustification(definition) {
-    const normalized = { ...(definition ?? {}) };
-    if (!normalized.just_required) {
-        normalized.justification_minimum_length_required = false;
-        normalized.min_just_length = 0;
-        return normalized;
-    }
-    if (!normalized.justification_minimum_length_required) {
-        normalized.min_just_length = 0;
-    } else if (!(Number.isInteger(normalized.min_just_length)
-        && normalized.min_just_length >= MIN_JUSTIFICATION_LENGTH)) {
-        normalized.min_just_length = MIN_JUSTIFICATION_LENGTH;
-    }
+  const normalized = { ...(definition ?? {}) };
+  if (!normalized.just_required) {
+    normalized.justification_minimum_length_required = false;
+    normalized.min_just_length = 0;
     return normalized;
+  }
+  if (!normalized.justification_minimum_length_required) {
+    normalized.min_just_length = 0;
+  } else if (!(Number.isInteger(normalized.min_just_length)
+        && normalized.min_just_length >= MIN_JUSTIFICATION_LENGTH)) {
+    normalized.min_just_length = MIN_JUSTIFICATION_LENGTH;
+  }
+  return normalized;
 }
 
 /**
@@ -258,9 +258,9 @@ export function normalizeJustification(definition) {
  * @returns {Array<Object>}
  */
 export function itemsWithDefinition(snapshotItems, itemKey, definition) {
-    return (Array.isArray(snapshotItems) ? snapshotItems : []).map(item => (
-        item?.key === itemKey
-            ? { ...structuredClone(item), definition: structuredClone(definition) }
-            : structuredClone(item)
-    ));
+  return (Array.isArray(snapshotItems) ? snapshotItems : []).map(item => (
+    item?.key === itemKey
+      ? { ...structuredClone(item), definition: structuredClone(definition) }
+      : structuredClone(item)
+  ));
 }

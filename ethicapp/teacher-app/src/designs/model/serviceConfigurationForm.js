@@ -7,26 +7,26 @@
 // save (common/modules/service-configuration-rules.js, #731).
 
 import {
-    fieldApplies,
-    fieldsByKeyOf,
-} from "@ethicapp/common/configuration-conditions.js";
+  fieldApplies,
+  fieldsByKeyOf,
+} from '@ethicapp/common/configuration-conditions.js';
 import {
-    fieldValueProblem,
-    isUnset,
-} from "@ethicapp/common/service-configuration-rules.js";
+  fieldValueProblem,
+  isUnset,
+} from '@ethicapp/common/service-configuration-rules.js';
 
 function isPlainObject(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value);
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function sortOrder(field) {
-    return Number.isInteger(field.order) ? field.order : Number.POSITIVE_INFINITY;
+  return Number.isInteger(field.order) ? field.order : Number.POSITIVE_INFINITY;
 }
 
 // Deprecated fields are offered only while a design still stores a value for
 // them, so new designs use their replacements (#133, #733).
 function isOffered(field, configuration) {
-    return field.status !== "deprecated" || !isUnset(configuration[field.key]);
+  return field.status !== 'deprecated' || !isUnset(configuration[field.key]);
 }
 
 /**
@@ -37,12 +37,12 @@ function isOffered(field, configuration) {
  * never sent; the design keeps its value for when it applies again.
  */
 export function fieldAppliesTo(field, configuration, fields) {
-    return fieldApplies(field, configuration, fieldsByKeyOf(fields));
+  return fieldApplies(field, configuration, fieldsByKeyOf(fields));
 }
 
 // A field is shown while it is offered and applies.
 function isVisible(field, configuration, fields) {
-    return isOffered(field, configuration) && fieldAppliesTo(field, configuration, fields);
+  return isOffered(field, configuration) && fieldAppliesTo(field, configuration, fields);
 }
 
 /**
@@ -51,9 +51,9 @@ function isVisible(field, configuration, fields) {
  * @returns {Set<string>}
  */
 export function conditionFieldKeys(fields) {
-    return new Set((Array.isArray(fields) ? fields : [])
-        .flatMap(field => (Array.isArray(field.appliesWhen) ? field.appliesWhen : []))
-        .map(condition => condition.field));
+  return new Set((Array.isArray(fields) ? fields : [])
+    .flatMap(field => (Array.isArray(field.appliesWhen) ? field.appliesWhen : []))
+    .map(condition => condition.field));
 }
 
 // The names of the descriptor group whose fields are technical settings,
@@ -62,19 +62,19 @@ export function conditionFieldKeys(fields) {
 // but groups are display text that the service localizes with
 // Accept-Language, so its usual translations are recognized too.
 const ADVANCED_GROUP_NAMES = new Set([
-    "advanced",
-    "advanced options",
-    "advanced settings",
-    "avanzado",
-    "avanzada",
-    "avanzados",
-    "avanzadas",
-    "opciones avanzadas",
+  'advanced',
+  'advanced options',
+  'advanced settings',
+  'avanzado',
+  'avanzada',
+  'avanzados',
+  'avanzadas',
+  'opciones avanzadas',
 ]);
 
 /** Whether a field's `group` is the advanced group, in any letter case. */
 export function isAdvancedGroup(group) {
-    return typeof group === "string" && ADVANCED_GROUP_NAMES.has(group.trim().toLowerCase());
+  return typeof group === 'string' && ADVANCED_GROUP_NAMES.has(group.trim().toLowerCase());
 }
 
 /**
@@ -88,33 +88,33 @@ export function isAdvancedGroup(group) {
  * @returns {{ group: string|null, advanced: boolean, fields: object[] }[]}
  */
 export function buildFieldSections(fields, configuration = {}) {
-    const ordered = fields
-        .map((field, index) => ({ field, index }))
-        .filter(({ field }) => isVisible(field, configuration, fields))
-        .sort((left, right) => (sortOrder(left.field) - sortOrder(right.field))
+  const ordered = fields
+    .map((field, index) => ({ field, index }))
+    .filter(({ field }) => isVisible(field, configuration, fields))
+    .sort((left, right) => (sortOrder(left.field) - sortOrder(right.field))
             || (left.index - right.index))
-        .map(({ field }) => field);
+    .map(({ field }) => field);
 
-    const sections = [];
-    let advancedSection = null;
-    for (const field of ordered) {
-        const group = field.group || null;
-        if (isAdvancedGroup(group)) {
-            advancedSection = advancedSection ?? { group, advanced: true, fields: [] };
-            advancedSection.fields.push(field);
-            continue;
-        }
-        let section = sections.find(candidate => candidate.group === group);
-        if (!section) {
-            section = { group, advanced: false, fields: [] };
-            sections.push(section);
-        }
-        section.fields.push(field);
+  const sections = [];
+  let advancedSection = null;
+  for (const field of ordered) {
+    const group = field.group || null;
+    if (isAdvancedGroup(group)) {
+      advancedSection = advancedSection ?? { group, advanced: true, fields: [] };
+      advancedSection.fields.push(field);
+      continue;
     }
-    if (advancedSection) {
-        sections.push(advancedSection);
+    let section = sections.find(candidate => candidate.group === group);
+    if (!section) {
+      section = { group, advanced: false, fields: [] };
+      sections.push(section);
     }
-    return sections;
+    section.fields.push(field);
+  }
+  if (advancedSection) {
+    sections.push(advancedSection);
+  }
+  return sections;
 }
 
 /**
@@ -126,27 +126,27 @@ export function buildFieldSections(fields, configuration = {}) {
  * @param {{ byField: object }} notices - As settingNotices() gives.
  */
 export function advancedNeedsAttention(sections, errors = {}, notices = { byField: {} }) {
-    return sections
-        .filter(section => section.advanced)
-        .some(section => section.fields.some(field => Boolean(errors[field.key])
+  return sections
+    .filter(section => section.advanced)
+    .some(section => section.fields.some(field => Boolean(errors[field.key])
             || Boolean(notices.byField?.[field.key])));
 }
 
 /** The control that edits `field`: select, number, checkbox, textarea or text. */
 export function controlKind(field) {
-    switch (field.type) {
-    case "enum":
-        return "select";
-    case "integer":
-    case "number":
-        return "number";
-    case "boolean":
-        return "checkbox";
-    case "text":
-        return field.validation?.multiline ? "textarea" : "text";
+  switch (field.type) {
+    case 'enum':
+      return 'select';
+    case 'integer':
+    case 'number':
+      return 'number';
+    case 'boolean':
+      return 'checkbox';
+    case 'text':
+      return field.validation?.multiline ? 'textarea' : 'text';
     default:
-        return null;
-    }
+      return null;
+  }
 }
 
 /**
@@ -156,26 +156,26 @@ export function controlKind(field) {
  * `retiredLabel(value)` names it.
  */
 export function enumOptions(field, storedValue, retiredLabel = value => String(value)) {
-    const entries = field.validation?.entries || [];
-    const options = entries
-        .filter(entry => entry.status !== "deprecated" || entry.value === storedValue);
-    if (!isUnset(storedValue) && !entries.some(entry => entry.value === storedValue)) {
-        options.push({ value: storedValue, label: retiredLabel(storedValue), status: "retired" });
-    }
-    return options;
+  const entries = field.validation?.entries || [];
+  const options = entries
+    .filter(entry => entry.status !== 'deprecated' || entry.value === storedValue);
+  if (!isUnset(storedValue) && !entries.some(entry => entry.value === storedValue)) {
+    options.push({ value: storedValue, label: retiredLabel(storedValue), status: 'retired' });
+  }
+  return options;
 }
 
 /** Human-readable default, for placeholders and the "default" select option. */
 export function defaultText(field) {
-    if (isUnset(field.default)) {
-        return "";
-    }
-    if (field.type === "enum") {
-        const entry = (field.validation?.entries || [])
-            .find(candidate => candidate.value === field.default);
-        return entry ? entry.label : String(field.default);
-    }
-    return String(field.default);
+  if (isUnset(field.default)) {
+    return '';
+  }
+  if (field.type === 'enum') {
+    const entry = (field.validation?.entries || [])
+      .find(candidate => candidate.value === field.default);
+    return entry ? entry.label : String(field.default);
+  }
+  return String(field.default);
 }
 
 /**
@@ -184,28 +184,28 @@ export function defaultText(field) {
  * report anything else as invalid.
  */
 export function readControlValue(field, raw) {
-    if (raw === undefined || raw === null) {
+  if (raw === undefined || raw === null) {
+    return undefined;
+  }
+  switch (field.type) {
+    case 'integer':
+    case 'number': {
+      if (raw === '') {
         return undefined;
-    }
-    switch (field.type) {
-    case "integer":
-    case "number": {
-        if (raw === "") {
-            return undefined;
-        }
-        if (typeof raw === "number") {
-            return raw;
-        }
-        const parsed = Number(raw);
-        return Number.isFinite(parsed) ? parsed : raw;
-    }
-    case "text":
-        return raw === "" ? undefined : raw;
-    case "enum":
-        return raw === "" ? undefined : raw;
-    default:
+      }
+      if (typeof raw === 'number') {
         return raw;
+      }
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) ? parsed : raw;
     }
+    case 'text':
+      return raw === '' ? undefined : raw;
+    case 'enum':
+      return raw === '' ? undefined : raw;
+    default:
+      return raw;
+  }
 }
 
 /**
@@ -214,35 +214,35 @@ export function readControlValue(field, raw) {
  * @returns {object|undefined} the service's configuration after the change
  */
 export function setConfigurationValue(configurations, serviceId, key, value) {
-    if (isUnset(value)) {
-        const entry = configurations[serviceId];
-        if (isPlainObject(entry)) {
-            delete entry[key];
-            if (Object.keys(entry).length === 0) {
-                delete configurations[serviceId];
-            }
-        }
-        return configurations[serviceId];
+  if (isUnset(value)) {
+    const entry = configurations[serviceId];
+    if (isPlainObject(entry)) {
+      delete entry[key];
+      if (Object.keys(entry).length === 0) {
+        delete configurations[serviceId];
+      }
     }
-
-    if (!isPlainObject(configurations[serviceId])) {
-        configurations[serviceId] = {};
-    }
-    configurations[serviceId][key] = value;
     return configurations[serviceId];
+  }
+
+  if (!isPlainObject(configurations[serviceId])) {
+    configurations[serviceId] = {};
+  }
+  configurations[serviceId][key] = value;
+  return configurations[serviceId];
 }
 
 function sameStoredValue(value, storedValue) {
-    return (isUnset(value) && isUnset(storedValue)) || value === storedValue;
+  return (isUnset(value) && isUnset(storedValue)) || value === storedValue;
 }
 
 // The problem a stored configuration has for `field`, as the server sees it.
 function storedProblem(field, storedConfiguration) {
-    const storedValue = storedConfiguration[field.key];
-    if (isUnset(storedValue) && Object.keys(storedConfiguration).length === 0) {
-        return null;
-    }
-    return fieldValueProblem(field, storedValue);
+  const storedValue = storedConfiguration[field.key];
+  if (isUnset(storedValue) && Object.keys(storedConfiguration).length === 0) {
+    return null;
+  }
+  return fieldValueProblem(field, storedValue);
 }
 
 /**
@@ -255,51 +255,51 @@ function storedProblem(field, storedConfiguration) {
  *   design as stored (one per phase that has one)
  */
 export function configurationErrors(fields, configuration = {}, storedConfigurations = []) {
-    const errors = {};
-    const hasConfiguration = Object.keys(configuration).length > 0;
+  const errors = {};
+  const hasConfiguration = Object.keys(configuration).length > 0;
 
-    for (const field of fields) {
-        if (!isVisible(field, configuration, fields)) {
-            continue;
-        }
-        const value = configuration[field.key];
-        if (isUnset(value) && !hasConfiguration) {
-            continue;
-        }
-
-        const code = fieldValueProblem(field, value);
-        const alreadyStored = storedConfigurations.some(stored =>
-            sameStoredValue(value, stored[field.key]) && storedProblem(field, stored) === code);
-        if (code && !alreadyStored) {
-            errors[field.key] = code;
-        }
+  for (const field of fields) {
+    if (!isVisible(field, configuration, fields)) {
+      continue;
     }
-    return errors;
+    const value = configuration[field.key];
+    if (isUnset(value) && !hasConfiguration) {
+      continue;
+    }
+
+    const code = fieldValueProblem(field, value);
+    const alreadyStored = storedConfigurations.some(stored =>
+      sameStoredValue(value, stored[field.key]) && storedProblem(field, stored) === code);
+    if (code && !alreadyStored) {
+      errors[field.key] = code;
+    }
+  }
+  return errors;
 }
 
 /** Translation parameters for an error message about `field`. */
 export function errorParameters(field) {
-    const validation = field.validation || {};
-    return {
-        minimum:   validation.minimum,
-        maximum:   validation.maximum,
-        step:      validation.step,
-        maxLength: validation.maxLength,
-    };
+  const validation = field.validation || {};
+  return {
+    minimum:   validation.minimum,
+    maximum:   validation.maximum,
+    step:      validation.step,
+    maxLength: validation.maxLength,
+  };
 }
 
 function replacementField(fields, field) {
-    const replacement = fields.find(candidate => candidate.key === field.supersededBy
-        && candidate.status !== "deprecated");
-    return replacement ? { kind: "field", key: replacement.key, label: replacement.label } : null;
+  const replacement = fields.find(candidate => candidate.key === field.supersededBy
+        && candidate.status !== 'deprecated');
+  return replacement ? { kind: 'field', key: replacement.key, label: replacement.label } : null;
 }
 
 function replacementValue(field, entry) {
-    const replacement = (field.validation?.entries || []).find(candidate =>
-        candidate.value === entry.supersededBy && candidate.status !== "deprecated");
-    return replacement
-        ? { kind: "value", value: replacement.value, label: replacement.label }
-        : null;
+  const replacement = (field.validation?.entries || []).find(candidate =>
+    candidate.value === entry.supersededBy && candidate.status !== 'deprecated');
+  return replacement
+    ? { kind: 'value', value: replacement.value, label: replacement.label }
+    : null;
 }
 
 /**
@@ -318,45 +318,45 @@ function replacementValue(field, entry) {
  * @returns {{ byField: object, retiredFields: { key: string, value: * }[] }}
  */
 export function settingNotices(fields, configuration = {}) {
-    const byField = {};
-    const known = new Set(fields.map(field => field.key));
+  const byField = {};
+  const known = new Set(fields.map(field => field.key));
 
-    for (const field of fields) {
-        const value = configuration[field.key];
-        if (isUnset(value) || !fieldAppliesTo(field, configuration, fields)) {
-            continue;
-        }
-
-        if (field.status === "deprecated") {
-            byField[field.key] = {
-                kind:        "deprecated_field",
-                replacement: replacementField(fields, field),
-            };
-            continue;
-        }
-
-        const entry = field.type === "enum"
-            ? (field.validation?.entries || []).find(candidate => candidate.value === value)
-            : null;
-        if (entry?.status === "deprecated") {
-            byField[field.key] = {
-                kind:        "deprecated_value",
-                replacement: replacementValue(field, entry),
-            };
-            continue;
-        }
-
-        const code = fieldValueProblem(field, value);
-        if (code === "not_in_enum") {
-            byField[field.key] = { kind: "retired_value", defaultText: defaultText(field) };
-        } else if (code) {
-            byField[field.key] = { kind: "no_longer_valid", reason: code };
-        }
+  for (const field of fields) {
+    const value = configuration[field.key];
+    if (isUnset(value) || !fieldAppliesTo(field, configuration, fields)) {
+      continue;
     }
 
-    const retiredFields = Object.entries(configuration)
-        .filter(([key, value]) => !known.has(key) && !isUnset(value))
-        .map(([key, value]) => ({ key, value }));
+    if (field.status === 'deprecated') {
+      byField[field.key] = {
+        kind:        'deprecated_field',
+        replacement: replacementField(fields, field),
+      };
+      continue;
+    }
 
-    return { byField, retiredFields };
+    const entry = field.type === 'enum'
+      ? (field.validation?.entries || []).find(candidate => candidate.value === value)
+      : null;
+    if (entry?.status === 'deprecated') {
+      byField[field.key] = {
+        kind:        'deprecated_value',
+        replacement: replacementValue(field, entry),
+      };
+      continue;
+    }
+
+    const code = fieldValueProblem(field, value);
+    if (code === 'not_in_enum') {
+      byField[field.key] = { kind: 'retired_value', defaultText: defaultText(field) };
+    } else if (code) {
+      byField[field.key] = { kind: 'no_longer_valid', reason: code };
+    }
+  }
+
+  const retiredFields = Object.entries(configuration)
+    .filter(([key, value]) => !known.has(key) && !isUnset(value))
+    .map(([key, value]) => ({ key, value }));
+
+  return { byField, retiredFields };
 }

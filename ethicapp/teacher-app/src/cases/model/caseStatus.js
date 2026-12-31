@@ -25,23 +25,23 @@
 // case without it (the cases other teachers share) is never "in-use" here:
 // its status describes its document only.
 
-export const CASE_STATUS_READY = "ready";
-export const CASE_STATUS_PROCESSING = "processing";
-export const CASE_STATUS_PDF_ERROR = "pdf-error";
-export const CASE_STATUS_IN_USE = "in-use";
+export const CASE_STATUS_READY = 'ready';
+export const CASE_STATUS_PROCESSING = 'processing';
+export const CASE_STATUS_PDF_ERROR = 'pdf-error';
+export const CASE_STATUS_IN_USE = 'in-use';
 
 // The render job statuses of pdf_render_jobs.
-const RENDER_FAILED = "failed";
-const RENDER_ACTIVE_STATUSES = new Set(["pending", "processing"]);
+const RENDER_FAILED = 'failed';
+const RENDER_ACTIVE_STATUSES = new Set(['pending', 'processing']);
 
 function caseIdOf(value) {
-    const id = Number(value);
-    return Number.isInteger(id) && id > 0 ? id : null;
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 function countOf(value) {
-    const count = Number(value);
-    return Number.isInteger(count) && count > 0 ? count : 0;
+  const count = Number(value);
+  return Number.isInteger(count) && count > 0 ? count : 0;
 }
 
 /**
@@ -57,37 +57,37 @@ function countOf(value) {
  *   that use the case, and 0 when the payload has no `usage`.
  */
 export function deriveCaseStatus(caseItem) {
-    const activityCount = countOf(caseItem?.usage?.activityCount);
-    const renderStatus = caseItem?.documentProcessing?.status;
+  const activityCount = countOf(caseItem?.usage?.activityCount);
+  const renderStatus = caseItem?.documentProcessing?.status;
 
-    let status = CASE_STATUS_READY;
-    if (activityCount > 0) {
-        status = CASE_STATUS_IN_USE;
-    } else if (renderStatus === RENDER_FAILED) {
-        status = CASE_STATUS_PDF_ERROR;
-    } else if (RENDER_ACTIVE_STATUSES.has(renderStatus)) {
-        status = CASE_STATUS_PROCESSING;
-    }
+  let status = CASE_STATUS_READY;
+  if (activityCount > 0) {
+    status = CASE_STATUS_IN_USE;
+  } else if (renderStatus === RENDER_FAILED) {
+    status = CASE_STATUS_PDF_ERROR;
+  } else if (RENDER_ACTIVE_STATUSES.has(renderStatus)) {
+    status = CASE_STATUS_PROCESSING;
+  }
 
-    return {
-        status,
-        activityCount,
-        shared:   caseItem?.visibility === "public" || caseItem?.public === true,
-        archived: caseItem?.archived === true,
-    };
+  return {
+    status,
+    activityCount,
+    shared:   caseItem?.visibility === 'public' || caseItem?.public === true,
+    archived: caseItem?.archived === true,
+  };
 }
 
 function isPreferredCopy(candidate, current) {
-    if (!current) {
-        return true;
-    }
-    // An active copy beats an archived one; then the newest.
-    const activeCandidate = candidate.archived !== true;
-    const activeCurrent = current.archived !== true;
-    if (activeCandidate !== activeCurrent) {
-        return activeCandidate;
-    }
-    return (caseIdOf(candidate.id) ?? 0) > (caseIdOf(current.id) ?? 0);
+  if (!current) {
+    return true;
+  }
+  // An active copy beats an archived one; then the newest.
+  const activeCandidate = candidate.archived !== true;
+  const activeCurrent = current.archived !== true;
+  if (activeCandidate !== activeCurrent) {
+    return activeCandidate;
+  }
+  return (caseIdOf(candidate.id) ?? 0) > (caseIdOf(current.id) ?? 0);
 }
 
 /**
@@ -104,17 +104,17 @@ function isPreferredCopy(candidate, current) {
  * @returns {Map<number, object>}
  */
 export function importedCopiesBySource(ownCases) {
-    const copies = new Map();
-    for (const caseItem of Array.isArray(ownCases) ? ownCases : []) {
-        const sourceId = caseIdOf(caseItem?.importedFromCaseId);
-        if (sourceId === null || sourceId === caseIdOf(caseItem.id)) {
-            continue;
-        }
-        if (isPreferredCopy(caseItem, copies.get(sourceId))) {
-            copies.set(sourceId, caseItem);
-        }
+  const copies = new Map();
+  for (const caseItem of Array.isArray(ownCases) ? ownCases : []) {
+    const sourceId = caseIdOf(caseItem?.importedFromCaseId);
+    if (sourceId === null || sourceId === caseIdOf(caseItem.id)) {
+      continue;
     }
-    return copies;
+    if (isPreferredCopy(caseItem, copies.get(sourceId))) {
+      copies.set(sourceId, caseItem);
+    }
+  }
+  return copies;
 }
 
 /**
@@ -123,5 +123,5 @@ export function importedCopiesBySource(ownCases) {
  * @param {Map<number, object>} copies - From `importedCopiesBySource`.
  */
 export function findImportedCopy(sharedCase, copies) {
-    return copies?.get(caseIdOf(sharedCase?.id)) || null;
+  return copies?.get(caseIdOf(sharedCase?.id)) || null;
 }

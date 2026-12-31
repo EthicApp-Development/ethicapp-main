@@ -6,34 +6,34 @@
 // the wizard's controller only wires them to the page.
 
 import {
-    isListedDesignAvailable,
-    isListedDesignValid,
-    listedDesignPhases,
-    listedDesignTitle,
-    phaseItems,
-} from "./listedDesign.js";
-import { isValidPhaseDuration } from "./phaseDuration.js";
-import { phaseEnabledServiceIds } from "./serviceConfigurationSummary.js";
+  isListedDesignAvailable,
+  isListedDesignValid,
+  listedDesignPhases,
+  listedDesignTitle,
+  phaseItems,
+} from './listedDesign.js';
+import { isValidPhaseDuration } from './phaseDuration.js';
+import { phaseEnabledServiceIds } from './serviceConfigurationSummary.js';
 
 // Rows shown before "Show more", and how many more each click adds.
 export const LAUNCH_LIST_PAGE_SIZE = 20;
 
 function timestampOf(value) {
-    if (value === null || value === undefined || value === "") {
-        return null;
-    }
-    const time = new Date(value).getTime();
-    return Number.isNaN(time) ? null : time;
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? null : time;
 }
 
 function designIdOf(value) {
-    const id = Number(value);
-    return Number.isInteger(id) ? id : null;
+  const id = Number(value);
+  return Number.isInteger(id) ? id : null;
 }
 
 /** The teacher's own design, not archived: what the launch list draws from. */
 function isOwnActiveDesign(design) {
-    return design?.userOwned === true && design.archived !== true;
+  return design?.userOwned === true && design.archived !== true;
 }
 
 /**
@@ -41,13 +41,13 @@ function isOwnActiveDesign(design) {
  * and valid.
  */
 export function isLaunchableDesign(design) {
-    return isOwnActiveDesign(design) && isListedDesignAvailable(design)
+  return isOwnActiveDesign(design) && isListedDesignAvailable(design)
         && isListedDesignValid(design);
 }
 
 /** The launchable designs among `designs`, in their original order. */
 export function launchableDesigns(designs) {
-    return (Array.isArray(designs) ? designs : []).filter(isLaunchableDesign);
+  return (Array.isArray(designs) ? designs : []).filter(isLaunchableDesign);
 }
 
 /**
@@ -58,10 +58,10 @@ export function launchableDesigns(designs) {
  * and the "With errors" filter does not list it.
  */
 export function countDesignsWithErrors(designs) {
-    return (Array.isArray(designs) ? designs : [])
-        .filter(design => isOwnActiveDesign(design) && isListedDesignAvailable(design)
+  return (Array.isArray(designs) ? designs : [])
+    .filter(design => isOwnActiveDesign(design) && isListedDesignAvailable(design)
             && !isListedDesignValid(design))
-        .length;
+    .length;
 }
 
 /**
@@ -72,23 +72,23 @@ export function countDesignsWithErrors(designs) {
  * @returns {Map<number, { count: number, lastLaunchedAt: string|null }>}
  */
 export function launchStatsByDesign(activities) {
-    const stats = new Map();
-    for (const activity of Array.isArray(activities) ? activities : []) {
-        const designId = designIdOf(activity?.designId ?? activity?.designid);
-        if (designId === null) {
-            continue;
-        }
-
-        const entry = stats.get(designId) || { count: 0, lastLaunchedAt: null };
-        entry.count += 1;
-        const time = timestampOf(activity.time);
-        const latest = timestampOf(entry.lastLaunchedAt);
-        if (time !== null && (latest === null || time > latest)) {
-            entry.lastLaunchedAt = activity.time;
-        }
-        stats.set(designId, entry);
+  const stats = new Map();
+  for (const activity of Array.isArray(activities) ? activities : []) {
+    const designId = designIdOf(activity?.designId ?? activity?.designid);
+    if (designId === null) {
+      continue;
     }
-    return stats;
+
+    const entry = stats.get(designId) || { count: 0, lastLaunchedAt: null };
+    entry.count += 1;
+    const time = timestampOf(activity.time);
+    const latest = timestampOf(entry.lastLaunchedAt);
+    if (time !== null && (latest === null || time > latest)) {
+      entry.lastLaunchedAt = activity.time;
+    }
+    stats.set(designId, entry);
+  }
+  return stats;
 }
 
 /**
@@ -96,8 +96,8 @@ export function launchStatsByDesign(activities) {
  * timestamp, or null when neither is known.
  */
 export function launchSortTime(design, stats) {
-    const launched = timestampOf(stats?.get(designIdOf(design?.id))?.lastLaunchedAt);
-    return launched !== null ? launched : timestampOf(design?.createdAt);
+  const launched = timestampOf(stats?.get(designIdOf(design?.id))?.lastLaunchedAt);
+  return launched !== null ? launched : timestampOf(design?.createdAt);
 }
 
 /**
@@ -106,39 +106,39 @@ export function launchSortTime(design, stats) {
  * ties and undated designs are broken by id, newest first.
  */
 export function orderDesignsForLaunch(designs, stats) {
-    return (Array.isArray(designs) ? designs : [])
-        .map(design => ({ design, time: launchSortTime(design, stats) }))
-        .sort((left, right) => {
-            if (left.time !== right.time) {
-                if (left.time === null) {
-                    return 1;
-                }
-                if (right.time === null) {
-                    return -1;
-                }
-                return right.time - left.time;
-            }
-            return (designIdOf(right.design?.id) ?? 0) - (designIdOf(left.design?.id) ?? 0);
-        })
-        .map(entry => entry.design);
+  return (Array.isArray(designs) ? designs : [])
+    .map(design => ({ design, time: launchSortTime(design, stats) }))
+    .sort((left, right) => {
+      if (left.time !== right.time) {
+        if (left.time === null) {
+          return 1;
+        }
+        if (right.time === null) {
+          return -1;
+        }
+        return right.time - left.time;
+      }
+      return (designIdOf(right.design?.id) ?? 0) - (designIdOf(left.design?.id) ?? 0);
+    })
+    .map(entry => entry.design);
 }
 
 /** Lowercase, trimmed, without accents: "Ética" and "etica" match. */
 export function normalizeSearchText(value) {
-    return String(value ?? "")
-        .normalize("NFD")
-        .replace(/\p{M}/gu, "")
-        .toLowerCase()
-        .trim();
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .trim();
 }
 
 function designSearchText(design) {
-    const tags = Array.isArray(design?.tags) ? design.tags.map(tag => tag?.label) : [];
-    return normalizeSearchText([
-        listedDesignTitle(design),
-        design?.associatedCase?.title,
-        ...tags,
-    ].filter(Boolean).join(" \u0000 "));
+  const tags = Array.isArray(design?.tags) ? design.tags.map(tag => tag?.label) : [];
+  return normalizeSearchText([
+    listedDesignTitle(design),
+    design?.associatedCase?.title,
+    ...tags,
+  ].filter(Boolean).join(' \u0000 '));
 }
 
 /**
@@ -146,12 +146,12 @@ function designSearchText(design) {
  * title, its case's title or one of its tags. An empty query matches all.
  */
 export function designMatchesLaunchSearch(design, query) {
-    const words = normalizeSearchText(query).split(/\s+/).filter(Boolean);
-    if (words.length === 0) {
-        return true;
-    }
-    const text = designSearchText(design);
-    return words.every(word => text.includes(word));
+  const words = normalizeSearchText(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) {
+    return true;
+  }
+  const text = designSearchText(design);
+  return words.every(word => text.includes(word));
 }
 
 /**
@@ -159,21 +159,21 @@ export function designMatchesLaunchSearch(design, query) {
  * it is not the current one. Empty for a missing or invalid date.
  */
 export function formatLaunchDate(value, uiLanguage, now = new Date()) {
-    const time = timestampOf(value);
-    if (time === null) {
-        return "";
-    }
-    const date = new Date(time);
-    const locale = String(uiLanguage || "en_US").replace("_", "-");
-    const options = { day: "numeric", month: "short" };
-    if (date.getFullYear() !== now.getFullYear()) {
-        options.year = "numeric";
-    }
-    try {
-        return new Intl.DateTimeFormat(locale, options).format(date);
-    } catch {
-        return date.toISOString().slice(0, 10);
-    }
+  const time = timestampOf(value);
+  if (time === null) {
+    return '';
+  }
+  const date = new Date(time);
+  const locale = String(uiLanguage || 'en_US').replace('_', '-');
+  const options = { day: 'numeric', month: 'short' };
+  if (date.getFullYear() !== now.getFullYear()) {
+    options.year = 'numeric';
+  }
+  try {
+    return new Intl.DateTimeFormat(locale, options).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
 }
 
 /**
@@ -182,59 +182,59 @@ export function formatLaunchDate(value, uiLanguage, now = new Date()) {
  * launched", else "Never launched".
  */
 export function launchSummary(design, stats, formatDate) {
-    const entry = stats?.get(designIdOf(design?.id));
-    if (entry && entry.count > 0) {
-        return {
-            key: entry.count === 1
-                ? "launch_wizard_launched_one"
-                : "launch_wizard_launched_other",
-            params: { count: entry.count, date: formatDate(entry.lastLaunchedAt) },
-        };
-    }
+  const entry = stats?.get(designIdOf(design?.id));
+  if (entry && entry.count > 0) {
+    return {
+      key: entry.count === 1
+        ? 'launch_wizard_launched_one'
+        : 'launch_wizard_launched_other',
+      params: { count: entry.count, date: formatDate(entry.lastLaunchedAt) },
+    };
+  }
 
-    const created = formatDate(design?.createdAt);
-    return created
-        ? { key: "launch_wizard_created_never_launched", params: { date: created } }
-        : { key: "launch_wizard_never_launched", params: {} };
+  const created = formatDate(design?.createdAt);
+  return created
+    ? { key: 'launch_wizard_created_never_launched', params: { date: created } }
+    : { key: 'launch_wizard_never_launched', params: {} };
 }
 
 /** The translation key for "n phases". */
 export function phaseCountKey(count) {
-    return count === 1 ? "launch_wizard_phases_one" : "launch_wizard_phases_other";
+  return count === 1 ? 'launch_wizard_phases_one' : 'launch_wizard_phases_other';
 }
 
 /**
  * One row of the list: the design and what the row shows about it.
  */
 export function buildLaunchRow(design, stats, formatDate) {
-    const phaseCount = listedDesignPhases(design).length;
-    return {
-        id:             design.id,
-        design,
-        title:          listedDesignTitle(design),
-        caseTitle:      design?.associatedCase?.title || "",
-        phaseCount,
-        phaseCountKey:  phaseCountKey(phaseCount),
-        usesAiServices: design?.usesAiServices === true,
-        summary:        launchSummary(design, stats, formatDate),
-    };
+  const phaseCount = listedDesignPhases(design).length;
+  return {
+    id:             design.id,
+    design,
+    title:          listedDesignTitle(design),
+    caseTitle:      design?.associatedCase?.title || '',
+    phaseCount,
+    phaseCountKey:  phaseCountKey(phaseCount),
+    usesAiServices: design?.usesAiServices === true,
+    summary:        launchSummary(design, stats, formatDate),
+  };
 }
 
 /**
  * The rows of the list: the launchable designs in launch order, narrowed by
  * the search. `total` counts the launchable designs before the search.
  */
-export function buildLaunchList(designs, activities, { query = "", formatDate = () => "" } = {}) {
-    const stats = launchStatsByDesign(activities);
-    const ordered = orderDesignsForLaunch(launchableDesigns(designs), stats);
-    return {
-        stats,
-        total:             ordered.length,
-        designsWithErrors: countDesignsWithErrors(designs),
-        rows:              ordered
-            .filter(design => designMatchesLaunchSearch(design, query))
-            .map(design => buildLaunchRow(design, stats, formatDate)),
-    };
+export function buildLaunchList(designs, activities, { query = '', formatDate = () => '' } = {}) {
+  const stats = launchStatsByDesign(activities);
+  const ordered = orderDesignsForLaunch(launchableDesigns(designs), stats);
+  return {
+    stats,
+    total:             ordered.length,
+    designsWithErrors: countDesignsWithErrors(designs),
+    rows:              ordered
+      .filter(design => designMatchesLaunchSearch(design, query))
+      .map(design => buildLaunchRow(design, stats, formatDate)),
+  };
 }
 
 /**
@@ -244,27 +244,27 @@ export function buildLaunchList(designs, activities, { query = "", formatDate = 
  * services, named by `serviceName(id)` (null when it has no name).
  */
 export function describeDesignPhases(design, serviceName = () => null) {
-    return listedDesignPhases(design).map((phase, index) => {
-        const isTeam = phase?.mode === "team";
-        const size = Number(phase?.stdntAmount);
-        const groupSize = isTeam && Number.isInteger(size) && size > 0 ? size : null;
-        const questionCount = phaseItems(phase).length;
-        const minutes = phase?.durationMinutes;
-        return {
-            number:           index + 1,
-            isTeam,
-            groupSize,
-            chat:             isTeam && phase?.chat === true,
-            questionCount,
-            questionCountKey: questionCountKey(questionCount),
-            durationMinutes:  isValidPhaseDuration(minutes) ? minutes : null,
-            services:         phaseEnabledServiceIds(phase)
-                .map(id => ({ id, name: serviceName(id) })),
-        };
-    });
+  return listedDesignPhases(design).map((phase, index) => {
+    const isTeam = phase?.mode === 'team';
+    const size = Number(phase?.stdntAmount);
+    const groupSize = isTeam && Number.isInteger(size) && size > 0 ? size : null;
+    const questionCount = phaseItems(phase).length;
+    const minutes = phase?.durationMinutes;
+    return {
+      number:           index + 1,
+      isTeam,
+      groupSize,
+      chat:             isTeam && phase?.chat === true,
+      questionCount,
+      questionCountKey: questionCountKey(questionCount),
+      durationMinutes:  isValidPhaseDuration(minutes) ? minutes : null,
+      services:         phaseEnabledServiceIds(phase)
+        .map(id => ({ id, name: serviceName(id) })),
+    };
+  });
 }
 
 /** The translation key for "n questions". */
 export function questionCountKey(count) {
-    return count === 1 ? "launch_wizard_questions_one" : "launch_wizard_questions_other";
+  return count === 1 ? 'launch_wizard_questions_one' : 'launch_wizard_questions_other';
 }

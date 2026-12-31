@@ -11,44 +11,44 @@
 // checks that both locales translate each one. A code the page does not
 // know reads as an unexpected error, an unknown outcome or another reason.
 
-import { casesLibraryTarget } from "../../cases/caseLinks.js";
-import { designsLibraryTarget, targetHref } from "../../designs/designLinks.js";
+import { casesLibraryTarget } from '../../cases/caseLinks.js';
+import { designsLibraryTarget, targetHref } from '../../designs/designLinks.js';
 
 import {
-    TAKEOUT_IMPORT_ERROR_CODES,
-    TAKEOUT_IMPORT_OUTCOME_CODES,
-    TAKEOUT_IMPORT_REASON_CODES,
-    TAKEOUT_IMPORT_STAGES,
-} from "./takeoutImportCodes.js";
+  TAKEOUT_IMPORT_ERROR_CODES,
+  TAKEOUT_IMPORT_OUTCOME_CODES,
+  TAKEOUT_IMPORT_REASON_CODES,
+  TAKEOUT_IMPORT_STAGES,
+} from './takeoutImportCodes.js';
 
 export {
-    TAKEOUT_IMPORT_ERROR_CODES,
-    TAKEOUT_IMPORT_OUTCOME_CODES,
-    TAKEOUT_IMPORT_REASON_CODES,
-    TAKEOUT_IMPORT_STAGES,
+  TAKEOUT_IMPORT_ERROR_CODES,
+  TAKEOUT_IMPORT_OUTCOME_CODES,
+  TAKEOUT_IMPORT_REASON_CODES,
+  TAKEOUT_IMPORT_STAGES,
 };
 
 export const TAKEOUT_IMPORT_STATE = Object.freeze({
-    NONE:        "none",
-    IN_PROGRESS: "in_progress",
-    COMPLETED:   "completed",
-    FAILED:      "failed",
+  NONE:        'none',
+  IN_PROGRESS: 'in_progress',
+  COMPLETED:   'completed',
+  FAILED:      'failed',
 });
 
-export const TAKEOUT_IMPORT_UNKNOWN_ERROR_KEY = "takeout_import_error_unknown";
-export const TAKEOUT_IMPORT_UPLOAD_ERROR_KEY = "takeout_import_upload_error";
-export const TAKEOUT_IMPORT_NETWORK_ERROR_KEY = "takeout_import_upload_network_error";
+export const TAKEOUT_IMPORT_UNKNOWN_ERROR_KEY = 'takeout_import_error_unknown';
+export const TAKEOUT_IMPORT_UPLOAD_ERROR_KEY = 'takeout_import_upload_error';
+export const TAKEOUT_IMPORT_NETWORK_ERROR_KEY = 'takeout_import_upload_network_error';
 // A 413 without a code: an edge or proxy in front of the route refused the
 // body, under a limit of its own that the page does not know.
-export const TAKEOUT_IMPORT_REFUSED_TOO_LARGE_KEY = "takeout_import_upload_refused_too_large";
+export const TAKEOUT_IMPORT_REFUSED_TOO_LARGE_KEY = 'takeout_import_upload_refused_too_large';
 
 const ERROR_CODES = new Set(TAKEOUT_IMPORT_ERROR_CODES);
 const OUTCOME_CODES = new Set(TAKEOUT_IMPORT_OUTCOME_CODES);
 const REASON_CODES = new Set(TAKEOUT_IMPORT_REASON_CODES);
-const IN_PROGRESS_STATUSES = new Set(["uploaded", "processing"]);
+const IN_PROGRESS_STATUSES = new Set(['uploaded', 'processing']);
 // Refusals that the same file would get again.
-const FILE_REFUSALS = new Set(["IMPERSONATION_NOT_ALLOWED", "INVALID_FILE_TYPE",
-    "PACKAGE_TOO_LARGE"]);
+const FILE_REFUSALS = new Set(['IMPERSONATION_NOT_ALLOWED', 'INVALID_FILE_TYPE',
+  'PACKAGE_TOO_LARGE']);
 
 // Imported items exist in the teacher's account under a new or the same
 // UUID. The cases and designs pages are reached by numeric id only, and the
@@ -56,22 +56,22 @@ const FILE_REFUSALS = new Set(["IMPERSONATION_NOT_ALLOWED", "INVALID_FILE_TYPE",
 // the Archived tab when the item is archived (an import keeps the package's
 // `archived`), which the summary does not say. The section looks it up in
 // the teacher's archived cases and designs; until it knows, no link.
-const LINKED_OUTCOMES = new Set(["imported", "imported-as-copy"]);
+const LINKED_OUTCOMES = new Set(['imported', 'imported-as-copy']);
 const ITEM_PAGES = Object.freeze({
-    cases: {
-        active:   targetHref(casesLibraryTarget()),
-        archived: targetHref(casesLibraryTarget({ tab: "archived" })),
-    },
-    designs: {
-        active:   targetHref(designsLibraryTarget()),
-        archived: targetHref(designsLibraryTarget({ tab: "archived" })),
-    },
+  cases: {
+    active:   targetHref(casesLibraryTarget()),
+    archived: targetHref(casesLibraryTarget({ tab: 'archived' })),
+  },
+  designs: {
+    active:   targetHref(designsLibraryTarget()),
+    archived: targetHref(designsLibraryTarget({ tab: 'archived' })),
+  },
 });
 
-const SUMMARY_KINDS = Object.freeze(["cases", "designs", "activities"]);
+const SUMMARY_KINDS = Object.freeze(['cases', 'designs', 'activities']);
 
 function kebabToSnake(code) {
-    return code.replaceAll("-", "_");
+  return code.replaceAll('-', '_');
 }
 
 /**
@@ -80,20 +80,20 @@ function kebabToSnake(code) {
  * @returns {string} One of TAKEOUT_IMPORT_STATE.
  */
 export function takeoutImportState(item) {
-    if (!item || typeof item !== "object") {
-        return TAKEOUT_IMPORT_STATE.NONE;
-    }
-    if (IN_PROGRESS_STATUSES.has(item.status)) {
-        return TAKEOUT_IMPORT_STATE.IN_PROGRESS;
-    }
-    if (item.status === "completed") {
-        return TAKEOUT_IMPORT_STATE.COMPLETED;
-    }
-    if (item.status === "failed") {
-        return TAKEOUT_IMPORT_STATE.FAILED;
-    }
-    // A status this page does not know yet: the teacher can upload again.
+  if (!item || typeof item !== 'object') {
     return TAKEOUT_IMPORT_STATE.NONE;
+  }
+  if (IN_PROGRESS_STATUSES.has(item.status)) {
+    return TAKEOUT_IMPORT_STATE.IN_PROGRESS;
+  }
+  if (item.status === 'completed') {
+    return TAKEOUT_IMPORT_STATE.COMPLETED;
+  }
+  if (item.status === 'failed') {
+    return TAKEOUT_IMPORT_STATE.FAILED;
+  }
+  // A status this page does not know yet: the teacher can upload again.
+  return TAKEOUT_IMPORT_STATE.NONE;
 }
 
 /**
@@ -101,9 +101,9 @@ export function takeoutImportState(item) {
  * @param {unknown} code
  */
 export function takeoutImportErrorKey(code) {
-    return typeof code === "string" && ERROR_CODES.has(code)
-        ? `takeout_import_error_${code.toLowerCase()}`
-        : TAKEOUT_IMPORT_UNKNOWN_ERROR_KEY;
+  return typeof code === 'string' && ERROR_CODES.has(code)
+    ? `takeout_import_error_${code.toLowerCase()}`
+    : TAKEOUT_IMPORT_UNKNOWN_ERROR_KEY;
 }
 
 /**
@@ -111,9 +111,9 @@ export function takeoutImportErrorKey(code) {
  * @param {unknown} outcome
  */
 export function takeoutImportOutcomeKey(outcome) {
-    return typeof outcome === "string" && OUTCOME_CODES.has(outcome)
-        ? `takeout_import_outcome_${kebabToSnake(outcome)}`
-        : "takeout_import_outcome_unknown";
+  return typeof outcome === 'string' && OUTCOME_CODES.has(outcome)
+    ? `takeout_import_outcome_${kebabToSnake(outcome)}`
+    : 'takeout_import_outcome_unknown';
 }
 
 /**
@@ -122,9 +122,9 @@ export function takeoutImportOutcomeKey(outcome) {
  * @param {unknown} outcome
  */
 export function takeoutImportTotalKey(outcome) {
-    return typeof outcome === "string" && OUTCOME_CODES.has(outcome)
-        ? `takeout_import_total_${kebabToSnake(outcome)}`
-        : "takeout_import_outcome_unknown";
+  return typeof outcome === 'string' && OUTCOME_CODES.has(outcome)
+    ? `takeout_import_total_${kebabToSnake(outcome)}`
+    : 'takeout_import_outcome_unknown';
 }
 
 /**
@@ -132,9 +132,9 @@ export function takeoutImportTotalKey(outcome) {
  * @param {unknown} reason
  */
 export function takeoutImportReasonKey(reason) {
-    return typeof reason === "string" && REASON_CODES.has(reason)
-        ? `takeout_import_reason_${kebabToSnake(reason)}`
-        : "takeout_import_reason_unknown";
+  return typeof reason === 'string' && REASON_CODES.has(reason)
+    ? `takeout_import_reason_${kebabToSnake(reason)}`
+    : 'takeout_import_reason_unknown';
 }
 
 /**
@@ -143,14 +143,14 @@ export function takeoutImportReasonKey(reason) {
  * @param {unknown} stage
  */
 export function takeoutImportStageKey(stage) {
-    return TAKEOUT_IMPORT_STAGES.includes(stage)
-        ? `takeout_import_stage_${stage}`
-        : "takeout_import_stage_waiting";
+  return TAKEOUT_IMPORT_STAGES.includes(stage)
+    ? `takeout_import_stage_${stage}`
+    : 'takeout_import_stage_waiting';
 }
 
 function countOf(value) {
-    const number = Number(value);
-    return Number.isFinite(number) && number >= 0 ? Math.floor(number) : null;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? Math.floor(number) : null;
 }
 
 /**
@@ -160,15 +160,15 @@ function countOf(value) {
  * @returns {{ processed: number, total: number|null, percent: number|null }}
  */
 export function takeoutImportProgress(item) {
-    const processed = countOf(item?.processedItems) ?? 0;
-    const total = item?.totalItems === null || item?.totalItems === undefined
-        ? null
-        : countOf(item.totalItems);
-    if (total === null || total === 0) {
-        return { processed, total, percent: null };
-    }
-    const percent = Math.round(Math.min(processed, total) / total * 100);
-    return { processed, total, percent };
+  const processed = countOf(item?.processedItems) ?? 0;
+  const total = item?.totalItems === null || item?.totalItems === undefined
+    ? null
+    : countOf(item.totalItems);
+  if (total === null || total === 0) {
+    return { processed, total, percent: null };
+  }
+  const percent = Math.round(Math.min(processed, total) / total * 100);
+  return { processed, total, percent };
 }
 
 /**
@@ -178,13 +178,13 @@ export function takeoutImportProgress(item) {
  * @returns {number|null}
  */
 export function uploadPercent(event) {
-    const loaded = Number(event?.loaded);
-    const total = Number(event?.total);
-    if (event?.lengthComputable === false || !Number.isFinite(loaded)
+  const loaded = Number(event?.loaded);
+  const total = Number(event?.total);
+  if (event?.lengthComputable === false || !Number.isFinite(loaded)
         || !Number.isFinite(total) || total <= 0) {
-        return null;
-    }
-    return Math.round(Math.min(Math.max(loaded, 0), total) / total * 100);
+    return null;
+  }
+  return Math.round(Math.min(Math.max(loaded, 0), total) / total * 100);
 }
 
 /**
@@ -195,17 +195,17 @@ export function uploadPercent(event) {
  * @returns {"not_zip"|"too_large"|null}
  */
 export function takeoutImportFileProblem(file, maxBytes) {
-    if (!file) {
-        return null;
-    }
-    if (!/\.zip$/iu.test(String(file.name ?? ""))) {
-        return "not_zip";
-    }
-    if (typeof maxBytes === "number" && Number.isFinite(maxBytes)
-        && Number(file.size) > maxBytes) {
-        return "too_large";
-    }
+  if (!file) {
     return null;
+  }
+  if (!/\.zip$/iu.test(String(file.name ?? ''))) {
+    return 'not_zip';
+  }
+  if (typeof maxBytes === 'number' && Number.isFinite(maxBytes)
+        && Number(file.size) > maxBytes) {
+    return 'too_large';
+  }
+  return null;
 }
 
 /**
@@ -234,88 +234,88 @@ export function takeoutImportFileProblem(file, maxBytes) {
  *   clearFile: boolean }}
  */
 export function takeoutImportUploadFailure(rejection, maxBytes = null) {
-    const status = Number(rejection?.status);
-    const data = rejection?.data && typeof rejection.data === "object" ? rejection.data : {};
-    const code = typeof data.code === "string" ? data.code : null;
-    const limit = typeof data.maxBytes === "number" ? data.maxBytes : maxBytes;
-    const failure = {
-        key:       TAKEOUT_IMPORT_UPLOAD_ERROR_KEY,
-        code,
-        maxBytes:  limit,
-        import:    null,
-        type:      "danger",
-        expected:  true,
-        clearFile: false,
-    };
+  const status = Number(rejection?.status);
+  const data = rejection?.data && typeof rejection.data === 'object' ? rejection.data : {};
+  const code = typeof data.code === 'string' ? data.code : null;
+  const limit = typeof data.maxBytes === 'number' ? data.maxBytes : maxBytes;
+  const failure = {
+    key:       TAKEOUT_IMPORT_UPLOAD_ERROR_KEY,
+    code,
+    maxBytes:  limit,
+    import:    null,
+    type:      'danger',
+    expected:  true,
+    clearFile: false,
+  };
 
-    if (status === 413) {
-        return code === "PACKAGE_TOO_LARGE"
-            ? { ...failure, key: takeoutImportErrorKey(code), clearFile: true }
-            : { ...failure, key: TAKEOUT_IMPORT_REFUSED_TOO_LARGE_KEY, clearFile: true };
-    }
-    if (status === -1 || status === 0) {
-        return { ...failure, key: TAKEOUT_IMPORT_NETWORK_ERROR_KEY, expected: false };
-    }
-    if (code === "IMPORT_IN_PROGRESS") {
-        return {
-            ...failure,
-            key:       takeoutImportErrorKey(code),
-            type:      "warning",
-            import:    data.import && typeof data.import === "object" ? data.import : null,
-            clearFile: true,
-        };
-    }
-    if (code !== null && ERROR_CODES.has(code)) {
-        return {
-            ...failure,
-            key:       takeoutImportErrorKey(code),
-            type:      code === "IMPERSONATION_NOT_ALLOWED" ? "warning" : "danger",
-            clearFile: FILE_REFUSALS.has(code),
-        };
-    }
-    return { ...failure, expected: false };
+  if (status === 413) {
+    return code === 'PACKAGE_TOO_LARGE'
+      ? { ...failure, key: takeoutImportErrorKey(code), clearFile: true }
+      : { ...failure, key: TAKEOUT_IMPORT_REFUSED_TOO_LARGE_KEY, clearFile: true };
+  }
+  if (status === -1 || status === 0) {
+    return { ...failure, key: TAKEOUT_IMPORT_NETWORK_ERROR_KEY, expected: false };
+  }
+  if (code === 'IMPORT_IN_PROGRESS') {
+    return {
+      ...failure,
+      key:       takeoutImportErrorKey(code),
+      type:      'warning',
+      import:    data.import && typeof data.import === 'object' ? data.import : null,
+      clearFile: true,
+    };
+  }
+  if (code !== null && ERROR_CODES.has(code)) {
+    return {
+      ...failure,
+      key:       takeoutImportErrorKey(code),
+      type:      code === 'IMPERSONATION_NOT_ALLOWED' ? 'warning' : 'danger',
+      clearFile: FILE_REFUSALS.has(code),
+    };
+  }
+  return { ...failure, expected: false };
 }
 
 function textOf(value) {
-    return typeof value === "string" ? value : "";
+  return typeof value === 'string' ? value : '';
 }
 
 function listOf(value) {
-    return Array.isArray(value) ? value : [];
+  return Array.isArray(value) ? value : [];
 }
 
 function droppedTagRows(tags) {
-    return listOf(tags).map(tag => ({
-        code: [tag?.taxonomyCode, tag?.categoryCode, tag?.tagCode]
-            .map(textOf).filter(Boolean).join(" / "),
-        reasonKey: takeoutImportReasonKey(tag?.reason),
-    }));
+  return listOf(tags).map(tag => ({
+    code: [tag?.taxonomyCode, tag?.categoryCode, tag?.tagCode]
+      .map(textOf).filter(Boolean).join(' / '),
+    reasonKey: takeoutImportReasonKey(tag?.reason),
+  }));
 }
 
 // The page an item links to: its tab of the cases or designs page, once the
 // section knows the teacher's archived UUIDs of that kind; null before, and
 // for items that were not imported.
 function itemLink(kind, outcome, uuid, archivedUuids) {
-    if (!LINKED_OUTCOMES.has(outcome) || !uuid || !(archivedUuids instanceof Set)) {
-        return null;
-    }
-    return archivedUuids.has(uuid) ? ITEM_PAGES[kind].archived : ITEM_PAGES[kind].active;
+  if (!LINKED_OUTCOMES.has(outcome) || !uuid || !(archivedUuids instanceof Set)) {
+    return null;
+  }
+  return archivedUuids.has(uuid) ? ITEM_PAGES[kind].archived : ITEM_PAGES[kind].active;
 }
 
 function itemRow(entry, kind, archivedUuids) {
-    const outcome = textOf(entry?.outcome);
-    return {
-        title:      textOf(entry?.title),
-        outcome,
-        outcomeKey: takeoutImportOutcomeKey(outcome),
-        failed:     outcome === "failed",
-        reasons:    listOf(entry?.reasons).map(code => ({
-            code: textOf(code),
-            key:  takeoutImportReasonKey(code),
-        })),
-        droppedTags: droppedTagRows(entry?.droppedTags),
-        link:        itemLink(kind, outcome, textOf(entry?.uuid), archivedUuids),
-    };
+  const outcome = textOf(entry?.outcome);
+  return {
+    title:      textOf(entry?.title),
+    outcome,
+    outcomeKey: takeoutImportOutcomeKey(outcome),
+    failed:     outcome === 'failed',
+    reasons:    listOf(entry?.reasons).map(code => ({
+      code: textOf(code),
+      key:  takeoutImportReasonKey(code),
+    })),
+    droppedTags: droppedTagRows(entry?.droppedTags),
+    link:        itemLink(kind, outcome, textOf(entry?.uuid), archivedUuids),
+  };
 }
 
 // The findings of a design (upgrade warnings, completeness errors, document
@@ -323,38 +323,38 @@ function itemRow(entry, kind, archivedUuids) {
 // Pointers are the editor's, not translated here. The row counts them and
 // lists each code once.
 function designRow(entry, archivedUuids) {
-    const findings = [
-        ...listOf(entry?.upgradeWarnings),
-        ...listOf(entry?.completenessErrors),
-        ...listOf(entry?.documentErrors),
-    ];
-    return {
-        ...itemRow(entry, "designs", archivedUuids),
-        missingCaseTitle: entry?.missingCase ? textOf(entry.missingCase.title) : null,
-        findingsCount:    findings.length,
-        findingCodes:     [...new Set(findings.map(finding => textOf(finding?.code))
-            .filter(Boolean))],
-        unregisteredServiceIds: listOf(entry?.unregisteredServiceIds).map(textOf).filter(Boolean),
-    };
+  const findings = [
+    ...listOf(entry?.upgradeWarnings),
+    ...listOf(entry?.completenessErrors),
+    ...listOf(entry?.documentErrors),
+  ];
+  return {
+    ...itemRow(entry, 'designs', archivedUuids),
+    missingCaseTitle: entry?.missingCase ? textOf(entry.missingCase.title) : null,
+    findingsCount:    findings.length,
+    findingCodes:     [...new Set(findings.map(finding => textOf(finding?.code))
+      .filter(Boolean))],
+    unregisteredServiceIds: listOf(entry?.unregisteredServiceIds).map(textOf).filter(Boolean),
+  };
 }
 
 function totalsOf(outcomeCounts) {
-    return SUMMARY_KINDS.map(kind => {
-        const counts = outcomeCounts?.[kind] && typeof outcomeCounts[kind] === "object"
-            ? outcomeCounts[kind]
-            : {};
-        return {
-            kind,
-            labelKey: `takeout_import_kind_${kind}`,
-            counts:   Object.entries(counts)
-                .map(([outcome, count]) => ({
-                    outcome,
-                    key:   takeoutImportTotalKey(outcome),
-                    count: countOf(count) ?? 0,
-                }))
-                .filter(entry => entry.count > 0),
-        };
-    });
+  return SUMMARY_KINDS.map(kind => {
+    const counts = outcomeCounts?.[kind] && typeof outcomeCounts[kind] === 'object'
+      ? outcomeCounts[kind]
+      : {};
+    return {
+      kind,
+      labelKey: `takeout_import_kind_${kind}`,
+      counts:   Object.entries(counts)
+        .map(([outcome, count]) => ({
+          outcome,
+          key:   takeoutImportTotalKey(outcome),
+          count: countOf(count) ?? 0,
+        }))
+        .filter(entry => entry.count > 0),
+    };
+  });
 }
 
 /**
@@ -364,9 +364,9 @@ function totalsOf(outcomeCounts) {
  * @param {object|null} summary
  */
 export function takeoutImportLinkedKinds(summary) {
-    const linked = list => listOf(list).some(entry =>
-        LINKED_OUTCOMES.has(entry?.outcome) && Boolean(textOf(entry?.uuid)));
-    return { cases: linked(summary?.cases), designs: linked(summary?.designs) };
+  const linked = list => listOf(list).some(entry =>
+    LINKED_OUTCOMES.has(entry?.outcome) && Boolean(textOf(entry?.uuid)));
+  return { cases: linked(summary?.cases), designs: linked(summary?.designs) };
 }
 
 /**
@@ -380,21 +380,21 @@ export function takeoutImportLinkedKinds(summary) {
  * @returns {object|null}
  */
 export function takeoutImportSummaryView(summary, archived = {}) {
-    if (!summary || typeof summary !== "object") {
-        return null;
-    }
-    const totals = totalsOf(summary.outcomeCounts);
-    const activities = totals.find(total => total.kind === "activities")
-        .counts.reduce((sum, entry) => sum + entry.count, 0);
-    const cases = listOf(summary.cases)
-        .map(entry => itemRow(entry, "cases", archived.cases ?? null));
-    const designs = listOf(summary.designs)
-        .map(entry => designRow(entry, archived.designs ?? null));
-    return {
-        totals,
-        cases,
-        designs,
-        activities,
-        empty: cases.length === 0 && designs.length === 0,
-    };
+  if (!summary || typeof summary !== 'object') {
+    return null;
+  }
+  const totals = totalsOf(summary.outcomeCounts);
+  const activities = totals.find(total => total.kind === 'activities')
+    .counts.reduce((sum, entry) => sum + entry.count, 0);
+  const cases = listOf(summary.cases)
+    .map(entry => itemRow(entry, 'cases', archived.cases ?? null));
+  const designs = listOf(summary.designs)
+    .map(entry => designRow(entry, archived.designs ?? null));
+  return {
+    totals,
+    cases,
+    designs,
+    activities,
+    empty: cases.length === 0 && designs.length === 0,
+  };
 }

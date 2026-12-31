@@ -9,8 +9,8 @@
 // is why this module imports nothing: Node loads it there as it is. The
 // type is spelled out for the same reason; that test also checks it.
 export const ITEM_CORRECTION_RULES = Object.freeze({
-    "semantic-differential": Object.freeze({
-        textFields: Object.freeze(["q_text", "l_pole", "r_pole"]),
-        defaults:   Object.freeze({ q_text_content_type: "text/plain" }),
-    }),
+  'semantic-differential': Object.freeze({
+    textFields: Object.freeze(['q_text', 'l_pole', 'r_pole']),
+    defaults:   Object.freeze({ q_text_content_type: 'text/plain' }),
+  }),
 });

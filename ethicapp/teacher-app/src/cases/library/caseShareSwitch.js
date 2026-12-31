@@ -4,18 +4,18 @@
 // one when the author cancels or the save fails. Used by the rows of the Cases
 // page; a case in use keeps its sharing editable (#1014).
 
-import { confirmCasePublication } from "../model/casePublication.js";
+import { confirmCasePublication } from '../model/casePublication.js';
 
-export const SHARE_SWITCH_CANCELLED = "cancelled";
-export const SHARE_SWITCH_SAVED = "saved";
-export const SHARE_SWITCH_FAILED = "failed";
+export const SHARE_SWITCH_CANCELLED = 'cancelled';
+export const SHARE_SWITCH_SAVED = 'saved';
+export const SHARE_SWITCH_FAILED = 'failed';
 
-const PUBLIC_VISIBILITY = "public";
-const PRIVATE_VISIBILITY = "private";
+const PUBLIC_VISIBILITY = 'public';
+const PRIVATE_VISIBILITY = 'private';
 
 function showVisibility(caseItem, visibility) {
-    caseItem.visibility = visibility;
-    caseItem.public = visibility === PUBLIC_VISIBILITY;
+  caseItem.visibility = visibility;
+  caseItem.public = visibility === PUBLIC_VISIBILITY;
 }
 
 /**
@@ -31,24 +31,24 @@ function showVisibility(caseItem, visibility) {
  *   tells the designs made private and those keeping the case.
  */
 export async function toggleCaseShareSwitch(caseItem, { confirm, updateVisibility }) {
-    const previousVisibility = caseItem.visibility || PRIVATE_VISIBILITY;
-    const nextVisibility = previousVisibility === PUBLIC_VISIBILITY
-        ? PRIVATE_VISIBILITY
-        : PUBLIC_VISIBILITY;
+  const previousVisibility = caseItem.visibility || PRIVATE_VISIBILITY;
+  const nextVisibility = previousVisibility === PUBLIC_VISIBILITY
+    ? PRIVATE_VISIBILITY
+    : PUBLIC_VISIBILITY;
 
-    if (!(await confirmCasePublication(previousVisibility, nextVisibility, confirm))) {
-        showVisibility(caseItem, previousVisibility);
-        return { outcome: SHARE_SWITCH_CANCELLED, previousVisibility };
-    }
+  if (!(await confirmCasePublication(previousVisibility, nextVisibility, confirm))) {
+    showVisibility(caseItem, previousVisibility);
+    return { outcome: SHARE_SWITCH_CANCELLED, previousVisibility };
+  }
 
-    showVisibility(caseItem, nextVisibility);
-    try {
-        const result = await updateVisibility(caseItem.id, nextVisibility);
-        caseItem.visibility = result.visibility;
-        caseItem.public = result.public;
-        return { outcome: SHARE_SWITCH_SAVED, previousVisibility, result };
-    } catch (error) {
-        showVisibility(caseItem, previousVisibility);
-        return { outcome: SHARE_SWITCH_FAILED, previousVisibility, error };
-    }
+  showVisibility(caseItem, nextVisibility);
+  try {
+    const result = await updateVisibility(caseItem.id, nextVisibility);
+    caseItem.visibility = result.visibility;
+    caseItem.public = result.public;
+    return { outcome: SHARE_SWITCH_SAVED, previousVisibility, result };
+  } catch (error) {
+    showVisibility(caseItem, previousVisibility);
+    return { outcome: SHARE_SWITCH_FAILED, previousVisibility, error };
+  }
 }

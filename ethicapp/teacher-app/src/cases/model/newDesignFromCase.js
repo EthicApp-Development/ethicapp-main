@@ -10,19 +10,19 @@
 // (backend/helpers/design-case-association.js): not archived, and the
 // teacher's own or public. `POST /designs` checks the case again (#924).
 
-import { newDesignTarget, targetHref } from "../../designs/designLinks.js";
+import { newDesignTarget, targetHref } from '../../designs/designLinks.js';
 
-export const NEW_DESIGN_CASE_PARAM = "caseId";
+export const NEW_DESIGN_CASE_PARAM = 'caseId';
 
 // Why the form did not preselect the case of the URL.
-export const NEW_DESIGN_CASE_ARCHIVED = "design_new_from_case_archived";
-export const NEW_DESIGN_CASE_NOT_AVAILABLE = "design_new_from_case_not_available";
-export const NEW_DESIGN_CASE_LOAD_FAILED = "design_new_from_case_load_failed";
+export const NEW_DESIGN_CASE_ARCHIVED = 'design_new_from_case_archived';
+export const NEW_DESIGN_CASE_NOT_AVAILABLE = 'design_new_from_case_not_available';
+export const NEW_DESIGN_CASE_LOAD_FAILED = 'design_new_from_case_load_failed';
 
 // A positive integer, or a string of digits that is one; null otherwise.
 function caseIdOf(value) {
-    const id = typeof value === "string" && /^[0-9]{1,15}$/u.test(value) ? Number(value) : value;
-    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  const id = typeof value === 'string' && /^[0-9]{1,15}$/u.test(value) ? Number(value) : value;
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
 /**
@@ -30,8 +30,8 @@ function caseIdOf(value) {
  * AngularJS app, or null for an invalid id.
  */
 export function newDesignFromCaseHref(caseId) {
-    const id = caseIdOf(caseId);
-    return id === null ? null : targetHref(newDesignTarget({ [NEW_DESIGN_CASE_PARAM]: id }));
+  const id = caseIdOf(caseId);
+  return id === null ? null : targetHref(newDesignTarget({ [NEW_DESIGN_CASE_PARAM]: id }));
 }
 
 /**
@@ -40,11 +40,11 @@ export function newDesignFromCaseHref(caseId) {
  * @returns {{ requested: boolean, caseId: number|null }}
  */
 export function requestedCaseFromSearch(search) {
-    const value = search?.[NEW_DESIGN_CASE_PARAM];
-    if (value === undefined || value === null || value === true || value === "") {
-        return { requested: false, caseId: null };
-    }
-    return { requested: true, caseId: caseIdOf(value) };
+  const value = search?.[NEW_DESIGN_CASE_PARAM];
+  if (value === undefined || value === null || value === true || value === '') {
+    return { requested: false, caseId: null };
+  }
+  return { requested: true, caseId: caseIdOf(value) };
 }
 
 /**
@@ -55,12 +55,12 @@ export function requestedCaseFromSearch(search) {
  * @param {number|string|null} teacherId - The id of the teacher's profile.
  */
 export function isCaseAssociable(caseItem, teacherId) {
-    if (!caseItem || caseItem.archived === true) {
-        return false;
-    }
-    const teacher = caseIdOf(teacherId);
-    const isOwn = teacher !== null && caseIdOf(caseItem.creator) === teacher;
-    return isOwn || caseItem.visibility === "public";
+  if (!caseItem || caseItem.archived === true) {
+    return false;
+  }
+  const teacher = caseIdOf(teacherId);
+  const isOwn = teacher !== null && caseIdOf(caseItem.creator) === teacher;
+  return isOwn || caseItem.visibility === 'public';
 }
 
 /**
@@ -70,14 +70,14 @@ export function isCaseAssociable(caseItem, teacherId) {
  * private or missing, as the server does.
  */
 export function newDesignCaseRefusalKey(caseItem, teacherId) {
-    if (isCaseAssociable(caseItem, teacherId)) {
-        return null;
-    }
-    const teacher = caseIdOf(teacherId);
-    const isOwn = teacher !== null && caseIdOf(caseItem?.creator) === teacher;
-    return isOwn && caseItem?.archived === true
-        ? NEW_DESIGN_CASE_ARCHIVED
-        : NEW_DESIGN_CASE_NOT_AVAILABLE;
+  if (isCaseAssociable(caseItem, teacherId)) {
+    return null;
+  }
+  const teacher = caseIdOf(teacherId);
+  const isOwn = teacher !== null && caseIdOf(caseItem?.creator) === teacher;
+  return isOwn && caseItem?.archived === true
+    ? NEW_DESIGN_CASE_ARCHIVED
+    : NEW_DESIGN_CASE_NOT_AVAILABLE;
 }
 
 /**
@@ -86,7 +86,7 @@ export function newDesignCaseRefusalKey(caseItem, teacherId) {
  * failed load.
  */
 export function newDesignCaseLoadErrorKey(error) {
-    return error?.status === 400 || error?.status === 404
-        ? NEW_DESIGN_CASE_NOT_AVAILABLE
-        : NEW_DESIGN_CASE_LOAD_FAILED;
+  return error?.status === 400 || error?.status === 404
+    ? NEW_DESIGN_CASE_NOT_AVAILABLE
+    : NEW_DESIGN_CASE_LOAD_FAILED;
 }

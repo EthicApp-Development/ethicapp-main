@@ -3,35 +3,35 @@
 // #733) supply the display text and the lifecycle notices, so both screens
 // say the same thing about the same settings.
 
-import { isUnset } from "@ethicapp/common/service-configuration-rules.js";
+import { isUnset } from '@ethicapp/common/service-configuration-rules.js';
 import {
-    buildFieldSections,
-    defaultText,
-    errorParameters,
-    settingNotices,
-} from "./serviceConfigurationForm.js";
+  buildFieldSections,
+  defaultText,
+  errorParameters,
+  settingNotices,
+} from './serviceConfigurationForm.js';
 
 function isPlainObject(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value);
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 /** The phase's enabled service ids, trimmed and without duplicates. */
 export function phaseEnabledServiceIds(phase) {
-    const enabled = phase?.externalServices?.enabledServiceIds;
-    const ids = [];
-    for (const id of Array.isArray(enabled) ? enabled : []) {
-        const trimmed = String(id).trim();
-        if (trimmed && !ids.includes(trimmed)) {
-            ids.push(trimmed);
-        }
+  const enabled = phase?.externalServices?.enabledServiceIds;
+  const ids = [];
+  for (const id of Array.isArray(enabled) ? enabled : []) {
+    const trimmed = String(id).trim();
+    if (trimmed && !ids.includes(trimmed)) {
+      ids.push(trimmed);
     }
-    return ids;
+  }
+  return ids;
 }
 
 /** What the phase stores for `serviceId` (#729), or `{}`. */
 export function phaseServiceConfiguration(phase, serviceId) {
-    const stored = phase?.externalServices?.configurations?.[serviceId];
-    return isPlainObject(stored) ? stored : {};
+  const stored = phase?.externalServices?.configurations?.[serviceId];
+  return isPlainObject(stored) ? stored : {};
 }
 
 /**
@@ -40,25 +40,25 @@ export function phaseServiceConfiguration(phase, serviceId) {
  * keeps the technical id under "Show details".
  */
 export function serviceDisplayName(service, language) {
-    return service?.ui?.translations?.[language]?.label
+  return service?.ui?.translations?.[language]?.label
         || service?.descriptor?.name
         || null;
 }
 
 function enumLabel(field, value) {
-    const entry = (field.validation?.entries || []).find(candidate => candidate.value === value);
-    return entry ? entry.label : String(value);
+  const entry = (field.validation?.entries || []).find(candidate => candidate.value === value);
+  return entry ? entry.label : String(value);
 }
 
 // `{ text, booleanValue }`: booleans are translated by the view.
 function displayValue(field, value) {
-    if (field.type === "boolean" && typeof value === "boolean") {
-        return { text: null, booleanValue: value };
-    }
-    if (field.type === "enum") {
-        return { text: enumLabel(field, value), booleanValue: null };
-    }
-    return { text: String(value), booleanValue: null };
+  if (field.type === 'boolean' && typeof value === 'boolean') {
+    return { text: null, booleanValue: value };
+  }
+  if (field.type === 'enum') {
+    return { text: enumLabel(field, value), booleanValue: null };
+  }
+  return { text: String(value), booleanValue: null };
 }
 
 /**
@@ -71,38 +71,38 @@ function displayValue(field, value) {
  * @returns {{ rows: object[], retiredFields: { key: string, value: * }[] }}
  */
 export function summarizeServiceSettings(fields, configuration = {}) {
-    const notices = settingNotices(fields, configuration);
-    const rows = [];
+  const notices = settingNotices(fields, configuration);
+  const rows = [];
 
-    for (const section of buildFieldSections(fields, configuration)) {
-        for (const field of section.fields) {
-            const value = configuration[field.key];
-            const isDefault = isUnset(value);
-            if (section.advanced && isDefault) {
-                continue;
-            }
-            const shown = isDefault
-                ? { text: defaultText(field) || null, booleanValue: null }
-                : displayValue(field, value);
-            if (isDefault && field.type === "boolean" && typeof field.default === "boolean") {
-                shown.text = null;
-                shown.booleanValue = field.default;
-            }
+  for (const section of buildFieldSections(fields, configuration)) {
+    for (const field of section.fields) {
+      const value = configuration[field.key];
+      const isDefault = isUnset(value);
+      if (section.advanced && isDefault) {
+        continue;
+      }
+      const shown = isDefault
+        ? { text: defaultText(field) || null, booleanValue: null }
+        : displayValue(field, value);
+      if (isDefault && field.type === 'boolean' && typeof field.default === 'boolean') {
+        shown.text = null;
+        shown.booleanValue = field.default;
+      }
 
-            rows.push({
-                key:         field.key,
-                label:       field.label,
-                group:       section.group,
-                ...(section.advanced ? { advanced: true } : {}),
-                isDefault,
-                ...shown,
-                notice:      notices.byField[field.key] || null,
-                errorParams: errorParameters(field),
-            });
-        }
+      rows.push({
+        key:         field.key,
+        label:       field.label,
+        group:       section.group,
+        ...(section.advanced ? { advanced: true } : {}),
+        isDefault,
+        ...shown,
+        notice:      notices.byField[field.key] || null,
+        errorParams: errorParameters(field),
+      });
     }
+  }
 
-    return { rows, retiredFields: notices.retiredFields };
+  return { rows, retiredFields: notices.retiredFields };
 }
 
 /**
@@ -111,11 +111,11 @@ export function summarizeServiceSettings(fields, configuration = {}) {
  * order, joined by " · ". Yes/no settings are left to the details.
  */
 export function compactSettingsLine(rows, limit = 3) {
-    return (Array.isArray(rows) ? rows : [])
-        .filter(row => typeof row?.text === "string" && row.text.trim() !== "")
-        .slice(0, limit)
-        .map(row => row.text.trim())
-        .join(" · ");
+  return (Array.isArray(rows) ? rows : [])
+    .filter(row => typeof row?.text === 'string' && row.text.trim() !== '')
+    .slice(0, limit)
+    .map(row => row.text.trim())
+    .join(' · ');
 }
 
 /**
@@ -123,10 +123,10 @@ export function compactSettingsLine(rows, limit = 3) {
  * provide labels: strings as they are, anything else as JSON.
  */
 export function storedSettingRows(configuration = {}) {
-    return Object.entries(configuration)
-        .filter(([, value]) => !isUnset(value))
-        .map(([key, value]) => ({
-            key,
-            text: typeof value === "string" ? value : JSON.stringify(value),
-        }));
+  return Object.entries(configuration)
+    .filter(([, value]) => !isUnset(value))
+    .map(([key, value]) => ({
+      key,
+      text: typeof value === 'string' ? value : JSON.stringify(value),
+    }));
 }

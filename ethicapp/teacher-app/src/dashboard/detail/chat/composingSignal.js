@@ -23,29 +23,29 @@
 // The contract's names and client timing. The server's copy is
 // ethicapp/backend/helpers/composing-signal.js; ethicapp-student keeps its
 // own. The tests check this copy against the server's.
-export const CHAT_COMPOSING_EVENT = "chatComposing";
-export const COMPOSING_KIND = "composing";
-export const STOPPED_KIND = "stopped";
+export const CHAT_COMPOSING_EVENT = 'chatComposing';
+export const COMPOSING_KIND = 'composing';
+export const STOPPED_KIND = 'stopped';
 export const COMPOSING_CLIENT_INTERVAL_MS = 5000;
 export const COMPOSING_IDLE_MS = 8000;
 
 function positiveInteger(value) {
-    const number = Number(value);
-    return Number.isInteger(number) && number > 0 ? number : null;
+  const number = Number(value);
+  return Number.isInteger(number) && number > 0 ? number : null;
 }
 
 function targetOf({ chatRoomId }) {
-    const id = positiveInteger(chatRoomId);
-    return id ? { chatRoomId: id } : null;
+  const id = positiveInteger(chatRoomId);
+  return id ? { chatRoomId: id } : null;
 }
 
 function sameTarget(left, right) {
-    return Boolean(left && right) && left.chatRoomId === right.chatRoomId;
+  return Boolean(left && right) && left.chatRoomId === right.chatRoomId;
 }
 
 const defaultTimers = {
-    setTimeout:   (callback, delay) => setTimeout(callback, delay),
-    clearTimeout: id => clearTimeout(id),
+  setTimeout:   (callback, delay) => setTimeout(callback, delay),
+  clearTimeout: id => clearTimeout(id),
 };
 
 /**
@@ -60,74 +60,74 @@ const defaultTimers = {
  *     dispose: Function }}
  */
 export function createComposingSignal({
-    timers = defaultTimers,
-    now = () => Date.now(),
-    intervalMs = COMPOSING_CLIENT_INTERVAL_MS,
-    idleMs = COMPOSING_IDLE_MS,
+  timers = defaultTimers,
+  now = () => Date.now(),
+  intervalMs = COMPOSING_CLIENT_INTERVAL_MS,
+  idleMs = COMPOSING_IDLE_MS,
 } = {}) {
-    // Where signals go now: `{ channel, target }`, or null while disabled.
-    let current = null;
-    // Where the last `composing` went, until its `stopped`.
-    let composingTo = null;
-    let lastComposingAt = -Infinity;
-    let lastEditAt = -Infinity;
-    let idleTimer = null;
-    let disposed = false;
+  // Where signals go now: `{ channel, target }`, or null while disabled.
+  let current = null;
+  // Where the last `composing` went, until its `stopped`.
+  let composingTo = null;
+  let lastComposingAt = -Infinity;
+  let lastEditAt = -Infinity;
+  let idleTimer = null;
+  let disposed = false;
 
-    function isConnected(channel) {
-        try {
-            return channel.isConnected() === true;
-        } catch {
-            return false;
-        }
+  function isConnected(channel) {
+    try {
+      return channel.isConnected() === true;
+    } catch {
+      return false;
     }
+  }
 
-    function emit({ channel, target }, kind) {
-        if (!isConnected(channel)) {
-            return false;
-        }
-        try {
-            channel.emit(CHAT_COMPOSING_EVENT, { chatRoomId: target.chatRoomId, kind });
-            return true;
-        } catch {
-            return false;
-        }
+  function emit({ channel, target }, kind) {
+    if (!isConnected(channel)) {
+      return false;
     }
-
-    function clearIdleTimer() {
-        if (idleTimer !== null) {
-            timers.clearTimeout(idleTimer);
-        }
-        idleTimer = null;
+    try {
+      channel.emit(CHAT_COMPOSING_EVENT, { chatRoomId: target.chatRoomId, kind });
+      return true;
+    } catch {
+      return false;
     }
+  }
 
-    function sendStopped() {
-        clearIdleTimer();
-        if (!composingTo) {
-            return;
-        }
-        const destination = composingTo;
-        composingTo = null;
-        emit(destination, STOPPED_KIND);
+  function clearIdleTimer() {
+    if (idleTimer !== null) {
+      timers.clearTimeout(idleTimer);
     }
+    idleTimer = null;
+  }
 
-    function scheduleIdle(delay) {
-        idleTimer = timers.setTimeout(() => {
-            idleTimer = null;
-            if (disposed || !composingTo) {
-                return;
-            }
-            const idleFor = now() - lastEditAt;
-            if (idleFor >= idleMs) {
-                sendStopped();
-            } else {
-                scheduleIdle(idleMs - idleFor);
-            }
-        }, delay);
+  function sendStopped() {
+    clearIdleTimer();
+    if (!composingTo) {
+      return;
     }
+    const destination = composingTo;
+    composingTo = null;
+    emit(destination, STOPPED_KIND);
+  }
 
-    return {
-        /**
+  function scheduleIdle(delay) {
+    idleTimer = timers.setTimeout(() => {
+      idleTimer = null;
+      if (disposed || !composingTo) {
+        return;
+      }
+      const idleFor = now() - lastEditAt;
+      if (idleFor >= idleMs) {
+        sendStopped();
+      } else {
+        scheduleIdle(idleMs - idleFor);
+      }
+    }, delay);
+  }
+
+  return {
+    /**
          * The chat's channel and target, whenever they may have changed. A
          * change while composing sends `stopped` to the previous target.
          *
@@ -139,58 +139,58 @@ export function createComposingSignal({
          * @param {boolean} options.enabled - The chat accepts the teacher's
          *     messages.
          */
-        update({ channel = null, chatRoomId, enabled = false } = {}) {
-            if (disposed) {
-                return;
-            }
-            const target = enabled && channel ? targetOf({ chatRoomId }) : null;
-            current = target ? { channel, target } : null;
+    update({ channel = null, chatRoomId, enabled = false } = {}) {
+      if (disposed) {
+        return;
+      }
+      const target = enabled && channel ? targetOf({ chatRoomId }) : null;
+      current = target ? { channel, target } : null;
 
-            const stillComposingHere = current
+      const stillComposingHere = current
                 && current.channel === composingTo?.channel
                 && sameTarget(current.target, composingTo?.target);
-            if (composingTo && !stillComposingHere) {
-                sendStopped();
-            }
-        },
+      if (composingTo && !stillComposingHere) {
+        sendStopped();
+      }
+    },
 
-        /** The draft changed; what it holds is none of this module's business. */
-        edited() {
-            if (disposed || !current) {
-                return;
-            }
-            const at = now();
-            lastEditAt = at;
+    /** The draft changed; what it holds is none of this module's business. */
+    edited() {
+      if (disposed || !current) {
+        return;
+      }
+      const at = now();
+      lastEditAt = at;
 
-            if (!composingTo) {
-                if (emit(current, COMPOSING_KIND)) {
-                    composingTo = current;
-                    lastComposingAt = at;
-                    scheduleIdle(idleMs);
-                }
-                return;
-            }
+      if (!composingTo) {
+        if (emit(current, COMPOSING_KIND)) {
+          composingTo = current;
+          lastComposingAt = at;
+          scheduleIdle(idleMs);
+        }
+        return;
+      }
 
-            if (at - lastComposingAt >= intervalMs && emit(composingTo, COMPOSING_KIND)) {
-                lastComposingAt = at;
-            }
-        },
+      if (at - lastComposingAt >= intervalMs && emit(composingTo, COMPOSING_KIND)) {
+        lastComposingAt = at;
+      }
+    },
 
-        /** The composer lost focus, or its message was submitted. */
-        stop() {
-            if (!disposed) {
-                sendStopped();
-            }
-        },
+    /** The composer lost focus, or its message was submitted. */
+    stop() {
+      if (!disposed) {
+        sendStopped();
+      }
+    },
 
-        /** Sends a pending `stopped` and cancels every timer. */
-        dispose() {
-            if (disposed) {
-                return;
-            }
-            sendStopped();
-            disposed = true;
-            current = null;
-        },
-    };
+    /** Sends a pending `stopped` and cancels every timer. */
+    dispose() {
+      if (disposed) {
+        return;
+      }
+      sendStopped();
+      disposed = true;
+      current = null;
+    },
+  };
 }

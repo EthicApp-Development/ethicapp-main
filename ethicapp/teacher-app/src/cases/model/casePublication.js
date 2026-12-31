@@ -4,9 +4,9 @@
 // and the edit page, and the share switch ask the author to confirm before a
 // case becomes public.
 
-import { caseAuthorsLine } from "./caseViewBuilder.js";
+import { caseAuthorsLine } from './caseViewBuilder.js';
 
-const PUBLIC_VISIBILITY = "public";
+const PUBLIC_VISIBILITY = 'public';
 
 /**
  * Whether a save makes a case public that was not public before. A new case
@@ -16,7 +16,7 @@ const PUBLIC_VISIBILITY = "public";
  * @returns {boolean}
  */
 export function isCasePublication(previousVisibility, nextVisibility) {
-    return nextVisibility === PUBLIC_VISIBILITY && previousVisibility !== PUBLIC_VISIBILITY;
+  return nextVisibility === PUBLIC_VISIBILITY && previousVisibility !== PUBLIC_VISIBILITY;
 }
 
 /**
@@ -29,16 +29,16 @@ export function isCasePublication(previousVisibility, nextVisibility) {
  * @returns {Promise<boolean>} Whether the save may go ahead.
  */
 export async function confirmCasePublication(previousVisibility, nextVisibility, confirm) {
-    if (!isCasePublication(previousVisibility, nextVisibility)) {
-        return true;
-    }
+  if (!isCasePublication(previousVisibility, nextVisibility)) {
+    return true;
+  }
 
-    try {
-        return (await confirm()) === true;
-    } catch (error) {
-        console.error("[confirmCasePublication] The confirmation dialog failed.", error);
-        return false;
-    }
+  try {
+    return (await confirm()) === true;
+  } catch (error) {
+    console.error('[confirmCasePublication] The confirmation dialog failed.', error);
+    return false;
+  }
 }
 
 /**
@@ -55,13 +55,13 @@ export async function confirmCasePublication(previousVisibility, nextVisibility,
  * }}
  */
 export function casePublicationSummary(caseItem) {
-    return {
-        title:         caseItem?.title || "",
-        authors:       caseAuthorsLine(caseItem),
-        languageCode:  caseItem?.languageCode || "",
-        visibilityKey: caseItem?.visibility === PUBLIC_VISIBILITY
-            ? "visibility_public"
-            : "visibility_private",
-        tags: Array.isArray(caseItem?.tags) ? caseItem.tags : [],
-    };
+  return {
+    title:         caseItem?.title || '',
+    authors:       caseAuthorsLine(caseItem),
+    languageCode:  caseItem?.languageCode || '',
+    visibilityKey: caseItem?.visibility === PUBLIC_VISIBILITY
+      ? 'visibility_public'
+      : 'visibility_private',
+    tags: Array.isArray(caseItem?.tags) ? caseItem.tags : [],
+  };
 }

@@ -9,21 +9,21 @@
 // `analysisSelection`, a map of service id to a boolean.
 
 /** The scope of the services the case form offers. */
-export const CASE_ANALYSIS_SCOPE = "case";
+export const CASE_ANALYSIS_SCOPE = 'case';
 
 /**
  * The options' mode for the "Add analysis" dialog: no switch, the services
  * are listed at once and choosing none blocks the confirmation.
  */
-export const CASE_ANALYSIS_OPTIONS_MODE_ADD = "add";
+export const CASE_ANALYSIS_OPTIONS_MODE_ADD = 'add';
 
 const SAVE_ERROR_KEYS = Object.freeze({
-    CASE_ANALYSIS_SERVICE_INVALID: "case_analysis_save_invalid",
+  CASE_ANALYSIS_SERVICE_INVALID: 'case_analysis_save_invalid',
 });
 
 function selectionOf(formModel) {
-    const selection = formModel?.analysisSelection;
-    return selection && typeof selection === "object" ? selection : {};
+  const selection = formModel?.analysisSelection;
+  return selection && typeof selection === 'object' ? selection : {};
 }
 
 /**
@@ -32,21 +32,21 @@ function selectionOf(formModel) {
  * is off, so turning it off drops the choice without clearing the boxes.
  */
 export function selectedCaseAnalysisServiceIds(formModel, services = null) {
-    if (formModel?.analysisEnabled !== true) {
-        return [];
-    }
+  if (formModel?.analysisEnabled !== true) {
+    return [];
+  }
 
-    const selection = selectionOf(formModel);
-    const candidateIds = Array.isArray(services)
-        ? services.map(service => service?.id)
-        : Object.keys(selection);
+  const selection = selectionOf(formModel);
+  const candidateIds = Array.isArray(services)
+    ? services.map(service => service?.id)
+    : Object.keys(selection);
 
-    return candidateIds.filter(id => typeof id === "string" && selection[id] === true);
+  return candidateIds.filter(id => typeof id === 'string' && selection[id] === true);
 }
 
 /** Whether the switch is on with no service chosen, which blocks the save. */
 export function hasMissingCaseAnalysisSelection(formModel) {
-    return formModel?.analysisEnabled === true
+  return formModel?.analysisEnabled === true
         && selectedCaseAnalysisServiceIds(formModel).length === 0;
 }
 
@@ -55,13 +55,13 @@ export function hasMissingCaseAnalysisSelection(formModel) {
  * being usable is never sent.
  */
 export function pruneCaseAnalysisSelection(selection, services) {
-    const offeredIds = new Set((Array.isArray(services) ? services : [])
-        .map(service => service?.id));
+  const offeredIds = new Set((Array.isArray(services) ? services : [])
+    .map(service => service?.id));
 
-    return Object.fromEntries(Object.entries(selection && typeof selection === "object"
-        ? selection
-        : {})
-        .filter(([id, chosen]) => chosen === true && offeredIds.has(id)));
+  return Object.fromEntries(Object.entries(selection && typeof selection === 'object'
+    ? selection
+    : {})
+    .filter(([id, chosen]) => chosen === true && offeredIds.has(id)));
 }
 
 /**
@@ -69,36 +69,36 @@ export function pruneCaseAnalysisSelection(selection, services) {
  * nothing is chosen. The API then creates the case without analyses.
  */
 export function caseAnalysisServiceIdsPayload(formModel) {
-    const serviceIds = selectedCaseAnalysisServiceIds(formModel);
-    return serviceIds.length > 0 ? JSON.stringify(serviceIds) : null;
+  const serviceIds = selectedCaseAnalysisServiceIds(formModel);
+  return serviceIds.length > 0 ? JSON.stringify(serviceIds) : null;
 }
 
 function serviceTranslations(service, language) {
-    return service?.ui?.translations?.[language] || null;
+  return service?.ui?.translations?.[language] || null;
 }
 
 /** A service's name in `language`, from its UI translations, else its id. */
 export function caseAnalysisServiceLabel(service, language) {
-    return serviceTranslations(service, language)?.label
+  return serviceTranslations(service, language)?.label
         || service?.descriptor?.name
         || service?.id
-        || "";
+        || '';
 }
 
 /** A service's description in `language`, or an empty string. */
 export function caseAnalysisServiceDescription(service, language) {
-    return serviceTranslations(service, language)?.description || "";
+  return serviceTranslations(service, language)?.description || '';
 }
 
 /** Whether the service's descriptor says it uses an AI language model. */
 export function caseAnalysisServiceUsesLlm(service) {
-    return service?.descriptor?.usesLlm === true;
+  return service?.descriptor?.usesLlm === true;
 }
 
 /** The translation key of a refused analysis choice, or null for other errors. */
 export function caseAnalysisSaveErrorKey(error) {
-    const code = error?.data?.code;
-    return Object.hasOwn(SAVE_ERROR_KEYS, code ?? "") ? SAVE_ERROR_KEYS[code] : null;
+  const code = error?.data?.code;
+  return Object.hasOwn(SAVE_ERROR_KEYS, code ?? '') ? SAVE_ERROR_KEYS[code] : null;
 }
 
 /**
@@ -107,13 +107,13 @@ export function caseAnalysisSaveErrorKey(error) {
  * the case (`chosenServiceIds`, the service ids of GET /cases/:id/analyses).
  */
 export function caseAnalysisServicesToAdd(services, chosenServiceIds) {
-    const chosenIds = new Set(Array.isArray(chosenServiceIds) ? chosenServiceIds : []);
+  const chosenIds = new Set(Array.isArray(chosenServiceIds) ? chosenServiceIds : []);
 
-    return (Array.isArray(services) ? services : [])
-        .filter(service => typeof service?.id === "string" && !chosenIds.has(service.id));
+  return (Array.isArray(services) ? services : [])
+    .filter(service => typeof service?.id === 'string' && !chosenIds.has(service.id));
 }
 
 /** The translation key of a failed "Add analysis" request. */
 export function caseAnalysisAddErrorKey(error) {
-    return caseAnalysisSaveErrorKey(error) ?? "case_analysis_add_failed";
+  return caseAnalysisSaveErrorKey(error) ?? 'case_analysis_add_failed';
 }
