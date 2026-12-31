@@ -227,8 +227,51 @@ The editable views keep the AngularJS form's rules (`views/analysisDrafts.js`): 
 - The open tab can be kept by the view (`activeTab`), and a key not listed yet shows the case text until the list has it, so a link can open an analysis tab.
 - The styles are Bootstrap 5's (`case-analyses.scss`, from the AngularJS rules of `css/main.css`).
 
+## Editor (`editor/`)
+
+The case form's sections (#1607, sub-issue 07), laid out as `docs/design/case-editor/` and the epic's decisions of 2026-12-31 settle: one page of sections in the order title, language and tags; PDF; videos; documents; authors; visibility, rights and license; and on creation the AI analyses. The create and edit pages (#1608, 08) mount them. Until then `/teacher/dev/case-editor` draws them on the stack's catalogs (`src/dev/CaseEditorDevPage.jsx`, development only): `?caseId=42` edits case 42, `&locked=1` shows it locked, and "Save" shows what would be sent without sending it.
+
+### What a page uses
+
+| Piece | What it does |
+| --- | --- |
+| `useCaseFormOptions({ services, locale, withAnalyses })` | loads the languages, licenses, profile, YouTube and Google support and, on creation, the case-scoped AI services; `ready` once the languages and licenses have |
+| `useCaseForm({ initialValue, mode, locked, analysisOffered })` | the form's value and starting point, `update`, `reset`, `requestSave()` (the value, or null after showing the problems and focusing their summary), `markSaved()`, `showSaveFailure(failure)`, `dirty`, `problems`, `shownProblems`, `sections` |
+| `CaseEditorBar` | the sticky bar: "← Casos", the title, the form's state ("n problemas", "Guardando…", "Sin guardar", "Sin cambios"), the "Secciones" menu below 1200 px, "Ver caso", "Cancelar" and the save |
+| `CaseForm` | the lock notice, the problem summary, the sections, the edit page's line about analyses, "Cancelar" and the save at the end, and the "En esta página" index from 1200 px |
+| `CASE_EDITOR_SERVICES` | the API modules (`caseEditorServices.js`), a `services` prop so tests pass fakes |
+
+Nothing saves by itself. The page saves what `requestSave()` returns: `casesApi.create(caseFormData(value))` or `casesApi.update(id, caseFormData(value))`, or on a locked case `casesApi.updateSharing(id, caseSharingFields(value))`. After an edit it calls `markSaved()`. A refusal goes through `caseSaveFailure(error)`: its `messageKey` is the page's notice, and `showSaveFailure` puts its marks on the PDF and on the refused videos and documents. The publication notice, the leave guard, the notices and the navigation belong to the page (08).
+
+### The form's value (`caseForm.js`)
+
+Plain functions. The value keeps the AngularJS form model's names, plus `currentPdfPath`, `uploadErrorKey`, `videoFieldErrors`, `documentFieldErrors` and `isFirstAuthorCurrentUser`:
+
+- `emptyCaseForm({ languageCode })` and `caseFormFromCase(caseItem, { profile })`; `isCaseLocked(caseItem)` (`hasLaunchedDesignActivity`);
+- `caseFormData(value)`: the form model `createCaseFormData` and `updateCaseFormData` read, with `initialVideoIds`, `initialDocumentKeys`, `analysisEnabled` and `analysisSelection`; `caseSharingFields(value)`: what `PATCH /cases/:id/sharing` takes;
+- `caseFormProblems(value, { mode, locked })`: each problem with its section and the element it leads to (`CASE_FORM_FIELD_IDS`, `authorFieldId`). The messages are today's, except that an email without "@" or without a domain is called invalid. A locked case is checked for its sharing fields only;
+- `caseFormSections(problems, context)`: the index entries, each with its marks;
+- `hasCaseFormChanges`, `savedCaseForm`, `withPdfFile` (a file that is not a PDF of at most 5 MB is refused at once), `casePdfState` (the stored PDF's render state and first pages), `caseSaveFailure` and `withSaveFailure`.
+
+### Sections (`editor/sections/`)
+
+Each takes the value and `onChange` (a patch or an updater), and reads the problems shown.
+
+- `ContentSection` uses `TagSelector` with the case scope, and `SharingSection` uses `CaseRightsFields`, both from the designs area.
+- `VideosSection` and `DocumentsSection` share `MaterialListEditor`: the list, ↑ ↓ with the focus kept, dragging by the handle, the URL field and its preview.
+- `PdfSection` takes `caseItem` and the latest `documentProcessing` on edit, which the page refreshes while the pages are being rendered.
+- `AnalysisSection` shows nothing without services.
+- A locked case shows content, material and authors as text.
+
+What 08's e2e helper (`e2e/teacher/support/case-form.js`) must follow, compared with the AngularJS form:
+
+- there is no "El caso incluye videos" or "El caso incluye documentos anexos" checkbox;
+- labels: the email field is `case_editor_author_email` ("Correo"), the edit page's save `case_editor_save_changes` ("Guardar cambios"), the content section `case_editor_section_content`, and the author rows are groups named `case_editor_author_number`;
+- a field's messages sit in its `.case-editor-field`, and chosen tags are TagSelector's `.design-tag-chip`;
+- the stored PDF opens through "Abrir PDF" (`case_view_open_pdf`), and the lock notice reads `case_editor_locked_title`.
+
 ## Tests
 
-Vitest, with a fake client for the API (`api/__tests__/`), and plain fixtures for the model (`model/__tests__/modelFixtures.js`) and the links (`__tests__/caseLinks.test.js`, with each flag off and on, and the other areas' case links).
+Vitest, with a fake client for the API (`api/__tests__/`), and plain fixtures for the model (`model/__tests__/modelFixtures.js`) and the links (`__tests__/caseLinks.test.js`, with each flag off and on, and the other areas' case links). The editor's tests (`editor/__tests__/`) render each section with its value in state (`editorTestSupport.jsx`), and the bar with the form on one `useCaseForm`, on the fixtures of `editorFixtures.js`.
 
 The analysis tabs (`analyses/__tests__/`) run on a fake case analyses API that keeps the case's analyses as the requests change them, as `e2e/teacher/support/case-analyses.js` does on the stack (`analysesTestSupport.jsx`), with fake timers for the polling: the poller's rules, each panel state, a generation that finishes while polling, a list answer that arrives after a local change, adding and removing an analysis, an unknown component name, and the edits stored with PUT, in both languages.
