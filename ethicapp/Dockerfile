@@ -40,6 +40,11 @@ COPY ethicapp/teacher-app/package.json /app/teacher-app/package.json
 COPY ethicapp/teacher-app/src/dashboard/detail/chat/composingSignal.js /app/teacher-app/src/dashboard/detail/chat/composingSignal.js
 COPY ethicapp/teacher-app/src/dashboard/corrections/itemCorrectionRules.js /app/teacher-app/src/dashboard/corrections/itemCorrectionRules.js
 COPY ethicapp/teacher-app/src/profile/takeout/takeoutImportCodes.js /app/teacher-app/src/profile/takeout/takeoutImportCodes.js
+# The teacher catalogs, which the error page reads at runtime and its tests
+# check (#1623), at the path of TEACHER_CATALOG_DIRECTORY
+# (helpers/teacher-catalogs.js). The final stage has them with the rest of
+# ethicapp/frontend.
+COPY ethicapp/frontend/assets/locales /app/frontend/assets/locales
 # The test script fails a test after 60 s (--test-timeout); this bound fails
 # the build if a test leaves a handle open that keeps the run alive (#1340).
 RUN timeout 1800 npm test && touch /tmp/backend-tests-passed

@@ -57,6 +57,7 @@ import { fileURLToPath } from "url";
 import expressLayouts from "express-ejs-layouts";
 import { mountStaticAssets } from "./config/static-assets.js";
 import { renderScripts } from "./helpers/views-helper.js";
+import { errorPage, notFound } from "./middleware/error-page.js";
 import redisClient from "./db/redis.js"; // Importar el módulo centralizado
 import { ErrorReply } from "redis";
 import {
@@ -86,8 +87,10 @@ app.use(assetVersions("/assets", assetPath));
 // view engine setup
 app.set("views", path.join(__dirname, "views"));
 app.set("view engine", "ejs");
-app.use(expressLayouts); // Usar express-ejs-layouts
-app.set("layout", "./layouts/teacher-app");
+// No default layout: GET /home names layouts/teacher-app itself, and the error
+// page is a whole document.
+app.use(expressLayouts);
+app.set("layout", false);
 
 // JSON handling for requests
 app.use(express.json());
@@ -180,50 +183,9 @@ app.use("/", requireLegacyAuth, institutionBranding);
 app.use("/", requireLegacyAuth, takeout);
 app.use("/", requireLegacyAuth, takeoutImports);
 
-// Catch 404 and forward to error handler
-app.use((req, res, next) => {
-    console.log(`[404 error] Request path: '${req.path}'`);
-    const err = new Error("Not Found");
-    err.status = 404;
-    next(err);
-});
-
-// Error handler
-app.use((err, req, res, next) => {
-    if (!err || typeof err !== "object") {
-        err = new Error("Unknown error occurred");
-        err.status = 500; // Establece un estado predeterminado si no existe
-    }
-
-    console.error(`GENERIC ERROR HANDLER: Status ${err.status || 500}, Message: ${err.message || "No message available"}`);
-    
-    const env = req.app.get("NODE_ENV") || "production";
-
-    // Log the error for debugging (if not production)
-    if (env === "development" || env === "test") {
-        console.error(`[${err.status || 500}] ${err.message}`);
-    }
-
-    // Determine error message key based on status
-    const statusCode = err.status || 500;
-    const messageKeys = {
-        400: "400_bad_request",
-        401: "401_unauthorized",
-        403: "403_forbidden",
-        404: "404_not_found",
-        500: "500_internal_server_error",
-    };
-    const messageKey = messageKeys[statusCode] || "xxx_unknown_error";
-
-    // Set locals for error rendering
-    res.locals.error = env === "production" ? {} : err;
-    res.locals.message = err.message;
-    
-    // Render the error page
-    res.status(statusCode).render("error", {
-        message_key: messageKey,
-        error:       res.locals.error,
-    });
-});
+// A request no route answered is a 404, and every error ends on the error
+// page (middleware/error-page.js), drawn without the AngularJS layout.
+app.use(notFound);
+app.use(errorPage);
 
 export default app;
