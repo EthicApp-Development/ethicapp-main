@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { CASE_SEARCH_MIN_LENGTH } from '../../cases/api/casesApi.js';
-import { casePageTarget } from '../designLinks.js';
+import { casePageTarget, targetHref } from '../designLinks.js';
 import { caseLabel } from './newDesignForm.js';
 import { useSearchResults } from './useSearchResults.js';
 
@@ -116,7 +116,7 @@ export default function CaseSearchSelector({ selectedCase, onSelect, onClear, se
       {selectedCase && (
         <p className="form-text design-case-selector-current">
           <strong>{t('design_associated_case_current')}</strong>:{' '}
-          <a href={casePageTarget(selectedCase.id).href}>{caseLabel(selectedCase)}</a>{' '}
+          <a href={targetHref(casePageTarget(selectedCase.id))}>{caseLabel(selectedCase)}</a>{' '}
           <button
             type="button"
             className="btn btn-link btn-sm p-0 align-baseline"

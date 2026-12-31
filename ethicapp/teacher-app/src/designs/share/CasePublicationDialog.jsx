@@ -4,7 +4,7 @@ import ModalDialog from '../../dashboard/corrections/ModalDialog.jsx';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { casesApi as defaultCasesApi } from '../../cases/api/casesApi.js';
 import { designsApi as defaultDesignsApi } from '../api/designsApi.js';
-import { casePageTarget } from '../designLinks.js';
+import { casePageTarget, targetHref } from '../designLinks.js';
 import CaseRightsFields from './CaseRightsFields.jsx';
 import {
   VISIBILITY_OPTIONS,
@@ -182,9 +182,9 @@ export default function CasePublicationDialog({
       {ready && (
         <>
           <p>
-            {/* The case page is AngularJS (casePageTarget), opened in a new tab. */}
+            {/* The case page (casePageTarget), opened in a new tab. */}
             <a
-              href={casePageTarget(loaded.caseItem.id).href}
+              href={targetHref(casePageTarget(loaded.caseItem.id))}
               className="btn btn-outline-secondary btn-sm"
               target="_blank"
               rel="noopener noreferrer"
