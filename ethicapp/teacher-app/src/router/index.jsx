@@ -24,6 +24,10 @@ if (import.meta.env.DEV) {
     // The shared rich text editor with a made-up case (#1550).
     path: 'dev/rich-text',
     lazy: async () => ({ Component: (await import('../dev/RichTextEditorDevPage.jsx')).default })
+  }, {
+    // The case form's sections on the stack's catalogs (#1607).
+    path: 'dev/case-editor',
+    lazy: async () => ({ Component: (await import('../dev/CaseEditorDevPage.jsx')).default })
   });
 }
 
