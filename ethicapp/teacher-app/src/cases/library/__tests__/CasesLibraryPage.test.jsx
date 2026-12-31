@@ -477,16 +477,21 @@ describe('CasesLibraryPage', () => {
     await loaded();
     expect(rowOf('Robots')).toHaveTextContent('cases_status_processing');
 
-    await act(async () => {
-      vi.advanceTimersByTime(DOCUMENT_PROCESSING_POLL_MS);
-    });
-    await waitFor(() => expect(rowOf('Robots')).toHaveTextContent('cases_status_ready'));
+    // The poll starts in an effect that may run after the lists show, so
+    // each try lets the poll's time pass again (waitFor's own timer is fake
+    // too, and would expire).
+    for (let attempt = 0; attempt < 3 && !rowOf('Robots').textContent.includes('cases_status_ready'); attempt += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DOCUMENT_PROCESSING_POLL_MS);
+      });
+    }
+    expect(rowOf('Robots')).toHaveTextContent('cases_status_ready');
     // Robots, and Viejo in Archived.
     expect(fake.callsTo('GET', '/cases/3/document-processing')).toHaveLength(1);
     expect(fake.callsTo('GET', '/cases/5/document-processing')).toHaveLength(1);
 
     await act(async () => {
-      vi.advanceTimersByTime(DOCUMENT_PROCESSING_POLL_MS * 2);
+      await vi.advanceTimersByTimeAsync(DOCUMENT_PROCESSING_POLL_MS * 2);
     });
     expect(fake.callsTo('GET', '/cases/3/document-processing')).toHaveLength(1);
   });
