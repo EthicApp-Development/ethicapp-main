@@ -36,7 +36,7 @@ import {
   NOTICE_ACTION_UNDO_ARCHIVE
 } from './caseActionFeedback.js';
 import { newDesignTarget } from '../../designs/designLinks.js';
-import { CASE_LINK_PAGES, caseEditorTarget, casePageTarget } from '../caseLinks.js';
+import { caseEditorTarget, casePageTarget } from '../caseLinks.js';
 
 export const CASE_ACTION_KINDS = Object.freeze({
   NAVIGATE: 'navigate',
@@ -60,9 +60,9 @@ function titleOf(subject) {
 }
 
 const PLANS = {
-  [ROW_ACTION_EDIT]: (subject, pages) => navigate(caseEditorTarget(subject.id, pages)),
-  [ROW_ACTION_REPLACE_PDF]: (subject, pages) => navigate(caseEditorTarget(subject.id, pages)),
-  [ROW_ACTION_VIEW]: (subject, pages) => navigate(casePageTarget(subject.id, pages)),
+  [ROW_ACTION_EDIT]: (subject) => navigate(caseEditorTarget(subject.id)),
+  [ROW_ACTION_REPLACE_PDF]: (subject) => navigate(caseEditorTarget(subject.id)),
+  [ROW_ACTION_VIEW]: (subject) => navigate(casePageTarget(subject.id)),
   [ROW_ACTION_NEW_DESIGN]: (subject) => navigate(newDesignTarget({ caseId: subject.id })),
   [ROW_ACTION_DUPLICATE]: (subject) => duplicate(subject, false),
   [ROW_ACTION_DUPLICATE_TO_EDIT]: (subject) => duplicate(subject, true),
@@ -81,24 +81,23 @@ const PLANS = {
  * `row.menu`) or of the case view (`view.primary`, `view.menu`), or null.
  * @param {{ id: number, title?: string }} subject - The row, or the view.
  * @param {{ id: string, disabled?: boolean }} action
- * @param {object} [pages] - The page flags of caseLinks.js, all on.
  */
-export function caseActionPlan(subject, action, pages = CASE_LINK_PAGES) {
+export function caseActionPlan(subject, action) {
   if (!subject || subject.id === null || subject.id === undefined || !action || action.disabled === true) {
     return null;
   }
   if (!Object.hasOwn(PLANS, action.id)) {
     return null;
   }
-  return PLANS[action.id](subject, pages);
+  return PLANS[action.id](subject);
 }
 
 /**
  * The target of a navigating action, for a page that draws it as a link (so
  * it can open in a new tab), else null.
  */
-export function caseActionTarget(subject, action, pages = CASE_LINK_PAGES) {
-  const plan = caseActionPlan(subject, action, pages);
+export function caseActionTarget(subject, action) {
+  const plan = caseActionPlan(subject, action);
   return plan?.kind === CASE_ACTION_KINDS.NAVIGATE ? plan.target : null;
 }
 
@@ -108,12 +107,11 @@ export function caseActionTarget(subject, action, pages = CASE_LINK_PAGES) {
  * case just archived; its notice has no title, so the page names the case
  * from its lists (findCaseTitle). Null for an unknown link.
  * @param {{ id: string, caseId?: number }} action
- * @param {object} [pages]
  */
-export function caseNoticeActionPlan(action, pages = CASE_LINK_PAGES) {
+export function caseNoticeActionPlan(action) {
   switch (action?.id) {
     case NOTICE_ACTION_EDIT_COPY:
-      return navigate(caseEditorTarget(action.caseId, pages));
+      return navigate(caseEditorTarget(action.caseId));
     case NOTICE_ACTION_SHOW_IN_MINE:
       return { kind: CASE_ACTION_KINDS.SHOW_TAB, tab: CASES_TAB_MINE };
     case NOTICE_ACTION_UNDO_ARCHIVE:

@@ -1,6 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { browserLocation } from '../../designs/designLinks.js';
 import { createDesignsApi } from '../../designs/api/designsApi.js';
 import {
   createFakeClient,
@@ -77,7 +76,6 @@ const notice = () => screen.getAllByRole('status').find((region) => region.class
 
 describe('TeacherHomePage', () => {
   beforeEach(() => {
-    vi.spyOn(browserLocation, 'assign').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });

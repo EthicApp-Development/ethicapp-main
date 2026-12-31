@@ -7,7 +7,6 @@ import { vi } from 'vitest';
 import { I18nContext } from '@ethicapp/shared/i18n/i18nContext.js';
 import { createCatalogTranslator } from '@ethicapp/shared/i18n/translator.js';
 import { ApiError } from '../../../api/apiError.js';
-import { browserLocation } from '../../../designs/designLinks.js';
 import { TEACHER_CATALOGS } from '../../../i18n/catalogs.js';
 import { LaunchWizard } from '../LaunchWizardPage.jsx';
 import { ARCHIVED, EARLIER_ACTIVITIES, OLDER, READY, WITH_ERRORS } from './launchFixtures.js';
@@ -59,10 +58,9 @@ export function fakeApis({
  * Renders the wizard at `path` (`/activities/new`, `/activities/new/7`, with
  * a query), in Spanish, with `apis`, beside stand-ins for the dashboard, the
  * designs library and the create page. The router's path and query are in
- * the `location` test id; full navigations go to `assignLocation`.
+ * the `location` test id.
  */
 export function renderWizard({ path = '/activities/new', apis = fakeApis(), initialEntries = null } = {}) {
-  const assignLocation = vi.spyOn(browserLocation, 'assign').mockImplementation(() => {});
   // The wizard of the route, as LaunchWizardPage draws it, with `apis`.
   const WizardRoute = () => {
     const { designId } = useParams();
@@ -87,5 +85,5 @@ export function renderWizard({ path = '/activities/new', apis = fakeApis(), init
       </MemoryRouter>
     </I18nContext.Provider>
   );
-  return { ...view, apis, assignLocation };
+  return { ...view, apis };
 }

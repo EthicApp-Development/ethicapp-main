@@ -5,7 +5,6 @@ import { I18nContext } from '@ethicapp/shared/i18n/i18nContext.js';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { browserLocation } from '../../../designs/designLinks.js';
 import { createDesignsApi } from '../../../designs/api/designsApi.js';
 import { createFakeClient, ok, refusal, testTranslate } from '../../../designs/library/__tests__/designsTestSupport.jsx';
 import LocationProbe from '../../../designs/library/__tests__/LocationProbe.jsx';
@@ -168,7 +167,6 @@ const notice = () => screen.getAllByRole('status').find((region) => region.class
 describe('CaseViewPage', () => {
   beforeEach(() => {
     forgetCasesList();
-    vi.spyOn(browserLocation, 'assign').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -212,7 +210,6 @@ describe('CaseViewPage', () => {
     // "Edit" opens the React editor (#1608).
     fireEvent.click(screen.getByRole('button', { name: 'cases_action_edit' }));
     expect(location()).toBe('/cases/7/edit');
-    expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
   it('returns to the library as the teacher left it', async () => {

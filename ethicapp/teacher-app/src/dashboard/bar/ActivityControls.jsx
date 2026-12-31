@@ -5,10 +5,9 @@ import { useTranslation } from '../../i18n/useTranslation.js';
 import { reactHref } from '../../shell/navigation.js';
 import HoldToConfirmButton from './HoldToConfirmButton.jsx';
 
-// A target as a full navigation: a React route below /teacher/, or an
-// AngularJS URL.
+// A target as a full navigation, for a page outside the router.
 function fullNavigation(target) {
-  browserLocation.assign(target.kind === 'react' ? reactHref(target.to) : target.href);
+  browserLocation.assign(reactHref(target.to));
 }
 
 /**

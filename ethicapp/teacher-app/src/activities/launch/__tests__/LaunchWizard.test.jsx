@@ -151,7 +151,7 @@ describe('LaunchWizard step 1', () => {
   });
 
   it('cancels back to the previous page, or home without one', async () => {
-    const { assignLocation } = renderWizard();
+    renderWizard();
     await designList();
     const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
     const length = vi.spyOn(window.history, 'length', 'get').mockReturnValue(3);
@@ -163,7 +163,6 @@ describe('LaunchWizard step 1', () => {
     length.mockReturnValue(1);
     fireEvent.click(screen.getByRole('button', { name: t('cancel') }));
     expect(location()).toBe('/');
-    expect(assignLocation).not.toHaveBeenCalled();
     expect(back).toHaveBeenCalledTimes(1);
   });
 });
@@ -239,7 +238,7 @@ describe('LaunchWizard step 2', () => {
   });
 
   it('launches with the trimmed description, then opens the React dashboard', async () => {
-    const { apis, assignLocation } = renderWizard({ path: '/activities/new/7' });
+    const { apis } = renderWizard({ path: '/activities/new/7' });
     const field = await descriptionField();
     await waitFor(() => expect(apis.designsApi.aiServices).toHaveBeenCalledWith(7));
 
@@ -249,7 +248,6 @@ describe('LaunchWizard step 2', () => {
     await waitFor(() => expect(location()).toBe('/activities/77'));
     expect(apis.designsApi.isValid).toHaveBeenCalledWith(7);
     expect(apis.activitiesApi.launch).toHaveBeenCalledWith(READY, 'Sección 4', { aiServices: undefined, timeMode: undefined });
-    expect(assignLocation).not.toHaveBeenCalled();
   });
 
   it('sends the time mode of a design with phase durations', async () => {

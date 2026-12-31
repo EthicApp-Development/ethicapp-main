@@ -2,14 +2,11 @@
 // create page, a design's viewer and editor, and the launch wizard.
 //
 // Every link to the viewer, the editor and the launch wizard goes through
-// these targets. The library, the create page, the viewer and the editor are
-// React routes, and their AngularJS routes redirect to them (#1561), as do
-// the launch wizard's (#1581, epic #1503). The case targets are
-// src/cases/caseLinks.js's, re-exported here for the designs pages.
+// these targets. The case targets are src/cases/caseLinks.js's, re-exported
+// here for the designs pages.
 //
-// A target is `{ kind: 'react', to }`, a router path below /teacher/, or
-// `{ kind: 'angular', href }`, a full navigation, as the shell's
-// `entryTarget` (src/shell/navigation.js). `DesignLink` draws one;
+// A target is `{ kind: 'react', to }`, a router path below /teacher/, as the
+// shell's `entryTarget` (src/shell/navigation.js). `DesignLink` draws one;
 // `followTarget` goes to one.
 import { reactHref } from '../shell/navigation.js';
 
@@ -61,7 +58,8 @@ export function launchWizardTarget(designId = null) {
     : `/activities/new/${idSegment(designId)}`);
 }
 
-// The full navigations, behind one object so tests can watch them.
+// A full navigation, for a page outside the router, behind one object so
+// tests can watch it.
 export const browserLocation = {
   assign(href) {
     window.location.assign(href);
@@ -69,25 +67,19 @@ export const browserLocation = {
 };
 
 /**
- * The full URL of a target, for a plain link that leaves the router (a new
- * tab, or a page outside the router): `/teacher<to>` for a React page, the
- * AngularJS URL otherwise.
- * @param {{ kind: string, to?: string, href?: string }} target
+ * The full URL of a target, `/teacher<to>`, for a plain link that leaves the
+ * router (a new tab, or a page outside the router).
+ * @param {{ kind: 'react', to: string }} target
  */
 export function targetHref(target) {
-  return target.kind === 'react' ? reactHref(target.to) : target.href;
+  return reactHref(target.to);
 }
 
 /**
- * Goes to a target: through the router for a React page, by a full
- * navigation otherwise.
- * @param {{ kind: string, to?: string, href?: string }} target
+ * Goes to a target through the router.
+ * @param {{ kind: 'react', to: string }} target
  * @param {(to: string) => void} navigate - The router's `useNavigate()`.
  */
 export function followTarget(target, navigate) {
-  if (target.kind === 'react') {
-    navigate(target.to);
-    return;
-  }
-  browserLocation.assign(target.href);
+  navigate(target.to);
 }

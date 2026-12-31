@@ -4,15 +4,13 @@ import {
   PROFILE_ENTRY,
   TEACHER_SECTIONS,
   activeSectionId,
-  angularHref,
   entryTarget
 } from '../navigation.js';
 
-// The navigation map (#1511): each section's React home, and the AngularJS
-// route that redirects to it.
+// The navigation map (#1511): each section's home.
 describe('the navigation map', () => {
-  it('lists the AngularJS sidebar\'s sections, in its order', () => {
-    expect(TEACHER_SECTIONS.map((section) => [section.id, section.angularRoute])).toEqual([
+  it('lists the sidebar\'s sections, in order', () => {
+    expect(TEACHER_SECTIONS.map((section) => [section.id, section.reactRoute])).toEqual([
       ['home', '/'],
       ['launch-activity', '/activities/new'],
       ['activities', '/activities'],
@@ -34,14 +32,6 @@ describe('the navigation map', () => {
     expect(entryTarget(PROFILE_ENTRY)).toEqual({ kind: 'react', to: '/profile' });
   });
 
-  it('points a ported section at its React route', () => {
-    expect(entryTarget({ angularRoute: '/designs', reactRoute: '/designs' })).toEqual({
-      kind: 'react',
-      to: '/designs'
-    });
-    expect(angularHref('/cases/7')).toBe('/home#!/cases/7');
-  });
-
   // The labels are keys built from data, which the catalog key scan of
   // src/i18n/__tests__/catalogKeys.test.js cannot find.
   it.each(['es_CL', 'en_US'])('has a %s label for every entry', (locale) => {
@@ -55,8 +45,7 @@ describe('activeSectionId', () => {
   const ported = [
     { id: 'home', reactRoute: '/' },
     { id: 'launch-activity', reactRoute: '/activities/new' },
-    { id: 'activities', reactRoute: '/activities' },
-    { id: 'cases', reactRoute: null }
+    { id: 'activities', reactRoute: '/activities' }
   ];
 
   it('marks the section whose React route holds the path, the longest first', () => {
@@ -112,14 +101,5 @@ describe('activeSectionId', () => {
     expect(activeSectionId(TEACHER_SECTIONS, '/activities/new')).toBe('launch-activity');
     expect(activeSectionId(TEACHER_SECTIONS, '/activities/new/7')).toBe('launch-activity');
     expect(activeSectionId(TEACHER_SECTIONS, '/activities/42')).toBe('activities');
-  });
-
-  it('prefers a React route to a React page', () => {
-    const sections = [
-      { id: 'launch-activity', reactRoute: '/activities/new' },
-      { id: 'activities', reactRoute: null, reactPages: ['/activities/:id'] }
-    ];
-    expect(activeSectionId(sections, '/activities/new')).toBe('launch-activity');
-    expect(activeSectionId(sections, '/activities/42')).toBe('activities');
   });
 });

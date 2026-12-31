@@ -21,10 +21,7 @@ function ProfileLink({ profile, avatarToken }) {
   );
 
   // The name is hidden on narrow screens, so the link carries it too.
-  if (target.kind === 'react') {
-    return <Link to={target.to} className="teacher-profile-link" aria-label={name}>{content}</Link>;
-  }
-  return <a href={target.href} className="teacher-profile-link" aria-label={name}>{content}</a>;
+  return <Link to={target.to} className="teacher-profile-link" aria-label={name}>{content}</Link>;
 }
 
 /**

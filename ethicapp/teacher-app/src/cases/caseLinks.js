@@ -7,40 +7,17 @@
 // pages, the home and the profile's takeout summary take their case targets
 // from here.
 //
-// Every cases page is a React route, so every flag of REACT_CASE_PAGES is
-// on: `library` (`/cases`, #1604), `view` (`/cases/:id`, #1606) and
-// `editor` (`/cases/new` and `/cases/:id/edit`, #1608).
+// The pages: the library (`/cases`, #1604), a case's page (`/cases/:id`,
+// #1606), and the new case page and a case's editor (`/cases/new` and
+// `/cases/:id/edit`, #1608).
 //
 // A target is `{ kind: 'react', to }`, a router path below /teacher/;
-// `DesignLink` draws one and `followTarget` goes to one (src/designs/). The
-// flags, the `pages` parameters and the `{ kind: 'angular', href }` targets
-// they would give with a flag off remain as part of one mechanism shared
-// with activityLinks.js (REACT_ACTIVITY_PAGES) and the shell's navigation
-// map (shell/navigation.js): epic #1506 removes it in one piece with the
-// /home shell.
+// `DesignLink` draws one and `followTarget` goes to one (src/designs/).
 import { tabSearchValue } from './model/casesTable.js';
 import { querySearchValue, statusFilterSearchValue } from './model/casesFilters.js';
-import { angularHref } from '../shell/navigation.js';
 
-/** Which of the cases pages are React routes. */
-export const REACT_CASE_PAGES = Object.freeze({
-  // The library (#1604).
-  library: true,
-  // A case's page (#1606).
-  view: true,
-  // The new case page and a case's editor (#1608).
-  editor: true
-});
-
-/** Every flag the targets below read. */
-export const CASE_LINK_PAGES = Object.freeze({
-  ...REACT_CASE_PAGES
-});
-
-// One path for both kinds: the React route below /teacher/, or the same
-// hash route below /home#!, which leads to it (router/legacyHashRoutes.js).
-function target(route, isReact) {
-  return isReact ? { kind: 'react', to: route } : { kind: 'angular', href: angularHref(route) };
+function target(route) {
+  return { kind: 'react', to: route };
 }
 
 function idSegment(caseId) {
@@ -67,7 +44,7 @@ export function casesLibrarySearchParams({ tab, status, q } = {}) {
  * The library with its URL state (`{ tab, status, q }`); unknown values
  * and defaults are left out of the URL.
  */
-export function casesLibraryTarget(query = {}, pages = CASE_LINK_PAGES) {
+export function casesLibraryTarget(query = {}) {
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(casesLibrarySearchParams(query))) {
     if (value !== null) {
@@ -75,20 +52,20 @@ export function casesLibraryTarget(query = {}, pages = CASE_LINK_PAGES) {
     }
   }
   const queryString = search.toString();
-  return target(queryString ? `/cases?${queryString}` : '/cases', pages.library);
+  return target(queryString ? `/cases?${queryString}` : '/cases');
 }
 
 /** A case's page. */
-export function casePageTarget(caseId, pages = CASE_LINK_PAGES) {
-  return target(`/cases/${idSegment(caseId)}`, pages.view);
+export function casePageTarget(caseId) {
+  return target(`/cases/${idSegment(caseId)}`);
 }
 
 /** The new case page. */
-export function newCaseTarget(pages = CASE_LINK_PAGES) {
-  return target('/cases/new', pages.editor);
+export function newCaseTarget() {
+  return target('/cases/new');
 }
 
 /** A case's editor. */
-export function caseEditorTarget(caseId, pages = CASE_LINK_PAGES) {
-  return target(`/cases/${idSegment(caseId)}/edit`, pages.editor);
+export function caseEditorTarget(caseId) {
+  return target(`/cases/${idSegment(caseId)}/edit`);
 }

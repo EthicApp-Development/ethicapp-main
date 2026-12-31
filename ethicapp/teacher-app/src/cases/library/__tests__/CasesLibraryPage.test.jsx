@@ -1,6 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { browserLocation } from '../../../designs/designLinks.js';
 import { createDesignsApi } from '../../../designs/api/designsApi.js';
 import { createFakeClient, ok, refusal, renderAt } from '../../../designs/library/__tests__/designsTestSupport.jsx';
 import { createCasesApi } from '../../api/casesApi.js';
@@ -104,7 +103,6 @@ async function typeSearch(box, text) {
 describe('CasesLibraryPage', () => {
   beforeEach(() => {
     forgetCasesList();
-    vi.spyOn(browserLocation, 'assign').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -238,7 +236,6 @@ describe('CasesLibraryPage', () => {
 
     fireEvent.click(entry(openMenu(rowOf('Ética de datos')), 'cases_action_view'));
     expect(location()).toBe('/cases/1');
-    expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
   it('opens the editor', async () => {
@@ -247,7 +244,6 @@ describe('CasesLibraryPage', () => {
 
     fireEvent.click(within(rowOf('Ética de datos')).getByRole('button', { name: 'cases_action_edit' }));
     expect(location()).toBe('/cases/1/edit');
-    expect(browserLocation.assign).not.toHaveBeenCalled();
   });
 
   it('opens a new design with the case', async () => {

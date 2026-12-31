@@ -1,7 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { browserLocation } from '../../../designs/designLinks.js';
 import { ok } from '../../../designs/library/__tests__/designsTestSupport.jsx';
 import { apiRefusal, caseFixture, testFile } from './editorFixtures.js';
 import { formFields, location, notice, renderCasePage, saveButtons, sharingRegion } from './pageTestSupport.jsx';
@@ -13,7 +12,6 @@ const bar = () => screen.getByRole('banner');
 
 describe('EditCasePage', () => {
   beforeEach(() => {
-    vi.spyOn(browserLocation, 'assign').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 

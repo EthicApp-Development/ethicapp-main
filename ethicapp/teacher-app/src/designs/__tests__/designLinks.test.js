@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  browserLocation,
   designEditorTarget,
   designViewerTarget,
   designsLibraryTarget,
@@ -24,15 +23,11 @@ describe('the designs area\'s links', () => {
     expect(newDesignTarget({ caseId: 5 })).toEqual({ kind: 'react', to: '/designs/new?caseId=5' });
   });
 
-  it('go through the router or by a full navigation', () => {
+  it('go through the router', () => {
     const navigate = vi.fn();
-    const assign = vi.spyOn(browserLocation, 'assign').mockImplementation(() => {});
 
     followTarget({ kind: 'react', to: '/designs/7' }, navigate);
-    followTarget({ kind: 'angular', href: '/home#!/cases/7' }, navigate);
 
     expect(navigate).toHaveBeenCalledWith('/designs/7');
-    expect(assign).toHaveBeenCalledWith('/home#!/cases/7');
-    assign.mockRestore();
   });
 });

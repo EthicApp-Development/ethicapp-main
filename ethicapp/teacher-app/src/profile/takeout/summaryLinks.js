@@ -13,7 +13,7 @@ const ARCHIVED_TAB = /[?&]tab=archived(?:&|$)/;
 /**
  * @param {"cases"|"designs"} kind
  * @param {string|null} link - A summary row's `link`.
- * @returns {{ kind: string, to?: string, href?: string }|null}
+ * @returns {{ kind: 'react', to: string }|null}
  */
 export function summaryLinkTarget(kind, link) {
   if (typeof link !== 'string' || link === '') {

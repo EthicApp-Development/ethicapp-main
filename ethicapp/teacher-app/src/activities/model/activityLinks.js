@@ -4,34 +4,19 @@
 //
 // Every link the activities, reports, launch and home pages draw goes
 // through these targets, as the designs area's links do
-// (src/designs/designLinks.js). Every one of these pages is a React route.
-// REACT_ACTIVITY_PAGES holds the flags that switched the Activities page
-// (#1579) and the reports page (#1580) to React; both are on, and the
-// AngularJS targets they would choose go with the /home app (epic #1506).
+// (src/designs/designLinks.js). Every one of these pages is a React route:
+// the Activities page (#1579), the dashboard (#1535), the reports page
+// (#1580) and the launch wizard (#1581).
 //
 // A case's page is src/cases/caseLinks.js's target. A target is `{ kind:
-// 'react', to }` or `{ kind: 'angular', href }`; `DesignLink` draws one and
-// `followTarget` goes to one (src/designs/).
+// 'react', to }`; `DesignLink` draws one and `followTarget` goes to one
+// (src/designs/).
 import { casePageTarget } from '../../cases/caseLinks.js';
 import { designViewerTarget, launchWizardTarget } from '../../designs/designLinks.js';
-import { angularHref } from '../../shell/navigation.js';
 import { activitiesSearchParams } from './activitiesQuery.js';
 
-/** Which of the activities pages are React routes. */
-export const REACT_ACTIVITY_PAGES = Object.freeze({
-  // The Activities page, a React route since #1579.
-  activities: true,
-  // The reports page, a React route since #1580.
-  reports: true
-});
-
-/** Every flag the targets below read. */
-export const ACTIVITY_LINK_PAGES = Object.freeze({
-  ...REACT_ACTIVITY_PAGES
-});
-
-function target(route, isReact) {
-  return isReact ? { kind: 'react', to: route } : { kind: 'angular', href: angularHref(route) };
+function target(route) {
+  return { kind: 'react', to: route };
 }
 
 function idSegment(id) {
@@ -42,7 +27,7 @@ function idSegment(id) {
  * The Activities page with its URL state, `{ tab, status, query }`, as
  * activitiesQuery.js reads it; defaults are left out of the URL.
  */
-export function activitiesPageTarget(state = {}, pages = ACTIVITY_LINK_PAGES) {
+export function activitiesPageTarget(state = {}) {
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(activitiesSearchParams(state))) {
     if (value !== null) {
@@ -50,20 +35,20 @@ export function activitiesPageTarget(state = {}, pages = ACTIVITY_LINK_PAGES) {
     }
   }
   const query = search.toString();
-  return target(query ? `/activities?${query}` : '/activities', pages.activities);
+  return target(query ? `/activities?${query}` : '/activities');
 }
 
-/** An activity's dashboard, a React page since #1535. */
+/** An activity's dashboard. */
 export function activityDashboardTarget(sessionId) {
-  return target(`/activities/${idSegment(sessionId)}`, true);
+  return target(`/activities/${idSegment(sessionId)}`);
 }
 
 /** An activity's reports page. */
-export function activityReportsTarget(sessionId, pages = ACTIVITY_LINK_PAGES) {
-  return target(`/activities/${idSegment(sessionId)}/reports`, pages.reports);
+export function activityReportsTarget(sessionId) {
+  return target(`/activities/${idSegment(sessionId)}/reports`);
 }
 
-/** The launch wizard, for a design or at its first step, a React page since #1581. */
+/** The launch wizard, for a design or at its first step. */
 export function activityLaunchTarget(designId = null) {
   return launchWizardTarget(designId);
 }

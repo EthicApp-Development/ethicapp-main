@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { CASE_VIEW_ACTION_IMPORT, CASE_VIEW_ACTION_VIEW_COPY, caseViewModel, caseVisibilityOutcome, importedCopyOf } from '../index.js';
 import { LANGUAGES, TEACHER_ID, caseItem } from './modelFixtures.js';
 
-const ALL_REACT = Object.freeze({ library: true, view: true, editor: true });
 const PROFILE = { id: TEACHER_ID };
 
 // GET /cases/:id has no `usage`.
@@ -95,18 +94,13 @@ describe('caseViewModel', () => {
     const shared = viewedCase({ creator: 99, visibility: 'public', public: true });
     const ownCases = [caseItem({ id: 30, importedFromCaseId: 7 })];
 
-    // The case view is React since #1606.
-    const react = caseViewModel({ caseItem: shared, profile: PROFILE, ownCases });
-    expect(react.primary).toMatchObject({
+    const view = caseViewModel({ caseItem: shared, profile: PROFILE, ownCases });
+    expect(view.primary).toMatchObject({
       id: CASE_VIEW_ACTION_VIEW_COPY,
       copyId: 30,
       target: { kind: 'react', to: '/cases/30' }
     });
-    expect(react.primary).not.toHaveProperty('href');
-
-    const viewOff = { ...ALL_REACT, view: false };
-    const angular = caseViewModel({ caseItem: shared, profile: PROFILE, ownCases, pages: viewOff });
-    expect(angular.primary.target).toEqual({ kind: 'angular', href: '/home#!/cases/30' });
+    expect(view.primary).not.toHaveProperty('href');
   });
 
   it('finds the teacher\'s copy among their own and archived cases', () => {

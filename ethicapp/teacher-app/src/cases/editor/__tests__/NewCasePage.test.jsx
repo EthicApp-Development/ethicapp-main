@@ -1,7 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { browserLocation } from '../../../designs/designLinks.js';
 import { casePageTarget } from '../../caseLinks.js';
 import { apiRefusal, testFile } from './editorFixtures.js';
 import { formFields, location, notice, renderCasePage, saveButtons } from './pageTestSupport.jsx';
@@ -23,20 +22,13 @@ function leavingAsks() {
   return event.defaultPrevented;
 }
 
-// The new case's view was opened, by the router for a React target
-// (caseLinks.js), else by a full navigation.
+// The new case's view was opened through the router (caseLinks.js).
 function expectCaseViewOpened(caseId) {
-  const target = casePageTarget(caseId);
-  if (target.kind === 'react') {
-    expect(location()).toBe(target.to);
-  } else {
-    expect(browserLocation.assign).toHaveBeenCalledWith(target.href);
-  }
+  expect(location()).toBe(casePageTarget(caseId).to);
 }
 
 describe('NewCasePage', () => {
   beforeEach(() => {
-    vi.spyOn(browserLocation, 'assign').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -148,7 +140,6 @@ describe('NewCasePage', () => {
     await waitFor(() => expect(notice()).toHaveTextContent('ethical_cases_validation_pdf_too_large'));
     expect(screen.getByRole('group', { name: 'ethical_cases_file' })).toHaveTextContent('ethical_cases_validation_pdf_too_large');
     expect(location()).toBe('/cases/new');
-    expect(browserLocation.assign).not.toHaveBeenCalled();
     expect(saveButtons('save')[0]).toBeEnabled();
   });
 
