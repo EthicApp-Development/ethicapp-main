@@ -143,52 +143,5 @@ export async function setDesignArchived(teacher, designId, archived) {
         "PATCH /designs/:id/archive");
 }
 
-// The smallest well-formed PDF with one blank page, so the render worker
-// has a real document to convert.
-function blankPdf() {
-    const objects = [
-        "<< /Type /Catalog /Pages 2 0 R >>",
-        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> >>",
-    ];
-    let text = "%PDF-1.4\n";
-    const offsets = objects.map((object, index) => {
-        const offset = text.length;
-        text += `${index + 1} 0 obj\n${object}\nendobj\n`;
-        return offset;
-    });
-    const xref = text.length;
-    text += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-    text += offsets.map(offset => `${String(offset).padStart(10, "0")} 00000 n \n`).join("");
-    text += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-    return Buffer.from(text, "latin1");
-}
-
-/**
- * Creates a private case of the teacher's with a one-page PDF and a
- * license, as the case form does; resolves with its id.
- */
-export async function createCase(teacher, title) {
-    const body = await json(await teacher.post("/cases", {
-        multipart: {
-            title,
-            authors: JSON.stringify([{
-                authorFirstname: "Teacher",
-                authorLastname:  "Suite",
-                authorEmail:     "teacher-suite@example.com",
-            }]),
-            visibility:    "private",
-            license_code:  "CC-BY-4.0",
-            rights_status: "own_work",
-            language_code: "es_CL",
-            pdf:           { name: "case.pdf", mimeType: "application/pdf", buffer: blankPdf() },
-        },
-    }), "POST /cases");
-    return body.result.id;
-}
-
-/** The stored case as GET /cases/:id answers it. */
-export async function getCase(teacher, caseId) {
-    const body = await json(await teacher.get(`/cases/${caseId}`), "GET /cases/:id");
-    return body.result;
-}
+// Cases live in support/case-api.js; the designs tests reach them from here.
+export { createCase, getCase } from "./case-api.js";
