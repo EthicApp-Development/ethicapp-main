@@ -52,7 +52,11 @@ test.describe("backend error page with a teacher session", () => {
                 .map(request => request.url())).toEqual([]);
             expect(requests.map(request => request.url())
                 .filter(url => SHELL_ASSET.test(url))).toEqual([]);
-            expect(consoleErrors).toEqual([]);
+            // Chrome logs the page's own 404 as a failed load; nothing else.
+            expect(consoleErrors.filter(error => !(
+                error.startsWith("console: Failed to load resource")
+                && error.includes(`(${BASE_URL}${MISSING_URL})`)
+            ))).toEqual([]);
 
             // The stored language wins over the browser's.
             const html = await (await teacherApi.get(MISSING_URL, {
