@@ -97,6 +97,9 @@ test.describe("activities tabs", () => {
         const activities = new TeacherActivities(page, t);
         await page.goto(angularUrl("/activities", { tab: "finished" }));
         await expect.poll(() => new URL(page.url()).pathname).toBe("/teacher/activities");
+        // `GET /home` redirects to /teacher/ and the React app reads the
+        // fragment (#1622): the address bar shows the React URL, no `#!`.
+        expect(new URL(page.url()).hash).toBe("");
         await activities.expectLoaded();
         await activities.expectQuery({ tab: "finished" });
         await activities.expectCurrentTab("finished");

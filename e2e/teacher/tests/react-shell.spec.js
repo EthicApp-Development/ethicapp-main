@@ -1,24 +1,39 @@
-// The React teacher shell (#1511, epic #1501): the way from the AngularJS
-// app to the React home under /teacher/ (#1584), both drawn in the same
-// shell, and the session expiry on both sides. Every teacher page is React;
-// the AngularJS app at /home keeps its shell and error pages until epic
-// #1506, so an error page stands for it here.
+// The React teacher shell (#1511, epic #1501), its links and the session
+// expiry, and the old links into the AngularJS app (#1622, epic #1506):
+// `GET /home` redirects to /teacher/, the browser keeps the `#!<route>`
+// fragment, and the React app replaces it with the React route it names
+// before its router starts, without a new history entry.
 import { test, expect } from "../support/fixtures.js";
+import * as caseApi from "../support/case-api.js";
+import { uniqueTitle } from "../support/activity-data.js";
+import { reactUrl } from "../support/app-routes.js";
+import { TeacherHome } from "../support/home.js";
+import { TeacherActivities } from "../support/activities.js";
+import { TeacherCases } from "../support/cases.js";
+import { TeacherCaseView } from "../support/case-view.js";
+import { TeacherCaseForm } from "../support/case-form.js";
+import { TeacherDesigns } from "../support/designs.js";
+import { TeacherReports } from "../support/reports.js";
+import { BASE_URL } from "../support/environment.js";
+
+/** The full URL the browser shows for a React route, `/cases` → `http://…/teacher/cases`. */
+function shownUrl(route, query) {
+    return new URL(reactUrl(route, query), BASE_URL).href;
+}
 
 test.describe("React shell", () => {
-    test("opens from the AngularJS app in the same shell, and its links lead back", async ({
+    test("opens on the home from an old AngularJS error page, and its links lead around", async ({
         page, t, teacherApi, consoleErrors,
     }) => {
         const { data: profile } = await (await teacherApi.get("/users/profile")).json();
         const fullName = `${profile.firstname ?? ""} ${profile.lastname ?? ""}`.trim();
         const displayName = fullName || profile.name;
 
-        // The AngularJS sidebar's Home leads to the React home (#1584).
+        // The AngularJS error pages are gone: an old link to one opens the
+        // React home (#1622).
         await page.goto("/home#!/error/404");
-        await page.getByRole("navigation", { name: t("teacher_shell_navigation") })
-            .getByRole("link", { name: t("nav_pill_title_home"), exact: true }).click();
 
-        await expect(page).toHaveURL(/\/teacher\/$/);
+        await expect(page).toHaveURL(shownUrl("/"));
         await expect(page.getByRole("heading", { level: 2, name: t("teacher_workbench") }))
             .toBeVisible();
         const banner = page.getByRole("banner");
@@ -89,14 +104,14 @@ test.describe("React shell", () => {
 });
 
 test.describe("session expiry", () => {
-    // Both apps answer an API call that finds the session expired with the
-    // same notice, then go to a plain sign-in page.
+    // The app answers an API call that finds the session expired with a
+    // notice, then goes to a plain sign-in page, also when an old link
+    // opened it.
     for (const { name, path } of [
-        // /home itself leaves for the React home since #1584.
-        { name: "AngularJS", path: "/home#!/error/404" },
-        { name: "React", path: "/teacher/" },
+        { name: "the React app", path: "/teacher/" },
+        { name: "an old /home#! link", path: "/home#!/cases" },
     ]) {
-        test(`the ${name} app shows the notice and goes to sign-in`, async ({ page, t }) => {
+        test(`${name} shows the notice and goes to sign-in`, async ({ page, t }) => {
             await page.route(/\/users\/profile(\?.*)?$/, route => route.fulfill({
                 status:      401,
                 contentType: "application/json",
@@ -110,4 +125,93 @@ test.describe("session expiry", () => {
             await expect(page).toHaveURL(/\/auth\/login$/);
         });
     }
+});
+
+test.describe("old /home#! links", () => {
+    test("land on their React URLs with the query, with no #! and no way back to /home", async ({
+        page, t, teacherApi, launchActivity,
+    }, testInfo) => {
+        const caseTitle = uniqueTitle(testInfo, "old link");
+        const caseId = await caseApi.createCase(teacherApi, caseTitle);
+        const activity = await launchActivity();
+
+        const home = new TeacherHome(page, t);
+        const activities = new TeacherActivities(page, t);
+        const cases = new TeacherCases(page, t);
+        const caseView = new TeacherCaseView(page, t);
+        const caseForm = new TeacherCaseForm(page, t);
+        const designs = new TeacherDesigns(page, t);
+        const reports = new TeacherReports(page, t);
+
+        const links = [
+            { old: "/home", route: "/", shown: () => home.heading },
+            { old: "/home#!/", route: "/", shown: () => home.heading },
+            {
+                old:   "/home#!/cases?tab=archived",
+                route: "/cases",
+                query: { tab: "archived" },
+                shown: () => cases.heading,
+            },
+            {
+                old:   `/home#!/cases/${caseId}`,
+                route: `/cases/${caseId}`,
+                shown: () => caseView.heading.filter({ hasText: caseTitle }),
+            },
+            {
+                old:   "/home#!/cases/new",
+                route: "/cases/new",
+                shown: () => caseForm.heading.filter({ hasText: t("ethical_cases_new_title") }),
+            },
+            {
+                old:   `/home#!/cases/${caseId}/edit`,
+                route: `/cases/${caseId}/edit`,
+                shown: () => caseForm.heading.filter({ hasText: caseTitle }),
+            },
+            {
+                old:   `/home#!/designs/${activity.designId}`,
+                route: `/designs/${activity.designId}`,
+                shown: () => designs.viewerHeading,
+            },
+            {
+                old:   `/home#!/activities/${activity.sessionId}/reports`,
+                route: `/activities/${activity.sessionId}/reports`,
+                shown: () => reports.heading,
+            },
+            {
+                old:   "/home#!/activities?tab=finished",
+                route: "/activities",
+                query: { tab: "finished" },
+                shown: () => activities.heading,
+            },
+        ];
+
+        // Each link adds one history entry, its React URL: "Back" returns to
+        // the page before it, never to /home.
+        await page.goto(reactUrl("/profile"));
+        let previous = shownUrl("/profile");
+        for (const { old, route, query, shown } of links) {
+            await page.goto(old);
+            const expected = shownUrl(route, query);
+            await expect(page, old).toHaveURL(expected);
+            await expect(shown(), old).toBeVisible();
+            expect(page.url(), old).not.toContain("#");
+
+            await page.goBack();
+            await expect(page, `back from ${old}`).toHaveURL(previous);
+            await page.goForward();
+            await expect(page, `forward to ${old}`).toHaveURL(expected);
+            previous = expected;
+        }
+    });
+
+    test("open the React home for a route no page holds", async ({ page, t }) => {
+        const home = new TeacherHome(page, t);
+        await page.goto(reactUrl("/profile"));
+        await page.goto("/home#!/no/such/page?x=1");
+        await expect(page).toHaveURL(shownUrl("/"));
+        await expect(home.heading).toBeVisible();
+
+        await page.goBack();
+        await expect(page).toHaveURL(shownUrl("/profile"));
+    });
 });
