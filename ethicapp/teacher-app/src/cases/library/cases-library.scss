@@ -1,0 +1,674 @@
+// The case library (#1604, epic #1504), after the AngularJS rules of
+// ethicapp/frontend/assets/css/main.css (the Cases page, #1013, #1015,
+// #1016, #1017, #1019) and the Activities page's look
+// (src/activities/list/activities-page.scss): a head with the page's
+// actions, tabs with counts, the filter bar and the tables. From 1200 px
+// each case is a table row; below, a compact row: the title and its
+// details, then the status, designs, sharing and actions on a second line
+// (frame E).
+
+.cases-page {
+  --cases-accent: var(--bs-link-color);
+  --cases-line: #d9dde8;
+  --cases-muted: #5f6577;
+  --cases-ready: #2f7d32;
+  --cases-error: #c62828;
+  --cases-in-use: #8a6100;
+
+  padding: 8px 12px 48px;
+}
+
+.cases-page-head {
+  align-items: flex-start;
+  display: flex;
+  gap: 12px 24px;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.cases-page-intro {
+  min-width: 0;
+}
+
+.cases-page-title {
+  color: var(--cases-accent);
+  margin: 0 0 6px;
+}
+
+.cases-page-role {
+  color: var(--cases-muted);
+  margin: 0;
+  max-width: 900px;
+}
+
+.cases-page-design-link {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cases-page-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.cases-page-tabs {
+  margin-bottom: 12px;
+}
+
+.cases-tab-count {
+  color: var(--cases-muted);
+  font-size: 12px;
+  margin-left: 2px;
+}
+
+// The filter bar and the order.
+.cases-table-tools {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  justify-content: flex-end;
+  margin-bottom: 6px;
+}
+
+.cases-table-order {
+  color: var(--cases-muted);
+  font-size: 13px;
+  margin: 0;
+}
+
+.cases-filters {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+// A search, with the magnifying glass inside on the right.
+.cases-search {
+  flex: 0 1 340px;
+  min-width: 220px;
+  position: relative;
+
+  .form-control {
+    padding-right: 2.25rem;
+  }
+}
+
+.cases-search-icon {
+  color: var(--cases-muted);
+  pointer-events: none;
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.cases-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cases-filter-chip {
+  background: #fff;
+  border: 1px solid var(--cases-line);
+  border-radius: 999px;
+  color: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 3px 11px;
+
+  &:hover {
+    border-color: var(--cases-muted);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cases-accent);
+    outline-offset: 2px;
+  }
+
+  &.is-active {
+    border-color: var(--cases-accent);
+    color: var(--cases-accent);
+    font-weight: 600;
+  }
+}
+
+.cases-no-matches {
+  align-items: center;
+  border: 1px dashed var(--cases-line);
+  border-radius: 6px;
+  color: var(--cases-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 14px 16px;
+}
+
+// The tables.
+.cases-table {
+  border-collapse: collapse;
+  width: 100%;
+
+  .cases-head-cell {
+    border-bottom: 2px solid var(--cases-line);
+    font-weight: 700;
+    padding: 6px 12px;
+    text-align: left;
+  }
+
+  .cases-cell {
+    border-bottom: 1px solid var(--cases-line);
+    padding: 8px 12px;
+    vertical-align: middle;
+  }
+}
+
+.cases-row {
+  background: #fff;
+
+  &:hover {
+    background: #f3f5fc;
+  }
+}
+
+.cases-col-case {
+  width: 38%;
+}
+
+.cases-col-status {
+  width: 19%;
+}
+
+.cases-col-designs {
+  width: 15%;
+}
+
+.cases-col-sharing {
+  width: 10%;
+}
+
+.cases-cell-case {
+  max-width: 0;
+}
+
+.cases-row-title {
+  color: inherit;
+  display: block;
+  font-weight: 600;
+  overflow: hidden;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &:hover,
+  &:focus {
+    color: var(--cases-accent);
+    text-decoration: underline;
+  }
+}
+
+.cases-row-meta,
+.cases-designs-others {
+  color: var(--cases-muted);
+  display: block;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cases-status {
+  white-space: nowrap;
+
+  .fa-circle {
+    font-size: 9px;
+    vertical-align: 1px;
+  }
+}
+
+.cases-status-ready {
+  color: var(--cases-ready);
+}
+
+.cases-status-processing {
+  color: var(--cases-muted);
+}
+
+.cases-status-pdf-error {
+  color: var(--cases-error);
+}
+
+.cases-status-in-use {
+  color: var(--cases-in-use);
+}
+
+.cases-designs-total {
+  white-space: nowrap;
+}
+
+.cases-designs-none {
+  color: var(--cases-muted);
+}
+
+// Shown beside the switch only in the compact rows.
+.cases-sharing-label {
+  color: var(--cases-muted);
+  display: none;
+  font-size: 13px;
+  margin-right: 6px;
+}
+
+.cases-switch-wrapper {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.cases-switch {
+  background: #c3c7d1;
+  border: 0;
+  border-radius: 999px;
+  display: inline-block;
+  height: 22px;
+  padding: 0;
+  position: relative;
+  transition: background-color 0.15s ease;
+  vertical-align: middle;
+  width: 40px;
+
+  &.is-on {
+    background: var(--cases-ready);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cases-accent);
+    outline-offset: 2px;
+  }
+
+  &[disabled] {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+}
+
+.cases-switch-knob {
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  height: 18px;
+  left: 2px;
+  position: absolute;
+  top: 2px;
+  transition: left 0.15s ease;
+  width: 18px;
+
+  .cases-switch.is-on & {
+    left: 20px;
+  }
+}
+
+.cases-cell-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cases-row-primary {
+  margin-right: 6px;
+}
+
+.cases-row-menu {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+// The menu opens below its toggle, aligned to its right edge; Delete comes
+// last, set apart.
+.cases-menu {
+  left: auto;
+  min-width: 260px;
+  right: 0;
+  top: 100%;
+
+  .cases-menu-link {
+    align-items: baseline;
+    display: flex;
+    gap: 8px;
+    padding: 6px 14px;
+    white-space: nowrap;
+  }
+
+  .cases-menu-label {
+    flex: 1 1 auto;
+  }
+
+  .cases-menu-reason {
+    color: var(--cases-muted);
+    font-size: 12px;
+    max-width: 150px;
+    text-align: right;
+    white-space: normal;
+  }
+
+  > li.cases-menu-danger {
+    border-top: 1px solid var(--cases-line);
+    margin-top: 4px;
+    padding-top: 4px;
+  }
+
+  .cases-menu-link-danger,
+  .cases-menu-link-danger:hover,
+  .cases-menu-link-danger:focus {
+    color: var(--cases-error);
+  }
+
+  .cases-menu-link-disabled,
+  .cases-menu-link-disabled:hover,
+  .cases-menu-link-disabled:focus {
+    background: transparent;
+    color: var(--bs-secondary-color);
+    cursor: not-allowed;
+  }
+}
+
+.cases-table-footer {
+  color: var(--cases-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 6px 12px;
+  justify-content: space-between;
+  padding: 10px 4px 4px;
+}
+
+.cases-show-more {
+  font-size: inherit;
+  padding: 0;
+  vertical-align: baseline;
+}
+
+// What an action leaves, fixed at the bottom so it does not move the table:
+// what a sharing change did to the designs, above the action's notice.
+.cases-feedback {
+  bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  left: 50%;
+  max-width: calc(100% - 32px);
+  position: fixed;
+  transform: translateX(-50%);
+  width: 560px;
+  z-index: 1040;
+}
+
+.cases-sharing-message {
+  box-shadow: 0 6px 18px rgb(0 0 0 / 18%);
+  margin: 0;
+
+  p {
+    margin: 0;
+  }
+
+  p + p {
+    margin-top: 6px;
+  }
+}
+
+.cases-notice {
+  align-items: center;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 18%);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 10px 12px 10px 16px;
+
+  .cases-notice-link {
+    color: inherit;
+    font-weight: 600;
+    padding: 2px 6px;
+  }
+
+  .cases-notice-dismiss {
+    margin-left: auto;
+  }
+}
+
+.cases-notice-message {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cases-notice-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+// "Shared by others": a one-line banner, the search beside the order, and
+// the shared cases' table with their author, license and rights status.
+.cases-shared-banner {
+  background: #fff;
+  border: 1px solid var(--cases-line);
+  border-radius: 6px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+}
+
+.cases-shared-tools {
+  justify-content: space-between;
+
+  .cases-shared-search {
+    flex: 0 1 380px;
+  }
+}
+
+.cases-shared-col-case {
+  width: 42%;
+}
+
+.cases-shared-col-author {
+  width: 24%;
+}
+
+.cases-shared-col-license {
+  width: 18%;
+}
+
+.cases-shared-unknown,
+.cases-shared-rights {
+  color: var(--cases-muted);
+}
+
+.cases-shared-rights {
+  display: block;
+  font-size: 13px;
+}
+
+// Shown before the author and the license only in the compact rows.
+.cases-shared-label {
+  color: var(--cases-muted);
+  display: none;
+  font-size: 13px;
+  margin-right: 4px;
+}
+
+.cases-shared-imported {
+  align-items: baseline;
+  display: inline-flex;
+  gap: 12px;
+}
+
+.cases-shared-imported-label {
+  color: var(--cases-ready);
+}
+
+// "New design with this case" (#1019): a secondary link on its own line
+// under the row's import action.
+.cases-shared-new-design {
+  display: block;
+  padding: 4px 0 0;
+  text-align: inherit;
+}
+
+// The delete dialog.
+.case-delete-confirm {
+  .modal-title {
+    overflow-wrap: anywhere;
+  }
+
+  .case-delete-confirm-designs {
+    margin-bottom: 10px;
+    max-height: 180px;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    padding-left: 20px;
+  }
+
+  .case-delete-confirm-hint {
+    color: var(--bs-secondary-color);
+    font-size: 0.9em;
+    margin-bottom: 0;
+  }
+
+  .case-delete-confirm-refusal {
+    margin-bottom: 0;
+  }
+
+  .modal-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (width < 1200px) {
+  .cases-table thead {
+    display: none;
+  }
+
+  .cases-table,
+  .cases-table tbody {
+    display: block;
+  }
+
+  .cases-row {
+    border: 1px solid var(--cases-line);
+    border-radius: 6px;
+    display: grid;
+    gap: 6px 12px;
+    grid-template-areas:
+      'case case case case'
+      'status designs sharing actions';
+    grid-template-columns: auto auto auto minmax(0, 1fr);
+    margin-bottom: 8px;
+    padding: 10px 14px;
+  }
+
+  .cases-table .cases-cell {
+    border: 0;
+    display: block;
+    padding: 0;
+  }
+
+  .cases-cell-case {
+    grid-area: case;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .cases-cell-status {
+    align-self: center;
+    grid-area: status;
+  }
+
+  .cases-cell-designs {
+    align-self: center;
+    grid-area: designs;
+  }
+
+  // Frame E: a compact row says only how many designs use the case.
+  .cases-designs-others {
+    display: none;
+  }
+
+  .cases-cell-sharing {
+    align-self: center;
+    grid-area: sharing;
+  }
+
+  .cases-cell-actions {
+    grid-area: actions;
+  }
+
+  .cases-sharing-label {
+    display: inline;
+  }
+
+  .cases-shared-row {
+    grid-template-areas:
+      'case case case'
+      'author license actions';
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .cases-shared-cell-author {
+    align-self: center;
+    grid-area: author;
+  }
+
+  .cases-shared-cell-license {
+    align-self: center;
+    grid-area: license;
+  }
+
+  .cases-shared-label,
+  .cases-shared-rights {
+    display: inline;
+  }
+
+  .cases-shared-rights::before {
+    content: '· ';
+  }
+}
+
+@media (width < 768px) {
+  .cases-page {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .cases-page-head {
+    flex-direction: column;
+  }
+
+  .cases-page-actions {
+    justify-content: flex-start;
+  }
+
+  .cases-row {
+    grid-template-areas:
+      'case case case'
+      'status designs sharing'
+      'actions actions actions';
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .cases-shared-row {
+    grid-template-areas:
+      'case case'
+      'author license'
+      'actions actions';
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .cases-cell-actions {
+    text-align: left;
+  }
+}
