@@ -165,7 +165,7 @@ export class TeacherDesigns {
         return this.row(title).getByRole("link", { name: title, exact: true });
     }
 
-    /** The row's sharing switch. */
+    /** The share switch of the design titled `title`, in its library row or on its viewer. */
     shareSwitch(title) {
         return this.page.getByRole("switch", {
             name: `${this.t("designs_share_switch_label")}: ${title}`, exact: true,

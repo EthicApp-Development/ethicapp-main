@@ -117,7 +117,9 @@ describe('DesignViewer', () => {
     renderViewer({ apis });
     await heading();
 
-    const toggle = within(summary()).getByRole('switch', { name: /Decir la verdad$/ });
+    const toggle = within(summary()).getByRole('switch', { name: 'Compartir con otros docentes: Decir la verdad' });
+    // The switch's visible label (#1638), which starts its accessible name.
+    expect(within(summary()).getByText('Compartir con otros docentes', { selector: 'label' })).toBeVisible();
     expect(toggle).not.toBeChecked();
     fireEvent.click(toggle);
 

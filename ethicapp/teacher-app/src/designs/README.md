@@ -26,12 +26,13 @@ A target is a router path below `/teacher/`, such as `/designs/7/edit`, as in th
 
 ## Share switch (`share/`)
 
-`share/DesignShareSwitch.jsx` shares a design with other teachers or stops sharing it. The library's Compartido column mounts it, and so does the viewer.
+`share/DesignShareSwitch.jsx` shares a design with other teachers or stops sharing it. The library's Compartido column mounts it, and so does the viewer, with the switch's visible label.
 
 | Prop | |
 | --- | --- |
 | `design` (required) | the design as GET `/designs` lists it or GET `/designs/:id` answers it: `id`, `visibility`, `archived`, `complete`, `available`, `caseId`, and `associatedCase` when the list gives it (otherwise the switch reads GET `/designs/:id/case`) |
 | `title` | the design's title, for the accessible name `<designs_share_switch_label>: <title>` |
+| `showLabel` | draws `designs_share_switch_label` as visible text before the switch, a `<label>` for it, so clicking the text toggles the switch (#1638). The viewer sets it; the library does not, since its column header labels the switch. The accessible name stays the `aria-label` above, which starts with the visible text |
 | `onChanged({ visibility, associatedCase })` (required) | after a change: the new visibility, and the case as the publication dialog saved it (else null); the caller updates its copy, since the switch shows `design.visibility` |
 | `onNotice(notice)` | why sharing failed, a notice of `library/designActionFeedback.js` (`{ messageKey, params, tone, actions }`, tone `danger` or `warning`); without it the switch shows the message under itself |
 | `disabled` | the caller's own reason to hold the switch |
