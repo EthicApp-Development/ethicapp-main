@@ -1,9 +1,6 @@
 // The steps a change dialog goes through (#1534, epic #1502), shared by the
-// item dialog and the questions dialog: a port of what the AngularJS
-// ItemCorrectionModalController and PhaseItemsModalController share
-// (services/item-correction-dialog.service.js and
-// phase-items-dialog.service.js), on the helpers of correctionOutcomes.js
-// and phaseRestartRules.js.
+// item dialog and the questions dialog, on the helpers of
+// correctionOutcomes.js and phaseRestartRules.js.
 //
 // - The edit step sends the change. A change that restarts the phase in
 //   progress asks for the confirmation first; so does a refusal that finds

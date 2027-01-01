@@ -1,6 +1,6 @@
-// The rows of the dashboard's Participantes tab (#1530, epic #1502), as the
-// AngularJS `connected-users` directive builds and orders them, over the
-// helpers of hiddenNameRules.js (#897). Plain functions; ParticipantsTab.jsx
+// The rows of the dashboard's Participantes tab (#1530, epic #1502), built
+// and ordered over the helpers of hiddenNameRules.js (#897). Plain
+// functions; ParticipantsTab.jsx
 // hands them the store's users and the page's hidden names.
 import { hiddenNameUsers } from '../responses/hiddenNameRules.js';
 
@@ -49,8 +49,8 @@ function compareText(left, right, locale) {
 }
 
 /**
- * The rows ordered by `field`, ascending or `reverse`, as the AngularJS
- * table: while names are hidden, the name column orders by number
+ * The rows ordered by `field`, ascending or `reverse`: while names are
+ * hidden, the name column orders by number
  * (`hiddenOrder`), never by name. Ties keep the list's order. A new array.
  * @param {Array<object>} rows - participantRows' rows.
  * @param {{ field: string, reverse?: boolean, namesHidden: boolean,

@@ -11,8 +11,7 @@ import ModalDialog from './ModalDialog.jsx';
 import { readRestartImpact, restartExpectation, restartPhase } from './phaseRestart.js';
 
 /**
- * The "Restart phase" dialog (#1534, epic #1502), a port of the AngularJS
- * phase-restart-modal (services/phase-restart-dialog.service.js).
+ * The "Restart phase" dialog (#1534, epic #1502).
  *
  * When it opens it reads what the restart would move to the superseded run,
  * as the server reports it (the phase's responses and chat messages), and

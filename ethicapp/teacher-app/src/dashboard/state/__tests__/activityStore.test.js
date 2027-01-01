@@ -61,12 +61,10 @@ describe('the first load', () => {
     expect(store.getState().clock).toMatchObject({ phaseId: 41, offsetMs: 0 });
   });
 
-  it('gives the rows the AngularJS dashboard shows for the same activity', async () => {
+  it("builds every started phase's table from its items and responses", async () => {
     const { store } = await startLoaded();
     const started = selectStartedPhases(store.getState(), translate);
 
-    // dashboard-generic-model.node-test.mjs, "builds every started phase's
-    // table from its items and responses".
     expect(started.map((phase) => phase.descriptor.id)).toEqual([40, 41]);
     const [individual, team] = started;
     expect(individual.items.map((phaseItem) => phaseItem.itemInstanceId)).toEqual([80]);

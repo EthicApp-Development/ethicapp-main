@@ -118,11 +118,9 @@ function ServiceLine({ service, expandReady }) {
 }
 
 /**
- * A phase's AI services, one line per service with its details on demand,
- * as the AngularJS phase-external-services-summary in its compact form.
+ * A phase's AI services, one line per service with its details on demand.
  * With `expandReady`, the design viewer's form (#1554): the settings of a
- * service that describes them start open, as the AngularJS design view
- * shows them.
+ * service that describes them start open.
  */
 export default function PhaseServiceList({ services, loading, expandReady = false }) {
   const { t } = useTranslation();

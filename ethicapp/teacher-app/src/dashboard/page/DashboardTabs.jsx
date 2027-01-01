@@ -9,7 +9,7 @@ import { useTranslation } from '../../i18n/useTranslation.js';
  *
  * - `responses`, `caseMaterial`, `design` and `participants`: the content
  *   of each tab. `caseMaterial` null leaves the Caso tab out, for an
- *   activity without a case, as the AngularJS dashboard does.
+ *   activity without a case.
  * - `participantCount`: the number in "Participantes (n)".
  * - `selectedTab` and `onSelectTab(tab)`: the selected tab ("responses",
  *   "case", "design" or "participants"), when the page keeps it, as it does

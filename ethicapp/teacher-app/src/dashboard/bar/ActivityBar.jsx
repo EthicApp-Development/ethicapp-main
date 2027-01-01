@@ -42,8 +42,8 @@ function useFinishState(store, descriptorFinished) {
 
 /**
  * The activity bar (#1527, epic #1502), sticky at the top of the dashboard's
- * content: a port of the AngularJS `activity-bar` component with its
- * controls. It shows the activity's name and description as its heading,
+ * content, with its controls. It shows the activity's name and description
+ * as its heading,
  * the status, the current phase ("Phase 1 of 2 · Individual"), the phase
  * clock, the access code with a copy button, the connected participants and
  * the controls, all read from the activity store.

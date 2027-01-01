@@ -1,5 +1,5 @@
 // The dashboard's Diseño tab (#1530): the activity's design, phase by phase,
-// read-only, as the AngularJS activity-design component shows it.
+// read-only.
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nContext } from '@ethicapp/shared/i18n/i18nContext.js';

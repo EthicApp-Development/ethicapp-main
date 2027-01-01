@@ -15,7 +15,7 @@ import {
   phaseItems,
 } from '../dashboardItemViews.js';
 
-// The teacher catalogs, as the AngularJS app and this app read them.
+// The teacher catalogs, as the app reads them.
 const locale = name => TEACHER_SOURCE_CATALOGS[name];
 
 const SD_DEFINITION = {

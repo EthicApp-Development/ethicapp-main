@@ -3,10 +3,9 @@
 // dashboard proposal (docs/design/teacher-activity-dashboard/), or its "Por
 // ítem" panels, frames G to K (#1532, ../../itemViews/), with the selection
 // from the panels to the table, frame I (#1533, ../../selection/). The table
-// ports the AngularJS toolbar of activity.view.html and the
-// `individual-phase-table` and `group-phase-table` directives. Both follow
-// the dashboard state (src/dashboard/state/) live; the names come from the
-// page's HiddenNamesProvider (../hiddenNames.jsx).
+// has one row per participant, or per group in a team phase. Both follow the
+// dashboard state (src/dashboard/state/) live; the names come from the page's
+// HiddenNamesProvider (../hiddenNames.jsx).
 import { useDeferredValue, useMemo, useState } from 'react';
 import {
   filterRowsByParticipant,
@@ -81,7 +80,7 @@ export default function ResponsesView({
   const highlighted = useMemo(() => idSet(selection), [selection]);
 
   if (!phase) {
-    // Before the first phase starts, as the AngularJS dashboard says.
+    // Before the first phase starts, the dashboard says how to start it.
     return state.status === LOAD_STATUS.READY && startedPhases.length === 0 ? (
       <div className="alert alert-warning" role="alert">{t('start_activity_instructions_text')}</div>
     ) : null;

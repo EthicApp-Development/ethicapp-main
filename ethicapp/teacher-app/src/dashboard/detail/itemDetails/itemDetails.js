@@ -1,6 +1,5 @@
-// The response detail of each item type (#1531, epic #1502): the React
-// counterpart of the AngularJS dashboard's item detail templates, removed in
-// #1535. Each component takes `{ item, answers, named }`:
+// The response detail of each item type (#1531, epic #1502). Each component
+// takes `{ item, answers, named }`:
 //
 // - `item`: a phaseItems() entry;
 // - `answers`: `[{ key, name, value, comment }]`, one per participant shown

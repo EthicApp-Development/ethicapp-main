@@ -8,7 +8,7 @@ import { designPhaseOf, phaseChips, phaseInstructions, phaseLegend } from './rai
 import RailCard from './RailCard.jsx';
 
 // The instructions, clamped to three lines with "show more" when they do not
-// fit, as the AngularJS rail's clamp-overflow does.
+// fit.
 function ClampedInstructions({ instructions }) {
   const { t } = useTranslation();
   const bodyId = useId();
@@ -101,8 +101,8 @@ function ItemLegend({ items }) {
 /**
  * "This phase" (#1528, epic #1502): the selected phase's features as chips,
  * its instructions clamped to three lines and its items as the legend of the
- * table's columns, as the AngularJS rail's compact phase description. In the
- * rail, `expanded` shows the features and instructions above the items, and
+ * table's columns. In the rail, `expanded` shows the features and
+ * instructions above the items, and
  * the card's toggle switches it; as a section below 1200 px, an open section
  * shows everything.
  */

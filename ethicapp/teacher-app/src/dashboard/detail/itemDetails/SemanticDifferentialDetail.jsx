@@ -4,9 +4,8 @@ import { scaleOptions } from '../responseDetail.js';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 
 /**
- * A semantic differential item in the response detail panel (#1531), the
- * port of item-detail-semantic-differential.template.html: the item's text,
- * then each answer on the item's scale between its poles, with the
+ * A semantic differential item in the response detail panel (#1531): the
+ * item's text, then each answer on the item's scale between its poles, with the
  * justification when the item asks for one. A group's answers carry their
  * member's name.
  * @param {{

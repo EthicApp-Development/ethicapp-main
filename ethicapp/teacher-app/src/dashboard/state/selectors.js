@@ -2,8 +2,7 @@
 // (activityStore.js), through the dashboard's plain helpers (#1526, epic
 // #1502).
 //
-// A started phase's data has the shape the helpers take, as in the
-// AngularJS DashboardController:
+// A started phase's data has the shape the helpers take:
 //
 //     { descriptor, items, state, chatMessageCount }
 //
@@ -146,8 +145,8 @@ function responsesEntry(state, phaseId) {
 
 /**
  * A started phase's data, or null when the phase did not start, or is a
- * team phase whose groups are not read yet: the AngularJS dashboard also
- * shows a phase only once its groups arrive.
+ * team phase whose groups are not read yet: the dashboard shows a phase only
+ * once its groups arrive.
  * @param {object} state
  * @param {number|string} phaseId
  * @param {(key: string, params?: object) => string} translate
@@ -199,8 +198,7 @@ const startedPhasesCache = new WeakMap();
 
 /**
  * Every started phase's data that selectPhaseData gives, in the order the
- * phases started (the AngularJS dashboard's `dashboardPhaseData`). The same
- * array while every phase's data stays the same.
+ * phases started. The same array while every phase's data stays the same.
  */
 export function selectStartedPhases(state, translate) {
   const list = state.phases

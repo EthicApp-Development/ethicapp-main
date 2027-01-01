@@ -1,6 +1,5 @@
 // A group's chat in a phase for the response detail panel (#1531, epic
-// #1502), the work the AngularJS group-response-detail did for
-// teacher-group-chat: it finds the group's chat room, reads its transcript,
+// #1502): it finds the group's chat room, reads its transcript,
 // follows its new messages while the teacher can write, and sends the
 // teacher's messages.
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -30,7 +29,7 @@ const EMPTY_CHAT = Object.freeze({ roomId: null, messages: [], loaded: false, lo
  *       descriptor was read;
  *     - `live`: whether the teacher can write (canUseLiveGroupChat). Only
  *       then are the room's new messages followed, on the socket room
- *       `teacher-group-<groupId>`, as in the AngularJS dashboard;
+ *       `teacher-group-<groupId>`;
  *     - `enabled`: false for a phase without chat, which reads nothing.
  * @returns {{
  *   chatRoomId: number|null,

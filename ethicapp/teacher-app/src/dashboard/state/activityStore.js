@@ -1,8 +1,6 @@
-// The live state of one open activity for the React dashboard (#1526, epic
-// #1502): a port of the AngularJS ActivityStateService
-// (activity-state.service.js) and of
-// the loading and event handling of its DashboardController, on the plain
-// helpers beside it.
+// The live state of one open activity for the dashboard (#1526, epic
+// #1502): its loading and its handling of the activity's events, on the
+// plain helpers beside it.
 //
 // The store is plain JavaScript, with no React: `getState()` and
 // `subscribe(listener)` for useSyncExternalStore, `onNotice(listener)` for
@@ -454,7 +452,7 @@ export function createActivityStore({
       return;
     }
     commit({ responses });
-    // As the AngularJS dashboard reads the phase again on each response.
+    // Each response reads the phase again.
     refreshPhase(notice.phaseId);
   }
 

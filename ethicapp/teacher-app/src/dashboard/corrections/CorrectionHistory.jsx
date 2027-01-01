@@ -74,8 +74,7 @@ function HistoryEntry({ entry, dates }) {
 
 /**
  * "Changes during the activity" at the end of the Diseño tab (#1534, epic
- * #1502), the history section of the AngularJS activity-design component:
- * every change of an item's text (a revision) and every restart, newest
+ * #1502): every change of an item's text (a revision) and every restart, newest
  * first (correctionHistoryEntries), each with its date in the page's
  * language and its note.
  *

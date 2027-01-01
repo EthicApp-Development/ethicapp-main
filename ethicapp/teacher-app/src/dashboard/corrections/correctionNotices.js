@@ -1,8 +1,7 @@
 // What the dashboard says and reads once a change or a restart is done
-// (#1534, epic #1502), as DashboardController afterCorrection and
-// afterPhaseRestart do in the AngularJS dashboard.
+// (#1534, epic #1502).
 
-/** How long a change's or a restart's toast stays (CORRECTION_TOAST_TIMEOUT_MS). */
+/** How long a change's or a restart's toast stays. */
 export const CORRECTION_TOAST_TIMEOUT_MS = 6000;
 
 function positiveId(value) {

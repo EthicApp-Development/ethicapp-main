@@ -17,10 +17,8 @@ import { correctionsApi } from './correctionsApi.js';
 import ModalDialog from './ModalDialog.jsx';
 
 /**
- * The "Edit instructions" dialog of a phase (#1534, epic #1502), a port of
- * the AngularJS phase-instructions-modal
- * (services/phase-instructions-dialog.service.js): the instructions of the
- * phase in progress or of a later one, sent with
+ * The "Edit instructions" dialog of a phase (#1534, epic #1502): the
+ * instructions of the phase in progress or of a later one, sent with
  * PATCH /activities/:sid/phases/:phase_id/instructions, and "Also apply to
  * the original design". Participants keep their answers; the server stores
  * no note for it.

@@ -3,8 +3,8 @@ import { useTranslation } from '../../../i18n/useTranslation.js';
 /**
  * The panel of an item whose type has no view yet (registry.js
  * FALLBACK_ITEM_VIEW): how many participants answered it, out of the
- * phase's participants, as UNAVAILABLE_ITEM_VIEW does in the AngularJS
- * dashboard.
+ * phase's participants, as UNAVAILABLE_ITEM_VIEW describes it
+ * (dashboardItemViews.js).
  * @param {{ statistics: { count: number, participants: number } }} props
  */
 export default function FallbackAnswers({ statistics }) {

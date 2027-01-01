@@ -1,7 +1,7 @@
 // The endpoints of a group's chat in a phase (#1531, epic #1502), over the
-// teacher app's API client (src/api/apiClient.js): what the AngularJS
-// TeacherGroupChatService and ActivityStateService.getGroupResponses read
-// and post. A group has one chat room per phase (#1373); the messages are
+// teacher app's API client (src/api/apiClient.js): the group's responses,
+// its chat room's transcript and the teacher's messages. A group has one
+// chat room per phase (#1373); the messages are
 // read as the shared helper reads them (dashboard/detail/chat/groupChatMessages.js).
 import {
   TEACHER_MESSAGE_CONTENT_TYPE,

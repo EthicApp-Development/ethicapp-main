@@ -1,6 +1,5 @@
-// The Diseño tab's change actions (#1534, epic #1502), as the AngularJS
-// activity-design component opens its dialogs and DashboardController
-// follows what they saved (afterCorrection).
+// The Diseño tab's change actions (#1534, epic #1502): the dialogs it opens
+// and what the dashboard does with what they saved.
 import { useCallback, useMemo, useState } from 'react';
 import { useActivitySnapshot } from '../state/hooks.js';
 import { selectDescriptor, selectDesign } from '../state/selectors.js';

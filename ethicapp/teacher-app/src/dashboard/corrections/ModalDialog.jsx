@@ -12,7 +12,7 @@ import './corrections.scss';
  *
  * - `title`: the heading, which names the dialog.
  * - `onCancel()`: Escape and the close button; not called while `busy`, so a
- *   request that runs keeps the dialog open, as the AngularJS dialogs did.
+ *   request that runs keeps the dialog open.
  * - `footer`: the actions.
  * - `closeLabel`: the close button's name, "Cancel" by default; a dialog
  *   whose footer has a "Cancel" button names it otherwise.

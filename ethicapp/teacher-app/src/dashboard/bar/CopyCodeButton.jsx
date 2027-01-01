@@ -9,9 +9,8 @@ const FEEDBACK_KEYS = Object.freeze({
 });
 
 /**
- * Copies the activity's access code (#1527), as the AngularJS
- * `copy-to-clipboard` directive does in the bar: "Copied!" for two
- * seconds, or the error, in the button's tooltip and a polite live region.
+ * Copies the activity's access code (#1527): "Copied!" for two seconds, or
+ * the error, in the button's tooltip and a polite live region.
  */
 export default function CopyCodeButton({ code, clipboard = globalThis.navigator?.clipboard }) {
   const { t } = useTranslation();

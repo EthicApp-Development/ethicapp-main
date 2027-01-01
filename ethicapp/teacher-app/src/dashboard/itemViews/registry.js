@@ -1,9 +1,8 @@
 // The React dashboard's item views, by item type (#1532, epic #1502): how the
 // Respuestas tab shows each item of a phase, in the table (Por participante)
 // and in its panel (Por ítem). It builds on the descriptive registry of
-// dashboardItemViews.js (`describe`, `answer`, `groupFigures`), which the
-// AngularJS dashboard shared until it was removed (#1535), and adds what
-// only React draws.
+// dashboardItemViews.js (`describe`, `answer`, `groupFigures`), plain
+// functions, and adds what React draws.
 //
 // An entry, `ITEM_VIEW_REGISTRY[itemType]`, declares:
 //

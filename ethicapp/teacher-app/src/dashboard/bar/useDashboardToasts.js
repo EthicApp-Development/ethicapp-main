@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-// How long each toast of the AngularJS dashboard stays (dashboard.controller.js,
-// phase-timer.component.js).
+// How long each kind of toast stays.
 export const TOAST_TIMEOUTS_MS = Object.freeze({
   DEADLINE_ADVANCE: 8000,
   MISSING_CASE_INPUTS: 12000,
@@ -11,8 +10,8 @@ export const TOAST_TIMEOUTS_MS = Object.freeze({
 let lastToastId = 0;
 
 /**
- * The dashboard's toasts (#1527), the AngularJS dashboard's `toast` under
- * the activity bar. `showToast({ type, messageKey, params, timeout })` adds
+ * The dashboard's toasts (#1527), under the activity bar.
+ * `showToast({ type, messageKey, params, timeout })` adds
  * one, translated when drawn so it follows the page's language; `type` is a
  * Bootstrap alert type ("info", "warning", "danger", "success"). A toast
  * goes away after `timeout` ms, or when the teacher closes it.

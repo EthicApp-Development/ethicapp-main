@@ -4,8 +4,8 @@ import { usePhaseName, usePhaseNavigatorRows } from './hooks.js';
 import PhaseRowStatus from './PhaseRowStatus.jsx';
 import { isSelectedRow } from './railData.js';
 
-// The rail's phase navigator (#1528, epic #1502), as the AngularJS
-// phase-navigator: one row per phase of the design with its mode and
+// The rail's phase navigator (#1528, epic #1502): one row per phase of the
+// design with its mode and
 // "answered / participants", the current phase marked with a progress
 // meter. Started phases can be selected; the ones not started are listed but
 // disabled. The page owns the selection (useSelectedPhase), which moves to

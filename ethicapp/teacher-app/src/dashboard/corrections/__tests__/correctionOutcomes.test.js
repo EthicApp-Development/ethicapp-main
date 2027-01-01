@@ -95,7 +95,7 @@ describe('correction errors', () => {
       data: { phaseNumber: 2, missing: [] } }).params, { number: 2 });
   });
 
-  it('read an $http rejection', () => {
+  it('reads a failed request, with status 0 when it did not reach the server', () => {
     assert.deepEqual(requestFailure({ status: 409, data: { code: 'PHASE_RESTARTED', startedAt: 'x' } }),
       { ok: false, status: 409, code: 'PHASE_RESTARTED', data: { code: 'PHASE_RESTARTED', startedAt: 'x' } });
     assert.deepEqual(requestFailure({ status: -1, data: null }),

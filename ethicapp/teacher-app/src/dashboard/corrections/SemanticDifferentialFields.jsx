@@ -1,7 +1,6 @@
 // The fields of a semantic differential's definition in the change dialogs
-// (#1534, epic #1502): its texts and its structure, as the AngularJS
-// item-correction-modal lays them out. The questions dialog writes a new
-// question with the same fields.
+// (#1534, epic #1502): its texts and its structure. The questions dialog
+// writes a new question with the same fields.
 import { useId } from 'react';
 import { MIN_JUSTIFICATION_LENGTH } from '@ethicapp/common/design-templates/sd.template.js';
 import { SCALE_POINTS, normalizeJustification } from './itemCorrections.js';

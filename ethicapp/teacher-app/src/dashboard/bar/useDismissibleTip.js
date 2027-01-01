@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createDismissibleTipState, createEscapeListeners } from './dismissibleTip.js';
 
-// One Escape listener on the document for every tooltip of the page, as the
-// AngularJS `dismissible-tip` directive keeps it (#956).
+// One Escape listener on the document for every tooltip of the page (#956).
 let escapeListeners = null;
 
 function documentEscapeListeners() {
@@ -15,7 +14,7 @@ function documentEscapeListeners() {
 /**
  * A tooltip that Escape hides while its owner is hovered or focused, until
  * both the pointer and the focus leave the owner (WCAG 2.1 SC 1.4.13), with
- * the AngularJS dashboard's rules (dismissibleTip.js).
+ * the rules of dismissibleTip.js.
  *
  * Spread `ownerProps` on the element that owns the tooltip (the one the
  * pointer and the focus enter), and hide the tooltip while `dismissed`.

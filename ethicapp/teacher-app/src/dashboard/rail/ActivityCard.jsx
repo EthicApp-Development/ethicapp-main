@@ -23,8 +23,8 @@ function LaunchDate({ time }) {
 
 /**
  * "Activity" (#1528, epic #1502), collapsed until opened: the activity's
- * description, links to its design and its case, and its launch date, as
- * the AngularJS activity-description card. The design is the descriptor's
+ * description, links to its design and its case, and its launch date. The
+ * design is the descriptor's
  * (`designId`, `designTitle`); the case is the design's (`designCase`, from
  * GET /designs/:id/case), null while it loads or without one.
  */

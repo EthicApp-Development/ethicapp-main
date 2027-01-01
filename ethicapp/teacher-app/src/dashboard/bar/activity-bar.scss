@@ -1,12 +1,7 @@
-// The activity bar of the dashboard (#1527, epic #1502): a copy of the
-// AngularJS bar's rules (main.css, #893, #951,
-// #973, #1115) with the same class names, so dashboard/bar/activityBarLayout.js
-// lays both out alike. Changes to one should be made to the other while both
-// exist.
-//
-// Differences: Bootstrap 5's buttons and alerts, and a hold button that
-// fills from left to right across its whole height (the AngularJS one draws
-// a 4 px line).
+// The activity bar of the dashboard (#893, #951, #973, #1115, #1527, epic
+// #1502). dashboard/bar/activityBarLayout.js lays it out by these class
+// names. It uses Bootstrap 5's buttons and alerts, and a hold button fills
+// from left to right across its whole height.
 
 $focus-ring: 2px solid #2649ec;
 $tip-background: #222;

@@ -11,8 +11,7 @@ function fullNavigation(target) {
 }
 
 /**
- * The controls of the activity bar (#1527), a port of the AngularJS
- * `activity-controls` directive: while the activity runs, start the next
+ * The controls of the activity bar (#1527): while the activity runs, start the next
  * phase (not on the last one) and end the activity, both held for 2.5 s;
  * once it is finished, "Activity reports", which leads to the activity's
  * reports page, a React page since #1580. `restartControl`, "Restart phase"

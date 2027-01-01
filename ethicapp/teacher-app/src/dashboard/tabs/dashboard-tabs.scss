@@ -1,8 +1,7 @@
 // The dashboard's Caso, Diseño and Participantes tabs (#1530, epic #1502),
-// after the AngularJS rules of main.css
-// (`.case-document-*`, `.activity-design-*`) and the shared components'
-// rules that ethicapp-student/frontend/src/styles/student.css holds until
-// they move to frontend-shared/ (`.video-facade*`, `.case-material__*`).
+// with the shared components' rules that
+// ethicapp-student/frontend/src/styles/student.css holds until they move to
+// frontend-shared/ (`.video-facade*`, `.case-material__*`).
 
 @use '../../styles/case-reading' as reading;
 
