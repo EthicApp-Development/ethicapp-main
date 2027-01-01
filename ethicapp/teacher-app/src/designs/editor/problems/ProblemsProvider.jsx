@@ -145,8 +145,9 @@ export default function ProblemsProvider({ store, state, onOpenInspector, childr
     const { targetId, phaseKey, itemKey } = problem;
     const place = targetId ? targetPlace(targetId) : null;
     if (itemKey) {
-      // Opens the question's card, with the inspector on its "Pregunta" tab.
-      store.selectItem(itemKey);
+      // Selects the question and opens its card, folded or not (#1639), with
+      // the inspector on its "Pregunta" tab.
+      store.revealItem(itemKey);
       store.showInspectorTab('item');
     } else if (phaseKey) {
       store.selectPhase(phaseKey);

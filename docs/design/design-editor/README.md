@@ -115,6 +115,7 @@ Back to "Diseños", the title, the save state ("Guardando…", "Guardado", or "S
 - Under it, chips summarize the settings (mode and groups, chat and anonymity, duration, previous phases, AI services). A click on a chip opens the phase's settings in the inspector.
 - The instructions keep today's Markdown editor, with the checkbox of #1491.
 - Questions are cards with a code (Í1, Í2…), a type tag, the text and their own actions: duplicate, delete and "⋯" (move up or down within the phase). The selected card opens its content; the others stay collapsed to one line.
+  - Changed on 2027-01-01 (#1639): every card opens by default, on load and when a question is added or copied, so reviewing an existing design takes no clicks. Each card's header folds it to one line and opens it again; the selection still follows a click or the focus inside a card, and folding does not change it.
 - "Agregar pregunta" opens a picker of item types. Types not yet available show "Próximamente" and cannot be chosen.
 
 ### What goes in the card and what goes in the inspector

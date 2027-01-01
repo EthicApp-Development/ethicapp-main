@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, API_ERROR_KINDS } from '../../../api/apiError.js';
 import { CHANGE_KINDS, hasUnsavedChanges, OPERATION_REFUSALS, unsavedChanges } from '../../model/index.js';
 import { INSPECTOR_TABS } from '../editorSelection.js';
-import { createDesignEditorStore, EDITOR_REFUSALS, EDITOR_STATUS, saveFieldsOf } from '../editorStore.js';
+import { createDesignEditorStore, EDITOR_REFUSALS, EDITOR_STATUS, itemCardOpen, saveFieldsOf } from '../editorStore.js';
 import {
   CASE,
   DESIGN_ID,
@@ -158,6 +158,71 @@ describe('createDesignEditorStore: operations', () => {
     expect(unsavedChanges(store.getState().history)).toHaveLength(1);
     store.undo();
     expect(store.getState().document.title).toBe('Reporting a colleague');
+  });
+});
+
+describe('createDesignEditorStore: folded question cards (#1639)', () => {
+  it('opens every card on load, and folds and opens one without touching the selection', async () => {
+    const { store, keys } = await loadedStore();
+    const before = store.getState();
+    expect(itemCardOpen(before, keys.q1)).toBe(true);
+    expect(itemCardOpen(before, keys.q2)).toBe(true);
+
+    store.setItemFolded(keys.q2, true);
+    const folded = store.getState();
+    expect(itemCardOpen(folded, keys.q2)).toBe(false);
+    expect(itemCardOpen(folded, keys.q1)).toBe(true);
+    expect(folded.selection).toBe(before.selection);
+    // Folding again changes nothing.
+    store.setItemFolded(keys.q2, true);
+    expect(store.getState()).toBe(folded);
+
+    store.setItemFolded(keys.q2, false);
+    expect(itemCardOpen(store.getState(), keys.q2)).toBe(true);
+  });
+
+  it('keeps folds out of the document, the undo history and a save, and a load forgets them', async () => {
+    const { store, keys } = await loadedStore();
+    const { document, history } = store.getState();
+
+    store.setItemFolded(keys.q1, true);
+    expect(store.getState().document).toBe(document);
+    expect(store.getState().history).toBe(history);
+    expect(saveFieldsOf(store.savePoint().snapshot, 3).design).toBe(document);
+
+    store.setField(['title'], 'Folded');
+    store.undo();
+    expect(itemCardOpen(store.getState(), keys.q1)).toBe(false);
+
+    await store.load();
+    expect(itemCardOpen(store.getState(), keys.q1)).toBe(true);
+  });
+
+  it('opens the card of a question added or copied', async () => {
+    const { store, keys } = await loadedStore();
+    store.setItemFolded(keys.q1, true);
+
+    store.duplicateItem(keys.q1);
+    const copy = itemKeys(store, keys.p1)[1];
+    expect(itemCardOpen(store.getState(), copy)).toBe(true);
+    expect(itemCardOpen(store.getState(), keys.q1)).toBe(false);
+  });
+
+  it('folds while read-only, which changes nothing of the design', async () => {
+    const { store, keys } = await loadedStore();
+    store.setReadOnly(true);
+
+    store.setItemFolded(keys.q1, true);
+    expect(itemCardOpen(store.getState(), keys.q1)).toBe(false);
+  });
+
+  it('reveals a question: selects it and opens its card', async () => {
+    const { store, keys } = await loadedStore();
+    store.setItemFolded(keys.q2, true);
+
+    store.revealItem(keys.q2);
+    expect(store.getState().selection).toEqual({ phaseKey: keys.p1, itemKey: keys.q2, tab: INSPECTOR_TABS.ITEM });
+    expect(itemCardOpen(store.getState(), keys.q2)).toBe(true);
   });
 });
 
