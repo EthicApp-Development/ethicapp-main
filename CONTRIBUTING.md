@@ -78,7 +78,6 @@ Knowledge of (Docker)[https://www.docker.com/] and (PostgreSQL)[https://www.post
 ## 5. Recommended skills
 
 - Experience in development and usage of RESTful web APIs.
-- JQuery.
 
 ## 6. Communication channels
 
