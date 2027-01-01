@@ -29,12 +29,13 @@ const LICENSES = [
 ];
 
 // The switch in a host that keeps the design as the library does.
-function Host({ initial, services, onNotice }) {
+function Host({ initial, services, onNotice, showLabel }) {
   const [design, setDesign] = useState(initial);
   return (
     <DesignShareSwitch
       design={design}
       title={design.design.title}
+      showLabel={showLabel}
       designsApi={services.designsApi}
       casesApi={services.casesApi}
       onNotice={onNotice}
@@ -47,7 +48,7 @@ function Host({ initial, services, onNotice }) {
   );
 }
 
-function renderSwitch(design, handlers = {}, { onNotice } = {}) {
+function renderSwitch(design, handlers = {}, { onNotice, showLabel = false } = {}) {
   const store = { visibility: design.visibility, caseVisibility: design.associatedCase?.visibility ?? null };
   const fake = createFakeClient({
     [`PATCH /designs/${design.id}/toggle_public`]: () => {
@@ -66,7 +67,10 @@ function renderSwitch(design, handlers = {}, { onNotice } = {}) {
     ...handlers
   });
   const services = servicesOver(fake.client);
-  const view = renderAt(<Host initial={design} services={services} onNotice={onNotice} />, { path: '/designs' });
+  const view = renderAt(
+    <Host initial={design} services={services} onNotice={onNotice} showLabel={showLabel} />,
+    { path: '/designs' }
+  );
   return { ...view, fake, store };
 }
 
@@ -92,6 +96,13 @@ describe('DesignShareSwitch', () => {
     await waitFor(() => expect(shareSwitch('Plain')).not.toBeChecked());
     expect(fake.callsTo('PATCH', '/designs/1/toggle_public')).toHaveLength(2);
     expect(fake.calls.some((call) => call.path.startsWith('/cases'))).toBe(false);
+  });
+
+  it('has no visible label unless asked, as in the library', () => {
+    renderSwitch(listedDesign({ id: 1, title: 'Plain' }));
+
+    expect(shareSwitch('Plain')).toBeInTheDocument();
+    expect(screen.queryByText('designs_share_switch_label')).toBeNull();
   });
 
   it('is disabled with its reason for a design with errors or an archived one', () => {
@@ -191,5 +202,35 @@ describe('DesignShareSwitch', () => {
     renderSwitch(listedDesign({ id: 1, title: 'Failing' }), failing);
     fireEvent.click(shareSwitch('Failing'));
     expect(await screen.findByRole('alert')).toHaveTextContent('design_visibility_update_error');
+  });
+
+  describe('with its visible label (#1638)', () => {
+    const label = () => screen.getByText('designs_share_switch_label', { selector: 'label' });
+
+    it('shows the label for the switch, whose accessible name starts with it', () => {
+      renderSwitch(listedDesign({ id: 1, title: 'Plain' }), {}, { showLabel: true });
+
+      expect(label()).toBeVisible();
+      expect(label()).toHaveAttribute('for', shareSwitch('Plain').id);
+      expect(shareSwitch('Plain')).toHaveAccessibleName('designs_share_switch_label: Plain');
+    });
+
+    it('shares the design when the label is clicked', async () => {
+      const { fake } = renderSwitch(listedDesign({ id: 1, title: 'Plain' }), {}, { showLabel: true });
+
+      fireEvent.click(label());
+      await waitFor(() => expect(shareSwitch('Plain')).toBeChecked());
+      expect(fake.callsTo('PATCH', '/designs/1/toggle_public')).toHaveLength(1);
+    });
+
+    it('keeps the reason of a disabled switch as its title and description', () => {
+      const { fake } = renderSwitch(listedDesign({ id: 1, title: 'Archived', archived: true }), {}, { showLabel: true });
+
+      expect(shareSwitch('Archived')).toBeDisabled();
+      expect(shareSwitch('Archived')).toHaveAccessibleDescription('designs_sharing_disabled_archived');
+      expect(label().closest('[title]')).toHaveAttribute('title', 'designs_sharing_disabled_archived');
+      fireEvent.click(label());
+      expect(fake.callsTo('PATCH', '/designs/1/toggle_public')).toHaveLength(0);
+    });
   });
 });
