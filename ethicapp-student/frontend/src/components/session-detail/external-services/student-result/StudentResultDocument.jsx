@@ -1,12 +1,8 @@
 import { createElement, useCallback, useId, useMemo, useState } from 'react';
 import { createTranslator } from '../../../../i18n/translator.js';
-import { closeDisclosure, toggleDisclosure } from './disclosure.js';
+import { closeDisclosure, handleDisclosureKeyDown, toggleDisclosure } from './disclosure.js';
 import { resultLabelLocale, studentResultStatusKey } from './studentResultDocument.js';
-import {
-  handleDisclosureKeyDown,
-  SECTION_COMPONENTS,
-  StudentResultMarkdown
-} from './StudentResultSections.jsx';
+import { SECTION_COMPONENTS, StudentResultMarkdown } from './StudentResultSections.jsx';
 
 const OVERVIEW_KEY = 'overview';
 

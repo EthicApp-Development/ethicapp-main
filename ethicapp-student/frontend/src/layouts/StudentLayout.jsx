@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Outlet } from 'react-router-dom';
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '@ethicapp/shared/i18n/i18nContext.js';
 import { API_ERROR_KINDS, classifyApiError, describeApiError } from '../api/apiErrors.js';
 import { studentApi } from '../api/studentApi.js';
 import StudentTopbar from '../components/StudentTopbar.jsx';
-import { useStudentUser } from '../context/StudentUserContext.jsx';
+import { useStudentUser } from '../context/useStudentUser.js';
 import { clearPhaseDraftsOnDevice } from '../utils/phaseDrafts.js';
 import { nonStudentHome } from '../utils/roleHome.js';
 

@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { describeApiError } from '../api/apiErrors.js';
 import { studentApi } from '../api/studentApi.js';
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '@ethicapp/shared/i18n/i18nContext.js';
 import { formatSessionDate, sessionStatusLabel } from '../utils/sessionFormat.js';
+import {
+  currentSessionListPage,
+  nextSessionListPage,
+  sessionListAnswer,
+  sessionListPageKey,
+  sessionListView
+} from '../utils/sessionListState.js';
 
 export default function SessionList({
   isAuthenticated,
@@ -14,40 +21,51 @@ export default function SessionList({
   pageSize = 10
 }) {
   const { locale, t } = useI18n();
-  const [joinedSessions, setJoinedSessions] = useState([]);
-  const [loadingSessions, setLoadingSessions] = useState(true);
-  const [sessionsError, setSessionsError] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
+  // The last answer of GET sessions, tagged with its request: the list shows
+  // it loading until the answer to the current request arrives
+  // (utils/sessionListState.js).
+  const [sessionsAnswer, setSessionsAnswer] = useState(null);
+  const { sessions: joinedSessions, loading: loadingSessions, error: sessionsError } = sessionListView(
+    sessionsAnswer,
+    { isAuthenticated, refreshKey, t }
+  );
+  // The page chosen; a reload or another way of showing the list goes back
+  // to the first page.
+  const pageKey = sessionListPageKey({ refreshKey, isAuthenticated, limit, enablePagination, pageSize });
+  const [pageState, setPageState] = useState({ key: pageKey, page: 1 });
+  const currentPage = currentSessionListPage(pageState, pageKey);
+  const setCurrentPage = (next) => setPageState((previous) => nextSessionListPage(previous, pageKey, next));
 
   const resolvedTitle = title || t('sessions.mySessions');
 
   useEffect(() => {
     if (!isAuthenticated) {
-      setJoinedSessions([]);
-      setLoadingSessions(false);
-      setSessionsError('');
-      return;
+      return undefined;
     }
 
-    setLoadingSessions(true);
-    setSessionsError('');
+    let active = true;
+    const request = { refreshKey, t };
 
     studentApi
       .get('sessions')
       .then(({ data }) => {
-        setJoinedSessions(Array.isArray(data) ? data : []);
-        setLoadingSessions(false);
+        if (active) {
+          setSessionsAnswer(sessionListAnswer(request, { data }));
+        }
       })
       .catch((error) => {
-        setSessionsError(describeApiError(error, t, { fallbackKey: 'sessions.loadErrorFallback' }));
-        setJoinedSessions([]);
-        setLoadingSessions(false);
+        if (active) {
+          setSessionsAnswer(sessionListAnswer(request, {
+            error: describeApiError(error, t, { fallbackKey: 'sessions.loadErrorFallback' })
+          }));
+        }
       });
-  }, [isAuthenticated, refreshKey, t]);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [refreshKey, isAuthenticated, limit, enablePagination, pageSize]);
+    return () => {
+      // An answer to an older request is dropped.
+      active = false;
+    };
+  }, [isAuthenticated, refreshKey, t]);
 
   const sortedSessions = useMemo(() => {
     return [...joinedSessions].sort((a, b) => {

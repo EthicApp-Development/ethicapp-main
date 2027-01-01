@@ -95,25 +95,31 @@ function sameTarget(left, right) {
  *   so a result published after the opening load and before the room could
  *   receive its event is shown (#1143).
  * - `reconnected()` after the socket reconnects; it loads.
+ * - `deliverTo(applyResults)` sets who receives the answers, in place of the
+ *   `applyResults` option, and returns a function that detaches it. A page
+ *   that makes the loader while rendering attaches its handler in an effect,
+ *   since the handler reads the page's refs (the React hooks rules).
  *
  * `applyResults(results)` receives the answer of a load unless a later load
- * was applied first. `reportFailure(error, target)` receives a failed load;
- * nothing is applied, so the results already shown stay.
+ * was applied first; an answer that arrives with no receiver attached is
+ * dropped. `reportFailure(error, target)` receives a failed load; nothing is
+ * applied, so the results already shown stay.
  *
  * @param {object} options
  * @param {(target: { sessionId: number, userId: number }) => Promise<object[]>}
  *     options.fetchResults
- * @param {(results: object[]) => void} options.applyResults
+ * @param {(results: object[]) => void} [options.applyResults]
  * @param {(error: unknown, target: object) => void} [options.reportFailure]
  */
 export function createExternalResultsLoader({
   fetchResults,
-  applyResults,
+  applyResults = null,
   reportFailure = () => {}
 }) {
   const sequencer = createLoadSequencer();
   let target = null;
   let lastPhase = null;
+  let receiver = applyResults;
 
   function load() {
     if (!target) {
@@ -127,7 +133,7 @@ export function createExternalResultsLoader({
       .then(() => fetchResults(loadTarget))
       .then((results) => {
         if (sequencer.accept(ticket)) {
-          applyResults(results);
+          receiver?.(results);
         }
       }, (error) => {
         reportFailure(error, loadTarget);
@@ -166,6 +172,14 @@ export function createExternalResultsLoader({
     },
     reconnected() {
       load();
+    },
+    deliverTo(nextReceiver) {
+      receiver = nextReceiver;
+      return () => {
+        if (receiver === nextReceiver) {
+          receiver = null;
+        }
+      };
     }
   };
 }

@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import { useState } from 'react';
 import { Button, Container, Nav } from 'react-bootstrap';
 import { Link, useLocation } from 'react-router-dom';
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 
 const ETHICAPP_LOGO_SRC = '/images/logos/ethicapp-logo.svg';
 

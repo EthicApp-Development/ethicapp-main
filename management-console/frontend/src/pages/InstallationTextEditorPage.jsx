@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Spinner } from 'react-bootstrap';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '../app/i18n.js';
 import {
   fetchInstallationText,
   fetchInstallationTextAcceptances,
@@ -54,19 +54,34 @@ function InstallationTextEditor({ documentKey, locale }) {
 
   const handedDraft = typeof location.state?.draft === 'string' ? location.state.draft : null;
 
-  const load = useCallback(async () => {
-    setLoadState((current) => ({ ...current, loading: true, failed: false }));
+  // The page's state once GET /api/texts/:documentKey/:locale answers.
+  const readDocument = useCallback(async () => {
     try {
-      const document = await fetchInstallationText(documentKey, locale);
-      setLoadState({ loading: false, failed: false, document });
+      return { loading: false, failed: false, document: await fetchInstallationText(documentKey, locale) };
     } catch {
-      setLoadState({ loading: false, failed: true, document: null });
+      return { loading: false, failed: true, document: null };
     }
   }, [documentKey, locale]);
 
+  // A retry shows loading meanwhile.
+  const load = useCallback(async () => {
+    setLoadState((current) => ({ ...current, loading: true, failed: false }));
+    setLoadState(await readDocument());
+  }, [readDocument]);
+
+  // The page opens loading (its first state) and reads the text once; the
+  // page is keyed by document and locale, so another text is another page.
   useEffect(() => {
-    load();
-  }, [load]);
+    let active = true;
+    readDocument().then((next) => {
+      if (active) {
+        setLoadState(next);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [readDocument]);
 
   useEffect(() => {
     if (!isAskedAtSignIn(documentKey)) {
@@ -97,11 +112,10 @@ function InstallationTextEditor({ documentKey, locale }) {
     baseline = '';
   }
 
-  // The first draft, once what it starts from is known.
-  useEffect(() => {
-    if (draft !== null || !document) {
-      return;
-    }
+  // The first draft, once what it starts from is known: set while rendering,
+  // so the editor never shows without it. It is set once; the condition is
+  // false from then on.
+  if (draft === null && document) {
     if (handedDraft !== null) {
       setDraft(handedDraft);
     } else if (baseline !== null) {
@@ -110,7 +124,7 @@ function InstallationTextEditor({ documentKey, locale }) {
         setBundledNotice(bundled.valuesUnavailable ? 'valuesUnavailable' : 'loaded');
       }
     }
-  }, [baseline, bundled.valuesUnavailable, bundledReady, current, document, draft, handedDraft]);
+  }
 
   const dirty = draft !== null && baseline !== null && draft !== baseline;
 

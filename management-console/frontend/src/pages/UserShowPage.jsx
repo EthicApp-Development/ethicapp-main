@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '../app/i18n.js';
 import { fetchProfile } from '../api/profileApi.js';
 import {
   confirmAccount,

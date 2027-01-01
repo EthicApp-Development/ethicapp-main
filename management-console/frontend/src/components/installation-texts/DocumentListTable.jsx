@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import { Badge, Button, Card, Table } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import {
   documentLabelKey,
   editorPath,

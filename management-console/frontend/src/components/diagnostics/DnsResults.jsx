@@ -1,10 +1,11 @@
 import PropTypes from 'prop-types';
 import { Table } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import ErrorCode from './ErrorCode.jsx';
 import { formatAddressList, formatLatency } from './formatters.js';
-import StatusBadge, { statusOf } from './StatusBadge.jsx';
+import { statusOf } from './diagnosticStatus.js';
+import StatusBadge from './StatusBadge.jsx';
 import TargetCell from './TargetCell.jsx';
 
 function ResolutionCell({ result }) {

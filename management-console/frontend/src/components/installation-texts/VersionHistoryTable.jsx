@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { Badge, Button, Card, Table } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { acceptedByLabel, formatPublicationDate, publisherLabel } from './installationTexts.js';
 
 // The versions of a document, newest first, then the bundled text. A

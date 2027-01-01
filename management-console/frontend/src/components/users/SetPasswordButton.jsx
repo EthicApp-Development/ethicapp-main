@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import { useState } from 'react';
 import { Button } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { setUserPassword } from '../../api/userPasswordApi.js';
 import { checkPassword } from '../common/passwordPolicy.js';
 import { usePasswordPolicy } from '../common/usePasswordPolicy.js';

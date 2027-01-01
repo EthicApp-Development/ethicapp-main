@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { Alert, Button, Col, Form, Row } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import PasswordRules from '../common/PasswordRules.jsx';
 
 const RULES_ID = 'create-account-password-rules';

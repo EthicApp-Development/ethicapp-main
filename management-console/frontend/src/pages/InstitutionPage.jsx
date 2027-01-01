@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Form, Image, Row, Spinner } from 'react-bootstrap';
 
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '../app/i18n.js';
 import { fetchInstitution, updateInstitution } from '../api/institutionApi.js';
 
 const CONTACT_TYPES = ['technical', 'academic', 'data_privacy'];

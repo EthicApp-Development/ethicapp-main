@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import { useRef } from 'react';
 import { Alert, Button, Form, Modal } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import PasswordRules from '../common/PasswordRules.jsx';
 
 const TITLE_ID = 'set-password-title';

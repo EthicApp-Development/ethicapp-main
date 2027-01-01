@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import { useRef, useState } from 'react';
 import { Button } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { fetchForgetPreview, forgetTeacher } from '../../api/userForgettingApi.js';
 import { forgetTeacherError } from './erasureStatus.js';
 import ForgetTeacherPlanModal from './ForgetTeacherPlanModal.jsx';

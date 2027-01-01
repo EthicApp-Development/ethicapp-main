@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import { useState } from 'react';
 import { Alert, Button, Form, InputGroup, ListGroup, Spinner } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { fetchUsers } from '../../api/usersApi.js';
 import { recipientFromUser } from './teacherForgetting.js';
 

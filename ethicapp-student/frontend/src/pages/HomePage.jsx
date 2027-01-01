@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '@ethicapp/shared/i18n/i18nContext.js';
 import JoinSessionCard from '../components/JoinSessionCard.jsx';
 import SessionList from '../components/SessionList.jsx';
 

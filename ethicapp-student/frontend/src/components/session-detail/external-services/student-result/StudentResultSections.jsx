@@ -1,7 +1,7 @@
 import { createElement, useMemo } from 'react';
 import { renderRichTextTree } from '@ethicapp/shared/rich-text/richTextElements.js';
 import { comparisonTrendKey } from './studentResultDocument.js';
-import { disclosureKeyAction } from './disclosure.js';
+import { handleDisclosureKeyDown } from './disclosure.js';
 import { parseStudentResultMarkdown } from './studentResultMarkdown.js';
 
 // The parts of a student-result/v1 document (#1132). Texts from the document
@@ -26,15 +26,6 @@ export function StudentResultMarkdown({ text, id, hidden, className = '' }) {
 
 export function SectionTitle({ title }) {
   return title ? <h3 className="student-result__section-title">{title}</h3> : null;
-}
-
-// Closes an open disclosure on Escape, pressed on its button or inside it.
-export function handleDisclosureKeyDown(event, expanded, onClose) {
-  if (disclosureKeyAction(event.key, expanded) === 'close') {
-    event.preventDefault();
-    event.stopPropagation();
-    onClose();
-  }
 }
 
 // The label and value of a criterion, with a meter when it has a score. The

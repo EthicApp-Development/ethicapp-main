@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { legacyUserApi } from '../../../api/studentApi.js';
+import { hasChatRoom } from '../../../pages/session-detail/chatTranscript.js';
+import { useChatTranscript } from '../../../pages/session-detail/hooks/useChatTranscript.js';
 import { useComposingNotices } from '../../../pages/session-detail/hooks/useComposingNotices.js';
 import { useComposingSignal } from '../../../pages/session-detail/hooks/useComposingSignal.js';
 import ChatMessageList from '@ethicapp/shared/participant-phase/ChatMessageList.jsx';
@@ -9,7 +11,7 @@ import {
   summarizeMessageForReply
 } from '@ethicapp/shared/participant-phase/chatMessageView.js';
 import ChatComposingNotice from './ChatComposingNotice.jsx';
-import { chatMessageRequest, chatRoomMessages, chatSendErrorMessage } from '../../../utils/chatRoomMessages.js';
+import { chatMessageRequest, chatSendErrorMessage } from '../../../utils/chatRoomMessages.js';
 import { isPhaseAnonymous } from '../../../utils/phaseAnonymity.js';
 
 const DEFAULT_HEIGHT_PX = 320;
@@ -23,13 +25,21 @@ const MIN_HEIGHT_PX = 220;
  */
 export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phase, chatRoomId, chatRefreshToken, userId, readOnly = false, chatSocket = null, t }) {
   const [heightPx, setHeightPx] = useState(DEFAULT_HEIGHT_PX);
-  const [messages, setMessages] = useState([]);
   const [draftMessage, setDraftMessage] = useState('');
-  const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
   const [replyToMessageId, setReplyToMessageId] = useState(null);
   const listRef = useRef(null);
+
+  // A chat that turns read-only drops the reply and the draft, while
+  // rendering, so the composer never shows them again.
+  const [wasReadOnly, setWasReadOnly] = useState(readOnly);
+  if (wasReadOnly !== readOnly) {
+    setWasReadOnly(readOnly);
+    if (readOnly) {
+      setReplyToMessageId(null);
+      setDraftMessage('');
+    }
+  }
 
   useEffect(() => {
     if (typeof onHeightChange !== 'function') {
@@ -43,16 +53,7 @@ export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phas
 
   const isAnonymousPhase = isPhaseAnonymous(phase);
 
-  const messagesById = useMemo(() => messages.reduce((acc, message) => {
-    acc[message.id] = message;
-    return acc;
-  }, {}), [messages]);
-
-  const selectedReplyMessage = useMemo(() => (
-    Number.isInteger(replyToMessageId) ? messagesById[replyToMessageId] ?? null : null
-  ), [replyToMessageId, messagesById]);
-
-  const hasRoom = Number.isInteger(chatRoomId) && chatRoomId > 0;
+  const hasRoom = hasChatRoom(chatRoomId);
 
   // Tells the group that the student is writing (#656): only that the
   // draft changed, never what it holds, and only while the composer is
@@ -71,47 +72,25 @@ export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phas
     enabled: isOpen && !readOnly
   });
 
-  const loadMessages = async () => {
-    if (!hasRoom) {
-      return;
-    }
+  const { messages, loading, errorMessage, showError, reload } = useChatTranscript({
+    isOpen,
+    chatRoomId,
+    chatRefreshToken,
+    transcriptRequested: composingNotices.transcriptRequested,
+    transcriptLoaded: composingNotices.transcriptLoaded,
+    t
+  });
 
-    setLoading(true);
-    const requestedAt = composingNotices.transcriptRequested();
+  const messagesById = useMemo(() => messages.reduce((acc, message) => {
+    acc[message.id] = message;
+    return acc;
+  }, {}), [messages]);
 
-    try {
-      const { data } = await legacyUserApi.get(`/chat_rooms/${chatRoomId}/messages`);
-      const loadedMessages = chatRoomMessages(data);
-      setMessages(loadedMessages.filter((message) => message.content.length > 0));
-      composingNotices.transcriptLoaded(loadedMessages, { chatRoomId, requestedAt });
-      setReplyToMessageId((currentReplyToMessageId) => (
-        Number.isInteger(currentReplyToMessageId) && loadedMessages.some((message) => message.id === currentReplyToMessageId)
-          ? currentReplyToMessageId
-          : null
-      ));
-      setErrorMessage('');
-    } catch {
-      setErrorMessage(t('sessionDetail.chatLoadError'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    loadMessages();
-  }, [isOpen, chatRoomId]);
-
-  useEffect(() => {
-    if (!isOpen || !chatRefreshToken) {
-      return;
-    }
-
-    loadMessages();
-  }, [chatRefreshToken]);
+  // The message the student replies to, while the transcript still lists it.
+  const selectedReplyMessage = useMemo(() => (
+    Number.isInteger(replyToMessageId) ? messagesById[replyToMessageId] ?? null : null
+  ), [replyToMessageId, messagesById]);
+  const replyToId = selectedReplyMessage ? replyToMessageId : null;
 
   useEffect(() => {
     if (!listRef.current) {
@@ -120,13 +99,6 @@ export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phas
 
     listRef.current.scrollTop = listRef.current.scrollHeight;
   }, [messages, isOpen]);
-
-  useEffect(() => {
-    if (readOnly) {
-      setReplyToMessageId(null);
-      setDraftMessage('');
-    }
-  }, [readOnly]);
 
   const onResizeStart = (event) => {
     event.preventDefault();
@@ -160,12 +132,12 @@ export default function PhaseChatOverlay({ isOpen, onClose, onHeightChange, phas
     setSending(true);
     try {
       // People send plain text only (decision I of epic #1364).
-      await legacyUserApi.post(`/chat_rooms/${chatRoomId}/messages`, chatMessageRequest(content, replyToMessageId));
+      await legacyUserApi.post(`/chat_rooms/${chatRoomId}/messages`, chatMessageRequest(content, replyToId));
       setDraftMessage('');
       setReplyToMessageId(null);
-      await loadMessages();
+      await reload();
     } catch (error) {
-      setErrorMessage(chatSendErrorMessage(error, t));
+      showError(chatSendErrorMessage(error, t));
     } finally {
       setSending(false);
     }
