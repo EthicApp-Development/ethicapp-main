@@ -70,10 +70,10 @@ function useStepScroll(step, ready, selectedId) {
 }
 
 /**
- * The launch wizard (#1581, epic #1503, epic #965), at
- * `/activities/new` and `/activities/new/:designId`. Step 1 chooses one of the teacher's launchable designs (ChooseDesignStep);
- * step 2 identifies the activity and launches it (LaunchActivityStep), then
- * opens its dashboard.
+ * The launch wizard (#1581, epic #1503, epic #965), at `/activities/new` and
+ * `/activities/new/:designId`. Step 1 chooses one of the teacher's launchable
+ * designs (ChooseDesignStep); step 2 identifies the activity and launches it
+ * (LaunchActivityStep), then opens its dashboard.
  *
  * It owns the wizard's state, so going back to step 1 and returning keeps the
  * search, the choice and the description. The step is in the URL

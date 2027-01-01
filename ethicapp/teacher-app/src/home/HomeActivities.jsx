@@ -74,9 +74,10 @@ export default function HomeActivities({ services }) {
   const ongoingTitleId = useId();
   const finishedTitleId = useId();
   const list = useActivitiesList(services);
-  // The home is not a tab of Actividades. Its rows count as Terminadas: after archiving, the notice offers "Ver Archivadas",
-  // which opens that tab of the Activities page; after "Deshacer" the
-  // activity is back in the finished section, so no "Ver en Terminadas".
+  // The home is not a tab of Actividades. Its rows count as Terminadas: after
+  // archiving, the notice offers "Ver Archivadas", which opens that tab of the
+  // Activities page; after "Deshacer" the activity is back in the finished
+  // section, so no "Ver en Terminadas".
   const actions = useActivityRowActions({
     activitiesApi: services.activitiesApi,
     currentTab: ACTIVITY_TAB_FINISHED,

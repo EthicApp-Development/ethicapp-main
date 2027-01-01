@@ -79,8 +79,9 @@ function routeHolds(route, pathname) {
 
 /**
  * The id of the section whose React route holds `pathname` (a router path,
- * below /teacher/), the sidebar's active entry: the longest route wins, so `/activities/new` is not also `/activities`. Null
- * when no section holds the path.
+ * below /teacher/), the sidebar's active entry: the longest route wins, so
+ * `/activities/new` is not also `/activities`. Null when no section holds the
+ * path.
  */
 export function activeSectionId(sections, pathname) {
   const holders = sections.filter((section) => routeHolds(section.reactRoute, pathname));
