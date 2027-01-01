@@ -4,8 +4,8 @@ import { itemTypeLabel, outlineSummary } from '../items/registry.js';
 
 /**
  * The selected phase's questions in the outline (#1555, frame A): code,
- * type and text; a click selects the question, and the handle drags it
- * within its phase.
+ * type and text; a click selects the question and opens its card, folded
+ * or not (#1639), and the handle drags it within its phase.
  */
 export default function OutlineItems({ store, state, slots, phase, onNavigate }) {
   const { t } = useTranslation();
@@ -37,7 +37,7 @@ export default function OutlineItems({ store, state, slots, phase, onNavigate })
               className="design-editor-outline-item-button"
               aria-current={selected ? 'true' : undefined}
               onClick={() => {
-                store.selectItem(item.key);
+                store.revealItem(item.key);
                 onNavigate?.();
               }}
             >

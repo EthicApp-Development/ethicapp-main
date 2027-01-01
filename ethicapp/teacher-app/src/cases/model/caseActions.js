@@ -16,7 +16,8 @@
 //
 // A missing, disabled or unknown action has no plan (null): the page ignores
 // it. "Imported · View copy" of the case view is a link: its
-// action carries its `target` (caseView.js).
+// action carries its `target` (caseView.js). The view menu's "Open PDF"
+// (#1641) is a link too, with its `href`, and has no plan.
 import {
   CASES_TAB_MINE,
   ROW_ACTION_ARCHIVE,

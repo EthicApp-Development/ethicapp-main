@@ -3,7 +3,10 @@
 //
 // A selection is `{ phaseKey, itemKey, tab }`:
 // - `phaseKey` null: "Datos del diseño" (frame H of docs/design/design-editor/);
-// - `itemKey`: the open question card of the phase, or null;
+// - `itemKey`: the selected question of the phase, or null. It drives the
+//   inspector's "Pregunta" tab, the outline's highlight and the preview's
+//   mark; whether a question's card is open is the store's `foldedItems`
+//   (#1639);
 // - `tab`: the inspector's tab, "phase" or "item". The "Fase" tab may show
 //   while a question stays open, after a click on a settings chip.
 import { CHANGE_KINDS, findItem, findPhase } from '../model/index.js';
@@ -20,13 +23,13 @@ export function phaseSelection(phaseKey) {
   return { phaseKey, itemKey: null, tab: INSPECTOR_TABS.PHASE };
 }
 
-/** The question, open in its phase, with the inspector on its "Pregunta" tab. */
+/** The question, in its phase, with the inspector on its "Pregunta" tab. */
 export function itemSelection(phaseKey, itemKey) {
   return { phaseKey, itemKey, tab: INSPECTOR_TABS.ITEM };
 }
 
 /**
- * The selection as it stands in `document`: a question that is gone closes,
+ * The selection as it stands in `document`: a question that is gone is dropped,
  * a phase that is gone goes back to the design's data, and a question's
  * phase is the one that holds it now.
  */
@@ -57,7 +60,7 @@ function afterPhaseDeleted(document, change) {
  * Where the selection goes once `change` (the model's description) made
  * `document`:
  * - a phase added or copied is selected (frame D, note 1);
- * - a question added or copied is selected and open;
+ * - a question added or copied is selected (its card opens, being new);
  * - after a delete, the phase that took the deleted phase's place, or the
  *   phase of the deleted question;
  * - anything else keeps the selection, normalized.

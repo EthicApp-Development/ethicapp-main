@@ -14,12 +14,18 @@ function menuItems(menu) {
  * outside close the menu; the arrow keys, Home and End move between
  * entries.
  *
+ * An entry with an `href` (the case view's "Open PDF", #1641) is a link
+ * that opens in a new tab, so the browser treats it as one (middle click,
+ * copy link); choosing it closes the menu, and Space opens it as Enter
+ * does, as Space runs the other entries.
+ *
  * - `title`: the case's title, for the toggle's name
  *   "<cases_more_actions>: <title>".
  * - `label`: the toggle's name instead, where the case is the page's own
  *   (the case view's head says "<cases_more_actions>", #1606).
  * - `toggleClassName`: the toggle's size, small by default.
- * - `entries`, `disabled` (an action on the row is running), `onRun(entry)`.
+ * - `entries`, `disabled` (an action on the row is running), `onRun(entry)`
+ *   for the entries that are not links.
  */
 export default function CaseRowMenu({ title, label: givenLabel, toggleClassName = 'btn-sm', entries, disabled = false, onRun }) {
   const { t } = useTranslation();
@@ -67,8 +73,26 @@ export default function CaseRowMenu({ title, label: givenLabel, toggleClassName 
       (event.key === 'Home' ? items[0] : items[items.length - 1])?.focus();
     } else if (event.key === 'Tab') {
       close();
+    } else if (event.key === ' ' && document.activeElement?.tagName === 'A' && items.includes(document.activeElement)) {
+      // A button entry runs on Space by itself; a link entry would scroll.
+      event.preventDefault();
+      document.activeElement.click();
     }
   };
+
+  const itemClassName = (entry) => [
+    'dropdown-item cases-menu-link',
+    entry.disabled ? 'cases-menu-link-disabled' : '',
+    entry.danger && !entry.disabled ? 'cases-menu-link-danger' : ''
+  ].filter(Boolean).join(' ');
+
+  const itemContent = (entry) => (
+    <>
+      <i className={entry.icon} aria-hidden="true" />
+      <span className="cases-menu-label">{t(entry.key)}</span>
+      {entry.reason && <span className="cases-menu-reason">{t(entry.reason.key, entry.reason.params)}</span>}
+    </>
+  );
 
   const choose = (entry) => {
     if (entry.disabled) {
@@ -97,22 +121,30 @@ export default function CaseRowMenu({ title, label: givenLabel, toggleClassName 
         <ul ref={menuRef} id={menuId} className="dropdown-menu show cases-menu" role="menu" aria-label={label} onKeyDown={handleKeyDown}>
           {entries.map((entry) => (
             <li key={entry.id} role="none" data-action={entry.id} className={entry.danger ? 'cases-menu-danger' : undefined}>
-              <button
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                className={[
-                  'dropdown-item cases-menu-link',
-                  entry.disabled ? 'cases-menu-link-disabled' : '',
-                  entry.danger && !entry.disabled ? 'cases-menu-link-danger' : ''
-                ].filter(Boolean).join(' ')}
-                aria-disabled={entry.disabled ? 'true' : undefined}
-                onClick={() => choose(entry)}
-              >
-                <i className={entry.icon} aria-hidden="true" />
-                <span className="cases-menu-label">{t(entry.key)}</span>
-                {entry.reason && <span className="cases-menu-reason">{t(entry.reason.key, entry.reason.params)}</span>}
-              </button>
+              {entry.href && !entry.disabled ? (
+                <a
+                  href={entry.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  role="menuitem"
+                  tabIndex={-1}
+                  className={itemClassName(entry)}
+                  onClick={() => close({ focusToggle: true })}
+                >
+                  {itemContent(entry)}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  role="menuitem"
+                  tabIndex={-1}
+                  className={itemClassName(entry)}
+                  aria-disabled={entry.disabled ? 'true' : undefined}
+                  onClick={() => choose(entry)}
+                >
+                  {itemContent(entry)}
+                </button>
+              )}
             </li>
           ))}
         </ul>

@@ -315,6 +315,114 @@ describe('DesignEditor at 1920 px', () => {
     });
   });
 
+  describe('question cards (#1639)', () => {
+    const card = (code) => screen.getByRole('article', { name: code });
+    const toggle = (code) => within(card(code)).getByRole('button', { name: new RegExp(`^${code}(?!\\d)`) });
+
+    it('opens every card of the phase on load, with nothing selected', async () => {
+      const { store } = await renderEditor();
+
+      for (const code of ['I1', 'I2']) {
+        expect(toggle(code)).toHaveAttribute('aria-expanded', 'true');
+        expect(within(card(code)).getByRole('textbox', { name: 'Left pole' })).toBeInTheDocument();
+      }
+      expect(store.getState().selection.itemKey).toBeNull();
+      expect(screen.getByRole('tab', { name: 'Phase' })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('opens every card in Spanish too', async () => {
+      await renderEditor({ i18n: SPANISH });
+
+      expect(within(card('Í1')).getByRole('button', { name: /^Í1/ })).toHaveAttribute('aria-expanded', 'true');
+      expect(within(card('Í2')).getByRole('button', { name: /^Í2/ })).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('folds and opens a card from its header, keeping the selection and what was typed', async () => {
+      const user = userEvent.setup();
+      const { store, keys } = await renderEditor();
+      act(() => store.selectItem(keys.q1));
+      await user.type(within(card('I2')).getByRole('textbox', { name: 'Left pole' }), 'Never');
+      act(() => store.selectItem(keys.q1));
+      const { history } = store.getState();
+
+      await user.click(toggle('I2'));
+      expect(toggle('I2')).toHaveAttribute('aria-expanded', 'false');
+      expect(toggle('I2')).not.toHaveAttribute('aria-controls');
+      expect(within(card('I2')).queryByRole('textbox', { name: 'Left pole' })).not.toBeInTheDocument();
+      expect(within(toggle('I2')).getByText('How serious is the mistake?')).toBeInTheDocument();
+      expect(toggle('I1')).toHaveAttribute('aria-expanded', 'true');
+      // The click selected the folded card's question; folding did not undo it.
+      expect(store.getState().selection.itemKey).toBe(keys.q2);
+      expect(store.getState().history).toBe(history);
+
+      act(() => store.selectItem(keys.q1));
+      await user.click(toggle('I2'));
+      expect(toggle('I2')).toHaveAttribute('aria-expanded', 'true');
+      expect(toggle('I2')).toHaveAttribute('aria-controls', card('I2').querySelector('.card-body').id);
+      expect(within(card('I2')).getByRole('textbox', { name: 'Left pole' })).toHaveValue('Never');
+    });
+
+    it('selects a question by a click or the focus inside its card', async () => {
+      const user = userEvent.setup();
+      const { store, keys } = await renderEditor();
+
+      await user.click(within(card('I2')).getByRole('textbox', { name: 'Left pole' }));
+      expect(store.getState().selection.itemKey).toBe(keys.q2);
+      expect(screen.getByRole('tab', { name: 'Question I2' })).toHaveAttribute('aria-selected', 'true');
+      expect(outlineRow(1).querySelector('.design-editor-outline-item.is-selected')).toHaveTextContent('How serious');
+
+      act(() => within(card('I1')).getByRole('textbox', { name: 'Right pole' }).focus());
+      expect(store.getState().selection.itemKey).toBe(keys.q1);
+
+      await user.click(within(card('I2')).getByText(/^Scale values: 1-/));
+      expect(store.getState().selection.itemKey).toBe(keys.q2);
+    });
+
+    it('keeps the "Phase" tab when the focus moves inside the selected question\'s card', async () => {
+      const user = userEvent.setup();
+      const { store, keys } = await renderEditor();
+      act(() => store.selectItem(keys.q1));
+      act(() => store.showInspectorTab('phase'));
+
+      await user.click(within(card('I1')).getByRole('textbox', { name: 'Left pole' }));
+      expect(store.getState().selection).toMatchObject({ itemKey: keys.q1, tab: 'phase' });
+    });
+
+    it('opens a folded card selected from the outline, and scrolls it into view', async () => {
+      const user = userEvent.setup();
+      const { store, keys } = await renderEditor();
+      await user.click(toggle('I2'));
+      act(() => store.selectPhase(keys.p1));
+      const scrollIntoView = vi.fn();
+      card('I2').closest('li').scrollIntoView = scrollIntoView;
+
+      await user.click(within(outlineRow(1)).getByRole('button', { name: /How serious/ }));
+      expect(store.getState().selection.itemKey).toBe(keys.q2);
+      expect(toggle('I2')).toHaveAttribute('aria-expanded', 'true');
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    });
+
+    it('does not scroll a card that selected its own question', async () => {
+      const user = userEvent.setup();
+      await renderEditor();
+      const scrollIntoView = vi.fn();
+      card('I2').closest('li').scrollIntoView = scrollIntoView;
+
+      await user.click(toggle('I2'));
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('drags an open card within the phase', async () => {
+      const { store, keys } = await renderEditor();
+      const row = (code) => card(code).closest('li');
+
+      drag(grip(row('I1')), row('I2'), { after: true });
+      expect(itemKeys(store, keys.p1)).toEqual([keys.q2, keys.q1]);
+      expect(toggle('I1')).toHaveAttribute('aria-expanded', 'true');
+      expect(toggle('I2')).toHaveAttribute('aria-expanded', 'true');
+    });
+  });
+
   it('adds a phase from the outline and selects it', async () => {
     const user = userEvent.setup();
     const { store } = await renderEditor();

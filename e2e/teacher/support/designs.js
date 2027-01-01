@@ -6,10 +6,11 @@
 //
 // Only this module knows URLs and page mechanics. Controls are found by role
 // and by the translated text of the catalogs. The React editor shows one
-// phase at a time and one open question card: a phase is selected
-// (`phase.select()`) and a question opened (`question.open()`) before their
-// fields are read or written. It saves as the teacher types, with no save
-// button: `saveChanges()` waits for "Guardado" after the last edit.
+// phase at a time, with every question card open (#1639): a phase is
+// selected (`phase.select()`) before its fields are read or written, and a
+// card the test folded (`question.fold()`) is opened again
+// (`question.open()`). It saves as the teacher types, with no save button:
+// `saveChanges()` waits for "Guardado" after the last edit.
 import { expect } from "@playwright/test";
 import { escapeRegExp } from "./dashboard.js";
 import { APP_PATH, currentRoute, startsWith, withQuery } from "./app-routes.js";
@@ -165,7 +166,7 @@ export class TeacherDesigns {
         return this.row(title).getByRole("link", { name: title, exact: true });
     }
 
-    /** The row's sharing switch. */
+    /** The share switch of the design titled `title`, in its library row or on its viewer. */
     shareSwitch(title) {
         return this.page.getByRole("switch", {
             name: `${this.t("designs_share_switch_label")}: ${title}`, exact: true,
@@ -415,6 +416,16 @@ export class TeacherDesigns {
         return iconButton(this.page, this.t, "design_editor_changed_reload");
     }
 
+    /**
+     * The inspector's "Pregunta Í2" tab ("Question I2"), selected while
+     * that question is.
+     */
+    questionTab(code) {
+        return this.page.getByRole("tab", {
+            name: this.t("design_editor_tab_item", { code }), exact: true,
+        });
+    }
+
     /** The editor's phases, in order: their rows in the outline. */
     get phaseRegions() {
         return this.outline.getByRole("button", { name: phaseRowName(this.t) });
@@ -612,11 +623,23 @@ class DesignQuestion {
         return this.phase.region.getByRole("article", { name: this.code, exact: true });
     }
 
-    // The card's header, which opens and closes it.
+    // The card's header, which folds and opens it.
     get toggle() {
         return this.card.getByRole("button", {
             name: new RegExp(`^${escapeRegExp(this.code)}(?!\\d)`),
         });
+    }
+
+    /** The question's row in the editor's outline, under its selected phase. */
+    get outlineRow() {
+        return this.designs.outline.getByRole("button", {
+            name: new RegExp(`^${escapeRegExp(this.code)}(?!\\d)`),
+        });
+    }
+
+    /** Waits for the card to be open (the default) or folded. */
+    async expectOpen(open = true) {
+        await expect(this.toggle).toHaveAttribute("aria-expanded", String(open));
     }
 
     /** Opens the card, which shows the question's fields. */
@@ -624,7 +647,31 @@ class DesignQuestion {
         if (await this.toggle.getAttribute("aria-expanded") !== "true") {
             await this.toggle.click();
         }
-        await expect(this.toggle).toHaveAttribute("aria-expanded", "true");
+        await this.expectOpen();
+    }
+
+    /** Folds the card to one line: its code, type and text. */
+    async fold() {
+        if (await this.toggle.getAttribute("aria-expanded") !== "false") {
+            await this.toggle.click();
+        }
+        await this.expectOpen(false);
+    }
+
+    // The card's drag handle, named only by its title.
+    get dragHandle() {
+        return this.card.getByTitle(this.t("design_editor_drag_item", { code: this.code }), {
+            exact: true,
+        });
+    }
+
+    /**
+     * Drags the card by its handle onto the upper half of `other`'s card,
+     * which places it before. Both must fit in the viewport: a synthetic
+     * drag does not scroll the phase area.
+     */
+    async dragBefore(other) {
+        await this.dragHandle.dragTo(other.card, { targetPosition: { x: 24, y: 8 } });
     }
 
     get textField() {

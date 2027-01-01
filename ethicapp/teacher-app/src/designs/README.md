@@ -32,12 +32,13 @@ A target is a router path below `/teacher/`, such as `/designs/7/edit`, as in th
 
 ## Share switch (`share/`)
 
-`share/DesignShareSwitch.jsx` shares a design with other teachers or stops sharing it. The library's Compartido column mounts it, and so does the viewer.
+`share/DesignShareSwitch.jsx` shares a design with other teachers or stops sharing it. The library's Compartido column mounts it, and so does the viewer, with the switch's visible label.
 
 | Prop | |
 | --- | --- |
 | `design` (required) | the design as GET `/designs` lists it or GET `/designs/:id` answers it: `id`, `visibility`, `archived`, `complete`, `available`, `caseId`, and `associatedCase` when the list gives it (otherwise the switch reads GET `/designs/:id/case`) |
 | `title` | the design's title, for the accessible name `<designs_share_switch_label>: <title>` |
+| `showLabel` | draws `designs_share_switch_label` as visible text before the switch, a `<label>` for it, so clicking the text toggles the switch (#1638). The viewer sets it; the library does not, since its column header labels the switch. The accessible name stays the `aria-label` above, which starts with the visible text |
 | `onChanged({ visibility, associatedCase })` (required) | after a change: the new visibility, and the case as the publication dialog saved it (else null); the caller updates its copy, since the switch shows `design.visibility` |
 | `onNotice(notice)` | why sharing failed, a notice of `library/designActionFeedback.js` (`{ messageKey, params, tone, actions }`, tone `danger` or `warning`); without it the switch shows the message under itself |
 | `disabled` | the caller's own reason to hold the switch |
@@ -132,6 +133,8 @@ The design editor at `/teacher/designs/:id/edit` (#1555), after `docs/design/des
 - from 1200 px (`useThreeAreas`), three areas side by side, each scrolling on its own: the outline (`outline/Outline`, 250 px, 300 px from 1600 px), the phase area (`phaseArea/PhaseArea`: the selected phase, or "Datos del diseño" in `designData/DesignDataForm`) and the inspector (`inspector/Inspector`, 340 px, 380 px from 1600 px);
 - below 1200 px, the phase pills (`outline/PhasePills`) above the phase, and the outline and the inspector as drawers (`common/EditorDrawer`), the inspector opened by "Ajustes", a settings chip or a question's "Ajustes".
 
+The selected phase shows its questions as cards (`phaseArea/ItemCard`), all open by default (#1639): the header of each folds it to one line and opens it again (`aria-expanded`), which keeps what was typed, since every field writes to the store as it changes. A click or the focus inside a card selects its question, for the inspector, the outline and the preview; folding does not change the selection. A card selected from elsewhere (the outline, "Ir", a copy just made) scrolls into view.
+
 The design's data reuses the create page's pickers, `create/CaseSearchSelector` and `create/TagSelector` (with their `disabled` prop for a read-only editor); a design in use shows its case locked instead (`designData/CaseField`). Links go through `designLinks.js` (the library, the case page).
 
 The page saves as the teacher types (`saving/`, below).
@@ -150,7 +153,8 @@ The page saves as the teacher types (`saving/`, below).
 | `readOnly` | every change is refused (`setReadOnly`) |
 | `contentRevision` | the revision the next save expects (#1438) |
 | `languages` | GET `/languages` |
-| `selection` | `{ phaseKey, itemKey, tab }`: `phaseKey` null for "Datos del diseño"; `itemKey` the open question; `tab` the inspector's, `"phase"` or `"item"` (`editorSelection.js`) |
+| `selection` | `{ phaseKey, itemKey, tab }`: `phaseKey` null for "Datos del diseño"; `itemKey` the selected question, which the inspector, the outline and the preview follow; `tab` the inspector's, `"phase"` or `"item"` (`editorSelection.js`) |
+| `foldedItems` | the question cards the teacher folded, `{ [itemKey]: true }`; every other card is open (`itemCardOpen(state, itemKey)`), so all are on load and a question added or copied opens (#1639). Editor memory only: never in the document, the undo history or a save; a load forgets it |
 | `lastApplied` | `{ change, version }` of the last change, undo (`{ kind: "undo", change }`) or redo |
 | `lastRefusal` | the last refused action: the model's `{ ok: false, reason, ... }`, or `EDITOR_REFUSALS` (`read-only`, `columns-locked`) |
 
@@ -158,6 +162,7 @@ Actions answer what the model's operations answer (`{ ok, document, change }` or
 
 - `load()`: GET the design with its tags (`designsApi.getWithTags`), its case (`designCase`) and the languages, replacing everything, history included; also what "Recargar el diseño" calls;
 - `selectDesignData()`, `selectPhase(phaseKey)`, `selectItem(itemKey)`, `showInspectorTab(tab)`;
+- `setItemFolded(itemKey, folded)`, the card header's toggle, which leaves the selection alone; `revealItem(itemKey)` selects the question and opens its card, for the outline's question rows and "Ir";
 - `addPhase()`, `duplicatePhase(key)`, `movePhase(key, toIndex)`, `deletePhase(key)`;
 - `addItem(phaseKey, type, { index })`, `duplicateItem(key)`, `moveItem(key, toIndex, { toPhaseKey })` (the editor moves within the phase), `deleteItem(key)`;
 - `setField(path, value, { typing })`, `editPhase(key, edit, { path })`, `editItem(key, edit, { path })`;
@@ -224,11 +229,11 @@ The controller's state, `{ status, pending, attempt, retryInMs, message, conflic
 #1558 fills the slots `ItemCardBody`, `ItemInspector` and `ItemTypePicker`.
 
 - `items/registry.js` lists the item types in the picker's order: semantic differential, rankable list, open response and multiple choice. Each entry has `type`, `definitionSchema`, `labelKey`, `descriptionKey` (what the participant does), `icon`, `available`, `newItem()`, `card` and `inspector` (components with the slot's props), `outlineSummary(item)` and `participantRenderer` (an id of `ITEM_RENDERERS` in `frontend-shared/participant-items/itemRenderers.js`). A type is `available` exactly when the model can add it (`ADDABLE_ITEM_TYPES`), so today only semantic differential.
-- Queries: `itemTypeEntry(type)` (a generic entry for a type not listed), `itemTypeLabel(type)` (`{ labelKey, icon }`, the cards' type tag and the outline's icon), `itemEditorOf(item)` (the entry that edits the item, or null), `outlineSummary(item)` (the outline rows and closed cards) and `participantRendererOf(item)` (the renderer id for the preview, null for the unavailable-item notice).
+- Queries: `itemTypeEntry(type)` (a generic entry for a type not listed), `itemTypeLabel(type)` (`{ labelKey, icon }`, the cards' type tag and the outline's icon), `itemEditorOf(item)` (the entry that edits the item, or null), `outlineSummary(item)` (the outline rows and folded cards) and `participantRendererOf(item)` (the renderer id for the preview, null for the unavailable-item notice).
 - An item `itemEditorOf` cannot edit (a type not available, such as a converted ranking's rankable list, a type not listed, or another definition schema) opens as a read-only card with a notice (`UnsupportedItem.jsx`), and its object is never touched, so it is saved as loaded. It can still be moved, duplicated and deleted.
 - The semantic differential card (`semanticDifferential/SemanticDifferentialCard.jsx`) holds the question (`DesignRichTextEditor`), the left and right poles (`PoleField.jsx`, text that wraps) and the scale's preview; the inspector (`SemanticDifferentialInspector.jsx`) holds the points (minus and plus, 2 to 10), "Requiere justificación" and the minimum length (`MinimumLengthField.jsx`). While the editor is read-only the question is shown without its editor and the other fields are disabled. A question just added focuses its text.
 - What is stored is what the earlier editor stored for the same edits, through `sdItemDefinition.js` (the scale's buttons, the blank marks, `normalizeJustificationSettings`). The question is written as `q_text` with `q_text_content_type: "text/markdown"` once edited; the poles are stored trimmed and without line breaks; a minimum length turned on keeps its whole value, 0 included, which is marked and which the server reports as incomplete.
-- Typing problems: the minimum length reports `${itemKey}:min_just_length` (`edit_error_sd_min_justification_length`) while it holds something other than a whole number of at least five words, and stores nothing until it is valid; leaving the field stores five words. The problem is cleared when the value is valid, when the field goes (justification turned off, another question opened) and on unmount.
+- Typing problems: the minimum length reports `${itemKey}:min_just_length` (`edit_error_sd_min_justification_length`) while it holds something other than a whole number of at least five words, and stores nothing until it is valid; leaving the field stores five words. The problem is cleared when the value is valid, when the field goes (justification turned off, another question selected) and on unmount.
 - "Agregar pregunta" (`ItemTypePicker.jsx`, `pickerOptions.js`) opens the picker of frame C: one option per type, with a line on what the participant does. A type not available says "Próximamente", and a type the phase is full of carries the limit's note of `model/itemTypeLimitMessages.js`, which also shows under the button; both are `aria-disabled` and cannot be chosen. Escape closes the picker and returns to the button; a click outside closes it.
 
 ### Phase settings and instructions (`phase/`, `richText/`)
@@ -255,7 +260,7 @@ The controller's state, `{ status, pending, attempt, retryInMs, message, conflic
 - **Errors older than the latest change.** The server's errors are those of the last save. While changes wait to be saved (the debounce, a save in flight, a typing problem holding saving), they stay listed, marked and shown next to their fields, placed by key where their phase or question is now, and the list says that it follows the saves (`design_editor_problems_after_save`). The next accepted save replaces them all. The editor's own checks follow every change.
 - **Targets** (`problemTargets.js`): a field is named by its phase or question key and its path in the document: `design/title`, `design/phases`, `phase/<key>/<field>`, `item/<key>/<field>` (the server's JSON Pointer after the phase or question, as in `definition/l_pole`). `targetPlace(id)` says where the field is shown (design data, outline, phase area, "Fase" tab, card, "Pregunta" tab).
 - **`ProblemsProvider`**, mounted once around the layout in `DesignEditor`, computes the problems and holds the focus registry. `useProblemTarget(targetId, ref?, { coversDescendants })` registers a field (its ref is an element or a handle with `focus()`, such as the rich text editor's); `useDesignProblems(state)`, `useFieldProblems(state, targetId)` (the server's errors at a field) and `useGoToProblem()` read it.
-- **"Ir"** selects the problem's question (its card open, the "Pregunta" tab), phase ("Fase" tab) or "Datos del diseño" through the store's selection actions, opens the inspector (the drawer below 1200 px, through `onOpenInspector`) when the field is there, and focuses the field once it is registered, scrolling it into view. A field that does not appear within `GO_TO_WAIT_MS` (1.5 s; an AI service's form loads first) gives way to the nearest registered target that holds it; a target registered with `coversDescendants` (a question shown read-only) stands for its fields at once.
+- **"Ir"** selects the problem's question (`revealItem`: its card opened if folded, the "Pregunta" tab), phase ("Fase" tab) or "Datos del diseño" through the store's selection actions, opens the inspector (the drawer below 1200 px, through `onOpenInspector`) when the field is there, and focuses the field once it is registered, scrolling it into view. A field that does not appear within `GO_TO_WAIT_MS` (1.5 s; an AI service's form loads first) gives way to the nearest registered target that holds it; a target registered with `coversDescendants` (a question shown read-only) stands for its fields at once.
 - **Slots:** `ProblemsCounter` is a live region saying "N problemas" or "Sin problemas"; with problems it is a button opening the list, grouped by phase, with "Ir" on each entry (Escape or "Cerrar" go back to the button). `PhaseProblemsMark` marks a phase's problems and its questions' (the `preserve` check included), `ItemProblemsMark` a question's; their title and hidden text are the message, or the count when there are several.
 - **Messages in place** (`FieldProblems`): each field shows the server's errors at its target under it, as `invalid-feedback`, and is marked `is-invalid` with `aria-describedby`. A field that shows its own check of the same rule (the grouping method, the minimum length) shows the server's only while its own finds nothing. Typing problems are shown by the fields that report them.
 

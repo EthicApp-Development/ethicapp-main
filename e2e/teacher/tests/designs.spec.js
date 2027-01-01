@@ -526,6 +526,10 @@ test.describe("design viewer", () => {
         const designs = new TeacherDesigns(page, t);
         await designs.openDesign(designId);
         await designs.expectViewerTitle(title);
+        // The share switch's visible label, which starts its accessible name (#1638).
+        await expect(page.locator("label").filter({ hasText: t("designs_share_switch_label") }))
+            .toBeVisible();
+        await expect(designs.shareSwitch(title)).toBeVisible();
 
         const first = designs.phase(1);
         await expect(first.region).toContainText("Read the case and answer alone.");
@@ -577,7 +581,7 @@ test.describe("design editor", () => {
         await designs.titleField.fill(edited.title);
         await phase.select();
         await retype(phase.instructionsField, edited.instructions);
-        await question.open();
+        await question.expectOpen();
         await retype(question.textField, edited.question);
         await question.leftPoleField.fill(edited.left);
         await question.rightPoleField.fill(edited.right);
@@ -597,7 +601,7 @@ test.describe("design editor", () => {
         await expect(designs.titleField).toHaveValue(edited.title);
         await phase.select();
         await expect(phase.instructionsField).toHaveText(edited.instructions);
-        await question.open();
+        await question.expectOpen();
         await expect(question.textField).toHaveText(edited.question);
         await expect(question.leftPoleField).toHaveValue(edited.left);
         await expect(question.rightPoleField).toHaveValue(edited.right);
@@ -699,7 +703,8 @@ test.describe("design editor", () => {
         // 1, 2 → 1, 1', 2: the copy comes right after its question.
         await phase.question(1).duplicate();
         await expect(phase.questionCards).toHaveCount(3);
-        await phase.question(2).open();
+        // The copy's card opens, as every card does (#1639).
+        await phase.question(2).expectOpen();
         await expect(phase.question(2).textField).toHaveText("Question one");
         // A phase holds at most three semantic differential questions. The
         // React picker offers other types too, so "Agregar pregunta" stays
@@ -711,7 +716,6 @@ test.describe("design editor", () => {
             t("design_item_limit_semantic_differential", { limit: 3 }));
         // 1, 1', 2 → 1, 2, 1'
         await phase.question(3).moveUp();
-        await phase.question(2).open();
         await expect(phase.question(2).textField).toHaveText("Question two");
         // 1, 2, 1' → 2, 1'
         await phase.question(1).delete();
@@ -720,7 +724,7 @@ test.describe("design editor", () => {
         // comes last, empty.
         await phase.addQuestion();
         await expect(phase.questionCards).toHaveCount(3);
-        await phase.question(3).open();
+        await phase.question(3).expectOpen();
         await expect(phase.question(3).textField).toHaveText("");
         await designs.saveChanges();
 
@@ -735,10 +739,75 @@ test.describe("design editor", () => {
         await designs.expectEditorLoaded();
         await phase.select();
         await expect(phase.questionCards).toHaveCount(3);
-        await phase.question(1).open();
         await expect(phase.question(1).textField).toHaveText("Question two");
-        await phase.question(2).open();
         await expect(phase.question(2).textField).toHaveText("Question one");
+    });
+
+    test("opens every question card, folds one keeping its text, and selects by focus", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        // #1639: a card's open state is its own; the selection, which the
+        // inspector follows, comes from a click or the focus in a card, or
+        // from the outline.
+        const title = uniqueTitle(testInfo, "cards");
+        const document = api.designDocument(title, [
+            api.individualPhase("Answer on your own.", [
+                api.semanticDifferentialItem("Question one"),
+                api.semanticDifferentialItem("Question two"),
+                api.semanticDifferentialItem("Question three"),
+            ]),
+        ]);
+        const [one, two, three] = document.phases[0].items;
+        const designId = await api.createDesign(teacherApi, document);
+        const edited = "Question two, edited";
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openEditor(designId);
+        const phase = designs.phase(1);
+        await phase.select();
+        const [first, second, third] = [1, 2, 3].map(number => phase.question(number));
+        const texts = ["Question one", "Question two", "Question three"];
+        for (const [index, question] of [first, second, third].entries()) {
+            await question.expectOpen();
+            await expect(question.textField).toHaveText(texts[index]);
+        }
+
+        // The focus in a card selects its question.
+        await second.leftPoleField.click();
+        await expect(designs.questionTab(second.code)).toHaveAttribute("aria-selected", "true");
+        await retype(second.textField, edited);
+
+        // Folding keeps the text and the selection.
+        await second.fold();
+        await expect(second.textField).toBeHidden();
+        await expect(second.toggle).toContainText(edited);
+        await expect(designs.questionTab(second.code)).toHaveAttribute("aria-selected", "true");
+        await second.open();
+        await expect(second.textField).toHaveText(edited);
+
+        // The outline selects a question and opens its folded card.
+        await first.fold();
+        await first.outlineRow.click();
+        await first.expectOpen();
+        await expect(designs.questionTab(first.code)).toHaveAttribute("aria-selected", "true");
+
+        // Open cards drag by their handle: 1, 2, 3 → 2, 1, 3.
+        await second.dragBefore(first);
+        await expect(first.textField).toHaveText(edited);
+        await expect(second.textField).toHaveText("Question one");
+        await designs.saveChanges();
+
+        const { items } = (await api.getDesign(teacherApi, designId)).design.phases[0];
+        expect(items.map(item => item.key)).toEqual([two.key, one.key, three.key]);
+        expect(items[0].definition.q_text).toBe(edited);
+
+        // A reload opens every card again.
+        await page.reload();
+        await designs.expectEditorLoaded();
+        await phase.select();
+        for (const question of [first, second, third]) {
+            await question.expectOpen();
+        }
     });
 
     test("the case and the language cannot change once an activity uses the design", async ({

@@ -154,8 +154,23 @@ function initialState(designId) {
     // Fields holding a value the server would refuse, by the field's own id:
     // `{ [sourceId]: { messageKey, params } }`. Saving waits while any is set
     // (sub-issue 08); the phase and item editors report them (09, 10).
-    typingProblems: Object.freeze({})
+    typingProblems: Object.freeze({}),
+    // The question cards the teacher folded, by item key: `{ [itemKey]: true }`
+    // (#1639). Every other card is open, so a card is open on load and when
+    // its question is added or copied (a new key). Editor memory only: never
+    // in the document, the undo history or a save, and a load forgets it.
+    foldedItems: Object.freeze({})
   });
+}
+
+/**
+ * Whether the card of question `itemKey` is open: every card is, until the
+ * teacher folds it (`setItemFolded`, #1639).
+ * @param {{ foldedItems: object }} state
+ * @param {string} itemKey
+ */
+export function itemCardOpen(state, itemKey) {
+  return state.foldedItems?.[itemKey] !== true;
 }
 
 /**
@@ -324,6 +339,35 @@ export function createDesignEditorStore({ designId, api = defaultDesignsApi }) {
       if (found) {
         set({ selection: itemSelection(found.phase.key, itemKey) });
       }
+    },
+
+    /**
+     * Selects the question and opens its card (#1639), for a selection made
+     * away from the card: the outline's question rows, and "Ir" of the
+     * problems list.
+     */
+    revealItem(itemKey) {
+      store.selectItem(itemKey);
+      store.setItemFolded(itemKey, false);
+    },
+
+    /**
+     * Folds (true) or opens (false) the card of question `itemKey`, leaving
+     * the selection as it is (#1639). Also while read-only: it changes how
+     * the editor shows the design, never the design.
+     */
+    setItemFolded(itemKey, folded) {
+      const current = state.foldedItems;
+      if ((folded === true) === (current[itemKey] === true)) {
+        return;
+      }
+      const next = { ...current };
+      if (folded === true) {
+        next[itemKey] = true;
+      } else {
+        delete next[itemKey];
+      }
+      set({ foldedItems: Object.freeze(next) });
     },
 
     /** Shows `tab` ("phase" or "item") in the inspector, keeping the selection. */

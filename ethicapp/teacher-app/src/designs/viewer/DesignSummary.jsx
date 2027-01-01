@@ -91,7 +91,7 @@ function SummaryActions({ summary, onOpen, onRestore, restoring }) {
  * - `onOpen(target)`: goes to a target of src/designs/designLinks.js.
  * - `onRestore()`: restores an archived design; `restoring` while it runs.
  * - `shareControl`: the owner's share switch (src/designs/share/, #1553),
- *   drawn at the end of the actions.
+ *   with its visible label (#1638), drawn at the end of the actions.
  */
 export default function DesignSummary({
   summary,
