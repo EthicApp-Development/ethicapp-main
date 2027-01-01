@@ -4,11 +4,9 @@
 // use, for an archived case and for another teacher's shared case; its tabs:
 // the case text with its rendered pages and the PDF while they are not
 // ready, the material and the rights; "← Cases" back to the list as the
-// teacher left it; and a case it cannot show. Written against the AngularJS
-// view of epic #1008 (#1601), they run against the React view with one
-// assertion changed: the PDF's frame carries the shared viewer's fragment
-// after the PDF's URL. The analysis tabs have their own spec,
-// case-analyses.spec.js.
+// teacher left it; and a case it cannot show (epic #1008, #1601). The PDF's
+// frame carries the shared viewer's fragment after the PDF's URL. The
+// analysis tabs have their own spec, case-analyses.spec.js.
 import { test, expect } from "../support/fixtures.js";
 import * as api from "../support/case-api.js";
 import { uniqueTitle } from "../support/activity-data.js";

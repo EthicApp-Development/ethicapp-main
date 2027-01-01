@@ -1,9 +1,7 @@
 // Characterization tests of an activity's reports page: the consent, one
 // responses download per item type, the chat transcript, "include
 // superseded", the downloads themselves, and an activity id the teacher
-// cannot read. Written against the AngularJS page
-// (`/home#!/activities/:id/reports`, #1375) for epic #1503, they run against
-// the React page that replaced it (#1580): only support/reports.js changed.
+// cannot read, on `/teacher/activities/:id/reports` (#1375, #1580).
 import { test, expect } from "../support/fixtures.js";
 import * as api from "../support/activity-api.js";
 import { TeacherReports } from "../support/reports.js";

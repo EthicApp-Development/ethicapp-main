@@ -1,9 +1,8 @@
 // Characterization tests of the teacher's home: its six cards and where they
 // lead, "Actividades en curso" and "Terminadas recientemente" with their
 // counts, links and row actions, and the home of a teacher without
-// activities. Written against the AngularJS home (`/home#!/`, epic #1093) for
-// epic #1503, they run against the React home at `/teacher/` (#1584): only
-// support/home.js changed, and an old bookmark's redirect is checked here.
+// activities, on `/teacher/` (epic #1093, #1584), and an old bookmark's
+// redirect.
 //
 // The home lists the newest activities first, so the activities a test
 // launches just before opening it lead its lists.

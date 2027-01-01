@@ -12,7 +12,8 @@ const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 const TEACHER_LOCALES = path.join(repositoryRoot, "ethicapp/teacher-app/src/i18n/locales");
 const AUTH_LOCALES = path.join(repositoryRoot, "auth-backend/frontend/src/i18n/locales");
 
-// `{{ name }}` placeholders, as angular-translate interpolates them.
+// The catalogs' `{{ name }}` placeholders, filled as the teacher app fills
+// them.
 function interpolate(text, params) {
     return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (match, name) =>
         Object.hasOwn(params, name) ? String(params[name]) : match);

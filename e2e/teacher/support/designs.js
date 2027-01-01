@@ -1,8 +1,8 @@
 // The designs area as a teacher sees it: the library, the create page, the
 // viewer and the editor, the React pages `/teacher/designs`,
 // `/teacher/designs/new`, `/teacher/designs/:id` and
-// `/teacher/designs/:id/edit` (epic #1505, #1561). These tests were written
-// against the AngularJS pages of epic #966, whose routes now redirect here.
+// `/teacher/designs/:id/edit` (epic #1505, #1561). Old `/home#!/designs...`
+// links open them.
 //
 // Only this module knows URLs and page mechanics. Controls are found by role
 // and by the translated text of the catalogs. The React editor shows one

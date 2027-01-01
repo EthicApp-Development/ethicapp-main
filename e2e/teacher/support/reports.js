@@ -1,12 +1,9 @@
-// The reports page of an activity as a teacher sees it: the React page
-// `/teacher/activities/:id/reports` (#1580, epic #1503), which replaced the
-// AngularJS page `/home#!/activities/:id/reports` (#1375) with the same
-// content and names; only `reportsUrl` changed, and the tests kept their
-// assertions.
+// The reports page of an activity as a teacher sees it:
+// `/teacher/activities/:id/reports` (#1580, epic #1503, content of #1375).
 //
 // The page only opens server URLs: once the teacher accepts the notice, one
 // responses download per item type of the activity and the chat transcript.
-// The page opens each in a new tab, as the AngularJS page did; `downloadUrl`
+// The page opens each in a new tab; `downloadUrl`
 // and `download` follow the request whatever opens it.
 import { readFile } from "node:fs/promises";
 import { expect } from "@playwright/test";

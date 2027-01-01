@@ -226,7 +226,7 @@ export class TeacherCaseView {
     /**
      * The PDF the case text falls back to while its pages are not rendered:
      * the frame of the shared case document viewer (frontend-shared/), named
-     * as the case's document, where the AngularJS view had an `<embed>`.
+     * as the case's document.
      */
     get embeddedPdf() {
         const title = this.t("ethical_cases_document_viewer_title");

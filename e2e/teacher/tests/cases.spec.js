@@ -4,8 +4,7 @@
 // with its disabled reasons, the actions and their notices, the delete
 // confirmation, the sharing switch with its publication dialog, "Shared by
 // others" with its import, and the empty tabs, and the redirect of an old
-// bookmark. Written against the AngularJS page of epic #1008 (#1601), they
-// kept their assertions.
+// bookmark (epic #1008, #1601).
 //
 // Each test makes its own cases through the API, titled with a stamp unique
 // to the run, the project and the test, and finds its rows by their titles.
@@ -83,7 +82,7 @@ test.describe("cases tabs", () => {
         await expect(cases.rowLink(archivedTitle)).toBeVisible();
     });
 
-    // The old AngularJS URL opens the React page, with its query: `GET
+    // An old `/home#!` URL opens the React page, with its query: `GET
     // /home` redirects to /teacher/ and the React app reads the `#!` route
     // (#1622).
     test("an old /home#!/cases bookmark opens the React page with its query", async ({

@@ -1,9 +1,6 @@
-// The Activities page as a teacher sees it: the React page
-// `/teacher/activities` (#1579, epic #1503), which replaced the AngularJS
-// page `/home#!/activities` (epic #1046), keeping the tabs and filters in
-// the query. The characterization tests of #1577 were written against the
-// AngularJS page; the switch changed `activitiesUrl` only, and the tests kept
-// their assertions. `/home#!/activities` now redirects here.
+// The Activities page as a teacher sees it: `/teacher/activities` (#1579,
+// epic #1503), with the tabs and filters in the query. An old
+// `/home#!/activities` link opens it (#1622).
 //
 // Only this module knows the page's URL and mechanics. Controls are found by
 // role and by the translated text of the catalogs. A row is found by a text

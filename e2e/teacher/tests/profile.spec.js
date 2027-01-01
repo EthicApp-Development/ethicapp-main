@@ -1,9 +1,7 @@
 // Characterization tests of the teacher's profile page: what it shows for
 // the seeded teacher, the password reset dialog, saving the name and the
-// language, and the takeout export and import sections. Written against the
-// AngularJS page (`/home#!/profile`) for epic #1503 and run against the
-// React page (`/teacher/profile`) since sub-issue 07 (#1583), with the same
-// assertions: only support/profile.js changed. The password reset's real
+// language, and the takeout export and import sections, on
+// `/teacher/profile` (#1583). The password reset's real
 // request, which auth-backend refused for want of a reCAPTCHA token until
 // #1593, has its own test since then, which runs only with E2E_SEND_MAIL=1.
 //

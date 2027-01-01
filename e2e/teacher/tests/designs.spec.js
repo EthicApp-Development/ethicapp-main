@@ -1,10 +1,8 @@
 // Characterization tests of the designs area: the library, creating a
-// design, the viewer and the editor. Written against the AngularJS pages of
-// epic #966 (#1562), they run against the React pages since sub-issue 13 of
-// epic #1505 (#1561), so they show the port keeps the behavior. Where the
-// React editor works differently on purpose (one phase and one question
-// shown at a time, saving as the teacher types, a type picker for new
-// questions, a dialog before deleting a phase), the steps say so.
+// design, the viewer and the editor (epic #966, #1562, #1561). The steps
+// follow how the editor works: one phase and one question shown at a time,
+// saving as the teacher types, a type picker for new questions, a dialog
+// before deleting a phase.
 //
 // Each test makes its own designs and cases through the API, with titles
 // unique to the run and the project, and finds them by title: it does not
@@ -578,9 +576,8 @@ test.describe("design editor", () => {
     test("deletes a phase once the teacher confirms", async ({
         page, t, teacherApi,
     }, testInfo) => {
-        // The React editor asks in a dialog, which says what goes with the
-        // phase; the AngularJS one asked the browser's confirmation (and
-        // threw instead, the bug this test recorded with `test.fail()`).
+        // The editor asks in a dialog, which says what goes with the
+        // phase.
         const title = uniqueTitle(testInfo, "delete phase");
         const document = completeDesign(title);
         const [phaseA, phaseB] = document.phases;
