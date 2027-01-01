@@ -87,7 +87,7 @@ Where the other areas take their case targets from here:
 - `home/homeCards.js` takes `newCaseTarget` and `casesLibraryTarget` ("Create case", "Search cases");
 - `profile/takeout/summaryLinks.js` takes `casesLibraryTarget`, with `tab: 'archived'` for an archived case;
 - `dashboard/rail/ActivityCard.jsx` takes `casePageTarget` for its router link to the activity's case;
-- `designs/create/CaseSearchSelector.jsx` and `designs/share/CasePublicationDialog.jsx` draw a plain link with `reactHref(casePageTarget(id))`.
+- `designs/create/CaseSearchSelector.jsx` (its "Caso actual" line), `designs/create/ChosenCasePreview.jsx` ("Ver caso", in a new tab) and `designs/share/CasePublicationDialog.jsx` draw a plain link with `reactHref(casePageTarget(id))`; the design create page's notice links to `casesLibraryTarget({ tab: 'archived' })`.
 
 The shell's navigation (`src/shell/navigation.js`, where Cases has `reactRoute: '/cases'`) links to `/teacher/cases` directly.
 
@@ -266,9 +266,11 @@ The case form's sections (#1607), laid out as `docs/design/case-editor/` and the
 | --- | --- |
 | `useCaseFormOptions({ services, locale, withAnalyses })` | loads the languages, licenses, profile, YouTube and Google support and, on creation, the case-scoped AI services; `ready` once the languages and licenses have, and the profile was asked for |
 | `useCaseForm({ initialValue, mode, locked, analysisOffered })` | the form's value and starting point, `update`, `reset`, `requestSave()` (the value, or null after showing the problems and focusing their summary), `markSaved()`, `showSaveFailure(failure)`, `dirty`, `problems`, `shownProblems`, `sections` |
-| `CaseEditorBar` | the sticky bar: "← Casos", the title, the form's state ("n problemas", "Guardando…", "Sin guardar", "Sin cambios"), the "Secciones" menu below 1200 px, "Ver caso", "Cancelar" and the save |
+| `CaseEditorBar` | the sticky bar: "← Casos", the title, the form's state ("n problemas", "Guardando…", "Sin guardar", "Sin cambios"), the "Secciones" menu below 1200 px, "Ver caso", "Cancelar" and the save, in `EditorBarLayout` |
 | `CaseForm` | the lock notice, the problem summary, the sections, the edit page's line about analyses, "Cancelar" and the save at the end, and the "En esta página" index from 1200 px |
 | `CASE_EDITOR_SERVICES` | the API modules (`caseEditorServices.js`), a `services` prop so tests pass fakes |
+
+The design create page (`designs/create/NewDesignPage.jsx`, #1644) reuses some of these pieces with its own texts: `EditorBarLayout` (the bar's frame: the back link, the title, the state and the actions), `CaseFormState` (over an object with `mode`, `shownProblems`, `dirty` and `focusSummary`), `CaseFormActions` (`saveKey`, `disabled`), `ProblemSummary` (`headingKeys`), `CaseLeaveGuard` (`bodyKey`) and the sections' `EditorSection`, `FieldMessages` and `invalidProps`. Each prop defaults to the case editor's text.
 
 Nothing saves by itself. The page saves what `requestSave()` returns: `casesApi.create(caseFormData(value))` or `casesApi.update(id, caseFormData(value))`, or on a locked case `casesApi.updateSharing(id, caseSharingFields(value))`. After an edit it calls `markSaved()`. A refusal goes through `caseSaveFailure(error)`: its `messageKey` is the page's notice, and `showSaveFailure` puts its marks on the PDF and on the refused videos and documents. The publication notice, the leave guard, the notices and the navigation belong to the page.
 
