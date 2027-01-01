@@ -1,28 +1,42 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Spinner } from 'react-bootstrap';
 
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '../app/i18n.js';
 import { fetchInstallationTexts } from '../api/installationTextsApi.js';
 import DocumentListTable from '../components/installation-texts/DocumentListTable.jsx';
+
+// The list's state once GET /api/texts answers.
+async function readDocuments() {
+  try {
+    return { loading: false, failed: false, documents: await fetchInstallationTexts() };
+  } catch {
+    return { loading: false, failed: true, documents: [] };
+  }
+}
 
 // The installation's legal and informational texts (epic #1245, #1249):
 // each document and locale with the text users see now.
 function InstallationTextsPage() {
   const { t } = useI18n();
+  // Loading from the start: the page reads the list as it opens.
   const [state, setState] = useState({ loading: true, failed: false, documents: [] });
 
-  const load = useCallback(async () => {
-    setState((current) => ({ ...current, loading: true, failed: false }));
-    try {
-      setState({ loading: false, failed: false, documents: await fetchInstallationTexts() });
-    } catch {
-      setState({ loading: false, failed: true, documents: [] });
-    }
+  useEffect(() => {
+    let active = true;
+    readDocuments().then((next) => {
+      if (active) {
+        setState(next);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  const retry = useCallback(async () => {
+    setState((current) => ({ ...current, loading: true, failed: false }));
+    setState(await readDocuments());
+  }, []);
 
   return (
     <>
@@ -38,7 +52,7 @@ function InstallationTextsPage() {
       {!state.loading && state.failed ? (
         <Alert variant="danger" className="d-flex flex-wrap align-items-center justify-content-between gap-2">
           <span>{t('pages.installationTexts.list.loadError')}</span>
-          <Button variant="outline-danger" size="sm" onClick={load}>
+          <Button variant="outline-danger" size="sm" onClick={retry}>
             {t('pages.installationTexts.list.retry')}
           </Button>
         </Alert>

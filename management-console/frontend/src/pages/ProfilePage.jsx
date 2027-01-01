@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { startRegistration } from '@simplewebauthn/browser';
 
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '../app/i18n.js';
 import {
   changeOwnPassword,
   deletePasskey,

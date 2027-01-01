@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { Alert, Button, Modal, Spinner } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import RecipientPicker from './RecipientPicker.jsx';
 import { teacherForgetPlan } from './teacherForgetting.js';
 

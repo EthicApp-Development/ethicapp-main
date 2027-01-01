@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { Badge, Card, Table } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { formatDateTime } from '../diagnostics/formatters.js';
 import { formatServiceList } from './aiServicesFormat.js';
 

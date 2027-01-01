@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { Button } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { CREATED_AT_SORTS, toggleCreatedAtSort } from './accountDates.js';
 
 // Header of the user list's creation-date column. Selecting it switches

@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { Alert, ListGroup } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { aiErrorKey, issuerMismatchHint } from './aiServicesFormat.js';
 
 function stepStatus(step) {

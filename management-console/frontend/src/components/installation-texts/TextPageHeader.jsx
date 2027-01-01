@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import { Breadcrumb } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { documentLabelKey, localeLabelKey } from './installationTexts.js';
 
 // Breadcrumb back to the list, the page title, and what sits on its right

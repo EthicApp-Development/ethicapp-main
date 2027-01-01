@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { ACCOUNT_STATUSES, accountStatusBadgeVariant } from './accountStatus.js';
 
 // The account's lifecycle status on its page, with what it means for the

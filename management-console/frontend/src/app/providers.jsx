@@ -1,12 +1,8 @@
 import PropTypes from 'prop-types';
-import { createContext, useContext, useMemo } from 'react';
+import { useMemo } from 'react';
 import translations from '../i18n/translations.js';
 import { DEFAULT_LOCALE, detectPreferredLocale } from '../i18n/languages.js';
-
-const I18nContext = createContext({
-  locale: DEFAULT_LOCALE,
-  t: (key) => key
-});
+import { I18nContext } from './i18n.js';
 
 function getByPath(dictionary, path) {
   return path
@@ -43,7 +39,3 @@ export function AppProviders({ children }) {
 AppProviders.propTypes = {
   children: PropTypes.node.isRequired
 };
-
-export function useI18n() {
-  return useContext(I18nContext);
-}

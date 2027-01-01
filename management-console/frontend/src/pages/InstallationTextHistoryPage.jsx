@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Form, Spinner } from 'react-bootstrap';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '../app/i18n.js';
 import {
   fetchInstallationText,
   fetchInstallationTextAcceptances,
@@ -44,27 +44,52 @@ function InstallationTextHistory({ documentKey, locale }) {
   const [resetRequiresAcceptance, setResetRequiresAcceptance] = useState(true);
   const asked = isAskedAtSignIn(documentKey);
 
-  const loadFigures = useCallback(async () => {
+  // Who accepted each version, or null when that cannot be read.
+  const readFigures = useCallback(async () => {
     try {
-      setFigures(await fetchInstallationTextAcceptances(documentKey, locale));
+      return await fetchInstallationTextAcceptances(documentKey, locale);
     } catch {
-      setFigures(null);
+      return null;
     }
   }, [documentKey, locale]);
 
+  const loadFigures = useCallback(async () => {
+    setFigures(await readFigures());
+  }, [readFigures]);
+
+  // The page's state once GET /api/texts/:documentKey/:locale answers.
+  const readDocument = useCallback(async () => {
+    try {
+      return { loading: false, failed: false, document: await fetchInstallationText(documentKey, locale) };
+    } catch {
+      return { loading: false, failed: true, document: null };
+    }
+  }, [documentKey, locale]);
+
+  // A retry, or a reload after a conflict, shows loading meanwhile.
   const load = useCallback(async () => {
     setLoadState((current) => ({ ...current, loading: true, failed: false }));
-    try {
-      setLoadState({ loading: false, failed: false, document: await fetchInstallationText(documentKey, locale) });
-    } catch {
-      setLoadState({ loading: false, failed: true, document: null });
-    }
-  }, [documentKey, locale]);
+    setLoadState(await readDocument());
+  }, [readDocument]);
 
+  // The page opens loading (its first state) and reads the text once; the
+  // page is keyed by document and locale, so another text is another page.
   useEffect(() => {
-    load();
-    loadFigures();
-  }, [load, loadFigures]);
+    let active = true;
+    readDocument().then((next) => {
+      if (active) {
+        setLoadState(next);
+      }
+    });
+    readFigures().then((next) => {
+      if (active) {
+        setFigures(next);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [readDocument, readFigures]);
 
   // The editor's notice is shown once: a reload does not repeat it.
   useEffect(() => {

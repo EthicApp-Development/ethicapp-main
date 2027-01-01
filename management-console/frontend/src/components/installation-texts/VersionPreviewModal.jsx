@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { Button, Modal } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import LegalTextPreview from './LegalTextPreview.jsx';
 
 // A version of a text as users see it, from the history's "View".

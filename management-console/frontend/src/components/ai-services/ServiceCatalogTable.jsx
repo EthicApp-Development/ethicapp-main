@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { Badge, Form, Table } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import AdapterSwitches from './AdapterSwitches.jsx';
 
 // The live AI Additions catalog with an "allowed" checkbox per service, and

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, Card } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '../app/i18n.js';
 import { createUserAccount } from '../api/userAccountApi.js';
 import SensitiveActionConfirmModal from '../components/common/SensitiveActionConfirmModal.jsx';
 import { usePasswordPolicy } from '../components/common/usePasswordPolicy.js';
