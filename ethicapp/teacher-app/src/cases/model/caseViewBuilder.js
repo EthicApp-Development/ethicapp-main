@@ -12,6 +12,7 @@
 // status only, as in "Shared by others", and only their own designs: never
 // other teachers' design ids, titles or counts (#923).
 
+import { getPdfUrl } from '@ethicapp/shared/case-material/caseDocument.js';
 import { CASE_STATUS_IN_USE, deriveCaseStatus } from './caseStatus.js';
 import {
   ROW_ACTION_ARCHIVE,
@@ -32,6 +33,7 @@ import { reactHref } from '../../shell/navigation.js';
 
 export const CASE_VIEW_ACTION_IMPORT = 'import';
 export const CASE_VIEW_ACTION_VIEW_COPY = 'view-copy';
+export const CASE_VIEW_ACTION_OPEN_PDF = 'open-pdf';
 
 // Non-Creative Commons license codes of the `licenses` table, by chip key.
 const LICENSE_KEYS = {
@@ -136,6 +138,21 @@ export function caseViewNewDesignAction(caseItem, { isAuthor = false } = {}) {
 }
 
 /**
+ * "Open PDF" (#1641), a link to the case's stored PDF, or null for a case
+ * without one. The PDF is the one the case text's viewer links to: the
+ * case's `content` representation, else its `pdfPath`. It is offered while
+ * the pages are being rendered and after rendering failed too, since the
+ * PDF itself can be read then. Its `href` is a protected upload, outside
+ * the router, so the menu draws it as a link that opens in a new tab.
+ */
+export function caseViewOpenPdfAction(caseItem) {
+  const href = getPdfUrl(caseItem, textOf(caseItem?.pdfPath));
+  return href
+    ? action(CASE_VIEW_ACTION_OPEN_PDF, 'case_view_open_pdf', 'fa-regular fa-file-pdf', { href })
+    : null;
+}
+
+/**
  * Why the case cannot be deleted, as the row menu says it, or null. A case
  * in use whose count is unknown (the uses answer failed) says "in use".
  */
@@ -154,36 +171,42 @@ export function caseViewDeleteBlockReason(statusInfo, usage) {
  *
  * - The author: the row's visible action ("Duplicate to edit" for a case in
  *   use, "Replace PDF" for a failed PDF, else "Edit"), and a "⋯" menu with
- *   Duplicate and Archive, or Restore for an archived case, then Delete,
- *   last and in red, disabled with the row menu's reason when the case
- *   cannot be deleted (`usage` is the uses answer's counts).
+ *   "Open PDF" first when the case has a stored PDF (`openPdf`, from
+ *   caseViewOpenPdfAction), then Duplicate and Archive, or Restore for an
+ *   archived case, then Delete, last and in red, disabled with the row
+ *   menu's reason when the case cannot be deleted (`usage` is the uses
+ *   answer's counts).
  * - Another teacher: "Import", or "Imported · View copy" once they have a
- *   copy; no menu. A case that is not shared any more cannot be imported.
+ *   copy, and a "⋯" menu holding only "Open PDF", so the entry sits in the
+ *   same place for everyone (#1641); no menu for a case without a PDF. A
+ *   case that is not shared any more cannot be imported.
  *
  * @returns {{ primary: object|null, menu: object[] }}
  */
 export function caseViewActions(statusInfo, {
-  isAuthor = false, importable = false, importedCopy = null, usage = null,
+  isAuthor = false, importable = false, importedCopy = null, usage = null, openPdf = null,
 } = {}) {
+  const pdfEntries = openPdf ? [openPdf] : [];
   if (!isAuthor) {
     const copyId = idOf(importedCopy?.id);
     if (copyId !== null) {
       return {
         primary: action(CASE_VIEW_ACTION_VIEW_COPY, 'case_view_action_view_copy',
           'fa-solid fa-check', { href: reactHref(casePageTarget(copyId)), copyId }),
-        menu: [],
+        menu: pdfEntries,
       };
     }
     return {
       primary: importable
         ? action(CASE_VIEW_ACTION_IMPORT, 'case_view_action_import', 'fa-solid fa-download')
         : null,
-      menu: [],
+      menu: pdfEntries,
     };
   }
 
   const archived = statusInfo?.archived === true;
   const menu = [
+    ...pdfEntries,
     action(ROW_ACTION_DUPLICATE, 'cases_action_duplicate', 'fa-regular fa-clone'),
     archived
       ? action(ROW_ACTION_RESTORE, 'cases_action_restore', 'fa-solid fa-rotate-left')
@@ -468,6 +491,7 @@ export function buildCaseView({
     importable: isCaseImportable(caseItem, { isAuthor }),
     importedCopy,
     usage:      uses,
+    openPdf:    caseViewOpenPdfAction(caseItem),
   });
   return {
     id:            idOf(caseItem?.id),

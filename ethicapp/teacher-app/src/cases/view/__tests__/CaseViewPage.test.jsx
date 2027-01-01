@@ -280,7 +280,7 @@ describe('CaseViewPage', () => {
 
     openMenu();
     expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((item) => item.textContent))
-      .toEqual(['cases_action_duplicate', 'cases_action_archive', 'cases_action_delete']);
+      .toEqual(['case_view_open_pdf', 'cases_action_duplicate', 'cases_action_archive', 'cases_action_delete']);
     fireEvent.click(entry('cases_action_duplicate'));
     await waitFor(() => expect(notice()).toHaveTextContent('ethical_cases_duplicate_success'));
     expect(fake.callsTo('POST', '/cases/7/duplicate')).toHaveLength(1);
@@ -363,7 +363,11 @@ describe('CaseViewPage', () => {
 
     expect(heading().nextElementSibling).toHaveTextContent('Eva Soto');
     expect(facts()).toContain('case_view_chip_shared');
-    expect(screen.queryByRole('button', { name: 'cases_more_actions' })).not.toBeInTheDocument();
+    // Another teacher's menu holds only "Open PDF" (#1641).
+    openMenu();
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['case_view_open_pdf']);
+    expect(entry('case_view_open_pdf')).toHaveAttribute('href', '/uploads/cases/7/case.pdf');
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     expect(screen.queryByRole('button', { name: 'case_analysis_add_action' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'case_view_action_import' }));
     await waitFor(() => expect(notice()).toHaveTextContent('ethical_cases_import_success'));
@@ -375,6 +379,63 @@ describe('CaseViewPage', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Privacidad en apps de salud' })).toBeInTheDocument();
     expect(location()).toBe('/cases/100');
     await waitFor(() => expect(screen.getByRole('button', { name: 'cases_more_actions' })).toBeInTheDocument());
+  });
+
+  it('opens the PDF from the menu in a new tab, a link the keyboard reaches as the other entries (#1641)', async () => {
+    renderView();
+    await loaded();
+
+    openMenu();
+    const openPdf = entry('case_view_open_pdf');
+    expect(openPdf.tagName).toBe('A');
+    expect(openPdf).toHaveAttribute('href', '/uploads/cases/7/case.pdf');
+    expect(openPdf).toHaveAttribute('target', '_blank');
+    expect(openPdf).toHaveAttribute('rel', 'noreferrer');
+    expect(openPdf).toHaveAttribute('tabindex', '-1');
+    expect(openPdf.querySelector('i')).toHaveClass('fa-regular', 'fa-file-pdf');
+    // The first entry takes the focus; the arrows, Home and End go through it.
+    expect(openPdf).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' });
+    expect(entry('cases_action_duplicate')).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowUp' });
+    expect(openPdf).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowUp' });
+    expect(entry('cases_action_delete')).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Home' });
+    expect(openPdf).toHaveFocus();
+
+    // Space opens it as Enter does; the browser opens the link, and the menu closes.
+    const opened = vi.fn((event) => event.preventDefault());
+    openPdf.addEventListener('click', opened);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: ' ' });
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(menuButton()).toHaveFocus();
+  });
+
+  it('offers Open PDF while the pages are rendered, and not for a case without a PDF (#1641)', async () => {
+    const pending = renderView({
+      cases: [viewedCase({
+        documentProcessing: { status: 'pending' },
+        representations: [{ rel: 'content', href: '/uploads/cases/7/case.pdf', mediaType: 'application/pdf' }]
+      })]
+    });
+    await loaded();
+    openMenu();
+    expect(entry('case_view_open_pdf')).toHaveAttribute('href', '/uploads/cases/7/case.pdf');
+    pending.unmount();
+
+    const withoutPdf = renderView({ cases: [viewedCase({ pdfPath: null, representations: [] })] });
+    await loaded();
+    openMenu();
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((item) => item.textContent))
+      .toEqual(['cases_action_duplicate', 'cases_action_archive', 'cases_action_delete']);
+    withoutPdf.unmount();
+
+    renderView({ cases: [viewedCase({ creator: 99, visibility: 'public', public: true, pdfPath: null, representations: [] })] });
+    await loaded();
+    expect(screen.getByRole('button', { name: 'case_view_action_import' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'cases_more_actions' })).not.toBeInTheDocument();
   });
 
   it('says why an import failed', async () => {

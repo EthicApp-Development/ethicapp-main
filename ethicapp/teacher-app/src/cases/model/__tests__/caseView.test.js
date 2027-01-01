@@ -1,7 +1,7 @@
 // @vitest-environment node
 // The case view's model (#1602), and what a visibility change reports.
 import { describe, expect, it } from 'vitest';
-import { CASE_VIEW_ACTION_IMPORT, CASE_VIEW_ACTION_VIEW_COPY, caseViewModel, caseVisibilityOutcome, importedCopyOf } from '../index.js';
+import { CASE_VIEW_ACTION_IMPORT, CASE_VIEW_ACTION_OPEN_PDF, CASE_VIEW_ACTION_VIEW_COPY, caseViewModel, caseVisibilityOutcome, importedCopyOf } from '../index.js';
 import { LANGUAGES, TEACHER_ID, caseItem } from './modelFixtures.js';
 
 const PROFILE = { id: TEACHER_ID };
@@ -88,6 +88,21 @@ describe('caseViewModel', () => {
     expect(view.primary).toMatchObject({ id: CASE_VIEW_ACTION_IMPORT });
     expect(view.menu).toEqual([]);
     expect(view.uses).toMatchObject({ none: true, summary: { key: 'case_view_uses_yours_none' } });
+  });
+
+  it('keeps the URL of "Open PDF", a protected upload outside the router, for the author and for another teacher (#1641)', () => {
+    const pdfPath = '/uploads/cases/7/case.pdf';
+    const authorView = caseViewModel({ caseItem: viewedCase({ pdfPath }), uses: null, profile: PROFILE });
+    expect(authorView.menu.map((action) => action.id)).toEqual([CASE_VIEW_ACTION_OPEN_PDF, 'duplicate', 'archive', 'delete']);
+    expect(authorView.menu[0]).toMatchObject({ key: 'case_view_open_pdf', href: pdfPath });
+    expect(authorView.menu[0]).not.toHaveProperty('target');
+
+    const otherView = caseViewModel({
+      caseItem: viewedCase({ pdfPath, creator: 99, visibility: 'public', public: true }),
+      uses: { ownDesigns: [], activityCount: 0 },
+      profile: PROFILE
+    });
+    expect(otherView.menu).toEqual([expect.objectContaining({ id: CASE_VIEW_ACTION_OPEN_PDF, href: pdfPath })]);
   });
 
   it('links another teacher to their copy, on the copy\'s page', () => {
