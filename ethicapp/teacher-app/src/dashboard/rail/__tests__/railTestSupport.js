@@ -1,10 +1,11 @@
 // A page around the rail for its tests (#1528): the activity store over the
 // state tests' fake server and socket (../../state/__tests__/
 // activityFixtures.js), the page's selection (useSelectedPhase), the
-// teacher catalogs in a chosen locale, and the rail's API over the same
-// fake client.
+// teacher catalogs in a chosen locale, the rail's API over the same fake
+// client, and a router with the app's basename for the rail's links.
 import { Fragment, createElement as h } from 'react';
 import { render, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { expect, vi } from 'vitest';
 import TeacherI18nProvider from '../../../i18n/TeacherI18nProvider.jsx';
 import { createFakeSocket } from '../../../realtime/__tests__/fakeSocket.js';
@@ -71,7 +72,11 @@ export async function renderRail({
     h(
       TeacherI18nProvider,
       { loadProfileLocale: async () => null, initialLocale: () => locale },
-      h(RailPage, { client, railApi, ...options })
+      h(
+        MemoryRouter,
+        { basename: '/teacher', initialEntries: [`/teacher/activities/${SESSION_ID}`] },
+        h(RailPage, { client, railApi, ...options })
+      )
     )
   );
 
