@@ -203,16 +203,16 @@ export function describeChanges(summary, t, locale) {
   // A text replaced as a whole changes every section: name the first few.
   const listedTitles = titles.length > MAX_LISTED_SECTIONS
     ? [
-        ...titles.slice(0, MAX_LISTED_SECTIONS - 1),
-        t(`${PREFIX}.publish.changes.more`, { count: numberFormat.format(titles.length - MAX_LISTED_SECTIONS + 1) })
-      ]
+      ...titles.slice(0, MAX_LISTED_SECTIONS - 1),
+      t(`${PREFIX}.publish.changes.more`, { count: numberFormat.format(titles.length - MAX_LISTED_SECTIONS + 1) })
+    ]
     : titles;
   const sectionsText = count === 0
     ? t(`${PREFIX}.publish.changes.noSections`)
     : t(`${PREFIX}.publish.changes.${count === 1 ? 'oneSection' : 'sections'}`, {
-        count: numberFormat.format(count),
-        titles: listedTitles.join(', ')
-      });
+      count: numberFormat.format(count),
+      titles: listedTitles.join(', ')
+    });
 
   return t(`${PREFIX}.publish.changes.line`, {
     sections: sectionsText,

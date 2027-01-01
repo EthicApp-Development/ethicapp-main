@@ -42,9 +42,9 @@ function PublishReviewView({
   const reasonTooLong = reasonLength > MAX_CHANGE_REASON_LENGTH;
   const replaces = current
     ? t('pages.installationTexts.publish.replacesVersion', {
-        version: current.version,
-        date: formatPublicationDate(current.publishedAt, locale)
-      })
+      version: current.version,
+      date: formatPublicationDate(current.publishedAt, locale)
+    })
     : t('pages.installationTexts.publish.replacesBundled');
 
   return (
