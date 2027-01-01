@@ -24,7 +24,7 @@
   "dependencies": {
     "@casl/ability": "^6.8.1",
     "@cfworker/json-schema": "4.1.1",
-    "axios": "^1.20.0",
+    "axios": "^1.22.0",
     "bcrypt": "^6.0.0",
     "body-parser": "^2.2.2",
     "connect-redis": "^7.1.1",
@@ -60,7 +60,7 @@
     "brace-expansion": "^1.1.13",
     "cross-spawn": "^7.0.5",
     "engine.io-client": {
-      "ws": "^8.23.0"
+      "ws": "^8.23.4"
     },
     "filelist": {
       "minimatch": "^5.1.8"
