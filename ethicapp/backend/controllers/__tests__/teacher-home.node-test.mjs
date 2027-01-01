@@ -73,7 +73,7 @@ describe("GET /home", () => {
         assert.equal(browserTarget("https://ethicapp.test/home", response.location), "/teacher/");
     });
 
-    it("drops the query of /home itself, which the AngularJS app never read", async () => {
+    it("drops the query of /home itself, which no page reads", async () => {
         const response = await request("/home?from=mail", TEACHER);
         assert.equal(response.status, 302);
         assert.equal(response.location, "/teacher/");
