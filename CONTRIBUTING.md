@@ -102,7 +102,7 @@ The used linters are in `package.json` and thus are automatically installed with
 | [ESLint](https://eslint.org/)         | JavaScript      |
 | [SQLFluff](https://www.sqlfluff.com/) | SQL             |
 
-For ensuring the codebase fulfills the linting settings, you execute `./lint-check.sh` at the root directory of the project.
+To check the codebase against the linting settings, run `npm run lint-js` and `npm run lint-sql` at the root directory of the project. `npm run lint-js` lints every JavaScript source with the root `eslint.config.js` and must report no errors.
 
 ## 8. IDE extensions
 
