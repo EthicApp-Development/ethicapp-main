@@ -144,10 +144,12 @@ function DesignViewerContent({ viewer, apis, openLink, onBack }) {
         onRestore={restore}
         restoring={restoring}
         shareControl={summary.own ? (
-          // The share switch of src/designs/share/ (#1553).
+          // The share switch of src/designs/share/ (#1553), with its visible
+          // label: the viewer has no column header to name it (#1638).
           <DesignShareSwitch
             design={design}
             title={summary.title}
+            showLabel
             onChanged={({ visibility }) => replaceDesign({ visibility, public: visibility === 'public' })}
             onNotice={setNotice}
             designsApi={apis.designsApi}
