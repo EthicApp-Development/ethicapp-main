@@ -22,10 +22,10 @@ const viteStudentSocketUrl = (import.meta.env.VITE_STUDENT_SOCKET_URL || '').tri
 const studentApiBasePath = runtimeStudentApiBasePath
   ? ensureTrailingSlash(ensureLeadingSlash(runtimeStudentApiBasePath))
   : (
-      viteStudentApiBasePath
-        ? ensureTrailingSlash(ensureLeadingSlash(viteStudentApiBasePath))
-        : '/student/api/'
-    );
+    viteStudentApiBasePath
+      ? ensureTrailingSlash(ensureLeadingSlash(viteStudentApiBasePath))
+      : '/student/api/'
+  );
 
 const studentSocketUrl = runtimeStudentSocketUrl
   || viteStudentSocketUrl
