@@ -222,7 +222,7 @@ function gatedConnect() {
     });
     return {
         reached,
-        open: () => open(),
+        open:    () => open(),
         connect: async () => {
             const client = await dedicatedClient();
             const run = client.query.bind(client);

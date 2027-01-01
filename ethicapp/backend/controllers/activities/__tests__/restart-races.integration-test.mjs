@@ -554,7 +554,7 @@ describe("restart races (#1430)", { skip: SKIP_REASON }, () => {
             assert.deepEqual(response.body, {
                 error: "The phase was restarted and this item was replaced. "
                     + "Reload it to answer again.",
-                code:  "ITEM_SUPERSEDED",
+                code: "ITEM_SUPERSEDED",
             });
             assert.deepEqual(await query(
                 "SELECT id FROM responses WHERE item_instance_id = $1;", [oldInstance]), []);

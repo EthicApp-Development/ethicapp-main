@@ -40,8 +40,8 @@ const DESIGN = designWith([
 // designAnalysisInput() hashes them: by id, whatever their order.
 function questionsHash(questions) {
     return hashAnalysisInput({
-        case:              { language: "es_CL", contentHash: "sha256:pdf" },
-        questions:         questions
+        case:      { language: "es_CL", contentHash: "sha256:pdf" },
+        questions: questions
             .map(({ id, textHash }) => ({ id, textHash }))
             .sort((a, b) => (a.id < b.id ? -1 : Number(a.id > b.id))),
         evidenceInventory: null,

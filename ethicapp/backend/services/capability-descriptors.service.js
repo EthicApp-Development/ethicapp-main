@@ -549,12 +549,12 @@ export function normalizeDescriptor(raw, expectedServiceId) {
     return {
         ok:         true,
         descriptor: {
-            serviceId:      service.id,
-            name:           service.name,
-            usesLlm:        service.uses_llm,
+            serviceId:                service.id,
+            name:                     service.name,
+            usesLlm:                  service.uses_llm,
             fields,
-            studentOutputs: studentOutputs.studentOutputs,
-            sessionInputs:  sessionInputs.sessionInputs,
+            studentOutputs:           studentOutputs.studentOutputs,
+            sessionInputs:            sessionInputs.sessionInputs,
             sessionInputDeclarations: sessionInputs.sessionInputDeclarations,
         },
         warnings,
@@ -777,15 +777,15 @@ export class CapabilityDescriptorsClient {
         }
 
         return {
-            available:           true,
-            stale:               false,
-            descriptorServiceId: result.descriptor.serviceId,
-            name:                result.descriptor.name,
-            usesLlm:             result.descriptor.usesLlm,
-            locale:              acceptLanguage,
-            fields:              result.descriptor.fields,
-            studentOutputs:      result.descriptor.studentOutputs,
-            sessionInputs:       result.descriptor.sessionInputs,
+            available:                true,
+            stale:                    false,
+            descriptorServiceId:      result.descriptor.serviceId,
+            name:                     result.descriptor.name,
+            usesLlm:                  result.descriptor.usesLlm,
+            locale:                   acceptLanguage,
+            fields:                   result.descriptor.fields,
+            studentOutputs:           result.descriptor.studentOutputs,
+            sessionInputs:            result.descriptor.sessionInputs,
             // `source` and `required_when` of each session input (#1220).
             sessionInputDeclarations: result.descriptor.sessionInputDeclarations,
         };

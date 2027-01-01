@@ -144,7 +144,7 @@ describe("GET /activities/:session_id/corrections (#1423)", { skip: SKIP_REASON 
         await correct(activity, teacher, second.itemInstanceId, "Was it right?", "Simpler words");
 
         const restartOne = await app.restartPhase({
-            sessionId: activity.sessionId, phaseId: second.id, userId: teacher.uid,
+            sessionId: activity.sessionId, phaseId:   second.id, userId:    teacher.uid,
             reason:    "Started before the case was read",
         });
         assert.equal(restartOne.status, "restarted");
@@ -197,14 +197,14 @@ describe("GET /activities/:session_id/corrections (#1423)", { skip: SKIP_REASON 
             reason:         item.reason,
             superseded:     item.superseded,
         })), [
-            { itemInstanceId: fx.first.itemInstanceId, phaseId: fx.first.id, phaseNumber: 1,
-                itemKey: firstKey, revision: 2, reason: "Name who", superseded: false },
-            { itemInstanceId: fx.first.itemInstanceId, phaseId: fx.first.id, phaseNumber: 1,
-                itemKey: firstKey, revision: 3, reason: null, superseded: false },
-            { itemInstanceId: fx.second.itemInstanceId, phaseId: fx.second.id, phaseNumber: 2,
-                itemKey: secondKey, revision: 2, reason: "Simpler words", superseded: true },
-            { itemInstanceId: fx.newInstanceId, phaseId: fx.second.id, phaseNumber: 2,
-                itemKey: secondKey, revision: 2, reason: "After the restart", superseded: false },
+            { itemInstanceId: fx.first.itemInstanceId, phaseId:        fx.first.id, phaseNumber:    1,
+                itemKey:        firstKey, revision:       2, reason:         "Name who", superseded:     false },
+            { itemInstanceId: fx.first.itemInstanceId, phaseId:        fx.first.id, phaseNumber:    1,
+                itemKey:        firstKey, revision:       3, reason:         null, superseded:     false },
+            { itemInstanceId: fx.second.itemInstanceId, phaseId:        fx.second.id, phaseNumber:    2,
+                itemKey:        secondKey, revision:       2, reason:         "Simpler words", superseded:     true },
+            { itemInstanceId: fx.newInstanceId, phaseId:        fx.second.id, phaseNumber:    2,
+                itemKey:        secondKey, revision:       2, reason:         "After the restart", superseded:     false },
         ]);
         for (const item of body.items) {
             assert.ok(!Number.isNaN(Date.parse(item.correctedAt)));
@@ -212,7 +212,7 @@ describe("GET /activities/:session_id/corrections (#1423)", { skip: SKIP_REASON 
         const times = body.items.map(item => Date.parse(item.correctedAt));
         assert.deepEqual(times, [...times].sort((left, right) => left - right));
         assert.deepEqual(Object.keys(body).sort(), ["items", "restarts"]);
-        assert.doesNotMatch(JSON.stringify(body), new RegExp(`"(correctedBy|restartedBy|userId)"`, "u"));
+        assert.doesNotMatch(JSON.stringify(body), new RegExp('"(correctedBy|restartedBy|userId)"', "u"));
     });
 
     it("lists the restarts oldest first, with their reasons and counts", async () => {
@@ -228,12 +228,12 @@ describe("GET /activities/:session_id/corrections (#1423)", { skip: SKIP_REASON 
             closedRooms:          restart.closedRooms,
             cancelledJobs:        restart.cancelledJobs,
         })), [
-            { id: fx.restarts[0].id, phaseId: fx.second.id, phaseNumber: 2,
-                reason: "Started before the case was read", structuralCorrection: false,
-                supersededInstances: 1, closedRooms: 0, cancelledJobs: 0 },
-            { id: fx.restarts[1].id, phaseId: fx.second.id, phaseNumber: 2, reason: null,
-                structuralCorrection: false, supersededInstances: 1, closedRooms: 0,
-                cancelledJobs: 0 },
+            { id:                   fx.restarts[0].id, phaseId:              fx.second.id, phaseNumber:          2,
+                reason:               "Started before the case was read", structuralCorrection: false,
+                supersededInstances:  1, closedRooms:          0, cancelledJobs:        0 },
+            { id:                   fx.restarts[1].id, phaseId:              fx.second.id, phaseNumber:          2, reason:               null,
+                structuralCorrection: false, supersededInstances:  1, closedRooms:          0,
+                cancelledJobs:        0 },
         ]);
         assert.equal(body.restarts[0].restartedAt, new Date(fx.restarts[0].restartedAt).toISOString());
         assert.ok(Date.parse(body.restarts[0].restartedAt) <= Date.parse(body.restarts[1].restartedAt));

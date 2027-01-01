@@ -108,18 +108,18 @@ function leftOut(output) {
 function resultRow(id, { receivedAt = "2026-11-05T10:00:00.000Z" } = {}) {
     return {
         id,
-        job_id:         `job-${id}`,
-        service_id:     SERVICE_ID,
-        session_id:     SESSION_ID,
-        status:         "completed",
-        phase_id:       PHASE_ID,
+        job_id:           `job-${id}`,
+        service_id:       SERVICE_ID,
+        session_id:       SESSION_ID,
+        status:           "completed",
+        phase_id:         PHASE_ID,
         item_instance_id: ITEM_INSTANCE_ID,
-        group_id:       null,
-        user_id:        USER_ID,
-        raw_payload:    { summary: PRIVATE_MARKER },
-        adapter_result: { status: "completed" },
-        received_at:    new Date(receivedAt),
-        job_hook_name:  "student-response-submitted",
+        group_id:         null,
+        user_id:          USER_ID,
+        raw_payload:      { summary: PRIVATE_MARKER },
+        adapter_result:   { status: "completed" },
+        received_at:      new Date(receivedAt),
+        job_hook_name:    "student-response-submitted",
     };
 }
 
@@ -224,7 +224,7 @@ function publishDocument(registry, overrides = {}, serviceId = SERVICE_ID) {
         userId:         USER_ID,
         sessionId:      SESSION_ID,
         phaseId:        PHASE_ID,
-        itemInstanceId:     ITEM_INSTANCE_ID,
+        itemInstanceId: ITEM_INSTANCE_ID,
         resultId:       RESULT_ID,
         message:        "Your feedback is ready.",
         status:         "completed",
@@ -510,15 +510,15 @@ test("a legacy component that names a documentSchema is refused: documents take 
 test("the legacy component path is emitted as passed, without a descriptor", async () => {
     const { registry, sent, requests } = makeRegistry({ responses: [new Error("down")] });
     const payload = {
-        userId:     USER_ID,
-        sessionId:  SESSION_ID,
-        phaseId:    PHASE_ID,
+        userId:         USER_ID,
+        sessionId:      SESSION_ID,
+        phaseId:        PHASE_ID,
         itemInstanceId: ITEM_INSTANCE_ID,
-        resultId:   RESULT_ID,
-        component:  { componentId: "argument-tutor-chat-feedback", title: "Argument Tutor Feedback" },
-        payload:    { feedback: { summary: PRIVATE_MARKER } },
-        message:    "Your argument tutor feedback is now available.",
-        status:     "completed",
+        resultId:       RESULT_ID,
+        component:      { componentId: "argument-tutor-chat-feedback", title: "Argument Tutor Feedback" },
+        payload:        { feedback: { summary: PRIVATE_MARKER } },
+        message:        "Your argument tutor feedback is now available.",
+        status:         "completed",
     };
 
     for (const serviceId of [SERVICE_ID, PLAIN_SERVICE_ID]) {
@@ -560,13 +560,13 @@ test("without a valid userId or a student socket service nothing is sent", async
 function rebuiltEntry(resultId, overrides = {}) {
     return {
         resultId,
-        phaseId:     PHASE_ID,
-        itemInstanceId:  ITEM_INSTANCE_ID,
-        component:   { documentSchema: "student-result/v1" },
-        payload:     studentDocument(),
-        message:     "Your feedback is ready.",
-        status:      "completed",
-        publishedAt: "2026-11-05T10:00:00.000Z",
+        phaseId:        PHASE_ID,
+        itemInstanceId: ITEM_INSTANCE_ID,
+        component:      { documentSchema: "student-result/v1" },
+        payload:        studentDocument(),
+        message:        "Your feedback is ready.",
+        status:         "completed",
+        publishedAt:    "2026-11-05T10:00:00.000Z",
         ...overrides,
     };
 }

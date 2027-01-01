@@ -25,10 +25,10 @@ describe("takeout activity helpers (#1301)", () => {
 
     it("lists documents as entries in the order given", () => {
         assert.deepEqual(toActivityEntries([{ a: 1 }, { b: 2 }]), [
-            { path: "activities/1/activity.json", kind: ACTIVITY_ENTRY_KIND,
-                mediaType: ACTIVITY_ENTRY_MEDIA_TYPE, document: { a: 1 } },
-            { path: "activities/2/activity.json", kind: "activity_document",
-                mediaType: "application/json", document: { b: 2 } },
+            { path:      "activities/1/activity.json", kind:      ACTIVITY_ENTRY_KIND,
+                mediaType: ACTIVITY_ENTRY_MEDIA_TYPE, document:  { a: 1 } },
+            { path:      "activities/2/activity.json", kind:      "activity_document",
+                mediaType: "application/json", document:  { b: 2 } },
         ]);
     });
 

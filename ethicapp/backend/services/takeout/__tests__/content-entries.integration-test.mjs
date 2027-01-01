@@ -179,7 +179,7 @@ function writeRender(root, caseRow, pageCount) {
             },
         },
         content: {
-            text:   { contentType: "text/plain", content: "Seeded case text" },
+            text: { contentType: "text/plain", content: "Seeded case text" },
             images,
         },
     };
@@ -204,12 +204,12 @@ test("the case and design entries of a teacher's package", { skip: SKIP_REASON }
             authorEmail: teacher.mail,
         });
         await insertAuthor(seeded.id, {
-            firstname: "Ana", lastname: "Rojas", email: `it-1300-${randomUUID()}@example.org`,
-            userId: teacher.id, order: 1, primary: true,
+            firstname: "Ana", lastname:  "Rojas", email:     `it-1300-${randomUUID()}@example.org`,
+            userId:    teacher.id, order:     1, primary:   true,
         });
         await insertAuthor(seeded.id, {
-            firstname: "Luis", lastname: "Soto", email: colleagueEmail,
-            userId: other.id, order: 2, primary: false,
+            firstname: "Luis", lastname:  "Soto", email:     colleagueEmail,
+            userId:    other.id, order:     2, primary:   false,
         });
         await dbQuery(
             "INSERT INTO ethical_cases_tags (case_id, tag_id, assigned_by) VALUES ($1, $2, $3)",
@@ -334,7 +334,7 @@ test("the case and design entries of a teacher's package", { skip: SKIP_REASON }
             activityFormat: "ethicapp-activity-export/v2",
             entries:        entries.map(({ path: entryPath, kind, mediaType }) =>
                 ({ path: entryPath, kind, mediaType })),
-            designs:        designs.designs,
+            designs: designs.designs,
         }, "the manifest");
 
         // Cases: the teacher's three, archived included, none of the other's.

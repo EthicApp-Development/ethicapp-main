@@ -32,7 +32,7 @@ async function assertSupportedPreferredLocale(preferredLocale) {
 
     const languages = await execSQL({
         dbcon: config.dbconnString,
-        sql: `
+        sql:   `
             SELECT code
             FROM languages
             WHERE code = $1
@@ -75,10 +75,10 @@ const buildAvatarPaths = (uid) => {
 
     return {
         directoryAbsolute: profileUploadsDir,
-        originalAbsolute: path.join(profileUploadsDir, originalFilename),
-        topbarAbsolute: path.join(profileUploadsDir, topbarFilename),
-        originalRelative: `/uploads/${profileUploadsRelativeDir}/${originalFilename}`,
-        topbarRelative: `/uploads/${profileUploadsRelativeDir}/${topbarFilename}`
+        originalAbsolute:  path.join(profileUploadsDir, originalFilename),
+        topbarAbsolute:    path.join(profileUploadsDir, topbarFilename),
+        originalRelative:  `/uploads/${profileUploadsRelativeDir}/${originalFilename}`,
+        topbarRelative:    `/uploads/${profileUploadsRelativeDir}/${topbarFilename}`
     };
 };
 
@@ -92,7 +92,7 @@ router.get("/users/profile", async (req, res) => {
 
         const result = await execSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT
                     id,
                     firstname,
@@ -172,7 +172,7 @@ const saveAvatarFile = async (req) => {
 
     await execSQL({
         dbcon: config.dbconnString,
-        sql: `
+        sql:   `
             UPDATE users
             SET profile_image_path = $1,
                 profile_image_topbar_path = $2
@@ -188,7 +188,7 @@ const saveAvatarFile = async (req) => {
     await removeUploadedFile(avatarFile);
 
     return {
-        profile_image_path: avatarPaths.originalRelative,
+        profile_image_path:        avatarPaths.originalRelative,
         profile_image_topbar_path: avatarPaths.topbarRelative
     };
 };
@@ -216,7 +216,7 @@ router.post("/users/profile", avatarUpload, async (req, res) => {
 
         await execSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 UPDATE users
                 SET firstname = $1,
                     lastname = $2,
@@ -240,7 +240,7 @@ router.post("/users/profile", avatarUpload, async (req, res) => {
         return res.status(200).json({
             success: true,
             message: "profile_updated",
-            data: {
+            data:    {
                 ...(avatarData || {}),
                 ...(preferredLocale ? { preferred_locale: preferredLocale } : {})
             }
@@ -250,7 +250,7 @@ router.post("/users/profile", avatarUpload, async (req, res) => {
         console.error("Error in POST /users/profile:", error);
         return res.status(error.status || 500).json({
             success: false,
-            error: error.message || "profile_update_failed"
+            error:   error.message || "profile_update_failed"
         });
     }
 });
@@ -267,14 +267,14 @@ router.post("/users/profile/avatar", avatarUpload, async (req, res) => {
 
         return res.status(200).json({
             success: true,
-            data: avatarData
+            data:    avatarData
         });
     } catch (error) {
         await removeUploadedFile(req.file);
         console.error("Error in POST /users/profile/avatar:", error);
         return res.status(error.status || 500).json({
             success: false,
-            error: error.message || "avatar_upload_failed"
+            error:   error.message || "avatar_upload_failed"
         });
     }
 });

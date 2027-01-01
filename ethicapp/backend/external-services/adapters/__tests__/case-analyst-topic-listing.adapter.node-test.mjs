@@ -580,11 +580,11 @@ test("validateCaseAnalysisDocument: invalid edits are listed", async () => {
 test("saveCaseAnalysisForOwner: a duplicate id answers 400 and nothing is stored", async () => {
     const saved = [];
     const dependencies = {
-        getOwnedCase:  async () => ({ id: 7, language_code: "es_CL" }),
-        getAnalysis:   async () => ({ status: "ready", document: COMPLETED_RESULT.topicListing }),
-        getValidator:  async () => validateCaseAnalysisDocument,
-        getCaseText:   async () => "",
-        saveReviewed:  async (args) => { saved.push(args); return { status: "ready" }; },
+        getOwnedCase: async () => ({ id: 7, language_code: "es_CL" }),
+        getAnalysis:  async () => ({ status: "ready", document: COMPLETED_RESULT.topicListing }),
+        getValidator: async () => validateCaseAnalysisDocument,
+        getCaseText:  async () => "",
+        saveReviewed: async (args) => { saved.push(args); return { status: "ready" }; },
     };
     const topics = [
         { id: "T1", topic: "a", description: "d" },
@@ -599,8 +599,8 @@ test("saveCaseAnalysisForOwner: a duplicate id answers 400 and nothing is stored
     assert.deepEqual(saved, []);
 
     const accepted = await saveCaseAnalysisForOwner({
-        caseId: 7, serviceId: "case-analyst-topic-listing", userId: 1,
-        document: { topics: [topics[0]] }, dependencies,
+        caseId:    7, serviceId: "case-analyst-topic-listing", userId:    1,
+        document:  { topics: [topics[0]] }, dependencies,
     });
     assert.equal(accepted.status, 200);
     assert.equal(saved[0].documentSchema, "topic-listing/v1");

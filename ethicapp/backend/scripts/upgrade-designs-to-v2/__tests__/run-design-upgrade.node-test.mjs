@@ -808,8 +808,8 @@ describe("runDesignUpgrade: claim typologies by item key", () => {
             [design.phases[1].items[0].key, design.phases[1].key],
         ]);
         // The hash a save of the converted design computes.
-        assert.equal(inputHash, (await typologyInputOf({ design, designCase: { id: 7, title: "A case",
-            languageCode: "es", contentHash: "sha256:pdf" } })).hash);
+        assert.equal(inputHash, (await typologyInputOf({ design, designCase: { id:           7, title:        "A case",
+            languageCode: "es", contentHash:  "sha256:pdf" } })).hash);
         const units = selectQuestionUnits(design, { serviceIds: [TUTOR_SERVICE] });
         assert.deepEqual(units.map(unit => findQuestionTypology(document, unit).reason), [
             null,

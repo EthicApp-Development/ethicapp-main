@@ -36,13 +36,13 @@ function makeRegistry({ job, jobsService = {}, roomJobsService = {} } = {}) {
     const calls = { discarded: [], claimed: 0, handled: 0, updated: [], references: [] };
     const registry = new ExternalServicesRegistry({
         jobsService: {
-            createJob:       async () => ({ id: JOB_ID }),
-            updateJobStatus: async (id, status) => { calls.updated.push(status); return true; },
+            createJob:              async () => ({ id: JOB_ID }),
+            updateJobStatus:        async (id, status) => { calls.updated.push(status); return true; },
             readReplacedReferences: async (references) => {
                 calls.references.push(references);
                 return { itemInstanceSuperseded: false, chatRoomClosed: false };
             },
-            createResult:    async () => ({
+            createResult: async () => ({
                 id: RESULT_ID, job_id: job ? JOB_ID : null, service_id: "svc-a", job,
             }),
             claimResult:   async (result) => { calls.claimed += 1; return result; },
@@ -80,14 +80,14 @@ function makeRegistry({ job, jobsService = {}, roomJobsService = {} } = {}) {
 }
 
 const hookJob = overrides => ({
-    id: JOB_ID, kind: "hook", status: JOB_STATUS.DISPATCHED, sessionId: 1, phaseId: 2,
-    itemInstanceSuperseded: false, chatRoomClosed: false, ...overrides,
+    id:                     JOB_ID, kind:                   "hook", status:                 JOB_STATUS.DISPATCHED, sessionId:              1, phaseId:                2,
+    itemInstanceSuperseded: false, chatRoomClosed:         false, ...overrides,
 });
 
 test("callbackDiscardReason: a cancelled job, a superseded item, a closed room, or none", () => {
     assert.equal(callbackDiscardReason(null), null);
     assert.equal(callbackDiscardReason(hookJob()), null);
-    assert.equal(callbackDiscardReason(hookJob({ status: JOB_STATUS.CANCELLED,
+    assert.equal(callbackDiscardReason(hookJob({ status:                 JOB_STATUS.CANCELLED,
         itemInstanceSuperseded: true })), "job-cancelled");
     assert.equal(callbackDiscardReason(hookJob({ itemInstanceSuperseded: true, chatRoomClosed: true })),
         "item-superseded");

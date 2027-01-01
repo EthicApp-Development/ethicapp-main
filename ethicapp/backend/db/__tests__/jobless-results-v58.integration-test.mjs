@@ -51,7 +51,7 @@ function tutorTopLevelPayload() {
     // A tutor before ethicapp-ai-additions#343: the ids copied to the top
     // level, questionId among them, and no client_context.
     return {
-        sessionId:  11, phaseId: 12, groupId: 13, questionId: 14, userId: 15,
+        sessionId:  11, phaseId:    12, groupId:    13, questionId: 14, userId:     15,
         taskId:     "task-top-level",
         feedback:   tutorFeedback,
     };
@@ -71,7 +71,7 @@ function tutorClientContextPayload(sessionId) {
         itemKey:        randomUUID(),
     };
     return {
-        sessionId, phaseId: 12, groupId: 13, userId: 15,
+        sessionId, phaseId:        12, groupId:        13, userId:         15,
         taskId:         "task-client-context",
         client_context: clientContext,
         feedback:       tutorFeedback,
@@ -157,21 +157,21 @@ describe("V58: job-less callbacks of activities are deleted, others stay (epic #
         }
         await database.migrateTo(56);
         beforeV57 = {
-            polyadicPositional:   await joblessResult("polyadic-devils-advocate", "failed",
+            polyadicPositional: await joblessResult("polyadic-devils-advocate", "failed",
                 polyadicPayload("ethicapp-s12-p34-g56")),
-            polyadicChatRoom:     await joblessResult("polyadic-devils-advocate", "completed",
+            polyadicChatRoom: await joblessResult("polyadic-devils-advocate", "completed",
                 polyadicPayload("ethicapp-r7")),
-            tutorTopLevel:        await joblessResult("argumentation-tutor-system", "failed",
+            tutorTopLevel: await joblessResult("argumentation-tutor-system", "failed",
                 tutorTopLevelPayload()),
-            tutorClientContext:   await joblessResult("argumentation-tutor-system", "failed",
+            tutorClientContext: await joblessResult("argumentation-tutor-system", "failed",
                 tutorClientContextPayload(11)),
-            mockReview:           await joblessResult("mock-ai-response-review", "failed",
+            mockReview: await joblessResult("mock-ai-response-review", "failed",
                 { phaseId: 12, itemInstanceId: 17, userId: 15, status: "completed", message: "Reviewed" }),
-            caseAnalystTypology:  await joblessResult("case-analyst-claim-typology", "unknown-correlation",
+            caseAnalystTypology: await joblessResult("case-analyst-claim-typology", "unknown-correlation",
                 claimTypologyPayload()),
             caseAnalystInventory: await joblessResult("case-analyst-evidence-inventory", "unknown-correlation",
                 evidenceInventoryPayload()),
-            otherRoom:            await joblessResult("polyadic-devils-advocate", "failed",
+            otherRoom: await joblessResult("polyadic-devils-advocate", "failed",
                 polyadicPayload("standalone-room")),
         };
 
@@ -195,34 +195,34 @@ describe("V58: job-less callbacks of activities are deleted, others stay (epic #
         [sessionId, phaseId, groupId]));
 
         atV57 = {
-            polyadicPositional:   await joblessResult("polyadic-devils-advocate", "failed",
+            polyadicPositional: await joblessResult("polyadic-devils-advocate", "failed",
                 polyadicPayload("ethicapp-s12-p34-g56")),
-            polyadicNullIds:      await joblessResult("polyadic-devils-advocate", "failed",
+            polyadicNullIds: await joblessResult("polyadic-devils-advocate", "failed",
                 polyadicPayload("ethicapp-snull-pundefined-g9")),
-            polyadicWipedRoom:    await joblessResult("polyadic-devils-advocate", "completed",
+            polyadicWipedRoom: await joblessResult("polyadic-devils-advocate", "completed",
                 polyadicPayload(`ethicapp-r${roomId + 1000}`)),
-            polyadicLiveRoom:     await joblessResult("polyadic-devils-advocate", "completed",
+            polyadicLiveRoom: await joblessResult("polyadic-devils-advocate", "completed",
                 polyadicPayload(`ethicapp-r${roomId}`)),
-            tutorClientContext:   await joblessResult("argumentation-tutor-system", "failed", {
+            tutorClientContext: await joblessResult("argumentation-tutor-system", "failed", {
                 taskId:         "task-client-context-only",
                 client_context: tutorClientContextPayload(11).client_context,
                 feedback:       tutorFeedback,
             }),
-            tutorTopLevel:        await joblessResult("argumentation-tutor-system", "failed",
+            tutorTopLevel: await joblessResult("argumentation-tutor-system", "failed",
                 { phaseId: 12, groupId: 13, userId: 15, taskId: "t", feedback: tutorFeedback }),
-            mockReview:           await joblessResult("mock-ai-response-review", "failed",
+            mockReview: await joblessResult("mock-ai-response-review", "failed",
                 { itemInstanceId: 17, userId: 15, status: "completed", message: "Reviewed" }),
-            chatIds:              await joblessResult("mock-chat-agent", "failed",
+            chatIds: await joblessResult("mock-chat-agent", "failed",
                 { chatRoomId: roomId + 1000, chatMessageId: 3, message: "Hi" }),
-            caseAnalystTypology:  await joblessResult("case-analyst-claim-typology", "unknown-correlation",
+            caseAnalystTypology: await joblessResult("case-analyst-claim-typology", "unknown-correlation",
                 claimTypologyPayload()),
             caseAnalystInventory: await joblessResult("case-analyst-evidence-inventory", "unknown-correlation",
                 evidenceInventoryPayload()),
-            otherRoom:            await joblessResult("polyadic-devils-advocate", "failed",
+            otherRoom: await joblessResult("polyadic-devils-advocate", "failed",
                 polyadicPayload("ethicapp-room-of-a-test")),
-            userOnly:             await joblessResult("argumentation-tutor-system", "failed",
+            userOnly: await joblessResult("argumentation-tutor-system", "failed",
                 { userId: 15, taskId: "erasure" }),
-            arrayPayload:         await joblessResult("polyadic-devils-advocate", "failed",
+            arrayPayload: await joblessResult("polyadic-devils-advocate", "failed",
                 ["room", "sessionId"]),
         };
 

@@ -64,9 +64,9 @@ export function leftoverDesignV1({ email = "teacher@example.org", author = "Ana 
         valid:    true,
         public:   false,
         metainfo: {
-            title:         "Bridge dilemma",
+            title:       "Bridge dilemma",
             author,
-            institution:   "",
+            institution: "",
             email,
         },
         phases: [{

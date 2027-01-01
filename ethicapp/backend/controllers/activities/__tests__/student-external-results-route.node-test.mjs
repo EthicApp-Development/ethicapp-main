@@ -96,14 +96,14 @@ after(() => {
 
 function entry(resultId, phaseId, publishedAt, itemInstanceId = 30) {
     return Object.freeze({
-        serviceId:  "test-service",
+        serviceId: "test-service",
         resultId,
         phaseId,
         itemInstanceId,
-        component:  Object.freeze({ componentId: "test-component" }),
-        payload:    Object.freeze({ text: "Feedback" }),
-        message:    null,
-        status:     "completed",
+        component: Object.freeze({ componentId: "test-component" }),
+        payload:   Object.freeze({ text: "Feedback" }),
+        message:   null,
+        status:    "completed",
         publishedAt,
     });
 }

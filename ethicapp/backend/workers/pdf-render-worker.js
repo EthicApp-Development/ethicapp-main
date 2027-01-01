@@ -20,10 +20,10 @@ const uploadsRoot = path.resolve(process.cwd(), uploadsPath);
 
 const config = {
     pollIntervalMs: Number(process.env.PDF_RENDER_WORKER_POLL_INTERVAL_MS || 2000),
-    concurrency: Number(process.env.PDF_RENDER_WORKER_CONCURRENCY || 1),
-    dpi: Number(process.env.PDF_RENDER_DPI || 150),
-    maxPages: Number(process.env.PDF_RENDER_MAX_PAGES || 50),
-    timeoutMs: Number(process.env.PDF_RENDER_TIMEOUT_MS || 120000),
+    concurrency:    Number(process.env.PDF_RENDER_WORKER_CONCURRENCY || 1),
+    dpi:            Number(process.env.PDF_RENDER_DPI || 150),
+    maxPages:       Number(process.env.PDF_RENDER_MAX_PAGES || 50),
+    timeoutMs:      Number(process.env.PDF_RENDER_TIMEOUT_MS || 120000),
 };
 
 let shuttingDown = false;
@@ -327,7 +327,7 @@ async function processClaimedJob(job) {
         console.error(status === null
             ? `[pdf-render-worker] Failed PDF render job. ${SUPERSEDED_MESSAGE}`
             : "[pdf-render-worker] Failed PDF render job.", {
-            jobId:   job.id,
+            jobId:    job.id,
             attempts: `${job.attempt_count}/${job.max_attempts}`,
             error,
         });
@@ -357,10 +357,10 @@ async function main() {
 
     console.info("[pdf-render-worker] Started.", {
         pollIntervalMs: config.pollIntervalMs,
-        concurrency:   config.concurrency,
-        dpi:           config.dpi,
-        maxPages:      config.maxPages,
-        timeoutMs:     config.timeoutMs,
+        concurrency:    config.concurrency,
+        dpi:            config.dpi,
+        maxPages:       config.maxPages,
+        timeoutMs:      config.timeoutMs,
     });
 
     while (!shuttingDown) {

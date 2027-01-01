@@ -47,13 +47,13 @@ export async function getDesignById(id) {
         // Execute the SQL query to fetch the design
         const result = await rpg2.execSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT id, design, creator, visibility,
                        (visibility = 'public') AS public
                 FROM designs
                 WHERE id = $1
             `,
-            sqlParams: [rpg2.param('plain', id)],
+            sqlParams: [rpg2.param("plain", id)],
         });
 
         // If no design is found, return null

@@ -81,7 +81,7 @@ function createWorld() {
         sessions,
         phases,
         statements,
-        checkAccess: request => resolveOpenChatRoomContext(request, { query }),
+        checkAccess:  request => resolveOpenChatRoomContext(request, { query }),
         // The teacher's label needs no read; a participant's read would fail
         // the test.
         resolveLabel: author => resolveChatAuthorLabel(author, {
@@ -160,8 +160,8 @@ describe("chatComposing on the teacher socket", () => {
                 room:      "group-9",
                 event:     "onChatComposing",
                 payload:   {
-                    groupId: 9, chatRoomId: 109, userId: 7, role: "P", name: null,
-                    kind:    "composing",
+                    groupId:    9, chatRoomId: 109, userId:     7, role:       "P", name:       null,
+                    kind:       "composing",
                 },
             }]);
         });
@@ -178,8 +178,8 @@ describe("chatComposing on the teacher socket", () => {
                 room:      "group-10",
                 event:     "onChatComposing",
                 payload:   {
-                    groupId: 10, chatRoomId: 110, userId: 7, role: "P", name: null,
-                    kind:    "composing",
+                    groupId:    10, chatRoomId: 110, userId:     7, role:       "P", name:       null,
+                    kind:       "composing",
                 },
             }], "a room of another activity produces nothing");
         });

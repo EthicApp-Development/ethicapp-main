@@ -386,9 +386,9 @@ describe("structural corrections of a running activity (#1420)", { skip: SKIP_RE
             instanceof Date, true);
         assert.deepEqual((await snapshotOf(activity)).phases[0].items, items);
         assert.deepEqual(await restartsOf(activity), [{
-            phase_id:             first.id,
-            restarted_by:         teacher.uid,
-            reason:               "Justify it",
+            phase_id:              first.id,
+            restarted_by:          teacher.uid,
+            reason:                "Justify it",
             structural_correction: true,
             superseded_instances:  1,
         }]);
@@ -426,7 +426,7 @@ describe("structural corrections of a running activity (#1420)", { skip: SKIP_RE
                 "SELECT started_at FROM stages WHERE id = $1;", [first.id]);
             const items = [sdItem(firstKey, { points: 5 })];
 
-            const stale = await putItems(activity, first.id, { items, restart: true,
+            const stale = await putItems(activity, first.id, { items, restart:           true,
                 expectedStartedAt: seenStart.toISOString() }, teacher);
 
             assert.deepEqual([stale.status, stale.body.code], [409, "PHASE_RESTARTED"]);
@@ -441,7 +441,7 @@ describe("structural corrections of a running activity (#1420)", { skip: SKIP_RE
                 { items, restart: true, expectedStartedAt: "soon" }, teacher);
             assert.deepEqual([invalid.status, invalid.body.code], [400, "INVALID_REQUEST"]);
 
-            const current = await putItems(activity, first.id, { items, restart: true,
+            const current = await putItems(activity, first.id, { items, restart:           true,
                 expectedStartedAt: otherStart.toISOString() }, teacher);
             assert.equal(current.status, 200, JSON.stringify(current.body));
             assert.equal(current.body.restarted, true);

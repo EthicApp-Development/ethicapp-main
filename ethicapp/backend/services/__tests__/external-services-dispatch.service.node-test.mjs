@@ -115,14 +115,14 @@ test("dispatchHook: creates jobs with the ids of the generic model a v2 context 
     }
 
     await registry.dispatchHook("student-response-submitted", {
-        contextVersion: 2, sessionId: 1, phaseId: 2, groupId: 4, userId: 5,
-        responseId: 9001, itemInstanceId: 501, itemType: "semantic-differential",
-        source: { kind: "response", id: 9001 },
+        contextVersion: 2, sessionId:      1, phaseId:        2, groupId:        4, userId:         5,
+        responseId:     9001, itemInstanceId: 501, itemType:       "semantic-differential",
+        source:         { kind: "response", id: 9001 },
     }, { enabledServiceIds: ["svc-a"] });
     await registry.dispatchHook("chat-message-received", {
-        contextVersion: 2, sessionId: 1, phaseId: 2, groupId: 4, userId: 5,
-        chatRoomId: 88, chatMessageId: 4242, itemInstanceId: null,
-        source: { kind: "chat_message", id: 4242 },
+        contextVersion: 2, sessionId:      1, phaseId:        2, groupId:        4, userId:         5,
+        chatRoomId:     88, chatMessageId:  4242, itemInstanceId: null,
+        source:         { kind: "chat_message", id: 4242 },
     }, { enabledServiceIds: ["svc-a"] });
 
     const ids = ({ itemInstanceId, responseId, chatMessageId, chatRoomId }) =>
@@ -1074,7 +1074,7 @@ test("registerService: adapters read their descriptor for a session's case input
             register: async (args) => { registered = args; },
         }),
         // A development adapter needs no policy version.
-        aiServicePolicy:       {
+        aiServicePolicy: {
             getSessionPolicyVersionId: async () => null,
             getPolicyVersion:          async () => null,
         },

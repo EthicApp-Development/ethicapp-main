@@ -26,14 +26,14 @@ const ALLOWED_VERSION = Object.freeze({ id: 2, allowedServiceIds: Object.freeze(
 // A v2 context (#1373): the room replaces the question.
 const CONTEXT = Object.freeze({
     contextVersion: 2,
-    kind:       "composing",
-    sessionId:  10,
-    phaseId:    20,
-    groupId:    40,
-    chatRoomId: 30,
-    userId:     50,
-    receivedAt: RECEIVED_AT,
-    ttlSeconds: 30,
+    kind:           "composing",
+    sessionId:      10,
+    phaseId:        20,
+    groupId:        40,
+    chatRoomId:     30,
+    userId:         50,
+    receivedAt:     RECEIVED_AT,
+    ttlSeconds:     30,
 });
 
 // Every jobs-service call is recorded, so a test can tell that none was made.

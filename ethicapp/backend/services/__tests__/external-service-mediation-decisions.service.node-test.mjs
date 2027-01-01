@@ -116,7 +116,7 @@ test("a decision without a room resolves no reference", async () => {
     const store = new ExternalServiceMediationDecisionsService({ dbQuery: db });
 
     await store.recordDecisions({
-        serviceId: SERVICE_ID, sessionId: 11, phaseId: 22, groupId: 301,
+        serviceId: SERVICE_ID, sessionId: 11, phaseId:   22, groupId:   301,
         decisions: [{ record }],
     });
 
@@ -142,8 +142,8 @@ test("a coverage's evidence resolves with the window's, also from earlier window
     const store = new ExternalServiceMediationDecisionsService({ dbQuery: db });
 
     await store.recordDecisions({
-        serviceId: SERVICE_ID, sessionId: 11, phaseId: 22, groupId: 301, chatRoomId: 88,
-        decisions: [{ record }],
+        serviceId:  SERVICE_ID, sessionId:  11, phaseId:    22, groupId:    301, chatRoomId: 88,
+        decisions:  [{ record }],
     });
 
     // One lookup for the window and the evidence, each id once.
@@ -231,28 +231,28 @@ function decisionRow(overrides = {}) {
     const record = example("constructive.es_CL.json");
     const [first, second, , fourth] = record.window.messages.map(message => message.correlationId);
     return {
-        id:                           "7",
-        service_id:                   SERVICE_ID,
-        session_id:                   11,
-        decision_id:                  record.decisionId,
-        phase_id:                     22,
-        chat_room_id:                 88,
-        group_id:                     301,
-        result_id:                    "0f8fad5b-d9cb-469f-a165-70867728950e",
+        id:            "7",
+        service_id:    SERVICE_ID,
+        session_id:    11,
+        decision_id:   record.decisionId,
+        phase_id:      22,
+        chat_room_id:  88,
+        group_id:      301,
+        result_id:     "0f8fad5b-d9cb-469f-a165-70867728950e",
         record,
-        message_links:                [
+        message_links: [
             link(5001, "window", [first]),
             // Correlation ids compare without letter case.
             link("5002", "window", [second.toUpperCase()]),
             link(5005, "window", ["8a6e0804-2bd0-4672-b79d-d97027f90000", fourth]),
             link(6001, "intervention"),
         ],
-        decided_at:                   new Date("2026-11-18T17:05:12.000Z"),
-        received_at:                  new Date("2026-11-18T17:05:13.000Z"),
-        job_id:                       "8a6e0804-2bd0-4672-b79d-d97027f9071a",
-        job_kind:                     "room",
-        job_created_at:               new Date("2026-11-18T17:00:00.000Z"),
-        job_instantiation_report:     { caseInputs: [{ key: "discussion_topics", ids: ["T1"] }] },
+        decided_at:               new Date("2026-11-18T17:05:12.000Z"),
+        received_at:              new Date("2026-11-18T17:05:13.000Z"),
+        job_id:                   "8a6e0804-2bd0-4672-b79d-d97027f9071a",
+        job_kind:                 "room",
+        job_created_at:           new Date("2026-11-18T17:00:00.000Z"),
+        job_instantiation_report: { caseInputs: [{ key: "discussion_topics", ids: ["T1"] }] },
         ...overrides,
     };
 }
@@ -277,13 +277,13 @@ test("the reader returns the service's decisions of the session with their room 
     assert.deepEqual(asked, [{ serviceId: SERVICE_ID, sessionId: 11 }]);
     assert.deepEqual(decisions.map(decision => decision.id), ["7", "10"]);
     assert.deepEqual(decisions[0], {
-        id:                        "7",
-        decisionId:                "0b9e8a52-7a1f-4f7e-9d43-5c1e2f3a4b01",
-        phaseId:                   22,
-        chatRoomId:                88,
-        groupId:                   301,
-        resultId:                  "0f8fad5b-d9cb-469f-a165-70867728950e",
-        record:                    example("constructive.es_CL.json"),
+        id:                             "7",
+        decisionId:                     "0b9e8a52-7a1f-4f7e-9d43-5c1e2f3a4b01",
+        phaseId:                        22,
+        chatRoomId:                     88,
+        groupId:                        301,
+        resultId:                       "0f8fad5b-d9cb-469f-a165-70867728950e",
+        record:                         example("constructive.es_CL.json"),
         windowChatMessageIds:           [5001, 5002, null, 5005],
         interventionChatMessageId:      6001,
         coverageEvidenceChatMessageIds: null,

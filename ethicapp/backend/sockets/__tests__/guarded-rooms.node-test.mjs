@@ -7,9 +7,9 @@ const silentLogger = { warn: () => {}, error: () => {} };
 function createFakeSocket(uid = 44) {
     const handlers = new Map();
     return {
-        data:   { uid },
-        rooms:  new Set(),
-        on:     (event, handler) => handlers.set(event, handler),
+        data:  { uid },
+        rooms: new Set(),
+        on:    (event, handler) => handlers.set(event, handler),
         join(room) {
             this.rooms.add(room);
         },

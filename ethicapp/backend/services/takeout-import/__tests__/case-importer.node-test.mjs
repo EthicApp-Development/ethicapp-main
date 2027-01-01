@@ -91,7 +91,7 @@ function fakePackage(cases, { streamErrors = {} } = {}) {
 // not roll back, as in PostgreSQL.
 function createFakeDatabase({ failures = {} } = {}) {
     let committed = {
-        users:   [
+        users: [
             { id: TEACHER, mail: "ana@example.org", firstname: "Ana", lastname: "Account", anonymized: false },
             { id: OTHER_TEACHER, mail: "otro@example.org", firstname: "Otro", lastname: "Docente", anonymized: false },
             { id: NEW_TEACHER, mail: "nora@example.org", firstname: "Nora", lastname: "Nueva", anonymized: false },
@@ -169,8 +169,8 @@ function createFakeDatabase({ failures = {} } = {}) {
         },
         async matchingTags(tags) {
             return tags.filter(tag => tag.tagCode === "known").map(tag => ({
-                id: 3, taxonomy_code: tag.taxonomyCode, category_code: tag.categoryCode,
-                tag_code: tag.tagCode, usable_for_cases: true, is_active: true,
+                id:               3, taxonomy_code:    tag.taxonomyCode, category_code:    tag.categoryCode,
+                tag_code:         tag.tagCode, usable_for_cases: true, is_active:        true,
             }));
         },
         async nextCaseId() {
@@ -224,7 +224,7 @@ function createFakeDatabase({ failures = {} } = {}) {
         log,
         state: () => committed,
         // Everything but the stored outcomes.
-        rows: () => {
+        rows:  () => {
             const { imports, ...rows } = structuredClone(committed);
             void imports;
             return rows;
@@ -485,8 +485,8 @@ describe("case import (#1463)", () => {
 
         assert.deepEqual(db.state().cases, []);
         assert.deepEqual(result.entries[0], {
-            sourceUuid: UUID_A, uuid: null, title: "Case 3f2b", outcome: "failed",
-            reasons: ["license-unknown"], droppedTags: [],
+            sourceUuid:  UUID_A, uuid:        null, title:       "Case 3f2b", outcome:     "failed",
+            reasons:     ["license-unknown"], droppedTags: [],
         });
     });
 

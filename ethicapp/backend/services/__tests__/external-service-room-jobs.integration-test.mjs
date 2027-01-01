@@ -251,7 +251,7 @@ test("room jobs: the registry refuses a callback to a closed room job (409)", { 
     });
 
     const job = await services.roomJobs.createRoomJob({
-        serviceId: services.serviceId, hookName: "phase-started", ...room,
+        serviceId: services.serviceId, hookName:  "phase-started", ...room,
         room:      `ethicapp-r${room.chatRoomId}`,
     });
     await services.roomJobs.openRoomJob(job.id, { bound: true });

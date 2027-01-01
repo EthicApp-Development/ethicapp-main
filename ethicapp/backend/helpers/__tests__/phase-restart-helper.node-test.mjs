@@ -287,15 +287,15 @@ describe("restartPhaseInTransaction (#1417)", () => {
             { status: "not_found" }],
         ["a phase of another session", { phase: null }, { status: "phase_not_found" }],
         ["a finished activity",
-            { session: { id: SESSION, creator: TEACHER, status: 3, archived: false,
+            { session: { id:            SESSION, creator:       TEACHER, status:        3, archived:      false,
                 current_stage: PHASE } },
             { status: "finished" }],
         ["an archived activity",
-            { session: { id: SESSION, creator: TEACHER, status: 2, archived: true,
+            { session: { id:            SESSION, creator:       TEACHER, status:        2, archived:      true,
                 current_stage: PHASE } },
             { status: "archived" }],
         ["a phase that is not the current one",
-            { session: { id: SESSION, creator: TEACHER, status: 2, archived: false,
+            { session: { id:            SESSION, creator:       TEACHER, status:        2, archived:      false,
                 current_stage: PHASE + 1 } },
             { status: "not_current" }],
         ["a phase restarted since it was read", { startAsExpected: false },
@@ -398,8 +398,8 @@ describe("createPhaseRestarter().restartPhase (#1417)", () => {
         assert.equal(result.status, "restarted");
 
         const context = {
-            sessionId: SESSION, phaseId: PHASE, startedPhaseId: PHASE, endedPhaseId: PHASE,
-            reason: "restart",
+            sessionId:      SESSION, phaseId:        PHASE, startedPhaseId: PHASE, endedPhaseId:   PHASE,
+            reason:         "restart",
         };
         assert.deepEqual(restartHookContext(SESSION, PHASE), context);
         assert.deepEqual(effects, [

@@ -48,7 +48,7 @@ describe("prepareDesignDocument (#1464)", () => {
         assert.equal(prepared.failure, undefined);
         assert.deepEqual(prepared.completenessErrors, [
             { code: "empty-text", path: "/title" },
-            { code: "empty-text", path: "/phases/0/instructions",
+            { code:     "empty-text", path:     "/phases/0/instructions",
                 phaseKey: "6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e01" },
         ]);
     });
@@ -134,7 +134,7 @@ describe("design import helpers (#1464)", () => {
             case: { caseUuid: CASE_UUID, included: true, envelope: `cases/${CASE_UUID}/envelope.json` },
         }, packageCases), { caseUuid: CASE_UUID, included: true, title: "El caso del puente" });
         assert.deepEqual(designCaseReference({
-            case: { caseUuid: CASE_UUID.toUpperCase(), included: false, title: "The pharmacy case",
+            case: { caseUuid:    CASE_UUID.toUpperCase(), included:    false, title:       "The pharmacy case",
                 attribution: null, licenseCode: null },
         }, new Map()), { caseUuid: CASE_UUID, included: false, title: "The pharmacy case" });
     });
@@ -147,8 +147,8 @@ describe("design import helpers (#1464)", () => {
 
     it("keeps only the tags usable for designs", () => {
         const row = (id, code, fields) => ({
-            id, taxonomy_code: "tx", category_code: "cat", tag_code: code,
-            usable_for_cases: true, usable_for_designs: true, is_active: true, ...fields,
+            id, taxonomy_code:      "tx", category_code:      "cat", tag_code:           code,
+            usable_for_cases:   true, usable_for_designs: true, is_active:          true, ...fields,
         });
         const tag = code => ({ taxonomyCode: "tx", taxonomyVersion: "1", categoryCode: "cat", tagCode: code });
 
@@ -168,25 +168,25 @@ describe("design import helpers (#1464)", () => {
 
     it("builds summary entries with every field, and left-out designs from the manifest", () => {
         assert.deepEqual(designSummaryEntry({
-            sourceUuid: CASE_UUID, uuid: CASE_UUID, title: null, outcome: "imported",
-            reasons:    ["tags-dropped", "case-missing", "tags-dropped"],
-            missingCase: { caseUuid: CASE_UUID, title: "T", included: false },
+            sourceUuid:         CASE_UUID, uuid:               CASE_UUID, title:              null, outcome:            "imported",
+            reasons:            ["tags-dropped", "case-missing", "tags-dropped"],
+            missingCase:        { caseUuid: CASE_UUID, title: "T", included: false },
             completenessErrors: [{ code: "empty-text", path: "/title", phaseKey: "k" }],
         }), {
-            sourceUuid: CASE_UUID, uuid: CASE_UUID, title: "", outcome: "imported",
-            reasons: ["case-missing", "tags-dropped"], droppedTags: [], caseUuid: null,
-            missingCase: { caseUuid: CASE_UUID, title: "T", included: false },
-            upgradeWarnings: [], completenessErrors: [{ code: "empty-text", path: "/title" }],
-            unregisteredServiceIds: [], documentErrors: [],
+            sourceUuid:             CASE_UUID, uuid:                   CASE_UUID, title:                  "", outcome:                "imported",
+            reasons:                ["case-missing", "tags-dropped"], droppedTags:            [], caseUuid:               null,
+            missingCase:            { caseUuid: CASE_UUID, title: "T", included: false },
+            upgradeWarnings:        [], completenessErrors:     [{ code: "empty-text", path: "/title" }],
+            unregisteredServiceIds: [], documentErrors:         [],
         });
         assert.deepEqual(leftOutDesignEntry({
-            designUuid: CASE_UUID, title: null, exported: false, storedFormat: "unknown",
-            errors: [{ code: "invalid-document", path: "" }],
+            designUuid:   CASE_UUID, title:        null, exported:     false, storedFormat: "unknown",
+            errors:       [{ code: "invalid-document", path: "" }],
         }), {
-            sourceUuid: CASE_UUID, uuid: null, title: "", outcome: "left-out",
-            reasons: ["not-exported"], droppedTags: [], caseUuid: null, missingCase: null,
-            upgradeWarnings: [], completenessErrors: [], unregisteredServiceIds: [],
-            documentErrors: [{ code: "invalid-document", path: "" }],
+            sourceUuid:             CASE_UUID, uuid:                   null, title:                  "", outcome:                "left-out",
+            reasons:                ["not-exported"], droppedTags:            [], caseUuid:               null, missingCase:            null,
+            upgradeWarnings:        [], completenessErrors:     [], unregisteredServiceIds: [],
+            documentErrors:         [{ code: "invalid-document", path: "" }],
         });
     });
 });

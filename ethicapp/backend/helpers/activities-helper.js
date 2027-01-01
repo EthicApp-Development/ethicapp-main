@@ -5,7 +5,7 @@ export function generateSessionCode(id) {
     let n = id*5 + 255 + ~~(Math.random()*5);
     let s = n.toString(16);
     return "k00000".substring(0, 6 - s.length) + s;
-};
+}
 
 /**
  * Retrieve the phase number (stage number) for a given phase ID.
@@ -18,12 +18,12 @@ export async function getPhaseNumberByPhaseId(phaseId) {
     try {
         const result = await rpg2.singleSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT number
                 FROM stages
                 WHERE id = $1
             `,
-            sqlParams: [rpg2.param('plain', phaseId)],
+            sqlParams: [rpg2.param("plain", phaseId)],
         });
 
         if (!result) {

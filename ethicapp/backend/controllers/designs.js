@@ -140,7 +140,7 @@ router.get("/licenses", async (req, res) => {
     try {
         const licenses = await rpg2.execSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT code, name, url, allows_derivatives, requires_attribution,
                        share_alike, non_commercial
                 FROM licenses
@@ -163,7 +163,7 @@ router.get("/languages", async (req, res) => {
     try {
         const languages = await rpg2.execSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT code, name, native_name, sort_order
                 FROM languages
                 ORDER BY sort_order, native_name;
@@ -360,7 +360,7 @@ router.get("/designs/:id", async (req, res) => {
         // Execute the SQL query to fetch the design
         const result = await rpg2.singleSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT id, design_uuid, design, creator, visibility, public,
                        archived, case_id, language_code, license_code,
                        attribution_text, created_at, complete, completeness_errors,
@@ -471,7 +471,7 @@ router.post("/designs", async (req, res) => {
         if (nextVisibility === PUBLIC_VISIBILITY && caseId) {
             const associatedCase = await rpg2.singleSQL({
                 dbcon: config.dbconnString,
-                sql: `
+                sql:   `
                     SELECT id, creator, visibility, license_code
                     FROM ethical_cases
                     WHERE id = $1;
@@ -495,7 +495,7 @@ router.post("/designs", async (req, res) => {
         // Insert the new design into the database
         const result = await rpg2.singleSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 INSERT INTO designs (creator, design, case_id, visibility, public, license_code,
                                      attribution_text, language_code, complete, completeness_errors)
                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
@@ -720,7 +720,7 @@ router.get("/designs", async (req, res) => {
         // Execute SQL query to fetch designs
         const rows = await rpg2.execSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT DISTINCT ON (d.id) d.id, d.design, d.public, d.visibility, d.archived,
                        d.license_code,
                        d.language_code,
@@ -933,7 +933,7 @@ router.patch("/designs/:id/archive", async (req, res) => {
 
         const design = await rpg2.singleSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT id, creator
                 FROM designs
                 WHERE id = $1;
@@ -950,7 +950,7 @@ router.patch("/designs/:id/archive", async (req, res) => {
         const archived = req.body?.archived === true;
         const updated = await rpg2.singleSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 UPDATE designs
                 SET archived = $1
                 WHERE id = $2
@@ -965,7 +965,7 @@ router.patch("/designs/:id/archive", async (req, res) => {
         return res.json({
             status: "ok",
             result: {
-                id: updated.id,
+                id:       updated.id,
                 archived: updated.archived === true,
             },
         });
@@ -1142,7 +1142,7 @@ router.delete("/designs/:id", async (req, res) => {
         // Fetch the design, and whether an activity uses it
         const design = await rpg2.singleSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT id, creator,
                        EXISTS (
                            SELECT 1 FROM activity a WHERE a.design = designs.id
@@ -1170,7 +1170,7 @@ router.delete("/designs/:id", async (req, res) => {
         // link to it (#963).
         const deleted = await rpg2.singleSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 DELETE FROM designs
                 WHERE id = $1
                   AND NOT EXISTS (SELECT 1 FROM activity a WHERE a.design = $1)
@@ -1193,7 +1193,7 @@ router.delete("/designs/:id", async (req, res) => {
 // Endpoint to check the validity of a design. It answers only for a design
 // the teacher may read under GET /designs/:id's rule; any other design gets
 // the same 404 as a missing one (#929).
-router.get('/designs/:id/valid', async (req, res) => {
+router.get("/designs/:id/valid", async (req, res) => {
     if (!requireRole(req, res, "P")) {
         return;
     }
@@ -1203,14 +1203,14 @@ router.get('/designs/:id/valid', async (req, res) => {
 
         // Validate input
         if (isNaN(designId)) {
-            return res.status(400).json({ status: 'err', message: 'Invalid design ID' });
+            return res.status(400).json({ status: "err", message: "Invalid design ID" });
         }
 
         // The design's stored completeness (#1325). A design not yet
         // converted to v2 has none, and is not valid.
         const result = await rpg2.singleSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT id, complete
                 FROM designs
                 WHERE id = $1
@@ -1228,11 +1228,11 @@ router.get('/designs/:id/valid', async (req, res) => {
             return designNotFoundResponse(res);
         }
 
-        return res.status(200).json({ status: 'ok', valid: result.complete === true });
+        return res.status(200).json({ status: "ok", valid: result.complete === true });
 
     } catch (err) {
-        console.error('Error in GET /designs/:id/valid:', err);
-        return res.status(500).json({ status: 'err', message: 'Internal Server Error' });
+        console.error("Error in GET /designs/:id/valid:", err);
+        return res.status(500).json({ status: "err", message: "Internal Server Error" });
     }
 });
 
@@ -1285,7 +1285,7 @@ router.get("/designs/:id/case", async (req, res) => {
 
         const result = await rpg2.singleSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT d.id AS design_id,
                        c.id,
                        c.title,
@@ -1345,18 +1345,18 @@ router.get("/designs/:id/case", async (req, res) => {
         return res.status(200).json({
             status: "ok",
             result: {
-                id: result.id,
-                title: result.title,
-                authorFirstname: result.author_firstname,
-                authorLastname: result.author_lastname,
-                authorEmail: result.author_email,
-                visibility: result.visibility || PRIVATE_VISIBILITY,
-                licenseCode: result.license_code || CASE_DEFAULT_LICENSE,
-                attributionText: result.attribution_text,
-                rightsStatus: result.rights_status,
-                licenseNotes: result.license_notes,
+                id:                  result.id,
+                title:               result.title,
+                authorFirstname:     result.author_firstname,
+                authorLastname:      result.author_lastname,
+                authorEmail:         result.author_email,
+                visibility:          result.visibility || PRIVATE_VISIBILITY,
+                licenseCode:         result.license_code || CASE_DEFAULT_LICENSE,
+                attributionText:     result.attribution_text,
+                rightsStatus:        result.rights_status,
+                licenseNotes:        result.license_notes,
                 permissionStatement: result.permission_statement,
-                commercialSource: result.commercial_source,
+                commercialSource:    result.commercial_source,
                 videos,
                 documents,
             },

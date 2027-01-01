@@ -109,14 +109,14 @@ function createHarness({ descriptor = descriptorOf(), teamIds = [301] } = {}) {
                     fail:   async () => {},
                 },
                 polyadicBridgeDependencies: {
-                    getPhaseRooms:        async () => teamIds.map(id => ({ chatRoomId: id, groupId: id })),
-                    getPhaseContextItems: async () => [{ type: "semantic-differential", definition: { q_text: "Question" } }],
-                    getCaseIdBySessionId:       async () => null,
-                    getCaseDocumentRawText:     async () => "Case text.",
-                    getParticipantIdentity:     async () => null,
-                    getSessionLanguageCode:     async () => "es_CL",
-                    getPhaseClock:              async () => null,
-                    caseInputDependencies:      {
+                    getPhaseRooms:          async () => teamIds.map(id => ({ chatRoomId: id, groupId: id })),
+                    getPhaseContextItems:   async () => [{ type: "semantic-differential", definition: { q_text: "Question" } }],
+                    getCaseIdBySessionId:   async () => null,
+                    getCaseDocumentRawText: async () => "Case text.",
+                    getParticipantIdentity: async () => null,
+                    getSessionLanguageCode: async () => "es_CL",
+                    getPhaseClock:          async () => null,
+                    caseInputDependencies:  {
                         producerServiceIds: async () => [],
                         getCaseAnalysis:    async () => null,
                     },

@@ -53,12 +53,12 @@ function makeRegistry({ handler, updateResultFails = false }) {
                 status:           "pending",
                 job_prior_status: "dispatched",
                 job:              {
-                    id: correlationId, sessionId: 10, phaseId: 2, questionId: 4, groupId: null,
-                    userId: 42, kind: "hook", status: "dispatched",
+                    id:         correlationId, sessionId:  10, phaseId:    2, questionId: 4, groupId:    null,
+                    userId:     42, kind:       "hook", status:     "dispatched",
                 },
             }),
-            claimResult:     async result => ({ ...result, status: "callback-received" }),
-            updateResult:    async (id, values) => {
+            claimResult:  async result => ({ ...result, status: "callback-received" }),
+            updateResult: async (id, values) => {
                 if (updateResultFails) {
                     throw Object.assign(new Error("invalid input syntax for type json"), {
                         where: `JSON data, line 1: ${RATIONALE}`,
@@ -71,8 +71,8 @@ function makeRegistry({ handler, updateResultFails = false }) {
     });
     registry.initialized = true;
     registry.services.set("svc-tutor", {
-        id: "svc-tutor", development: false, requires: ["argumentation-tutor"],
-        hooks: ["callback-received"], globalHooks: [], scopes: ["response"], callbackAuth: null,
+        id:           "svc-tutor", development:  false, requires:     ["argumentation-tutor"],
+        hooks:        ["callback-received"], globalHooks:  [], scopes:       ["response"], callbackAuth: null,
     });
     registry.hookSubscribers.set("callback-received", [{ serviceId: "svc-tutor", handler }]);
     return { registry, updates };
@@ -156,8 +156,8 @@ test("a failed Polyadic forward logs the error without the response body that ec
     });
 
     const lines = await captureLogs(() => subscribers.get("chat-message-received")({
-        sessionId: 11, phaseId: 22, questionId: 701, groupId: 301, userId: 9001,
-        correlationId: "corr", content: STUDENT_TEXT,
+        sessionId:     11, phaseId:       22, questionId:    701, groupId:       301, userId:        9001,
+        correlationId: "corr", content:       STUDENT_TEXT,
     }, { callback: async result => result, reportInstantiation: async report => report }));
 
     assert.ok(lines.some(line => line.includes("Failed to forward message")));

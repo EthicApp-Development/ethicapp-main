@@ -384,13 +384,13 @@ describe("restarting the phase in progress (#1417)", { skip: SKIP_REASON }, () =
             const otherActivity = await createActivity(teacher, []);
             const otherPhase = await startPhase(otherActivity, 0);
             const jobs = {
-                pending:    await insertJob(activity, phase.id,
+                pending: await insertJob(activity, phase.id,
                     { status: "pending", itemInstanceId: oldInstances[0].id }),
                 dispatched: await insertJob(activity, phase.id,
                     { status: "dispatched", chatRoomId: oldRooms[1].id }),
-                completed:  await insertJob(activity, phase.id,
+                completed: await insertJob(activity, phase.id,
                     { status: "completed", itemInstanceId: oldInstances[1].id }),
-                room:       await insertJob(activity, phase.id,
+                room: await insertJob(activity, phase.id,
                     { kind: "room", status: "open", chatRoomId: oldRooms[0].id }),
                 roomPending: await insertJob(activity, phase.id,
                     { kind: "room", status: "pending", chatRoomId: oldRooms[1].id }),
@@ -422,8 +422,8 @@ describe("restarting the phase in progress (#1417)", { skip: SKIP_REASON }, () =
                 (({ supersededInstances, createdInstances, closedRooms, openedRooms,
                     cancelledJobs }) => ({ supersededInstances, createdInstances, closedRooms,
                     openedRooms, cancelledJobs }))(response.body.restart),
-                { supersededInstances: 2, createdInstances: 2, closedRooms: 2, openedRooms: 2,
-                    cancelledJobs: 2 });
+                { supersededInstances: 2, createdInstances:    2, closedRooms:         2, openedRooms:         2,
+                    cancelledJobs:       2 });
 
             const [logged] = await restartsOf(phase.id);
             assert.deepEqual({ ...logged, restarted_at: undefined }, {

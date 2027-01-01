@@ -191,8 +191,8 @@ test("handlers receive the documented row keys of each report, keyed by response
         responseId: 3, itemInstanceId: 81, itemKey: KEY_A, phaseId: 71, userId: 33, groupId: 4, iteration: 2,
     }]);
     assert.deepEqual(chatTranscriptRowKeys([chatRow(501, "2026-10-01T10:00:00.000Z", {
-        external_service_id: "chat-service", external_service_result_id: "f1a2b3c4-0000-4000-8000-000000000001",
-        external_agent_name: "ConversationGuide", item_instance_id: 81,
+        external_service_id:        "chat-service", external_service_result_id: "f1a2b3c4-0000-4000-8000-000000000001",
+        external_agent_name:        "ConversationGuide", item_instance_id:           81,
     })]), [{
         messageId:               501,
         chatRoomId:              91,
@@ -472,13 +472,13 @@ test("contributed chat rows are attributed to their service and ordered by time"
             values:  [{ rowKey: 502, values: { chat_shown: true } }],
             rows:    [
                 // After 502 in phase 1, group 4's room.
-                { phaseId: 71, itemInstanceId: 81, groupId: 4, time: "2026-10-01T10:03:00.000Z",
-                    message: "After", values: { chat_shown: false } },
+                { phaseId:        71, itemInstanceId: 81, groupId:        4, time:           "2026-10-01T10:03:00.000Z",
+                    message:        "After", values:         { chat_shown: false } },
                 // Between 501 and 502.
                 { phaseId: 71, groupId: 4, time: "2026-10-01T10:01:00.000Z", message: "Between" },
                 // Ties 504's time: after the report's own row.
-                { phaseId: 72, itemInstanceId: 82, groupId: 6, time: "2026-10-01T09:00:00.000Z",
-                    message: "Tie" },
+                { phaseId:        72, itemInstanceId: 82, groupId:        6, time:           "2026-10-01T09:00:00.000Z",
+                    message:        "Tie" },
                 // Group 4 sorts before group 5 in the same phase, whatever the time.
                 { phaseId: 71, groupId: 4, time: "2026-10-01T11:00:00.000Z", message: "Late group 4" },
             ],
@@ -614,8 +614,8 @@ function unattributedHandlers() {
             columns: [{ id: "chat_shown" }],
             values:  [{ rowKey: 502, values: { chat_shown: true } }],
             rows:    [
-                { phaseId: 71, itemInstanceId: 81, groupId: 4, time: "2026-10-01T10:01:00.000Z",
-                    message: "Between, \"quoted\"", values: { chat_shown: false } },
+                { phaseId:        71, itemInstanceId: 81, groupId:        4, time:           "2026-10-01T10:01:00.000Z",
+                    message:        "Between, \"quoted\"", values:         { chat_shown: false } },
                 { phaseId: 72, itemInstanceId: null, groupId: null, time: "2026-10-01T09:30:00.000Z" },
             ],
         }),

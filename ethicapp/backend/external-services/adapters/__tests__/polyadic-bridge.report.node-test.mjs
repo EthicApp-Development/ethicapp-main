@@ -36,17 +36,17 @@ function callbackResult({
 }) {
     return {
         id,
-        jobId:         id + 1000,
+        jobId:          id + 1000,
         hookName,
-        status:        "completed",
+        status:         "completed",
         phaseId,
         itemInstanceId: null,
         chatRoomId,
         groupId,
-        userId:        null,
+        userId:         null,
         source,
-        rawPayload:    { room, evaluations },
-        adapterResult: {
+        rawPayload:     { room, evaluations },
+        adapterResult:  {
             serviceId: SERVICE_ID,
             hook:      "callback-received",
             status:    "completed",
@@ -369,10 +369,10 @@ async function handledCallbackResult({ id, requestPayload, publications }) {
     const outcomes = [...publications];
     let adapterResult = null;
     await register({
-        service:                    { id: SERVICE_ID },
-        subscribe:                  (hookName, handler) => handlers.set(hookName, handler),
-        publishGroupChatMessage:    async () => outcomes.shift() ?? null,
-        aiAdditionsClient:          { getEndpoints: async () => ({}), requestJson: async () => ({}) },
+        service:                 { id: SERVICE_ID },
+        subscribe:               (hookName, handler) => handlers.set(hookName, handler),
+        publishGroupChatMessage: async () => outcomes.shift() ?? null,
+        aiAdditionsClient:       { getEndpoints: async () => ({}), requestJson: async () => ({}) },
     });
     // The callback's trusted destination: its room job's (#1376).
     const destination = { sessionId: 11, phaseId: 22, groupId: 301, chatRoomId: 301 };
@@ -536,16 +536,16 @@ function forgottenStudentResult() {
     const result = callbackResult({
         id:          93,
         evaluations: [
-            { agente: "ConversationGuide", respuesta: PLACEHOLDER, display_name: PLACEHOLDER,
-                trigger: { kind: "mention" }, message_id: 12 },
-            { agente: "Validator", respuesta: PLACEHOLDER, display_name: PLACEHOLDER,
-                trigger: { kind: "mention" }, message_id: null },
+            { agente:       "ConversationGuide", respuesta:    PLACEHOLDER, display_name: PLACEHOLDER,
+                trigger:      { kind: "mention" }, message_id:   12 },
+            { agente:       "Validator", respuesta:    PLACEHOLDER, display_name: PLACEHOLDER,
+                trigger:      { kind: "mention" }, message_id:   null },
         ],
-        publishedMessages: [{ messageId: 604, agentName: "ConversationGuide", displayName: PLACEHOLDER,
+        publishedMessages: [{ messageId:       604, agentName:       "ConversationGuide", displayName:     PLACEHOLDER,
             evaluationIndex: 0 }],
-        source:            { kind: "chat_message", id: 501 },
-        hookName:          "chat-message-received",
-        room:              PLACEHOLDER,
+        source:   { kind: "chat_message", id: 501 },
+        hookName: "chat-message-received",
+        room:     PLACEHOLDER,
     });
     return { ...result, userId: 41, adapterResult: { ...result.adapterResult, serviceId: PLACEHOLDER } };
 }

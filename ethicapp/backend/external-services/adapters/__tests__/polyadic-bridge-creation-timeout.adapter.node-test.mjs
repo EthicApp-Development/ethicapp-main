@@ -164,14 +164,14 @@ function createHarness({ creations, teamIds = [301] }) {
                     },
                 },
                 polyadicBridgeDependencies: {
-                    getPhaseRooms:        async () => teamIds.map(id => ({ chatRoomId: id, groupId: id })),
-                    getPhaseContextItems: async () => [{ type: "semantic-differential", definition: { q_text: "Question" } }],
-                    getCaseIdBySessionId:       async () => 51,
-                    getCaseDocumentRawText:     async () => "Case text.",
-                    getParticipantIdentity:     async () => null,
-                    getSessionLanguageCode:     async () => "es_CL",
+                    getPhaseRooms:          async () => teamIds.map(id => ({ chatRoomId: id, groupId: id })),
+                    getPhaseContextItems:   async () => [{ type: "semantic-differential", definition: { q_text: "Question" } }],
+                    getCaseIdBySessionId:   async () => 51,
+                    getCaseDocumentRawText: async () => "Case text.",
+                    getParticipantIdentity: async () => null,
+                    getSessionLanguageCode: async () => "es_CL",
                     // Each read is twelve seconds later than the one before.
-                    getPhaseClock:              async () => {
+                    getPhaseClock:          async () => {
                         clockReads += 1;
                         return clockAt(12 * clockReads);
                     },
@@ -602,12 +602,12 @@ describe("AiAdditionsClient errors", () => {
                     },
                 },
                 polyadicBridgeDependencies: {
-                    getPhaseRooms:        async () => [{ chatRoomId: 301, groupId: 301 }],
-                    getPhaseContextItems: async () => [{ type: "semantic-differential", definition: { q_text: "Question" } }],
-                    getCaseIdBySessionId:       async () => 51,
-                    getCaseDocumentRawText:     async () => "Case text.",
-                    getParticipantIdentity:     async () => null,
-                    getSessionLanguageCode:     async () => "es_CL",
+                    getPhaseRooms:          async () => [{ chatRoomId: 301, groupId: 301 }],
+                    getPhaseContextItems:   async () => [{ type: "semantic-differential", definition: { q_text: "Question" } }],
+                    getCaseIdBySessionId:   async () => 51,
+                    getCaseDocumentRawText: async () => "Case text.",
+                    getParticipantIdentity: async () => null,
+                    getSessionLanguageCode: async () => "es_CL",
                 },
             });
 

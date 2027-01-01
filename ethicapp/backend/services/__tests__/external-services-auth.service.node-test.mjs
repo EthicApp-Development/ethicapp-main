@@ -6,9 +6,9 @@ function registerTestService(id, callbackAuth = null) {
     externalServicesRegistry.services.set(id, {
         id,
         description: "test service",
-        hooks: ["callback-received"],
-        requires: ["polyadic-agent"],
-        adapter: "./test-adapter.js",
+        hooks:       ["callback-received"],
+        requires:    ["polyadic-agent"],
+        adapter:     "./test-adapter.js",
         callbackAuth,
     });
 }

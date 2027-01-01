@@ -255,10 +255,10 @@ describe("the responses CSV's columns and rows (#1375)", () => {
     it("gives each revision its own text, a response's revision's (#1421)", () => {
         const rows = responsesReportRows([
             sqlResponse(1, { definition: definition({ q_text: "First wording", q_text_content_type: "text/plain" }) }),
-            sqlResponse(2, { item_revision: 2, user_id: 32,
-                definition: definition({ q_text: "Second wording", q_text_content_type: "text/plain",
-                    l_pole: "Never" }) }),
-            sqlResponse(3, { user_id: 33,
+            sqlResponse(2, { item_revision: 2, user_id:       32,
+                definition:    definition({ q_text:              "Second wording", q_text_content_type: "text/plain",
+                    l_pole:              "Never" }) }),
+            sqlResponse(3, { user_id:    33,
                 definition: definition({ q_text: "First wording", q_text_content_type: "text/plain" }) }),
         ]);
 
@@ -513,12 +513,12 @@ describe("the report routes (#1375)", () => {
 
     it("includes the closed rooms on request, with the room_closed_at column (#1421)", async () => {
         const row = (id, chatRoomId, roomClosedAt) => ({
-            id, chat_room_id: chatRoomId, phase_number: 1, team_id: 4, user_id: 31,
-            external_agent_id: null, author_role: "A", author_name: "Ana", gender: "F",
-            external_service_id: null, message: `Message ${id}`, reply_to: null, item_key: null,
-            time: new Date("2026-10-01T10:00:00.000Z"), room_closed_at: roomClosedAt,
-            phase_id: 71, item_instance_id: null, external_service_result_id: null,
-            external_agent_name: null,
+            id, chat_room_id:               chatRoomId, phase_number:               1, team_id:                    4, user_id:                    31,
+            external_agent_id:          null, author_role:                "A", author_name:                "Ana", gender:                     "F",
+            external_service_id:        null, message:                    `Message ${id}`, reply_to:                   null, item_key:                   null,
+            time:                       new Date("2026-10-01T10:00:00.000Z"), room_closed_at:             roomClosedAt,
+            phase_id:                   71, item_instance_id:           null, external_service_result_id: null,
+            external_agent_name:        null,
         });
         const { router, database, audit } = routerWith({ database: fakeDatabase({ messages: [
             row(501, 90, new Date("2026-10-01T09:30:00.000Z")),

@@ -137,8 +137,8 @@ function rowsFor(sql, params = []) {
     // Each group's room is the group's id plus 1000.
     if (sql === LATEST_ROOM_SQL) {
         return GROUPS.has(second)
-            ? [{ id: second + 1000, session_id: SESSION_ID, phase_id: first, group_id: second,
-                opened_at: null, closed_at: null }]
+            ? [{ id:         second + 1000, session_id: SESSION_ID, phase_id:   first, group_id:   second,
+                opened_at:  null, closed_at:  null }]
             : [];
     }
     if (sql === CHAT_ROOM_ACCESS_SQL) {

@@ -30,9 +30,9 @@ function normalizeTranslationEntries(translations, fieldPath) {
     }
 
     return Object.entries(translations).map(([locale, translation]) => ({
-        locale:      getRequiredString(locale, `${fieldPath}.locale`),
-        label:       getRequiredString(translation?.label, `${fieldPath}.${locale}.label`),
-        description: translation?.description || null,
+        locale:         getRequiredString(locale, `${fieldPath}.locale`),
+        label:          getRequiredString(translation?.label, `${fieldPath}.${locale}.label`),
+        description:    translation?.description || null,
         searchKeywords: Array.isArray(translation?.searchKeywords)
             ? translation.searchKeywords.map(keyword => String(keyword).trim()).filter(Boolean)
             : [],

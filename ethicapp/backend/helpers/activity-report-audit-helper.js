@@ -33,9 +33,9 @@ function getRequestActor(req) {
     return {
         actorUserId,
         effectiveUserId,
-        actorRole: req.session?.authRole || req.session?.role || null,
+        actorRole:     req.session?.authRole || req.session?.role || null,
         effectiveRole: req.session?.role || null,
-        impersonated: Boolean(req.session?.impersonating),
+        impersonated:  Boolean(req.session?.impersonating),
     };
 }
 
@@ -77,7 +77,7 @@ export async function createActivityReportExportLog({
     };
     const rows = await rpg2.execSQL({
         dbcon: config.dbconnString,
-        sql: `
+        sql:   `
             INSERT INTO activity_report_exports (
                 activity_id,
                 session_id,
@@ -129,7 +129,7 @@ export async function markActivityReportExportCompleted(exportLogId, {
 } = {}) {
     const rows = await rpg2.execSQL({
         dbcon: config.dbconnString,
-        sql: `
+        sql:   `
             UPDATE activity_report_exports
             SET status = 'completed',
                 completed_at = now(),
@@ -158,7 +158,7 @@ export async function markActivityReportExportFailed(exportLogId, {
 } = {}) {
     const rows = await rpg2.execSQL({
         dbcon: config.dbconnString,
-        sql: `
+        sql:   `
             UPDATE activity_report_exports
             SET status = 'failed',
                 completed_at = now(),
@@ -236,15 +236,15 @@ export async function listActivityReportExports({
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
     const countRows = await rpg2.execSQL({
-        dbcon: config.dbconnString,
-        sql: `SELECT COUNT(*)::int AS total FROM activity_report_exports ${whereClause}`,
+        dbcon:     config.dbconnString,
+        sql:       `SELECT COUNT(*)::int AS total FROM activity_report_exports ${whereClause}`,
         sqlParams: params,
     });
 
     const queryParams = [...params, normalizedPageSize, offset];
     const rows = await rpg2.execSQL({
         dbcon: config.dbconnString,
-        sql: `
+        sql:   `
             SELECT *
             FROM activity_report_exports
             ${whereClause}
@@ -258,9 +258,9 @@ export async function listActivityReportExports({
     return {
         rows,
         pagination: {
-            page: normalizedPage,
+            page:     normalizedPage,
             pageSize: normalizedPageSize,
-            total: countRows[0]?.total || 0,
+            total:    countRows[0]?.total || 0,
         },
     };
 }
@@ -273,7 +273,7 @@ export async function getActivityReportExportById(exportLogId) {
 
     const rows = await rpg2.execSQL({
         dbcon: config.dbconnString,
-        sql: `
+        sql:   `
             SELECT *
             FROM activity_report_exports
             WHERE id = $1

@@ -371,8 +371,8 @@ test("phase transitions: refuses another hook or a phase the hook is not about",
 });
 
 test("phase transitions: a restart ends and starts the same phase (epic #1414)", () => {
-    const restart = { session, phase, startedPhase: phase, endedPhase: phase,
-        contextItemKeys: [ITEM_KEY], reason: "restart" };
+    const restart = { session, phase, startedPhase:    phase, endedPhase:      phase,
+        contextItemKeys: [ITEM_KEY], reason:          "restart" };
 
     const ended = buildPhaseTransitionContext("phase-ended", restart);
     const started = buildPhaseTransitionContext("phase-started", restart);
@@ -403,16 +403,16 @@ test("phase transitions: refuses an unknown reason, and a restart of two phases 
         }), /needs a reason among start, restart/u, String(reason));
     }
     assert.throws(() => buildPhaseTransitionContext("phase-started", {
-        session, phase, startedPhase: phase, endedPhase: previous, contextItemKeys: [],
-        reason: "restart",
+        session, phase, startedPhase:    phase, endedPhase:      previous, contextItemKeys: [],
+        reason:          "restart",
     }), /ends and starts the same phase/u);
     assert.throws(() => buildPhaseTransitionContext("phase-ended", {
-        session, phase, startedPhase: null, endedPhase: phase, contextItemKeys: [],
-        reason: "restart",
+        session, phase, startedPhase:    null, endedPhase:      phase, contextItemKeys: [],
+        reason:          "restart",
     }), /ends and starts the same phase/u);
     assert.throws(() => buildPhaseTransitionContext("activity-started", {
-        session, phase, startedPhase: phase, endedPhase: phase, contextItemKeys: [],
-        reason: "restart",
+        session, phase, startedPhase:    phase, endedPhase:      phase, contextItemKeys: [],
+        reason:          "restart",
     }), /never a restart/u);
 });
 

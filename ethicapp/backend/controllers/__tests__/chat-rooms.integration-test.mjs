@@ -341,7 +341,7 @@ describe("chat rooms", { skip: SKIP_REASON }, () => {
             }
             // No other path stores a person's Markdown either.
             assert.equal(await app.chatHelper.saveChatMessage({
-                chatRoomId: fx.ownRoomId, userId: fx.student.uid, content: "**Direct**",
+                chatRoomId:  fx.ownRoomId, userId:      fx.student.uid, content:     "**Direct**",
                 contentType: "text/markdown",
             }), false);
             assert.equal(await countOwn(), before);
@@ -381,8 +381,8 @@ describe("chat rooms", { skip: SKIP_REASON }, () => {
             // The former composing payload is dropped whole.
             const writer = connect(fx.latecomer);
             await writer.send({
-                phaseId: fx.phaseId, questionId: fx.itemInstanceId, groupId: fx.roomlessGroupId,
-                kind: "composing",
+                phaseId:    fx.phaseId, questionId: fx.itemInstanceId, groupId:    fx.roomlessGroupId,
+                kind:       "composing",
             });
             assert.deepEqual(writer.notices, []);
             assert.deepEqual(await query(

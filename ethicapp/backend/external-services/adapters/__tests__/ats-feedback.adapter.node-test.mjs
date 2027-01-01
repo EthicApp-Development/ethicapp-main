@@ -159,10 +159,10 @@ test("buildFeedbackPayloadFromAtsStatus prefers stored previous argument for com
 test("buildFeedbackPayloadFromExternalResult maps submitted_argument into argumentPreview", () => {
     const payload = buildFeedbackPayloadFromExternalResult(
         {
-            sessionId:  "10",
-            phaseId:    "20",
-            userId:     "40",
-            payload:    {
+            sessionId: "10",
+            phaseId:   "20",
+            userId:    "40",
+            payload:   {
                 feedback: {
                     mode:               "analysis",
                     summary:            "Callback feedback.",

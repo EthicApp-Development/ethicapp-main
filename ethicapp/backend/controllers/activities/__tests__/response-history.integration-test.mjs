@@ -345,7 +345,7 @@ describe("responses with their history (#1372)", { skip: SKIP_REASON }, () => {
 
         function fullState(invalidate = true) {
             return requestRouter(app.studentRouter, {
-                path:    `/activities/${activity.sessionId}/users/${student.uid}/full_state`
+                path: `/activities/${activity.sessionId}/users/${student.uid}/full_state`
                     + `?invalidate=${invalidate}`,
                 session: student,
             });
@@ -414,7 +414,7 @@ describe("responses with their history (#1372)", { skip: SKIP_REASON }, () => {
 
         it("gives the group's previous responses the latest iteration of each member", async () => {
             const { status, body } = await requestRouter(app.groupsRouter, {
-                path:    `/phases/${second.id}/user_group/${student.uid}/previous_responses`
+                path: `/phases/${second.id}/user_group/${student.uid}/previous_responses`
                     + "?phase_numbers=1&invalidate=true",
                 session: student,
             });

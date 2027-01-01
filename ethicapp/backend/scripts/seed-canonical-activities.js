@@ -351,8 +351,8 @@ async function copyRenderedImages(renderedRepresentation, manifestDir, caseId) {
             sequenceNumber: index + 1,
             pageNumber:     index + 1,
             destinationPath,
-            publicPath:      `/uploads/cases/${caseId}/rendered/${destinationFileName}`,
-            packagePath:     `rendered/${destinationFileName}`,
+            publicPath:     `/uploads/cases/${caseId}/rendered/${destinationFileName}`,
+            packagePath:    `rendered/${destinationFileName}`,
         });
     }
 
@@ -398,9 +398,9 @@ async function writeRenderedManifest({ activity, caseObj, copiedImages, manifest
         kind:          manifest?.kind || "ethical_case_document",
         metadata:      {
             ...(manifest?.metadata || {}),
-            caseUuid:  caseObj.case_uuid,
-            title:     caseObj.title,
-            author:    caseDocumentAuthor({
+            caseUuid: caseObj.case_uuid,
+            title:    caseObj.title,
+            author:   caseDocumentAuthor({
                 firstname: caseObj.author_firstname,
                 lastname:  caseObj.author_lastname,
                 email:     caseObj.author_email,
@@ -509,9 +509,9 @@ async function upsertCompletedPdfRenderJob(pool, caseObj, pdfMetadata, manifestP
                 renderer: {
                     dpi,
                     pageCount,
-                    imageFormat:  "png",
-                    completedAt:  new Date().toISOString(),
-                    precomputed:  true,
+                    imageFormat: "png",
+                    completedAt: new Date().toISOString(),
+                    precomputed: true,
                 },
             }),
         ]

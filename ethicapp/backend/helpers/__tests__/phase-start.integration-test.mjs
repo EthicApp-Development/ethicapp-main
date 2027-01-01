@@ -391,8 +391,8 @@ test("a phase with an item of a type that is not available is refused and writes
         problem: "Item 1 of the phase has a type that is not available: \"rankable-list\"",
     });
     assert.deepEqual(await countRows(sessionId), {
-        stages: 0, item_instances: 0, chat_rooms: 0, teams: 0,
-        teamusers: 0,
+        stages:         0, item_instances: 0, chat_rooms:     0, teams:          0,
+        teamusers:      0,
     });
     assert.deepEqual(await sessionOf(sessionId), { status: INITIATED, currentStage: null });
     assert.deepEqual(effects, []);
@@ -413,8 +413,8 @@ test("a team phase whose item's definition the registry refuses writes no phase,
     assert.equal(result.status, "invalid_design");
     assert.match(result.problem, /^Cannot materialize the item: schema-violation/u);
     assert.deepEqual(await countRows(sessionId), {
-        stages: 0, item_instances: 0, chat_rooms: 0, teams: 0,
-        teamusers: 0,
+        stages:         0, item_instances: 0, chat_rooms:     0, teams:          0,
+        teamusers:      0,
     });
     assert.deepEqual(await sessionOf(sessionId), { status: INITIATED, currentStage: null });
     assert.deepEqual(effects, []);
@@ -560,8 +560,8 @@ test("a phase left by a start that failed before the transaction is replaced, wi
     // The new phase's two items only; the leftover's instance and room went
     // with its phase and team (V56 cascades).
     assert.deepEqual(await countRows(sessionId), {
-        stages: 1, item_instances: 2, chat_rooms: 0, teams: 0,
-        teamusers: 0,
+        stages:         1, item_instances: 2, chat_rooms:     0, teams:          0,
+        teamusers:      0,
     });
     assert.deepEqual(await instancesOf(leftoverId), []);
 });
@@ -626,8 +626,8 @@ test("a start requested while the teacher is being forgotten waits and writes no
     }
 
     assert.deepEqual(await countRows(sessionId), {
-        stages: 0, item_instances: 0, chat_rooms: 0, teams: 0,
-        teamusers: 0,
+        stages:         0, item_instances: 0, chat_rooms:     0, teams:          0,
+        teamusers:      0,
     });
     assert.deepEqual(await sessionOf(sessionId), { status: INITIATED, currentStage: null });
     assert.deepEqual(effects, []);

@@ -720,7 +720,7 @@ test("an adoption writes nothing when the snapshot changed after its hash was co
     const copyBefore = await copyOf(withCopy);
     const stored = await generate({
         designId, inputHash: await hashOf(correctedDesign),
-        document: typologyDocumentFor(correctedDesign, "report it to her boss"),
+        document:  typologyDocumentFor(correctedDesign, "report it to her boss"),
     });
 
     // Once the candidates are read (with the corrected snapshot), a later

@@ -45,7 +45,7 @@ function snapshot() {
             items: [semanticDifferentialItem(B, "Question 2")],
         }),
         designPhase(PHASE_KEYS[2], {
-            items:            [
+            items: [
                 semanticDifferentialItem(C, "Question 3"),
                 semanticDifferentialItem(C2, "Question 3b"),
             ],
@@ -95,16 +95,16 @@ const RESTARTED = Object.freeze({
     phase:     { id: 102, number: 2 },
     clock:     { startedAt: "2026-12-23T10:00:00.000Z", endsAt: null },
     restart:   {
-        id: 9, restartedAt: "2026-12-23T10:00:00.000Z", structuralCorrection: true,
-        supersededInstances: 1, createdInstances: 2, closedRooms: 0, openedRooms: 0,
-        cancelledJobs: 0, supersededInstanceIds: [300], closedRoomIds: [],
+        id:                    9, restartedAt:           "2026-12-23T10:00:00.000Z", structuralCorrection:  true,
+        supersededInstances:   1, createdInstances:      2, closedRooms:           0, openedRooms:           0,
+        cancelledJobs:         0, supersededInstanceIds: [300], closedRoomIds:         [],
     },
 });
 
 function corrector(db, overrides = {}) {
     const effects = {
-        invalidated: [], notified: [], started: [], hooks: [], committed: [], restarts: [],
-        caseChecks: [], logged: [],
+        invalidated: [], notified:    [], started:     [], hooks:       [], committed:   [], restarts:    [],
+        caseChecks:  [], logged:      [],
     };
     const invalidateStudentPhaseContent = async (sessionId, scope) => {
         effects.invalidated.push([sessionId, scope]);
@@ -130,7 +130,7 @@ function corrector(db, overrides = {}) {
             effects.notified.push([sessionId, correction]);
         },
         phaseRestarter,
-        afterCommit:       async (correction) => {
+        afterCommit: async (correction) => {
             effects.committed.push(correction);
             return correction.applyToDesign ? { applied: [], skipped: [] } : undefined;
         },
@@ -203,7 +203,7 @@ describe("correctPhaseItems: a phase not started", () => {
         const { corrector: c } = corrector(db);
 
         const result = await c.correctPhaseItems({
-            sessionId: SESSION_ID, phase: { phaseKey: PHASE_KEYS[2] }, teacherId: TEACHER_ID,
+            sessionId: SESSION_ID, phase:     { phaseKey: PHASE_KEYS[2] }, teacherId: TEACHER_ID,
             items:     [semanticDifferentialItem(C2, "Question 3b"), added],
         });
 
@@ -218,8 +218,8 @@ describe("correctPhaseItems: a phase not started", () => {
             const { corrector: c, effects } = corrector(db);
 
             const result = await c.correctPhaseItems({
-                sessionId: SESSION_ID, phase: { phaseKey: PHASE_KEYS[2] }, teacherId: TEACHER_ID,
-                items:     snapshot().phases[2].items, applyToDesign: true,
+                sessionId:     SESSION_ID, phase:         { phaseKey: PHASE_KEYS[2] }, teacherId:     TEACHER_ID,
+                items:         snapshot().phases[2].items, applyToDesign: true,
             });
 
             assert.equal(result.status, "unchanged");
@@ -255,8 +255,8 @@ describe("correctPhaseItems: the phase in progress", () => {
         const { corrector: c, effects } = corrector(db);
 
         const result = await c.correctPhaseItems({
-            sessionId: SESSION_ID, phase: { phaseKey: PHASE_KEYS[1] }, teacherId: TEACHER_ID,
-            items, restart: true, reason: "Wrong rule", applyToDesign: true,
+            sessionId:     SESSION_ID, phase:         { phaseKey: PHASE_KEYS[1] }, teacherId:     TEACHER_ID,
+            items, restart:       true, reason:        "Wrong rule", applyToDesign: true,
         });
         await result.hooks;
 
@@ -281,8 +281,8 @@ describe("correctPhaseItems: the phase in progress", () => {
         assert.deepEqual(effects.started,
             [[SESSION_ID, { phaseId: 102, phaseNumber: 2, reason: "restart" }]]);
         const context = {
-            sessionId: SESSION_ID, phaseId: 102, startedPhaseId: 102, endedPhaseId: 102,
-            reason:    "restart",
+            sessionId:      SESSION_ID, phaseId:        102, startedPhaseId: 102, endedPhaseId:   102,
+            reason:         "restart",
         };
         assert.deepEqual(effects.hooks, [["phase-ended", context], ["phase-started", context]]);
         assert.equal(effects.committed[0].phaseId, 102);
@@ -296,8 +296,8 @@ describe("correctPhaseItems: the phase in progress", () => {
             const first = fakeDatabase();
             const { corrector: once } = corrector(first);
             const request = {
-                sessionId: SESSION_ID, phase: { phaseId: 102 }, teacherId: TEACHER_ID, items,
-                restart: true, reason: "Wrong rule",
+                sessionId: SESSION_ID, phase:     { phaseId: 102 }, teacherId: TEACHER_ID, items,
+                restart:   true, reason:    "Wrong rule",
             };
             const corrected = await once.correctPhaseItems(request);
             await corrected.hooks;
@@ -328,8 +328,8 @@ describe("correctPhaseItems: the phase in progress", () => {
         });
 
         const result = await c.correctPhaseItems({
-            sessionId: SESSION_ID, phase: { phaseId: 102 }, teacherId: TEACHER_ID, items,
-            restart: true,
+            sessionId: SESSION_ID, phase:     { phaseId: 102 }, teacherId: TEACHER_ID, items,
+            restart:   true,
         });
 
         assert.deepEqual(result, {
@@ -344,15 +344,15 @@ describe("correctPhaseItems: the phase in progress", () => {
         async () => {
             const seen = corrector(fakeDatabase());
             await seen.corrector.correctPhaseItems({
-                sessionId: SESSION_ID, phase: { phaseId: 102 }, teacherId: TEACHER_ID, items,
-                restart: true, expectedStartedAt: "2026-12-24T13:00:00.000Z",
+                sessionId:         SESSION_ID, phase:             { phaseId: 102 }, teacherId:         TEACHER_ID, items,
+                restart:           true, expectedStartedAt: "2026-12-24T13:00:00.000Z",
             });
             assert.equal(seen.effects.restarts[0].expectedStartedAt, "2026-12-24T13:00:00.000Z");
 
             const unseen = corrector(fakeDatabase());
             await unseen.corrector.correctPhaseItems({
-                sessionId: SESSION_ID, phase: { phaseId: 102 }, teacherId: TEACHER_ID, items,
-                restart: true,
+                sessionId: SESSION_ID, phase:     { phaseId: 102 }, teacherId: TEACHER_ID, items,
+                restart:   true,
             });
             assert.equal(unseen.effects.restarts[0].expectedStartedAt, undefined);
         });
@@ -368,11 +368,11 @@ describe("correctPhaseItems: the phase in progress", () => {
             });
 
             const result = await c.correctPhaseItems({
-                sessionId: SESSION_ID, phase: { phaseId: 102 }, teacherId: TEACHER_ID, items,
-                restart: true, expectedStartedAt: "2026-12-24T13:00:00.000Z",
+                sessionId:         SESSION_ID, phase:             { phaseId: 102 }, teacherId:         TEACHER_ID, items,
+                restart:           true, expectedStartedAt: "2026-12-24T13:00:00.000Z",
             });
 
-            assert.deepEqual(result, { status: "restart_refused",
+            assert.deepEqual(result, { status:  "restart_refused",
                 restart: { status: "changed", startedAt: "2026-12-24T13:05:00.000Z" } });
             assert.equal(db.statements().at(-1), "ROLLBACK");
             assert.deepEqual([effects.started, effects.committed, effects.invalidated], [[], [], []]);
@@ -431,10 +431,10 @@ describe("correctPhaseItems: refusals", () => {
                 definition:       {
                     q_text:   "Rank them",
                     elements: [
-                        { key: designKey(26), name: "One", just_required: false,
-                            justify_order: false, min_just_length: 0 },
-                        { key: designKey(27), name: "Two", just_required: false,
-                            justify_order: false, min_just_length: 0 },
+                        { key:             designKey(26), name:            "One", just_required:   false,
+                            justify_order:   false, min_just_length: 0 },
+                        { key:             designKey(27), name:            "Two", just_required:   false,
+                            justify_order:   false, min_just_length: 0 },
                     ],
                 },
             }],

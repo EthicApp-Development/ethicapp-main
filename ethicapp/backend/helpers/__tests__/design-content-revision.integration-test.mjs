@@ -222,7 +222,7 @@ function gatedConnect() {
     });
     return {
         reached,
-        open: () => open(),
+        open:    () => open(),
         connect: async () => {
             const client = await dedicatedClient();
             const run = client.query.bind(client);
@@ -305,9 +305,9 @@ describe("V60: designs.content_revision and activity.design_revision", { skip: S
                 ORDER BY table_name;
             `);
             assert.deepEqual(columns, [
-                { table_name:     "activity", column_name: "design_revision", is_nullable: "YES",
+                { table_name:     "activity", column_name:    "design_revision", is_nullable:    "YES",
                     column_default: null },
-                { table_name:     "designs", column_name: "content_revision", is_nullable: "NO",
+                { table_name:     "designs", column_name:    "content_revision", is_nullable:    "NO",
                     column_default: "1" },
             ]);
         });

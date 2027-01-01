@@ -94,14 +94,14 @@ async function loadApplication() {
     // adapter reading its callback could.
     registry.subscribe(SERVICE_ID, STUDENT_RESULTS_READING_HOOK, async (context, { results }) =>
         (await results.list()).map(result => ({
-            resultId:    result.id,
-            phaseId:     result.phaseId ?? result.rawPayload.phaseId,
+            resultId:       result.id,
+            phaseId:        result.phaseId ?? result.rawPayload.phaseId,
             itemInstanceId: result.itemInstanceId,
-            component:   { componentId: "integration-component" },
-            payload:     { text: result.rawPayload.text },
-            message:     null,
-            status:      "completed",
-            publishedAt: result.receivedAt,
+            component:      { componentId: "integration-component" },
+            payload:        { text: result.rawPayload.text },
+            message:        null,
+            status:         "completed",
+            publishedAt:    result.receivedAt,
         })));
     registry.subscribe(NO_RESULTS_SERVICE_ID, STUDENT_RESULTS_READING_HOOK, async () => []);
 
@@ -270,16 +270,16 @@ describe(ROUTE, { skip: SKIP_REASON }, () => {
             [ids.first, ids.second]
         );
         assert.deepEqual(response.body.results[0], {
-            serviceId:   SERVICE_ID,
-            resultId:    ids.first,
-            phaseId:     activity.phaseIds[0],
+            serviceId:      SERVICE_ID,
+            resultId:       ids.first,
+            phaseId:        activity.phaseIds[0],
             // A result about no item instance (#1376).
             itemInstanceId: null,
-            component:   { componentId: "integration-component" },
-            payload:     { text: "First" },
-            message:     null,
-            status:      "completed",
-            publishedAt: "2026-11-05T10:00:00.000Z",
+            component:      { componentId: "integration-component" },
+            payload:        { text: "First" },
+            message:        null,
+            status:         "completed",
+            publishedAt:    "2026-11-05T10:00:00.000Z",
         });
         assert.equal(response.body.results[1].phaseId, activity.phaseIds[1]);
     });

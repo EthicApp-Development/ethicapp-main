@@ -87,7 +87,7 @@ async function getFileMetadata(publicPath) {
 
     return {
         byteCount: stat.size,
-        sha256: crypto.createHash("sha256").update(fileBuffer).digest("hex"),
+        sha256:    crypto.createHash("sha256").update(fileBuffer).digest("hex"),
     };
 }
 

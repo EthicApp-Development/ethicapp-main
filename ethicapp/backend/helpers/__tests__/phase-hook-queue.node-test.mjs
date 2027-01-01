@@ -140,8 +140,8 @@ const item = key => ({
     type:             "semantic-differential",
     definitionSchema: "semantic-differential/v1",
     definition:       {
-        q_text: "Q", l_pole: "L", r_pole: "R", points: 7, just_required: false,
-        justification_minimum_length_required: false, min_just_length: 0,
+        q_text:                                "Q", l_pole:                                "L", r_pole:                                "R", points:                                7, just_required:                         false,
+        justification_minimum_length_required: false, min_just_length:                       0,
     },
 });
 const DESIGN = {
@@ -170,8 +170,8 @@ function fakeClient() {
             if (/FROM sessions/u.test(text) && /FOR UPDATE/u.test(text)) {
                 return {
                     rows: [{
-                        id: SESSION, creator: TEACHER, status: 2, archived: false,
-                        current_stage: PHASE, time_mode: "none",
+                        id:            SESSION, creator:       TEACHER, status:        2, archived:      false,
+                        current_stage: PHASE, time_mode:     "none",
                     }],
                 };
             }
@@ -181,7 +181,7 @@ function fakeClient() {
             if (/start_as_expected/u.test(text)) {
                 return {
                     rows: [{
-                        id: PHASE, number: 1, duration_seconds: null, started_at: null,
+                        id:                PHASE, number:            1, duration_seconds:  null, started_at:        null,
                         start_as_expected: true,
                     }],
                 };

@@ -9,8 +9,8 @@ export let getSessionIdByPhaseId = async (phaseId) => {
                 FROM stages
                 WHERE id = $1
             `,
-            dbcon: config.dbconnString,
-            sqlParams: [rpg2.param('plain', phaseId)],
+            dbcon:     config.dbconnString,
+            sqlParams: [rpg2.param("plain", phaseId)],
         });
 
         if (result.length === 0) {
@@ -42,7 +42,7 @@ export async function getCaseIdBySessionId(sessionId) {
                   AND d.case_id IS NOT NULL
                 LIMIT 1;
             `,
-            dbcon: config.dbconnString,
+            dbcon:     config.dbconnString,
             sqlParams: [rpg2.param("plain", parsedSessionId)],
         });
 

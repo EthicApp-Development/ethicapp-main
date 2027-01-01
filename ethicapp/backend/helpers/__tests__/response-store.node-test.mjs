@@ -93,8 +93,8 @@ function statements(log, attempt) {
     return log.filter(entry => entry.attempt === attempt).map(entry => (
         entry.sql === LOCK_CURRENT_ITEM_INSTANCE_SQL ? "LOCK"
             : entry.sql === LATEST_RESPONSE_SQL ? "LATEST"
-            : entry.sql === INSERT_RESPONSE_SQL ? "INSERT"
-                : entry.sql));
+                : entry.sql === INSERT_RESPONSE_SQL ? "INSERT"
+                    : entry.sql));
 }
 
 describe("storeResponse", () => {

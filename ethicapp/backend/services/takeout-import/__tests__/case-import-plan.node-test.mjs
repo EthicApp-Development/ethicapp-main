@@ -98,8 +98,8 @@ describe("case import plan (#1463)", () => {
             taxonomyCode: "ethicapp_default", taxonomyVersion: "9.9.9", categoryCode, tagCode,
         });
         const row = (id, tagCode, fields = {}) => ({
-            id, taxonomy_code: "ethicapp_default", category_code: "professional_ethics", tag_code: tagCode,
-            usable_for_cases: true, is_active: true, ...fields,
+            id, taxonomy_code:    "ethicapp_default", category_code:    "professional_ethics", tag_code:         tagCode,
+            usable_for_cases: true, is_active:        true, ...fields,
         });
 
         const result = classifyCaseTags(
@@ -124,11 +124,11 @@ describe("takeout import summary (#1463)", () => {
     it("orders reasons and lists each dropped tag once", () => {
         const dropped = { taxonomyCode: "t", categoryCode: "c", tagCode: "x", reason: "tag-unknown" };
         const first = caseSummaryEntry({
-            sourceUuid:  SOURCE_UUID,
-            uuid:        SOURCE_UUID,
-            title:       "El caso del puente",
-            outcome:     "imported",
-            reasons:     [CASE_IMPORT_REASONS.TAGS_DROPPED, CASE_IMPORT_REASONS.PDF_MISSING,
+            sourceUuid: SOURCE_UUID,
+            uuid:       SOURCE_UUID,
+            title:      "El caso del puente",
+            outcome:    "imported",
+            reasons:    [CASE_IMPORT_REASONS.TAGS_DROPPED, CASE_IMPORT_REASONS.PDF_MISSING,
                 CASE_IMPORT_REASONS.TAGS_DROPPED],
             droppedTags: [dropped],
         });
@@ -172,8 +172,8 @@ describe("takeout import summary (#1463)", () => {
             ],
             droppedTags:   [dropped],
             outcomeCounts: {
-                cases:      { "imported": 2, "imported-as-copy": 0, "already-present": 0, "failed": 1 },
-                designs:    {
+                cases:   { "imported": 2, "imported-as-copy": 0, "already-present": 0, "failed": 1 },
+                designs: {
                     "imported": 0, "imported-as-copy": 0, "already-present": 0, "failed": 0, "left-out": 0,
                 },
                 activities: { "not-imported": 4 },

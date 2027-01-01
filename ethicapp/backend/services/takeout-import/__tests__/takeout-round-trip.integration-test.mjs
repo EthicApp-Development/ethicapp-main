@@ -232,17 +232,17 @@ describe("takeout round trip from export to import (#1467)", { skip: SKIP_REASON
         });
 
         const pedroCase = await createCase(source, pedro, {
-            title:      "The pharmacy case",
-            authors:    [author(pedro, true)],
-            tagIds:     [tagIdOf("privacy")],
-            visibility: "public",
-            rights:     { status: "own_work" },
+            title:        "The pharmacy case",
+            authors:      [author(pedro, true)],
+            tagIds:       [tagIdOf("privacy")],
+            visibility:   "public",
+            rights:       { status: "own_work" },
             languageCode: "en_US",
         });
         const pedroDesign = await createDesign(source, pedro, {
-            document:   completeDesignV2({ title: "Stakeholders in the pharmacy" }),
-            visibility: "public",
-            tagIds:     [tagIdOf("small-groups")],
+            document:     completeDesignV2({ title: "Stakeholders in the pharmacy" }),
+            visibility:   "public",
+            tagIds:       [tagIdOf("small-groups")],
             languageCode: "en_US",
         });
 
@@ -509,7 +509,7 @@ describe("takeout round trip from export to import (#1467)", { skip: SKIP_REASON
     it("a referenced case reconnects when the target has it public, and falls back to no case otherwise", async () => {
         const diego = await createTeacher(source, { firstname: "Diego", lastname: "Fuentes" });
         const publicCase = title => createCase(source, world.pedro, {
-            title, authors: [{ firstname: "Pedro", lastname: "Soto", email: world.pedro.mail, primary: true }],
+            title, authors:    [{ firstname: "Pedro", lastname: "Soto", email: world.pedro.mail, primary: true }],
             visibility: "public",
         });
         const [publicThere, privateThere, absent] = [
@@ -638,17 +638,17 @@ describe("takeout round trip from export to import (#1467)", { skip: SKIP_REASON
             const converted = upgradeDesignV1ToV2(packaged.document).document;
             const { completenessErrors } = validateDesign(converted);
             return withCanonicalKeys({
-                design:              converted,
-                creator:             teacher.id,
-                visibility:          "private",
-                public:              false,
+                design:                  converted,
+                creator:                 teacher.id,
+                visibility:              "private",
+                public:                  false,
                 original_design_id:      null,
                 imported_from_design_id: null,
-                is_editable_copy:    true,
-                author_name:         null,
-                content_revision:    1,
-                complete:            completenessErrors.length === 0,
-                completeness_errors: completenessErrors,
+                is_editable_copy:        true,
+                author_name:             null,
+                content_revision:        1,
+                complete:                completenessErrors.length === 0,
+                completeness_errors:     completenessErrors,
                 ...fields,
             });
         };

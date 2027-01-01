@@ -134,30 +134,30 @@ describe("responses (teacher-activity-responses.js)", () => {
     it("groups the responses by phase, with the generic fields only", () => {
         const phases = teacherResponsesByPhase([
             {
-                item_instance_id: 23, item_key: "key-23", user_id: 9, group_id: 77,
-                body: { value: 2 }, iteration: 1, submitted_at: "2026-12-21T12:05:00.000Z",
-                position: 0, phase_id: 80, phase_number: 2,
+                item_instance_id: 23, item_key:         "key-23", user_id:          9, group_id:         77,
+                body:             { value: 2 }, iteration:        1, submitted_at:     "2026-12-21T12:05:00.000Z",
+                position:         0, phase_id:         80, phase_number:     2,
             },
             {
-                item_instance_id: 21, item_key: "key-21", user_id: 9, group_id: null,
-                body: "{\"value\":4,\"justification\":\"Because\"}", iteration: 3,
-                submitted_at: "2026-12-21T12:00:00.000Z", position: 1, phase_id: 70,
-                phase_number: 1,
+                item_instance_id: 21, item_key:         "key-21", user_id:          9, group_id:         null,
+                body:             "{\"value\":4,\"justification\":\"Because\"}", iteration:        3,
+                submitted_at:     "2026-12-21T12:00:00.000Z", position:         1, phase_id:         70,
+                phase_number:     1,
             },
         ]);
 
         assert.deepEqual(phases, [
             {
-                phaseId: 70, phaseNumber: 1, responses: [{
-                    itemInstanceId: 21, itemKey: "key-21", userId: 9, groupId: null,
-                    body: { value: 4, justification: "Because" }, iteration: 3,
-                    submittedAt: "2026-12-21T12:00:00.000Z",
+                phaseId:     70, phaseNumber: 1, responses:   [{
+                    itemInstanceId: 21, itemKey:        "key-21", userId:         9, groupId:        null,
+                    body:           { value: 4, justification: "Because" }, iteration:      3,
+                    submittedAt:    "2026-12-21T12:00:00.000Z",
                 }],
             },
             {
-                phaseId: 80, phaseNumber: 2, responses: [{
-                    itemInstanceId: 23, itemKey: "key-23", userId: 9, groupId: 77,
-                    body: { value: 2 }, iteration: 1, submittedAt: "2026-12-21T12:05:00.000Z",
+                phaseId:     80, phaseNumber: 2, responses:   [{
+                    itemInstanceId: 23, itemKey:        "key-23", userId:         9, groupId:        77,
+                    body:           { value: 2 }, iteration:      1, submittedAt:    "2026-12-21T12:05:00.000Z",
                 }],
             },
         ]);
@@ -167,26 +167,26 @@ describe("responses (teacher-activity-responses.js)", () => {
     it("lists a group's members per item, with nulls for a member who has not answered", () => {
         const responses = teacherGroupResponses([
             {
-                item_instance_id: 23, item_key: "key-23", position: 0, phase_id: 80,
-                group_id: 77, user_id: 9, user_name: "Ana", body: { value: 2, justification: "x" },
-                iteration: 2, submitted_at: "2026-12-21T12:05:00.000Z",
+                item_instance_id: 23, item_key:         "key-23", position:         0, phase_id:         80,
+                group_id:         77, user_id:          9, user_name:        "Ana", body:             { value: 2, justification: "x" },
+                iteration:        2, submitted_at:     "2026-12-21T12:05:00.000Z",
             },
             {
-                item_instance_id: 23, item_key: "key-23", position: 0, phase_id: 80,
-                group_id: 77, user_id: 12, user_name: "Beto", body: null, iteration: null,
-                submitted_at: null,
+                item_instance_id: 23, item_key:         "key-23", position:         0, phase_id:         80,
+                group_id:         77, user_id:          12, user_name:        "Beto", body:             null, iteration:        null,
+                submitted_at:     null,
             },
         ]);
 
         assert.deepEqual(responses, [
             {
-                itemInstanceId: 23, itemKey: "key-23", userId: 9, groupId: 77,
-                body: { value: 2, justification: "x" }, iteration: 2,
-                submittedAt: "2026-12-21T12:05:00.000Z", userName: "Ana",
+                itemInstanceId: 23, itemKey:        "key-23", userId:         9, groupId:        77,
+                body:           { value: 2, justification: "x" }, iteration:      2,
+                submittedAt:    "2026-12-21T12:05:00.000Z", userName:       "Ana",
             },
             {
-                itemInstanceId: 23, itemKey: "key-23", userId: 12, groupId: 77, body: null,
-                iteration: null, submittedAt: null, userName: "Beto",
+                itemInstanceId: 23, itemKey:        "key-23", userId:         12, groupId:        77, body:           null,
+                iteration:      null, submittedAt:    null, userName:       "Beto",
             },
         ]);
     });
@@ -196,13 +196,13 @@ describe("responses (teacher-activity-responses.js)", () => {
             phaseId:      "70",
             itemInstance: { id: 21, itemKey: "key-21" },
             response:     {
-                id: 300, itemInstanceId: 21, userId: 9, groupId: null, body: { value: 1 },
-                iteration: 4, itemRevision: 1, responseSchema: "semantic-differential-response/v1",
-                submittedAt: "2026-12-21T12:00:00.000Z",
+                id:             300, itemInstanceId: 21, userId:         9, groupId:        null, body:           { value: 1 },
+                iteration:      4, itemRevision:   1, responseSchema: "semantic-differential-response/v1",
+                submittedAt:    "2026-12-21T12:00:00.000Z",
             },
         }), {
-            itemInstanceId: 21, itemKey: "key-21", userId: 9, groupId: null, body: { value: 1 },
-            iteration: 4, submittedAt: "2026-12-21T12:00:00.000Z", phaseId: 70,
+            itemInstanceId: 21, itemKey:        "key-21", userId:         9, groupId:        null, body:           { value: 1 },
+            iteration:      4, submittedAt:    "2026-12-21T12:00:00.000Z", phaseId:        70,
         });
     });
 });
@@ -232,10 +232,10 @@ describe("phase statistics (phase-statistics.js)", () => {
     it("passes each item's bodies to the registry, once per participant", () => {
         const calls = [];
         const stats = phaseStatistics({
-            phaseId:            "70",
-            expectedResponses:  3,
-            itemRows:           [itemRow(21, 70, 0), itemRow(22, 70, 1)],
-            responseRows:       [
+            phaseId:           "70",
+            expectedResponses: 3,
+            itemRows:          [itemRow(21, 70, 0), itemRow(22, 70, 1)],
+            responseRows:      [
                 { item_instance_id: 21, user_id: 9, iteration: 1, body: { value: 1 } },
                 { item_instance_id: 21, user_id: 9, iteration: 2, body: { value: 2 } },
             ],
@@ -265,8 +265,8 @@ describe("phase statistics (phase-statistics.js)", () => {
             itemRows:          [itemRow(21, 70, 0)],
             responseRows:      [
                 { item_instance_id: 21, user_id: 9, iteration: 1, body: { value: 1 } },
-                { item_instance_id: 21, user_id: 9, iteration: 2,
-                    body: { value: 4, justification: "Because" } },
+                { item_instance_id: 21, user_id:          9, iteration:        2,
+                    body:             { value: 4, justification: "Because" } },
                 { item_instance_id: 21, user_id: 12, iteration: 1, body: { value: 2 } },
             ],
         });
@@ -290,10 +290,10 @@ describe("phase statistics (phase-statistics.js)", () => {
             expectedResponses: 2,
             itemRows:          [
                 itemRow(21, 70, 0),
-                { ...itemRow(22, 70, 1), item_type: "rankable-list",
-                    definition_schema: "rankable-list/v1", definition: { elements: [] } },
-                { ...itemRow(23, 70, 2), item_type: "unknown-type",
-                    definition_schema: "unknown-type/v1", definition: {} },
+                { ...itemRow(22, 70, 1), item_type:         "rankable-list",
+                    definition_schema: "rankable-list/v1", definition:        { elements: [] } },
+                { ...itemRow(23, 70, 2), item_type:         "unknown-type",
+                    definition_schema: "unknown-type/v1", definition:        {} },
             ],
             responseRows: [{ item_instance_id: 21, user_id: 9, iteration: 1, body: { value: 1 } }],
         });

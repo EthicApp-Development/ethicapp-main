@@ -158,8 +158,8 @@ async function answerItem(sessionId, phase, answers) {
         VALUES ($1, $2, $3, 0, 'semantic-differential', 'semantic-differential/v1', $4)
         RETURNING id;
     `, [sessionId, phase.phaseId, randomUUID(), {
-        q_text: "Integration item", l_pole: "Left", r_pole: "Right", points: 5,
-        just_required: false, justification_minimum_length_required: false, min_just_length: 0,
+        q_text:                                "Integration item", l_pole:                                "Left", r_pole:                                "Right", points:                                5,
+        just_required:                         false, justification_minimum_length_required: false, min_just_length:                       0,
     }]);
     phase.itemInstanceId = instance.id;
     for (const [author, groupId, justification] of answers) {

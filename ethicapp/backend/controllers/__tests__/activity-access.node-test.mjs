@@ -142,8 +142,8 @@ const SD_DESIGN = { type: "semantic_differential", phases: [] };
 const ITEM_INSTANCE_ID = 31;
 const ITEM_KEY = "5d0f3c1e-0b1d-4f7a-9a55-6f1c2a3b4c5d";
 const ITEM_DEFINITION = Object.freeze({
-    q_text: "Is it fair?", l_pole: "No", r_pole: "Yes", points: 5, just_required: false,
-    justification_minimum_length_required: false, min_just_length: 0,
+    q_text:                                "Is it fair?", l_pole:                                "No", r_pole:                                "Yes", points:                                5, just_required:                         false,
+    justification_minimum_length_required: false, min_just_length:                       0,
 });
 const itemInstanceRow = phaseId => ({
     id:                ITEM_INSTANCE_ID,
@@ -209,9 +209,9 @@ function rowsFor(sql, params = []) {
     }
     if (sql === SESSION_TEACHER_RESPONSES_SQL) {
         return [{
-            item_instance_id: ITEM_INSTANCE_ID, item_key: ITEM_KEY, user_id: STUDENT.uid,
-            group_id: GROUP_ID, body: { value: 3 }, iteration: 2, submitted_at: null,
-            position: 0, phase_id: PHASE_ID, phase_number: 1,
+            item_instance_id: ITEM_INSTANCE_ID, item_key:         ITEM_KEY, user_id:          STUDENT.uid,
+            group_id:         GROUP_ID, body:             { value: 3 }, iteration:        2, submitted_at:     null,
+            position:         0, phase_id:         PHASE_ID, phase_number:     1,
         }];
     }
     if (/FROM teams\s+WHERE id = \$1\s+AND stageid = \$2/u.test(sql)) {
@@ -223,9 +223,9 @@ function rowsFor(sql, params = []) {
     }
     if (sql === GROUP_TEACHER_RESPONSES_SQL) {
         return [{
-            item_instance_id: ITEM_INSTANCE_ID, item_key: ITEM_KEY, position: 0, phase_id: second,
-            group_id: first, user_id: STUDENT.uid, user_name: "Ana", body: { value: 3 },
-            iteration: 1, submitted_at: null,
+            item_instance_id: ITEM_INSTANCE_ID, item_key:         ITEM_KEY, position:         0, phase_id:         second,
+            group_id:         first, user_id:          STUDENT.uid, user_name:        "Ana", body:             { value: 3 },
+            iteration:        1, submitted_at:     null,
         }];
     }
     if (sql === SESSION_ITEM_INSTANCES_SQL) {

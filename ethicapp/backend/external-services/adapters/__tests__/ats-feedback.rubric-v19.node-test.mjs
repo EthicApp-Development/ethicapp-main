@@ -215,7 +215,7 @@ test("a basic-mode evaluation is read with its levels, without a claim type or i
     assert.equal(read.requestedMode, "basic");
     for (const [key, criterion] of Object.entries(BASIC_EXAMPLE.evaluation.criteria)) {
         assert.deepEqual(
-            { level: read.evaluation.criteria[key].level, min: read.evaluation.criteria[key].min,
+            { level: read.evaluation.criteria[key].level, min:   read.evaluation.criteria[key].min,
                 max:   read.evaluation.criteria[key].max },
             { level: criterion.level, ...criterion.scale },
             key

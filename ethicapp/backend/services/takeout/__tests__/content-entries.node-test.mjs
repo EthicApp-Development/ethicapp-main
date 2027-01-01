@@ -251,7 +251,7 @@ function manifestOf(...results) {
         activityFormat: "ethicapp-activity-export/v2",
         entries:        results.flatMap(result => result.entries)
             .map(({ path: entryPath, kind, mediaType }) => ({ path: entryPath, kind, mediaType })),
-        designs:        results.flatMap(result => result.designs ?? []),
+        designs: results.flatMap(result => result.designs ?? []),
     };
 }
 
@@ -701,8 +701,8 @@ describe("takeout content helpers (#1300)", () => {
             .test(error.error)));
         assert.deepEqual(Object.keys(errors[0]).sort(),
             ["error", "instanceLocation", "keyword", "keywordLocation"]);
-        const onlyWrappers = [{ instanceLocation: "#", keyword: "$ref", keywordLocation: "#/$ref",
-            error: "A subschema had errors." }];
+        const onlyWrappers = [{ instanceLocation: "#", keyword:          "$ref", keywordLocation:  "#/$ref",
+            error:            "A subschema had errors." }];
         assert.deepEqual(leafErrors(onlyWrappers), onlyWrappers);
     });
 });

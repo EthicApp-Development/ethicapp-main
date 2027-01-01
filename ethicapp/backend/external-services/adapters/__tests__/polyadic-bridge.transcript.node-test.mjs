@@ -82,17 +82,17 @@ function guideSqlRow(id, resultId, time, message) {
 function callbackResult({ id, evaluations, publishedMessages, source = null, receivedAt }) {
     return {
         id,
-        jobId:         source ? id + 1000 : ROOM_JOB_ID,
-        hookName:      source ? "chat-message-received" : "phase-started",
-        status:        "completed",
-        phaseId:       22,
+        jobId:          source ? id + 1000 : ROOM_JOB_ID,
+        hookName:       source ? "chat-message-received" : "phase-started",
+        status:         "completed",
+        phaseId:        22,
         itemInstanceId: null,
-        chatRoomId:    88,
-        groupId:       301,
-        userId:        null,
+        chatRoomId:     88,
+        groupId:        301,
+        userId:         null,
         source,
-        rawPayload:    { room: ROOM, evaluations },
-        adapterResult: {
+        rawPayload:     { room: ROOM, evaluations },
+        adapterResult:  {
             serviceId: SERVICE_ID,
             hook:      "callback-received",
             status:    "completed",
@@ -167,8 +167,8 @@ async function exportTranscript({ rows, results, decisions = [] }) {
         collect:    (reportType, context, { reservedColumnIds }) => collectReportContributions({
             reportType,
             context,
-            services:     new Map([[SERVICE_ID, { id: SERVICE_ID, report: { columnPrefix: "polyadic_" } }]]),
-            subscribers:  [{
+            services:    new Map([[SERVICE_ID, { id: SERVICE_ID, report: { columnPrefix: "polyadic_" } }]]),
+            subscribers: [{
                 serviceId: SERVICE_ID,
                 handler:   handlerContext => contributeToReport(handlerContext, { results: reader }, {
                     getCaseAnalysis: async () => LISTING_ROW,

@@ -147,7 +147,7 @@ function assertValidManifest(result) {
         activityFormat: "ethicapp-activity-export/v2",
         entries:        result.entries
             .map(({ path: entryPath, kind, mediaType }) => ({ path: entryPath, kind, mediaType })),
-        designs:        result.designs,
+        designs: result.designs,
     };
     assertValid(validators.manifest, manifest, "the manifest");
     for (const entry of result.entries) {

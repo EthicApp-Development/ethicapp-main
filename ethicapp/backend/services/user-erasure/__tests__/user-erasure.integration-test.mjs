@@ -82,9 +82,9 @@ function makeRegistry(outcome) {
     const dispatched = [];
     return {
         dispatched,
-        initialized: true,
-        globalHookServiceIds: hookName => (hookName === USER_FORGOTTEN_HOOK ? [...services.keys()] : []),
-        getServiceById:       id => services.get(id) ?? null,
+        initialized:              true,
+        globalHookServiceIds:     hookName => (hookName === USER_FORGOTTEN_HOOK ? [...services.keys()] : []),
+        getServiceById:           id => services.get(id) ?? null,
         hasAiAdditionsConnection: async () => true,
         async dispatchGlobalHook(hookName, context, { serviceIds }) {
             dispatched.push([context.userId, ...serviceIds]);

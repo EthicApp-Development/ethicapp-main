@@ -233,7 +233,7 @@ describe("takeout import processor (#1461)", () => {
         const lines = [];
         const logger = {
             info() {},
-            warn: (...args) => lines.push(["warn", args.join(" ")]),
+            warn:  (...args) => lines.push(["warn", args.join(" ")]),
             error: (...args) => lines.push(["error", args.join(" ")]),
         };
         const request = upload();
@@ -368,12 +368,12 @@ describe("takeout import processor (#1461)", () => {
     it("deletes the packages finished imports left behind and the rows past their retention", async () => {
         const leftBehind = upload(TEACHER, { status: "completed", finishedAt: new Date(clock.now()) });
         const old = store.insert({
-            id: randomUUID(), userId: OTHER_TEACHER, status: "failed", errorCode: "IMPORT_FAILED",
-            filePath: null, finishedAt: new Date(clock.now() - IMPORT_RECORD_RETENTION_MS),
+            id:         randomUUID(), userId:     OTHER_TEACHER, status:     "failed", errorCode:  "IMPORT_FAILED",
+            filePath:   null, finishedAt: new Date(clock.now() - IMPORT_RECORD_RETENTION_MS),
         });
         const recent = store.insert({
-            id: randomUUID(), userId: OTHER_TEACHER, status: "completed",
-            filePath: null, finishedAt: new Date(clock.now() - IMPORT_RECORD_RETENTION_MS + 1),
+            id:         randomUUID(), userId:     OTHER_TEACHER, status:     "completed",
+            filePath:   null, finishedAt: new Date(clock.now() - IMPORT_RECORD_RETENTION_MS + 1),
         });
         const processor = makeProcessor();
 
