@@ -15,7 +15,7 @@ export const REPORTS_STATUS = Object.freeze({
 
 /**
  * The activity id of the route's `:id`, or null when it is not a positive
- * integer, as the AngularJS page checked it.
+ * integer.
  * @param {string | undefined} param
  * @returns {number | null}
  */

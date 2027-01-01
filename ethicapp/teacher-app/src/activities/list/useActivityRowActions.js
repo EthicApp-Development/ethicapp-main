@@ -23,8 +23,7 @@ export const activityClipboard = {
 
 /**
  * The row actions of the Activities page and their notices (#1579, epic
- * #1503), as the AngularJS ActivityRowActionsService carries them out: each
- * entry's plan comes from rowActionPlan (model/rowActions.js), and this hook
+ * #1503): each entry's plan comes from rowActionPlan (model/rowActions.js), and this hook
  * does it.
  *
  * - `runAction(row, action)`: the visible action or a "⋯" entry. A disabled

@@ -1,5 +1,4 @@
-// The launch wizard's second step (#1581, epic #1503), as the AngularJS
-// `launch-activity-step` component did it (#972): which of the design's AI
+// The launch wizard's second step (#1581, epic #1503, #972): which of the design's AI
 // services can run (GET /designs/:id/ai-services, the names from the
 // listing, the installation's registered ids, #1458), the AI services switch
 // (#970), the time mode (#1109), and the launch: GET /designs/:id/valid,

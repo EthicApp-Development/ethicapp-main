@@ -50,8 +50,7 @@ function useAvatarChoice() {
 }
 
 /**
- * The profile page's state and actions (#1583, epic #1503), as the AngularJS
- * ProfileController kept them: the profile and the languages, read once;
+ * The profile page's state and actions (#1583, epic #1503): the profile and the languages, read once;
  * the form; the chosen picture; the save, which sends the picture with the
  * fields, switches the app's language to the saved one and hands the saved
  * profile to the shell; and the password reset request. One notice at a

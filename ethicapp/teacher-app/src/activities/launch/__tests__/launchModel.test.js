@@ -1,7 +1,6 @@
 // @vitest-environment node
-// The launch wizard's plain functions (#1581): the step in the URL, as the
-// AngularJS wizard's stepFromSearch, and the list, preview and route
-// preselection of step 1.
+// The launch wizard's plain functions (#1581): the step in the URL, and the
+// list, preview and route preselection of step 1.
 import { describe, expect, it } from 'vitest';
 import { LAUNCH_LIST_PAGE_SIZE, designPreview, findDesign, launchList, routePreselection, serviceNamer } from '../launchDesigns.js';
 import {

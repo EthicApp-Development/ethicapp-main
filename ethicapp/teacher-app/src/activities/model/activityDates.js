@@ -68,8 +68,7 @@ function calendarDaysBetween(dayFormat, time, now) {
 
 /**
  * The UI language a translator is using, or the one it is loading, else
- * "en_US". `translate` is anything with `use()` and `proposedLanguage()`,
- * the shape of angular-translate's `$translate`.
+ * "en_US". `translate` is anything with `use()` and `proposedLanguage()`.
  * @returns {string}
  */
 export function uiLanguageOf(translate) {

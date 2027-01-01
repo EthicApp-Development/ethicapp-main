@@ -169,8 +169,7 @@ function LoadFailed({ onRetry }) {
 }
 
 /**
- * Step 1 (#1581): choose a design, as the AngularJS wizard's first step
- * (#971). The teacher's launchable designs with a search, the count and the
+ * Step 1 (#1581, #971): choose a design. The teacher's launchable designs with a search, the count and the
  * designs left out for their errors, the preview of the chosen one, and the
  * action bar with "Cancel" and "Next".
  *

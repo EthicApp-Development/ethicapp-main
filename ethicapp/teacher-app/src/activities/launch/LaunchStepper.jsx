@@ -11,7 +11,7 @@ function StepText({ name, hint }) {
 }
 
 /**
- * The wizard's two steps (#1581), as the AngularJS stepper: step 1, done in
+ * The wizard's two steps (#1581): step 1, done in
  * step 2, is a button back to it, with the chosen design's title.
  */
 export default function LaunchStepper({ step, chosenTitle, usesAiServices, onChooseStep }) {

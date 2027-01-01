@@ -6,8 +6,7 @@ import { activityLaunchTarget } from '../model/index.js';
 
 /**
  * The page of a teacher with no activities yet (#1579, epic #1503), in place
- * of "En curso", as the AngularJS `activities-empty-page` component (#1053,
- * frame E): what an activity is, then the steps to a first one. "Prepara un
+ * of "En curso" (#1053, frame E): what an activity is, then the steps to a first one. "Prepara un
  * diseño" is left out when the teacher already has a design ready to launch
  * (`showDesignStep`, from designStepNeeded); the remaining step then has no
  * number. The home (#1584) can show it too.

@@ -2,8 +2,8 @@ import { useTranslation } from '../../i18n/useTranslation.js';
 
 /**
  * What the Activities page (#1579) and the home (#1584) show when GET
- * /activities fails, with a retry. The AngularJS catalog answered an empty
- * list instead, and the pages then showed the empty page.
+ * /activities fails, with a retry, so a failed load is never shown as a
+ * teacher with no activities.
  *
  * - `onRetry()`: loads the activities again.
  */

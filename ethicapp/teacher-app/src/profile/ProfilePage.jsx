@@ -155,8 +155,8 @@ function PasswordSection({ email, onOpen }) {
 }
 
 /**
- * The teacher's profile page (#1583, epic #1503), the React port of the
- * AngularJS `#!/profile`: the picture, name, gender and preferred language,
+ * The teacher's profile page (#1583, epic #1503) at /teacher/profile: the
+ * picture, name, gender and preferred language,
  * saved together without reCAPTCHA; the password reset request; and the
  * takeout export and import sections (#1582). Saving switches the app's
  * language to the saved one, and the shell's top bar shows the saved name

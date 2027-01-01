@@ -3,8 +3,7 @@ import { useEffect, useState } from 'react';
 import { useLatest } from '../../dashboard/bar/useLatest.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 
-// How long typing pauses before the search goes into the URL, as the
-// AngularJS page's `ng-model-options="{ debounce: 250 }"`.
+// How long typing pauses before the search goes into the URL.
 export const SEARCH_DEBOUNCE_MS = 250;
 
 /**
@@ -77,8 +76,8 @@ function StatusChips({ chips, onSelect }) {
 }
 
 /**
- * The filter bar of a tab with activities (#1579, epic #1503), as the
- * AngularJS page's (#1051): the search, in every tab, and the status chips
+ * The filter bar of a tab with activities (#1579, epic #1503, #1051): the
+ * search, in every tab, and the status chips
  * of "En curso" (activitiesTabView's `chips`), both in the URL.
  *
  * - `query`, `onQueryChange(text)`, `chips` (none outside "En curso"),

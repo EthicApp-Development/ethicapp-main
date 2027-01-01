@@ -33,7 +33,7 @@ async function rejectionOf(promise) {
 }
 
 describe('createApiClient requests', () => {
-  it('sends the session cookie and $http\'s Accept header, and resolves to the JSON body', async () => {
+  it('sends the session cookie and the Accept header, and resolves to the JSON body', async () => {
     const { client, fetch } = clientAnswering(jsonResponse(200, { success: true, data: { id: 7 } }));
 
     await expect(client.get('/users/profile')).resolves.toEqual({ success: true, data: { id: 7 } });
@@ -297,7 +297,7 @@ function uploadClient() {
 }
 
 describe('createApiClient upload', () => {
-  it('posts the body as it is with $http\'s Accept header, reports progress and resolves to the JSON body', async () => {
+  it('posts the body as it is with the Accept header, reports progress and resolves to the JSON body', async () => {
     const { client, xhrs } = uploadClient();
     const onProgress = vi.fn();
     const form = new FormData();

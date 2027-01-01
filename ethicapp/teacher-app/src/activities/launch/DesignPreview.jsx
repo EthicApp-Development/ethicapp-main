@@ -71,8 +71,7 @@ function previewDates(preview, t) {
 }
 
 /**
- * The preview of the design chosen in step 1 (#1581), as the AngularJS
- * `launch-design-preview` component drew it (#971): its phases, its case,
+ * The preview of the design chosen in step 1 (#1581, #971): its phases, its case,
  * and when it was created and last launched. From 1200 px it is a panel next
  * to the list; below, it fills the selected row (`inline`), without the
  * title, chips and case the row already shows. "View case" and "View design"

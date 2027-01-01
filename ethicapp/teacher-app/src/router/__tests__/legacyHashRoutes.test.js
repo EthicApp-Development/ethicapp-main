@@ -1,8 +1,7 @@
-// Old `/home#!<route>` links in the React app (#1622, epic #1506): the table
-// of AngularJS hash routes that became React pages, the React route each
-// fragment names, and its replacement before the router reads the URL. The
-// table and its cases come from the AngularJS redirects
-// (react-route-redirects.js).
+// Old `/home#!<route>` links, from the former AngularJS teacher app, in the
+// React app (#1622, epic #1506): the table of old hash routes that have a
+// React page, the React route each fragment names, and its replacement
+// before the router reads the URL.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   LEGACY_HASH_ROUTES,
@@ -16,7 +15,7 @@ const PORTED_ROUTES = ['/', '/activities', '/activities/new', '/activities/new/:
   '/cases/new', '/cases/:id/edit', '/cases/:id'];
 
 describe('LEGACY_HASH_ROUTES', () => {
-  it('holds every AngularJS route ported to React, each to the React route of the same path', () => {
+  it('holds every old hash route with a React page, each to the React route of the same path', () => {
     expect(LEGACY_HASH_ROUTES).toEqual(PORTED_ROUTES.map((route) => ({ hashRoute: route, reactRoute: route })));
     expect(Object.isFrozen(LEGACY_HASH_ROUTES)).toBe(true);
     expect(LEGACY_HASH_ROUTES.every((entry) => Object.isFrozen(entry))).toBe(true);
@@ -85,7 +84,7 @@ describe('reactRouteForLegacyHash', () => {
     expect(reactRouteForLegacyHash('#!/cases/7?tab=x#notes')).toBe('/cases/7?tab=x#notes');
   });
 
-  it('ignores one trailing slash, as ngRoute did', () => {
+  it('ignores one trailing slash', () => {
     expect(reactRouteForLegacyHash('#!/cases/?tab=archived')).toBe('/cases?tab=archived');
     expect(reactRouteForLegacyHash('#!/designs/42/')).toBe('/designs/42');
   });
@@ -95,7 +94,7 @@ describe('reactRouteForLegacyHash', () => {
     expect(reactRouteForLegacyHash('#!/activities/12/reports?x=1', routes)).toBe('/reports/12?x=1');
   });
 
-  it('sends the AngularJS error pages to the home, without their query', () => {
+  it('sends the old error pages to the home, without their query', () => {
     expect(reactRouteForLegacyHash('#!/error/404')).toBe('/');
     expect(reactRouteForLegacyHash('#!/error/500/2')).toBe('/');
     expect(reactRouteForLegacyHash('#!/error/403?x=1')).toBe('/');

@@ -54,8 +54,7 @@ function OngoingCounts({ ongoing, links }) {
 }
 
 /**
- * The home's activities (#1584, epic #1503), the React port of the AngularJS
- * home's (HomeActivitiesController and home.html, epic #1093):
+ * The home's activities (#1584, epic #1503, epic #1093):
  * "Actividades en curso", the five newest activities that are not finished,
  * and "Terminadas recientemente", the three newest finished ones, in the
  * Activities page's table with its row actions and notices
@@ -64,8 +63,7 @@ function OngoingCounts({ ongoing, links }) {
  * A teacher with no activities sees the Activities page's empty page; one
  * with activities but none in progress sees one line with "Lanzar
  * actividad"; the finished section is left out when there are no finished
- * activities. A failed load has its own message with a retry, where the
- * AngularJS catalog answered an empty list.
+ * activities. A failed load has its own message with a retry.
  *
  * - `services`: `{ activitiesApi, designsApi }`, as the Activities page
  *   takes them (activitiesPageServices.js).
@@ -76,8 +74,7 @@ export default function HomeActivities({ services }) {
   const ongoingTitleId = useId();
   const finishedTitleId = useId();
   const list = useActivitiesList(services);
-  // The home is not a tab of Actividades. As on the AngularJS home, its rows
-  // count as Terminadas: after archiving, the notice offers "Ver Archivadas",
+  // The home is not a tab of Actividades. Its rows count as Terminadas: after archiving, the notice offers "Ver Archivadas",
   // which opens that tab of the Activities page; after "Deshacer" the
   // activity is back in the finished section, so no "Ver en Terminadas".
   const actions = useActivityRowActions({

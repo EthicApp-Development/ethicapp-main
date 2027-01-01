@@ -16,11 +16,10 @@ function useRouteCollapsesSidebar() {
 }
 
 /**
- * The React teacher shell (#1511, epic #1501), a copy of the AngularJS shell
- * (backend/views/home.ejs, custom.css): the top bar, the sidebar, the session
- * expiry notice and the page in `<main>`.
+ * The teacher shell (#1511, epic #1501): the top bar, the sidebar, the
+ * session expiry notice and the page in `<main>`.
  *
- * The toggle works as the AngularJS one does: one press flips both the
+ * One press of the toggle flips both the
  * icons-only sidebar of wide viewports and the sliding sidebar of narrow
  * ones; the backdrop, a section link and Escape close the sliding sidebar.
  */

@@ -28,7 +28,7 @@ export default mergeConfig(
       environment: 'happy-dom',
       // The app's tests, and the `*.test.{js,jsx}` tests of frontend-shared/,
       // among them the rich text editor's (#1550), whose only user is this
-      // app since the AngularJS editor went (#1561). The other shared
+      // app (#1561). The other shared
       // `*.node-test.mjs` files stay on the Node test runner, run by
       // ethicapp-student/frontend.
       include: ['src/**/*.test.{js,jsx}', '../../frontend-shared/**/*.test.{js,jsx}'],

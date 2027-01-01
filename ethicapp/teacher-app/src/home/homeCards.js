@@ -1,6 +1,5 @@
-// The home's launcher (#1584, epic #1503): the six cards of the AngularJS
-// home (home.html, epic #1093), in its order, each with its photo and where
-// it leads. The targets come from the pages' own target functions
+// The home's launcher (#1584, epic #1503, epic #1093): the six cards in
+// their order, each with its photo and where it leads. The targets come from the pages' own target functions
 // (designLinks.js, activities/model/activityLinks.js, cases/caseLinks.js),
 // all of them React routes.
 import { casesLibraryTarget, newCaseTarget } from '../cases/caseLinks.js';

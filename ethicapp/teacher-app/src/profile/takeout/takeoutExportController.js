@@ -1,13 +1,11 @@
-// What "Download my data" does (#1582, a port of the AngularJS
-// TakeoutSectionController of components/takeout-section.component.js,
-// epic #1296): it reads the teacher's latest request when it starts and,
+// What "Download my data" does (#1582, epic #1296): it reads the teacher's latest request when it starts and,
 // while a package is built, asks again every TAKEOUT_POLL_INTERVAL_MS. A
 // poll is scheduled only once the previous request settles, so polls never
 // overlap, and none is left behind once the section stops.
 //
 // A ready package that expires while the section is open stops offering its
-// download: the AngularJS digest read the clock on every change, so here a
-// timer renders the section again at the expiry.
+// download: a timer renders the section again at the expiry, since nothing
+// else changes then.
 //
 // An administrator viewing the account sees the status, but the API refuses
 // the request (IMPERSONATION_NOT_ALLOWED); the section says so.

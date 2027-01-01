@@ -1,10 +1,8 @@
 // Bootstrap 5 with EthicApp's blue as its primary and link colour (#1595),
-// then the teacher shell (#1511), a copy of the AngularJS shell's rules, and
-// the activity dashboard (#1527).
+// then the teacher shell (#1511) and the activity dashboard (#1527).
 //
-// The blue is the AngularJS shell's (custom.css
-// `--teacher-link-color`, teacher-shell.scss `$link-color`) and the student
-// app's (`--ea-primary` in ethicapp-student/frontend/src/styles/student.css).
+// The blue is the teacher shell's (teacher-shell.scss `$link-color`) and the
+// student app's (`--ea-primary` in ethicapp-student/frontend/src/styles/student.css).
 // Bootstrap derives the rest from it: the link hover colour, the buttons'
 // hover and active shades, the focus ring, the form controls' checked and
 // focus colours, and the subtle background, border and emphasis shades. The

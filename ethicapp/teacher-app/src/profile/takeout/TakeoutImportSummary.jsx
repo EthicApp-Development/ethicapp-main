@@ -85,8 +85,7 @@ function DesignRow({ row }) {
 }
 
 /**
- * The summary of a completed import (#1582), as the AngularJS section drew
- * it: the totals per outcome for cases, designs and activities, then each
+ * The summary of a completed import (#1582): the totals per outcome for cases, designs and activities, then each
  * case and design with its outcome, reasons and details.
  * @param {{ summary: object }} props - A view of takeoutImportSummaryView.
  */

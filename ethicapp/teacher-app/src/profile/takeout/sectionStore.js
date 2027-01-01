@@ -1,8 +1,7 @@
 // The small store the two takeout sections keep their state in (#1582): a
 // plain object replaced on each change, which React reads with
 // useSyncExternalStore (useSectionController.js). The sections' controllers
-// update it from promises and timers, outside React, as the AngularJS
-// controllers updated their `vm`.
+// update it from promises and timers, outside React.
 
 /**
  * @template T

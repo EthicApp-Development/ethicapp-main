@@ -4,7 +4,7 @@ import { useTranslation } from '../../i18n/useTranslation.js';
 const SUMMARY_ID = 'launch-step-time-summary';
 
 /**
- * The time mode of step 2 (#1581), as the AngularJS step drew it (#1109):
+ * The time mode of step 2 (#1581, #1109):
  * shown only for a design with phase durations, with how many phases have
  * one and their planned total, and the three modes, soft preselected.
  *

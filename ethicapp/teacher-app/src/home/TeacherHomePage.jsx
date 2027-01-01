@@ -6,9 +6,8 @@ import '../activities/list/activities-page.scss';
 import './teacher-home.scss';
 
 /**
- * The teacher's home (#1584, epic #1503) at /teacher/, where sign-in lands:
- * the React port of the AngularJS home `#!/` (home.html, epic #1093), which
- * follows docs/design/teacher-home/. The title "Taller del Docente" and its
+ * The teacher's home (#1584, epic #1503, epic #1093) at /teacher/, where
+ * sign-in lands, which follows docs/design/teacher-home/. The title "Taller del Docente" and its
  * intro, the launcher's six cards, then the ongoing and recently finished
  * activities.
  *

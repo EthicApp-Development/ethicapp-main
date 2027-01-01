@@ -3,8 +3,8 @@ import ModalDialog from '../dashboard/corrections/ModalDialog.jsx';
 import { useTranslation } from '../i18n/useTranslation.js';
 
 /**
- * Asks before emailing a password reset link to `email` (#1583), as the
- * AngularJS page's dialog did, without its reCAPTCHA. "Accept" sends the
+ * Asks before emailing a password reset link to `email` (#1583), without a
+ * reCAPTCHA. "Accept" sends the
  * request and closes the dialog once it is sent; a failure keeps the dialog
  * open with its message. "Cancel", the close button and Escape close it.
  *

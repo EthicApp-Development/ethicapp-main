@@ -61,8 +61,7 @@ function StateLine({ state }) {
 }
 
 /**
- * The AI services card of step 2 (#1581), as the AngularJS step drew it
- * (#972, #970): with services that can run, the switch that turns them off
+ * The AI services card of step 2 (#1581, #972, #970): with services that can run, the switch that turns them off
  * for this activity; the services by phase; and the "not available" notice
  * for those that cannot run.
  *

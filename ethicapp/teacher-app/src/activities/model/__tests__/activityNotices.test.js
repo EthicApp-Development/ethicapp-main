@@ -35,7 +35,7 @@ describe('archiveChangeNotice', () => {
     expect(restoredAtHome.actions.map((action) => action.id)).toEqual(['show-finished']);
   });
 
-  it('keeps the copy notice of the AngularJS pages', () => {
+  it('confirms a copied code', () => {
     expect(codeCopiedNotice()).toMatchObject({ messageKey: 'activities_notice_code_copied', tone: 'success' });
   });
 });

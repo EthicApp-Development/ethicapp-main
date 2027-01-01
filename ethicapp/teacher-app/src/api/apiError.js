@@ -1,9 +1,8 @@
 // The typed error of the teacher app's API client (#1510, epic #1501).
 //
 // Every failed call rejects with an ApiError whose `kind` is one of the
-// shared API_ERROR_KINDS. The kinds follow the AngularJS app's session expiry
-// interceptor (session-expiry.service.js)
-// and the NGINX edge: a 401 from anywhere, or an HTML page delivered to an API
+// shared API_ERROR_KINDS. The kinds follow the backend and the NGINX edge:
+// a 401 from anywhere, or an HTML page delivered to an API
 // call, means the session expired; 403 is a refusal; 502, 503 and 504, or the
 // edge's {"status":"unavailable"}, are an outage. Any other answer is the
 // application's own, and keeps its JSON body and its `code` (for example

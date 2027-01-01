@@ -7,8 +7,7 @@
 // read again what they may have missed. The first `connect` is not a
 // reconnect: Socket.IO sends the joins emitted before it once it connects.
 //
-// Unlike the AngularJS dashboard's tracker (socket-rooms.js, removed with it
-// in #1535), rooms are counted: several components may hold the same room, and it is
+// Rooms are counted: several components may hold the same room, and it is
 // left only when the last one releases it.
 
 /**

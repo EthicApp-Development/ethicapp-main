@@ -42,13 +42,12 @@ function ExportStatus({ status, request, errorKey }) {
 }
 
 /**
- * "Download my data" (#1582, epic #1503), a port of the AngularJS
- * `takeout-section` component (epic #1296): the notice about what the
+ * "Download my data" (#1582, epic #1503, epic #1296): the notice about what the
  * package holds, always shown, then the status of the latest request with its
  * action: request, wait, download, request again after a failure or once the
  * package expired. Status changes are announced politely.
  *
- * The React profile page mounts it (#1583, ProfilePage.jsx).
+ * The profile page mounts it (#1583, ProfilePage.jsx).
  * @param {{ api?: object, now?: () => number }} props - The takeout API
  *     (takeoutApi.js) and the clock, for tests.
  */

@@ -1,20 +1,18 @@
 // The Activities page's state in the URL (#1578, epic #1503): its tab
 // (`?tab=finished|archived`), the status filter of "En curso"
-// (`?status=not-started|in-progress`) and the search (`?q=`), as the
-// AngularJS page kept them (activitiesTable.js and activitiesFilters.js,
-// its helpers, moved here in #1585).
+// (`?status=not-started|in-progress`) and the search (`?q=`), read and
+// written by activitiesTable.js and activitiesFilters.js (#1585).
 // Defaults are left out of the URL: "En curso", "Todas" and no search.
 //
-// How the page changes them, as the AngularJS page does: a tab adds a
+// How the page changes them: a tab adds a
 // history entry and clears the filters; a status chip adds a history entry;
 // typing replaces the entry instead of adding one per word. Each change is
 // `{ params, replace }`, `params` the URL parameters to set (a null value
 // removes one), for the router's `setSearchParams`, as the designs
 // library's useLibraryQuery.js does.
 //
-// The AngularJS page removed its own parameters when the teacher left it,
-// which also stripped the query of a hash bookmark opened from it (#1576).
-// A React route keeps its own query, so nothing here removes them.
+// A route keeps its own query, so nothing here removes the parameters when
+// the teacher leaves the page (#1576).
 import { tabFromSearch, tabSearchValue } from './activitiesTable.js';
 import {
   queryFromSearch,
