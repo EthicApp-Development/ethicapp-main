@@ -76,11 +76,11 @@ app.use((req, res, next) => {
   const testUserId = Number(req.get('X-Test-User-Id') || 0);
   req.user = testUserId
     ? {
-        id: testUserId,
-        role: req.get('X-Test-User-Role') || 'A',
-        email: req.get('X-Test-User-Email'),
-        sessionVersion: 1
-      }
+      id: testUserId,
+      role: req.get('X-Test-User-Role') || 'A',
+      email: req.get('X-Test-User-Email'),
+      sessionVersion: 1
+    }
     : undefined;
   if (req.user) {
     // The session policy record a sign-in writes, last seen
