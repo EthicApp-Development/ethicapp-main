@@ -33,6 +33,6 @@ export async function getPhaseNumberByPhaseId(phaseId) {
         return result.number;
     } catch (error) {
         console.error(`Error in getPhaseNumberByPhaseId for phaseId=${phaseId}:`, error);
-        throw new Error(`Unable to fetch phase number for ID: ${phaseId}`);
+        throw new Error(`Unable to fetch phase number for ID: ${phaseId}`, { cause: error });
     }
 }

@@ -240,7 +240,7 @@ test("the room's topic list is a row no agent wrote", async () => {
     assert.equal(topics.external_service_id, SERVICE_ID);
 
     // Both export as empty fields.
-    const [header, ...lines] = report.csv.replace(/^﻿/u, "").trimEnd().split("\n").map(parseCsvLine);
+    const [header, ...lines] = report.csv.replace(/^\uFEFF/u, "").trimEnd().split("\n").map(parseCsvLine);
     const fields = lines[report.rows.indexOf(topics)];
     assert.equal(fields[header.indexOf("author_name")], "");
     assert.equal(fields[header.indexOf("external_agent_id")], "");

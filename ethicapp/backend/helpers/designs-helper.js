@@ -66,7 +66,7 @@ export async function getDesignById(id) {
     } catch (error) {
         // Log and rethrow the error for handling by the caller
         console.error("Error fetching design by ID:", error);
-        throw new Error("Unable to fetch design.");
+        throw new Error("Unable to fetch design.", { cause: error });
     }
 }
 

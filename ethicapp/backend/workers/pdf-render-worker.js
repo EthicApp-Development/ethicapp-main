@@ -47,7 +47,9 @@ async function assertCommandAvailable(command, args) {
     try {
         await execFileAsync(command, args, { timeout: 5000 });
     } catch (error) {
-        throw new Error(`Required PDF rendering command is unavailable: ${command}. ${error.message}`);
+        throw new Error(`Required PDF rendering command is unavailable: ${command}. ${error.message}`, {
+            cause: error,
+        });
     }
 }
 
