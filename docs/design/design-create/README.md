@@ -194,4 +194,14 @@ These have no key yet; the follow-up adds them in `es_CL` and `en_US`: "Crear di
 
 ## Decisions
 
-None yet. The teacher records the answers here, dated, and the follow-up issue that builds the page is opened from them.
+2027-01-01. The teacher accepted the proposal as drawn: every recommendation above is the decision.
+
+1. A short create page in the case editor's style (option a).
+2. The case is chosen with the inline search, with richer results, the recent cases on focus and a preview of the chosen case (option a).
+3. A new design starts in the chosen case's language until the teacher picks one; otherwise in the profile's language (option b).
+4. Only a new design on this page, with a pointer to the library's "Duplicar" and "Importar" (option a).
+5. Help text under each field and "Después de crear" beside the form replace "Indicaciones" (option a).
+6. The button reads "Crear diseño", in the bar and at the end of the form (option b).
+7. Leaving with unsaved changes asks first, as the case editor does (option b).
+8. The editor replaces the create page in the history (option b).
+9. No section index (option b).
