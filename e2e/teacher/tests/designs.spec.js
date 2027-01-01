@@ -706,15 +706,15 @@ test.describe("design editor", () => {
         await first.expectOpen();
         await expect(designs.questionTab(first.code)).toHaveAttribute("aria-selected", "true");
 
-        // Open cards drag by their handle: 1, 2, 3 → 3, 1, 2.
-        await third.dragBefore(first);
-        await expect(first.textField).toHaveText("Question three");
-        await expect(third.textField).toHaveText(edited);
+        // Open cards drag by their handle: 1, 2, 3 → 2, 1, 3.
+        await second.dragBefore(first);
+        await expect(first.textField).toHaveText(edited);
+        await expect(second.textField).toHaveText("Question one");
         await designs.saveChanges();
 
         const { items } = (await api.getDesign(teacherApi, designId)).design.phases[0];
-        expect(items.map(item => item.key)).toEqual([three.key, one.key, two.key]);
-        expect(items[2].definition.q_text).toBe(edited);
+        expect(items.map(item => item.key)).toEqual([two.key, one.key, three.key]);
+        expect(items[0].definition.q_text).toBe(edited);
 
         // A reload opens every card again.
         await page.reload();

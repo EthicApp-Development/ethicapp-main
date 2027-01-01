@@ -638,7 +638,8 @@ class DesignQuestion {
 
     /**
      * Drags the card by its handle onto the upper half of `other`'s card,
-     * which places it before.
+     * which places it before. Both must fit in the viewport: a synthetic
+     * drag does not scroll the phase area.
      */
     async dragBefore(other) {
         await this.dragHandle.dragTo(other.card, { targetPosition: { x: 24, y: 8 } });
