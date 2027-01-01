@@ -47,3 +47,19 @@ export function closeDisclosure(openKeys, key) {
 export function disclosureKeyAction(key, expanded) {
   return expanded && (key === 'Escape' || key === 'Esc') ? 'close' : null;
 }
+
+/**
+ * Closes an open disclosure on Escape, pressed on its button or inside it:
+ * the key's default action and its propagation stop, so an enclosing dialog
+ * or disclosure stays open.
+ * @param {{ key: string, preventDefault: Function, stopPropagation: Function }} event
+ * @param {boolean} expanded
+ * @param {Function} onClose
+ */
+export function handleDisclosureKeyDown(event, expanded, onClose) {
+  if (disclosureKeyAction(event.key, expanded) === 'close') {
+    event.preventDefault();
+    event.stopPropagation();
+    onClose();
+  }
+}

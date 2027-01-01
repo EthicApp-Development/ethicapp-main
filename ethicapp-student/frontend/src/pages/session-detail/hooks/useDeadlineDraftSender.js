@@ -4,6 +4,7 @@ import { errorLogDetails } from '../../../utils/logDetails.js';
 import { createDraftOutcomeStore, unsentDrafts } from '../../../utils/phaseDrafts.js';
 import { itemInstanceIdOf, phaseItems } from '@ethicapp/shared/participant-items/phaseItems.js';
 import { isPhaseRestart } from '../activityChanges.js';
+import { useLatest } from './useLatest.js';
 import {
   createDeadlineDraftSender,
   createPhaseRestartRetirement,
@@ -79,16 +80,13 @@ export function useDeadlineDraftSender({
   const loadedPhaseIdsRef = useRef(new Set());
   const senderRef = useRef(null);
   const retirementRef = useRef(null);
-  const phasesRef = useRef(phases);
-  const dependenciesRef = useRef({ submitActivityResponse, loadFullState });
+  const phasesRef = useLatest(phases);
+  const dependenciesRef = useLatest({ submitActivityResponse, loadFullState });
   const activeSessionId = positiveInteger(sessionId);
   const activeUserId = positiveInteger(userId);
   const scopeKey = `${activeUserId}:${activeSessionId}`;
   const canKeep = Boolean(canRestore) && activeSessionId !== null && activeUserId !== null;
   const isActive = canKeep && Boolean(enabled);
-
-  phasesRef.current = phases;
-  dependenciesRef.current = { submitActivityResponse, loadFullState };
 
   const scopeOf = useCallback((phaseId) => ({
     userId: activeUserId,
@@ -102,11 +100,18 @@ export function useDeadlineDraftSender({
     store.save(scopeOf(phaseId), storedOutcomeRecord(record));
   }, [scopeOf, store]);
 
-  // Another activity or user starts from nothing.
+  // Another activity or user starts from nothing: the outcomes shown are
+  // dropped while rendering, so the last activity's notice never shows in the
+  // new one, and the records the sender reads once the render commits.
+  const [recordsScopeKey, setRecordsScopeKey] = useState(scopeKey);
+  if (recordsScopeKey !== scopeKey) {
+    setRecordsScopeKey(scopeKey);
+    setRecordsByPhaseId({});
+  }
+
   useEffect(() => {
     recordsRef.current = {};
     loadedPhaseIdsRef.current = new Set();
-    setRecordsByPhaseId({});
   }, [scopeKey]);
 
   useEffect(() => {
@@ -218,7 +223,7 @@ export function useDeadlineDraftSender({
       if (retirementRef.current === retirement) retirementRef.current = null;
       if (socket) socket.off('onPhaseTransition', handlePhaseTransition);
     };
-  }, [activeSessionId, activeUserId, applyRecord, draftsRef, isActive, scopeOf, store]);
+  }, [activeSessionId, activeUserId, applyRecord, dependenciesRef, draftsRef, isActive, phasesRef, scopeOf, store]);
 
   useEffect(() => {
     senderRef.current?.timerChanged(timer);

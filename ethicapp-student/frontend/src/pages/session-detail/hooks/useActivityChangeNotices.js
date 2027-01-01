@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { withActivityNotices, withoutActivityNotice } from '../activityChanges.js';
 
 /**
@@ -12,9 +12,13 @@ import { withActivityNotices, withoutActivityNotice } from '../activityChanges.j
 export function useActivityChangeNotices(sessionId) {
   const [notices, setNotices] = useState([]);
 
-  useEffect(() => {
+  // Dropped while rendering, so the last activity's notices never show in the
+  // new one. Object.is: a route whose id is not a number gives NaN each time.
+  const [noticesSessionId, setNoticesSessionId] = useState(sessionId);
+  if (!Object.is(noticesSessionId, sessionId)) {
+    setNoticesSessionId(sessionId);
     setNotices([]);
-  }, [sessionId]);
+  }
 
   const showNotices = useCallback((incoming) => {
     setNotices((previous) => withActivityNotices(previous, incoming));

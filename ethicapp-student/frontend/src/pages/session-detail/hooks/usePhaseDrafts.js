@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPhaseDraftStore, draftsOfPhaseItems, keepUnsavedDrafts } from '../../../utils/phaseDrafts.js';
 
 const sharedStore = createPhaseDraftStore();
@@ -36,13 +36,24 @@ export function usePhaseDrafts({ userId, sessionId, phases, enabled, store = sha
   const isActive = Boolean(enabled) && Number.isInteger(Number(userId)) && Number(userId) > 0
     && Number.isInteger(Number(sessionId)) && Number(sessionId) > 0;
 
-  draftsRef.current = draftsByPhaseId;
+  // Another activity or user starts from nothing: the page's drafts are
+  // dropped while rendering, so the last activity's never show in the new
+  // one, and the phases restored are forgotten once the render commits.
+  const [draftsScopeKey, setDraftsScopeKey] = useState(scopeKey);
+  if (draftsScopeKey !== scopeKey) {
+    setDraftsScopeKey(scopeKey);
+    setDraftsByPhaseId({});
+  }
 
-  // Another activity or user starts from nothing.
+  // The ref follows the drafts as each render commits, before the effects
+  // below and before a timer or socket event of the deadline sender reads it.
+  // keepDraftsOfPhaseItems() also writes it, ahead of the next render.
+  useLayoutEffect(() => {
+    draftsRef.current = draftsByPhaseId;
+  }, [draftsByPhaseId]);
+
   useEffect(() => {
     restoredPhaseIdsRef.current = new Set();
-    draftsRef.current = {};
-    setDraftsByPhaseId({});
   }, [scopeKey]);
 
   // Expired drafts go when an activity that keeps drafts opens.

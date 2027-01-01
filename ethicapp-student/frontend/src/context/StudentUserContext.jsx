@@ -1,9 +1,8 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { legacyUserApi } from '../api/studentApi.js';
 import { localePreference } from '../i18n/localePreference.js';
 import { toStudentUser, USER_PLACEHOLDER } from './studentProfile.js';
-
-const StudentUserContext = createContext(null);
+import { StudentUserContext } from './useStudentUser.js';
 
 function StudentUserProvider({ children }) {
   const [user, setUser] = useState(USER_PLACEHOLDER);
@@ -18,7 +17,7 @@ function StudentUserProvider({ children }) {
       setUser(nextUser);
       // The saved account preference replaces the browser language for the whole app.
       localePreference.setAccountLocale(nextUser.preferredLocale);
-    } catch (_error) {
+    } catch {
       setUser(USER_PLACEHOLDER);
     } finally {
       setLoadingUser(false);
@@ -43,14 +42,4 @@ function StudentUserProvider({ children }) {
   return <StudentUserContext.Provider value={value}>{children}</StudentUserContext.Provider>;
 }
 
-function useStudentUser() {
-  const context = useContext(StudentUserContext);
-
-  if (!context) {
-    throw new Error('useStudentUser must be used within StudentUserProvider');
-  }
-
-  return context;
-}
-
-export { StudentUserProvider, useStudentUser };
+export { StudentUserProvider };
