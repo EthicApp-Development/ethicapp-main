@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design Create Page Wireframes</title>
+<style>
+  /* The page around the frames. */
+  :root {
+    --doc-ink: #2b2b2b; --doc-muted: #6b6b6b; --doc-paper: #ffffff; --doc-page: #d9dde3;
+    --note: #c2410c; --fold: #d61f69;
+    /* The React teacher app: Bootstrap 5 with EthicApp's blue as primary (teacher-app.scss). */
+    --primary: #2649ec; --primary-dark: #071c78; --primary-soft: rgba(38, 73, 236, .1); --primary-ink: #ffffff;
+    --body: #f5f7ff; --surface: #ffffff; --ink: #212529; --muted: #6c757d; --border: #dee2e6; --input: #ced4da;
+    --nav-ink: #5f6b85; --readonly: #e9ecef; --subtle: #f1f3f9;
+    --danger: #dc3545; --danger-soft: #f8d7da; --danger-ink: #842029;
+    --warning-soft: #fff3cd; --warning-line: #ffe69c; --warning-ink: #664d03;
+    --info-soft: #e7ecff; --info-line: #b9c6fb; --info-ink: #1b2f8f;
+    --success: #198754; --success-soft: #d1e7dd;
+    --topbar: linear-gradient(90deg, #f7faff 0%, #eef4ff 42%, #dfe9ff 100%);
+    --active: linear-gradient(135deg, #2649ec 0%, #526df0 100%);
+    --shade: rgba(7, 28, 120, .35);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --doc-ink: #e6e6e6; --doc-muted: #a9a9a9; --doc-paper: #232323; --doc-page: #15171a; --note: #ff9a5c; --fold: #ff6fae;
+      --primary: #6f8bff; --primary-dark: #c9d3ff; --primary-soft: rgba(111, 139, 255, .16); --primary-ink: #0b1230;
+      --body: #12151d; --surface: #1c2030; --ink: #e3e6ee; --muted: #9aa3b5; --border: #343a4e; --input: #454c63;
+      --nav-ink: #aab3c8; --readonly: #2a2f40; --subtle: #232838;
+      --danger: #ff7b86; --danger-soft: #45222a; --danger-ink: #ffb3ba;
+      --warning-soft: #3d3418; --warning-line: #6b5a1e; --warning-ink: #ffe08a;
+      --info-soft: #1f2748; --info-line: #3a4a8f; --info-ink: #c3ceff;
+      --success: #63c58f; --success-soft: #1d3a2c;
+      --topbar: linear-gradient(90deg, #1a1f30 0%, #1d2440 100%);
+      --active: linear-gradient(135deg, #3f5ef0 0%, #5c75f2 100%);
+      --shade: rgba(0, 0, 0, .55);
+    }
+  }
+  :root[data-theme="dark"] {
+    --doc-ink: #e6e6e6; --doc-muted: #a9a9a9; --doc-paper: #232323; --doc-page: #15171a; --note: #ff9a5c; --fold: #ff6fae;
+    --primary: #6f8bff; --primary-dark: #c9d3ff; --primary-soft: rgba(111, 139, 255, .16); --primary-ink: #0b1230;
+    --body: #12151d; --surface: #1c2030; --ink: #e3e6ee; --muted: #9aa3b5; --border: #343a4e; --input: #454c63;
+    --nav-ink: #aab3c8; --readonly: #2a2f40; --subtle: #232838;
+    --danger: #ff7b86; --danger-soft: #45222a; --danger-ink: #ffb3ba;
+    --warning-soft: #3d3418; --warning-line: #6b5a1e; --warning-ink: #ffe08a;
+    --info-soft: #1f2748; --info-line: #3a4a8f; --info-ink: #c3ceff;
+    --success: #63c58f; --success-soft: #1d3a2c;
+    --topbar: linear-gradient(90deg, #1a1f30 0%, #1d2440 100%);
+    --active: linear-gradient(135deg, #3f5ef0 0%, #5c75f2 100%);
+    --shade: rgba(0, 0, 0, .55);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 16px 64px; background: var(--doc-page); color: var(--doc-ink);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .doc { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 40px 0 6px; }
+  .lede { color: var(--doc-muted); margin: 0 0 16px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--doc-muted); margin: 8px 0 0; }
+  .legend span::before { content: ""; display: inline-block; width: 18px; height: 0; border-top: 2px dashed var(--fold); vertical-align: middle; margin-right: 6px; }
+  .legend span.note::before { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--note); }
+  .pending { background: var(--doc-paper); border-left: 4px solid var(--note); border-radius: 6px; padding: 10px 16px; font-size: 14px; margin: 12px 0 0; }
+  .notes { background: var(--doc-paper); border-radius: 6px; padding: 12px 18px 12px 36px; margin: 12px 0 0; font-size: 14px; }
+  .notes li { margin: 4px 0; }
+  .notes li::marker { color: var(--note); font-weight: 700; }
+  body.solo { padding: 0; background: var(--doc-paper); }
+  body.solo .doc > :not(.solo-host) { display: none; }
+  body.solo .doc { max-width: none; }
+
+  /* A frame draws a viewport at its real pixel size, scaled down to fit. */
+  .frame-wrap { position: relative; overflow: hidden; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.25); background: var(--doc-paper); margin-top: 10px; }
+  .frame { position: absolute; top: 0; left: 0; transform-origin: 0 0; background: var(--body); overflow: hidden; }
+  .fold { position: absolute; left: 0; right: 0; border-top: 3px dashed var(--fold); z-index: 40; }
+  .fold::after { content: attr(data-label); position: absolute; right: 8px; top: -26px; background: var(--fold); color: #fff; font-size: 18px; padding: 2px 8px; border-radius: 4px; }
+  .n { position: absolute; width: 34px; height: 34px; border-radius: 50%; background: var(--note); color: #fff; font: 700 18px/34px sans-serif; text-align: center; z-index: 45; }
+
+  /* The React shell (teacher-shell.scss): top bar 68 px, sidebar 244 px or 76 px with icons. */
+  .wf { color: var(--ink); font: 16px/1.5 Nunito, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .topbar { position: absolute; left: 0; right: 0; top: 0; height: 68px; background: var(--topbar); box-shadow: 0 4px 18px rgba(7, 28, 120, .08); display: flex; align-items: center; gap: 18px; padding: 0 28px; z-index: 6; color: var(--primary-dark); }
+  .topbar .logo { font-size: 30px; font-weight: 800; color: var(--primary); letter-spacing: -.5px; }
+  .topbar .grow { flex: 1; }
+  .topbar .me { color: var(--primary); font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .topbar .avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--border); }
+  .sidebar { position: absolute; left: 0; top: 68px; bottom: 0; width: 244px; background: var(--surface); box-shadow: 7px 0 25px rgba(7, 28, 120, .08); padding: 28px 16px; z-index: 5; }
+  .sidebar .it { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 12px 14px; border-radius: 12px; color: var(--nav-ink); margin: 0 0 8px; white-space: nowrap; }
+  .sidebar .it i { font-style: normal; width: 22px; text-align: center; color: var(--primary); }
+  .sidebar .it.on { background: var(--active); color: #fff; }
+  .sidebar .it.on i { color: #fff; }
+  .sidebar.icons { width: 76px; padding: 28px 12px; }
+  .sidebar.icons .it { justify-content: center; padding: 12px 10px; }
+  .sidebar.icons .it span { display: none; }
+  .content { position: absolute; top: 68px; right: 0; }
+
+  /* The editor bar, sticky at the top of the content (CaseEditorBar). */
+  .ebar { position: absolute; left: 0; right: 0; top: 0; height: 64px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; padding: 0 24px; z-index: 4; }
+  .ebar .crumb { color: var(--primary); white-space: nowrap; }
+  .ebar .sep { color: var(--muted); }
+  .ebar .title { font-size: 20px; font-weight: 700; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .ebar .grow { flex: 1; }
+  .ebar .state { font-size: 14px; color: var(--muted); white-space: nowrap; }
+  .ebar .state.dirty { color: var(--warning-ink); font-weight: 700; }
+  .ebar .state.err { color: var(--danger); font-weight: 700; }
+
+  /* The page under the bar: the form column and, from 1200 px, the aside. */
+  .viewport { position: absolute; left: 0; right: 0; top: 64px; bottom: 0; overflow: hidden; }
+  .scroller { position: absolute; left: 0; right: 0; top: 0; }
+  .page { padding: 24px 28px 40px; display: grid; gap: 28px; align-items: start; }
+  .formcol { min-width: 0; }
+  .after { position: absolute; top: 24px; width: 230px; font-size: 14px; color: var(--muted); }
+  .after.inline { position: static; width: auto; margin: 0 0 20px; }
+  .after h6 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .after p { margin: 0 0 10px; }
+  .after a { color: var(--primary); font-weight: 700; }
+  .after .foot { margin-top: 14px; }
+
+  /* Bootstrap 5 vocabulary, in viewport pixels. */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin: 0 0 20px; }
+  .card-h { padding: 14px 20px 0; display: flex; align-items: baseline; gap: 10px; }
+  .card-h h3 { margin: 0; font-size: 19px; font-weight: 700; }
+  .card-h .aside { margin-left: auto; font-size: 14px; color: var(--muted); }
+  .card-b { padding: 12px 20px 18px; }
+  .row { display: grid; gap: 16px; }
+  .mb { margin: 0 0 14px; }
+  .mb:last-child { margin-bottom: 0; }
+  .form-label { display: block; font-size: 15px; font-weight: 600; margin: 0 0 6px; }
+  .req { color: var(--danger); }
+  .form-control { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 12px; border: 1px solid var(--input); border-radius: 6px; background: var(--surface); font-size: 16px; overflow: hidden; white-space: nowrap; }
+  .form-control.ph { color: var(--muted); }
+  .form-control.select::after { content: "⌄"; margin-left: auto; color: var(--muted); }
+  .form-control.search::after { content: "⌕"; margin-left: auto; color: var(--muted); font-size: 18px; }
+  .form-control.focus { border-color: #94a6f6; box-shadow: 0 0 0 4px rgba(38, 73, 236, .25); }
+  .form-control.is-invalid { border-color: var(--danger); }
+  .form-control.is-invalid.focus { box-shadow: 0 0 0 4px rgba(220, 53, 69, .25); }
+  .muted { color: var(--muted); }
+  .form-text { font-size: 14px; color: var(--muted); margin-top: 4px; }
+  .form-text a, .link { color: var(--primary); font-weight: 700; }
+  .invalid-feedback { font-size: 14px; color: var(--danger); margin-top: 4px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid transparent; border-radius: 6px; font-size: 16px; white-space: nowrap; background: transparent; color: var(--ink); line-height: 1.5; }
+  .btn-sm { padding: 3px 9px; font-size: 14px; border-radius: 5px; }
+  .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+  .btn-outline-primary { border-color: var(--primary); color: var(--primary); }
+  .btn-outline-secondary { border-color: var(--muted); color: var(--muted); }
+  .btn-outline-danger { border-color: var(--danger); color: var(--danger); }
+  .btn-link { color: var(--primary); padding-left: 0; padding-right: 0; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 1px 10px; font-size: 13px; font-weight: 600; border: 1px solid var(--border); background: var(--subtle); white-space: nowrap; }
+  .badge.ok { background: var(--success-soft); border-color: transparent; color: var(--success); }
+  .badge.pri { background: var(--primary-soft); border-color: transparent; color: var(--primary); }
+  .badge .x { color: var(--muted); font-weight: 400; }
+  .alert { border: 1px solid; border-radius: 8px; padding: 12px 16px; margin: 0 0 14px; font-size: 15px; }
+  .alert-warning { background: var(--warning-soft); border-color: var(--warning-line); color: var(--warning-ink); }
+  .alert-danger { background: var(--danger-soft); border-color: transparent; color: var(--danger-ink); }
+  .alert ul { margin: 6px 0 0; padding-left: 20px; }
+  .alert a { color: inherit; font-weight: 700; }
+  .alert .acts { display: flex; gap: 8px; margin-top: 10px; }
+  .formfoot { display: flex; gap: 8px; align-items: center; padding: 6px 0 0; }
+  .formfoot .grow { flex: 1; }
+
+  /* The case search (CaseSearchSelector) and its result list. */
+  .picker { position: relative; }
+  .results { position: absolute; left: 0; right: 0; top: 100%; margin-top: 2px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 8px 22px rgba(0,0,0,.14); z-index: 10; overflow: hidden; }
+  .results .rh { padding: 8px 14px 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .results .res { padding: 9px 14px; border-top: 1px solid var(--border); }
+  .results .rh + .res { border-top: 0; }
+  .results .res.on { background: var(--primary-soft); box-shadow: inset 3px 0 0 var(--primary); }
+  .results .rt { font-size: 16px; }
+  .results .rm { font-size: 14px; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
+  .results .rf { padding: 8px 14px; border-top: 1px solid var(--border); font-size: 14px; color: var(--muted); background: var(--subtle); }
+
+  /* The chosen case, previewed. */
+  .caseprev { display: grid; grid-template-columns: 56px 1fr auto; gap: 16px; align-items: start; border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; background: var(--subtle); }
+  .caseprev .icon { width: 56px; height: 72px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); position: relative; }
+  .caseprev .icon::before { content: ""; position: absolute; left: 8px; right: 8px; top: 10px; height: 30px; background: repeating-linear-gradient(var(--border) 0 2px, transparent 2px 7px); }
+  .caseprev .icon b { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 11px; font-weight: 800; color: var(--danger); }
+  .caseprev .kick { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .caseprev .ct { font-size: 18px; font-weight: 700; line-height: 1.3; }
+  .caseprev .cm { font-size: 14px; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+  .caseprev .acts { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+  .caseprev.narrow { grid-template-columns: 56px 1fr; }
+  .caseprev.narrow .acts { grid-column: 1 / 3; flex-direction: row; }
+
+  /* Overlays. */
+  .shade { position: absolute; inset: 0; background: var(--shade); z-index: 25; }
+  .modal { position: absolute; background: var(--surface); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.3); z-index: 30; overflow: hidden; }
+  .modal .mh { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; }
+  .modal .mh h4 { margin: 0; font-size: 20px; flex: 1; }
+  .modal .mb2 { padding: 16px 20px; }
+  .modal .mb2 p { margin: 0; }
+  .modal .mf { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>Design create page: wireframes</h1>
+  <p class="lede">Low fidelity, for discussing a new create design page for the React teacher app (#1640, roadmap #904): the first step of a new design, before the design editor opens. Each frame is drawn at its real viewport size and scaled down; the dashed line is the fold. The frames use the React teacher app's shell, Bootstrap 5, EthicApp's blue and the case editor's sticky bar. Labels are in Spanish, as a teacher sees them in es-CL, taken from the teacher catalogs where a key exists. The cases and their texts are fictional.</p>
+  <div class="legend"><span>fold (bottom of the viewport)</span><span class="note">numbered notes, explained under each frame</span></div>
+
+  <div class="pending"><b>Decisions:</b> awaiting the teacher's review. The open questions and the recommendations are in the README; the frames draw the recommendations.</div>
+
+  <h2>A. 1920 × 1080: the page empty</h2>
+  <div id="A"></div>
+  <ol class="notes">
+    <li>Editor bar, as in the case editor: back to "Diseños", the page's title ("Crear diseño", in sentence case), the form's state, "Cancelar" and "Crear diseño". The button says what it does: it creates the design and opens it in the editor. Today it says "Siguiente".</li>
+    <li>The case first, marked "opcional". Its help text says what the case is for and that it can be chosen later, and links to creating a case. It replaces the first bullet of today's "Indicaciones" box.</li>
+    <li>Title, language and tags in one section, as in the case editor: the title and the language side by side, the tags below with their own help text. It replaces the second bullet of "Indicaciones".</li>
+    <li>"Después de crear", where the case editor has its section index: what happens next and where to change these choices later, and the library's two other ways to start a design (duplicate one of mine, import a shared one). The page has two sections on one screen, so it needs no index.</li>
+    <li>The form column is 820 px at every width from 1200 px, as in the case editor; at 1920 the rest is margin.</li>
+  </ol>
+
+  <h2>B. 1366 × 768: the page empty</h2>
+  <div id="B"></div>
+  <ol class="notes">
+    <li>With the full sidebar (244 px) the form column and the aside still fit side by side, as in the case editor.</li>
+    <li>The whole form and its end buttons fit above the fold. Today "Siguiente" is at 829 px, below the fold at 1366 × 768.</li>
+  </ol>
+
+  <h2>C. 1366 × 768: searching for a case</h2>
+  <div id="C"></div>
+  <ol class="notes">
+    <li>The search answers from two characters, as today (<code>GET /cases/search</code>: the teacher's own cases and other teachers' public ones, not archived). While the field is focused and empty, it lists "Tus casos recientes", the five the teacher changed last (<code>GET /cases</code>), so a teacher who wrote the case recently does not need to remember its title.</li>
+    <li>Each result says enough to choose: the title with the match in bold, the authors, the language, and whether the case is private or shared; another teacher's case says "De otro docente". Today a result is only "Title (first author)". The search already returns these fields.</li>
+    <li>The arrow keys move through the list and Enter chooses, as today (<code>aria-activedescendant</code>). The last line says how many cases matched, and points to creating one.</li>
+  </ol>
+
+  <h2>D. 1366 × 768: a case chosen, with its preview</h2>
+  <div id="D"></div>
+  <ol class="notes">
+    <li>The chosen case replaces the search with a short preview: its title, authors, language, whether it is private or shared, its PDF's pages and state ("Listo", "Procesando PDF" or "PDF con error", the Cases page's labels), its tags and its material. Everything comes from the search result, so no new request is needed.</li>
+    <li>"Ver caso" opens the case in a new tab, so the form keeps its state; "Cambiar caso" brings back the search; "Quitar" leaves the design without a case.</li>
+    <li>The language follows the case while the teacher has not chosen one: this case is in English, so the design starts in English, and the help text says why. A language the teacher chose by hand stays when the case changes.</li>
+    <li>Once something changed, the bar says "Sin guardar": nothing exists yet until "Crear diseño".</li>
+  </ol>
+
+  <h2>E. 1366 × 768: arriving from a case (?caseId=)</h2>
+  <div id="E"></div>
+  <ol class="notes">
+    <li>"Nuevo diseño con este caso" (the case view, the rows of Casos) opens the page with the case already chosen, as today (#1019), now with its preview. While the case loads, the card says "Cargando el caso..." in its place.</li>
+    <li>With the case settled, focus goes to the title, the one field left to fill in. The case is private, and the card says what sharing the design will ask later.</li>
+    <li>"Cancelar" and the browser's Back return to the case the teacher came from: the page removes <code>?caseId=</code> from its address without adding a history entry, as today.</li>
+  </ol>
+
+  <h2>F. 1366 × 768: arriving from a case that is archived</h2>
+  <div id="F"></div>
+  <ol class="notes">
+    <li>The teacher's own archived case is not chosen. Today's text appears in a warning at the top of the case section; today it is a line of red text under the field. "Ver casos archivados" opens that tab of Casos, where it can be restored.</li>
+    <li>The search stays ready for another case; the rest of the form is as on an empty page.</li>
+  </ol>
+
+  <h2>G. 1366 × 768: arriving from a case that cannot be used</h2>
+  <div id="G"></div>
+  <ol class="notes">
+    <li>Another teacher's case that is private, archived or missing gets one answer, as the server gives (today's text). A case that failed to load gets today's text for that, with "Reintentar" (not drawn).</li>
+    <li>The same warning, in the same place, is what a refused "Crear diseño" shows when the case stopped being available meanwhile (today's <code>save_design_case_not_available</code>): the case is removed, and the teacher chooses another or creates the design without one.</li>
+  </ol>
+
+  <h2>H. 1366 × 768: the problems before creating</h2>
+  <div id="H"></div>
+  <ol class="notes">
+    <li>"Crear diseño" with problems creates nothing. A summary at the top lists each problem as a link to its field, and focus moves to it, as the case editor's <code>ProblemSummary</code> does. Today only the field's message appears, and focus stays on the button.</li>
+    <li>The bar counts the problems, as in the case editor.</li>
+    <li>The field keeps today's message under it. The language always has a value, so the title is the only field that can be missing.</li>
+  </ol>
+
+  <h2>I. 1024 × 768: the page with the sidebar as icons</h2>
+  <div id="I"></div>
+  <ol class="notes">
+    <li>Below 1200 px the sidebar shows only icons, as in the React shell, and the form takes the content's width (892 px). With a case chosen the form ends below the fold; the bar keeps "Crear diseño" in view.</li>
+    <li>The preview's buttons move under its text.</li>
+    <li>"Después de crear" moves under the form.</li>
+  </ol>
+
+  <h2>J. 1366 × 768: leaving with unsaved changes</h2>
+  <div id="J"></div>
+  <ol class="notes">
+    <li>Leaving with a case chosen or anything typed (a sidebar link, "← Diseños", "Cancelar", the browser's Back) asks first, as the case editor's <code>CaseLeaveGuard</code> does, with the design editor's title and buttons. Closing or reloading the tab gets the browser's own question. Today the page does not ask.</li>
+  </ol>
+</div>
+
+<script>
+  // ?theme=light or ?theme=dark forces a theme, as for the PNG renders.
+  const forcedTheme = new URLSearchParams(location.search).get("theme");
+  if (forcedTheme) document.documentElement.dataset.theme = forcedTheme;
+
+  // ---- The fictional cases, shared by every frame. ----
+  const CASES = {
+    own: {
+      title: "Sebastián y la prueba filtrada", authors: "Profesor Demo, Ana Rojas", language: "Español (Chile)",
+      shared: false, mine: true, pages: 3, state: "ready", tags: ["Integridad académica", "Negligencia"], material: "2 videos · 1 documento",
+    },
+    canonical: { title: "Caso Sebastián", authors: "Antonio Farías", language: "Español (Chile)", shared: false, mine: true },
+    english: {
+      title: "Sebastian and the leaked exam", authors: "Laura Méndez", language: "English (United States)",
+      shared: true, mine: false, pages: 4, state: "ready", tags: ["Academic integrity"], material: "1 video",
+    },
+    nurse: { title: "Seguridad del paciente en el turno de noche", authors: "Profesor Demo", language: "Español (Chile)", shared: true, mine: true },
+  };
+  const DESIGN_TITLE = "Sebastián y la prueba filtrada, tres fases";
+
+  // ---- Shell. ----
+  function shell(f, nav) {
+    f.insertAdjacentHTML("beforeend", `<div class="topbar"><span style="font-size:22px">☰</span><span class="logo">EthicApp</span><span class="grow"></span><span class="me"><span class="avatar"></span>Profesor Demo</span><span style="font-size:22px;color:var(--primary)">⇥</span></div>`);
+    const items = [["⌂", "Inicio"], ["🚀", "Lanzar Actividad"], ["♫", "Actividades"], ["✎", "Diseños"], ["▤", "Casos"]];
+    f.insertAdjacentHTML("beforeend", `<div class="sidebar ${nav === "icons" ? "icons" : ""}">${items.map(([i, l]) => `<div class="it ${l === "Diseños" ? "on" : ""}"><i>${i}</i><span>${l}</span></div>`).join("")}</div>`);
+    return nav === "icons" ? 76 : 244;
+  }
+
+  function editorBar({ state = "clean", problems = 0 }) {
+    const st = problems
+      ? `<span class="state err" data-role="state">⚠ ${problems === 1 ? "1 problema" : `${problems} problemas`}</span>`
+      : state === "dirty" ? `<span class="state dirty" data-role="state">● Sin guardar</span>` : `<span class="state" data-role="state"></span>`;
+    return `<div class="ebar" data-role="ebar"><span class="crumb">← Diseños</span><span class="sep">/</span><span class="title">Crear diseño</span>${st}<span class="grow"></span>
+      <span class="btn btn-outline-secondary">Cancelar</span><span class="btn btn-primary" data-role="create">Crear diseño</span></div>`;
+  }
+
+  // ---- The case section. ----
+  const visibilityBadge = (c) => `<span class="badge ${c.shared ? "pri" : ""}">${c.shared ? "Compartido" : "Privado"}</span>`;
+  const ownerBadge = (c) => (c.mine ? "" : `<span class="badge">De otro docente</span>`);
+
+  function resultRow(c, query, active) {
+    const at = c.title.toLowerCase().indexOf(query.toLowerCase());
+    const title = at < 0 ? c.title : `${c.title.slice(0, at)}<b>${c.title.slice(at, at + query.length)}</b>${c.title.slice(at + query.length)}`;
+    return `<div class="res ${active ? "on" : ""}"><div class="rt">${title}</div><div class="rm"><span>${c.authors}</span><span>·</span><span>${c.language}</span>${visibilityBadge(c)}${ownerBadge(c)}</div></div>`;
+  }
+
+  function searchField({ query = "", focus = false, results = false }) {
+    const list = results
+      ? `<div class="results" data-role="results">${[CASES.own, CASES.canonical, CASES.english].map((c, i) => resultRow(c, query, i === 2)).join("")}<div class="rf">3 casos coinciden con la búsqueda. ¿No está? <span class="link">Crear caso</span></div></div>`
+      : "";
+    return `<div class="picker" data-role="picker"><span class="form-label">Caso asociado</span><div class="form-control search ${query ? "" : "ph"} ${focus ? "focus" : ""}">${query || "Buscar caso por título o autor"}</div>${list}</div>`;
+  }
+
+  function casePreview(c, { narrow = false, kicker = "Caso elegido" } = {}) {
+    const state = { ready: `<span class="badge ok">● Listo</span>` }[c.state];
+    const privateNote = c.shared ? "" : `<div class="form-text" data-role="private-note">El caso es privado: si más adelante compartes el diseño, se te pedirá hacerlo público.</div>`;
+    const otherNote = c.mine ? "" : `<div class="form-text">Es un caso de otro docente: puedes usarlo, pero no editarlo.</div>`;
+    return `<div class="caseprev ${narrow ? "narrow" : ""}" data-role="preview"><span class="icon"><b>PDF</b></span>
+      <div style="min-width:0"><div class="kick">${kicker}</div><div class="ct">${c.title}</div>
+        <div class="cm"><span>${c.authors}</span></div>
+        <div class="cm"><span>${c.language}</span>${visibilityBadge(c)}${ownerBadge(c)}<span>·</span><span>${c.pages} páginas</span>${state}</div>
+        <div class="cm"><span>Etiquetas: ${c.tags.join(", ")}</span><span>·</span><span>Material: ${c.material}</span></div>
+        ${privateNote}${otherNote}</div>
+      <div class="acts" data-role="preview-actions"><span class="btn btn-outline-secondary btn-sm">Ver caso ↗</span><span class="btn btn-outline-secondary btn-sm">Cambiar caso</span><span class="btn btn-outline-danger btn-sm">Quitar</span></div></div>`;
+  }
+
+  const CASE_HELP = `<div class="form-text" data-role="case-help">Los participantes leen el caso durante la actividad. Puedes elegirlo o cambiarlo después, en el editor. ¿Aún no tienes el caso? <a>Crear caso</a></div>`;
+
+  const NOTICES = {
+    archived: `<div class="alert alert-warning" data-role="notice">Ese caso está archivado, así que no se seleccionó. Restáuralo desde Casos para usarlo, o elige otro caso.<div class="acts"><span class="btn btn-outline-secondary btn-sm">Ver casos archivados</span></div></div>`,
+    unavailable: `<div class="alert alert-warning" data-role="notice">Ese caso no se puede usar en un diseño nuevo, así que no se seleccionó: no existe, está archivado o su autor no lo comparte. Elige otro caso o continúa sin caso.</div>`,
+  };
+
+  function caseSection(o) {
+    let body;
+    if (o.chosen) {
+      body = casePreview(CASES[o.chosen], { narrow: o.narrow, kicker: o.fromCase ? "Elegido desde la vista del caso" : "Caso elegido" });
+    } else {
+      body = `${o.notice ? NOTICES[o.notice] : ""}${searchField(o.search || {})}${CASE_HELP}`;
+    }
+    return `<section class="card" data-role="sec-case"><div class="card-h"><h3>Caso</h3><span class="aside">opcional</span></div><div class="card-b">${body}</div></section>`;
+  }
+
+  // ---- Title, language and tags. ----
+  function dataSection(o) {
+    const titleErr = o.titleError;
+    const titleCls = [titleErr ? "is-invalid" : "", o.focusTitle ? "focus" : "", o.title ? "" : "ph"].join(" ");
+    const lang = o.language || "Español (Chile)";
+    const langHelp = o.languageFromCase
+      ? `<div class="form-text" data-role="lang-help">Tomado del caso, que está en este idioma.</div>`
+      : `<div class="form-text">El idioma en que los participantes leen el diseño.</div>`;
+    const tags = (o.tags || []).length
+      ? `<div style="display:flex;gap:6px;margin-bottom:8px">${o.tags.map((t) => `<span class="badge">${t} <span class="x">✕</span></span>`).join("")}</div>`
+      : "";
+    return `<section class="card" data-role="sec-data"><div class="card-h"><h3>Título, idioma y etiquetas</h3></div><div class="card-b">
+      <div class="row" style="grid-template-columns:${o.narrow ? "3fr 2fr" : "2fr 1fr"}">
+        <div class="mb" data-role="f-title"><span class="form-label">Título del diseño <span class="req">*</span></span><div class="form-control ${titleCls}">${o.title || ""}</div>${titleErr ? `<div class="invalid-feedback">Se requiere un título para el diseño.</div>` : ""}</div>
+        <div class="mb" data-role="f-language"><span class="form-label">Idioma <span class="req">*</span></span><div class="form-control select">${lang}</div>${langHelp}</div>
+      </div>
+      <div class="mb" data-role="f-tags"><span class="form-label">Etiquetas semánticas</span>${tags}<div class="form-control ph">Buscar etiquetas</div><div class="form-text">Selecciona hasta 5 etiquetas. Ayudan a encontrar el diseño en Diseños y cuando lo compartes.</div></div>
+    </div></section>`;
+  }
+
+  function problemSummary() {
+    return `<div class="alert alert-danger" data-role="summary"><b>Revisa 1 campo antes de crear el diseño:</b><ul><li><a>Título del diseño</a>: Se requiere un título para el diseño.</li></ul></div>`;
+  }
+
+  function form(o) {
+    return [
+      o.summary ? problemSummary() : "",
+      caseSection(o),
+      dataSection(o),
+      `<div class="formfoot" data-role="formfoot"><span class="grow"></span><span class="btn btn-outline-secondary">Cancelar</span><span class="btn btn-primary">Crear diseño</span></div>`,
+    ].join("");
+  }
+
+  function afterCreating({ inline = false } = {}) {
+    return `<div class="after ${inline ? "inline" : ""}" data-role="after"><h6>Después de crear</h6>
+      <p>Se abre el editor del diseño, donde agregas sus fases y preguntas. El diseño se guarda solo mientras lo editas.</p>
+      <p>El caso, el título, el idioma y las etiquetas se pueden cambiar después en "Datos del diseño".</p>
+      <p>¿Prefieres partir de un diseño existente? Duplica uno de <a>Mis diseños</a> o importa uno de <a>Compartidos por otros</a>.</p>
+      <div class="foot"><span class="req">*</span> campo obligatorio</div></div>`;
+  }
+
+  // ---- Frame builder. ----
+  function frame(hostId, opts) {
+    const { width, height, extra = 0, nav = "full", notes = [], build } = opts;
+    const host = document.getElementById(hostId);
+    const solo = new URLSearchParams(location.search).get("frame");
+    if (solo && solo !== hostId) return;
+    if (solo) { document.body.classList.add("solo"); host.classList.add("solo-host"); host.parentElement.appendChild(host); }
+    const wrap = document.createElement("div");
+    wrap.className = "frame-wrap";
+    const f = document.createElement("div");
+    f.className = "frame wf";
+    f.style.width = width + "px";
+    f.style.height = height + extra + "px";
+    const navWidth = shell(f, nav);
+    const content = document.createElement("div");
+    content.className = "content";
+    content.style.left = navWidth + "px";
+    content.style.height = height + extra - 68 + "px";
+    f.appendChild(content);
+    build(content, { navWidth, width, height, contentWidth: width - navWidth });
+    const fold = document.createElement("div");
+    fold.className = "fold";
+    fold.style.top = height + "px";
+    fold.dataset.label = `fold · ${width} × ${height}`;
+    f.appendChild(fold);
+    wrap.appendChild(f);
+    host.appendChild(wrap);
+    const place = () => {
+      const s = Math.min(1, wrap.clientWidth / width);
+      f.style.transform = `scale(${s})`;
+      wrap.style.height = Math.round((height + extra) * s) + "px";
+    };
+    place();
+    window.addEventListener("resize", place);
+    const s = Math.min(1, wrap.clientWidth / width);
+    const origin = f.getBoundingClientRect();
+    for (const [selector, number, dx = 0, dy = 0] of notes) {
+      const el = f.querySelector(selector);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      const n = document.createElement("span");
+      n.className = "n";
+      n.textContent = number;
+      n.style.left = Math.max(0, (r.left - origin.left) / s - 14 + dx) + "px";
+      n.style.top = Math.max(0, (r.top - origin.top) / s - 14 + dy) + "px";
+      f.appendChild(n);
+    }
+  }
+
+  // The create page: the bar, then the form column and, from 1200 px wide,
+  // "Después de crear" at its right; below, under the form.
+  function createPage(content, { width, contentWidth }, { bar, formOptions }) {
+    content.insertAdjacentHTML("beforeend", bar);
+    const viewport = document.createElement("div");
+    viewport.className = "viewport";
+    const wide = width >= 1200;
+    const formWidth = wide ? 820 : contentWidth - 56;
+    const used = formWidth + (wide ? 28 + 230 : 0);
+    const left = Math.max(28, Math.round((contentWidth - used) / 2));
+    const options = { ...formOptions, narrow: !wide };
+    viewport.innerHTML = `<div class="scroller"><div class="page" style="grid-template-columns:${formWidth}px;padding-left:${left}px"><div class="formcol" data-role="form">${form(options)}${wide ? "" : afterCreating({ inline: true })}</div></div></div>${wide ? afterCreating().replace('class="after "', `class="after" style="left:${left + formWidth + 28}px"`) : ""}`;
+    content.appendChild(viewport);
+    return viewport;
+  }
+
+  // A: 1920 × 1080, the page empty.
+  frame("A", {
+    width: 1920, height: 1080,
+    notes: [[".ebar .title", 1, 0, 36], ["[data-role=sec-case] h3", 2, -44], ["[data-role=sec-data] h3", 3, -44], ["[data-role=after] h6", 4, -40], ["[data-role=formfoot]", 5, -44, 30]],
+    build(content, ctx) {
+      createPage(content, ctx, { bar: editorBar({}), formOptions: {} });
+    },
+  });
+
+  // B: 1366 × 768, the page empty.
+  frame("B", {
+    width: 1366, height: 768,
+    notes: [[".sidebar .it.on", 1, 180], ["[data-role=formfoot] .btn-outline-secondary", 2, -44]],
+    build(content, ctx) {
+      createPage(content, ctx, { bar: editorBar({}), formOptions: {} });
+    },
+  });
+
+  // C: 1366 × 768, searching for a case.
+  frame("C", {
+    width: 1366, height: 768,
+    notes: [["[data-role=picker] .form-control", 1, -44], ["[data-role=results] .res.on", 2, -44], ["[data-role=results] .rf", 3, -44]],
+    build(content, ctx) {
+      createPage(content, ctx, { bar: editorBar({}), formOptions: { search: { query: "Seb", focus: true, results: true } } });
+    },
+  });
+
+  // D: 1366 × 768, a case chosen.
+  frame("D", {
+    width: 1366, height: 768,
+    notes: [["[data-role=preview] .ct", 1, -44], ["[data-role=preview-actions]", 2, -40], ["[data-role=lang-help]", 3, -44], ["[data-role=state]", 4, 0, 36]],
+    build(content, ctx) {
+      createPage(content, ctx, {
+        bar: editorBar({ state: "dirty" }),
+        formOptions: { chosen: "english", title: "Sebastian and the leaked exam, three phases", language: "English (United States)", languageFromCase: true },
+      });
+    },
+  });
+
+  // E: 1366 × 768, arriving from a case.
+  frame("E", {
+    width: 1366, height: 768,
+    notes: [["[data-role=preview] .kick", 1, -44], ["[data-role=f-title] .form-control", 2, -44], [".ebar .btn-outline-secondary", 3, 0, 36]],
+    build(content, ctx) {
+      createPage(content, ctx, { bar: editorBar({}), formOptions: { chosen: "own", fromCase: true, focusTitle: true } });
+    },
+  });
+
+  // F: 1366 × 768, arriving from an archived case.
+  frame("F", {
+    width: 1366, height: 768,
+    notes: [["[data-role=notice]", 1, -44], ["[data-role=picker] .form-control", 2, -44]],
+    build(content, ctx) {
+      createPage(content, ctx, { bar: editorBar({}), formOptions: { notice: "archived" } });
+    },
+  });
+
+  // G: 1366 × 768, arriving from a case that cannot be used.
+  frame("G", {
+    width: 1366, height: 768,
+    notes: [["[data-role=notice]", 1, -44], ["[data-role=case-help]", 2, -44]],
+    build(content, ctx) {
+      createPage(content, ctx, { bar: editorBar({}), formOptions: { notice: "unavailable" } });
+    },
+  });
+
+  // H: 1366 × 768, the problems before creating.
+  frame("H", {
+    width: 1366, height: 768,
+    notes: [["[data-role=summary]", 1, -44], ["[data-role=state]", 2, 0, 36], ["[data-role=f-title] .invalid-feedback", 3, -44]],
+    build(content, ctx) {
+      createPage(content, ctx, {
+        bar: editorBar({ problems: 1 }),
+        formOptions: { summary: true, chosen: "own", titleError: true, tags: ["Integridad académica"] },
+      });
+    },
+  });
+
+  // I: 1024 × 768, the sidebar as icons.
+  frame("I", {
+    width: 1024, height: 768, extra: 260, nav: "icons",
+    notes: [["[data-role=form]", 1, -20, 40], ["[data-role=preview-actions]", 2, -44], ["[data-role=after] h6", 3, -44]],
+    build(content, ctx) {
+      createPage(content, ctx, {
+        bar: editorBar({ state: "dirty" }),
+        formOptions: { chosen: "own", title: DESIGN_TITLE, tags: ["Integridad académica", "Toma de decisiones"] },
+      });
+    },
+  });
+
+  // J: 1366 × 768, leaving with unsaved changes.
+  frame("J", {
+    width: 1366, height: 768,
+    notes: [[".modal .mh h4", 1, -40]],
+    build(content, ctx) {
+      createPage(content, ctx, { bar: editorBar({ state: "dirty" }), formOptions: { chosen: "own", title: DESIGN_TITLE } });
+      content.insertAdjacentHTML("beforeend", `<div class="shade"></div><div class="modal" style="left:${Math.round((ctx.contentWidth - 520) / 2)}px;top:170px;width:520px">
+        <div class="mh"><h4>¿Salir sin guardar?</h4><span class="muted">✕</span></div>
+        <div class="mb2"><p>El diseño todavía no se ha creado. Si sales ahora, se perderá lo que elegiste en esta página.</p></div>
+        <div class="mf"><span class="btn btn-outline-danger">Salir sin guardar</span><span class="btn btn-primary">Quedarme</span></div></div>`);
+    },
+  });
+</script>
+</body>
+</html>
