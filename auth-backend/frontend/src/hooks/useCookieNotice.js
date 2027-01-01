@@ -1,26 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 const COOKIE_NOTICE_KEY = 'ethicapp_cookie_notice_ack';
 
-export default function useCookieNotice() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [isReady, setIsReady] = useState(false);
+// The notice is open until the visitor acknowledges it; without storage it
+// opens on every visit.
+function readInitialOpen() {
+  try {
+    return window.localStorage.getItem(COOKIE_NOTICE_KEY) !== 'true';
+  } catch {
+    return true;
+  }
+}
 
-  useEffect(() => {
-    try {
-      const storedValue = window.localStorage.getItem(COOKIE_NOTICE_KEY);
-      setIsOpen(storedValue !== 'true');
-    } catch (error) {
-      setIsOpen(true);
-    } finally {
-      setIsReady(true);
-    }
-  }, []);
+export default function useCookieNotice() {
+  const [isOpen, setIsOpen] = useState(readInitialOpen);
 
   function acceptNotice() {
     try {
       window.localStorage.setItem(COOKIE_NOTICE_KEY, 'true');
-    } catch (error) {
+    } catch {
       // Ignore storage errors and still close the overlay.
     }
 
@@ -30,7 +28,7 @@ export default function useCookieNotice() {
   function resetNotice() {
     try {
       window.localStorage.removeItem(COOKIE_NOTICE_KEY);
-    } catch (error) {
+    } catch {
       // Ignore storage errors.
     }
 
@@ -39,7 +37,6 @@ export default function useCookieNotice() {
 
   return {
     isOpen,
-    isReady,
     acceptNotice,
     resetNotice
   };

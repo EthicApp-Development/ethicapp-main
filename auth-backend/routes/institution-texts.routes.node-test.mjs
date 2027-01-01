@@ -20,6 +20,7 @@ const { default: institutionTextsRoutes } = await import('./institution-texts.ro
 
 const app = express();
 app.use('/', institutionTextsRoutes);
+// eslint-disable-next-line no-unused-vars -- Express needs the four parameters of an error handler.
 app.use((err, req, res, next) => {
   res.status(500).json({ error: err.message });
 });

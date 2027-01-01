@@ -97,6 +97,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use('/', authRoutes);
+// eslint-disable-next-line no-unused-vars -- Express needs the four parameters of an error handler.
 app.use((err, req, res, next) => {
   res.status(500).json({ error: err.message });
 });

@@ -213,7 +213,7 @@ test('V50 rule: while the bundled text applies, a raised revision asks again and
 
     // The file edited, same revision: the hash differs and nobody is asked.
     const typoFixed = {
-      bundledTextIdentity: async (documentKey, locale) => ({ revision: 1, sha256: '0'.repeat(64) })
+      bundledTextIdentity: async () => ({ revision: 1, sha256: '0'.repeat(64) })
     };
     assert.equal(await asked(client, userId, typoFixed), false);
 
