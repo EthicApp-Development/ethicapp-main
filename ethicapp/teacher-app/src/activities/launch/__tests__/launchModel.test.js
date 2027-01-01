@@ -1,7 +1,7 @@
 // @vitest-environment node
 // The launch wizard's plain functions (#1581): the step in the URL, and the
 // list, preview and route preselection of step 1.
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LAUNCH_LIST_PAGE_SIZE, designPreview, findDesign, launchList, routePreselection, serviceNamer } from '../launchDesigns.js';
 import {
   CHOOSE_STEP,
@@ -42,6 +42,17 @@ describe('the step in the URL', () => {
 });
 
 describe('step 1\'s list and preview', () => {
+  // A date of the current year is shown without its year, so the clock is
+  // set within the fixtures' year.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('lists the launchable designs by last launch, else creation, and counts those with errors', () => {
     const list = launchList([READY, OLDER, WITH_ERRORS, TIMED], EARLIER_ACTIVITIES, { locale: 'es_CL' });
 
