@@ -1,7 +1,7 @@
 const statusCodes = {
-    "initiated" : 1,
+    "initiated":   1,
     "in_progress": 2,
-    "finished" : 3
+    "finished":    3
 };
 
 /**

@@ -182,13 +182,13 @@ describe("the nginx/static middleware", () => {
 
     it("serves each kind of file with its content type", async () => {
         const cases = {
-            "/auth/static/fonts/nunito/nunito.css":       "text/css; charset=utf-8",
-            "/static/fonts/nunito/Nunito-Regular.woff2":  "font/woff2",
-            "/favicon.ico":                               "image/x-icon",
-            "/student/favicon.svg":                       "image/svg+xml",
-            "/mng/site.webmanifest":                      "application/manifest+json",
-            "/favicon/favicon-96x96.png":                 "image/png",
-            "/images/logos/ethicapp-logo.svg?v=1":        "image/svg+xml",
+            "/auth/static/fonts/nunito/nunito.css":      "text/css; charset=utf-8",
+            "/static/fonts/nunito/Nunito-Regular.woff2": "font/woff2",
+            "/favicon.ico":                              "image/x-icon",
+            "/student/favicon.svg":                      "image/svg+xml",
+            "/mng/site.webmanifest":                     "application/manifest+json",
+            "/favicon/favicon-96x96.png":                "image/png",
+            "/images/logos/ethicapp-logo.svg?v=1":       "image/svg+xml",
         };
         for (const [url, contentType] of Object.entries(cases)) {
             const response = await request(middleware, url);

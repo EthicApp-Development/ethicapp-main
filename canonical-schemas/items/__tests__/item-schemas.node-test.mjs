@@ -30,11 +30,11 @@ const SCHEMAS = Object.freeze({
         "v1-values.json":            ["#", "additionalProperties"],
     },
     "semantic-differential/response-v1": {
-        "fractional-value.json":     ["#/value", "type"],
-        "missing-value.json":        ["#", "required"],
-        "unknown-field.json":        ["#", "additionalProperties"],
-        "v1-selection-fields.json":  ["#", "additionalProperties"],
-        "value-zero.json":           ["#/value", "minimum"],
+        "fractional-value.json":    ["#/value", "type"],
+        "missing-value.json":       ["#", "required"],
+        "unknown-field.json":       ["#", "additionalProperties"],
+        "v1-selection-fields.json": ["#", "additionalProperties"],
+        "value-zero.json":          ["#/value", "minimum"],
     },
     "rankable-list/definition-v1": {
         "element-key-not-uuid-v4.json":       ["#/elements/0/key", "pattern"],
