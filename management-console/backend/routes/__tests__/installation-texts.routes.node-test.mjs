@@ -377,7 +377,9 @@ describe('management-console installation texts routes', () => {
         assert.equal(withPassword.status, 401);
         assert.deepEqual(await withPassword.json(), { error: 'PASSKEY_REQUIRED' });
 
-        const { admin_password: _password, recaptcha_token: _token, ...rest } = PUBLISH_BODY;
+        const rest = { ...PUBLISH_BODY };
+        delete rest.admin_password;
+        delete rest.recaptcha_token;
         const withPasskey = await fetch(
           `${baseUrl}${BASE}/privacy/es_CL/versions`,
           jsonRequest('POST', { ...rest, ...PASSKEY_CONFIRMATION })

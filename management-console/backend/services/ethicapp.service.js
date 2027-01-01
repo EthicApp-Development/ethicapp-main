@@ -116,7 +116,7 @@ export async function fetchInternalJson(url, init, { fetchImpl, timeoutMs }) {
     return { transportError: true };
   }
 
-  let body = null;
+  let body;
   try {
     const text = await response.text();
     body = text ? JSON.parse(text) : null;
