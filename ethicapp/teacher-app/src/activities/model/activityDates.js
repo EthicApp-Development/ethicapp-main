@@ -67,17 +67,6 @@ function calendarDaysBetween(dayFormat, time, now) {
 }
 
 /**
- * The UI language a translator is using, or the one it is loading, else
- * "en_US". `translate` is anything with `use()` and `proposedLanguage()`.
- * @returns {string}
- */
-export function uiLanguageOf(translate) {
-  return (typeof translate?.use === 'function' && translate.use())
-        || (typeof translate?.proposedLanguage === 'function' && translate.proposedLanguage())
-        || 'en_US';
-}
-
-/**
  * A formatter of activity dates for one language.
  * @param {object} [options]
  * @param {string} [options.uiLanguage] "es_CL" or "en_US".

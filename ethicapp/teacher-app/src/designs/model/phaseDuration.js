@@ -34,17 +34,6 @@ export function setPhaseDurationEnabled(phase, enabled) {
   delete phase.durationMinutes;
 }
 
-// A getter-setter for whether the phase has a duration: called with a value
-// it turns the duration on or off; it always answers whether it is on.
-export function phaseDurationSwitch(phase) {
-  return function durationSwitch(enabled) {
-    if (arguments.length > 0) {
-      setPhaseDurationEnabled(phase, enabled === true);
-    }
-    return isPhaseDurationEnabled(phase);
-  };
-}
-
 // Translation keys of the phase's duration problems: a present key must hold
 // a valid duration.
 export function phaseDurationErrors(phase) {
