@@ -50,9 +50,8 @@ export function languageOptions(languages) {
 }
 
 /**
- * The language the select shows: the profile's when it is an option, else
- * the page's locale, then the first option.
- * Empty while there are no options.
+ * The language the select shows: the profile's when it is an option, else the
+ * page's locale, then the first option. Empty while there are no options.
  */
 export function selectedLanguage(preferredLocale, options, pageLocale) {
   const codes = options.map((option) => option.value);

@@ -42,11 +42,10 @@ function useFinishState(store, descriptorFinished) {
 
 /**
  * The activity bar (#1527, epic #1502), sticky at the top of the dashboard's
- * content, with its controls. It shows the activity's name and description
- * as its heading,
- * the status, the current phase ("Phase 1 of 2 · Individual"), the phase
- * clock, the access code with a copy button, the connected participants and
- * the controls, all read from the activity store.
+ * content, with its controls. It shows the activity's name and description as
+ * its heading, the status, the current phase ("Phase 1 of 2 · Individual"), the
+ * phase clock, the access code with a copy button, the connected participants
+ * and the controls, all read from the activity store.
  *
  * A long title moves to a row of its own above the chips and the controls,
  * and its tooltip shows it whole (dashboard/bar/activityBarLayout.js, #951). The

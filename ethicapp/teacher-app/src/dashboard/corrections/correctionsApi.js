@@ -5,10 +5,9 @@
 // activity's teacher may call them.
 //
 // Every method resolves `{ ok: true, status, code: null, data }` with the
-// server's answer, or `{ ok: false, status, code, data }` for a refusal
-// (status 0 when the request did not reach the server), so the shared
-// helpers of correctionOutcomes.js read both.
-// None throws.
+// server's answer, or `{ ok: false, status, code, data }` for a refusal (status
+// 0 when the request did not reach the server), so the shared helpers of
+// correctionOutcomes.js read both. None throws.
 import { requestFailure } from './correctionOutcomes.js';
 import { teacherApi } from '../../api/teacherApi.js';
 

@@ -73,9 +73,8 @@ export const LEGACY_HASH_ROUTES = Object.freeze([
   CASE_VIEW_ROUTE
 ].map((route) => Object.freeze({ hashRoute: route, reactRoute: route })));
 
-// The old error pages, `/error/:errorCode` and
-// `/error/:errorCode/:backSteps`. The React app has no error route, so they
-// open the home.
+// The old error pages, `/error/:errorCode` and `/error/:errorCode/:backSteps`.
+// The React app has no error route, so they open the home.
 const ERROR_ROUTE = /^\/error(?:\/|$)/;
 
 const PARAMETER = /^:(\w+)$/;

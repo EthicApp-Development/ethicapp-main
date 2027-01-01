@@ -1,9 +1,8 @@
 // The React teacher shell (#1511, epic #1501), its links and the session
 // expiry, and old `/home#!` links from the former teacher app (#1622, epic
-// #1506):
-// `GET /home` redirects to /teacher/, the browser keeps the `#!<route>`
-// fragment, and the React app replaces it with the React route it names
-// before its router starts, without a new history entry.
+// #1506): `GET /home` redirects to /teacher/, the browser keeps the `#!<route>`
+// fragment, and the React app replaces it with the React route it names before
+// its router starts, without a new history entry.
 import { test, expect } from "../support/fixtures.js";
 import * as caseApi from "../support/case-api.js";
 import { uniqueTitle } from "../support/activity-data.js";

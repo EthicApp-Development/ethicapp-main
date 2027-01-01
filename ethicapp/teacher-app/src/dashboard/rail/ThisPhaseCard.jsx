@@ -99,12 +99,11 @@ function ItemLegend({ items }) {
 }
 
 /**
- * "This phase" (#1528, epic #1502): the selected phase's features as chips,
- * its instructions clamped to three lines and its items as the legend of the
- * table's columns. In the rail, `expanded` shows the features and
- * instructions above the items, and
- * the card's toggle switches it; as a section below 1200 px, an open section
- * shows everything.
+ * "This phase" (#1528, epic #1502): the selected phase's features as chips, its
+ * instructions clamped to three lines and its items as the legend of the
+ * table's columns. In the rail, `expanded` shows the features and instructions
+ * above the items, and the card's toggle switches it; as a section below 1200
+ * px, an open section shows everything.
  */
 export default function ThisPhaseCard({
   store, selectedPhaseId, collapsible, open, onToggle, expanded, onToggleExpanded

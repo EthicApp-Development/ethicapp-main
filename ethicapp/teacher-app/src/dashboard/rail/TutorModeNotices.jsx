@@ -1,10 +1,10 @@
 import { useTranslation } from '../../i18n/useTranslation.js';
 
 /**
- * The phase's tutor questions that the tutor evaluates in the basic mode
- * (#865, #870): a neutral note for the sessions whose phase chose it, and a
- * warning, with the reasons, for those
- * that fell back to it. `notices` is useTutorModeNotices's.
+ * The phase's tutor questions that the tutor evaluates in the basic mode (#865,
+ * #870): a neutral note for the sessions whose phase chose it, and a warning,
+ * with the reasons, for those that fell back to it. `notices` is
+ * useTutorModeNotices's.
  */
 export default function TutorModeNotices({ notices }) {
   const { t } = useTranslation();

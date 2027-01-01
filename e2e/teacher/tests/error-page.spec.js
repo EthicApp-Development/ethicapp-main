@@ -1,7 +1,7 @@
-// The backend's error page (#1623, epic #1506): a page of its own, drawn on
-// the server with no script and no stylesheet framework, in the
-// language of the signed-in user's stored `preferred_locale`, else of
-// Accept-Language. The backend's node tests
+// The backend's error page (#1623, epic #1506): a page of its own, drawn on the
+// server with no script and no stylesheet framework, in the language of the
+// signed-in user's stored `preferred_locale`, else of Accept-Language. The
+// backend's node tests
 // (ethicapp/backend/middleware/__tests__/error-page.node-test.mjs) cover the
 // 401, 403 and 500 answers; here the page is reached through NGINX.
 import { test, expect } from "../support/fixtures.js";

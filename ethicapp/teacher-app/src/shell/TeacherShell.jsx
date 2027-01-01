@@ -19,9 +19,9 @@ function useRouteCollapsesSidebar() {
  * The teacher shell (#1511, epic #1501): the top bar, the sidebar, the
  * session expiry notice and the page in `<main>`.
  *
- * One press of the toggle flips both the
- * icons-only sidebar of wide viewports and the sliding sidebar of narrow
- * ones; the backdrop, a section link and Escape close the sliding sidebar.
+ * One press of the toggle flips both the icons-only sidebar of wide viewports
+ * and the sliding sidebar of narrow ones; the backdrop, a section link and
+ * Escape close the sliding sidebar.
  */
 export default function TeacherShell() {
   const { profile, session, avatarToken } = useShellData();

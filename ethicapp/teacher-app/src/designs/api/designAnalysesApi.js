@@ -1,10 +1,9 @@
 // The analyses of a design (#1552, epic #1505): the routes of
 // ethicapp/backend/controllers/design-analyses.js, which only the design's
-// creator may call; any other design answers 404. generate() rejects with
-// the refusal instead of resolving an outcome:
-// designRefusalOf() reads DESIGN_ANALYSIS_PROCESSING,
-// DESIGN_ANALYSIS_NOT_APPLICABLE, DESIGN_CHANGED (409) and
-// DESIGN_ANALYSIS_SERVICE_DISABLED (503).
+// creator may call; any other design answers 404. generate() rejects with the
+// refusal instead of resolving an outcome: designRefusalOf() reads
+// DESIGN_ANALYSIS_PROCESSING, DESIGN_ANALYSIS_NOT_APPLICABLE, DESIGN_CHANGED
+// (409) and DESIGN_ANALYSIS_SERVICE_DISABLED (503).
 import { teacherApi } from '../../api/teacherApi.js';
 import { isApiError } from '../../api/apiError.js';
 import { isPlainObject, okResult, pathSegment, positiveId } from '../../api/apiAnswers.js';

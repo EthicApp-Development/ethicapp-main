@@ -77,8 +77,8 @@ function StatusChips({ chips, onSelect }) {
 
 /**
  * The filter bar of a tab with activities (#1579, epic #1503, #1051): the
- * search, in every tab, and the status chips
- * of "En curso" (activitiesTabView's `chips`), both in the URL.
+ * search, in every tab, and the status chips of "En curso" (activitiesTabView's
+ * `chips`), both in the URL.
  *
  * - `query`, `onQueryChange(text)`, `chips` (none outside "En curso"),
  *   `onStatusChange(filter)`.

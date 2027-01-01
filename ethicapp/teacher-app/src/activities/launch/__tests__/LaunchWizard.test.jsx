@@ -1,8 +1,7 @@
 // The launch wizard (#1581, epic #1503), at `/activities/new` and
-// `/activities/new/:designId`. Step 1's list,
-// search, errors line and preview; the step in the URL; step 2's
-// description, earlier descriptions, AI services and time mode; the launch
-// and its failures.
+// `/activities/new/:designId`. Step 1's list, search, errors line and preview;
+// the step in the URL; step 2's description, earlier descriptions, AI services
+// and time mode; the launch and its failures.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';

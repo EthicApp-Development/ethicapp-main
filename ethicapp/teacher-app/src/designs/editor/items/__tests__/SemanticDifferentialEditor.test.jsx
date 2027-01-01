@@ -6,14 +6,12 @@ import { installMatchMedia } from '../../../../dashboard/page/__tests__/fakeMatc
 import { renderEditor, SPANISH } from '../../__tests__/editorTestSupport.jsx';
 import { findItem } from '../../../model/index.js';
 
-// The semantic differential editor (#1558): the definition it stores for
-// each edit, in the shape existing designs hold. The expected definitions
-// below follow these rules: the poles trimmed and without line breaks, the
-// minus and plus buttons for the points (2 to 10), and
-// normalizeJustificationSettings
-// after each justification checkbox and on leaving the minimum length
-// field, where a value that is not a whole number of at least five words
-// becomes five.
+// The semantic differential editor (#1558): the definition it stores for each
+// edit, in the shape existing designs hold. The expected definitions below
+// follow these rules: the poles trimmed and without line breaks, the minus and
+// plus buttons for the points (2 to 10), and normalizeJustificationSettings
+// after each justification checkbox and on leaving the minimum length field,
+// where a value that is not a whole number of at least five words becomes five.
 
 const MOD = /Mac|iP(hone|[oa]d)/u.test(globalThis.navigator?.platform ?? '') ? { metaKey: true } : { ctrlKey: true };
 

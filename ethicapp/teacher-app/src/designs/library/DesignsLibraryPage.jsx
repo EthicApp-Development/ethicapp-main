@@ -67,10 +67,10 @@ function LibraryTabs({ activeTab, counts, loaded }) {
 }
 
 /**
- * The designs library (#1553, epic #1505, epic #966) at /teacher/designs,
- * which follows docs/design/designs-index/.
- * Its tabs are "My designs", "Shared by others" and "Archived", kept in the
- * URL with the search and status filter of "My designs".
+ * The designs library (#1553, epic #1505, epic #966) at /teacher/designs, which
+ * follows docs/design/designs-index/. Its tabs are "My designs", "Shared by
+ * others" and "Archived", kept in the URL with the search and status filter of
+ * "My designs".
  *
  * - `services`: the API modules (libraryServices.js), for tests.
  */

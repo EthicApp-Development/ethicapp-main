@@ -4,12 +4,11 @@
 // written by activitiesTable.js and activitiesFilters.js (#1585).
 // Defaults are left out of the URL: "En curso", "Todas" and no search.
 //
-// How the page changes them: a tab adds a
-// history entry and clears the filters; a status chip adds a history entry;
-// typing replaces the entry instead of adding one per word. Each change is
-// `{ params, replace }`, `params` the URL parameters to set (a null value
-// removes one), for the router's `setSearchParams`, as the designs
-// library's useLibraryQuery.js does.
+// How the page changes them: a tab adds a history entry and clears the filters;
+// a status chip adds a history entry; typing replaces the entry instead of
+// adding one per word. Each change is `{ params, replace }`, `params` the URL
+// parameters to set (a null value removes one), for the router's
+// `setSearchParams`, as the designs library's useLibraryQuery.js does.
 //
 // A route keeps its own query, so nothing here removes the parameters when
 // the teacher leaves the page (#1576).

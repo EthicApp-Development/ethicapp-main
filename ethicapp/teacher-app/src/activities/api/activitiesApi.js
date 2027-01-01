@@ -24,12 +24,11 @@ export const LAUNCH_STAGES = Object.freeze({
 });
 
 /**
- * A failed launch (#972): which
- * request failed (`stage`), its HTTP `status` (null without a response or
- * for an answer of another shape) and the server's error `code`, if any.
- * `sessionId` is the session POST /sessions created when the activity
- * request failed, null otherwise: that session stays behind, as it does
- * today. `cause` is the ApiError or Error the request rejected with.
+ * A failed launch (#972): which request failed (`stage`), its HTTP `status`
+ * (null without a response or for an answer of another shape) and the server's
+ * error `code`, if any. `sessionId` is the session POST /sessions created when
+ * the activity request failed, null otherwise: that session stays behind, as it
+ * does today. `cause` is the ApiError or Error the request rejected with.
  */
 export class LaunchActivityError extends Error {
   constructor(stage, cause, { sessionId = null } = {}) {
@@ -85,11 +84,10 @@ export function createActivitiesApi(api) {
     },
 
     /**
-     * Launches an activity from `design`, a design as GET /designs/:id
-     * answers it, in two requests: POST
-     * /sessions with the design's title and type, `description` as given
-     * (the caller trims it, as the wizard does) and an empty
-     * `additionalConfig`; then POST /activities with the session and the
+     * Launches an activity from `design`, a design as GET /designs/:id answers
+     * it, in two requests: POST /sessions with the design's title and type,
+     * `description` as given (the caller trims it, as the wizard does) and an
+     * empty `additionalConfig`; then POST /activities with the session and the
      * design (activityLaunchBody).
      *
      * Resolves `{ sessionId, activity }`, the activity as POST /activities

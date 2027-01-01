@@ -88,13 +88,12 @@ function useInstanceConfiguration(serviceId, locale) {
 }
 
 /**
- * One AI service's settings in one phase (#1557, epic #1505, #732): built
- * from the service's
- * capability descriptor (GET /external-services/:id/instance-configuration),
- * in the page's language, and stored in
- * `phase.externalServices.configurations[serviceId]` (#729) with the helpers
- * of serviceConfigurationForm.js, on the rules the server's validator also
- * uses (common/modules/configuration-conditions.js,
+ * One AI service's settings in one phase (#1557, epic #1505, #732): built from
+ * the service's capability descriptor (GET
+ * /external-services/:id/instance-configuration), in the page's language, and
+ * stored in `phase.externalServices.configurations[serviceId]` (#729) with the
+ * helpers of serviceConfigurationForm.js, on the rules the server's validator
+ * also uses (common/modules/configuration-conditions.js,
  * service-configuration-rules.js):
  *
  * - only values the teacher sets are stored; "Usar valor predeterminado"

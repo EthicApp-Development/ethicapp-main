@@ -37,9 +37,8 @@ function hasText(value) {
 }
 
 /**
- * The features of a phase as the "This phase" card's chips, in order. Each
- * chip is
- * `{ id, key, params?, labelKey?, titleKey? }`: `key` is the chip's text,
+ * The features of a phase as the "This phase" card's chips, in order. Each chip
+ * is `{ id, key, params?, labelKey?, titleKey? }`: `key` is the chip's text,
  * `labelKey` a label before it ("Duration: 15 min") and `titleKey` its tip.
  */
 export function phaseChips(design, designPhase) {

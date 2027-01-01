@@ -1,9 +1,9 @@
 // The downloads of an activity's reports page (#1578, epic #1503): one
-// responses report per item type that activitiesApi.reports lists, and the
-// chat transcript. They are server URLs the page opens in a new tab
+// responses report per item type that activitiesApi.reports lists, and the chat
+// transcript. They are server URLs the page opens in a new tab
 // (`window.open(href, '_blank', 'noopener')`), built by
-// activityReportDownloads.js (#1585).
-// `includeSuperseded` adds what phase restarts replaced (epic #1414).
+// activityReportDownloads.js (#1585). `includeSuperseded` adds what phase
+// restarts replaced (epic #1414).
 import { chatTranscriptUrl, itemTypeLabelKey, responsesReportUrl } from './activityReportDownloads.js';
 
 /**

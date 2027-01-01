@@ -47,11 +47,10 @@ function GenerateButton({ typology }) {
 }
 
 /**
- * The claim typology panel of the design viewer (#1554, epic #1505, #849):
- * the typology's
- * generation state (pending, stuck, failed, out of date), "Generate again"
- * with its confirmation, and why it covers no question. The typology itself
- * is shown under each question (ClaimTypologyQuestion). `typology` is
+ * The claim typology panel of the design viewer (#1554, epic #1505, #849): the
+ * typology's generation state (pending, stuck, failed, out of date), "Generate
+ * again" with its confirmation, and why it covers no question. The typology
+ * itself is shown under each question (ClaimTypologyQuestion). `typology` is
  * useClaimTypology()'s; the panel shows nothing while it is not `visible`.
  * `ref` is the panel's section, which a question's "Generate the typology
  * again" brings into view.

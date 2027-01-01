@@ -1,7 +1,6 @@
-// The rows of the dashboard's Participantes tab (#1530, epic #1502), built
-// and ordered over the helpers of hiddenNameRules.js (#897). Plain
-// functions; ParticipantsTab.jsx
-// hands them the store's users and the page's hidden names.
+// The rows of the dashboard's Participantes tab (#1530, epic #1502), built and
+// ordered over the helpers of hiddenNameRules.js (#897). Plain functions;
+// ParticipantsTab.jsx hands them the store's users and the page's hidden names.
 import { hiddenNameUsers } from '../responses/hiddenNameRules.js';
 
 /** The columns the table orders by. */
@@ -49,9 +48,9 @@ function compareText(left, right, locale) {
 }
 
 /**
- * The rows ordered by `field`, ascending or `reverse`: while names are
- * hidden, the name column orders by number
- * (`hiddenOrder`), never by name. Ties keep the list's order. A new array.
+ * The rows ordered by `field`, ascending or `reverse`: while names are hidden,
+ * the name column orders by number (`hiddenOrder`), never by name. Ties keep
+ * the list's order. A new array.
  * @param {Array<object>} rows - participantRows' rows.
  * @param {{ field: string, reverse?: boolean, namesHidden: boolean,
  *     locale?: string }} options
