@@ -128,9 +128,9 @@ function icon(document, className) {
 }
 
 /**
- * The Bootstrap classes of the card's parts. These are Bootstrap 3's, for the
- * AngularJS editor this module was written with (removed in #1561); the
- * React editor passes Bootstrap 5's (#1550).
+ * The Bootstrap classes of the card's parts, by default Bootstrap 3's, the
+ * module's first classes; the teacher app's editor passes Bootstrap 5's
+ * (#1550).
  */
 export const VIDEO_CARD_CLASSES = Object.freeze({
   titleInput:   'form-control input-sm',
