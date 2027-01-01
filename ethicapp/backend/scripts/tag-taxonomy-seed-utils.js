@@ -31,7 +31,7 @@ export function parseArgs(argv) {
 }
 
 export async function listTaxonomySeedFiles(seedDir) {
-    let entries = [];
+    let entries;
     try {
         entries = await fs.readdir(seedDir, { withFileTypes: true });
     } catch (error) {

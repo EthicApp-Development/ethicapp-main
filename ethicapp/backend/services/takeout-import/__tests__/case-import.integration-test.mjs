@@ -150,21 +150,21 @@ async function assertImportedExampleCase({ uuid, teacherId, tagId, root, importI
     const related = await relatedRows(row.id);
     assert.equal(related.authors.length, 2);
     assert.deepEqual(related.authors[0], {
-        author_firstname: "Beatriz", author_lastname: "Bravo", author_email: teacher.mail,
-        user_id: teacherId, author_order: 1, is_primary: true,
+        author_firstname: "Beatriz", author_lastname:  "Bravo", author_email:     teacher.mail,
+        user_id:          teacherId, author_order:     1, is_primary:       true,
     });
     assert.deepEqual({ ...related.authors[1], author_email: undefined }, {
-        author_firstname: "Pedro", author_lastname: "Soto", author_email: undefined,
-        user_id: null, author_order: 2, is_primary: false,
+        author_firstname: "Pedro", author_lastname:  "Soto", author_email:     undefined,
+        user_id:          null, author_order:     2, is_primary:       false,
     });
     assert.match(related.authors[1].author_email, /^takeout-author-\d+@imported\.invalid$/);
     assert.deepEqual(related.tags, [{ tag_id: tagId, assigned_by: teacherId }]);
     assert.deepEqual(related.videos, [{ position: 1, youtube_video_id: "dQw4w9WgXcQ" }]);
     assert.deepEqual(related.documents, [
-        { position: 1, kind: "drive_file", product: "document",
-            external_id: "1AbCdEfGhIjKlMnOpQrStUvWxYz012345", resource_key: null },
-        { position: 2, kind: "published", product: "spreadsheets",
-            external_id: "2PACX-1vAbCdEfGhIjKlMnOpQrStUvWxYz", resource_key: null },
+        { position:     1, kind:         "drive_file", product:      "document",
+            external_id:  "1AbCdEfGhIjKlMnOpQrStUvWxYz012345", resource_key: null },
+        { position:     2, kind:         "published", product:      "spreadsheets",
+            external_id:  "2PACX-1vAbCdEfGhIjKlMnOpQrStUvWxYz", resource_key: null },
     ]);
 
     const pdfFile = path.join(root, "cases", String(row.id), "case.pdf");
@@ -202,8 +202,8 @@ for (const [label, writePackage, format] of [
         await assertImportedExampleCase({ uuid: CASE_UUID, teacherId, tagId, root: uploadsRoot, importId });
         assert.equal(summary.format, format);
         assert.deepEqual(summary.cases, [{
-            sourceUuid: CASE_UUID, uuid: CASE_UUID, title: "El caso del puente",
-            outcome: "imported", reasons: [], droppedTags: [],
+            sourceUuid:  CASE_UUID, uuid:        CASE_UUID, title:       "El caso del puente",
+            outcome:     "imported", reasons:     [], droppedTags: [],
         }]);
         assert.equal(summary.counts.cases, 1);
         // The package's designs are processed after the case (#1464).
@@ -295,11 +295,11 @@ test("case import: a re-run after an interruption records the summary of an unin
     const uploadsRoot = path.join(root, "uploads");
     const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()];
     const unknownTag = {
-        taxonomyCode: "ethicapp_default", taxonomyVersion: "1.0.0",
-        categoryCode: "professional_ethics", tagCode: "it_1463_rerun_missing",
+        taxonomyCode:    "ethicapp_default", taxonomyVersion: "1.0.0",
+        categoryCode:    "professional_ethics", tagCode:         "it_1463_rerun_missing",
     };
     const packagePath = await writeCasesPackage(root, [
-        { caseUuid: first, changes: {
+        { caseUuid: first, changes:  {
             tags:  [...example("takeout-case-envelope-v1/own-case.json").tags, unknownTag],
             files: { pdf: null, representation: null, renderedPages: [] },
         } },
@@ -318,7 +318,7 @@ test("case import: a re-run after an interruption records the summary of an unin
     // The process dies after the first case: its next progress report fails.
     const importId = await startImport(teacherId);
     await assert.rejects(runPipeline(runImport, {
-        userId: teacherId, packagePath, importId, finish: false,
+        userId:     teacherId, packagePath, importId, finish:     false,
         stillThere: report => !(report.stage === "cases" && report.processedItems === 1),
     }), { code: CASE_IMPORT_ERROR_CODES.IMPORT_CANCELLED });
     assert.deepEqual(Object.keys(await storedOutcomes(importId)), [`case:${first}`]);
@@ -400,14 +400,14 @@ test("case import: drops an unknown tag and imports a case without a PDF", {
     const withTags = randomUUID();
     const withoutPdf = randomUUID();
     const unknownTag = {
-        taxonomyCode: "ethicapp_default", taxonomyVersion: "2.0.0",
-        categoryCode: "professional_ethics", tagCode: "it_1463_not_here",
+        taxonomyCode:    "ethicapp_default", taxonomyVersion: "2.0.0",
+        categoryCode:    "professional_ethics", tagCode:         "it_1463_not_here",
     };
     const packagePath = await writeCasesPackage(root, [
-        { caseUuid: withTags, changes: {
+        { caseUuid: withTags, changes:  {
             tags: [...example("takeout-case-envelope-v1/own-case.json").tags, unknownTag],
         } },
-        { caseUuid: withoutPdf, changes: {
+        { caseUuid: withoutPdf, changes:  {
             files: { pdf: null, representation: null, renderedPages: [] },
         } },
     ]);
@@ -418,7 +418,7 @@ test("case import: drops an unknown tag and imports a case without a PDF", {
     assert.deepEqual((await relatedRows(tagged.id)).tags, [{ tag_id: tagId, assigned_by: teacherId }]);
     const dropped = {
         taxonomyCode: "ethicapp_default", categoryCode: "professional_ethics",
-        tagCode: "it_1463_not_here", reason: "tag-unknown",
+        tagCode:      "it_1463_not_here", reason:       "tag-unknown",
     };
     assert.deepEqual(summary.cases[0].reasons, ["tags-dropped"]);
     assert.deepEqual(summary.cases[0].droppedTags, [dropped]);

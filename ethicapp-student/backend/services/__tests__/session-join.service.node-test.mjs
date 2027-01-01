@@ -25,13 +25,13 @@ function createFakeDatabase({ sessions = [], memberships = [], teamStageSessionI
       const session = sessions.find((candidate) => candidate.code === code);
       return session
         ? {
-            rowCount: 1,
-            rows: [{
-              sesid: session.id,
-              already_joined: sesusers.has(`${uid}:${session.id}`),
-              joining_closed: teamStages.has(session.id)
-            }]
-          }
+          rowCount: 1,
+          rows: [{
+            sesid: session.id,
+            already_joined: sesusers.has(`${uid}:${session.id}`),
+            joining_closed: teamStages.has(session.id)
+          }]
+        }
         : { rowCount: 0, rows: [] };
     }
 

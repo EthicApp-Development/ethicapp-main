@@ -36,8 +36,8 @@ const tutorPhase = (questions, extra = {}) => ({
  */
 export function tutorDesignV1({ author = "Ana Pérez" } = {}) {
     return {
-        type:     "semantic_differential",
-        phases:   [
+        type:   "semantic_differential",
+        phases: [
             tutorPhase([question("First question"), question("  "), question("Third question")]),
             null,
             tutorPhase(["not a question", question(" Fifth question ")]),
@@ -70,7 +70,7 @@ export function v1InputHash(design, {
     evidenceInventory = null,
 } = {}) {
     return hashAnalysisInput({
-        case:      {
+        case: {
             language:    /^es/u.test(designCase.languageCode) ? "es_CL" : "en_US",
             contentHash: designCase.contentHash ?? null,
         },

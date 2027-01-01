@@ -21,11 +21,11 @@ test("sends the contract's payload to both namespaces", () => {
     });
 
     notifier.itemsCorrected("57", {
-        phaseId:     301,
-        phaseNumber: 2,
-        items:       [{ itemInstanceId: 9, revision: 3, extra: "left out" }],
+        phaseId:               301,
+        phaseNumber:           2,
+        items:                 [{ itemInstanceId: 9, revision: 3, extra: "left out" }],
         instructionsCorrected: false,
-        ignored:     true,
+        ignored:               true,
     });
 
     const payload = {

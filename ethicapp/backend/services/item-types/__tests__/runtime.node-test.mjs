@@ -477,7 +477,7 @@ describe("item text (#1375)", () => {
     });
 
     it("is a rankable list's prompt as plain text, empty without one", () => {
-        assert.equal(rankableListItemText({ ...rlItem().definition, q_text: "Order *them*",
+        assert.equal(rankableListItemText({ ...rlItem().definition, q_text:              "Order *them*",
             q_text_content_type: "text/markdown" }), "Order them");
         assert.equal(rankableListItemText({ ...rlItem().definition, q_text: "Order *them*" }),
             "Order *them*");

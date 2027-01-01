@@ -101,7 +101,7 @@ function createWorld({ anonymous = false } = {}) {
         state,
         rooms,
         statements,
-        checkAccess: request => resolveOpenChatRoomContext(request, { query }),
+        checkAccess:  request => resolveOpenChatRoomContext(request, { query }),
         resolveLabel: author => resolveChatAuthorLabel(author, {
             loadIdentity: member => loadChatAuthorIdentity(member, query),
         }),
@@ -204,8 +204,8 @@ describe("chatComposing on the student socket", () => {
                 room:    "group-9",
                 event:   "onChatComposing",
                 payload: {
-                    groupId: 9, chatRoomId: 88, userId: 44, role: "A", name: "Ana Rojas",
-                    kind:    "composing",
+                    groupId:    9, chatRoomId: 88, userId:     44, role:       "A", name:       "Ana Rojas",
+                    kind:       "composing",
                 },
                 from: "socket-44",
             }]);

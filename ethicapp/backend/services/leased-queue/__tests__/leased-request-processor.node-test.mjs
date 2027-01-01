@@ -14,8 +14,8 @@ function failingProcessor(options = {}) {
     const lines = [];
     const failed = [];
     const processor = createLeasedRequestProcessor({
-        label:   "[test]",
-        store:   {
+        label: "[test]",
+        store: {
             markFailed: async (id, code) => failed.push([id, code]),
         },
         attempt: async () => ({ outcome: "error", code: "BROKEN", retryable: false }),

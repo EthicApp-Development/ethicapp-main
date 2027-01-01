@@ -99,12 +99,12 @@ function renderTemplate(values) {
 function renderedValues(variableValue) {
     const maxBytes = resolveInShell(variableValue).stdout.trim();
     return {
-        ETHICAPP_NODE_PORT:                "8501",
-        PORT:                              "8502",
-        ETHICAPP_STUDENT_NODE_PORT:        "8503",
-        MNG_PORT:                          "8504",
-        [VARIABLE]:                        maxBytes,
-        TAKEOUT_IMPORT_BODY_SIZE:          bodySizeInShell(maxBytes).stdout.trim(),
+        ETHICAPP_NODE_PORT:         "8501",
+        PORT:                       "8502",
+        ETHICAPP_STUDENT_NODE_PORT: "8503",
+        MNG_PORT:                   "8504",
+        [VARIABLE]:                 maxBytes,
+        TAKEOUT_IMPORT_BODY_SIZE:   bodySizeInShell(maxBytes).stdout.trim(),
     };
 }
 

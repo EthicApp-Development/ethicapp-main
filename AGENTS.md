@@ -27,6 +27,7 @@ This repository is a multi-project workspace. Important areas:
 - `canonical-schemas/`: JSON Schemas for portable EthicApp objects, including legacy activity designs and canonical rendered case-document representations.
 - `e2e/`: browser test suites, run against the Compose stack and never by an image build. `e2e/teacher/` is the teacher app's Playwright suite: smoke tests and characterization tests of every teacher page (`TESTING.md`, section 1.3).
 - `scripts/`: deployment and environment automation scripts. Many are exposed from root `package.json` scripts.
+- `eslint.config.js`: the repository's one ESLint configuration, on the root's ESLint 10. It lints every JavaScript source of every project (section 3); no subproject has an ESLint configuration or dependency of its own.
 
 > Note: some directories may appear with repository-specific names (for example `dev-ops/`, `web-nginx/`, or `postgres-db/`) depending on branch/history. Prefer existing on-disk names when implementing changes.
 
@@ -96,13 +97,17 @@ Common repository-level commands (run from repository root when available):
 
 ```bash
 npm run lint-js
-npm run lint-js:react
 npm run lint-sql
 npm run fix-js
 npm run fix-sql
 ```
 
-`npm run lint-js` lints the legacy `ethicapp` code, `e2e/`, the React teacher app and `frontend-shared/` with the root `eslint.config.js`. The React folders have their own block in it: JSX, the React hooks rules, the fast refresh rule, and the React frontends' style (two spaces, single quotes). `npm run lint-js:react` lints only those two folders, which is the check to run when changing them while the legacy code still has lint errors of its own.
+`npm run lint-js` (`eslint .`) lints every JavaScript source of the repository (`.js`, `.jsx`, `.mjs`, `.cjs` and `ethicapp/backend/ethicapp`) with the root `eslint.config.js` (#1651), and passes with no errors, so a change must keep it at zero errors; `max-len` findings are warnings. It ignores build output (`dist/`, `public/app/`, `coverage/`, `playwright-report/`, `test-results/`), minified files and the vendored Font Awesome copy of the teacher app. `npm run fix-js` applies the fixable rules. The configuration has two styles, whose formatting rules come from `@stylistic/eslint-plugin`:
+
+- legacy (four spaces, double quotes, aligned object values): `ethicapp/backend`, `ethicapp/common`, `e2e/`, `external-mock-service/` and the root tooling (`eslint.config.js` and the tests of `nginx/` and `canonical-schemas/`);
+- current (two spaces, single quotes, lines up to 120 characters): `ethicapp/teacher-app`, `frontend-shared/`, `auth-backend` (server and frontend), `ethicapp-student` and `management-console` (frontends and backends).
+
+Each kind of code gets its runtime's globals: Node for servers, scripts, configuration and tests, the browser for the frontends, both for `e2e/`, and only those both share for `ethicapp/common`. The four React frontends and `frontend-shared/` also get the React hooks rules, the fast refresh rule and a rule against `defaultProps`, which React 19 ignores on function components (#997).
 
 If a subproject has its own scripts, run its local build/test/lint commands from that subproject directory.
 

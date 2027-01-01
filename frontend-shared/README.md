@@ -4,6 +4,8 @@ Frontend code that more than one EthicApp app uses (#1508, epic #1501): plain ES
 
 The folder has no `package.json` and no `node_modules`. Each consuming app imports it through an alias, installs the packages it needs, and runs its tests.
 
+The root `eslint.config.js` lints it, in the React frontends' style and with their React rules (`npm run lint-js`, #1651).
+
 ## Layout
 
 | Folder | Contents |

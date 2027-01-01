@@ -224,9 +224,9 @@ describe("text corrections of a running activity (#1418)", { skip: SKIP_REASON }
                 [response.body.phaseId, response.body.phaseNumber, response.body.phaseKey],
                 [first.id, 1, activity.snapshot.phases[0].key]);
             assert.deepEqual(response.body.itemInstance, {
-                id:         first.itemInstanceId,
-                itemKey:    activity.snapshot.phases[0].items[0].key,
-                revision:   2,
+                id:       first.itemInstanceId,
+                itemKey:  activity.snapshot.phases[0].items[0].key,
+                revision: 2,
                 definition,
             });
             assert.equal(Object.hasOwn(response.body, "before"), false);

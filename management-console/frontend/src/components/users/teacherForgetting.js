@@ -28,10 +28,10 @@ export function teacherForgetPlan(preview, recipient, userId, t) {
     open.ok
       ? { id: 'openActivities', text: t(`${prefix}.openActivities`, { count: count(open.count) }) }
       : {
-          id: 'openActivities',
-          variant: 'warning',
-          text: t(`${prefix}.openActivitiesUnavailable`, { count: count(open.count) })
-        },
+        id: 'openActivities',
+        variant: 'warning',
+        text: t(`${prefix}.openActivitiesUnavailable`, { count: count(open.count) })
+      },
     { id: 'casesDeleted', text: t(`${prefix}.casesDeleted`, { count: count(preview?.cases?.delete) }) },
     { id: 'designsDeleted', text: t(`${prefix}.designsDeleted`, { count: count(preview?.designs?.delete) }) },
     recipient

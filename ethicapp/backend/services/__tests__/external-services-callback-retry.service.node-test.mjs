@@ -320,8 +320,8 @@ test("retry: job-matched callbacks are unchanged", async () => {
     const jobId = randomUUID();
     const { registry, database, published } = makeRegistry({
         jobs: [{
-            id:          jobId, service_id:  "svc-polyadic", status:      "dispatched",
-            session_id:  10, phase_id:    2, chat_room_id: 1023, group_id:    3, user_id:     5,
+            id:           jobId, service_id:   "svc-polyadic", status:       "dispatched",
+            session_id:   10, phase_id:     2, chat_room_id: 1023, group_id:     3, user_id:      5,
         }],
         // The destination lookups would fail, but a job needs none of them.
         failures: { policy: 5, connection: 5, phaseState: 5, design: 5 },

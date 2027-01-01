@@ -156,15 +156,15 @@ router.get("/phases/:id/user_group/:user_id", async (req, res) => {
                 WHERE t.stageid = $1 AND tu.uid = $2
                 ORDER BY tu.uid
             `,
-            dbcon: config.dbconnString,
+            dbcon:     config.dbconnString,
             sqlParams: [rpg2.param("plain", access.phaseId), rpg2.param("plain", userId)],
         });
 
         // If no group is found for the user, return an empty success response
         if (results.length === 0) {
             return res.status(200).json({
-                error: "User not found in any group for the given phase.",
-                team_id: null,
+                error:        "User not found in any group for the given phase.",
+                team_id:      null,
                 participants: [],
             });
         }
@@ -186,8 +186,8 @@ router.get("/phases/:id/user_group/:user_id", async (req, res) => {
                 WHERE tu.tmid = $1
                 ORDER BY tu.uid
             `,
-            dbcon: config.dbconnString,
-            sqlParams: [rpg2.param('plain', teamId)],
+            dbcon:     config.dbconnString,
+            sqlParams: [rpg2.param("plain", teamId)],
         });
 
         // Respond with the team details and its participants. A student in
@@ -195,16 +195,16 @@ router.get("/phases/:id/user_group/:user_id", async (req, res) => {
         // (#1199); the activity's teacher gets every name.
         const phaseAnonymous = Boolean(results[0]?.phase_anonymous);
         const participants = groupParticipants.map(row => ({
-            user_id: row.user_id,
+            user_id:   row.user_id,
             anon_mask: row.anon_mask,
             firstname: row.firstname,
-            lastname: row.lastname,
-            name: row.name,
+            lastname:  row.lastname,
+            name:      row.name,
         }));
         res.status(200).json({
-            team_id: teamId,
+            team_id:         teamId,
             phase_anonymous: phaseAnonymous,
-            participants: req.session.role === "P"
+            participants:    req.session.role === "P"
                 ? participants
                 : groupParticipantsForStudent(participants, {
                     viewerId: req.session.uid,

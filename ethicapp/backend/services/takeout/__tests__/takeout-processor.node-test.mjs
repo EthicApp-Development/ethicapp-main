@@ -40,7 +40,7 @@ describe("takeout processor (#1299)", () => {
     function makeProcessor(options = {}) {
         return createTakeoutProcessor({
             store,
-            uploadsRoot: root,
+            uploadsRoot:  root,
             now:          clock.now,
             logger:       silentLogger,
             buildPackage: writeFakePackage,

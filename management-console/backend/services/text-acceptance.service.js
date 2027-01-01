@@ -228,14 +228,14 @@ export async function listUserTextAcceptances(db, userId, { currentBundledIdenti
       locale: textLocale,
       accepted: row
         ? {
-            versionId: toId(row.text_version_id),
-            version: row.version === null ? null : Number(row.version),
-            bundled: row.bundled === true,
-            bundledRevision: row.bundled_revision === null ? null : Number(row.bundled_revision),
-            bundledSha256: row.bundled_sha256 ? String(row.bundled_sha256).trim() : null,
-            acceptedAt: new Date(row.accepted_at).toISOString(),
-            context: row.context
-          }
+          versionId: toId(row.text_version_id),
+          version: row.version === null ? null : Number(row.version),
+          bundled: row.bundled === true,
+          bundledRevision: row.bundled_revision === null ? null : Number(row.bundled_revision),
+          bundledSha256: row.bundled_sha256 ? String(row.bundled_sha256).trim() : null,
+          acceptedAt: new Date(row.accepted_at).toISOString(),
+          context: row.context
+        }
         : null,
       effective: { ...effective, bundledRevision: effective.bundledRevision ?? null },
       status

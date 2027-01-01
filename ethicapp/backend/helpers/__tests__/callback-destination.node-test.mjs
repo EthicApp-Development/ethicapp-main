@@ -57,8 +57,8 @@ test("resolveCallbackDestination: a verified destination, with the ids of the ge
             target:  { sessionId: "10", phaseId: 2, groupId: 3 },
         }, dependencies()) },
         {
-            sessionId: 10, phaseId: 2, groupId: 3, userId: null,
-            chatRoomId: null, itemInstanceId: null, responseId: null,
+            sessionId:      10, phaseId:        2, groupId:        3, userId:         null,
+            chatRoomId:     null, itemInstanceId: null, responseId:     null,
         }
     );
     assert.deepEqual(
@@ -67,8 +67,8 @@ test("resolveCallbackDestination: a verified destination, with the ids of the ge
             target:  { chatRoomId: 88, sessionId: 10, phaseId: 2, groupId: 3 },
         }, dependencies()) },
         {
-            sessionId: 10, phaseId: 2, groupId: 3, userId: null,
-            chatRoomId: 88, itemInstanceId: null, responseId: null,
+            sessionId:      10, phaseId:        2, groupId:        3, userId:         null,
+            chatRoomId:     88, itemInstanceId: null, responseId:     null,
         }
     );
 });

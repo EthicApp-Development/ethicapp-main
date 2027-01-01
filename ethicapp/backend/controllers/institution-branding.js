@@ -10,7 +10,7 @@ router.get("/institution/logo", async (req, res) => {
     try {
         const result = await execSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT logo_mime_type, logo_bytes, logo_updated_at
                 FROM institution
                 WHERE id = 1

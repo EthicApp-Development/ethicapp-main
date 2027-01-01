@@ -136,10 +136,10 @@ export function makePipeline(uploadsRoot, {
 } = {}) {
     return createImportPipeline({
         caseImporter: createCaseImporter({
-            getPool:     async () => getPool(),
+            getPool: async () => getPool(),
             uploadsRoot,
             statements,
-            logger:      silentLogger,
+            logger:  silentLogger,
         }),
         designImporter: createDesignImporter({
             getPool:              async () => getPool(),
@@ -188,8 +188,8 @@ function designEntries({ designUuid, document, changes = {}, storedFormat, upgra
     const packaged = packageDesignDocument(document);
     return {
         entries: [
-            { path: `designs/${designUuid}/envelope.json`, kind: "design_envelope",
-                mediaType: "application/json", document: envelope },
+            { path:      `designs/${designUuid}/envelope.json`, kind:      "design_envelope",
+                mediaType: "application/json", document:  envelope },
             { path: envelope.document, kind: "design_document", mediaType: "application/json", document },
         ],
         design: {
@@ -226,12 +226,12 @@ export async function writeTestPackage(root, { cases = [], designs = [], leftOut
             files: { pdf: `${directory}/source/case.pdf`, representation: null, renderedPages: [] },
             ...changes,
         };
-        caseEntries.push({ path: `${directory}/envelope.json`, kind: "case_envelope",
-            mediaType: "application/json", document: envelope });
+        caseEntries.push({ path:      `${directory}/envelope.json`, kind:      "case_envelope",
+            mediaType: "application/json", document:  envelope });
         if (envelope.files.pdf) {
             const pdfFile = path.join(root, `${caseUuid}.pdf`);
             fs.writeFileSync(pdfFile, pdfBytes(2048));
-            caseEntries.push({ path: envelope.files.pdf, kind: "case_pdf", mediaType: "application/pdf",
+            caseEntries.push({ path:       envelope.files.pdf, kind:       "case_pdf", mediaType:  "application/pdf",
                 sourceFile: pdfFile });
         }
     }

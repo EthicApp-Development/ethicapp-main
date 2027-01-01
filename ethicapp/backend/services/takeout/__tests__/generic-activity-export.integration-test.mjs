@@ -90,21 +90,21 @@ function definition(text, minimum = 0) {
 
 function designDocument(title) {
     const item = (key, text) => ({
-        key, type: "semantic-differential", definitionSchema: "semantic-differential/v1",
-        definition: definition(text),
+        key, type:             "semantic-differential", definitionSchema: "semantic-differential/v1",
+        definition:       definition(text),
     });
     return {
         schemaVersion: "ethicapp-design/v2",
         title,
         phases:        [
-            { key: KEYS.phase1, mode: "individual", chat: false, anonymous: false, stdntAmount: 1,
-                grouping_algorithm: null, instructions: "Answer on your own.",
+            { key:                KEYS.phase1, mode:               "individual", chat:               false, anonymous:          false, stdntAmount:        1,
+                grouping_algorithm: null, instructions:       "Answer on your own.",
                 prevPhasesResponse: [],
-                items: [item(KEYS.item1, "Should she report it?"), item(KEYS.item2, "How serious?")] },
-            { key: KEYS.phase2, mode: "team", chat: true, anonymous: true, stdntAmount: 2,
-                grouping_algorithm: "random", instructions: "Discuss with your team.",
+                items:              [item(KEYS.item1, "Should she report it?"), item(KEYS.item2, "How serious?")] },
+            { key:                KEYS.phase2, mode:               "team", chat:               true, anonymous:          true, stdntAmount:        2,
+                grouping_algorithm: "random", instructions:       "Discuss with your team.",
                 prevPhasesResponse: [KEYS.phase1],
-                items: [item(KEYS.item3, "Who is responsible?")] },
+                items:              [item(KEYS.item3, "Who is responsible?")] },
         ],
     };
 }
@@ -325,8 +325,8 @@ describe("activity documents of the generic item model on PostgreSQL (#1379)", {
             JSON.stringify({ text: RAW_TEXT }),
             JSON.stringify({ payload: { publishedMessages: [] } })]);
         const agentMessage = await say(room.id, {
-            agentId: agent.id, resultId: roomResult.id, contentType: "text/markdown",
-            content: "What does the **report** say?",
+            agentId:     agent.id, resultId:    roomResult.id, contentType: "text/markdown",
+            content:     "What does the **report** say?",
         });
         await query(`
             UPDATE external_service_results
@@ -380,13 +380,13 @@ describe("activity documents of the generic item model on PostgreSQL (#1379)", {
                     { messageId: 1, correlationId: randomUUID() },
                     { messageId: 2, correlationId: randomUUID() },
                 ] },
-                decision:      "intervene",
-                category:      "CONSTRUCTIVE",
-                topic:         { id: "T2", name: "The supervisor's report" },
-                reason:        "The group has not weighed the report.",
-                intervention:  { status: "intervened", agent: "ConversationGuide", messageId: 3,
+                decision:     "intervene",
+                category:     "CONSTRUCTIVE",
+                topic:        { id: "T2", name: "The supervisor's report" },
+                reason:       "The group has not weighed the report.",
+                intervention: { status:       "intervened", agent:        "ConversationGuide", messageId:    3,
                     suppressedBy: null },
-                topicCoverage: { status: "updated", updatedTopicIds: ["T1"], topics: [
+                topicCoverage: { status:          "updated", updatedTopicIds: ["T1"], topics:          [
                     { id: "T1", status: "partial", evidence: [{ messageId: 1, correlationId: null }] },
                     { id: "T2", status: "pending", evidence: [] },
                 ] },
@@ -483,7 +483,7 @@ describe("activity documents of the generic item model on PostgreSQL (#1379)", {
         for (const instance of [...individual.itemInstances, ...team.itemInstances]) {
             assert.equal(definitionValidator.validate(instance.definition).valid, true);
         }
-        assert.deepEqual(team.groups, [{ id: fixture.group.id, leaderId: fixture.student.id, members: [
+        assert.deepEqual(team.groups, [{ id:       fixture.group.id, leaderId: fixture.student.id, members:  [
             { participantId: fixture.student.id, anonymousLetter: "A" },
             { participantId: fixture.classmate.id, anonymousLetter: "B" },
         ] }]);

@@ -183,8 +183,8 @@ describe("correction history rows", () => {
                 return [{ found: 1 }];
             }
             if (sql === ITEM_REVISIONS_SQL) {
-                return [{ item_instance_id: 1, phase_id: 2, phase_number: 1, item_key: "k",
-                    revision: 2, corrected_at: null, reason: "why", superseded: false }];
+                return [{ item_instance_id: 1, phase_id:         2, phase_number:     1, item_key:         "k",
+                    revision:         2, corrected_at:     null, reason:           "why", superseded:       false }];
             }
             assert.equal(sql, PHASE_RESTARTS_SQL);
             return [];

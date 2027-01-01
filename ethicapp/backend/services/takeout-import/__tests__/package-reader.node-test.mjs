@@ -177,8 +177,8 @@ describe("takeout package reader (#1462)", () => {
         // path and the reader options.
         const issueFailures = [
             {
-                label: "an oversized entry",
-                code:  CODES.ENTRY_TOO_LARGE,
+                label:   "an oversized entry",
+                code:    CODES.ENTRY_TOO_LARGE,
                 prepare: async () => ({
                     filePath: await writeV2Package(root, { pdfSize: 512 * 1024 }),
                     options:  { entryPath: CASE_PDF, limits: { maxEntryBytes: 256 * 1024 } },
@@ -190,8 +190,8 @@ describe("takeout package reader (#1462)", () => {
                 prepare: async () => ({ filePath: v2Path, options: { limits: { maxEntryCount: 5 } } }),
             },
             {
-                label: "a high compression ratio",
-                code:  CODES.COMPRESSION_RATIO_TOO_HIGH,
+                label:   "a high compression ratio",
+                code:    CODES.COMPRESSION_RATIO_TOO_HIGH,
                 prepare: async () => ({
                     filePath: repack(({ files, manifest }) => {
                         const bomb = Buffer.from(`{"padding":"${" ".repeat(1024 * 1024)}"}`);
@@ -202,16 +202,16 @@ describe("takeout package reader (#1462)", () => {
                 }),
             },
             {
-                label: "path traversal",
-                code:  CODES.INVALID_ENTRY_PATH,
+                label:   "path traversal",
+                code:    CODES.INVALID_ENTRY_PATH,
                 prepare: async () => ({
                     filePath: repack(() => [{ name: "cases/../../etc/passwd", data: Buffer.from("root") }]),
                     options:  { entryPath: "cases/../../etc/passwd" },
                 }),
             },
             {
-                label: "an entry missing from the manifest",
-                code:  CODES.ENTRY_NOT_IN_MANIFEST,
+                label:   "an entry missing from the manifest",
+                code:    CODES.ENTRY_NOT_IN_MANIFEST,
                 prepare: async () => ({
                     filePath: repack(({ manifest }) => {
                         manifest.entries = manifest.entries.filter(entry => entry.path !== PAGE_2);
@@ -220,8 +220,8 @@ describe("takeout package reader (#1462)", () => {
                 }),
             },
             {
-                label: "a manifest entry missing from the zip",
-                code:  CODES.ENTRY_MISSING_FROM_PACKAGE,
+                label:   "a manifest entry missing from the zip",
+                code:    CODES.ENTRY_MISSING_FROM_PACKAGE,
                 prepare: async () => ({
                     filePath: repack(({ files }) => {
                         files.delete(PAGE_2);
@@ -230,8 +230,8 @@ describe("takeout package reader (#1462)", () => {
                 }),
             },
             {
-                label: "a wrong sha256",
-                code:  CODES.ENTRY_CHECKSUM_MISMATCH,
+                label:   "a wrong sha256",
+                code:    CODES.ENTRY_CHECKSUM_MISMATCH,
                 prepare: async () => ({
                     filePath: repack(({ files }) => {
                         const pdf = Buffer.from(files.get(CASE_PDF));
@@ -242,8 +242,8 @@ describe("takeout package reader (#1462)", () => {
                 }),
             },
             {
-                label: "an unknown format",
-                code:  CODES.UNSUPPORTED_FORMAT,
+                label:   "an unknown format",
+                code:    CODES.UNSUPPORTED_FORMAT,
                 prepare: async () => ({
                     filePath: repack(({ manifest }) => {
                         manifest.format = "ethicapp-takeout/v3";
@@ -252,8 +252,8 @@ describe("takeout package reader (#1462)", () => {
                 }),
             },
             {
-                label: "an invalid envelope",
-                code:  CODES.INVALID_CASE_ENVELOPE,
+                label:   "an invalid envelope",
+                code:    CODES.INVALID_CASE_ENVELOPE,
                 prepare: async () => ({
                     filePath: repack(({ files, manifest }) => {
                         const envelope = JSON.parse(Buffer.from(files.get(CASE_ENVELOPE)).toString());
@@ -268,8 +268,8 @@ describe("takeout package reader (#1462)", () => {
             {
                 // Declares 1,000 bytes and inflates to 8 MiB: stopped by the
                 // inflate-time check, not by the declared sizes, which pass.
-                label: "a zip that lies about an entry's size",
-                code:  CODES.INFLATED_SIZE_MISMATCH,
+                label:   "a zip that lies about an entry's size",
+                code:    CODES.INFLATED_SIZE_MISMATCH,
                 prepare: async () => ({
                     filePath: repack(({ files, manifest }) => {
                         files.delete(ACTIVITY);

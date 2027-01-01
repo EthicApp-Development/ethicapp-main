@@ -175,9 +175,9 @@ function makeRegistry({
     registry.initialized = true;
 
     registry.services.set("svc-production", {
-        id:           "svc-production",
-        development:  false,
-        requires:     ["polyadic-agent"],
+        id:                 "svc-production",
+        development:        false,
+        requires:           ["polyadic-agent"],
         hooks:              HOOKS,
         globalHooks:        ["case-created"],
         scopes:             ["case", "chat"],

@@ -154,8 +154,8 @@ describe("input hashes", () => {
 
         assert.equal(positionalInputHash(input, legacyIdByKey), v1InputHash(v1, { evidenceInventory }));
         assert.equal(itemKeyInputHash(input), hashAnalysisInput({
-            case:              { language: "es_CL", contentHash: "sha256:pdf" },
-            questions:         units.map(({ id, textHash }) => ({ id, textHash }))
+            case:      { language: "es_CL", contentHash: "sha256:pdf" },
+            questions: units.map(({ id, textHash }) => ({ id, textHash }))
                 .sort((a, b) => (a.id < b.id ? -1 : 1)),
             evidenceInventory: hashAnalysisInput(evidenceInventory),
         }));

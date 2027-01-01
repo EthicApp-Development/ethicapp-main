@@ -52,18 +52,18 @@ function resultRow(id, serviceId, { phaseId = 1, itemInstanceId = 7, userId = US
     receivedAt = "2026-11-05T10:00:00.000Z" } = {}) {
     return {
         id,
-        job_id:         `job-${id}`,
-        service_id:     serviceId,
-        session_id:     sessionId,
-        status:         "completed",
-        phase_id:       phaseId,
+        job_id:           `job-${id}`,
+        service_id:       serviceId,
+        session_id:       sessionId,
+        status:           "completed",
+        phase_id:         phaseId,
         item_instance_id: itemInstanceId,
-        group_id:       null,
-        user_id:        userId,
-        raw_payload:    { summary: PRIVATE_MARKER },
-        adapter_result: { status: "completed" },
-        received_at:    new Date(receivedAt),
-        job_hook_name:  "student-response-submitted",
+        group_id:         null,
+        user_id:          userId,
+        raw_payload:      { summary: PRIVATE_MARKER },
+        adapter_result:   { status: "completed" },
+        received_at:      new Date(receivedAt),
+        job_hook_name:    "student-response-submitted",
     };
 }
 
@@ -120,7 +120,7 @@ function makeRegistry({
             }
             return locale;
         },
-        loadSessionServiceIds:   async sessionId => {
+        loadSessionServiceIds: async sessionId => {
             reads.sessions.push(sessionId);
             if (sessionServiceIds instanceof Error) {
                 throw sessionServiceIds;
@@ -152,14 +152,14 @@ function makeRegistry({
 // adapter rebuilding what it published would.
 function echoHandler({ status = "completed" } = {}) {
     return async (context, { results }) => (await results.list()).map(result => ({
-        resultId:    result.id,
-        phaseId:     result.phaseId,
-        itemInstanceId:  result.itemInstanceId,
-        component:   { componentId: "argument-tutor-chat-feedback", title: "Argument Tutor Feedback" },
-        payload:     { feedback: { summary: "Rebuilt" } },
-        message:     "Your argument tutor feedback is now available.",
+        resultId:       result.id,
+        phaseId:        result.phaseId,
+        itemInstanceId: result.itemInstanceId,
+        component:      { componentId: "argument-tutor-chat-feedback", title: "Argument Tutor Feedback" },
+        payload:        { feedback: { summary: "Rebuilt" } },
+        message:        "Your argument tutor feedback is now available.",
         status,
-        publishedAt: result.receivedAt,
+        publishedAt:    result.receivedAt,
     }));
 }
 
@@ -339,19 +339,19 @@ test("the reader is bound to its service, the session and the student", async ()
     }]);
     assert.deepEqual(listed.map(result => result.id), [RESULT_IDS.tutorFirst]);
     assert.deepEqual(listed[0], {
-        id:            RESULT_IDS.tutorFirst,
-        jobId:         `job-${RESULT_IDS.tutorFirst}`,
-        hookName:      "student-response-submitted",
-        status:        "completed",
-        phaseId:       1,
+        id:             RESULT_IDS.tutorFirst,
+        jobId:          `job-${RESULT_IDS.tutorFirst}`,
+        hookName:       "student-response-submitted",
+        status:         "completed",
+        phaseId:        1,
         itemInstanceId: 7,
         chatRoomId:     null,
-        groupId:       null,
-        userId:        USER_ID,
-        source:        null,
-        rawPayload:    { summary: PRIVATE_MARKER },
-        adapterResult: { status: "completed" },
-        receivedAt:    "2026-11-05T10:00:00.000Z",
+        groupId:        null,
+        userId:         USER_ID,
+        source:         null,
+        rawPayload:     { summary: PRIVATE_MARKER },
+        adapterResult:  { status: "completed" },
+        receivedAt:     "2026-11-05T10:00:00.000Z",
     });
     assert.ok(Object.isFrozen(listed[0]));
 });
@@ -401,15 +401,15 @@ test("entries of every asked service are merged by publishedAt, with their servi
         ["tutor", RESULT_IDS.tutorSecond, 2, "completed"],
     ]);
     assert.deepEqual(results[0], {
-        serviceId:   "tutor",
-        resultId:    RESULT_IDS.tutorFirst,
-        phaseId:     1,
-        itemInstanceId:  7,
-        component:   { componentId: "argument-tutor-chat-feedback", title: "Argument Tutor Feedback" },
-        payload:     { feedback: { summary: "Rebuilt" } },
-        message:     "Your argument tutor feedback is now available.",
-        status:      "completed",
-        publishedAt: "2026-11-05T10:00:00.000Z",
+        serviceId:      "tutor",
+        resultId:       RESULT_IDS.tutorFirst,
+        phaseId:        1,
+        itemInstanceId: 7,
+        component:      { componentId: "argument-tutor-chat-feedback", title: "Argument Tutor Feedback" },
+        payload:        { feedback: { summary: "Rebuilt" } },
+        message:        "Your argument tutor feedback is now available.",
+        status:         "completed",
+        publishedAt:    "2026-11-05T10:00:00.000Z",
     });
     assert.ok(Object.isFrozen(results) && Object.isFrozen(results[0]));
     assert.ok(Object.isFrozen(results[0].payload.feedback) && Object.isFrozen(results[0].component));
@@ -466,13 +466,13 @@ test("an entry that repeats a result id is dropped, and a Date publishedAt is no
         const [result] = await results.list({ itemInstanceId: 7 });
         return [result.id, result.id].map(resultId => ({
             resultId,
-            phaseId:     1,
-            itemInstanceId:  7,
-            component:   { componentId: "c" },
-            payload:     {},
-            message:     null,
-            status:      "completed",
-            publishedAt: new Date("2026-11-05T10:00:00Z"),
+            phaseId:        1,
+            itemInstanceId: 7,
+            component:      { componentId: "c" },
+            payload:        {},
+            message:        null,
+            status:         "completed",
+            publishedAt:    new Date("2026-11-05T10:00:00Z"),
         }));
     });
 
@@ -490,14 +490,14 @@ test("malformed entries are dropped one by one, and their problems name paths on
     const jobless = Object.freeze({ id: RESULT_IDS.tutorSecond, phaseId: null, itemInstanceId: null });
     const readResults = new Map([[result.id, result], [jobless.id, jobless]]);
     const valid = {
-        resultId:    result.id,
-        phaseId:     1,
-        itemInstanceId:  7,
-        component:   { componentId: "argument-tutor-chat-feedback" },
-        payload:     { feedback: {} },
-        message:     null,
-        status:      "completed",
-        publishedAt: "2026-11-05T10:00:00Z",
+        resultId:       result.id,
+        phaseId:        1,
+        itemInstanceId: 7,
+        component:      { componentId: "argument-tutor-chat-feedback" },
+        payload:        { feedback: {} },
+        message:        null,
+        status:         "completed",
+        publishedAt:    "2026-11-05T10:00:00Z",
     };
     const cases = [
         ["text", "entries[0] must be an object"],
@@ -544,14 +544,14 @@ test("a document entry is kept only when checkDocument accepts it (#1131)", () =
     const readResults = new Map([[result.id, result]]);
     const document = { schemaVersion: "student-result/v1", title: PRIVATE_MARKER };
     const entry = {
-        resultId:    result.id,
-        phaseId:     1,
-        itemInstanceId:  7,
-        component:   { documentSchema: "student-result/v1" },
-        payload:     document,
-        message:     null,
-        status:      "completed",
-        publishedAt: "2026-11-05T10:00:00Z",
+        resultId:       result.id,
+        phaseId:        1,
+        itemInstanceId: 7,
+        component:      { documentSchema: "student-result/v1" },
+        payload:        document,
+        message:        null,
+        status:         "completed",
+        publishedAt:    "2026-11-05T10:00:00Z",
     };
 
     // Without a check, no document passes.

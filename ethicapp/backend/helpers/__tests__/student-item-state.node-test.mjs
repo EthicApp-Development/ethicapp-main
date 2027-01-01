@@ -133,13 +133,13 @@ describe("previousGroupPhases", () => {
             [{ phase_id: 70, phase_number: 1 }, { phase_id: 71, phase_number: 2 }],
             [itemRow({ id: 22, position: 1 }), itemRow()],
             [
-                { phase_number: 1, user_id: 12, item_instance_id: 21, body: { value: 2 },
-                    iteration: 2, submitted_at: "t2" },
-                { phase_number: 1, user_id: 9, item_instance_id: 21,
-                    body: { value: 5, justification: "Yes" }, iteration: 1, submitted_at: "t1" },
+                { phase_number:     1, user_id:          12, item_instance_id: 21, body:             { value: 2 },
+                    iteration:        2, submitted_at:     "t2" },
+                { phase_number:     1, user_id:          9, item_instance_id: 21,
+                    body:             { value: 5, justification: "Yes" }, iteration:        1, submitted_at:     "t1" },
                 // Not a member: left out.
-                { phase_number: 1, user_id: 99, item_instance_id: 21, body: { value: 1 },
-                    iteration: 1, submitted_at: "t3" },
+                { phase_number:     1, user_id:          99, item_instance_id: 21, body:             { value: 1 },
+                    iteration:        1, submitted_at:     "t3" },
             ],
             participants,
         );
@@ -150,10 +150,10 @@ describe("previousGroupPhases", () => {
         const [first] = phases[0].tasks;
         assert.deepEqual(first.definition, DEFINITION);
         assert.deepEqual(first.responses, [
-            { userId: 9, authorName: "Ana Soto", anonMask: "A", isSelf: false, iteration: 1,
-                body: { value: 5, justification: "Yes" }, submittedAt: "t1" },
-            { userId: 12, authorName: "Beto Rojas", anonMask: "B", isSelf: false, iteration: 2,
-                body: { value: 2 }, submittedAt: "t2" },
+            { userId:      9, authorName:  "Ana Soto", anonMask:    "A", isSelf:      false, iteration:   1,
+                body:        { value: 5, justification: "Yes" }, submittedAt: "t1" },
+            { userId:      12, authorName:  "Beto Rojas", anonMask:    "B", isSelf:      false, iteration:   2,
+                body:        { value: 2 }, submittedAt: "t2" },
         ]);
     });
 });

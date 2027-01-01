@@ -50,8 +50,8 @@ async function loadApplication() {
         import("../../db/rest-pg-2.js"),
     ]);
     return {
-        getRoomTranscript:      chatHelper.getRoomTranscript,
-        reportSql:              reportQueries.buildChatTranscriptSql(),
+        getRoomTranscript: chatHelper.getRoomTranscript,
+        reportSql:         reportQueries.buildChatTranscriptSql(),
         async close() {
             await (await rpg2.getDBInstance(config.dbconnString)).end();
             await pool.end();

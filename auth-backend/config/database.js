@@ -17,8 +17,8 @@ const pool = new Pool({
 
   ssl: useSsl
     ? {
-        rejectUnauthorized: false
-      }
+      rejectUnauthorized: false
+    }
     : false
 });
 

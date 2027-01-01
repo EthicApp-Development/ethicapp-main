@@ -423,7 +423,7 @@ test("launchActivity: offers the analyses the copy deferred once it commits", as
     const offers = [];
 
     await launchActivity(LAUNCH, deps(client, pin, {
-        copyDesignAnalyses: async () => ({ copied: [], deferred: ["b"] }),
+        copyDesignAnalyses:  async () => ({ copied: [], deferred: ["b"] }),
         offerDesignAnalyses: async (args) => {
             log.push("OFFER");
             offers.push(args);
@@ -447,8 +447,8 @@ test("launchActivity: no pool query runs while the launch transaction is open", 
             order.push(`client: ${log.at(-1)}`);
             if (log.at(-1).startsWith("SELECT da.service_id")) {
                 return { rows: [
-                    { service_id: "a", input_hash: "sha256:a", case_id: 3, design_fingerprint: "f1",
-                        ready: true },
+                    { service_id:         "a", input_hash:         "sha256:a", case_id:            3, design_fingerprint: "f1",
+                        ready:              true },
                 ] };
             }
             if (log.at(-1).startsWith("INSERT INTO activity_design_analyses")) {

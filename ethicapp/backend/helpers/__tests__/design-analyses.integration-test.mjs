@@ -689,7 +689,7 @@ test("design analyses of a launched design: a save requests them, and generation
 
     // An explicit generation is reserved, and completes.
     const { designChanged, reservation } = await reserveGenerationResult({
-        ...ids, inputHash: "hash-generate", userId: ids.userId,
+        ...ids, inputHash:      "hash-generate", userId:         ids.userId,
         designSnapshot: await currentSnapshot(ids.designId),
     }, query);
     assert.equal(designChanged, false);
@@ -836,8 +836,8 @@ test("design analyses of v2 designs: an edited question no longer matches, and a
         Object.assign(typology, { questionId: `p${phaseNumber}-q${questionNumber}`, phaseId: phaseNumber });
     }
     const legacyHash = hashAnalysisInput({
-        case:              { language: "es_CL", contentHash: TYPOLOGY_CASE.contentHash },
-        questions:         input.questions.map(({ phaseNumber, questionNumber, textHash }) => ({
+        case:      { language: "es_CL", contentHash: TYPOLOGY_CASE.contentHash },
+        questions: input.questions.map(({ phaseNumber, questionNumber, textHash }) => ({
             id: `p${phaseNumber}-q${questionNumber}`, textHash,
         })),
         evidenceInventory: null,

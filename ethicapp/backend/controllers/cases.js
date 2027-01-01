@@ -177,9 +177,9 @@ const caseLaunchedActivitySelectSql = `
 
 function normalizeCase(row) {
     const representations = row.pdf_path ? [{
-        rel: "content",
+        rel:       "content",
         mediaType: "application/pdf",
-        href: row.pdf_path,
+        href:      row.pdf_path,
     }] : [];
     const documentProcessing = normalizePdfRenderJob(row);
     const videos = normalizeCaseVideoSummaries(row.videos);
@@ -198,30 +198,30 @@ function normalizeCase(row) {
     }
 
     return {
-        id: row.id,
-        caseUuid: row.case_uuid,
-        title: row.title,
-        authorFirstname: row.author_firstname,
-        authorLastname: row.author_lastname,
-        authorEmail: row.author_email,
-        pdfPath: row.pdf_path,
-        creator: row.creator,
-        visibility: row.visibility || PRIVATE_VISIBILITY,
-        licenseCode: row.license_code || CASE_DEFAULT_LICENSE,
-        attributionText: row.attribution_text,
-        originalCaseId: row.original_case_id,
-        importedFromCaseId: row.imported_from_case_id,
-        sourceCaseTitle: row.source_case_title,
-        sourceCaseAuthor: row.source_case_author,
+        id:                    row.id,
+        caseUuid:              row.case_uuid,
+        title:                 row.title,
+        authorFirstname:       row.author_firstname,
+        authorLastname:        row.author_lastname,
+        authorEmail:           row.author_email,
+        pdfPath:               row.pdf_path,
+        creator:               row.creator,
+        visibility:            row.visibility || PRIVATE_VISIBILITY,
+        licenseCode:           row.license_code || CASE_DEFAULT_LICENSE,
+        attributionText:       row.attribution_text,
+        originalCaseId:        row.original_case_id,
+        importedFromCaseId:    row.imported_from_case_id,
+        sourceCaseTitle:       row.source_case_title,
+        sourceCaseAuthor:      row.source_case_author,
         sourceCaseLicenseCode: row.source_case_license_code,
-        isEditableCopy: row.is_editable_copy !== false,
-        rightsStatus: row.rights_status,
-        licenseNotes: row.license_notes,
-        permissionStatement: row.permission_statement,
-        commercialSource: row.commercial_source,
-        public: (row.visibility || PRIVATE_VISIBILITY) === PUBLIC_VISIBILITY,
-        languageCode: row.language_code || DEFAULT_LANGUAGE_CODE,
-        archived: row.archived === true,
+        isEditableCopy:        row.is_editable_copy !== false,
+        rightsStatus:          row.rights_status,
+        licenseNotes:          row.license_notes,
+        permissionStatement:   row.permission_statement,
+        commercialSource:      row.commercial_source,
+        public:                (row.visibility || PRIVATE_VISIBILITY) === PUBLIC_VISIBILITY,
+        languageCode:          row.language_code || DEFAULT_LANGUAGE_CODE,
+        archived:              row.archived === true,
         // Only for the query that selects it: GET /cases/:id.
         ...(row.has_launched_design_activity === undefined
             ? {}
@@ -237,12 +237,12 @@ function normalizeCase(row) {
                 authorOrder:     1,
                 isPrimary:       true,
             }],
-        tags: Array.isArray(row.tags) ? row.tags : [],
+        tags:          Array.isArray(row.tags) ? row.tags : [],
         videos,
         documents,
         publicDesigns: row.public_designs || [],
-        createdAt: row.created_at,
-        updatedAt: row.updated_at,
+        createdAt:     row.created_at,
+        updatedAt:     row.updated_at,
         documentProcessing,
         representations,
     };
@@ -498,8 +498,8 @@ function parseCaseId(id) {
 async function enqueueCaseRenderSafely(caseObj) {
     try {
         const job = await enqueueCasePdfRenderJob({
-            caseId:  Number(caseObj.id),
-            pdfPath: caseObj.pdf_path,
+            caseId:   Number(caseObj.id),
+            pdfPath:  caseObj.pdf_path,
             metadata: {
                 reason:   "case_pdf_uploaded",
                 caseUuid: caseObj.case_uuid,
@@ -541,7 +541,7 @@ async function getUniqueCaseCopyTitle(client, userId, baseTitle, languageCode) {
 async function getReadableCaseWithDocumentProcessing(caseId, userId) {
     return rpg2.singleSQL({
         dbcon: config.dbconnString,
-        sql: `
+        sql:   `
             SELECT c.id, c.case_uuid, c.title, c.author_firstname, c.author_lastname, c.author_email,
                    c.pdf_path, c.creator, c.created_at, c.updated_at,
                    ${caseSharingSelectSql},
@@ -586,8 +586,8 @@ async function getReadableCaseWithDocumentProcessing(caseId, userId) {
 
 async function hasLaunchedDesignActivity(caseId) {
     const launchedActivity = await rpg2.singleSQL({
-        dbcon: config.dbconnString,
-        sql: launchedActivityByCaseSql,
+        dbcon:     config.dbconnString,
+        sql:       launchedActivityByCaseSql,
         sqlParams: [rpg2.param("plain", caseId)],
     });
 
@@ -624,7 +624,7 @@ router.get("/cases", async (req, res) => {
     try {
         const cases = await rpg2.execSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT c.id, c.case_uuid, c.title, c.author_firstname, c.author_lastname, c.author_email,
                        c.pdf_path, c.creator, c.created_at, c.updated_at,
                        ${caseSharingSelectSql},
@@ -667,7 +667,7 @@ router.get("/cases/search", async (req, res) => {
     try {
         const cases = await rpg2.execSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT c.id, c.case_uuid, c.title, c.author_firstname, c.author_lastname, c.author_email,
                        c.pdf_path, c.creator, c.created_at, c.updated_at,
                        ${caseSharingSelectSql},
@@ -731,8 +731,8 @@ router.get("/cases/:id/document-processing", async (req, res) => {
         return res.status(200).json({
             status: "ok",
             result: {
-                caseId: caseObj.id,
-                caseUuid: caseObj.case_uuid,
+                caseId:             caseObj.id,
+                caseUuid:           caseObj.case_uuid,
                 documentProcessing: normalizePdfRenderJob(caseObj),
             },
         });
@@ -916,7 +916,7 @@ router.post("/cases", pdfUpload, async (req, res) => {
 
         const caseIdResult = await rpg2.singleSQL({
             dbcon: config.dbconnString,
-            sql: "SELECT nextval(pg_get_serial_sequence('ethical_cases', 'id')) AS id;",
+            sql:   "SELECT nextval(pg_get_serial_sequence('ethical_cases', 'id')) AS id;",
         });
         const caseId = Number(caseIdResult.id);
         const pdfPath = `/uploads/cases/${caseId}/case.pdf`;
@@ -924,7 +924,7 @@ router.post("/cases", pdfUpload, async (req, res) => {
 
         const createdCase = await rpg2.singleSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 INSERT INTO ethical_cases
                     (id, title, author_firstname, author_lastname, author_email, pdf_path, creator,
                      visibility, license_code, attribution_text, rights_status, license_notes,
@@ -1040,7 +1040,7 @@ router.patch("/cases/:id", pdfUpload, async (req, res) => {
     try {
         const existingCase = await rpg2.singleSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT id, pdf_path, visibility, license_code, attribution_text, rights_status,
                        license_notes, permission_statement, commercial_source, language_code
                 FROM ethical_cases
@@ -1436,9 +1436,9 @@ router.patch("/cases/:id/visibility", async (req, res) => {
         return res.status(200).json({
             status: "ok",
             result: {
-                id: updated.id,
-                visibility: updated.visibility,
-                public: updated.visibility === PUBLIC_VISIBILITY,
+                id:          updated.id,
+                visibility:  updated.visibility,
+                public:      updated.visibility === PUBLIC_VISIBILITY,
                 licenseCode: updated.license_code,
                 affectedDesignIds,
                 designsKeepingAccess,
@@ -1581,7 +1581,7 @@ router.patch("/cases/:id/archive", async (req, res) => {
     try {
         const updated = await rpg2.singleSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 UPDATE ethical_cases
                 SET archived = $1,
                     updated_at = NOW()
@@ -1603,7 +1603,7 @@ router.patch("/cases/:id/archive", async (req, res) => {
         return res.status(200).json({
             status: "ok",
             result: {
-                id: updated.id,
+                id:       updated.id,
                 archived: updated.archived === true,
             },
         });

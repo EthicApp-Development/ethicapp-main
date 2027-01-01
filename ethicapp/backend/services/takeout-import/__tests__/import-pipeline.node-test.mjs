@@ -22,7 +22,7 @@ const LOCAL_CASES = new Map([[UUID_A, { id: 31, uuid: UUID_A, outcome: "imported
 
 function fakePackage() {
     return {
-        format: "ethicapp-takeout/v1",
+        format:  "ethicapp-takeout/v1",
         cases:   [{ caseUuid: UUID_A }, { caseUuid: UUID_B }],
         designs: DESIGN_UUIDS.map(designUuid => ({ designUuid })),
         counts:  { cases: 2, designs: 3, leftOutDesigns: 1, activities: 4 },
@@ -76,9 +76,9 @@ describe("takeout import pipeline (#1463, #1464)", () => {
         const calls = [];
         const designCalls = [];
         const runImport = createImportPipeline({
-            caseImporter:    fakeCaseImporter(calls),
-            designImporter:  fakeDesignImporter(designCalls),
-            readPackage:     async (filePath, options) => {
+            caseImporter:   fakeCaseImporter(calls),
+            designImporter: fakeDesignImporter(designCalls),
+            readPackage:    async (filePath, options) => {
                 reads.push([filePath, options]);
                 return fakePackage();
             },
@@ -111,11 +111,11 @@ describe("takeout import pipeline (#1463, #1464)", () => {
         ]);
         assert.deepEqual(result, {
             summary: {
-                schemaVersion:          "takeout-import-summary/v1",
-                format:                 "ethicapp-takeout/v1",
-                counts:                 { cases: 2, designs: 3, leftOutDesigns: 1, activities: 4 },
-                cases:                  [entry(UUID_A, "imported"), entry(UUID_B, "imported")],
-                designs:                [
+                schemaVersion: "takeout-import-summary/v1",
+                format:        "ethicapp-takeout/v1",
+                counts:        { cases: 2, designs: 3, leftOutDesigns: 1, activities: 4 },
+                cases:         [entry(UUID_A, "imported"), entry(UUID_B, "imported")],
+                designs:       [
                     designEntry(DESIGN_UUIDS[0], "imported"),
                     designEntry(DESIGN_UUIDS[1], "imported", ["svc-x"]),
                     designEntry(DESIGN_UUIDS[2], "imported"),
@@ -124,8 +124,8 @@ describe("takeout import pipeline (#1463, #1464)", () => {
                 droppedTags:            [],
                 unregisteredServiceIds: ["svc-x"],
                 outcomeCounts:          {
-                    cases:      { "imported": 2, "imported-as-copy": 0, "already-present": 0, "failed": 0 },
-                    designs:    {
+                    cases:   { "imported": 2, "imported-as-copy": 0, "already-present": 0, "failed": 0 },
+                    designs: {
                         "imported": 3, "imported-as-copy": 0, "already-present": 0, "failed": 0, "left-out": 1,
                     },
                     activities: { "not-imported": 4 },
@@ -159,9 +159,9 @@ describe("takeout import pipeline (#1463, #1464)", () => {
         const failure = new PackageReadError(PACKAGE_READ_ERROR_CODES.INVALID_MANIFEST);
         const calls = [];
         const runImport = createImportPipeline({
-            caseImporter:    fakeCaseImporter(calls),
-            designImporter:  fakeDesignImporter(calls),
-            readPackage:     async () => {
+            caseImporter:   fakeCaseImporter(calls),
+            designImporter: fakeDesignImporter(calls),
+            readPackage:    async () => {
                 throw failure;
             },
             maxPackageBytes: () => 1,

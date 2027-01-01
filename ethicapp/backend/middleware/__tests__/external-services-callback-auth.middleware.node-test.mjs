@@ -105,8 +105,8 @@ function mockResponse() {
 
 function buildEnv(overrides = {}) {
     return {
-        EXTERNAL_SERVICES_CALLBACK_AUTH_ENABLED: "true",
-        EXTERNAL_SERVICES_CALLBACK_AUTH_AUDIENCE: TEST_AUDIENCE,
+        EXTERNAL_SERVICES_CALLBACK_AUTH_ENABLED:                 "true",
+        EXTERNAL_SERVICES_CALLBACK_AUTH_AUDIENCE:                TEST_AUDIENCE,
         EXTERNAL_SERVICES_CALLBACK_AUTH_CLOCK_TOLERANCE_SECONDS: "30",
         ...overrides,
     };
@@ -114,7 +114,7 @@ function buildEnv(overrides = {}) {
 
 test("rejects request with missing Authorization header", async () => {
     const middleware = createCallbackAuthMiddleware({
-        env: buildEnv(),
+        env:   buildEnv(),
         cache: new JwksCache(),
     });
     const req = mockRequest({});
@@ -130,7 +130,7 @@ test("rejects request with missing Authorization header", async () => {
 
 test("rejects request with non-Bearer Authorization header", async () => {
     const middleware = createCallbackAuthMiddleware({
-        env: buildEnv(),
+        env:   buildEnv(),
         cache: new JwksCache(),
     });
     const req = mockRequest({ authorization: "Basic dXNlcjpwYXNz" });
@@ -145,10 +145,10 @@ test("rejects request with non-Bearer Authorization header", async () => {
 
 test("rejects request with malformed JWT", async () => {
     const middleware = createCallbackAuthMiddleware({
-        env: buildEnv(),
+        env:   buildEnv(),
         cache: new JwksCache({
             fetchImpl: async () => ({
-                ok: true,
+                ok:   true,
                 json: async () => ({ keys: [] }),
             }),
         }),
@@ -169,7 +169,7 @@ test("accepts valid JWT and sets req.externalServiceAuth", async () => {
     const publicJwk = await exportJwk(publicKey, kid);
 
     const fetchImpl = async () => ({
-        ok: true,
+        ok:   true,
         json: async () => ({ keys: [publicJwk] }),
     });
     const cache = new JwksCache({ fetchImpl });
@@ -195,7 +195,7 @@ test("rejects expired JWT", async () => {
     const publicJwk = await exportJwk(publicKey, kid);
 
     const fetchImpl = async () => ({
-        ok: true,
+        ok:   true,
         json: async () => ({ keys: [publicJwk] }),
     });
     const cache = new JwksCache({ fetchImpl });
@@ -223,7 +223,7 @@ test("rejects JWT with issuer mismatch", async () => {
     const publicJwk = await exportJwk(publicKey, kid);
 
     const fetchImpl = async () => ({
-        ok: true,
+        ok:   true,
         json: async () => ({ keys: [publicJwk] }),
     });
     const cache = new JwksCache({ fetchImpl });
@@ -248,7 +248,7 @@ test("rejects JWT with audience mismatch", async () => {
     const publicJwk = await exportJwk(publicKey, kid);
 
     const fetchImpl = async () => ({
-        ok: true,
+        ok:   true,
         json: async () => ({ keys: [publicJwk] }),
     });
     const cache = new JwksCache({ fetchImpl });
@@ -274,7 +274,7 @@ test("rejects JWT with unknown kid (no matching JWKS key)", async () => {
     const differentJwk = await exportJwk(differentPublicKey, "different-key");
 
     const fetchImpl = async () => ({
-        ok: true,
+        ok:   true,
         json: async () => ({ keys: [differentJwk] }),
     });
     const cache = new JwksCache({ fetchImpl });
@@ -299,7 +299,7 @@ test("rejects JWT signed with wrong private key", async () => {
     const publicJwk = await exportJwk(publicKey, kid);
 
     const fetchImpl = async () => ({
-        ok: true,
+        ok:   true,
         json: async () => ({ keys: [publicJwk] }),
     });
     const cache = new JwksCache({ fetchImpl });
@@ -319,7 +319,7 @@ test("rejects JWT signed with wrong private key", async () => {
 
 test("passes through unauthenticated when auth is disabled", async () => {
     const middleware = createCallbackAuthMiddleware({
-        env: buildEnv({ EXTERNAL_SERVICES_CALLBACK_AUTH_ENABLED: "false" }),
+        env:   buildEnv({ EXTERNAL_SERVICES_CALLBACK_AUTH_ENABLED: "false" }),
         cache: new JwksCache(),
     });
     const req = mockRequest({});

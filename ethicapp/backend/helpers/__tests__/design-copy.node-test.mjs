@@ -126,7 +126,7 @@ function sourceDesignV1() {
             author: "Source Author",
             email:  "source-author@example.org",
         },
-        phases:             [{
+        phases: [{
             mode:             "individual",
             durationMinutes:  25,
             externalServices: {

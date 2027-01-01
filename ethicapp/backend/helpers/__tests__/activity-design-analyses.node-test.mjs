@@ -438,10 +438,10 @@ test("adoptDesignAnalysis: an adopted typology brings its inventory; a refused o
 // snapshot is replaced in place by a generation whose hash is the snapshot's.
 test("adoptDesignAnalysis: a stale copy is replaced in place, a missing one inserted", async () => {
     const { query, log } = fakeQuery([
-        { activity_id: 21, design_snapshot: SNAPSHOT, snapshot_fingerprint: "f", case_id: 3,
-            has_copy: true },
-        { activity_id: 22, design_snapshot: SNAPSHOT, snapshot_fingerprint: "f", case_id: 3,
-            has_copy: false },
+        { activity_id:          21, design_snapshot:      SNAPSHOT, snapshot_fingerprint: "f", case_id:              3,
+            has_copy:             true },
+        { activity_id:          22, design_snapshot:      SNAPSHOT, snapshot_fingerprint: "f", case_id:              3,
+            has_copy:             false },
     ]);
     const registry = fakeRegistry({ svc: "sha256:h" });
 
@@ -461,8 +461,8 @@ test("adoptDesignAnalysis: a stale copy is replaced in place, a missing one inse
 
 test("adoptDesignAnalysis: a stale copy whose snapshot has another hash is kept", async () => {
     const { query, log } = fakeQuery([
-        { activity_id: 21, design_snapshot: SNAPSHOT, snapshot_fingerprint: "f", case_id: 3,
-            has_copy: true },
+        { activity_id:          21, design_snapshot:      SNAPSHOT, snapshot_fingerprint: "f", case_id:              3,
+            has_copy:             true },
     ]);
     const registry = fakeRegistry({ svc: "sha256:other" });
 
@@ -474,8 +474,8 @@ test("adoptDesignAnalysis: a stale copy whose snapshot has another hash is kept"
 test("adoptDesignAnalysis: a re-adopted typology replaces the inventory when it differs",
     async () => {
         const { query, log } = fakeQuery([
-            { activity_id: 21, design_snapshot: SNAPSHOT, snapshot_fingerprint: "f", case_id: 3,
-                has_copy: true },
+            { activity_id:          21, design_snapshot:      SNAPSHOT, snapshot_fingerprint: "f", case_id:              3,
+                has_copy:             true },
         ]);
         const registry = {
             async initialize() {},
@@ -497,10 +497,10 @@ test("adoptDesignAnalysis: a re-adopted typology replaces the inventory when it 
 
 test("adoptDesignAnalysis: a failed replacement is logged and the others still adopt", async () => {
     const { query } = fakeQuery([
-        { activity_id: 21, design_snapshot: SNAPSHOT, snapshot_fingerprint: "f", case_id: 3,
-            has_copy: true },
-        { activity_id: 22, design_snapshot: SNAPSHOT, snapshot_fingerprint: "f", case_id: 3,
-            has_copy: true },
+        { activity_id:          21, design_snapshot:      SNAPSHOT, snapshot_fingerprint: "f", case_id:              3,
+            has_copy:             true },
+        { activity_id:          22, design_snapshot:      SNAPSHOT, snapshot_fingerprint: "f", case_id:              3,
+            has_copy:             true },
     ], [new Error("deadlock"), { activity_id: 22 }]);
     const registry = fakeRegistry({ svc: "sha256:h" });
 

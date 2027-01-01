@@ -28,13 +28,13 @@ const INDEX_HTML = "<!doctype html><html><body><div id=\"root\"></div>"
 const buildRoot = path.join(os.tmpdir(), `ethicapp-teacher-app-test-${crypto.randomUUID()}`);
 const distDir = path.join(buildRoot, "dist");
 const files = {
-    "dist/index.html":             INDEX_HTML,
-    "dist/assets/index-AbC123.js": "console.log('teacher');",
+    "dist/index.html":              INDEX_HTML,
+    "dist/assets/index-AbC123.js":  "console.log('teacher');",
     "dist/assets/index-AbC123.css": "body{}",
-    "dist/robots.txt":             "User-agent: *",
-    "dist/.env":                   "SECRET=1",
+    "dist/robots.txt":              "User-agent: *",
+    "dist/.env":                    "SECRET=1",
     // Outside the build: must never be reachable.
-    "package.json":                "{}",
+    "package.json":                 "{}",
 };
 
 const servers = [];

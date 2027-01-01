@@ -116,7 +116,7 @@ export async function fetchInternalJson(url, init, { fetchImpl, timeoutMs }) {
     return { transportError: true };
   }
 
-  let body = null;
+  let body;
   try {
     const text = await response.text();
     body = text ? JSON.parse(text) : null;
@@ -422,12 +422,12 @@ function sanitizeFailures(value) {
   const failures = value.map((failure) => (
     failure && isPositiveId(failure.sessionId)
       ? {
-          sessionId: failure.sessionId,
-          error: typeof failure.error === 'string' && /^[a-z_]+$/.test(failure.error)
+        sessionId: failure.sessionId,
+        error: typeof failure.error === 'string' && /^[a-z_]+$/.test(failure.error)
             && failure.error.length <= MAX_FAILURE_CODE_LENGTH
-            ? failure.error
-            : 'finish_failed'
-        }
+          ? failure.error
+          : 'finish_failed'
+      }
       : null
   ));
 

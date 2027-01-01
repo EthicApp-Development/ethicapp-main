@@ -49,8 +49,8 @@ function createHarness({
     };
 
     const defaultDependencies = {
-        getPhaseRooms:          async () => rooms([301, 302]),
-        getPhaseContextItems:   async () => [{
+        getPhaseRooms:        async () => rooms([301, 302]),
+        getPhaseContextItems: async () => [{
             key:        "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
             type:       "semantic-differential",
             definition: {
@@ -242,12 +242,12 @@ test("ethicapp_correlation_id defaults to null when correlationId absent from ch
 
     // Dispatch to an existing room so only the message forwarding request is made.
     await harness.dispatch("chat-message-received", {
-        sessionId: 11,
-        phaseId:   22,
-        groupId:   301,
+        sessionId:  11,
+        phaseId:    22,
+        groupId:    301,
         chatRoomId: 301,
-        userId:    9001,
-        content:   "Hello",
+        userId:     9001,
+        content:    "Hello",
     });
     // Message forwarding without correlationId → null, not undefined.
     const messageRequest = harness.requests.find(r => r.pathname.includes("/messages"));
@@ -467,7 +467,7 @@ test("resolvePolyadicUsername falls back to user-<id> when anonymous but anon_ma
 test("chat-message-received forwards anon_mask for anonymous phase participants", async () => {
     const harness = createHarness({
         dependencies: {
-            getPhaseRooms:    async () => rooms([]),
+            getPhaseRooms:          async () => rooms([]),
             getParticipantIdentity: async () => ({
                 phase_anonymous: true,
                 anon_mask:       "A",
@@ -480,8 +480,8 @@ test("chat-message-received forwards anon_mask for anonymous phase participants"
     await harness.initialize();
 
     await harness.dispatch("chat-message-received", {
-        sessionId: 11, phaseId: 22, groupId: 301, userId: 9001,
-        correlationId: "corr-anon-001", content: "My opinion",
+        sessionId:     11, phaseId:       22, groupId:       301, userId:        9001,
+        correlationId: "corr-anon-001", content:       "My opinion",
     });
 
     const messageRequest = harness.requests.find(r => r.pathname.includes("/messages"));
@@ -492,7 +492,7 @@ test("chat-message-received forwards anon_mask for anonymous phase participants"
 test("chat-message-received forwards firstname for identified phase participants", async () => {
     const harness = createHarness({
         dependencies: {
-            getPhaseRooms:    async () => rooms([]),
+            getPhaseRooms:          async () => rooms([]),
             getParticipantIdentity: async () => ({
                 phase_anonymous: false,
                 anon_mask:       "B",
@@ -505,8 +505,8 @@ test("chat-message-received forwards firstname for identified phase participants
     await harness.initialize();
 
     await harness.dispatch("chat-message-received", {
-        sessionId: 11, phaseId: 22, groupId: 301, userId: 9002,
-        correlationId: "corr-ident-001", content: "I think we should act",
+        sessionId:     11, phaseId:       22, groupId:       301, userId:        9002,
+        correlationId: "corr-ident-001", content:       "I think we should act",
     });
 
     const messageRequest = harness.requests.find(r => r.pathname.includes("/messages"));
@@ -517,7 +517,7 @@ test("chat-message-received forwards firstname for identified phase participants
 test("chat-message-received forwards with user-<id> fallback when identity resolution fails", async () => {
     const harness = createHarness({
         dependencies: {
-            getPhaseRooms:    async () => rooms([]),
+            getPhaseRooms:          async () => rooms([]),
             getParticipantIdentity: async () => {
                 throw new Error("db unavailable");
             },
@@ -526,8 +526,8 @@ test("chat-message-received forwards with user-<id> fallback when identity resol
     await harness.initialize();
 
     await harness.dispatch("chat-message-received", {
-        sessionId: 11, phaseId: 22, groupId: 301, userId: 9003,
-        correlationId: "corr-fail-001", content: "Still forwarded",
+        sessionId:     11, phaseId:       22, groupId:       301, userId:        9003,
+        correlationId: "corr-fail-001", content:       "Still forwarded",
     });
 
     const messageRequest = harness.requests.find(r => r.pathname.includes("/messages"));
@@ -551,7 +551,7 @@ test("resolvePolyadicLocale maps design languages to Polyadic locales, defaultin
 test("phase-started creates rooms with the design's locale and no agent nickname (en_US)", async () => {
     const harness = createHarness({
         dependencies: {
-            getPhaseRooms:     async () => rooms([301]),
+            getPhaseRooms:          async () => rooms([301]),
             getSessionLanguageCode: async () => "en_US",
         },
     });
@@ -568,15 +568,15 @@ test("phase-started creates rooms with the design's locale and no agent nickname
 test("chat-message-received creates a missing room with the design's locale and no agent nickname (es_CL)", async () => {
     const harness = createHarness({
         dependencies: {
-            getPhaseRooms:     async () => rooms([]),
+            getPhaseRooms:          async () => rooms([]),
             getSessionLanguageCode: async () => "es_CL",
         },
     });
     await harness.initialize();
 
     await harness.dispatch("chat-message-received", {
-        sessionId: 11, phaseId: 22, groupId: 301, userId: 9001,
-        correlationId: "corr-lang-001", content: "Hola",
+        sessionId:     11, phaseId:       22, groupId:       301, userId:        9001,
+        correlationId: "corr-lang-001", content:       "Hola",
     });
 
     const sessionRequest = harness.requests.find(r => r.pathname.endsWith("/sessions"));
@@ -588,7 +588,7 @@ test("chat-message-received creates a missing room with the design's locale and 
 test("phase-started falls back to the default locale when language resolution fails", async () => {
     const harness = createHarness({
         dependencies: {
-            getPhaseRooms:     async () => rooms([301]),
+            getPhaseRooms:          async () => rooms([301]),
             getSessionLanguageCode: async () => {
                 throw new Error("db unavailable");
             },
@@ -945,10 +945,10 @@ test("a rejected configuration is retried with the same room correlation id", as
             close: async () => 0,
         },
         polyadicBridgeDependencies: {
-            getPhaseRooms:            async () => rooms([301]),
-            getPhaseContextItems:     async () => [],
-            getCaseIdBySessionId:     async () => null,
-            getSessionLanguageCode:   async () => "es_CL",
+            getPhaseRooms:          async () => rooms([301]),
+            getPhaseContextItems:   async () => [],
+            getCaseIdBySessionId:   async () => null,
+            getSessionLanguageCode: async () => "es_CL",
         },
     });
 
@@ -982,13 +982,13 @@ function activityContext(overrides = {}) {
     return Object.freeze({
         ...normalizeParticipantActivityContext({
             contextVersion: 2,
-            kind:       "composing",
-            sessionId:  11,
-            phaseId:    22,
-            groupId:    301,
-            chatRoomId: 301,
-            userId:     9001,
-            receivedAt: Date.UTC(2026, 10, 12, 15, 4, 5, 123),
+            kind:           "composing",
+            sessionId:      11,
+            phaseId:        22,
+            groupId:        301,
+            chatRoomId:     301,
+            userId:         9001,
+            receivedAt:     Date.UTC(2026, 10, 12, 15, 4, 5, 123),
             ...overrides,
         }),
         serviceId: "polyadic-devils-advocate",
@@ -1239,7 +1239,7 @@ test("phase-started opens a room per open chat room, with the phase's context it
     const asked = [];
     const harness = createHarness({
         dependencies: {
-            getPhaseRooms:        async phaseId => (phaseId === 22 ? [
+            getPhaseRooms: async phaseId => (phaseId === 22 ? [
                 { chatRoomId: 88, groupId: 301 },
                 { chatRoomId: 89, groupId: 302 },
             ] : []),

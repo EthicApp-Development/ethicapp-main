@@ -35,7 +35,7 @@ function publicUploadPathToFilePath(publicPath, uploadsRoot = defaultUploadsRoot
 async function getManifestPublicPath(caseId) {
     const result = await rpg2.singleSQL({
         dbcon: config.dbconnString,
-        sql: `
+        sql:   `
             SELECT manifest_path
             FROM pdf_render_jobs
             WHERE owner_type = 'case'

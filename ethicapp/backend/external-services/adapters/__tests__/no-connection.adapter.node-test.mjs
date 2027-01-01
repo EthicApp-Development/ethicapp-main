@@ -126,10 +126,10 @@ test("argumentation tutor: a student response fails with not_configured before a
     const dispatch = await registerAdapter(atsFeedback, "ats-feedback", noConnectionClient(requests));
 
     const { callbacks, thrown } = await dispatch("student-response-submitted", {
-        sessionId:       1,
-        phaseId:         2,
-        userId:          3,
-        body:            { value: 2, justification: "My argument." },
+        sessionId: 1,
+        phaseId:   2,
+        userId:    3,
+        body:      { value: 2, justification: "My argument." },
     });
 
     assert.equal(thrown, null);

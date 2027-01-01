@@ -163,7 +163,7 @@ export async function serveProtectedUpload(req, res) {
 
     if (!absolutePath) {
         console.warn("Blocked invalid upload path request", {
-            uid: req.session?.uid,
+            uid:  req.session?.uid,
             path: req.originalUrl,
         });
         return res.status(400).json({ status: "err", message: "Invalid upload path." });
@@ -173,7 +173,7 @@ export async function serveProtectedUpload(req, res) {
         const authorizedUpload = await getAuthorizedUpload(relativePath, req.session);
         if (!authorizedUpload) {
             console.warn("Blocked unauthorized upload request", {
-                uid: req.session?.uid,
+                uid:  req.session?.uid,
                 role: req.session?.role,
                 path: req.originalUrl,
             });

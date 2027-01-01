@@ -222,8 +222,8 @@ test("restart: a cancelled job stays cancelled through updates and claims", { sk
     const run = await createRunningPhase();
     const jobs = new ExternalServiceJobsService({ dbQuery });
     const job = await jobs.createJob({
-        serviceId, hookName: "student-response-submitted", sessionId: run.sessionId,
-        phaseId: run.phaseId, itemInstanceId: run.itemInstanceId,
+        serviceId, hookName:       "student-response-submitted", sessionId:      run.sessionId,
+        phaseId:        run.phaseId, itemInstanceId: run.itemInstanceId,
     });
     assert.equal(await jobs.updateJobStatus(job.id, JOB_STATUS.DISPATCHED), true);
     // A callback read the job as dispatched; then the restart cancelled it.
@@ -247,17 +247,17 @@ test("restart: room jobs of the closed room close, the new room's stay open, and
     const run = await createRunningPhase();
     const { registry, roomJobs, delivered, send } = makeRegistry(serviceId, run);
     const oldRoomJob = await roomJobs.createRoomJob({
-        serviceId, hookName: "phase-started", sessionId: run.sessionId, phaseId: run.phaseId,
-        groupId: run.groupId, chatRoomId: run.chatRoomId, room: `ethicapp-r${run.chatRoomId}`,
+        serviceId, hookName:   "phase-started", sessionId:  run.sessionId, phaseId:    run.phaseId,
+        groupId:    run.groupId, chatRoomId: run.chatRoomId, room:       `ethicapp-r${run.chatRoomId}`,
     });
     await roomJobs.openRoomJob(oldRoomJob.id, { bound: true });
 
     const { newChatRoomId } = await restart(run);
     // A message opened the new room before the restart's hooks ran.
     const newRoomJob = await roomJobs.createRoomJob({
-        serviceId, hookName: "chat-message-received", sessionId: run.sessionId,
-        phaseId: run.phaseId, groupId: run.groupId, chatRoomId: newChatRoomId,
-        room: `ethicapp-r${newChatRoomId}`,
+        serviceId, hookName:   "chat-message-received", sessionId:  run.sessionId,
+        phaseId:    run.phaseId, groupId:    run.groupId, chatRoomId: newChatRoomId,
+        room:       `ethicapp-r${newChatRoomId}`,
     });
 
     // The restart's phase-ended.
@@ -303,12 +303,12 @@ test("restart: the tutor's evaluation counts leave discarded callbacks out", { s
     const serviceId = "argumentation-tutor-system";
     const jobs = new ExternalServiceJobsService({ dbQuery });
     const job = await jobs.createJob({
-        serviceId, hookName: "student-response-submitted", sessionId: run.sessionId,
-        phaseId: run.phaseId, userId: run.userId, itemInstanceId: run.itemInstanceId,
+        serviceId, hookName:       "student-response-submitted", sessionId:      run.sessionId,
+        phaseId:        run.phaseId, userId:         run.userId, itemInstanceId: run.itemInstanceId,
     });
     await jobs.recordInstantiationReport(job.id, {
-        warnings: [], degraded: false, configurationRejected: false,
-        questionKey: "q", tutorMode: "enhanced",
+        warnings:              [], degraded:              false, configurationRejected: false,
+        questionKey:           "q", tutorMode:             "enhanced",
     });
     const store = async (adapterResult) => {
         const result = await jobs.createResult({

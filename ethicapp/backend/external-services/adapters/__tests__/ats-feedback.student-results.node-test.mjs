@@ -73,16 +73,16 @@ function checkDocument({ documentSchema, document }) {
 // (ethicapp-ai-additions, ethicapp_callback.py).
 function analysisPayload(overrides = {}) {
     return {
-        sessionId:  SESSION_ID,
-        phaseId:    PHASE_ID,
+        sessionId:      SESSION_ID,
+        phaseId:        PHASE_ID,
         itemInstanceId: ITEM_INSTANCE_ID,
-        groupId:    7,
-        userId:     String(STUDENT_ID),
-        taskId:     "task-1",
-        title:      "Argument Tutor Feedback",
-        summary:    "The claim is clear; the evidence is thin.",
-        mode:       "analysis",
-        criteria:   [
+        groupId:        7,
+        userId:         String(STUDENT_ID),
+        taskId:         "task-1",
+        title:          "Argument Tutor Feedback",
+        summary:        "The claim is clear; the evidence is thin.",
+        mode:           "analysis",
+        criteria:       [
             { key: "claim", label: "Claim", score: 1, value: "In favor (1)" },
             { key: "evidence", label: "Evidence", score: 1, value: "1/3" },
             { key: "warrant", label: "Warrant", score: 2, value: "2/3" },
@@ -104,16 +104,16 @@ function analysisPayload(overrides = {}) {
 // The callback payload of a comparison with the student's previous argument.
 function comparisonPayload(overrides = {}) {
     return {
-        sessionId:  SESSION_ID,
-        phaseId:    PHASE_ID,
+        sessionId:      SESSION_ID,
+        phaseId:        PHASE_ID,
         itemInstanceId: ITEM_INSTANCE_ID,
-        groupId:    7,
-        userId:     String(STUDENT_ID),
-        taskId:     "task-2",
-        title:      "Argument Tutor Feedback",
-        summary:    "The revision adds evidence.",
-        mode:       "comparison",
-        criteria:   [
+        groupId:        7,
+        userId:         String(STUDENT_ID),
+        taskId:         "task-2",
+        title:          "Argument Tutor Feedback",
+        summary:        "The revision adds evidence.",
+        mode:           "comparison",
+        criteria:       [
             { key: "claim", label: "Claim", score: 1, value: "In favor (1)" },
             { key: "evidence", label: "Evidence", score: 3, value: "3/3" },
         ],
@@ -173,15 +173,15 @@ async function publishLive(requestPayload, {
 
     const callbacks = [];
     await handlers.get("callback-received")({
-        serviceId:  SERVICE_ID,
+        serviceId:      SERVICE_ID,
         requestPayload,
-        sessionId:  SESSION_ID,
-        phaseId:    PHASE_ID,
+        sessionId:      SESSION_ID,
+        phaseId:        PHASE_ID,
         itemInstanceId: ITEM_INSTANCE_ID,
-        groupId:    7,
+        groupId:        7,
         userId,
-        jobId:      `job-${id}`,
-        resultId:   id,
+        jobId:          `job-${id}`,
+        resultId:       id,
     }, { callback: async result => { callbacks.push(result); } });
 
     return { id, published, callback: callbacks[0], handlers, localeReads };
@@ -192,16 +192,16 @@ function storedResult({ id, requestPayload, callback, userId = STUDENT_ID,
     receivedAt = "2026-11-05T10:00:00.000Z", status }) {
     return Object.freeze({
         id,
-        jobId:         `job-${id}`,
-        hookName:      "student-response-submitted",
-        status:        status ?? (callback?.status === "failed" ? "failed" : "completed"),
-        phaseId:       PHASE_ID,
-        itemInstanceId:    ITEM_INSTANCE_ID,
-        groupId:       7,
+        jobId:          `job-${id}`,
+        hookName:       "student-response-submitted",
+        status:         status ?? (callback?.status === "failed" ? "failed" : "completed"),
+        phaseId:        PHASE_ID,
+        itemInstanceId: ITEM_INSTANCE_ID,
+        groupId:        7,
         userId,
-        source:        { kind: "response", id: 900 },
-        rawPayload:    asJson(requestPayload),
-        adapterResult: callback ? asJson(callback) : null,
+        source:         { kind: "response", id: 900 },
+        rawPayload:     asJson(requestPayload),
+        adapterResult:  callback ? asJson(callback) : null,
         receivedAt,
     });
 }
@@ -277,7 +277,7 @@ test("the feedback published live is a document with the stored result's id", as
         sessionId:      SESSION_ID,
         resultId:       id,
         phaseId:        PHASE_ID,
-        itemInstanceId:     ITEM_INSTANCE_ID,
+        itemInstanceId: ITEM_INSTANCE_ID,
         documentSchema: "student-result/v1",
         document:       published[0].document,
         message:        "Ya está disponible la retroalimentación sobre tu argumento.",
@@ -573,22 +573,22 @@ function memoryStore(jobs) {
             const job = jobs.find(candidate => candidate.id === correlationId
                 && candidate.serviceId === serviceId) ?? null;
             const row = {
-                id:              resultId(),
-                job_id:          job?.id ?? null,
-                correlation_id:  correlationId,
-                service_id:      serviceId,
-                hook_name:       hookName,
-                status:          "pending",
-                session_id:      job?.sessionId ?? null,
-                phase_id:        job?.phaseId ?? null,
-                item_instance_id: job?.itemInstanceId ?? null,
-                group_id:        job?.groupId ?? null,
-                user_id:         job?.userId ?? null,
-                raw_payload:     asJson(rawPayload),
-                adapter_result:  null,
-                event_id:        eventId,
-                received_at:     new Date(Date.UTC(2026, 10, 5, 10, rows.length)),
-                job_hook_name:   job ? "student-response-submitted" : null,
+                id:                     resultId(),
+                job_id:                 job?.id ?? null,
+                correlation_id:         correlationId,
+                service_id:             serviceId,
+                hook_name:              hookName,
+                status:                 "pending",
+                session_id:             job?.sessionId ?? null,
+                phase_id:               job?.phaseId ?? null,
+                item_instance_id:       job?.itemInstanceId ?? null,
+                group_id:               job?.groupId ?? null,
+                user_id:                job?.userId ?? null,
+                raw_payload:            asJson(rawPayload),
+                adapter_result:         null,
+                event_id:               eventId,
+                received_at:            new Date(Date.UTC(2026, 10, 5, 10, rows.length)),
+                job_hook_name:          job ? "student-response-submitted" : null,
                 // The response the job processed (V56 foreign keys, #1375).
                 source_response_id:     job ? 900 + rows.length : null,
                 source_chat_message_id: null,
@@ -649,11 +649,11 @@ function memoryStore(jobs) {
         },
         async listResults({ serviceId, sessionId, filters = {} }) {
             const columns = {
-                hookName:   "job_hook_name",
-                phaseId:    "phase_id",
+                hookName:       "job_hook_name",
+                phaseId:        "phase_id",
                 itemInstanceId: "item_instance_id",
-                userId:     "user_id",
-                groupId:    "group_id",
+                userId:         "user_id",
+                groupId:        "group_id",
             };
             return rows
                 .filter(row => row.service_id === serviceId && row.session_id === sessionId
@@ -671,11 +671,11 @@ function memoryStore(jobs) {
 function studentJob(id, userId) {
     return {
         id,
-        serviceId:  SERVICE_ID,
-        sessionId:  SESSION_ID,
-        phaseId:    PHASE_ID,
+        serviceId:      SERVICE_ID,
+        sessionId:      SESSION_ID,
+        phaseId:        PHASE_ID,
         itemInstanceId: ITEM_INSTANCE_ID,
-        groupId:    7,
+        groupId:        7,
         userId,
     };
 }
@@ -867,9 +867,9 @@ test("a late tutor callback for an old item instance or a cancelled job publishe
         studentJob("job-live", STUDENT_ID),
         // A phase restart superseded the job's item instance, and cancelled
         // the other job before the tutor answered.
-        { ...studentJob("job-superseded", STUDENT_ID), status: "callback-received",
+        { ...studentJob("job-superseded", STUDENT_ID), status:                 "callback-received",
             itemInstanceSuperseded: true },
-        { ...studentJob("job-cancelled", STUDENT_ID), status: "cancelled",
+        { ...studentJob("job-cancelled", STUDENT_ID), status:                 "cancelled",
             itemInstanceSuperseded: true },
     ];
     const store = memoryStore(jobs);

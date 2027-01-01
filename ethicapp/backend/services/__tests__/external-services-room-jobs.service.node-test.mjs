@@ -259,8 +259,8 @@ async function makeHarness({ echo = () => true, failRooms = [], database = makeD
     // `phaseRooms` replaces a phase's open chat rooms, and `chatRooms` the
     // rows the callbacks read, after a phase restart (epic #1414).
     const world = {
-        connected: true, currentPhase: { 10: 2 }, failPhaseState: false,
-        phaseRooms: {}, chatRooms: new Map(),
+        connected:      true, currentPhase:   { 10: 2 }, failPhaseState: false,
+        phaseRooms:     {}, chatRooms:      new Map(),
     };
     const lookups = makeLookups(world);
     const roomJobsService = new ExternalServiceRoomJobsService({ dbQuery: database.dbQuery });
@@ -323,16 +323,16 @@ async function makeHarness({ echo = () => true, failRooms = [], database = makeD
         roomJobs:                   createRoomJobsAccess(roomJobsService, SERVICE_ID),
         polyadicBridgeDependencies: {
             // The open chat rooms of session 10's phases (fixtures/chat-room-references.mjs).
-            getPhaseRooms:              async phaseId => world.phaseRooms[phaseId]
+            getPhaseRooms: async phaseId => world.phaseRooms[phaseId]
                 ?? [301, 302].map(groupId => ({
                     chatRoomId: Number(`10${phaseId}${groupId}`),
                     groupId,
                 })),
-            getPhaseContextItems:       async () => [],
-            getCaseIdBySessionId:       async () => 51,
-            getCaseDocumentRawText:     async () => "Case",
-            getParticipantIdentity:     async () => null,
-            getSessionLanguageCode:     async () => "es_CL",
+            getPhaseContextItems:   async () => [],
+            getCaseIdBySessionId:   async () => 51,
+            getCaseDocumentRawText: async () => "Case",
+            getParticipantIdentity: async () => null,
+            getSessionLanguageCode: async () => "es_CL",
         },
     });
 
@@ -723,8 +723,8 @@ test("room jobs: open and fail store the adapter's report, and keep it when none
         },
     });
     const access = createRoomJobsAccess(service, SERVICE_ID);
-    const report = { warnings: [], degraded: false, configurationRejected: false,
-        caseInputs: [{ key: "discussion_topics", ids: ["T1"] }] };
+    const report = { warnings:              [], degraded:              false, configurationRejected: false,
+        caseInputs:            [{ key: "discussion_topics", ids: ["T1"] }] };
 
     await access.open("job-1", { bound: true, report });
     await access.open("job-2", { bound: false });
@@ -856,8 +856,8 @@ test("restart: a room a message opened in the new run before phase-ended stays o
     restartPhaseTwo(harness);
     // A participant writes in the new room before the restart's hooks run.
     await harness.runHook("chat-message-received", {
-        sessionId: 10, phaseId: 2, groupId: 301, chatRoomId: 202301, userId: 9,
-        correlationId: "job-message", content: "Hello", contextItemKeys: [],
+        sessionId:       10, phaseId:         2, groupId:         301, chatRoomId:      202301, userId:          9,
+        correlationId:   "job-message", content:         "Hello", contextItemKeys: [],
     });
     await harness.dispatch("phase-ended", RESTART);
 

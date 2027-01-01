@@ -90,12 +90,12 @@ function finisherWithFakes({ failingInvalidation = [] } = {}) {
             }
             effects.push(["invalidate", sessionId]);
         },
-        dispatchPhaseHook:           async (hookName, context) => effects.push([hookName, context.sessionId, context.endedPhaseId]),
-        notifyStudentsEnded:         sessionId => effects.push(["notify", sessionId]),
-        notifyTeachersFinished:      (sessionId, notice) => effects.push(["notify-teachers", sessionId, notice]),
-        readEnabledServiceIds:       async () => [],
-        dispatchRegistryHook:        async (hookName, context) => effects.push([hookName, context.sessionId]),
-        logger:                      { error: () => {} },
+        dispatchPhaseHook:      async (hookName, context) => effects.push([hookName, context.sessionId, context.endedPhaseId]),
+        notifyStudentsEnded:    sessionId => effects.push(["notify", sessionId]),
+        notifyTeachersFinished: (sessionId, notice) => effects.push(["notify-teachers", sessionId, notice]),
+        readEnabledServiceIds:  async () => [],
+        dispatchRegistryHook:   async (hookName, context) => effects.push([hookName, context.sessionId]),
+        logger:                 { error: () => {} },
     });
     return { finisher, effects };
 }

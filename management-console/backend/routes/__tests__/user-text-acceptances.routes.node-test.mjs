@@ -32,6 +32,7 @@ function createApp(listUserTextAcceptancesService, session = { uid: 7, role: 'S'
     ),
     listUserTextAcceptancesService
   }));
+  // eslint-disable-next-line no-unused-vars -- Express needs the four parameters of an error handler.
   app.use((err, req, res, next) => res.status(500).json({ error: 'Internal server error' }));
   return app;
 }

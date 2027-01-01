@@ -47,15 +47,15 @@ function makeDependencies() {
 test("toTutorModeRecords: one record per tutor session, with its evaluations by mode", () => {
     const records = toTutorModeRecords([
         {
-            phase_id:          20, phase_number:      2, item_instance_id:       102, item_position: 1, question_key:      "p2-q2",
+            phase_id:          20, phase_number:      2, item_instance_id:  102, item_position:     1, question_key:      "p2-q2",
             tutor_mode:        "enhanced", tutor_mode_reason: "ignored", created_at:        "t2",
         },
         {
-            phase_id:          20, phase_number:      2, item_instance_id:       101, item_position: 0, question_key:      "p2-q1",
+            phase_id:          20, phase_number:      2, item_instance_id:  101, item_position:     0, question_key:      "p2-q1",
             tutor_mode:        "basic", tutor_mode_reason: "typology-pending", created_at:        "t1",
         },
         {
-            phase_id:          10, phase_number:      1, item_instance_id:       null, item_position: null, question_key:      "phase",
+            phase_id:          10, phase_number:      1, item_instance_id:  null, item_position:     null, question_key:      "phase",
             tutor_mode:        "basic", tutor_mode_reason: null, created_at:        "t0",
         },
         { phase_id: 20, phase_number: 2, item_instance_id: 103, item_position: 2, question_key: "p2-q3", tutor_mode: "other" },
@@ -118,20 +118,20 @@ test("listSessionTutorModes: reads the latest report per phase and question, and
 test("toTutorModeRecords: the requested and effective mode per question, chosen or fallen back", () => {
     const records = toTutorModeRecords([
         {
-            phase_id:          10, phase_number:      1, item_instance_id:       101, item_position: 0, question_key:      "p1-q1",
+            phase_id:          10, phase_number:      1, item_instance_id:  101, item_position:     0, question_key:      "p1-q1",
             tutor_mode:        "basic", tutor_mode_reason: "basic-selected", requested_mode:    "basic",
         },
         {
-            phase_id:          20, phase_number:      2, item_instance_id:       201, item_position: 0, question_key:      "p2-q1",
+            phase_id:          20, phase_number:      2, item_instance_id:  201, item_position:     0, question_key:      "p2-q1",
             tutor_mode:        "basic", tutor_mode_reason: "no-inventory", requested_mode:    "enhanced",
         },
         {
-            phase_id:          20, phase_number:      2, item_instance_id:       202, item_position: 1, question_key:      "p2-q2",
+            phase_id:          20, phase_number:      2, item_instance_id:  202, item_position:     1, question_key:      "p2-q2",
             tutor_mode:        "enhanced", tutor_mode_reason: null, requested_mode:    "enhanced",
         },
         {
-            phase_id:       20, phase_number:   2, item_instance_id:    203, item_position: 2, question_key:   "p2-q3",
-            tutor_mode:     "enhanced", requested_mode: "other",
+            phase_id:         20, phase_number:     2, item_instance_id: 203, item_position:    2, question_key:     "p2-q3",
+            tutor_mode:       "enhanced", requested_mode:   "other",
         },
     ], [
         { phase_id: 10, item_instance_id: 101, tutor_mode: "basic", evaluations: 4 },

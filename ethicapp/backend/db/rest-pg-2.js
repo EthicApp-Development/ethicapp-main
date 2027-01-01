@@ -108,7 +108,7 @@ async function execSQL(params) {
         return result.rows;
     } catch (err) {
         console.error("[DB Error]:", err);
-        throw new Error("Error executing SQL query.");
+        throw new Error("Error executing SQL query.", { cause: err });
     }
 }
 
@@ -154,7 +154,7 @@ async function singleSQL(params) {
         return finalResult;
     } catch (err) {
         console.error("[DB Error]:", err);
-        throw new Error("Error executing SQL query.");
+        throw new Error("Error executing SQL query.", { cause: err });
     }
 }
 
@@ -223,7 +223,7 @@ async function multiSQL(params) {
             return finalResult;
         } catch (err) {
             console.error("[DB Error]:", err);
-            throw new Error("Error executing multiSQL query");
+            throw new Error("Error executing multiSQL query", { cause: err });
         }
     };
 }

@@ -251,11 +251,11 @@ test("recordProviderReference: sets provider_reference on job", async () => {
 
 test("createResult: matching correlationId — resolves job, records it pending, no job update", async () => {
     const jobRow    = {
-        id:          JOB_UUID,
-        session_id:  null,
-        phase_id:    null,
-        group_id:    null,
-        user_id:     null,
+        id:         JOB_UUID,
+        session_id: null,
+        phase_id:   null,
+        group_id:   null,
+        user_id:    null,
     };
     const resultRow = {
         id:             RESULT_UUID,
@@ -290,9 +290,9 @@ test("createResult: matching correlationId — resolves job, records it pending,
 
 test("createResult: returns the matched job's context as the trusted destination", async () => {
     const jobRow = {
-        id:          JOB_UUID,
-        status:      JOB_STATUS.DISPATCHED,
-        session_id:  1,
+        id:               JOB_UUID,
+        status:           JOB_STATUS.DISPATCHED,
+        session_id:       1,
         phase_id:         2,
         group_id:         4,
         user_id:          5,
@@ -312,18 +312,18 @@ test("createResult: returns the matched job's context as the trusted destination
     });
 
     assert.deepEqual({ ...result.job }, {
-        id:             JOB_UUID,
-        sessionId:      1,
-        phaseId:        2,
-        groupId:        4,
-        userId:         5,
-        itemInstanceId: 6,
-        responseId:     7,
-        chatMessageId:  null,
-        chatRoomId:     null,
-        kind:           "hook",
-        status:         JOB_STATUS.DISPATCHED,
-        source:         { kind: JOB_SOURCE_KIND.RESPONSE, id: 7 },
+        id:                     JOB_UUID,
+        sessionId:              1,
+        phaseId:                2,
+        groupId:                4,
+        userId:                 5,
+        itemInstanceId:         6,
+        responseId:             7,
+        chatMessageId:          null,
+        chatRoomId:             null,
+        kind:                   "hook",
+        status:                 JOB_STATUS.DISPATCHED,
+        source:                 { kind: JOB_SOURCE_KIND.RESPONSE, id: 7 },
         itemInstanceSuperseded: false,
         chatRoomClosed:         false,
     });
@@ -358,9 +358,9 @@ test("createResult: the job context says whether a restart replaced its item or 
 
 test("createResult: the job context carries the source the job processed (#946)", async () => {
     const jobRow = {
-        id:          JOB_UUID,
-        status:      JOB_STATUS.DISPATCHED,
-        session_id:  1,
+        id:              JOB_UUID,
+        status:          JOB_STATUS.DISPATCHED,
+        session_id:      1,
         phase_id:        2,
         group_id:        4,
         user_id:         5,
@@ -432,11 +432,11 @@ test("createResult: propagates job context to result when caller omits it", asyn
 
 test("createResult: caller-provided context takes precedence over job context", async () => {
     const jobRow    = {
-        id:          JOB_UUID,
-        session_id:  10,
-        phase_id:    20,
-        group_id:    null,
-        user_id:     null,
+        id:         JOB_UUID,
+        session_id: 10,
+        phase_id:   20,
+        group_id:   null,
+        user_id:    null,
     };
     const resultRow = {
         id:     RESULT_UUID,
@@ -526,12 +526,12 @@ test("createResult: null correlationId — skips job lookup, unknown-correlation
 
 test("createResult: terminal job without eventId — is_duplicate true (backward-compat fallback)", async () => {
     const jobRow    = {
-        id:          JOB_UUID,
-        status:      JOB_STATUS.COMPLETED,
-        session_id:  null,
-        phase_id:    null,
-        group_id:    null,
-        user_id:     null,
+        id:         JOB_UUID,
+        status:     JOB_STATUS.COMPLETED,
+        session_id: null,
+        phase_id:   null,
+        group_id:   null,
+        user_id:    null,
     };
     const resultRow = { id: RESULT_UUID, job_id: JOB_UUID, status: RESULT_STATUS.CALLBACK_RECEIVED };
     // Only 2 calls expected: SELECT + INSERT; no UPDATE because job is terminal.
@@ -568,12 +568,12 @@ test("createResult: cancelled job without eventId — not a duplicate, so it is 
 
 test("createResult: non-terminal job without eventId — is_duplicate false, job not advanced on receipt", async () => {
     const jobRow    = {
-        id:          JOB_UUID,
-        status:      JOB_STATUS.DISPATCHED,
-        session_id:  null,
-        phase_id:    null,
-        group_id:    null,
-        user_id:     null,
+        id:         JOB_UUID,
+        status:     JOB_STATUS.DISPATCHED,
+        session_id: null,
+        phase_id:   null,
+        group_id:   null,
+        user_id:    null,
     };
     const resultRow = { id: RESULT_UUID, job_id: JOB_UUID, status: RESULT_STATUS.CALLBACK_RECEIVED };
     const db  = makeDbQueue([jobRow], [resultRow]);

@@ -354,8 +354,8 @@ describe("takeout import API (#1465)", () => {
             assert.equal(body.import.finishedAt, new Date(clock.now()).toISOString());
             assert.deepEqual(body.import.summary, summary);
             assert.deepEqual(body.import.summary.outcomeCounts, {
-                cases:      { "imported": 1, "imported-as-copy": 0, "already-present": 0, "failed": 1 },
-                designs:    {
+                cases:   { "imported": 1, "imported-as-copy": 0, "already-present": 0, "failed": 1 },
+                designs: {
                     "imported": 0, "imported-as-copy": 0, "already-present": 1, "failed": 0, "left-out": 1,
                 },
                 activities: { "not-imported": 3 },

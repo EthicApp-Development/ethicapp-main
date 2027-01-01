@@ -45,10 +45,10 @@ function mapInstitution(row, contacts) {
     name: row.name || '',
     logo: row.logo_mime_type
       ? {
-          filename: row.logo_filename || '',
-          mimeType: row.logo_mime_type,
-          url: `/mng/api/institution/logo${logoUpdatedAt ? `?v=${logoUpdatedAt}` : ''}`
-        }
+        filename: row.logo_filename || '',
+        mimeType: row.logo_mime_type,
+        url: `/mng/api/institution/logo${logoUpdatedAt ? `?v=${logoUpdatedAt}` : ''}`
+      }
       : null,
     contacts
   };

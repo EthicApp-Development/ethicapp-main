@@ -95,12 +95,12 @@ async function loadApplication() {
     ]) {
         registry.services.set(id, {
             id,
-            development:        false,
-            requires:           [],
-            hooks:              [REPORT_BUILDING_HOOK],
-            globalHooks:        [],
-            scopes:             ["response"],
-            report:             { columnPrefix: prefix },
+            development: false,
+            requires:    [],
+            hooks:       [REPORT_BUILDING_HOOK],
+            globalHooks: [],
+            scopes:      ["response"],
+            report:      { columnPrefix: prefix },
             supportedItemTypes,
         });
     }
@@ -130,7 +130,7 @@ async function loadApplication() {
             columns: [{ id: "itroom_note" }],
             values:  context.rows.filter(row => seen.has(row.messageId))
                 .map(row => ({ rowKey: row.messageId, values: { itroom_note: seen.get(row.messageId) } })),
-            rows:    own
+            rows: own
                 ? [{
                     phaseId:        own.phaseId,
                     groupId:        own.groupId,
@@ -291,8 +291,8 @@ describe("activity reports by item type and the chat transcript by room", { skip
         const t = minute => new Date(Date.UTC(2026, 11, 21, 10, minute)).toISOString();
         const responses = {
             anaFirst1: await respond(first, ana, { value: 2, at: t(1) }),
-            anaFirst2: await respond(first, ana, { iteration: 2, value: 4, justification: "Changed my mind",
-                at: t(2) }),
+            anaFirst2: await respond(first, ana, { iteration:     2, value:         4, justification: "Changed my mind",
+                at:            t(2) }),
             anaFirst3: await respond(first, ana, { iteration: 3, itemRevision: 2, value: 5, at: t(3) }),
             betoFirst: await respond(first, beto, { value: 1, at: t(4) }),
             anaSecond: await respond(second, ana, { value: 3, at: t(5) }),
@@ -338,18 +338,18 @@ describe("activity reports by item type and the chat transcript by room", { skip
         await storeResult(ROOM_SERVICE, sessionId, { resultChatMessageId: messages.agent, note: "published" });
 
         fixture = {
-            teacher: { uid: teacher, role: "P" },
+            teacher:      { uid: teacher, role: "P" },
             sessionId,
-            activityId: activity.id,
+            activityId:   activity.id,
             first,
             second,
             teamItem,
             responses,
             messages,
-            groupId:    group.id,
-            openRoomId: openRoom.id,
+            groupId:      group.id,
+            openRoomId:   openRoom.id,
             closedRoomId: closedRoom.id,
-            agentId:    agent.id,
+            agentId:      agent.id,
         };
     });
 

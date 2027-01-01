@@ -324,9 +324,9 @@ describe("createDesignCorrectionCarrier", () => {
                 update: async (save) => {
                     saves.push(save);
                     stored = {
-                        ...stored, design: save.document,
+                        ...stored, design:           save.document,
                         content_revision: stored.content_revision + 1,
-                        design_revision: stored.content_revision + 1,
+                        design_revision:  stored.content_revision + 1,
                     };
                     return { saved: true, warnings: [], caseInputs: [], contentRevision: 4 };
                 },

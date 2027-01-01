@@ -38,8 +38,8 @@ describe("internal user erasure endpoints", () => {
             next();
         });
         app.use(createUserErasureRouter({
-            store:     { listForUser: (...args) => store.listForUser(...args), resetForRetry: (...args) => store.resetForRetry(...args) },
-            processor: { processDue: (...args) => processor.processDue(...args) },
+            store:       { listForUser: (...args) => store.listForUser(...args), resetForRetry: (...args) => store.resetForRetry(...args) },
+            processor:   { processDue: (...args) => processor.processDue(...args) },
             uploadStore: {
                 summaryForUser: (...args) => uploadStore.summaryForUser(...args),
                 resetForRetry:  (...args) => uploadStore.resetForRetry(...args),

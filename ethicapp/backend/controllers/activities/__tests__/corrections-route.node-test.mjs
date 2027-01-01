@@ -207,9 +207,9 @@ describe("PATCH /activities/:session_id/phases/:phase_id/items/:item_key", () =>
         const response = await patch(SNAPSHOT_ITEM_PATH, { definition: DEFINITION });
         assert.equal(response.status, 200);
         assert.deepEqual(calls, [["snapshot-item", {
-            sessionId:  SESSION_ID,
-            phase:      { phaseKey: PHASE_KEY },
-            itemKey:    ITEM_KEY,
+            sessionId:     SESSION_ID,
+            phase:         { phaseKey: PHASE_KEY },
+            itemKey:       ITEM_KEY,
             teacherId:     OWNER.uid,
             definition:    DEFINITION,
             applyToDesign: false,
@@ -329,10 +329,10 @@ describe("PUT /activities/:session_id/phases/:phase_id/items (#1420)", () => {
 
         assert.equal(response.status, 200);
         assert.deepEqual(calls, [["phase-items", {
-            sessionId:     SESSION_ID,
-            phase:         { phaseId: 102 },
-            teacherId:     OWNER.uid,
-            items:         ITEMS,
+            sessionId:         SESSION_ID,
+            phase:             { phaseId: 102 },
+            teacherId:         OWNER.uid,
+            items:             ITEMS,
             restart:           true,
             reason:            "Wrong scale",
             applyToDesign:     false,
@@ -359,7 +359,7 @@ describe("PUT /activities/:session_id/phases/:phase_id/items (#1420)", () => {
 
     it("answers a restart made since the start the teacher saw with 409 PHASE_RESTARTED and the new start (#1423)",
         async () => {
-            outcome = { status: "restart_refused",
+            outcome = { status:  "restart_refused",
                 restart: { status: "changed", startedAt: "2026-12-24T13:05:00.000Z" } };
             const response = await put(PHASE_ITEMS_PATH,
                 { items: ITEMS, restart: true, expectedStartedAt: "2026-12-24T13:00:00.000Z" });
@@ -428,8 +428,8 @@ describe("PUT /activities/:session_id/phases/:phase_id/items (#1420)", () => {
             status:      "missing_case_inputs",
             phaseNumber: 2,
             missing:     [{
-                phaseIndex: 1, serviceId: "tutor", key: "glossary",
-                documentSchema: "glossary/v1", status: "absent",
+                phaseIndex:     1, serviceId:      "tutor", key:            "glossary",
+                documentSchema: "glossary/v1", status:         "absent",
             }],
         }, 422, "MISSING_CASE_INPUTS"],
         [{ status: "context_items_removed", serviceIds: ["tutor"], phaseKey: PHASE_KEY }, 422,

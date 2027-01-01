@@ -12,10 +12,10 @@ const viteAuthApiBaseUrl = (import.meta.env.VITE_AUTH_API_BASE_URL || '').trim()
 const authApiBaseUrl = runtimeAuthApiBaseUrl
   ? removeTrailingSlash(runtimeAuthApiBaseUrl)
   : (
-      viteAuthApiBaseUrl
-        ? removeTrailingSlash(viteAuthApiBaseUrl)
-        : '/api/auth'
-    );
+    viteAuthApiBaseUrl
+      ? removeTrailingSlash(viteAuthApiBaseUrl)
+      : '/api/auth'
+  );
 
 const recaptchaSiteKey = (
   runtimeConfig.recaptchaSiteKey ||

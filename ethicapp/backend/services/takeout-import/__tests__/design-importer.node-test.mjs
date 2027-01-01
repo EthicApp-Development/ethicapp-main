@@ -179,9 +179,9 @@ function createFakeDatabase({ failures = {} } = {}) {
         },
         async matchingTags(tags) {
             return tags.filter(tag => ["known", "case_only"].includes(tag.tagCode)).map(tag => ({
-                id: tag.tagCode === "known" ? 3 : 4, taxonomy_code: tag.taxonomyCode,
-                category_code: tag.categoryCode, tag_code: tag.tagCode, usable_for_cases: true,
-                usable_for_designs: tag.tagCode === "known", is_active: true,
+                id:                 tag.tagCode === "known" ? 3 : 4, taxonomy_code:      tag.taxonomyCode,
+                category_code:      tag.categoryCode, tag_code:           tag.tagCode, usable_for_cases:   true,
+                usable_for_designs: tag.tagCode === "known", is_active:          true,
             }));
         },
         async insertDesign(row) {
@@ -203,7 +203,7 @@ function createFakeDatabase({ failures = {} } = {}) {
     return {
         pool,
         statements,
-        state: () => committed,
+        state:  () => committed,
         update: (change) => {
             change(committed);
         },
@@ -242,8 +242,8 @@ async function run(importer, pkg, { localCases = LOCAL_CASES, signal, done = [] 
 }
 
 const EMPTY_DETAILS = {
-    droppedTags: [], caseUuid: null, missingCase: null, upgradeWarnings: [],
-    completenessErrors: [], unregisteredServiceIds: [], documentErrors: [],
+    droppedTags:            [], caseUuid:               null, missingCase:            null, upgradeWarnings:        [],
+    completenessErrors:     [], unregisteredServiceIds: [], documentErrors:         [],
 };
 
 describe("design import (#1464)", () => {
@@ -340,8 +340,8 @@ describe("design import (#1464)", () => {
     it("links included and referenced cases, and imports without a case when it cannot", async () => {
         const database = createFakeDatabase();
         database.update((state) => {
-            state.cases.push({ id: 34, uuid: "9c0d4e1f-a2b3-4c4d-8e6f-7a8b9c0d1e2f", creator: TEACHER,
-                visibility: "private", archived: true });
+            state.cases.push({ id:         34, uuid:       "9c0d4e1f-a2b3-4c4d-8e6f-7a8b9c0d1e2f", creator:    TEACHER,
+                visibility: "private", archived:   true });
         });
         const designUuids = [
             DESIGN_A, DESIGN_B, DESIGN_C,
@@ -456,8 +456,8 @@ describe("design import (#1464)", () => {
 
         const { entries } = await run(makeImporter(database), fakePackage([
             packageDesign(DESIGN_A, { fields: {
-                languageCode: "xx_XX", tags: [],
-                lineage: { ...envelope(DESIGN_A).lineage, sourceLicenseCode: "OLD-LICENSE" },
+                languageCode: "xx_XX", tags:         [],
+                lineage:      { ...envelope(DESIGN_A).lineage, sourceLicenseCode: "OLD-LICENSE" },
             } }),
             packageDesign(DESIGN_B, { fields: { licenseCode: "NOT-HERE" } }),
             packageDesign(DESIGN_C, { fields: { licenseCode: null, tags: [] } }),
@@ -531,8 +531,8 @@ describe("design import (#1464)", () => {
 
         const { entries } = await run(makeImporter(database), fakePackage([packageDesign(DESIGN_A)], {
             leftOutDesigns: [{
-                designUuid: DESIGN_C, title: "Old design", exported: false, storedFormat: "unknown",
-                errors: [{ code: "invalid-document", path: "" }],
+                designUuid:   DESIGN_C, title:        "Old design", exported:     false, storedFormat: "unknown",
+                errors:       [{ code: "invalid-document", path: "" }],
             }],
         }), { done });
 

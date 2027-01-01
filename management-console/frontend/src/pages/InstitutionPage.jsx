@@ -192,10 +192,10 @@ function InstitutionPage() {
     try {
       const logoPayload = selectedLogo
         ? {
-            filename: selectedLogo.name,
-            mimeType: selectedLogo.type,
-            data: await readFileAsBase64(selectedLogo)
-          }
+          filename: selectedLogo.name,
+          mimeType: selectedLogo.type,
+          data: await readFileAsBase64(selectedLogo)
+        }
         : null;
 
       const result = await updateInstitution({

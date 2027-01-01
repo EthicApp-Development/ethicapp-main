@@ -182,18 +182,18 @@ test("design import: imports the designs of a v1 package, converted, with their 
     const incomplete = [{ code: "empty-text", path: "/phases/0/instructions" }];
     assert.deepEqual(summary.designs, [
         {
-            sourceUuid: DESIGN_UUID, uuid: DESIGN_UUID, title: "Diferencial semántico: el caso del puente",
-            outcome: "imported", reasons: ["upgrade-warnings", "incomplete"], droppedTags: [],
-            caseUuid: CASE_UUID, missingCase: null, upgradeWarnings: warnings,
-            completenessErrors: incomplete, unregisteredServiceIds: [], documentErrors: [],
+            sourceUuid:             DESIGN_UUID, uuid:                   DESIGN_UUID, title:                  "Diferencial semántico: el caso del puente",
+            outcome:                "imported", reasons:                ["upgrade-warnings", "incomplete"], droppedTags:            [],
+            caseUuid:               CASE_UUID, missingCase:            null, upgradeWarnings:        warnings,
+            completenessErrors:     incomplete, unregisteredServiceIds: [], documentErrors:         [],
         },
         {
-            sourceUuid: REFERENCED_DESIGN_UUID, uuid: REFERENCED_DESIGN_UUID, title: "Ranking of stakeholders",
-            outcome: "imported", reasons: ["case-missing", "upgrade-warnings", "incomplete"], droppedTags: [],
-            caseUuid: null,
-            missingCase: { caseUuid: REFERENCED_CASE_UUID, title: "The pharmacy case", included: false },
-            upgradeWarnings: warnings, completenessErrors: incomplete, unregisteredServiceIds: [],
-            documentErrors: [],
+            sourceUuid:             REFERENCED_DESIGN_UUID, uuid:                   REFERENCED_DESIGN_UUID, title:                  "Ranking of stakeholders",
+            outcome:                "imported", reasons:                ["case-missing", "upgrade-warnings", "incomplete"], droppedTags:            [],
+            caseUuid:               null,
+            missingCase:            { caseUuid: REFERENCED_CASE_UUID, title: "The pharmacy case", included: false },
+            upgradeWarnings:        warnings, completenessErrors:     incomplete, unregisteredServiceIds: [],
+            documentErrors:         [],
         },
     ]);
     assert.deepEqual(summary.unregisteredServiceIds, []);
@@ -344,7 +344,7 @@ test("design import: a stored local case deleted before a re-run leaves the desi
 
     // The process dies after the cases: the designs stage's first report fails.
     const interrupted = runPipeline(runImport, {
-        userId: teacherId, packagePath, finish: false,
+        userId:     teacherId, packagePath, finish:     false,
         stillThere: report => report.stage !== "designs",
     });
     await assert.rejects(interrupted, { code: CASE_IMPORT_ERROR_CODES.IMPORT_CANCELLED });
@@ -526,8 +526,8 @@ test("design import: a re-run after an interruption records the summary of an un
     const caseUuid = randomUUID();
     const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()];
     const unknownTag = {
-        taxonomyCode: "ethicapp_default", taxonomyVersion: "1.0.0",
-        categoryCode: "interaction", tagCode: "it_1464_rerun_missing",
+        taxonomyCode:    "ethicapp_default", taxonomyVersion: "1.0.0",
+        categoryCode:    "interaction", tagCode:         "it_1464_rerun_missing",
     };
     const withService = completeDesignV2();
     withService.phases[0].externalServices = { enabledServiceIds: ["it-unregistered-service"] };
@@ -535,19 +535,19 @@ test("design import: a re-run after an interruption records the summary of an un
     const packagePath = await writeTestPackage(root, {
         cases:   [{ caseUuid }],
         designs: [
-            { designUuid: first, document: completeDesignV2(), changes: {
+            { designUuid: first, document:   completeDesignV2(), changes:    {
                 case: includedCase(caseUuid),
                 tags: [...example("takeout-design-envelope-v2/design-with-own-case.json").tags, unknownTag],
             } },
-            { designUuid: second, document: incompleteDesignV2(), changes: { case: null },
-                storedFormat: "ethicapp-v1",
+            { designUuid:      second, document:        incompleteDesignV2(), changes:         { case: null },
+                storedFormat:    "ethicapp-v1",
                 upgradeWarnings: [{ code: "field-defaulted", path: "/phases/0/instructions" }] },
-            { designUuid: third, document: withService,
-                changes: { case: referencedCase(randomUUID(), "Not here") } },
+            { designUuid: third, document:   withService,
+                changes:    { case: referencedCase(randomUUID(), "Not here") } },
         ],
         leftOutDesigns: [{
-            designUuid: randomUUID(), title: null, exported: false, storedFormat: "ethicapp-v1",
-            errors: [{ code: "upgrade-failed", path: "" }],
+            designUuid:   randomUUID(), title:        null, exported:     false, storedFormat: "ethicapp-v1",
+            errors:       [{ code: "upgrade-failed", path: "" }],
         }],
     });
     const runImport = makePipeline(path.join(root, "uploads"));
@@ -560,7 +560,7 @@ test("design import: a re-run after an interruption records the summary of an un
     const teacherId = await createTeacher();
     // The process dies after the first design: its progress report fails.
     const interrupted = runPipeline(runImport, {
-        userId: teacherId, packagePath, finish: false,
+        userId:     teacherId, packagePath, finish:     false,
         stillThere: report => !(report.stage === "designs" && report.processedItems === 2),
     });
     await assert.rejects(interrupted, { code: CASE_IMPORT_ERROR_CODES.IMPORT_CANCELLED });

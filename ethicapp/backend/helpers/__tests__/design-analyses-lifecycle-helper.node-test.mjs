@@ -597,7 +597,7 @@ function typologyInputOf(args) {
             getDesignAnalysisConsumerIds: producerId => (
                 producerId === TYPOLOGY_SERVICE ? [TUTOR_SERVICE] : []
             ),
-            usableServiceIds:             async serviceIds => serviceIds,
+            usableServiceIds: async serviceIds => serviceIds,
         },
         getAnalysis: async () => null,
     });
@@ -680,8 +680,8 @@ test("a save that only reorders a v2 design's items runs nothing, and each typol
 test("an analysis stored with positional ids is requested again by the first save of the v2 design", async () => {
     const { input } = await typologyInputOf({ design: TUTOR_DESIGN, designCase: DESIGN_CASE });
     const legacyHash = hashAnalysisInput({
-        case:              { language: "es_CL", contentHash: DESIGN_CASE.contentHash },
-        questions:         input.questions.map(({ phaseNumber, questionNumber, textHash }) => ({
+        case:      { language: "es_CL", contentHash: DESIGN_CASE.contentHash },
+        questions: input.questions.map(({ phaseNumber, questionNumber, textHash }) => ({
             id: `p${phaseNumber}-q${questionNumber}`,
             textHash,
         })),

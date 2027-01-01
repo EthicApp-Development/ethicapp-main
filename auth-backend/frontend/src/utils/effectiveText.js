@@ -88,7 +88,7 @@ function readResponse(response, documentKey, locale) {
  * @returns {Promise<EffectiveText>}
  */
 export async function resolveEffectiveText({ documentKey, locale, fetchText, loadBundled }) {
-  let answer = null;
+  let answer;
   try {
     answer = readResponse(await fetchText(documentKey, locale), documentKey, locale);
   } catch {

@@ -277,8 +277,7 @@ The root [`package.json`](./package.json) includes helper scripts for developmen
 
 | Script | Description |
 | --- | --- |
-| `lint-js` | Runs JavaScript lint checks for the `ethicapp` backend and common modules, `e2e/`, the React teacher app and `frontend-shared/`, configured in the root `eslint.config.js`. |
-| `lint-js:react` | Runs the JavaScript and JSX lint checks of the React teacher app and `frontend-shared/` only. |
+| `lint-js` | Runs JavaScript lint checks on every JavaScript source of the repository, configured in the root `eslint.config.js`. |
 | `lint-sql` | Runs SQL lint checks. |
 | `fix-js` | Applies automatic JavaScript lint fixes where supported. |
 | `fix-sql` | Applies automatic SQL lint fixes where supported. |

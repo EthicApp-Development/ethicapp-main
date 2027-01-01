@@ -135,8 +135,8 @@ describe("correctItemInstance", () => {
         const definition = corrected("Question two");
 
         const result = await c.correctItemInstance({
-            sessionId: SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId: TEACHER_ID,
-            definition, reason: "Typo",
+            sessionId:      SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId:      TEACHER_ID,
+            definition, reason:         "Typo",
         });
 
         assert.equal(result.status, "corrected");
@@ -187,11 +187,11 @@ describe("correctItemInstance", () => {
             session: { id: SESSION_ID, creator: 6, status: 2, archived: false, current_stage: 102 },
         }, { status: "not_found" }],
         ["a finished activity", {
-            session: { id: SESSION_ID, creator: TEACHER_ID, status: 3, archived: false,
+            session: { id:            SESSION_ID, creator:       TEACHER_ID, status:        3, archived:      false,
                 current_stage: 102 },
         }, { status: "finished" }],
         ["an archived activity", {
-            session: { id: SESSION_ID, creator: TEACHER_ID, status: 2, archived: true,
+            session: { id:            SESSION_ID, creator:       TEACHER_ID, status:        2, archived:      true,
                 current_stage: 102 },
         }, { status: "archived" }],
         ["a session without an activity", { design: null }, { status: "not_launched" }],
@@ -205,8 +205,8 @@ describe("correctItemInstance", () => {
             const { corrector: c, effects } = corrector(db);
 
             const result = await c.correctItemInstance({
-                sessionId: SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId: TEACHER_ID,
-                definition: corrected("Question two"),
+                sessionId:      SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId:      TEACHER_ID,
+                definition:     corrected("Question two"),
             });
 
             assert.deepEqual(result, expected);
@@ -221,8 +221,8 @@ describe("correctItemInstance", () => {
         const db = fakeDatabase();
         const { corrector: c } = corrector(db);
         await c.correctItemInstance({
-            sessionId: SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId: TEACHER_ID,
-            definition: corrected("Question two"),
+            sessionId:      SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId:      TEACHER_ID,
+            definition:     corrected("Question two"),
         });
         const order = db.statements();
         assert.ok(order.indexOf(LOCK_CORRECTION_SESSION_SQL) < order.indexOf(LOCK_ITEM_INSTANCE_SQL));
@@ -231,12 +231,12 @@ describe("correctItemInstance", () => {
     it("refuses a structural change with its fields, and an invalid one with its errors",
         async () => {
             const structural = await corrector(fakeDatabase()).corrector.correctItemInstance({
-                sessionId: SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId: TEACHER_ID,
-                definition: { ...corrected("Question two"), points: 5 },
+                sessionId:      SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId:      TEACHER_ID,
+                definition:     { ...corrected("Question two"), points: 5 },
             });
             const invalid = await corrector(fakeDatabase()).corrector.correctItemInstance({
-                sessionId: SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId: TEACHER_ID,
-                definition: { ...corrected("Question two"), extra: true },
+                sessionId:      SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId:      TEACHER_ID,
+                definition:     { ...corrected("Question two"), extra: true },
             });
 
             assert.deepEqual(structural, { status: "structural", changedFields: ["points", "q_text"] });
@@ -249,8 +249,8 @@ describe("correctItemInstance", () => {
         const { corrector: c, effects } = corrector(db);
 
         const result = await c.correctItemInstance({
-            sessionId: SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId: TEACHER_ID,
-            definition: corrected("Question 2"),
+            sessionId:      SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId:      TEACHER_ID,
+            definition:     corrected("Question 2"),
         });
 
         assert.equal(result.status, "unchanged");
@@ -272,8 +272,8 @@ describe("correctItemInstance", () => {
         });
 
         const result = await c.correctItemInstance({
-            sessionId: SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId: TEACHER_ID,
-            definition: corrected("Question two"),
+            sessionId:      SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId:      TEACHER_ID,
+            definition:     corrected("Question two"),
         });
 
         assert.equal(result.status, "corrected");
@@ -297,8 +297,8 @@ describe("correctItemInstance", () => {
         const { corrector: c, effects } = corrector(db, { connect });
 
         await assert.rejects(c.correctItemInstance({
-            sessionId: SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId: TEACHER_ID,
-            definition: corrected("Question two"),
+            sessionId:      SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId:      TEACHER_ID,
+            definition:     corrected("Question two"),
         }), /duplicate key/u);
         assert.equal(db.statements().at(-1), "ROLLBACK");
         assert.equal(db.released(), 1);
@@ -313,7 +313,7 @@ describe("correctSnapshotItem", () => {
         const definition = { ...corrected("Question three") };
 
         const result = await c.correctSnapshotItem({
-            sessionId: SESSION_ID, phase: { phaseKey: PHASE_KEYS[2] }, itemKey: ITEM_KEYS[2],
+            sessionId: SESSION_ID, phase:     { phaseKey: PHASE_KEYS[2] }, itemKey:   ITEM_KEYS[2],
             teacherId: TEACHER_ID, definition,
         });
 
@@ -330,7 +330,7 @@ describe("correctSnapshotItem", () => {
 
     it("refuses a started phase, an unknown phase and an unknown item", async () => {
         const request = phase => ({
-            sessionId: SESSION_ID, phase, itemKey: ITEM_KEYS[2], teacherId: TEACHER_ID,
+            sessionId:  SESSION_ID, phase, itemKey:    ITEM_KEYS[2], teacherId:  TEACHER_ID,
             definition: corrected("Question three"),
         });
         const started = await corrector(fakeDatabase()).corrector
@@ -352,7 +352,7 @@ describe("correctPhaseInstructions", () => {
         const { corrector: c, effects } = corrector(db);
 
         const result = await c.correctPhaseInstructions({
-            sessionId: SESSION_ID, phase: { phaseId: 102 }, teacherId: TEACHER_ID,
+            sessionId:    SESSION_ID, phase:        { phaseId: 102 }, teacherId:    TEACHER_ID,
             instructions: "Discuss in pairs.",
         });
 
@@ -398,8 +398,8 @@ describe("correctPhaseInstructions", () => {
 
     it("answers instructions written out with their default as unchanged", async () => {
         const result = await corrector(fakeDatabase()).corrector.correctPhaseInstructions({
-            sessionId: SESSION_ID, teacherId: TEACHER_ID, phase: { phaseKey: PHASE_KEYS[1] },
-            instructions: "Phase 2", instructionsContentType: "text/plain",
+            sessionId:               SESSION_ID, teacherId:               TEACHER_ID, phase:                   { phaseKey: PHASE_KEYS[1] },
+            instructions:            "Phase 2", instructionsContentType: "text/plain",
         });
         assert.equal(result.status, "unchanged");
     });
@@ -436,8 +436,8 @@ describe("pure helpers", () => {
 // asked for a carry, and its failure never undoes the correction.
 describe("applyToDesign", () => {
     const request = {
-        sessionId: SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId: TEACHER_ID,
-        definition: corrected("Question two"),
+        sessionId:      SESSION_ID, itemInstanceId: INSTANCE_ID, teacherId:      TEACHER_ID,
+        definition:     corrected("Question two"),
     };
 
     it("answers the carry's result as design, with the corrected fields in the correction",
@@ -509,13 +509,13 @@ describe("applyToDesign", () => {
     it("passes applyToDesign with the instructions and the snapshot item", async () => {
         const { corrector: c, effects } = corrector(fakeDatabase());
         await c.correctPhaseInstructions({
-            sessionId: SESSION_ID, phase: { phaseId: 102 }, teacherId: TEACHER_ID,
-            instructions: "Discuss.", applyToDesign: true,
+            sessionId:     SESSION_ID, phase:         { phaseId: 102 }, teacherId:     TEACHER_ID,
+            instructions:  "Discuss.", applyToDesign: true,
         });
         await c.correctSnapshotItem({
-            sessionId: SESSION_ID, phase: { phaseKey: PHASE_KEYS[2] }, itemKey: ITEM_KEYS[2],
-            teacherId: TEACHER_ID,
-            definition: semanticDifferentialItem(ITEM_KEYS[2], "Question three").definition,
+            sessionId:     SESSION_ID, phase:         { phaseKey: PHASE_KEYS[2] }, itemKey:       ITEM_KEYS[2],
+            teacherId:     TEACHER_ID,
+            definition:    semanticDifferentialItem(ITEM_KEYS[2], "Question three").definition,
             applyToDesign: true,
         });
         assert.deepEqual(effects.committed.map(entry => [entry.kind, entry.applyToDesign]),

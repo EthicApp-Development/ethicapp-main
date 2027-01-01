@@ -55,9 +55,9 @@ function DocumentListTable({ documents }) {
                 <td className="small text-body-secondary">
                   {hasHistory
                     ? t('pages.installationTexts.list.publishedOn', {
-                        date: formatPublicationDate(document.publishedAt, locale),
-                        author: publisherLabel(document.publishedBy, t)
-                      })
+                      date: formatPublicationDate(document.publishedAt, locale),
+                      author: publisherLabel(document.publishedBy, t)
+                    })
                     : t('pages.installationTexts.list.unchanged')}
                 </td>
                 <td>

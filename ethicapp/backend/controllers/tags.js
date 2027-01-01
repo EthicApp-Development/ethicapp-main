@@ -35,7 +35,7 @@ router.get("/tags/search", async (req, res) => {
     try {
         const tags = await rpg2.execSQL({
             dbcon: config.dbconnString,
-            sql: `
+            sql:   `
                 SELECT t.id,
                        t.code,
                        COALESCE(tt.label, fallback_tt.label, t.code) AS label,
@@ -88,11 +88,11 @@ router.get("/tags/search", async (req, res) => {
         return res.status(200).json({
             status: "ok",
             result: tags.map((tag) => ({
-                id: tag.id,
-                code: tag.code,
-                label: tag.label,
-                description: tag.description,
-                categoryCode: tag.category_code,
+                id:            tag.id,
+                code:          tag.code,
+                label:         tag.label,
+                description:   tag.description,
+                categoryCode:  tag.category_code,
                 categoryLabel: tag.category_label,
             })),
         });

@@ -230,7 +230,7 @@ test("saveDesignContent: a carry whose revision no longer matches writes nothing
     for (const [label, options, save] of [
         ["edited since the launch", { activity: { design_revision: 1 } }, CARRY],
         ["launched before V60", { activity: { design_revision: null } }, CARRY],
-        ["edited since the carry read it", { stored: { case_id: 9, language_code: "es_CL", content_revision: 3 },
+        ["edited since the carry read it", { stored:   { case_id: 9, language_code: "es_CL", content_revision: 3 },
             activity: { design_revision: 3 } }, CARRY],
         ["no activity of the design", { activity: null }, CARRY],
     ]) {
@@ -309,7 +309,7 @@ test("designChangedRefusal: 409 DESIGN_CHANGED with the stored revision, in the 
     assert.deepEqual(designChangedRefusal("en-US", 5), {
         status: 409,
         body:   {
-            error:           "The design changed since it was opened, possibly by a change carried "
+            error: "The design changed since it was opened, possibly by a change carried "
                 + "from an activity. Nothing was saved.",
             code:            "DESIGN_CHANGED",
             contentRevision: 5,

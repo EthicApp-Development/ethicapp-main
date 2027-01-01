@@ -499,9 +499,9 @@ test("a failure to read the inputs opens a basic session", async () => {
         publishStudentResult:    async () => true,
         aiAdditionsClient:       tutor.client,
         atsFeedbackDependencies: {
-            loadSessionContext:      async () => ({ designId: 12, design: DESIGN, caseId: 34 }),
+            loadSessionContext:  async () => ({ designId: 12, design: DESIGN, caseId: 34 }),
             resolveItemText:     async () => "",
-            loadTutorModeInputs:     async () => { throw new Error("policy unavailable"); },
+            loadTutorModeInputs: async () => { throw new Error("policy unavailable"); },
         },
     });
 
@@ -671,8 +671,8 @@ test("a resubmission after a phase restart starts a new tutor session with itera
     await dispatch("student-response-submitted", response(101, 1, "Q1, revised.", {}, 2));
     // The restart's phase-ended: the same phase, which restarts.
     const ended = await dispatch("phase-ended", {
-        contextVersion: 2, sessionId: 5, phaseId: 20, startedPhaseId: 20, endedPhaseId: 20,
-        reason: "restart",
+        contextVersion: 2, sessionId:      5, phaseId:        20, startedPhaseId: 20, endedPhaseId:   20,
+        reason:         "restart",
     });
     // The participant answers the new instance of the item: iteration 1.
     await dispatch("student-response-submitted", restartedResponse(101, 201, 1, "Q1, new run."));
@@ -682,8 +682,8 @@ test("a resubmission after a phase restart starts a new tutor session with itera
     assert.equal(ended.callbacks[0].status, "completed");
     assert.equal(ended.callbacks[0].payload.reason, "restart");
     assert.deepEqual(ended.callbacks[0].payload.atsSessions, [{
-        questionKey: ITEM_KEYS[101], itemInstanceId: 101, itemRevision: 1, atsSessionId: "ats-1",
-        deleted: true, reason: null,
+        questionKey:    ITEM_KEYS[101], itemInstanceId: 101, itemRevision:   1, atsSessionId:   "ats-1",
+        deleted:        true, reason:         null,
     }]);
     const submissions = tutor.requests.filter(request => request.method !== "DELETE"
         && request.pathname !== "/sessions");
@@ -698,8 +698,8 @@ test("a resubmission after a phase restart starts a new tutor session with itera
 });
 
 const RESTART_ENDED = Object.freeze({
-    contextVersion: 2, sessionId: 5, phaseId: 20, startedPhaseId: 20, endedPhaseId: 20,
-    reason: "restart",
+    contextVersion: 2, sessionId:      5, phaseId:        20, startedPhaseId: 20, endedPhaseId:   20,
+    reason:         "restart",
 });
 
 test("a restart's phase-ended keeps the session of a new instance answered before it ran (epic #1414)", async () => {
@@ -1116,9 +1116,9 @@ test("a failure to read the inputs keeps the phase's requested mode", async () =
         publishStudentResult:    async () => true,
         aiAdditionsClient:       tutor.client,
         atsFeedbackDependencies: {
-            loadSessionContext:      async () => ({ designId: 12, design: DESIGN, caseId: 34 }),
+            loadSessionContext:  async () => ({ designId: 12, design: DESIGN, caseId: 34 }),
             resolveItemText:     async () => "",
-            loadTutorModeInputs:     async () => { throw new Error("policy unavailable"); },
+            loadTutorModeInputs: async () => { throw new Error("policy unavailable"); },
         },
     });
 

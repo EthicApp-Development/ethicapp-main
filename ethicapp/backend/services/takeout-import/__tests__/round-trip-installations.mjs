@@ -528,7 +528,7 @@ export async function caseView(db, caseUuid) {
         ? fs.readdirSync(directory, { recursive: true }).map(String).sort()
         : [];
     return {
-        row:     {
+        row: {
             ...row.row,
             author_email: viewEmail(row.row.author_email),
             created_at:   iso(row.created_at),

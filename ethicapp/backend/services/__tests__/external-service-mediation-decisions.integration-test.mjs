@@ -89,12 +89,12 @@ async function chatRoomWithMessages(serviceId) {
         VALUES ($1, $2, 'What do you think?') RETURNING id;
     `, [room.id, agent.id]);
     return {
-        sessionId:              activity.sessionId,
-        phaseId:                phase.id,
-        groupId:                phase.groupId,
-        chatRoomId:             Number(room.id),
+        sessionId:             activity.sessionId,
+        phaseId:               phase.id,
+        groupId:               phase.groupId,
+        chatRoomId:            Number(room.id),
         messageIds,
-        interventionMessageId:  Number(intervention.id),
+        interventionMessageId: Number(intervention.id),
     };
 }
 
@@ -106,7 +106,7 @@ async function setup() {
     const roomJobs = new ExternalServiceRoomJobsService({ dbQuery });
     const roomJob = await roomJobs.createRoomJob({
         serviceId, hookName: "phase-started", sessionId, phaseId, groupId, chatRoomId,
-        room: `ethicapp-r${chatRoomId}`,
+        room:     `ethicapp-r${chatRoomId}`,
     });
     await roomJobs.openRoomJob(roomJob.id, {
         bound:  true,
@@ -117,19 +117,19 @@ async function setup() {
     for (const chatMessageId of room.messageIds) {
         messageJobs.push(await jobs.createJob({
             serviceId, hookName: "chat-message-received", sessionId, phaseId, groupId,
-            userId: null, chatRoomId, chatMessageId, source: { kind: "chat_message", id: chatMessageId },
+            userId:   null, chatRoomId, chatMessageId, source:   { kind: "chat_message", id: chatMessageId },
         }));
     }
     const result = await jobs.createResult({
-        correlationId: roomJob.id, serviceId, hookName: "callback-received",
-        rawPayload: { room: "r", evaluations: [] }, sessionId, phaseId, groupId,
+        correlationId: roomJob.id, serviceId, hookName:      "callback-received",
+        rawPayload:    { room: "r", evaluations: [] }, sessionId, phaseId, groupId,
     });
     return {
         serviceId, sessionId, phaseId, groupId, chatRoomId, roomJob, messageJobs, jobs,
-        messageIds: room.messageIds, interventionMessageId: room.interventionMessageId,
-        resultId: result.id,
-        store:   new ExternalServiceMediationDecisionsService({ dbQuery }),
-        reports: new ExternalServiceReportResultsService({ dbQuery }),
+        messageIds:            room.messageIds, interventionMessageId: room.interventionMessageId,
+        resultId:              result.id,
+        store:                 new ExternalServiceMediationDecisionsService({ dbQuery }),
+        reports:               new ExternalServiceReportResultsService({ dbQuery }),
     };
 }
 
@@ -157,7 +157,7 @@ test("decisions are stored once, with their references resolved and their room j
         ]);
         const args = {
             serviceId, sessionId, phaseId, groupId, chatRoomId,
-            jobId: roomJob.id, resultId,
+            jobId:     roomJob.id, resultId,
             decisions: [{ record, interventionChatMessageId: interventionMessageId }],
         };
 
@@ -204,7 +204,7 @@ test("a reference resolves only through the service's jobs of the session", { sk
     const record = freshRecord("no-intervention.es_CL.json", [context.messageJobs[0].id, other.messageJobs[0].id]);
 
     await context.store.recordDecisions({
-        serviceId:  context.serviceId, sessionId: context.sessionId, phaseId: context.phaseId,
+        serviceId:  context.serviceId, sessionId:  context.sessionId, phaseId:    context.phaseId,
         groupId:    context.groupId, chatRoomId: context.chatRoomId,
         decisions:  [{ record }],
     });
@@ -241,9 +241,9 @@ test("a decision links only messages of its own room, not another group's of the
         `, [otherRoom.id, otherStudent.uid]);
         const otherMessageId = Number(otherMessage.id);
         const otherJob = await jobs.createJob({
-            serviceId, hookName: "chat-message-received", sessionId, phaseId, groupId: otherGroupId,
-            userId: null, chatRoomId: Number(otherRoom.id), chatMessageId: otherMessageId,
-            source: { kind: "chat_message", id: otherMessageId },
+            serviceId, hookName:      "chat-message-received", sessionId, phaseId, groupId:       otherGroupId,
+            userId:        null, chatRoomId:    Number(otherRoom.id), chatMessageId: otherMessageId,
+            source:        { kind: "chat_message", id: otherMessageId },
         });
         const record = freshRecord("constructive.es_CL.json", [context.messageJobs[0].id, otherJob.id]);
 
@@ -318,7 +318,7 @@ test("a coverage's evidence is resolved and read back aligned; a record without 
 
         assert.deepEqual(await store.recordDecisions({
             serviceId, sessionId, phaseId, groupId, chatRoomId,
-            jobId: roomJob.id, resultId,
+            jobId:     roomJob.id, resultId,
             decisions: [{ record, interventionChatMessageId: interventionMessageId }, { record: plain }],
         }), { stored: [record.decisionId, plain.decisionId], duplicates: [] });
 
