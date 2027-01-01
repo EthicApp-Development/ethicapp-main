@@ -60,7 +60,7 @@
     "brace-expansion": "^1.1.13",
     "cross-spawn": "^7.0.5",
     "engine.io-client": {
-      "ws": "^8.23.0"
+      "ws": "^8.23.4"
     },
     "filelist": {
       "minimatch": "^5.1.8"
