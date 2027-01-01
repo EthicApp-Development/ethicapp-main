@@ -1,7 +1,8 @@
 // Characterization tests of the case view (`/teacher/cases/:id`, #1606; the
 // old `/home#!/cases/:id` redirects there): its head, byline, facts and
 // "Where it is used"; its actions and "⋯" menu for the author, for a case in
-// use, for an archived case and for another teacher's shared case; its tabs:
+// use, for an archived case and for another teacher's shared case, with
+// "Open PDF" first in it, which opens the PDF in a new tab (#1641); its tabs:
 // the case text with its rendered pages and the PDF while they are not
 // ready, the material and the rights; "← Cases" back to the list as the
 // teacher left it; and a case it cannot show (epic #1008, #1601). The PDF's
@@ -78,11 +79,19 @@ test.describe("case view head", () => {
         await expect(view.action("cases_action_edit")).toBeVisible();
         await view.openMenu();
         await view.expectMenuEntries([
+            "case_view_open_pdf",
             "cases_action_duplicate", "cases_action_archive", "cases_action_delete",
         ]);
         await expect(view.menuEntry("cases_action_delete"))
             .not.toHaveAttribute("aria-disabled", "true");
-        await view.closeMenu();
+        await expect(view.openPdfEntry)
+            .toHaveAttribute("href", `/uploads/cases/${caseId}/case.pdf`);
+        await expect(view.openPdfEntry).toHaveAttribute("target", "_blank");
+        // "Open PDF" opens the protected PDF in a new tab, and the menu closes.
+        expect(await view.openPdfFromMenu())
+            .toEqual({ path: `/uploads/cases/${caseId}/case.pdf`, status: 200 });
+        await expect(page.getByRole("menuitem")).toHaveCount(0);
+        await expectRoute(page, `/cases/${caseId}`);
 
         await view.action("cases_action_edit").click();
         await expectRoute(page, `/cases/${caseId}/edit`);
@@ -133,6 +142,7 @@ test.describe("case view head", () => {
         await expect.poll(async () => (await api.getCase(teacherApi, caseId)).archived).toBe(true);
         await view.openMenu();
         await view.expectMenuEntries([
+            "case_view_open_pdf",
             "cases_action_duplicate", "cases_action_restore", "cases_action_delete",
         ]);
         await view.menuEntry("cases_action_restore").click();
@@ -179,7 +189,11 @@ test.describe("case view head", () => {
         await view.open(caseId);
         await expect(view.byline).toContainText(author);
         await expect(view.facts.filter({ hasText: t("case_view_chip_shared") })).toHaveCount(1);
-        await expect(view.menuButton).toBeHidden();
+        // Another teacher's "⋯" menu holds only "Open PDF" (#1641).
+        await view.openMenu();
+        await view.expectMenuEntries(["case_view_open_pdf"]);
+        expect(await view.openPdfFromMenu())
+            .toEqual({ path: `/uploads/cases/${caseId}/case.pdf`, status: 200 });
         await expect(view.newDesignLink).toBeVisible();
         await expect(view.uses).toContainText(t("case_view_uses_yours_none"));
         await expect(view.addAnalysisButton).toBeHidden();
@@ -246,6 +260,11 @@ test.describe("case view tabs", () => {
         await expect(view.embeddedPdf)
             .toHaveAttribute("src", new RegExp(`^/uploads/cases/${caseId}/case\\.pdf(#|$)`));
         await expect(view.openPdfLink).toHaveAttribute("href", `/uploads/cases/${caseId}/case.pdf`);
+        // The menu offers the PDF while the pages are being rendered (#1641).
+        await view.openMenu();
+        await expect(view.openPdfEntry)
+            .toHaveAttribute("href", `/uploads/cases/${caseId}/case.pdf`);
+        await view.closeMenu();
     });
 
     test("the material tab lists the case's videos and documents", async ({

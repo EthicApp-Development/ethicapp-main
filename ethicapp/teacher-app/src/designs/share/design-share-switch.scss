@@ -4,6 +4,25 @@
 .designs-switch-wrapper {
   display: inline-block;
   vertical-align: middle;
+
+  // The viewer's switch, with its visible label before it (#1638).
+  &.has-label {
+    align-items: center;
+    display: inline-flex;
+    gap: 8px;
+  }
+}
+
+.designs-switch-label {
+  cursor: pointer;
+  margin: 0;
+
+  // Clicking the label of a disabled switch does nothing; say so. A switch
+  // busy with a change keeps its label as it is.
+  .designs-switch-wrapper:has(.designs-switch:disabled:not([aria-busy='true'])) & {
+    color: var(--bs-secondary-color);
+    cursor: not-allowed;
+  }
 }
 
 .designs-switch {

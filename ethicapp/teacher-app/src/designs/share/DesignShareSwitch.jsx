@@ -9,6 +9,13 @@
 //   from GET /designs/:id/case when it is shared.
 // - `title`: the design's title, for the accessible name
 //   "<designs_share_switch_label>: <title>".
+// - `showLabel`: draws designs_share_switch_label as visible text before the
+//   switch, a <label> for it, so clicking the text toggles the switch (the
+//   viewer, #1638). The library leaves it out: its column header labels the
+//   switch. Either way the accessible name is the aria-label above, which
+//   starts with the visible text. The name stays an aria-label because a
+//   name built from the label plus a visually hidden title gets a space
+//   before the colon in some browsers.
 // - `onChanged({ visibility, associatedCase })` (required): after the design
 //   was shared or stopped being shared, with its new visibility; and after
 //   the case publication dialog saved the case's sharing, with the case as
@@ -28,7 +35,7 @@
 // public opens the case publication dialog (CasePublicationDialog.jsx).
 import { failureNotice } from '../library/designActionFeedback.js';
 import { isDesignShared, sharingState } from '../library/designsTable.js';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { casesApi as defaultCasesApi } from '../../cases/api/casesApi.js';
 import { designsApi as defaultDesignsApi } from '../api/designsApi.js';
@@ -43,6 +50,7 @@ function warningNotice(messageKey) {
 export default function DesignShareSwitch({
   design,
   title = '',
+  showLabel = false,
   onChanged,
   onNotice,
   disabled = false,
@@ -54,6 +62,7 @@ export default function DesignShareSwitch({
   const [publication, setPublication] = useState(null);
   const [ownNotice, setOwnNotice] = useState(null);
   const mounted = useRef(true);
+  const switchId = useId();
 
   useEffect(() => {
     mounted.current = true;
@@ -110,10 +119,14 @@ export default function DesignShareSwitch({
 
   return (
     <>
-      <span className="designs-switch-wrapper" title={reason || undefined}>
+      <span className={`designs-switch-wrapper${showLabel ? ' has-label' : ''}`} title={reason || undefined}>
+        {showLabel && (
+          <label className="designs-switch-label" htmlFor={switchId}>{t('designs_share_switch_label')}</label>
+        )}
         <button
           type="button"
           role="switch"
+          id={switchId}
           className={`designs-switch${shared ? ' is-on' : ''}`}
           aria-checked={shared ? 'true' : 'false'}
           aria-label={`${t('designs_share_switch_label')}: ${title}`}

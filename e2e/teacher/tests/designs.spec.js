@@ -445,6 +445,10 @@ test.describe("design viewer", () => {
         const designs = new TeacherDesigns(page, t);
         await designs.openDesign(designId);
         await designs.expectViewerTitle(title);
+        // The share switch's visible label, which starts its accessible name (#1638).
+        await expect(page.locator("label").filter({ hasText: t("designs_share_switch_label") }))
+            .toBeVisible();
+        await expect(designs.shareSwitch(title)).toBeVisible();
 
         const first = designs.phase(1);
         await expect(first.region).toContainText("Read the case and answer alone.");
