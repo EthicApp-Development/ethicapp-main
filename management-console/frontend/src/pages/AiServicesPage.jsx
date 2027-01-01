@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Card, Spinner } from 'react-bootstrap';
 
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '../app/i18n.js';
 import {
   createPolicyVersion,
   fetchCatalog,

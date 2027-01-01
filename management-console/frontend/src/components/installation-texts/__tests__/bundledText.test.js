@@ -9,7 +9,7 @@ import {
   prepareBundledText,
   rewriteSitePathLinks
 } from '../bundledText.js';
-import { loadPreparedBundledText } from '../useBundledText.js';
+import { bundledTextState, loadPreparedBundledText } from '../useBundledText.js';
 
 const CONTENT = new URL('../../../content/', import.meta.url);
 
@@ -160,5 +160,21 @@ describe('loadPreparedBundledText', () => {
       },
       fetchValues: async () => INSTITUTION
     })).rejects.toThrow('missing');
+  });
+});
+
+describe('bundledTextState', () => {
+  const ready = Object.freeze({ status: 'ready', text: 'Privacy', valuesUnavailable: false });
+
+  it('is loading until an answer for the document and locale asked arrives', () => {
+    expect(bundledTextState(null, 'privacy', 'en_US').status).toBe('loading');
+    expect(bundledTextState({ documentKey: 'privacy', locale: 'en_US', state: ready }, 'privacy', 'en_US')).toBe(ready);
+  });
+
+  it('is loading again for another document or locale', () => {
+    const answer = { documentKey: 'privacy', locale: 'en_US', state: ready };
+
+    expect(bundledTextState(answer, 'terms', 'en_US')).toEqual({ status: 'loading', text: '', valuesUnavailable: false });
+    expect(bundledTextState(answer, 'privacy', 'es_CL').status).toBe('loading');
   });
 });

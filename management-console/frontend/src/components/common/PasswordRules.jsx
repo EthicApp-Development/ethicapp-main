@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { checkPassword } from './passwordPolicy.js';
 
 function Rule({ met, children }) {

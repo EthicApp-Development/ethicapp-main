@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Spinner } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { fetchErasureRequests, retryErasureRequests } from '../../api/userForgettingApi.js';
 import { canRetryErasure, erasureDisplayStatus, uploadDeletionDisplayStatus } from './erasureStatus.js';
 

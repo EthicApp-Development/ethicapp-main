@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { createElement, useMemo } from 'react';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { parseLegalMarkdown } from '../../utils/legalMarkdown.js';
 import { renderLegalMarkdownTree } from '../../utils/legalMarkdownElements.js';
 

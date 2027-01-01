@@ -3,7 +3,7 @@ import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { describeApiError, withReference } from '../api/apiErrors.js';
 import { studentApi, legacyUserApi } from '../api/studentApi.js';
 import { fetchStudentExternalResults } from '../api/studentExternalResults.js';
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '@ethicapp/shared/i18n/i18nContext.js';
 import ActivityChangeNotices from '../components/session-detail/ActivityChangeNotices.jsx';
 import ActivityTabsPanel from '../components/session-detail/ActivityTabsPanel.jsx';
 import DeadlineDraftNotice from '../components/session-detail/DeadlineDraftNotice.jsx';
@@ -11,7 +11,7 @@ import SessionMetadata from '../components/session-detail/SessionMetadata.jsx';
 import WaitingStatePanel from '../components/session-detail/WaitingStatePanel.jsx';
 import PhaseTimer from '@ethicapp/shared/participant-phase/PhaseTimer.jsx';
 import { CaseVideosProvider } from '@ethicapp/shared/videos/CaseVideosContext.jsx';
-import { useStudentActivityState } from '../context/StudentActivityStateContext.jsx';
+import { useStudentActivityState } from '../context/useStudentActivityState.js';
 import { errorLogDetails } from '../utils/logDetails.js';
 import { useActivityChangeNotices } from './session-detail/hooks/useActivityChangeNotices.js';
 import { useActivityPhaseTimer } from './session-detail/hooks/useActivityPhaseTimer.js';
@@ -102,7 +102,6 @@ export default function ActivityPage() {
   const responseProcessingTimeoutsByKeyRef = useRef(new Map());
   const responseProcessingServiceIdsByPhaseIdRef = useRef({});
   const shownExternalResultKeysRef = useRef(new Set());
-  const showExternalResultsRef = useRef(() => {});
   const {
     stateBySession,
     loadingBySession,
@@ -111,6 +110,22 @@ export default function ActivityPage() {
     loadCurrentPhaseState,
     submitActivityResponse
   } = useStudentActivityState();
+
+  const selectedSessionId = Number(sessionId);
+
+  // Another activity starts from nothing: none of the last one's results,
+  // result toggles, processing states or update outcome. Dropped while
+  // rendering, so none of them shows in the new activity; the timers and the
+  // keys of the results shown go in the effects below, once the render
+  // commits. Object.is: a route whose id is not a number gives NaN each time.
+  const [pageSessionId, setPageSessionId] = useState(selectedSessionId);
+  if (!Object.is(pageSessionId, selectedSessionId)) {
+    setPageSessionId(selectedSessionId);
+    setPendingExternalResponseProcessingByPhaseId({});
+    setExternalServiceResults([]);
+    setExternalResultToggles({});
+    setActivityUpdate('idle');
+  }
 
   const adjustExternalResponseProcessing = useCallback(({ phaseId, serviceId, delta }) => {
     setPendingExternalResponseProcessingByPhaseId((previous) => (
@@ -206,7 +221,6 @@ export default function ActivityPage() {
     return localState.joinedSessions.find((joinedSession) => joinedSession.id === parsedSessionId) ?? null;
   }, [localState.joinedSessions, sessionId]);
 
-  const selectedSessionId = Number(sessionId);
   const activityState = stateBySession[selectedSessionId] ?? null;
   const loadingActivityState = loadingBySession[selectedSessionId] ?? false;
   const activityStateError = errorBySession[selectedSessionId] ?? '';
@@ -228,7 +242,6 @@ export default function ActivityPage() {
 
   useEffect(() => {
     clearExternalResponseProcessingTimeouts();
-    setPendingExternalResponseProcessingByPhaseId({});
   }, [clearExternalResponseProcessingTimeouts, selectedSessionId]);
 
   useEffect(() => {
@@ -305,18 +318,14 @@ export default function ActivityPage() {
     }
   }, [showExternalResults]);
 
-  useEffect(() => {
-    showExternalResultsRef.current = showExternalResults;
-  }, [showExternalResults]);
-
   // Loads the results published to the student when the activity opens,
   // after a phase transition, once the socket has joined the student's room
   // and after a socket reconnect. Only the answer
   // of the latest load applied is kept, and a failed load leaves the shown
-  // results as they are.
+  // results as they are. The answers reach showExternalResults through the
+  // effect below, since it reads the page's refs.
   const [externalResultsLoader] = useState(() => createExternalResultsLoader({
     fetchResults: (target) => fetchStudentExternalResults(legacyUserApi, target),
-    applyResults: (results) => showExternalResultsRef.current(loadedExternalResults(results)),
     reportFailure: (error, target) => {
       // Ids, and the error's name, code and status: an answer can quote the
       // student (#1139).
@@ -327,11 +336,14 @@ export default function ActivityPage() {
     }
   }));
 
-  // Another activity starts from nothing.
+  useEffect(() => externalResultsLoader.deliverTo(
+    (results) => showExternalResults(loadedExternalResults(results))
+  ), [externalResultsLoader, showExternalResults]);
+
+  // Another activity starts from nothing (the results shown were dropped
+  // while rendering).
   useEffect(() => {
     shownExternalResultKeysRef.current = new Set();
-    setExternalServiceResults([]);
-    setExternalResultToggles({});
   }, [selectedSessionId]);
 
   const resultsSessionId = Number(selectedSession?.id) || null;
@@ -691,10 +703,10 @@ export default function ActivityPage() {
     );
   }, [externalResultsLoader, updateNow]);
 
-  // Another activity starts without the last one's update outcome.
+  // Another activity starts without the last one's update outcome (dropped
+  // while rendering) or its timer.
   useEffect(() => {
     window.clearTimeout(activityUpdateTimerRef.current);
-    setActivityUpdate('idle');
   }, [selectedSessionId]);
 
   useEffect(() => () => window.clearTimeout(activityUpdateTimerRef.current), []);

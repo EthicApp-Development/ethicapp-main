@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { Alert, Button, Card, Col, Form, Row } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { hasSitePathLinks } from './bundledText.js';
 import LegalTextPreview from './LegalTextPreview.jsx';
 import { MAX_CONTENT_LENGTH, documentLabelKey } from './installationTexts.js';

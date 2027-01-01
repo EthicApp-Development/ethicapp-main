@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Spinner } from 'react-bootstrap';
 
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '../app/i18n.js';
 import { runConnectivityCheck, runDnsCheck } from '../api/healthApi.js';
 import CheckCard from '../components/diagnostics/CheckCard.jsx';
 import ConnectivityResults from '../components/diagnostics/ConnectivityResults.jsx';

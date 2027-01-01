@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { Badge } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 
 const STATUS_STYLES = {
   ok: { bg: 'success', icon: 'fa-circle-check' },
@@ -24,17 +24,5 @@ function StatusBadge({ status }) {
 StatusBadge.propTypes = {
   status: PropTypes.oneOf(Object.keys(STATUS_STYLES)).isRequired
 };
-
-export function statusOf(result) {
-  if (!result) {
-    return 'skipped';
-  }
-
-  if (result.skipped) {
-    return 'skipped';
-  }
-
-  return result.ok ? 'ok' : 'failed';
-}
 
 export default StatusBadge;

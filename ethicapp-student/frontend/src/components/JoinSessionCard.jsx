@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { studentApi } from '../api/studentApi.js';
 import { withReference } from '../api/apiErrors.js';
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '@ethicapp/shared/i18n/i18nContext.js';
 import { interpretJoinError, interpretJoinResponse } from '../utils/joinSessionOutcome.js';
 
 export default function JoinSessionCard({ disabled, onJoined }) {

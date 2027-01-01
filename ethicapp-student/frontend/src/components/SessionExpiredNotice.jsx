@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '@ethicapp/shared/i18n/i18nContext.js';
 import { SIGN_IN_PATH, sessionExpiryFlow } from '../api/sessionExpiry.js';
 
 export default function SessionExpiredNotice() {

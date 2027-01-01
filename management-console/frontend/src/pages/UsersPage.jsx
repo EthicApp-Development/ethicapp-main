@@ -12,7 +12,7 @@ import {
 } from 'react-bootstrap';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '../app/i18n.js';
 import { fetchUsers } from '../api/usersApi.js';
 import CreatedAtSortHeader from '../components/users/CreatedAtSortHeader.jsx';
 import { CREATED_AT_SORTS, formatAccountDate } from '../components/users/accountDates.js';

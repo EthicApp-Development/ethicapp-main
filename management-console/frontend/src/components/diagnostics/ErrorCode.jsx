@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 
 // Shows a backend error code together with a short operator hint when the
 // code is one of the documented ones.

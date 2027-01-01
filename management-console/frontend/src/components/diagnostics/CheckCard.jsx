@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { Alert, Card, Spinner } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { formatDateTime } from './formatters.js';
 
 // Shared frame for one diagnostics check: title, last-run time, and the

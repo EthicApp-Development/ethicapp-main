@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { Alert, Button, Card, Form } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import {
   MAX_CHANGE_REASON_LENGTH,
   characterCount,

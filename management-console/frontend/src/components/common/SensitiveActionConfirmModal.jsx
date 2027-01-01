@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import { useEffect, useRef } from 'react';
 import { Alert, Button, Form, Modal, Spinner } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import RecaptchaField from './RecaptchaField.jsx';
 import { CONFIRMATION_METHODS } from './sensitiveActionConfirmation.js';
 

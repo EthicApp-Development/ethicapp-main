@@ -261,3 +261,41 @@ test('answers for another activity, or after it closed, are discarded', async ()
 
   assert.equal(applied.length, 1);
 });
+
+test('answers go to the receiver attached with deliverTo, and are dropped once it detaches', async () => {
+  const requests = [];
+  const loader = createExternalResultsLoader({
+    fetchResults: () => {
+      const request = deferred();
+      requests.push(request);
+      return request.promise;
+    }
+  });
+  const first = [];
+  const second = [];
+
+  loader.open(target);
+  const detachFirst = loader.deliverTo((results) => first.push(results));
+  await flush();
+  requests[0].resolve([{ resultId: 'one' }]);
+  await flush();
+  assert.deepEqual(first, [[{ resultId: 'one' }]]);
+
+  // A receiver attached later replaces the first; detaching the first then
+  // leaves the second in place.
+  const detachSecond = loader.deliverTo((results) => second.push(results));
+  detachFirst();
+  loader.reconnected();
+  await flush();
+  requests[1].resolve([{ resultId: 'two' }]);
+  await flush();
+  assert.deepEqual(first, [[{ resultId: 'one' }]]);
+  assert.deepEqual(second, [[{ resultId: 'two' }]]);
+
+  detachSecond();
+  loader.reconnected();
+  await flush();
+  requests[2].resolve([{ resultId: 'three' }]);
+  await flush();
+  assert.deepEqual(second, [[{ resultId: 'two' }]], 'no receiver, nothing applied');
+});

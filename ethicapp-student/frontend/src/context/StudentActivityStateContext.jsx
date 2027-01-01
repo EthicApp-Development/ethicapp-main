@@ -1,19 +1,9 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { describeApiError } from '../api/apiErrors.js';
-import { useI18n } from '../app/providers.jsx';
+import { useI18n } from '@ethicapp/shared/i18n/i18nContext.js';
 import { legacyUserApi } from '../api/studentApi.js';
 import { responseRequest } from '../utils/responseRequest.js';
-
-const defaultStudentActivityStateContext = {
-  stateBySession: {},
-  loadingBySession: {},
-  errorBySession: {},
-  loadFullState: async () => null,
-  loadCurrentPhaseState: async () => null,
-  submitActivityResponse: async () => null
-};
-
-const StudentActivityStateContext = createContext(defaultStudentActivityStateContext);
+import { StudentActivityStateContext } from './useStudentActivityState.js';
 
 export function StudentActivityStateProvider({ children }) {
   const { t } = useI18n();
@@ -147,14 +137,4 @@ export function StudentActivityStateProvider({ children }) {
   );
 
   return <StudentActivityStateContext.Provider value={value}>{children}</StudentActivityStateContext.Provider>;
-}
-
-export function useStudentActivityState() {
-  const context = useContext(StudentActivityStateContext);
-
-  if (context === defaultStudentActivityStateContext && import.meta.env?.DEV) {
-    console.warn('useStudentActivityState is running without StudentActivityStateProvider. Using fallback context.');
-  }
-
-  return context;
 }

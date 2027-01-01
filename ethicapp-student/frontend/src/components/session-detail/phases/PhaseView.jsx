@@ -8,6 +8,11 @@ import PhaseChatOverlay from './PhaseChatOverlay.jsx';
 import SemanticDifferentialItemView from './SemanticDifferentialItemView.jsx';
 import { isPhaseAnonymous } from '../../../utils/phaseAnonymity.js';
 import { unsentDrafts } from '../../../utils/phaseDrafts.js';
+import {
+  previousPhaseNumbersOf,
+  previousResponsesRequestKey,
+  previousResponsesView
+} from '../../../utils/previousResponses.js';
 
 // The component of each renderer id of itemRenderers.js
 // (frontend-shared/participant-items/), which holds the registry of item
@@ -59,24 +64,22 @@ export default function PhaseView({
   const isPhaseOver = isReadOnly || !isActivePhase;
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatOverlayHeightPx, setChatOverlayHeightPx] = useState(0);
-  const [previousResponsesState, setPreviousResponsesState] = useState({
-    loading: false,
-    error: '',
-    data: null
-  });
+  // The last answer of the group's previous responses, tagged with the key
+  // of its request: the phase shows them loading until the answer to the
+  // current request arrives (utils/previousResponses.js).
+  const [previousResponsesAnswer, setPreviousResponsesAnswer] = useState(null);
 
-  const previousPhaseNumbers = useMemo(() => {
-    const configuredPreviousResponses = Array.isArray(phase?.features?.previousResponses)
-      ? phase.features.previousResponses
-      : [];
-
-    return Array.from(new Set(
-      configuredPreviousResponses
-        .map((phaseNumber) => Number(phaseNumber))
-        .filter((phaseNumber) => Number.isInteger(phaseNumber) && phaseNumber > 0)
-    )).sort((left, right) => left - right);
-  }, [phase]);
+  const previousPhaseNumbers = useMemo(() => previousPhaseNumbersOf(phase), [phase]);
   const previousPhaseNumbersKey = previousPhaseNumbers.join(',');
+  const previousResponsesPhaseId = Number(phase?.id);
+  const previousResponsesUserId = Number(userId);
+  const previousResponsesKey = previousResponsesRequestKey({
+    phaseId: previousResponsesPhaseId,
+    userId: previousResponsesUserId,
+    phaseNumbersKey: previousPhaseNumbersKey,
+    contentRevision
+  });
+  const previousResponsesState = previousResponsesView(previousResponsesAnswer, previousResponsesKey);
 
   // The group's chat is its room in the phase (#1373): the state names the
   // open room of the participant's group (#1377).
@@ -84,68 +87,48 @@ export default function PhaseView({
   const canOpenGroupChat = phase?.features?.chat === true && chatRoomId !== null;
   const canPostGroupChat = canOpenGroupChat && isActivePhase && !isReadOnly;
 
+  // The key holds the phase, the participant, the phase numbers and the
+  // correction count (`contentRevision`, epic #1414, which may change an
+  // earlier phase's item text shown here): a change of any asks again.
   useEffect(() => {
-    const phaseId = Number(phase?.id);
-    const normalizedUserId = Number(userId);
-
-    if (previousPhaseNumbersKey.length === 0 || !Number.isInteger(phaseId) || phaseId <= 0 || !Number.isInteger(normalizedUserId) || normalizedUserId <= 0) {
-      setPreviousResponsesState({ loading: false, error: '', data: null });
-      return;
+    if (previousResponsesKey === null) {
+      return undefined;
     }
 
     let isCancelled = false;
-    setPreviousResponsesState((current) => ({
-      ...current,
-      loading: true,
-      error: ''
-    }));
 
-    legacyUserApi.get(`/phases/${phaseId}/user_group/${normalizedUserId}/previous_responses`, {
+    legacyUserApi.get(`/phases/${previousResponsesPhaseId}/user_group/${previousResponsesUserId}/previous_responses`, {
       params: {
         phase_numbers: previousPhaseNumbersKey
       }
     })
       .then(({ data }) => {
-        if (isCancelled) {
-          return;
+        if (!isCancelled) {
+          setPreviousResponsesAnswer({ key: previousResponsesKey, failed: false, data });
         }
-
-        setPreviousResponsesState({
-          loading: false,
-          error: '',
-          data
-        });
       })
       .catch(() => {
-        if (isCancelled) {
-          return;
+        if (!isCancelled) {
+          setPreviousResponsesAnswer({ key: previousResponsesKey, failed: true, data: null });
         }
-
-        setPreviousResponsesState({
-          loading: false,
-          error: t('sessionDetail.previousResponsesLoadError'),
-          data: null
-        });
       });
 
     return () => {
       isCancelled = true;
     };
-    // A correction (`contentRevision`, epic #1414) may change an earlier
-    // phase's item text shown here.
-  }, [contentRevision, phase?.id, previousPhaseNumbersKey, t, userId]);
+  }, [previousPhaseNumbersKey, previousResponsesKey, previousResponsesPhaseId, previousResponsesUserId]);
 
-  useEffect(() => {
-    if (!canOpenGroupChat && isChatOpen) {
-      setIsChatOpen(false);
-      setChatOverlayHeightPx(0);
-    }
-  }, [canOpenGroupChat, isChatOpen]);
+  // A phase whose chat cannot open closes it, while rendering, so the
+  // overlay and its spacer never show there.
+  if (!canOpenGroupChat && isChatOpen) {
+    setIsChatOpen(false);
+    setChatOverlayHeightPx(0);
+  }
 
   const previousResponses = {
     enabled: previousPhaseNumbers.length > 0,
     loading: previousResponsesState.loading,
-    error: previousResponsesState.error,
+    error: previousResponsesState.failed ? t('sessionDetail.previousResponsesLoadError') : '',
     data: previousResponsesState.data,
     useAnonymousLabels: isPhaseAnonymous(phase) || previousResponsesState.data?.phaseAnonymous === true
   };

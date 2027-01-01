@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import { useEffect, useState } from 'react';
 import { Alert, Badge, Spinner, Table } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { fetchUserTextAcceptances } from '../../api/userTextAcceptancesApi.js';
 import { formatAccountDate } from './accountDates.js';
 import {

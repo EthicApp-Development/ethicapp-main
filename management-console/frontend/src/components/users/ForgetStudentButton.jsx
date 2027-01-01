@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { Button } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { forgetStudent } from '../../api/userForgettingApi.js';
 import { forgetErrorKey } from './erasureStatus.js';
 

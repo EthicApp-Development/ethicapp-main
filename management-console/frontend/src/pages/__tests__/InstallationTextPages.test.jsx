@@ -346,6 +346,22 @@ describe('InstallationTextEditorPage', () => {
     expect(byTestId('installation-text-dirty')).toBeNull();
   });
 
+  it('shows the load error with a retry, then the editor with the published text', async () => {
+    vi.mocked(fetchInstallationText)
+      .mockRejectedValueOnce(new Error('Request failed'))
+      .mockResolvedValueOnce(documentWith([textVersion(3, 'Texto publicado.')]));
+
+    await renderAt('/texts/privacy/es_CL');
+
+    expect(container.querySelector('.alert-danger').textContent).toContain(texts.editor.loadError);
+    expect(textarea()).toBeNull();
+
+    await click(buttonByText(texts.list.retry));
+
+    expect(container.querySelector('.alert-danger')).toBeNull();
+    expect(textarea().value).toBe('Texto publicado.');
+  });
+
   it('starts from a version handed over by the history', async () => {
     vi.mocked(fetchInstallationText).mockResolvedValue(documentWith([textVersion(2, 'Actual.'), textVersion(1, 'Primera.')]));
 
@@ -427,6 +443,23 @@ describe('InstallationTextHistoryPage', () => {
     await click([...olderRow.querySelectorAll('button')].find((button) => button.textContent === texts.history.useAsDraft));
 
     expect(probe()).toEqual({ path: '/texts/privacy/es_CL', state: { draft: 'Uno.' } });
+  });
+
+  it('shows the load error with a retry, then the versions', async () => {
+    vi.mocked(fetchInstallationText)
+      .mockRejectedValueOnce(new Error('Request failed'))
+      .mockResolvedValueOnce(documentWith([textVersion(2, 'Dos.'), textVersion(1, 'Uno.')]));
+
+    await renderAt('/texts/privacy/es_CL/history');
+
+    expect(container.querySelector('.alert-danger').textContent).toContain(texts.history.loadError);
+    expect(byTestId('installation-text-version-2')).toBeNull();
+
+    await click(buttonByText(texts.list.retry));
+
+    expect(container.querySelector('.alert-danger')).toBeNull();
+    expect(byTestId('installation-text-version-2').textContent).toContain('Ana Rojas');
+    expect(fetchInstallationText).toHaveBeenCalledTimes(2);
   });
 
   it('says when a document has no versions of its own', async () => {

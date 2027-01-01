@@ -50,11 +50,16 @@ const createdTeacher = Object.freeze({
 
 let container;
 let root;
-let currentLocation;
 
+// Shows the history entry's state, which the page clears once it has shown
+// the notice.
 function LocationProbe() {
-  currentLocation = useLocation();
-  return null;
+  const location = useLocation();
+  return <output data-testid="location-state">{JSON.stringify(location.state ?? null)}</output>;
+}
+
+function locationState() {
+  return JSON.parse(document.querySelector('[data-testid="location-state"]').textContent);
 }
 
 async function renderPage(state) {
@@ -110,7 +115,7 @@ describe('UserShowPage after creating the account (#1170)', () => {
     expect(notice().textContent).toContain('The account was created and the welcome email was sent.');
     expect(notice().className).toContain('alert-success');
     // The history entry no longer carries the notice.
-    expect(currentLocation.state).toBeNull();
+    expect(locationState()).toBeNull();
   });
 
   it('warns when the welcome email could not be sent', async () => {

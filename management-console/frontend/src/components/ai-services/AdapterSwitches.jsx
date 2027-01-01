@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { Form } from 'react-bootstrap';
 
-import { useI18n } from '../../app/providers.jsx';
+import { useI18n } from '../../app/i18n.js';
 import { adaptersByScope } from './aiServicesFormat.js';
 
 // The EthicApp adapters one AI Additions service enables, grouped by scope

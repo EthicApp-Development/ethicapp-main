@@ -34,34 +34,43 @@ export async function loadPreparedBundledText({
 
 const LOADING = Object.freeze({ status: 'loading', text: '', valuesUnavailable: false });
 
+/**
+ * What the page shows of a load: loading until the answer for the document
+ * and locale asked arrives, then that answer. The answer carries the text it
+ * is for, so a change of document or locale shows loading again with no
+ * state to reset.
+ *
+ * @param {{ documentKey: string, locale: string, state: object }|null} answer
+ * @returns {{ status: 'loading' | 'ready' | 'failed', text: string, valuesUnavailable: boolean }}
+ */
+export function bundledTextState(answer, documentKey, locale) {
+  return answer && answer.documentKey === documentKey && answer.locale === locale ? answer.state : LOADING;
+}
+
 // { status: 'loading' | 'ready' | 'failed', text, valuesUnavailable }.
 export function useBundledText(documentKey, locale) {
-  const [state, setState] = useState(LOADING);
+  const [answer, setAnswer] = useState(null);
 
   useEffect(() => {
     let active = true;
-    setState(LOADING);
+    const answerWith = (state) => {
+      if (active) {
+        setAnswer({ documentKey, locale, state });
+      }
+    };
 
     loadPreparedBundledText({
       documentKey,
       locale,
       origin: typeof window === 'undefined' ? '' : window.location.origin
     })
-      .then((result) => {
-        if (active) {
-          setState({ status: 'ready', ...result });
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setState({ status: 'failed', text: '', valuesUnavailable: false });
-        }
-      });
+      .then((result) => answerWith({ status: 'ready', ...result }))
+      .catch(() => answerWith({ status: 'failed', text: '', valuesUnavailable: false }));
 
     return () => {
       active = false;
     };
   }, [documentKey, locale]);
 
-  return state;
+  return bundledTextState(answer, documentKey, locale);
 }
