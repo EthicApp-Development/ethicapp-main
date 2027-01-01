@@ -205,3 +205,7 @@ These have no key yet; the follow-up adds them in `es_CL` and `en_US`: "Crear di
 7. Leaving with unsaved changes asks first, as the case editor does (option b).
 8. The editor replaces the create page in the history (option b).
 9. No section index (option b).
+
+## Built
+
+2027-01-01. #1644 built the page from these decisions in PR #1646 (`ethicapp/teacher-app/src/designs/create/`). `design_associated_case_current` and `design_no_case_associated` stay: the design editor's case field still reads them. The text above is kept as the proposal was reviewed.

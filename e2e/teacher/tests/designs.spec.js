@@ -12,6 +12,7 @@ import { test, expect } from "../support/fixtures.js";
 import * as activityApi from "../support/activity-api.js";
 import * as api from "../support/design-api.js";
 import { TeacherDesigns, retype } from "../support/designs.js";
+import { expectRoute } from "../support/app-routes.js";
 
 // A title unique to this run, project and test.
 function uniqueTitle(testInfo, label) {
@@ -373,6 +374,17 @@ test.describe("designs library", () => {
 });
 
 test.describe("creating a design", () => {
+    // Records the POST /designs the page sends.
+    function watchCreations(page) {
+        const creations = [];
+        page.on("request", request => {
+            if (request.method() === "POST" && new URL(request.url()).pathname === "/designs") {
+                creations.push(request);
+            }
+        });
+        return creations;
+    }
+
     test("a link preselects its case, a title is required, and creating opens the editor", async ({
         page, t, teacherApi,
     }, testInfo) => {
@@ -383,14 +395,15 @@ test.describe("creating a design", () => {
         const designs = new TeacherDesigns(page, t);
         await designs.openNewDesign({ caseId });
         await expect(designs.selectedCase(caseTitle)).toBeVisible();
+        await expect(designs.casePreview).toHaveAccessibleName(
+            `${t("design_create_case_from_view")} ${caseTitle}`);
+        await expectRoute(page, "/designs/new", { caseId: null });
+        // With the case settled, the title is the field left to fill in.
+        await expect(designs.titleField).toBeFocused();
 
-        const creations = [];
-        page.on("request", request => {
-            if (request.method() === "POST" && new URL(request.url()).pathname === "/designs") {
-                creations.push(request);
-            }
-        });
+        const creations = watchCreations(page);
         await designs.submitNewDesign();
+        await expect(designs.createProblems).toBeFocused();
         await expect(designs.titleRequiredError).toBeVisible();
         expect(creations).toHaveLength(0);
 
@@ -413,7 +426,8 @@ test.describe("creating a design", () => {
 
         const designs = new TeacherDesigns(page, t);
         await designs.openNewDesign();
-        await expect(designs.noCaseNote).toBeVisible();
+        await expect(designs.caseSearchField).toBeVisible();
+        await expect(designs.casePreview).toHaveCount(0);
         await designs.titleField.fill(title);
         await designs.submitNewDesign();
         const designId = await designs.expectEditorOfNewDesign();
@@ -421,6 +435,73 @@ test.describe("creating a design", () => {
         const stored = await api.getDesign(teacherApi, designId);
         expect(stored.caseId).toBeNull();
         expect(stored.design.title).toBe(title);
+    });
+
+    test("the language follows the chosen case until the teacher picks one", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const caseTitle = uniqueTitle(testInfo, "english case");
+        const caseId = await api.createCase(teacherApi, caseTitle, { languageCode: "en_US" });
+        const title = uniqueTitle(testInfo, "create in english");
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openNewDesign();
+        const profileLanguage = await designs.languageField.inputValue();
+        await designs.chooseCase(caseTitle, caseTitle);
+        await expect(designs.languageField).toHaveValue("en_US");
+        await expect(page.getByText(t("design_create_language_from_case"), { exact: true }))
+            .toBeVisible();
+
+        // Removing the case returns to the profile's language.
+        await designs.casePreview.getByRole("button", { name: t("remove"), exact: true }).click();
+        await expect(designs.languageField).toHaveValue(profileLanguage);
+
+        await designs.chooseCase(caseTitle, caseTitle);
+        await expect(designs.languageField).toHaveValue("en_US");
+        await designs.titleField.fill(title);
+        await designs.submitNewDesign();
+        const designId = await designs.expectEditorOfNewDesign();
+
+        expect(await api.getDesign(teacherApi, designId))
+            .toMatchObject({ caseId, languageCode: "en_US" });
+    });
+
+    test("Back from the editor returns to the library, and creates no second design", async ({
+        page, t, teacherApi,
+    }, testInfo) => {
+        const title = uniqueTitle(testInfo, "create then back");
+
+        const designs = new TeacherDesigns(page, t);
+        await designs.openLibrary();
+        await page.getByRole("link", { name: t("designs_new") }).click();
+        await expect(designs.titleField).toBeVisible();
+        const creations = watchCreations(page);
+        await designs.titleField.fill(title);
+        await designs.submitNewDesign();
+        await designs.expectEditorOfNewDesign();
+
+        await page.goBack();
+        await designs.expectLibraryLoaded();
+        await expectRoute(page, "/designs");
+        expect(creations).toHaveLength(1);
+        expect(await api.designsTitled(teacherApi, title)).toHaveLength(1);
+    });
+
+    test("leaving with something typed asks first", async ({ page, t }, testInfo) => {
+        const designs = new TeacherDesigns(page, t);
+        await designs.openLibrary();
+        await page.getByRole("link", { name: t("designs_new") }).click();
+        await designs.titleField.fill(uniqueTitle(testInfo, "left behind"));
+
+        await page.getByRole("button", { name: t("cancel"), exact: true }).first().click();
+        const dialog = page.getByRole("dialog", { name: t("design_editor_saving_leave_title") });
+        await expect(dialog).toContainText(t("design_create_leave_body"));
+        await dialog.getByRole("button", { name: t("design_editor_saving_leave_stay") }).click();
+        await expectRoute(page, "/designs/new");
+
+        await page.getByRole("button", { name: t("cancel"), exact: true }).first().click();
+        await dialog.getByRole("button", { name: t("design_editor_saving_leave_confirm") }).click();
+        await designs.expectLibraryLoaded();
     });
 });
 

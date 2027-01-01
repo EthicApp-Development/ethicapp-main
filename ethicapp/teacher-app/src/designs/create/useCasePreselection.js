@@ -5,7 +5,7 @@ import {
   newDesignCaseRefusalKey,
   requestedCaseFromSearch
 } from '../../cases/model/newDesignFromCase.js';
-import { useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ShellDataContext } from '../../shell/ShellDataContext.js';
 
@@ -16,17 +16,20 @@ import { ShellDataContext } from '../../shell/ShellDataContext.js';
  * entry, so Back still returns to the page the teacher came from. The case
  * is preselected when the teacher may point a design at it: their own case
  * that is not archived, or another teacher's public case. Otherwise
- * `errorKey` says why it was not.
+ * `errorKey` says why it was not. After a failed load, `retry()` loads the
+ * case again (#1644, frame G's "Reintentar").
  *
  * @param {{ byId: (caseId: number) => Promise<object> }} casesApi
- * @returns {{ loading: boolean, caseItem: object|null, errorKey: string|null }}
- *     `caseItem` arrives once; the page keeps the teacher's own choice if
- *     they made one meanwhile.
+ * @returns {{ requested: boolean, loading: boolean, caseItem: object|null,
+ *     errorKey: string|null, retry: () => void }} `requested`: the URL asked
+ *     for a case. `caseItem` arrives once; the page keeps the teacher's own
+ *     choice if they made one meanwhile.
  */
 export function useCasePreselection(casesApi) {
   const [searchParams, setSearchParams] = useSearchParams();
   const shellData = useContext(ShellDataContext);
   const [requested] = useState(() => requestedCaseFromSearch(Object.fromEntries(searchParams)));
+  const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(() => ({
     loading: requested.requested && requested.caseId !== null,
     caseItem: null,
@@ -65,7 +68,12 @@ export function useCasePreselection(casesApi) {
     return () => {
       active = false;
     };
-  }, [requested, casesApi, shellData]);
+  }, [requested, casesApi, shellData, attempt]);
 
-  return result;
+  const retry = useCallback(() => {
+    setResult({ loading: true, caseItem: null, errorKey: null });
+    setAttempt((count) => count + 1);
+  }, []);
+
+  return { ...result, requested: requested.requested, retry };
 }

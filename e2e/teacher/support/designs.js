@@ -295,27 +295,56 @@ export class TeacherDesigns {
     }
 
     /**
-     * The case the form or the editor has selected, by its title: the link
-     * after "Caso actual", or the editor's locked case field.
+     * The case the form or the editor has selected, by its title: the create
+     * page's preview ("Caso elegido" or "Elegido desde la vista del caso"),
+     * the link after the editor's "Caso actual", or its locked case field.
      */
     selectedCase(title) {
+        const preview = this.casePreview.filter({
+            has: this.page.getByRole("heading", { name: title, exact: true }),
+        });
         const link = this.page.getByText(this.t("design_associated_case_current"))
             .locator("xpath=..").getByRole("link", { name: startsWith(title) });
         const locked = this.caseField.and(this.page.locator(`[readonly][value^="${title}"]`));
-        return link.or(locked);
+        return preview.or(link).or(locked);
     }
 
-    get noCaseNote() {
-        return this.page.getByText(this.t("design_no_case_associated"), { exact: true });
+    /** The create page's preview of the chosen case, named by its kicker and title. */
+    get casePreview() {
+        const kickers = ["design_create_case_chosen", "design_create_case_from_view"]
+            .map(key => escapeRegExp(this.t(key))).join("|");
+        return this.page.getByRole("region", { name: new RegExp(`^(${kickers}) `) });
+    }
+
+    /**
+     * Chooses a case on the create page: types `query` in the case search
+     * and picks the result whose title is `title`.
+     */
+    async chooseCase(query, title) {
+        await this.caseSearchField.fill(query);
+        await this.page.getByRole("option").filter({ hasText: title }).first().click();
+        await expect(this.selectedCase(title)).toBeVisible();
+    }
+
+    get languageField() {
+        return this.page.getByRole("combobox", { name: this.t("language") });
+    }
+
+    /** The create page's problem summary, before creating. */
+    get createProblems() {
+        return this.page.getByRole("region", {
+            name: new RegExp(`^${escapeRegExp(this.t("design_create_problems_heading_one"))}$`),
+        });
     }
 
     get titleRequiredError() {
         return this.page.getByText(this.t("design_title_required_error"), { exact: true });
     }
 
-    /** Submits the create form. */
+    /** Creates the design with the create page's "Crear diseño", in its editor bar. */
     async submitNewDesign() {
-        await this.page.getByRole("button", { name: this.t("next"), exact: true }).click();
+        await this.page.getByRole("button", { name: this.t("design_create_submit"), exact: true })
+            .first().click();
     }
 
     // Viewer

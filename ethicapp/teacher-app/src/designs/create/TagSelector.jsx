@@ -12,9 +12,11 @@ import { useSearchResults } from './useSearchResults.js';
  * - `tags`, `onChange(tags)`;
  * - `search(query)`: tagsApi.search for the design scope;
  * - `disabled`: shows the tags without changing them (the design editor
- *   while it is read-only, #1555).
+ *   while it is read-only, #1555);
+ * - `hintKey`: the help text under the field while more tags fit, with
+ *   `max`; the create page (#1644) says what tags are for.
  */
-export default function TagSelector({ tags, onChange, search, disabled = false }) {
+export default function TagSelector({ tags, onChange, search, disabled = false, hintKey = 'tag_selector_limit_hint' }) {
   const { t } = useTranslation();
   const inputId = useId();
   const [text, setText] = useState('');
@@ -64,7 +66,7 @@ export default function TagSelector({ tags, onChange, search, disabled = false }
       />
       <p className={`form-text${canAddMore ? '' : ' text-body-secondary'}`}>
         {canAddMore
-          ? t('tag_selector_limit_hint', { max: MAX_DESIGN_TAGS })
+          ? t(hintKey, { max: MAX_DESIGN_TAGS })
           : t('tag_selector_limit_reached', { max: MAX_DESIGN_TAGS })}
       </p>
       {suggestions.length > 0 && (
