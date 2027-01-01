@@ -33,7 +33,9 @@ describe('the phase area\'s instructions and chips', () => {
     expect(phaseOf(store, keys.p1).instructionsContentType).toBeUndefined();
 
     fireEvent.keyDown(instructionsField(), { key: 'a', ...MOD });
-    fireEvent.click(within(screen.getByRole('toolbar', { name: 'Text formatting' })).getByRole('button', { name: /^Bold/ }));
+    // The instructions' toolbar comes before the open question cards' (#1639).
+    const [toolbar] = screen.getAllByRole('toolbar', { name: 'Text formatting' });
+    fireEvent.click(within(toolbar).getByRole('button', { name: /^Bold/ }));
     expect(phaseOf(store, keys.p1)).toMatchObject({ instructions: '**Read the case.**', instructionsContentType: 'text/markdown' });
 
     fireEvent.keyDown(instructionsField(), { key: 'i', ...MOD });
