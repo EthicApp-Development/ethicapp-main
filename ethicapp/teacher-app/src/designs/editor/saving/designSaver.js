@@ -7,7 +7,7 @@
 // - A structural change (a phase or a question added, duplicated, moved or
 //   deleted, or the undo or redo of one) is saved at once, with whatever
 //   was typed before it.
-// - One save is in flight at a time, as in the AngularJS editor (#1458).
+// - One save is in flight at a time (#1458).
 //   Changes made meanwhile go in the next save, which sends the latest
 //   snapshot.
 // - Every save sends the content revision of the last load or save
@@ -17,8 +17,8 @@
 //   `retryDelaysMs`, the last one repeating. Changes made meanwhile wait for
 //   that retry, which sends them too; `flush()` tries at once.
 // - Nothing is sent while a field holds a value the server would refuse
-//   (`state.typingProblems` of the store, the AngularJS editor's
-//   `typingProblemKey`), nor while the store is read-only.
+//   (`state.typingProblems` of the store), nor while the store is
+//   read-only.
 //
 // The other refusals are in saveFailures.js.
 import {
@@ -290,8 +290,8 @@ export function createDesignSaver({
     refresh();
   }
 
-  // The case and the language as last loaded or saved, as the AngularJS
-  // editor's lockColumns() shows them after DESIGN_CASE_LOCKED.
+  // The case and the language as last loaded or saved, shown again after
+  // DESIGN_CASE_LOCKED.
   function restoreStoredColumns() {
     const { history, columns } = store.getState();
     const stored = history?.saved.snapshot.columns;

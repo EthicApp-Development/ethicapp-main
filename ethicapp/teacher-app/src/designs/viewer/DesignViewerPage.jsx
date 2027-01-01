@@ -168,9 +168,8 @@ function DesignViewerContent({ viewer, apis, openLink, onBack }) {
 }
 
 /**
- * The design viewer (#1554, epic #1505) of design `designId`: the React
- * port of the AngularJS `#!/designs/:id` (design-viewer.controller.js,
- * design.view.html). Its summary and actions (DesignSummary), the claim
+ * The design viewer (#1554, epic #1505) of design `designId`, at
+ * /teacher/designs/:id. Its summary and actions (DesignSummary), the claim
  * typology panel (ClaimTypologyPanel), and the design phase by phase with
  * the dashboard's DesignTab, each phase closing with its AI services and
  * each tutor question followed by its claim typology.

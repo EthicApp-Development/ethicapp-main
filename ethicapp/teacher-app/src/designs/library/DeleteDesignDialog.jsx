@@ -7,8 +7,7 @@ import ModalDialog from '../../dashboard/corrections/ModalDialog.jsx';
 import { useTranslation } from '../../i18n/useTranslation.js';
 
 /**
- * Asks before deleting a design (#1553, epic #1505), as the AngularJS
- * dialog (services/design-delete-confirm.service.js, #978): the design is
+ * Asks before deleting a design (#1553, epic #1505, #978): the design is
  * deleted for good with its phases and questions, and its copies are kept
  * (#963). It offers to archive the design instead unless it is archived
  * already. "Cancel" has the focus; Escape cancels too.

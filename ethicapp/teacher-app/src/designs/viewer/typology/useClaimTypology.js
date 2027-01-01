@@ -1,5 +1,5 @@
-// The claim typology of a design (#1554, epic #1505), the state of the
-// AngularJS `claim-typology-panel` component (#849, epic #846): it reads the
+// The claim typology of a design (#1554, epic #1505, #849, epic #846), the
+// state of the claim typology panel: it reads the
 // `case-analyst-claim-typology` analysis of the design with the questions it
 // covers (GET /designs/:id/analyses/:serviceId, #865), the case's evidence
 // inventory for the facts it cites, reads it again every few seconds while a
@@ -8,7 +8,7 @@
 //
 // The backend decides the questions, their text hashes and each tutor
 // question's expected mode; claimTypology.js only crosses them with the
-// stored document, as in the AngularJS panel.
+// stored document.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   canGenerateClaimTypology,

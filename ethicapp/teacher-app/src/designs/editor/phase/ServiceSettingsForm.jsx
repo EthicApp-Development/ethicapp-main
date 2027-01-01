@@ -19,7 +19,7 @@ import { phaseTarget } from '../problems/problemTargets.js';
 import { usePhaseServices } from './phaseServices.js';
 import { useTypingProblem } from './useTypingProblem.js';
 
-/** The form's states, as the AngularJS form's. */
+/** The form's states. */
 const FORM_STATUS = Object.freeze({ LOADING: 'loading', READY: 'ready', UNAVAILABLE: 'unavailable', NONE: 'none' });
 
 
@@ -51,8 +51,8 @@ function controlText(kind, value) {
   return typeof value === 'string' ? value : '';
 }
 
-// Reads the instance configuration in `locale` each time the form opens, as
-// the AngularJS editor always asks again.
+// Reads the instance configuration in `locale` each time the form opens, so
+// the form shows the service's current descriptor.
 function useInstanceConfiguration(serviceId, locale) {
   const { externalServices } = usePhaseServices();
   const [loaded, setLoaded] = useState({ key: null, status: FORM_STATUS.LOADING, fields: [], stale: false });
@@ -88,8 +88,8 @@ function useInstanceConfiguration(serviceId, locale) {
 }
 
 /**
- * One AI service's settings in one phase (#1557, epic #1505), the port of the
- * AngularJS `service-configuration-form` (#732): built from the service's
+ * One AI service's settings in one phase (#1557, epic #1505, #732): built
+ * from the service's
  * capability descriptor (GET /external-services/:id/instance-configuration),
  * in the page's language, and stored in
  * `phase.externalServices.configurations[serviceId]` (#729) with the helpers

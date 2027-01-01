@@ -8,15 +8,14 @@ import { tabFromSearch, tabSearchValue } from './designsTable.js';
 import { useSearchParams } from 'react-router';
 import { designsLibraryTarget } from '../designLinks.js';
 
-/** The router path of a tab's link: the tab alone, without filters, as the AngularJS tabs link. */
+/** The router path of a tab's link: the tab alone, without filters. */
 export function tabLinkPath(tab) {
   return designsLibraryTarget({ tab: tabSearchValue(tab) });
 }
 
 /**
- * The library's state in the URL (#1553, epic #1505), as the AngularJS page
- * keeps it (designsTable.js, designsFilters.js): the tab (`?tab=`), and the
- * status filter (`?status=`) and search (`?q=`) of "My designs". A status
+ * The library's state in the URL (#1553, epic #1505): the tab (`?tab=`), and
+ * the status filter (`?status=`) and search (`?q=`) of "My designs". A status
  * chip adds a history entry, so Back returns to the previous filter; typing
  * replaces it instead of adding one per word.
  */

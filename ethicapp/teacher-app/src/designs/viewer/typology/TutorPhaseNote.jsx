@@ -2,8 +2,7 @@ import { useTranslation } from '../../../i18n/useTranslation.js';
 
 /**
  * The note of a tutor phase whose configuration chose the basic mode
- * (#870), at the end of the phase in the design viewer (#1554), as the
- * AngularJS design view shows it. `note` is useClaimTypology().phaseNote()'s
+ * (#870), at the end of the phase in the design viewer (#1554). `note` is useClaimTypology().phaseNote()'s
  * `{ reason, reasonKey }`, or null for none.
  */
 export default function TutorPhaseNote({ note, phaseNumber }) {

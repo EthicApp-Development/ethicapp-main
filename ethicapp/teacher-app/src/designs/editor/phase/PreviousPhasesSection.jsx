@@ -7,8 +7,8 @@ import { previousPhaseRows } from './phaseSettings.js';
  * "Respuestas de fases anteriores" in the "Fase" tab (#1557, frame B): the
  * earlier phases whose responses participants see in this phase,
  * `prevPhasesResponse`, keys kept in the design's order
- * (`togglePreviousPhase`), as the AngularJS `previous-phases-selector`. The
- * first phase has none to offer, and shows nothing.
+ * (`togglePreviousPhase`). The first phase has none to offer, and shows
+ * nothing.
  */
 export default function PreviousPhasesSection({ store, state, phase, phaseIndex }) {
   const { t } = useTranslation();

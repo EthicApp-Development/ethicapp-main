@@ -15,11 +15,10 @@ import MinimumLengthField from './MinimumLengthField.jsx';
 
 /**
  * A semantic differential question's settings in the inspector's "Pregunta"
- * tab (#1558): how the question behaves. The scale's points, with the
- * AngularJS editor's minus and plus buttons (2 to 10); whether a
- * justification is required; and whether it has a minimum length, in words.
- * The justification settings stay consistent as the AngularJS editor keeps
- * them (normalizeJustificationSettings, shared with it). The server's errors
+ * tab (#1558): how the question behaves. The scale's points, with minus
+ * and plus buttons (2 to 10); whether a justification is required; and
+ * whether it has a minimum length, in words. The justification settings
+ * stay consistent (normalizeJustificationSettings). The server's errors
  * about the scale and the justification show under their fields, which are
  * where "Ir" goes for them (problems/, #1559): "Requiere justificación" for a
  * minimum length set without one.

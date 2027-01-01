@@ -1,9 +1,8 @@
 // Phase operations of the design editor's model (#1552, epic #1505): add,
 // duplicate, move to a position and delete, on an ethicapp-design/v2
 // document, each answering as operationResults.js says. The document passed
-// in is never changed: each operation edits a copy with the AngularJS
-// editor's helpers (phaseEditionHelpers.js, moved here in #1561), so both editors keep
-// the same rules:
+// in is never changed: each operation edits a copy with the helpers of
+// phaseEditionHelpers.js (moved here in #1561), which hold these rules:
 //
 // - phases keep their keys when they move and when others are added or
 //   deleted; a duplicate gets new keys, for the phase and each item;

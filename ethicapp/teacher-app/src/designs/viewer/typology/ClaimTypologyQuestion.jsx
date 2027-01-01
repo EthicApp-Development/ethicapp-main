@@ -95,8 +95,7 @@ function ClaimType({ type }) {
 
 /**
  * The claim typology of one tutor question in the design viewer (#1554,
- * epic #1505), under the question's item: the port of one question of the
- * AngularJS `claim-typology-questions` (#849). Its expected tutor mode
+ * epic #1505, #849), under the question's item. Its expected tutor mode
  * (#865), whether it is out of date, and its focal action and claim types,
  * or that it is being generated or has none yet. `question` is an entry of
  * claimTypology.js claimTypologyQuestions(); `state`, `caseId` and

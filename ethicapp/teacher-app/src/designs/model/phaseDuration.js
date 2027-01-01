@@ -34,8 +34,8 @@ export function setPhaseDurationEnabled(phase, enabled) {
   delete phase.durationMinutes;
 }
 
-// A getter-setter for `ng-model-options="{ getterSetter: true }"`: the editor's
-// "Set duration" switch reads and writes the phase through it.
+// A getter-setter for whether the phase has a duration: called with a value
+// it turns the duration on or off; it always answers whether it is on.
 export function phaseDurationSwitch(phase) {
   return function durationSwitch(enabled) {
     if (arguments.length > 0) {

@@ -12,9 +12,8 @@ import { useTypingProblem, useWholeNumberDraft } from './useTypingProblem.js';
 /**
  * "Participación" in the "Fase" tab (#1557, frame B): individual or team,
  * then for a team phase how it forms groups, the group size, the chat and
- * anonymity. The AngularJS editor's mode switch (`updatePhaseMode`),
- * `grouping-mode-selector` and group size field: keeping the previous groups
- * hides the size, as today; a size the server would refuse holds saving.
+ * anonymity. Keeping the previous groups hides the size; a size the server
+ * would refuse holds saving.
  * The grouping method and the group size are where "Ir" goes for their
  * problems (problems/, #1559); the method shows the server's errors only
  * while its own check finds none, so a message is not shown twice.

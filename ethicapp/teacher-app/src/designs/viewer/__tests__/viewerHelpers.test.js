@@ -40,7 +40,7 @@ describe('createViewerServicesApi', () => {
 });
 
 describe('generateRefusalOutcome', () => {
-  it('reads the generate route\'s refusals as the AngularJS client did', () => {
+  it('reads the generate route\'s refusals as outcomes', () => {
     expect(generateRefusalOutcome(refusal(409, 'DESIGN_ANALYSIS_PROCESSING'))).toBe('busy');
     expect(generateRefusalOutcome(refusal(409, 'DESIGN_ANALYSIS_NOT_APPLICABLE'))).toBe('not-applicable');
     expect(generateRefusalOutcome(refusal(409, 'DESIGN_CHANGED'))).toBe('changed');

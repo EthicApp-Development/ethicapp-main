@@ -9,7 +9,7 @@ import {
 } from '@ethicapp/common/design-templates/sd.template.js';
 
 // A new item of each type, with a new key. A semantic differential question
-// starts as the AngularJS editor's "Agregar pregunta" makes it.
+// starts as newSemanticDifferentialItem() makes it.
 const ITEM_BUILDERS = Object.freeze({
   [SEMANTIC_DIFFERENTIAL_TYPE]: () => newSemanticDifferentialItem()
 });

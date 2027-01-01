@@ -1,5 +1,5 @@
 // How the design editor edits a semantic differential definition (#1329,
-// #1558), with the rules of the AngularJS sd-item-editor it replaced.
+// #1558): the scale's points, the blank texts and the justification rules.
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 

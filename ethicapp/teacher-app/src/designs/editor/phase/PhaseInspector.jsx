@@ -28,9 +28,9 @@ function PhaseSettings({ store, state, phase, phaseIndex }) {
  * team, and for a team phase the grouping method, group size, chat and
  * anonymity; the duration; the previous phases whose responses are shown;
  * the AI services, each with its switch, settings and needed case analyses;
- * and the questions the agents receive. Each setting is stored as the
- * AngularJS editor stores it (design.edit.html, design-editor.controller.js
- * and its components), through the store's `setField` and `editPhase`.
+ * and the questions the agents receive. Each setting is stored in the
+ * phase's `ethicapp-design/v2` fields through the store's `setField` and
+ * `editPhase`.
  *
  * The settings are keyed by phase, so what a field holds while the teacher
  * types never moves to another phase.

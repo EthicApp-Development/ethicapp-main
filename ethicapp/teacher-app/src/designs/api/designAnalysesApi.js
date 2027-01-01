@@ -1,8 +1,7 @@
 // The analyses of a design (#1552, epic #1505): the routes of
 // ethicapp/backend/controllers/design-analyses.js, which only the design's
-// creator may call; any other design answers 404. A port of the AngularJS
-// DesignAnalysesService (services/design-analyses.service.js), except that
-// generate() rejects with the refusal instead of resolving an outcome:
+// creator may call; any other design answers 404. generate() rejects with
+// the refusal instead of resolving an outcome:
 // designRefusalOf() reads DESIGN_ANALYSIS_PROCESSING,
 // DESIGN_ANALYSIS_NOT_APPLICABLE, DESIGN_CHANGED (409) and
 // DESIGN_ANALYSIS_SERVICE_DISABLED (503).
@@ -41,7 +40,7 @@ export function createDesignAnalysesApi(api) {
      * producerUsable, tutorModes, tutorPhases }`, `analysis` (with its
      * document) being null while the service has produced nothing. Resolves
      * null when the service does not analyse designs or the teacher may not
-     * read the design's analyses (403, 404), as the AngularJS client does.
+     * read the design's analyses (403, 404).
      */
     async get(designId, serviceId) {
       const path = analysisPath(designId, serviceId);

@@ -1,8 +1,8 @@
 // Item operations of the design editor's model (#1552, epic #1505): add by
 // type, duplicate, move and delete, on an ethicapp-design/v2 document, each
 // answering as operationResults.js says. The document passed in is never
-// changed. The rules are the AngularJS editor's
-// (phaseEditionHelpers.js, contextItems.js):
+// changed. The rules are those of phaseEditionHelpers.js and
+// contextItems.js:
 //
 // - items keep their keys when they move and when others are added or
 //   deleted; a duplicate gets a new key;

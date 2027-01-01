@@ -1,5 +1,5 @@
-// What the AngularJS design editor does to an `ethicapp-design/v2` document
-// (epic #1321, #1329). Phases and items keep their keys when they move and
+// What the design editor does to an `ethicapp-design/v2` document (epic
+// #1321, #1329). Phases and items keep their keys when they move and
 // when others are added or deleted; a copied phase or item gets new keys.
 // References between keys stay valid, as the server requires
 // (canonical-schemas/design/README.md, "Keys and references"):

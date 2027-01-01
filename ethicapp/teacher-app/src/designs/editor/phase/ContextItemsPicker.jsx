@@ -8,8 +8,7 @@ import {
 import { useTranslation } from '../../../i18n/useTranslation.js';
 
 /**
- * "Preguntas que reciben los servicios de IA" (#1557, frame B), the port of
- * the AngularJS `context-items-picker` (#1329):
+ * "Preguntas que reciben los servicios de IA" (#1557, frame B, #1329):
  * `phase.externalServices.contextItemKeys` through contextItems.js.
  * Every question is selected by default, a list holding every question is
  * removed, and the last selected question cannot be unselected, since an

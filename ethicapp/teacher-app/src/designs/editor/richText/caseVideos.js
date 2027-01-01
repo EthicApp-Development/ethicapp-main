@@ -1,6 +1,5 @@
 // The case's videos in the design editor's rich text fields (#1557, epic
-// #1505), as the AngularJS editor reads them (design-editor.controller.js,
-// loadAssociatedCase, selectCase and loadSelectedCaseVideos, #787).
+// #1505, #787).
 //
 // The editor's store holds the case object it shows (`state.columns.case`):
 // the answer of GET /designs/:id/case on load, whose videos carry their ids

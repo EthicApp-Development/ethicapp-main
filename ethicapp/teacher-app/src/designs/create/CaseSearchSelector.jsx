@@ -7,9 +7,7 @@ import { useSearchResults } from './useSearchResults.js';
 import { reactHref } from '../../shell/navigation.js';
 
 /**
- * The case of a new design (#1553, epic #1505), a port of the AngularJS
- * `case-search-selector` (components/case-search-selector.component.js):
- * a search over the cases the teacher may point a design at (GET
+ * The case of a new design (#1553, epic #1505): a search over the cases the teacher may point a design at (GET
  * /cases/search, from two characters), the case chosen, and "Remove". The
  * case is optional.
  *

@@ -13,10 +13,9 @@ function locationText(error, t) {
 }
 
 /**
- * Why the last save was refused (#1556), with the AngularJS editor's
- * message keys (designSaveErrors.js): a design that is not a well-formed
- * v2 document lists the server's reasons where they lie now, as the
- * AngularJS summary's "design-save-refused" block does. The case cleared,
+ * Why the last save was refused (#1556), with the message keys of
+ * designSaveErrors.js: a design that is not a well-formed v2 document lists
+ * the server's reasons where they lie now. The case cleared,
  * or the case and the language put back, stay until dismissed, since the
  * editor saves the rest by itself.
  *

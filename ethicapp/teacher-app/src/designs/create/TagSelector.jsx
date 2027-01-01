@@ -5,8 +5,7 @@ import { MAX_DESIGN_TAGS } from './newDesignForm.js';
 import { useSearchResults } from './useSearchResults.js';
 
 /**
- * A design's tags (#1553, epic #1505), a port of the AngularJS
- * `tag-selector` (components/tag-selector.component.js): the tags chosen,
+ * A design's tags (#1553, epic #1505): the tags chosen,
  * each with its remove button, and a search (GET /tags/search, from two
  * characters) whose suggestions add a tag, up to MAX_DESIGN_TAGS.
  *

@@ -67,9 +67,8 @@ function LibraryTabs({ activeTab, counts, loaded }) {
 }
 
 /**
- * The designs library (#1553, epic #1505) at /teacher/designs: the React
- * port of the AngularJS page `#!/designs` (DesignsPageController,
- * design.index.html, epic #966), which follows docs/design/designs-index/.
+ * The designs library (#1553, epic #1505, epic #966) at /teacher/designs,
+ * which follows docs/design/designs-index/.
  * Its tabs are "My designs", "Shared by others" and "Archived", kept in the
  * URL with the search and status filter of "My designs".
  *

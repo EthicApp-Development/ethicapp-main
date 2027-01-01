@@ -13,8 +13,8 @@ import { useSaverState } from './useDesignSaver.js';
  * - Leaving for another route of the teacher app goes through react-router's
  *   blocker. A blocked navigation first saves what waits; when that save
  *   succeeds the navigation goes on by itself, otherwise a dialog asks.
- * - Leaving the page (another AngularJS page, a reload, closing the tab)
- *   goes through `beforeunload`, which the browser asks about.
+ * - Leaving the page (another site, a reload, closing the tab) goes
+ *   through `beforeunload`, which the browser asks about.
  *
  * Needs a data router (createBrowserRouter), as the teacher app's.
  *

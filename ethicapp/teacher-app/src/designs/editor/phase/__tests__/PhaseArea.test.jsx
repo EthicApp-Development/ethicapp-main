@@ -28,7 +28,7 @@ describe('the phase area\'s instructions and chips', () => {
     vi.unstubAllGlobals();
   });
 
-  it('stores the instructions and their content type as the AngularJS editor does', async () => {
+  it('stores the instructions and their content type', async () => {
     const { store, keys } = await renderEditor();
     expect(phaseOf(store, keys.p1).instructionsContentType).toBeUndefined();
 

@@ -1,12 +1,9 @@
 // What the phase's settings read from the server (#1557, epic #1505): the AI
-// services catalog and the case inputs check, as the AngularJS editor reads
-// them (design-editor.controller.js, loadExternalServices and
-// refreshCaseInputs). The APIs come from a context, the page's by default,
-// so tests provide fakes.
+// services catalog and the case inputs check. The APIs come from a context,
+// the page's by default, so tests provide fakes.
 //
 // Reads are kept per editor's store, so the phase area's chips and the
-// inspector, and every phase, share them while the editor is open, as the
-// AngularJS catalog service's cache did for the page.
+// inspector, and every phase, share them while the editor is open.
 import { createContext, useContext, useEffect, useState } from 'react';
 import {
   CASE_INPUT_CHECK_DELAY_MS,

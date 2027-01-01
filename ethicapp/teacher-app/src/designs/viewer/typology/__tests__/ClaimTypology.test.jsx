@@ -1,7 +1,6 @@
 // The claim typology in the design viewer (#1554, epic #1505): the panel's
 // generation state and "Generate again", and each tutor question's typology
-// under its item, as the AngularJS claim-typology-panel and
-// claim-typology-questions show them (#849, #865, #870).
+// under its item (#849, #865, #870).
 import { fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeApis, refusal, renderViewer } from '../../__tests__/viewerTestSupport.jsx';

@@ -1,5 +1,5 @@
-// The design viewer's summary (#1554): the AngularJS design-item card's
-// fields, the design's status and the action the library offers for it.
+// The design viewer's summary (#1554): the summary's fields, the design's
+// status and the action the library offers for it.
 import { describe, expect, it } from 'vitest';
 import {
   caseLabel,

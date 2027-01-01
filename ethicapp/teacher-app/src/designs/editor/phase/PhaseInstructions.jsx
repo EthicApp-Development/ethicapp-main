@@ -10,9 +10,8 @@ import './phase-settings.scss';
 
 /**
  * The phase's instructions in the phase area (slot `PhaseInstructions`,
- * #1557), the port of the AngularJS `phase-instructions-edit`: the design's
- * rich text field, with the case's videos, storing `instructions` and
- * `instructionsContentType` (text/markdown, #767) as today. A v2 phase always
+ * #1557): the design's rich text field, with the case's videos, storing
+ * `instructions` and `instructionsContentType` (text/markdown, #767). A v2 phase always
  * has instructions and a design is complete only when they are written
  * (epic #1321), so an empty text is marked; it does not hold saving. The
  * heading's row leaves room for the choice of #1491. A read-only editor

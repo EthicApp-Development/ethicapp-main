@@ -2,8 +2,7 @@ import { useTranslation } from '../../i18n/useTranslation.js';
 
 /**
  * The line under a row's title: its phases, their planned duration when
- * the phases have one (#1107), and its case, as the AngularJS rows show
- * them.
+ * the phases have one (#1107), and its case.
  */
 export default function DesignRowMeta({ row }) {
   const { t } = useTranslation();

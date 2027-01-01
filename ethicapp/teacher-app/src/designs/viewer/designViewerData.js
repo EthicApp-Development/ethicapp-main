@@ -1,7 +1,6 @@
-// What the design viewer's summary shows (#1554, epic #1505): a port of the
-// AngularJS `design-item` component in the design view, with the design's
-// status and the one action the library offers for it. Plain functions over
-// a design of GET /designs (`{ design, id, caseId, tags, visibility,
+// What the design viewer's summary shows (#1554, epic #1505): the design's
+// fields, its status and the one action the library offers for it. Plain
+// functions over a design of GET /designs (`{ design, id, caseId, tags, visibility,
 // archived, inUse, complete, available, userOwned, associatedCase, ... }`),
 // with the library's helpers for the status, its label and the action.
 import {
@@ -35,8 +34,7 @@ export function findListedDesign(designs, designId) {
     .find((design) => Number(design?.id) === Number(designId)) ?? null;
 }
 
-// A text the server may fill with "unknown" placeholders, as the AngularJS
-// card reads it: "" for none.
+// A text the server may fill with "unknown" placeholders: "" for none.
 function knownText(value) {
   if (value === undefined || value === null) {
     return '';

@@ -6,9 +6,8 @@ function RequiredMark() {
 }
 
 /**
- * The case's rights and license fields, a port of the AngularJS
- * `case-rights-editor` (components/case-rights-editor.component.js) for the
- * case publication dialog: rights status, license, attribution, notes, and
+ * The case's rights and license fields of the case publication dialog:
+ * rights status, license, attribution, notes, and
  * the permission statement or commercial source the status asks for.
  *
  * - `form`, `licenses` (GET /licenses), `showErrors`;
