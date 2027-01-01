@@ -2,7 +2,7 @@
 // of AngularJS hash routes that became React pages, the React route each
 // fragment names, and its replacement before the router reads the URL. The
 // table and its cases come from the AngularJS redirects
-// (ethicapp/frontend/assets/js/helpers/react-route-redirects.js).
+// (react-route-redirects.js).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   LEGACY_HASH_ROUTES,

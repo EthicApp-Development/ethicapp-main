@@ -12,7 +12,7 @@ import * as api from "../support/activity-api.js";
 import * as designApi from "../support/design-api.js";
 import { makeActivity, uniqueTitle } from "../support/activity-data.js";
 import { TeacherActivities } from "../support/activities.js";
-import { angularUrl, currentRoute, expectRoute } from "../support/app-routes.js";
+import { currentRoute, expectRoute, legacyHomeUrl } from "../support/app-routes.js";
 import { dashboardPath } from "../support/dashboard.js";
 
 // The tab each listed activity belongs to, by the API's account: archived
@@ -95,7 +95,7 @@ test.describe("activities tabs", () => {
         page, t,
     }) => {
         const activities = new TeacherActivities(page, t);
-        await page.goto(angularUrl("/activities", { tab: "finished" }));
+        await page.goto(legacyHomeUrl("/activities", { tab: "finished" }));
         await expect.poll(() => new URL(page.url()).pathname).toBe("/teacher/activities");
         // `GET /home` redirects to /teacher/ and the React app reads the
         // fragment (#1622): the address bar shows the React URL, no `#!`.

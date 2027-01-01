@@ -1,7 +1,6 @@
 **/node_modules/
 **/package-lock.json
 !backend/package-lock.json
-!frontend/package-lock.json
 
 **/Dockerfile
 **/Dockerfile.production
@@ -12,12 +11,3 @@
 **/.dockerignore
 
 backend/sessions/
-
-#frontend/assets/js/**/*.min.js
-#frontend/assets/minjs/**/*.min.js
-frontend/assets/uploads/
-
-!frontend/assets/js/dist/
-!frontend/assets/css/dist/
-
-#!frontend/assets/js/modules/teacher/bundled-teacher-admin.min.js

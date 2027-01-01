@@ -7,12 +7,10 @@ import express from "express";
 import logger from "morgan";
 import cookieParser from "cookie-parser";
 
-import assetVersions from "express-asset-versions";
-
 import { getLegacySessionMiddleware } from "./config/session.config.js";
 
 import teacherHome from "./controllers/teacher-home.js";
-import teacherApp, { TEACHER_APP_LOCALES_DIR } from "./controllers/teacher-app.js";
+import teacherApp from "./controllers/teacher-app.js";
 import user_profile from "./controllers/users/user-profile.js";
 // The teacher shell's session flags (#1511): GET /users/session.
 import teacherSession from "./controllers/users/teacher-session.js";
@@ -54,9 +52,6 @@ import fs from "fs";
 
 import path from "path";
 import { fileURLToPath } from "url";
-import expressLayouts from "express-ejs-layouts";
-import { mountStaticAssets } from "./config/static-assets.js";
-import { renderScripts } from "./helpers/views-helper.js";
 import { errorPage, notFound } from "./middleware/error-page.js";
 import redisClient from "./db/redis.js"; // Importar el módulo centralizado
 import { ErrorReply } from "redis";
@@ -72,26 +67,17 @@ app.set("trust proxy", true); // i.e., trust headers from a reverse proxy
 
 app.set("trust proxy", 1);
 
-// Configure assets 
+// This module's folder, for the views and build_hash.json.
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // No CORS headers: the pages that call this backend are served from its own
 // origin, behind the NGINX edge, so no other origin is given access.
 
-// Asset handling: only the public asset directories are served (#706). The
-// catalogs under /assets/locales are the teacher app's files (#1621).
-const assetPath = path.join(__dirname, "../frontend/assets");
-mountStaticAssets(app, assetPath, { directoryRoots: { locales: TEACHER_APP_LOCALES_DIR } });
-app.use(assetVersions("/assets", assetPath));
-
-// view engine setup
+// The only view is the error page (views/error.ejs), a whole document. The
+// teacher app's files are served under /teacher/ (controllers/teacher-app.js).
 app.set("views", path.join(__dirname, "views"));
 app.set("view engine", "ejs");
-// No default layout: GET /home names layouts/teacher-app itself, and the error
-// page is a whole document.
-app.use(expressLayouts);
-app.set("layout", false);
 
 // JSON handling for requests
 app.use(express.json());
@@ -185,7 +171,7 @@ app.use("/", requireLegacyAuth, takeout);
 app.use("/", requireLegacyAuth, takeoutImports);
 
 // A request no route answered is a 404, and every error ends on the error
-// page (middleware/error-page.js), drawn without the AngularJS layout.
+// page (middleware/error-page.js).
 app.use(notFound);
 app.use(errorPage);
 

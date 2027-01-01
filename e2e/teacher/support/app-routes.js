@@ -1,7 +1,7 @@
 // The teacher app's URLs, shared by the page helpers: the React routes below
 // /teacher/, the route a URL or a link names, and the old AngularJS hash
 // routes below /home#!. Every page helper builds its React URL with
-// `reactUrl`; `angularUrl` builds an old /home#! bookmark, which `GET /home`
+// `reactUrl`; `legacyHomeUrl` builds an old /home#! bookmark, which `GET /home`
 // redirects to /teacher/ with its fragment, where the React app replaces it
 // with the React route it names (#1622).
 import { expect } from "@playwright/test";
@@ -10,8 +10,9 @@ import { escapeRegExp } from "./dashboard.js";
 // The React teacher app's routes, below /teacher/.
 export const APP_PATH = "/teacher";
 
-// The old AngularJS teacher app's routes, in the hash of /home.
-export const ANGULAR_PATH = "/home#!";
+// The old AngularJS teacher app's routes, in the hash of /home, which old
+// bookmarks still name.
+export const LEGACY_HOME_PATH = "/home#!";
 
 /** `path` with `query` as its search, leaving out empty values. */
 export function withQuery(path, query = {}) {
@@ -25,9 +26,9 @@ export function withQuery(path, query = {}) {
     return search ? `${path}?${search}` : path;
 }
 
-/** The URL of an AngularJS route, "/activities" → "/home#!/activities". */
-export function angularUrl(route, query = {}) {
-    return withQuery(`${ANGULAR_PATH}${route}`, query);
+/** An old bookmark of an AngularJS route, "/activities" → "/home#!/activities". */
+export function legacyHomeUrl(route, query = {}) {
+    return withQuery(`${LEGACY_HOME_PATH}${route}`, query);
 }
 
 /** The URL of a React route, "/designs" → "/teacher/designs". */

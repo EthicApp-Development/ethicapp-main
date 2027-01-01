@@ -1,14 +1,13 @@
 // The backend's error page (#1623, epic #1506): the 404 and error handlers of
-// middleware/error-page.js in an in-memory Express app with the real views,
-// express-ejs-layouts and the real teacher catalogs. The user's stored
-// preferred_locale comes from a fake reader instead of PostgreSQL.
+// middleware/error-page.js in an in-memory Express app with the real views
+// and the real teacher catalogs. The user's stored preferred_locale comes from
+// a fake reader instead of PostgreSQL.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, before, describe, it } from "node:test";
 import express from "express";
-import expressLayouts from "express-ejs-layouts";
 
 import {
     ERROR_MESSAGE_KEYS,
@@ -35,10 +34,6 @@ before(async () => {
     const app = express();
     app.set("views", path.join(backendDirectory, "views"));
     app.set("view engine", "ejs");
-    app.use(expressLayouts);
-    // The AngularJS layout as the default, as app.js had it: the error page
-    // must not be drawn inside it.
-    app.set("layout", "./layouts/teacher-app");
     app.use(express.json());
     app.use((req, res, next) => {
         req.session = nextSession ?? {};
@@ -240,8 +235,9 @@ describe("an error", () => {
 describe("app.js", () => {
     const source = readFileSync(path.join(backendDirectory, "app.js"), "utf8");
 
-    it("sets no default layout and ends on the 404 and error handlers", () => {
-        assert.match(source, /app\.set\("layout", false\);/u);
+    it("renders EJS views from views/ and ends on the 404 and error handlers", () => {
+        assert.match(source, /app\.set\("view engine", "ejs"\);/u);
+        assert.doesNotMatch(source, /express-ejs-layouts|app\.set\("layout"/u, "no layout");
         assert.match(source, /app\.use\(notFound\);\s*app\.use\(errorPage\);\s*export default app;/u);
     });
 });

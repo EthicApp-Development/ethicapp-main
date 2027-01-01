@@ -1,6 +1,6 @@
 // The restart of the phase in progress from the React dashboard (#1534, epic
 // #1502): a port of ActivityStateService.restartExpectation and restartPhase
-// (ethicapp/frontend/assets/js/services/activity-state.service.js) over the
+// (activity-state.service.js) over the
 // activity's store, and the restart's impact as the server reports it, on
 // the shared helpers of dashboard/corrections/phaseRestartRules.js.
 import { restartExpectedStartedAt, restartImpact } from './phaseRestartRules.js';

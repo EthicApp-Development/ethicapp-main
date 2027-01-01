@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-// The AngularJS shell's breakpoints (ethicapp/frontend/assets/css/custom.css),
+// The AngularJS shell's breakpoints (custom.css),
 // kept in teacher-shell.scss:
 // - narrow: the sidebar is hidden and the toggle slides it in;
 // - medium: the sidebar shows icons only, whatever the toggle says;

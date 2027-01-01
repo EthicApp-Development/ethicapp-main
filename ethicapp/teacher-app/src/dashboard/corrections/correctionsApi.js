@@ -1,7 +1,7 @@
 // The routes the dashboard's corrections and phase restart call (#1534, epic
 // #1502), over the teacher app's API client (src/api/apiClient.js). A port of
 // the AngularJS ActivityCorrectionsService
-// (ethicapp/frontend/assets/js/services/activity-corrections.service.js) and
+// (activity-corrections.service.js) and
 // of ActivityStateService.restartPhase's request: the routes of
 // backend/controllers/activities/corrections.js, correction-history.js and
 // phase-start.js, whose JSDoc documents each body and answer. Only the

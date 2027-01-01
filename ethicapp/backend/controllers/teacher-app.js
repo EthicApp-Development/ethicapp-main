@@ -22,8 +22,7 @@ export const DEFAULT_TEACHER_APP_DIST = path.resolve(
 // The teacher translation catalogs, {es_CL,en_US}.json (#1621): files of the
 // teacher app, which bundles them, at <repo>/ethicapp/teacher-app/src/i18n/locales,
 // the same path as in the image (/app/teacher-app/src/i18n/locales). The
-// backend serves them under /assets/locales/ for the AngularJS shell at /home
-// (app.js), until epic #1506 removes it.
+// backend's error page reads them (helpers/teacher-catalogs.js).
 export const TEACHER_APP_LOCALES_DIR = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
     "../../teacher-app/src/i18n/locales"

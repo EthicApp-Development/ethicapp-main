@@ -1,6 +1,6 @@
 // Sharing a design with other teachers, or stopping (#1553, epic #1505): a
 // port of the AngularJS DesignPublicationService
-// (ethicapp/frontend/assets/js/services/design-publication.service.js), with
+// (design-publication.service.js), with
 // the dialog left to the caller.
 //
 // PATCH /designs/:id/toggle_public never publishes the design's case: it

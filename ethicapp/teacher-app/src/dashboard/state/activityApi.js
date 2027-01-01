@@ -1,7 +1,7 @@
 // The endpoints the activity dashboard reads and acts with (#1526, epic
 // #1502), over the teacher app's API client (src/api/apiClient.js). Each
 // call answers what the AngularJS ActivityStateService keeps of the same
-// endpoint (ethicapp/frontend/assets/js/services/activity-state.service.js),
+// endpoint (activity-state.service.js),
 // or rejects: with the client's ApiError when the server refused, or with an
 // Error when the answer has another shape. What a failure means is the
 // store's to decide (activityStore.js).

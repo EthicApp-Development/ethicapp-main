@@ -2,7 +2,7 @@
 
 EthicApp is a multi-application workspace for case-based ethics education in Higher Education. The current architecture is composed of several services exposed through NGINX:
 
-- `ethicapp/`: the EthicApp application: the Express backend and the React teacher frontend (`ethicapp/teacher-app/`). `ethicapp/frontend/` holds what remains of the AngularJS teacher frontend (the shell page, which nothing renders since `GET /home` redirects to `/teacher/`, its error pages and its old redirect table), which epic #1506 retires. The teacher translation catalogs are in `ethicapp/teacher-app/src/i18n/locales/`.
+- `ethicapp/`: the EthicApp application: the Express backend and the React teacher frontend (`ethicapp/teacher-app/`). The teacher translation catalogs are in `ethicapp/teacher-app/src/i18n/locales/`.
 - `auth-backend/`: authentication service and React + Vite authentication frontend.
 - `ethicapp-student/`: student-facing application under active development, built with React + Vite and Express.
 - `management-console/`: super-admin management console built with React + Vite, Bootstrap 5, Express, and PostgreSQL access.
@@ -27,8 +27,7 @@ For repository conventions and agent/human working expectations, also review [`A
     - [5.3. Database initialization](#53-database-initialization)
   - [6. Case Document Rendering](#6-case-document-rendering)
   - [7. Static Assets and Builds](#7-static-assets-and-builds)
-    - [7.1. Legacy EthicApp assets](#71-legacy-ethicapp-assets)
-    - [7.2. React + Vite applications](#72-react--vite-applications)
+    - [7.1. React + Vite applications](#71-react--vite-applications)
   - [8. Tests](#8-tests)
     - [8.1. Backend tests](#81-backend-tests)
     - [8.2. Docker build test stages](#82-docker-build-test-stages)
@@ -195,7 +194,7 @@ EthicApp stores uploaded case PDFs behind authorization-aware upload routes. A s
 - ordered PNG page images under the protected uploads volume,
 - a canonical case-document representation manifest.
 
-The manifest schema lives in [`canonical-schemas/case-document-representation-v1.schema.json`](./canonical-schemas/case-document-representation-v1.schema.json). The legacy teacher UI and the student React app prefer rendered page images when available, and fall back to the protected PDF while processing is pending or unavailable.
+The manifest schema lives in [`canonical-schemas/case-document-representation-v1.schema.json`](./canonical-schemas/case-document-representation-v1.schema.json). The teacher app and the student React app prefer rendered page images when available, and fall back to the protected PDF while processing is pending or unavailable.
 
 Local development uses `PDF_RENDER_DPI=200` by default to keep rendered pages sharp on high-density displays. Other worker settings are exposed through `PDF_RENDER_*` variables in `ethicapp/.env.example` and the production environment contract.
 
@@ -203,27 +202,9 @@ The worker shares the protected `uploads` volume with `ethicapp`, but uses its o
 
 ## 7. Static Assets and Builds
 
-### 7.1. Legacy EthicApp assets
+### 7.1. React + Vite applications
 
-The AngularJS shell in `ethicapp/frontend` requires bundled static assets. In Docker development, the `ethicapp` container starts the asset watcher from its entrypoint, so host-side `build-devel` and `watch-devel` scripts are no longer used.
-
-```bash
-docker compose up --build
-```
-
-The container performs the initial development build and then watches the legacy asset inputs for changes.
-
-For production-style legacy assets, run the one-shot build from the host through Docker:
-
-```bash
-npm run build:ethicapp-assets
-```
-
-The `ethicapp` Docker image also runs this production asset build while the image is built.
-
-### 7.2. React + Vite applications
-
-The newer frontends use React + Vite:
+The frontends use React + Vite:
 
 - `auth-backend/frontend`
 - `ethicapp-student/frontend`
@@ -232,9 +213,9 @@ The newer frontends use React + Vite:
 
 In the Docker development flow, Vite is started by the root `docker-compose.yml`. For focused work inside a subproject, use that subproject's local npm scripts.
 
-The teacher app has no service of its own. The `ethicapp` image runs its component tests and builds it (`npm test`, then `npm run build`, in `ethicapp/teacher-app`, in stages of `ethicapp/Dockerfile`), and the `ethicapp` backend serves the build under `/teacher/` to role `P`, with the same session as `/home`. In development, the `ethicapp` container's entrypoint starts its Vite dev server on port 5176, and NGINX proxies `/teacher/` to it (`nginx/conf.d/dev.conf`), so `http://localhost/teacher/` updates through HMR as you edit `ethicapp/teacher-app/src/`. NGINX checks the session there; the role check belongs to the backend, which serves only the build.
+The teacher app has no service of its own. The `ethicapp` image runs its component tests and builds it (`npm test`, then `npm run build`, in `ethicapp/teacher-app`, in stages of `ethicapp/Dockerfile`), and the `ethicapp` backend serves the build under `/teacher/` to role `P`, with the same session as its API. In development, the `ethicapp` container's entrypoint starts its Vite dev server on port 5176, and NGINX proxies `/teacher/` to it (`nginx/conf.d/dev.conf`), so `http://localhost/teacher/` updates through HMR as you edit `ethicapp/teacher-app/src/`. NGINX checks the session there; the role check belongs to the backend, which serves only the build.
 
-Every teacher page is a React page: the home (`/teacher/`, where sign-in lands), the activity dashboard, the designs area, the Activities page, the reports, the launch wizard, the profile and the cases pages (epics #1502, #1503, #1504 and #1505), drawn inside the teacher shell (#1511). Old `/home#!/...` links lead to their React URLs: `GET /home` redirects to `/teacher/`, the browser keeps the fragment, and the React app replaces the `#!` route with the React route it names (#1622). The AngularJS files that remain in `ethicapp/frontend/` go with epic #1506.
+Every teacher page is a React page: the home (`/teacher/`, where sign-in lands), the activity dashboard, the designs area, the Activities page, the reports, the launch wizard, the profile and the cases pages (epics #1502, #1503, #1504 and #1505), drawn inside the teacher shell (#1511). Old `/home#!/...` links lead to their React URLs: `GET /home` redirects to `/teacher/`, the browser keeps the fragment, and the React app replaces the `#!` route with the React route it names (#1622).
 
 ## 8. Tests
 
@@ -298,16 +279,12 @@ The root [`package.json`](./package.json) includes helper scripts for developmen
 | --- | --- |
 | `lint-js` | Runs JavaScript lint checks for the legacy app, `e2e/`, the React teacher app and `frontend-shared/`, configured in the root `eslint.config.js`. |
 | `lint-js:react` | Runs the JavaScript and JSX lint checks of the React teacher app and `frontend-shared/` only. |
-| `lint-html` | Runs HTML lint checks for configured legacy templates. |
-| `lint-css` | Runs CSS lint checks for configured legacy styles. |
 | `lint-sql` | Runs SQL lint checks. |
 | `fix-js` | Applies automatic JavaScript lint fixes where supported. |
-| `fix-css` | Applies automatic CSS lint fixes where supported. |
 | `fix-sql` | Applies automatic SQL lint fixes where supported. |
 | `db:migrate` | Runs Flyway migrations against the Compose PostgreSQL service. |
 | `db:info` | Shows Flyway migration status for the Compose PostgreSQL service. |
 | `db:validate` | Validates Flyway migration checksums and naming. |
-| `build:ethicapp-assets` | Builds production-style legacy EthicApp frontend assets through Docker. |
 | `publish:ghcr` | Builds and publishes EthicApp project images to GitHub Container Registry. |
 | `psql` | Opens a PostgreSQL client against the containerized development database. |
 | `pgdump` | Dumps the containerized development database to `database/dumps/` or a provided path. |

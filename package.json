@@ -9,12 +9,8 @@
   "scripts": {
     "lint-js": "npx eslint './ethicapp/**/*.js' ./ethicapp/backend/ethicapp './e2e/**/*.js' './ethicapp/teacher-app/**/*.{js,jsx,mjs}' './frontend-shared/**/*.{js,jsx,mjs}' --ignore-pattern '**/playwright-report/**' --ignore-pattern '**/test-results/**'",
     "lint-js:react": "npx eslint './ethicapp/teacher-app/**/*.{js,jsx,mjs}' './frontend-shared/**/*.{js,jsx,mjs}'",
-    "lint-html": "npx htmlhint './ethicapp/frontend/assets/static/**/*.html'",
-    "lint-css": "npx stylelint './ethicapp/frontend/assets/css/**/*.css'",
-    "audit:teacher-css": "node ./scripts/audit-teacher-css.mjs",
     "lint-sql": "sqlfluff lint ./database/",
     "fix-js": "npx eslint --fix './ethicapp/**/*.js' ./ethicapp/backend/ethicapp './e2e/**/*.js' './ethicapp/teacher-app/**/*.{js,jsx,mjs}' './frontend-shared/**/*.{js,jsx,mjs}' --ignore-pattern '**/playwright-report/**' --ignore-pattern '**/test-results/**'",
-    "fix-css": "npx stylelint --fix './ethicapp/frontend/assets/css/**/*.css'",
     "fix-sql": "sqlfluff fix --show-lint-violations --force ./database/",
     "db:migrate": "docker compose run --rm flyway migrate",
     "db:info": "docker compose run --rm flyway info",
@@ -27,7 +23,6 @@
     "backup:package": "./scripts/export-production-backup-package.sh",
     "psql": "./scripts/docker-psql.sh",
     "anonymization:maintenance": "./scripts/student-anonymization-maintenance.sh",
-    "build:ethicapp-assets": "./scripts/build-ethicapp-assets.sh",
     "test:nginx-edge": "./scripts/test-nginx-edge.sh",
     "test:nginx-config": "node --test \"nginx/**/*.node-test.mjs\"",
     "test:schemas": "node --test \"canonical-schemas/**/*.node-test.mjs\"",
@@ -40,14 +35,6 @@
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
-    "globals": "^17.15.0",
-    "htmlhint": "^1.9.2",
-    "stylelint": "^17.11.0",
-    "stylelint-config-standard": "^40.0.0"
-  },
-  "overrides": {
-    "htmlhint": {
-      "glob": "^14.0.7"
-    }
+    "globals": "^17.15.0"
   }
 }

@@ -1,6 +1,6 @@
 // What the teacher app does when an API call finds the session expired
 // (#1510, epic #1501), as the AngularJS app's SessionExpiryService does
-// (ethicapp/frontend/assets/js/services/session-expiry.service.js, #625): one
+// (session-expiry.service.js, #625): one
 // notice, then, 2.5 s later, a redirect to a plain /auth/login, however many
 // calls fail. Sign-in sends the teacher where the role decides; nothing from
 // the interrupted page is restored and no return URL is passed (#666, #678).

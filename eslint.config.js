@@ -18,8 +18,6 @@ export default [
     {
         ignores: [
             "**/*.min.js",
-            "ethicapp/frontend/assets/libs/*.js",
-            "ethicapp/frontend/assets/js/assets-bundle.js",
             "**/*.ejs",
             "ethicapp/teacher-app/dist/**",
         ],
@@ -37,13 +35,6 @@ export default [
                 ...globals.es2021,
                 ...globals.node,
                 ...globals.jquery,
-                // Libraries under ethicapp/frontend/assets/libs, loaded with script tags.
-                angular:          "writable", // angular.min.js
-                rangy:            "writable", // rangy-core.min.js
-                PDFJS:            "writable", // pdf.min.js
-                TextLayerBuilder: "writable", // textlayerbuilder.js
-                UAParser:         "writable", // ua-parser.min.js
-                saveCsv:          "writable", // save-csv.min.js
             },
         },
         rules: {

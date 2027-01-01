@@ -3,7 +3,7 @@
 // designs and activities (epic #1296, backend/controllers/takeout.js) and
 // the import of such a package (epic #1460, controllers/takeout-imports.js).
 // A port of the AngularJS TakeoutService
-// (ethicapp/frontend/assets/js/services/takeout.service.js), request for
+// (takeout.service.js), request for
 // request:
 //
 // - GET /takeout, the latest request;

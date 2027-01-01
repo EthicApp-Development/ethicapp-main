@@ -102,12 +102,10 @@ RUN rm /tmp/backend-tests-passed
 # Application files
 COPY ethicapp/backend /app/backend
 COPY ethicapp/common /app/common
-COPY ethicapp/frontend /app/frontend
 COPY ethicapp/scripts /app/scripts
 COPY --from=teacher-app-build /app/teacher-app/dist /app/teacher-app/dist
-# The teacher catalogs, which the backend serves under /assets/locales/ for the
-# AngularJS shell at /home (#1621) and the error page reads (#1623), at the
-# same path as in the repository.
+# The teacher catalogs, which the error page reads (#1623), at the same path
+# as in the repository.
 COPY ethicapp/teacher-app/src/i18n/locales /app/teacher-app/src/i18n/locales
 COPY database/seeds /database/seeds
 # The copies of ethicapp-ai-additions' student result schemas, against which
@@ -138,12 +136,6 @@ RUN chmod +x /app/entrypoint.sh /app/scripts/*.sh
 # instead of installing.
 RUN /app/scripts/npm-dependency-state.sh /app/backend omit-dev \
     > /app/backend/node_modules/.npm_dependency_state
-
-RUN cd /app/frontend \
-    && npm ci \
-    && /app/scripts/build-frontend-assets.sh \
-    && rm -rf /app/frontend/node_modules \
-    && npm cache clean --force
 
 # Persistent upload directory
 RUN mkdir -p /app/backend/uploads \
