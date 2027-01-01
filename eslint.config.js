@@ -30,12 +30,8 @@ export default [
         languageOptions: {
             ecmaVersion: "latest",
             sourceType:  "module",
-            globals:     {
-                ...globals.browser,
-                ...globals.es2021,
-                ...globals.node,
-                ...globals.jquery,
-            },
+            // Each kind of code gets its runtime's globals in a block below.
+            globals:     { ...globals.es2021 },
         },
         rules: {
             // The formatting rules below are deprecated in ESLint's core and still
@@ -57,6 +53,30 @@ export default [
             "no-unused-vars":       ["warn"], // default: error
             "no-undef":             ["warn"], // default: error
             "no-useless-escape":    "off",
+        },
+    },
+    {
+        // The backend and the end-to-end tests run in Node.
+        files:           ["**/*.js", "ethicapp/backend/ethicapp"],
+        ignores:         [...REACT_SOURCES, "ethicapp/common/**"],
+        languageOptions: {
+            globals: { ...globals.node },
+        },
+    },
+    {
+        // The shared modules run in the backend and in the browser, where the
+        // React apps import them, so they get only the globals both have.
+        files:           ["ethicapp/common/**/*.js"],
+        languageOptions: {
+            globals: { ...globals["shared-node-browser"] },
+        },
+    },
+    {
+        // The callbacks the end-to-end tests pass to Playwright's
+        // `page.evaluate` run in the browser page.
+        files:           ["e2e/**/*.js"],
+        languageOptions: {
+            globals: { ...globals.browser },
         },
     },
     {
