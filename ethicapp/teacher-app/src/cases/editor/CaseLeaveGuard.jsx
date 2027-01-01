@@ -17,11 +17,13 @@ import { useTranslation } from '../../i18n/useTranslation.js';
  *
  * Needs a data router (createBrowserRouter), as the teacher app's.
  *
- * Props: `{ when, allowLeaveRef }`: `when`, the form has unsaved changes;
- * `allowLeaveRef.current`, set by the page right before it leaves on its
- * own (after creating a case), lets that navigation through.
+ * Props: `{ when, allowLeaveRef, bodyKey }`: `when`, the form has unsaved
+ * changes; `allowLeaveRef.current`, set by the page right before it leaves
+ * on its own (after creating a case), lets that navigation through;
+ * `bodyKey`, the question's text, the case editor's by default. The design
+ * create page (#1644) asks with its own text.
  */
-export default function CaseLeaveGuard({ when, allowLeaveRef }) {
+export default function CaseLeaveGuard({ when, allowLeaveRef, bodyKey = 'case_editor_leave_body' }) {
   const { t } = useTranslation();
 
   const shouldBlock = useCallback(
@@ -76,7 +78,7 @@ export default function CaseLeaveGuard({ when, allowLeaveRef }) {
         </>
       )}
     >
-      <p className="mb-0">{t('case_editor_leave_body')}</p>
+      <p className="mb-0">{t(bodyKey)}</p>
     </ModalDialog>
   );
 }
