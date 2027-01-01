@@ -6,9 +6,12 @@ import CaseRowMenu from '../library/CaseRowMenu.jsx';
  * The case view's actions (#1606, epic #1504), from caseViewModel: "New
  * design with this case" first, a link; then the primary action, a link for
  * "Imported · View copy" and a button otherwise ("Edit", "Replace PDF",
- * "Duplicate to edit", "Import"); then the author's "⋯" menu, with Delete
- * last, set apart, and disabled with its reason when the case cannot be
- * deleted.
+ * "Duplicate to edit", "Import"); then the "⋯" menu. "Open PDF" comes first
+ * in it, a link that opens the case's PDF in a new tab (#1641), whenever the
+ * case has a stored PDF. The author's menu goes on with the case's actions,
+ * Delete last, set apart, and disabled with its reason when the case cannot
+ * be deleted; another teacher's holds only "Open PDF". A menu with no
+ * entries is not drawn.
  *
  * - `view`: caseViewModel's `newDesign`, `primary` and `menu`;
  * - `busy`: an action is running, so the others wait;

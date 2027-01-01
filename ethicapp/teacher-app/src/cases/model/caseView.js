@@ -16,7 +16,9 @@
 // icon, danger, disabled, reason }`; caseActionPlan in caseActions.js says
 // what it does), `chips`, `uses` (null without GET /cases/:id/uses),
 // `rights` and `materialCount`. Labels are translation keys with their
-// parameters, or plain `text`.
+// parameters, or plain `text`. The menu's "Open PDF"
+// (CASE_VIEW_ACTION_OPEN_PDF, #1641) keeps its `href`: the protected PDF is
+// served outside the router, so the menu draws it as a link.
 import { findImportedCopy, importedCopiesBySource } from './caseStatus.js';
 import { languageNamesByCode } from './casesTable.js';
 import { buildCaseView, isCaseAuthor } from './caseViewBuilder.js';
@@ -25,6 +27,7 @@ import { casePageTarget } from '../caseLinks.js';
 
 export {
   CASE_VIEW_ACTION_IMPORT,
+  CASE_VIEW_ACTION_OPEN_PDF,
   CASE_VIEW_ACTION_VIEW_COPY
 } from './caseViewBuilder.js';
 

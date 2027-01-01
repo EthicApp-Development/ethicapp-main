@@ -5,6 +5,7 @@ import { describe, it } from 'vitest';
 
 import {
   CASE_VIEW_ACTION_IMPORT,
+  CASE_VIEW_ACTION_OPEN_PDF,
   CASE_VIEW_ACTION_VIEW_COPY,
   buildCaseView,
   caseAuthorsLine,
@@ -12,6 +13,7 @@ import {
   caseViewActions,
   caseViewChips,
   caseViewNewDesignAction,
+  caseViewOpenPdfAction,
   caseViewRights,
   caseViewStatus,
   caseViewStatusLabel,
@@ -143,12 +145,65 @@ describe('caseViewActions', () => {
     assert.deepEqual(copied.menu, []);
   });
 
+  it('puts Open PDF first in the menu, and gives another teacher a menu with only it (#1641)', () => {
+    const openPdf = caseViewOpenPdfAction(caseItem({ pdfPath: '/uploads/cases/7/case.pdf' }));
+
+    const author = caseViewActions({ status: 'ready' }, { isAuthor: true, openPdf });
+    assert.deepEqual(author.menu.map(entry => entry.id),
+      [CASE_VIEW_ACTION_OPEN_PDF, 'duplicate', 'archive', 'delete']);
+    const archived = caseViewActions({ status: 'ready', archived: true }, { isAuthor: true, openPdf });
+    assert.deepEqual(archived.menu.map(entry => entry.id),
+      [CASE_VIEW_ACTION_OPEN_PDF, 'duplicate', 'restore', 'delete']);
+
+    assert.deepEqual(caseViewActions({ status: 'ready' }, { importable: true, openPdf }).menu, [openPdf]);
+    assert.deepEqual(caseViewActions({ status: 'ready' }, { importable: false, openPdf }).menu, [openPdf]);
+    assert.deepEqual(caseViewActions({ status: 'ready' },
+      { importable: true, importedCopy: { id: 31 }, openPdf }).menu, [openPdf]);
+  });
+
   it("imports only another teacher's shared, active case", () => {
     const shared = caseItem({ visibility: 'public', public: true });
     assert.equal(isCaseImportable(shared), true);
     assert.equal(isCaseImportable(shared, { isAuthor: true }), false);
     assert.equal(isCaseImportable({ ...shared, archived: true }), false);
     assert.equal(isCaseImportable(caseItem()), false);
+  });
+});
+
+describe('caseViewOpenPdfAction (#1641)', () => {
+  it("links to the case's stored PDF, the one the case text links to", () => {
+    const fromPath = caseViewOpenPdfAction(caseItem({ pdfPath: '/uploads/cases/7/case.pdf' }));
+    assert.deepEqual(fromPath, {
+      id:       CASE_VIEW_ACTION_OPEN_PDF,
+      key:      'case_view_open_pdf',
+      icon:     'fa-regular fa-file-pdf',
+      danger:   false,
+      disabled: false,
+      reason:   null,
+      href:     '/uploads/cases/7/case.pdf',
+    });
+
+    const fromRepresentation = caseViewOpenPdfAction(caseItem({
+      pdfPath:         '/uploads/cases/7/old.pdf',
+      representations: [{ rel: 'content', href: '/uploads/cases/7/case.pdf', mediaType: 'application/pdf' }],
+    }));
+    assert.equal(fromRepresentation.href, '/uploads/cases/7/case.pdf');
+  });
+
+  it('is offered while the pages are being rendered and after rendering failed', () => {
+    for (const status of ['pending', 'processing', 'failed']) {
+      const entry = caseViewOpenPdfAction(caseItem({
+        pdfPath: '/uploads/cases/7/case.pdf', documentProcessing: { status },
+      }));
+      assert.equal(entry?.href, '/uploads/cases/7/case.pdf', status);
+    }
+  });
+
+  it('is not offered for a case without a stored PDF', () => {
+    assert.equal(caseViewOpenPdfAction(caseItem()), null);
+    assert.equal(caseViewOpenPdfAction(caseItem({ pdfPath: '  ' })), null);
+    assert.equal(caseViewOpenPdfAction(caseItem({ pdfPath: null, representations: [] })), null);
+    assert.equal(caseViewOpenPdfAction(null), null);
   });
 });
 
@@ -370,5 +425,21 @@ describe('buildCaseView', () => {
     assert.equal(view.chips[0].tone, 'in-use');
     assert.equal(view.uses.summary.key, 'case_view_uses_total_one');
     assert.equal(view.materialCount, 0);
+  });
+
+  it('puts Open PDF in the menu for the author and for another teacher, when the case has a PDF (#1641)', () => {
+    const withPdf = caseItem({ pdfPath: '/uploads/cases/7/case.pdf', documentProcessing: { status: 'failed' } });
+    const authorView = buildCaseView({ caseItem: withPdf, uses: AUTHOR_USES, isAuthor: true });
+    assert.equal(authorView.primary.id, 'replace-pdf');
+    assert.deepEqual(authorView.menu.map(entry => entry.id),
+      [CASE_VIEW_ACTION_OPEN_PDF, 'duplicate', 'archive', 'delete']);
+    assert.equal(authorView.menu[0].href, '/uploads/cases/7/case.pdf');
+
+    const otherView = buildCaseView({ caseItem: withPdf, uses: { ownDesigns: [] } });
+    assert.deepEqual(otherView.menu.map(entry => entry.id), [CASE_VIEW_ACTION_OPEN_PDF]);
+
+    assert.deepEqual(buildCaseView({ caseItem: caseItem(), uses: AUTHOR_USES, isAuthor: true })
+      .menu.map(entry => entry.id), ['duplicate', 'archive', 'delete']);
+    assert.deepEqual(buildCaseView({ caseItem: caseItem(), uses: { ownDesigns: [] } }).menu, []);
   });
 });

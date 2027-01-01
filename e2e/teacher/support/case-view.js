@@ -118,6 +118,29 @@ export class TeacherCaseView {
         await expect(entry).toContainText(reason);
     }
 
+    /** "Open PDF" of the open menu (#1641), a link to the case's PDF. */
+    get openPdfEntry() {
+        return this.menuEntry("case_view_open_pdf");
+    }
+
+    /**
+     * Chooses "Open PDF" in the open menu and waits for the new tab it opens
+     * to request the PDF. Resolves with the path the tab requested and the
+     * status the server answered; the tab is closed.
+     */
+    async openPdfFromMenu() {
+        const context = this.page.context();
+        const request = context.waitForEvent("request", req => req.isNavigationRequest()
+            && req.frame().page() !== this.page);
+        const opened = context.waitForEvent("page");
+        await this.openPdfEntry.click();
+        const tab = await opened;
+        const pdfRequest = await request;
+        const response = await pdfRequest.response();
+        await tab.close();
+        return { path: new URL(pdfRequest.url()).pathname, status: response?.status() ?? null };
+    }
+
     async closeMenu() {
         await this.page.keyboard.press("Escape");
         await expect(this.page.getByRole("menuitem")).toHaveCount(0);
