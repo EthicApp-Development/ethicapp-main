@@ -17,6 +17,7 @@ async function withApp({ session = { uid: 44, role: 'A' }, joinSession }, run) {
     },
     getPublisher: () => ({ publish: async () => true })
   }));
+  // eslint-disable-next-line no-unused-vars -- Express needs the four parameters of an error handler.
   app.use((error, req, res, next) => {
     res.status(500).json({ error: error.message });
   });
