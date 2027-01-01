@@ -7,10 +7,9 @@
     "node": ">=26 <27"
   },
   "scripts": {
-    "lint-js": "npx eslint './ethicapp/**/*.js' ./ethicapp/backend/ethicapp './e2e/**/*.js' './ethicapp/teacher-app/**/*.{js,jsx,mjs}' './frontend-shared/**/*.{js,jsx,mjs}' --ignore-pattern '**/playwright-report/**' --ignore-pattern '**/test-results/**'",
-    "lint-js:react": "npx eslint './ethicapp/teacher-app/**/*.{js,jsx,mjs}' './frontend-shared/**/*.{js,jsx,mjs}'",
+    "lint-js": "eslint .",
     "lint-sql": "sqlfluff lint ./database/",
-    "fix-js": "npx eslint --fix './ethicapp/**/*.js' ./ethicapp/backend/ethicapp './e2e/**/*.js' './ethicapp/teacher-app/**/*.{js,jsx,mjs}' './frontend-shared/**/*.{js,jsx,mjs}' --ignore-pattern '**/playwright-report/**' --ignore-pattern '**/test-results/**'",
+    "fix-js": "eslint --fix .",
     "fix-sql": "sqlfluff fix --show-lint-violations --force ./database/",
     "db:migrate": "docker compose run --rm flyway migrate",
     "db:info": "docker compose run --rm flyway info",
@@ -32,6 +31,7 @@
   "devDependencies": {
     "@cfworker/json-schema": "^4.1.1",
     "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^6.1.2",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
