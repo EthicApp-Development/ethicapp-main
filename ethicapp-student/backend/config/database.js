@@ -13,8 +13,8 @@ const pool = new Pool({
   connectionTimeoutMillis: Number(process.env.PG_CONN_TIMEOUT || 2000),
   ssl: useSsl
     ? {
-        rejectUnauthorized: false
-      }
+      rejectUnauthorized: false
+    }
     : false
 });
 
