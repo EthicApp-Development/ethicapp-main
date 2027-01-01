@@ -1,0 +1,17 @@
+{
+  "watch": [
+    "server.js",
+    "app.js",
+    "config/",
+    "i18n/",
+    "middleware/",
+    "routes/",
+    "services/",
+    "frontend/src/content/acceptance-revisions.json"
+  ],
+  "ignore": [
+    "**/__tests__/**",
+    "**/*.node-test.mjs",
+    "**/*.integration-test.mjs"
+  ]
+}
