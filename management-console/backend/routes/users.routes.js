@@ -69,119 +69,119 @@ export function createUsersRouter({
   });
 
   router.get('/mng/api/users', requireManagementRoleMiddleware, async (req, res, next) => {
-  try {
-    const { q = '', role = '', status = '', test_account: testAccount = '', sort = '', page = '1' } = req.query;
+    try {
+      const { q = '', role = '', status = '', test_account: testAccount = '', sort = '', page = '1' } = req.query;
 
-    const result = await listUsersService({
-      keywords: q,
-      role,
-      status,
-      testAccount,
-      sort,
-      page: Number(page),
-      pageSize: 10
-    });
+      const result = await listUsersService({
+        keywords: q,
+        role,
+        status,
+        testAccount,
+        sort,
+        page: Number(page),
+        pageSize: 10
+      });
 
-    return res.status(200).json(result);
-  } catch (error) {
-    return next(error);
-  }
+      return res.status(200).json(result);
+    } catch (error) {
+      return next(error);
+    }
   });
 
   router.get('/mng/api/users/:id', requireManagementRoleMiddleware, async (req, res, next) => {
-  try {
-    const user = await getUserByIdService(req.params.id);
+    try {
+      const user = await getUserByIdService(req.params.id);
 
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      return res.status(200).json(user);
+    } catch (error) {
+      return next(error);
     }
-
-    return res.status(200).json(user);
-  } catch (error) {
-    return next(error);
-  }
   });
 
   router.put('/mng/api/users/:id', requireManagementRoleMiddleware, async (req, res, next) => {
-  try {
-    const sensitiveActionVerified = await verifySensitiveAction(req, res);
-    if (!sensitiveActionVerified) {
-      return undefined;
+    try {
+      const sensitiveActionVerified = await verifySensitiveAction(req, res);
+      if (!sensitiveActionVerified) {
+        return undefined;
+      }
+
+      const updatedUser = await updateUserByIdService(req.params.id, req.body);
+      return res.status(200).json(updatedUser);
+    } catch (error) {
+      const errorsByCode = {
+        INVALID_USER_ID: 400,
+        MISSING_REQUIRED_FIELDS: 400,
+        INVALID_GENDER: 400,
+        INVALID_ROLE: 400,
+        EMAIL_CONFIRMATION_MISMATCH: 400,
+        EMAIL_ALREADY_EXISTS: 409,
+        USER_NOT_FOUND: 404,
+        INVALID_ROLE_TRANSITION: 400,
+        ACCOUNT_ANONYMIZED: 409
+      };
+
+      if (errorsByCode[error.message]) {
+        return res.status(errorsByCode[error.message]).json({
+          error: error.message
+        });
+      }
+
+      return next(error);
     }
-
-    const updatedUser = await updateUserByIdService(req.params.id, req.body);
-    return res.status(200).json(updatedUser);
-  } catch (error) {
-    const errorsByCode = {
-      INVALID_USER_ID: 400,
-      MISSING_REQUIRED_FIELDS: 400,
-      INVALID_GENDER: 400,
-      INVALID_ROLE: 400,
-      EMAIL_CONFIRMATION_MISMATCH: 400,
-      EMAIL_ALREADY_EXISTS: 409,
-      USER_NOT_FOUND: 404,
-      INVALID_ROLE_TRANSITION: 400,
-      ACCOUNT_ANONYMIZED: 409
-    };
-
-    if (errorsByCode[error.message]) {
-      return res.status(errorsByCode[error.message]).json({
-        error: error.message
-      });
-    }
-
-    return next(error);
-  }
   });
 
   router.post('/mng/api/users/:id/password-reset', requireManagementRoleMiddleware, async (req, res, next) => {
-  try {
-    const user = await getUserByIdService(req.params.id);
+    try {
+      const user = await getUserByIdService(req.params.id);
 
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
 
-    if (!user.email) {
-      return res.status(400).json({ error: 'User does not have an email address' });
-    }
+      if (!user.email) {
+        return res.status(400).json({ error: 'User does not have an email address' });
+      }
 
-    const sensitiveActionVerified = await verifySensitiveAction(req, res);
-    if (!sensitiveActionVerified) {
-      return undefined;
-    }
+      const sensitiveActionVerified = await verifySensitiveAction(req, res);
+      if (!sensitiveActionVerified) {
+        return undefined;
+      }
 
-    if (req.body.passkey_assertion) {
-      const result = await triggerAdminPasswordResetWithAuthBackendService({
+      if (req.body.passkey_assertion) {
+        const result = await triggerAdminPasswordResetWithAuthBackendService({
+          email: user.email,
+          cookie: req.headers.cookie,
+          language: req.headers['accept-language']
+        });
+
+        return res.status(200).json({
+          message: result.message || 'Password reset email sent'
+        });
+      }
+
+      await triggerForgotPasswordWithAuthBackendService({
         email: user.email,
+        recaptchaToken: String(req.body.recaptcha_token || ''),
         cookie: req.headers.cookie,
         language: req.headers['accept-language']
       });
 
       return res.status(200).json({
-        message: result.message || 'Password reset email sent'
+        message: 'Password reset email sent'
       });
+    } catch (error) {
+      if (error.message === 'FORGOT_REQUEST_FAILED') {
+        return res.status(502).json({
+          error: 'Unable to trigger forgot-password flow'
+        });
+      }
+
+      return next(error);
     }
-
-    await triggerForgotPasswordWithAuthBackendService({
-      email: user.email,
-      recaptchaToken: String(req.body.recaptcha_token || ''),
-      cookie: req.headers.cookie,
-      language: req.headers['accept-language']
-    });
-
-    return res.status(200).json({
-      message: 'Password reset email sent'
-    });
-  } catch (error) {
-    if (error.message === 'FORGOT_REQUEST_FAILED') {
-      return res.status(502).json({
-        error: 'Unable to trigger forgot-password flow'
-      });
-    }
-
-    return next(error);
-  }
   });
 
   // Confirms an account whose owner never confirmed the email, after the
@@ -277,40 +277,40 @@ export function createUsersRouter({
   });
 
   router.post('/mng/api/users/:id/impersonate-professor', requireManagementRoleMiddleware, async (req, res, next) => {
-  try {
-    const user = await getUserByIdService(req.params.id);
+    try {
+      const user = await getUserByIdService(req.params.id);
 
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      if (user.role !== 'P') {
+        return res.status(400).json({ error: 'Only professor accounts can be impersonated' });
+      }
+
+      const sensitiveActionVerified = await verifySensitiveAction(req, res);
+      if (!sensitiveActionVerified) {
+        return undefined;
+      }
+
+      const response = await impersonateProfessorInEthicappService({
+        professorId: user.id,
+        cookie: req.headers.cookie,
+        userId: req.session.uid,
+        userRole: req.session.role,
+        forwardedProto: req.get('X-Forwarded-Proto') || req.protocol,
+        forwardedHost: req.get('X-Forwarded-Host') || req.get('Host'),
+        forwardedPort: req.get('X-Forwarded-Port') || ''
+      });
+
+      for (const setCookie of response.setCookies) {
+        res.append('Set-Cookie', setCookie);
+      }
+
+      return res.status(200).json(response.body);
+    } catch (error) {
+      return next(error);
     }
-
-    if (user.role !== 'P') {
-      return res.status(400).json({ error: 'Only professor accounts can be impersonated' });
-    }
-
-    const sensitiveActionVerified = await verifySensitiveAction(req, res);
-    if (!sensitiveActionVerified) {
-      return undefined;
-    }
-
-    const response = await impersonateProfessorInEthicappService({
-      professorId: user.id,
-      cookie: req.headers.cookie,
-      userId: req.session.uid,
-      userRole: req.session.role,
-      forwardedProto: req.get('X-Forwarded-Proto') || req.protocol,
-      forwardedHost: req.get('X-Forwarded-Host') || req.get('Host'),
-      forwardedPort: req.get('X-Forwarded-Port') || ''
-    });
-
-    for (const setCookie of response.setCookies) {
-      res.append('Set-Cookie', setCookie);
-    }
-
-    return res.status(200).json(response.body);
-  } catch (error) {
-    return next(error);
-  }
   });
 
   return router;

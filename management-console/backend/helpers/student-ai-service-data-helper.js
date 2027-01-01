@@ -20,11 +20,11 @@
 // (messages in PostgreSQL). Ids are AI Additions service ids, as in the AI
 // service policy.
 export const USER_ERASURE_SERVICE_IDS = Object.freeze([
-    "argumentation-tutor",
-    "polyadic-agent",
+  'argumentation-tutor',
+  'polyadic-agent',
 ]);
 
-const RESULT_PAYLOAD_COLUMNS = Object.freeze(["raw_payload", "sanitized_payload", "adapter_result"]);
+const RESULT_PAYLOAD_COLUMNS = Object.freeze(['raw_payload', 'sanitized_payload', 'adapter_result']);
 
 // Keys whose string value is an identifier EthicApp or an AI service chooses
 // in code, never user or model text, so their values are kept and the
@@ -39,13 +39,13 @@ const RESULT_PAYLOAD_COLUMNS = Object.freeze(["raw_payload", "sanitized_payload"
 // The same list as redact_jsonb_strings (V61); the integration suite
 // compares both, so keep them equal.
 export const KEPT_STRING_KEYS = Object.freeze([
-    "agente",
-    "agentName",
-    "hook",
-    "status",
-    "kind",
-    "decision_id",
-    "decisionId",
+  'agente',
+  'agentName',
+  'hook',
+  'status',
+  'kind',
+  'decision_id',
+  'decisionId',
 ]);
 
 /**
@@ -57,34 +57,34 @@ export const KEPT_STRING_KEYS = Object.freeze([
  * @returns {unknown}
  */
 export function redactJsonStrings(value, placeholder) {
-    if (typeof value === "string") {
-        return value === "" ? value : placeholder;
-    }
+  if (typeof value === 'string') {
+    return value === '' ? value : placeholder;
+  }
 
-    if (Array.isArray(value)) {
-        return value.map(item => redactJsonStrings(item, placeholder));
-    }
+  if (Array.isArray(value)) {
+    return value.map(item => redactJsonStrings(item, placeholder));
+  }
 
-    if (value && typeof value === "object") {
-        return Object.fromEntries(
-            Object.entries(value).map(([key, item]) => [
-                key,
-                KEPT_STRING_KEYS.includes(key) && typeof item === "string"
-                    ? item
-                    : redactJsonStrings(item, placeholder),
-            ])
-        );
-    }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        KEPT_STRING_KEYS.includes(key) && typeof item === 'string'
+          ? item
+          : redactJsonStrings(item, placeholder),
+      ])
+    );
+  }
 
-    return value;
+  return value;
 }
 
 function sameJson(left, right) {
-    return JSON.stringify(left) === JSON.stringify(right);
+  return JSON.stringify(left) === JSON.stringify(right);
 }
 
 function jsonParam(value) {
-    return value === null || value === undefined ? null : JSON.stringify(value);
+  return value === null || value === undefined ? null : JSON.stringify(value);
 }
 
 /**
@@ -94,80 +94,80 @@ function jsonParam(value) {
  * @returns {Promise<{ results: number, jobs: number }>} Rows changed.
  */
 export async function eraseExternalServicePayloads(client, userId, placeholderText) {
-    const resultRows = await client.query(
-        `
+  const resultRows = await client.query(
+    `
             SELECT id, raw_payload, sanitized_payload, adapter_result
             FROM external_service_results
             WHERE user_id = $1
             FOR UPDATE
         `,
-        [userId]
-    );
+    [userId]
+  );
 
-    let results = 0;
+  let results = 0;
 
-    for (const row of resultRows.rows) {
-        const redacted = Object.fromEntries(RESULT_PAYLOAD_COLUMNS.map(column => [
-            column,
-            redactJsonStrings(row[column], placeholderText),
-        ]));
+  for (const row of resultRows.rows) {
+    const redacted = Object.fromEntries(RESULT_PAYLOAD_COLUMNS.map(column => [
+      column,
+      redactJsonStrings(row[column], placeholderText),
+    ]));
 
-        if (RESULT_PAYLOAD_COLUMNS.every(column => sameJson(row[column], redacted[column]))) {
-            continue;
-        }
+    if (RESULT_PAYLOAD_COLUMNS.every(column => sameJson(row[column], redacted[column]))) {
+      continue;
+    }
 
-        await client.query(
-            `
+    await client.query(
+      `
                 UPDATE external_service_results
                 SET raw_payload = $2::jsonb,
                     sanitized_payload = $3::jsonb,
                     adapter_result = $4::jsonb
                 WHERE id = $1
             `,
-            [
-                row.id,
-                jsonParam(redacted.raw_payload) ?? "{}",
-                jsonParam(redacted.sanitized_payload),
-                jsonParam(redacted.adapter_result),
-            ]
-        );
-        results += 1;
-    }
+      [
+        row.id,
+        jsonParam(redacted.raw_payload) ?? '{}',
+        jsonParam(redacted.sanitized_payload),
+        jsonParam(redacted.adapter_result),
+      ]
+    );
+    results += 1;
+  }
 
-    // No adapter sets outbound_payload today; erase it should one ever do.
-    const jobRows = await client.query(
-        `
+  // No adapter sets outbound_payload today; erase it should one ever do.
+  const jobRows = await client.query(
+    `
             SELECT id, outbound_payload
             FROM external_service_jobs
             WHERE user_id = $1
               AND outbound_payload IS NOT NULL
             FOR UPDATE
         `,
-        [userId]
-    );
+    [userId]
+  );
 
-    let jobs = 0;
+  let jobs = 0;
 
-    for (const row of jobRows.rows) {
-        const redacted = redactJsonStrings(row.outbound_payload, placeholderText);
+  for (const row of jobRows.rows) {
+    const redacted = redactJsonStrings(row.outbound_payload, placeholderText);
 
-        if (sameJson(row.outbound_payload, redacted)) {
-            continue;
-        }
+    if (sameJson(row.outbound_payload, redacted)) {
+      continue;
+    }
 
-        await client.query(
-            `
+    await client.query(
+      `
                 UPDATE external_service_jobs
                 SET outbound_payload = $2::jsonb,
                     updated_at = now()
                 WHERE id = $1
             `,
-            [row.id, jsonParam(redacted)]
-        );
-        jobs += 1;
-    }
+      [row.id, jsonParam(redacted)]
+    );
+    jobs += 1;
+  }
 
-    return { results, jobs };
+  return { results, jobs };
 }
 
 /**
@@ -180,8 +180,8 @@ export async function eraseExternalServicePayloads(client, userId, placeholderTe
  * @returns {Promise<string[]>} The service ids of the recorded requests.
  */
 export async function recordUserErasureRequests(client, userId, runId = null) {
-    await client.query(
-        `
+  await client.query(
+    `
             INSERT INTO user_erasure_requests
                 (user_id, service_id, anonymization_run_id)
             SELECT $1, service_id, $3
@@ -196,8 +196,8 @@ export async function recordUserErasureRequests(client, userId, runId = null) {
                 completed_at = NULL,
                 anonymization_run_id = EXCLUDED.anonymization_run_id
         `,
-        [userId, [...USER_ERASURE_SERVICE_IDS], runId]
-    );
+    [userId, [...USER_ERASURE_SERVICE_IDS], runId]
+  );
 
-    return [...USER_ERASURE_SERVICE_IDS];
+  return [...USER_ERASURE_SERVICE_IDS];
 }

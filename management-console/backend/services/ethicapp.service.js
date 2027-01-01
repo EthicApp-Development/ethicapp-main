@@ -422,12 +422,12 @@ function sanitizeFailures(value) {
   const failures = value.map((failure) => (
     failure && isPositiveId(failure.sessionId)
       ? {
-          sessionId: failure.sessionId,
-          error: typeof failure.error === 'string' && /^[a-z_]+$/.test(failure.error)
+        sessionId: failure.sessionId,
+        error: typeof failure.error === 'string' && /^[a-z_]+$/.test(failure.error)
             && failure.error.length <= MAX_FAILURE_CODE_LENGTH
-            ? failure.error
-            : 'finish_failed'
-        }
+          ? failure.error
+          : 'finish_failed'
+      }
       : null
   ));
 

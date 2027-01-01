@@ -486,10 +486,10 @@ export function createAccountForgettingService({
     const openActivities = open?.ok
       ? { ok: true, count: open.count }
       : {
-          ok: false,
-          error: typeof open?.error === 'string' ? open.error : 'ethicapp_error',
-          count: databaseOpenActivities
-        };
+        ok: false,
+        error: typeof open?.error === 'string' ? open.error : 'ethicapp_error',
+        count: databaseOpenActivities
+      };
 
     return { userId: teacherId, openActivities, ...counts };
   }

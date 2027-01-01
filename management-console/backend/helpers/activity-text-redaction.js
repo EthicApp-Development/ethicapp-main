@@ -29,7 +29,7 @@
  * @type {Readonly<Record<string, readonly string[]>>}
  */
 export const RESPONSE_TEXT_FIELDS = Object.freeze({
-    "semantic-differential-response/v1": Object.freeze(["justification"]),
+  'semantic-differential-response/v1': Object.freeze(['justification']),
 });
 
 // The account's responses of the listed schemas, with their free text
@@ -80,15 +80,15 @@ export const REDACT_CHAT_MESSAGES_SQL = `
  *     Rows changed.
  */
 export async function redactActivityTexts(client, userId, placeholderText) {
-    const responses = await client.query(REDACT_RESPONSE_BODIES_SQL, [
-        placeholderText,
-        userId,
-        JSON.stringify(RESPONSE_TEXT_FIELDS),
-    ]);
-    const messages = await client.query(REDACT_CHAT_MESSAGES_SQL, [placeholderText, userId]);
+  const responses = await client.query(REDACT_RESPONSE_BODIES_SQL, [
+    placeholderText,
+    userId,
+    JSON.stringify(RESPONSE_TEXT_FIELDS),
+  ]);
+  const messages = await client.query(REDACT_CHAT_MESSAGES_SQL, [placeholderText, userId]);
 
-    return {
-        responseBodies: responses.rowCount || 0,
-        chatMessageContents: messages.rowCount || 0,
-    };
+  return {
+    responseBodies: responses.rowCount || 0,
+    chatMessageContents: messages.rowCount || 0,
+  };
 }
