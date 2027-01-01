@@ -35,6 +35,7 @@ This repository is a multi-project workspace. Important areas:
 - Preferred local development flow: **Docker Compose**.
 - PostgreSQL runs from the official `postgres:18` image; Flyway runs as a short-lived Compose service to apply migrations before application services start.
 - Backend apps are expected to run with **nodemon** in development.
+  - `auth-backend/nodemon.json` watches only the server's sources, since the container also holds the auth frontend and its Vite dev server (#1635); `ethicapp/backend/nodemon.json` ignores `uploads/`. `ethicapp-student` and `management-console` run nodemon from `backend/`, so their frontends are outside what it watches.
 - Frontend apps for `auth-backend` and `ethicapp-student` are expected to run with **Vite**. So is the teacher app, `ethicapp/teacher-app`, whose dev server the `ethicapp` container's entrypoint starts on port 5176; NGINX proxies `/teacher/` to it with the WebSocket upgrade for HMR.
 - The PDF render worker runs as the `ethicapp-pdf-worker` Compose service using the same `ethicapp` image with `ETHICAPP_PROCESS_ROLE=pdf-render-worker`.
 
