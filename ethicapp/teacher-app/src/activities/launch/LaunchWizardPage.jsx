@@ -37,7 +37,7 @@ const DEFAULT_APIS = Object.freeze({
   externalServicesApi: defaultExternalServicesApi
 });
 
-// As the AngularJS search's debounce.
+// How long the search waits after the last keystroke.
 const SEARCH_DELAY_MS = 150;
 
 const HOME_SECTION = TEACHER_SECTIONS.find((section) => section.id === 'home');
@@ -70,13 +70,10 @@ function useStepScroll(step, ready, selectedId) {
 }
 
 /**
- * The launch wizard (#1581, epic #1503): the React port of the AngularJS
- * `#!/activities/new` and `#!/activities/new/:designId`
- * (launch-activity-wizard.controller.js, activity.new.html, the
- * `launch-design-preview` and `launch-activity-step` components; epic #965).
- * Step 1 chooses one of the teacher's launchable designs (ChooseDesignStep);
- * step 2 identifies the activity and launches it (LaunchActivityStep), then
- * opens its dashboard.
+ * The launch wizard (#1581, epic #1503, epic #965), at `/activities/new` and
+ * `/activities/new/:designId`. Step 1 chooses one of the teacher's launchable
+ * designs (ChooseDesignStep); step 2 identifies the activity and launches it
+ * (LaunchActivityStep), then opens its dashboard.
  *
  * It owns the wizard's state, so going back to step 1 and returning keeps the
  * search, the choice and the description. The step is in the URL

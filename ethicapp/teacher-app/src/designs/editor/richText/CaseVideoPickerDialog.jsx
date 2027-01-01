@@ -4,9 +4,7 @@ import ModalDialog from '../../../dashboard/corrections/ModalDialog.jsx';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 
 /**
- * "Insert a case video" (#1557, epic #1505), the port of the AngularJS
- * dialog (services/case-video-picker.service.js,
- * case-video-picker-modal.template.html, #787): the case's videos with their
+ * "Insert a case video" (#1557, epic #1505, #787): the case's videos with their
  * title, duration, channel, description and availability, from
  * `caseVideoChoices`. A video YouTube reports as private, not embeddable or
  * removed cannot be chosen; one without metadata can, with a notice.

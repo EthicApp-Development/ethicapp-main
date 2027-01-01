@@ -1,10 +1,8 @@
 // Characterization tests of the launch wizard: step 1's design list, search,
 // errors line and preview; step 2's description, earlier descriptions, time
 // mode and AI services switch; the launch, which lands on the React
-// dashboard, and what the wizard says when a launch request fails. Written
-// against the AngularJS wizard (`/home#!/activities/new`, epic #965) for
-// epic #1503, they run against the React wizard (`/teacher/activities/new`)
-// since its switch (#1581); only support/launch.js changed.
+// dashboard, and what the wizard says when a launch request fails, on
+// `/teacher/activities/new` (epic #965, #1581).
 //
 // Each test makes its own designs through the API, with titles unique to the
 // run, the project and the test, and finds them with the wizard's search.

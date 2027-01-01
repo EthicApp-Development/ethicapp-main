@@ -50,8 +50,8 @@ function TypeOption({ option, baseId, onChoose, buttonRef }) {
  * frame C of docs/design/design-editor/): it opens the picker of item types,
  * one option per type of the registry with a line on what the participant
  * does. A type not available yet says "Próximamente", and a type the phase
- * is full of says why with the AngularJS editor's limit note, which also
- * shows under the button; neither can be chosen. Choosing a type adds a
+ * is full of says why with the type's limit note, which also shows under
+ * the button; neither can be chosen. Choosing a type adds a
  * question of it at the end of the phase, selected, and its card focuses
  * its text. Escape closes the picker and goes back to the button.
  *

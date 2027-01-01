@@ -1,9 +1,8 @@
 import RichText from '@ethicapp/shared/rich-text/RichText.jsx';
 import { useTranslation } from '../../i18n/useTranslation.js';
 
-// An item's scale and justification, as the AngularJS activity-design
-// template lists them: "Poles · 1-7 · asks for a justification (Word
-// minimum: 20)". Only what the item has.
+// An item's scale and justification: "Poles · 1-7 · asks for a
+// justification (Word minimum: 20)". Only what the item has.
 function ItemDetails({ item }) {
   const { t } = useTranslation();
   const parts = [];

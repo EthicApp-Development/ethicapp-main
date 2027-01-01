@@ -79,15 +79,14 @@ function ImportStatus({ status, item, sizeValues }) {
 }
 
 /**
- * "Import my data" (#1582, epic #1503), a port of the AngularJS
- * `takeout-import-section` component (epic #1460): the notice says what an
+ * "Import my data" (#1582, epic #1503, epic #1460): the notice says what an
  * import adds and the package size limit; below it, the latest import's
  * progress, its failure or its summary, and the upload, offered when no
  * import runs, with the notice of a refused upload beside its buttons.
  * Status changes are announced politely; the summary is outside the live
  * region.
  *
- * The React profile page mounts it (#1583, ProfilePage.jsx).
+ * The profile page mounts it (#1583, ProfilePage.jsx).
  * @param {{ services?: { takeoutApi: object, casesApi: object, designsApi: object } }} props
  *     The APIs (takeoutServices.js), for tests.
  */

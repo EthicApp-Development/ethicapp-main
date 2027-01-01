@@ -3,10 +3,10 @@ import { RESTART_REASON_MAX_LENGTH } from './phaseRestartRules.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { reactHref } from '../../shell/navigation.js';
 
-// The parts the correction and restart dialogs share (#1534, epic #1502),
-// ports of the AngularJS fragments correction-error, phase-restart-impact,
-// correction-restart-confirm and correction-design-result, and of the note
-// and "Also apply to the original design" fields of each dialog.
+// The parts the correction and restart dialogs share (#1534, epic #1502):
+// the refusal, the restart's impact and confirmation, what reached the
+// design, and the note and "Also apply to the original design" fields of
+// each dialog.
 
 /**
  * Why the server refused a correction or a restart: correctionErrorView()

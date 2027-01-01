@@ -1,6 +1,6 @@
 // The profile page's API (#1583, epic #1503), over an API client
-// (src/api/apiClient.js). It sends what the AngularJS UserProfileService
-// sent, without the reCAPTCHA token the endpoints no longer ask for.
+// (src/api/apiClient.js). It sends no reCAPTCHA token: the endpoints no
+// longer ask for one.
 import { teacherApi } from '../api/teacherApi.js';
 
 export const PROFILE_PATH = '/users/profile';

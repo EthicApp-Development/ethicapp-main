@@ -1,17 +1,15 @@
 // What the saving controller does with a failed save (#1556, epic #1505).
 //
-// The AngularJS editor mapped the same refusals in
-// designSaveErrors.js (moved here in #1561), whose message
-// keys this reuses: designSaveErrorMessageKey() reads `{ status, data }` as
-// AngularJS's $http rejects, and the teacher app's ApiError keeps the same
-// answer as `{ status, body }`.
+// The message keys come from designSaveErrors.js:
+// designSaveErrorMessageKey() reads `{ status, data }`, so the ApiError's
+// `{ status, body }` is passed as `{ status, data: body }`.
 //
 // - 409 DESIGN_CHANGED (#1438): the design changed since the editor loaded
 //   it. Saving stops and the editor becomes read-only until it reloads.
 // - A network failure, an outage (502, 503, 504, or the edge's
 //   "unavailable") or another 5xx: the same save is tried again later.
-// - 404 CASE_NOT_AVAILABLE (#924): the editor clears the case, as AngularJS
-//   does, and saves without it.
+// - 404 CASE_NOT_AVAILABLE (#924): the editor clears the case and saves
+//   without it.
 // - 409 DESIGN_CASE_LOCKED (epic #1364): the editor puts back the stored case
 //   and language, locks them, and saves the rest.
 // - Anything else (INVALID_DESIGN_DOCUMENT, INVALID_SERVICE_CONFIGURATION,
@@ -31,7 +29,7 @@ export const SAVE_FAILURES = Object.freeze({
 
 // The bar's text after a refused case or language: the editor saves the
 // rest by itself, so it does not ask the teacher to save again as
-// AngularJS's save_design_case_locked does.
+// save_design_case_locked does.
 export const CASE_LOCKED_MESSAGE_KEY = 'design_editor_saving_case_locked';
 
 function isRetryable(error) {

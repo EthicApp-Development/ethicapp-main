@@ -1,5 +1,6 @@
-// Old links into the AngularJS teacher app, `/home#!<route>` (#1622, epic
-// #1506): bookmarks and links in e-mails; the teacher app itself builds none.
+// Old links, `/home#!<route>` (#1622, epic #1506): bookmarks and links in
+// e-mails from the former AngularJS teacher app, kept working for
+// compatibility; the teacher app itself builds none.
 // `GET /home` answers `302 /teacher/` (backend/controllers/teacher-home.js),
 // and the browser keeps the fragment across a redirect whose Location has
 // none, so such a link arrives as `/teacher/#!<route>`. Before the router
@@ -10,11 +11,11 @@
 // A hash route keeps its path, named parameters, query and anchor
 // (`#!/cases/7?tab=x#y` → `/teacher/cases/7?tab=x#y`).
 
-// The fragment of an AngularJS hash route: ngRoute's hashbang prefix.
+// The fragment of an old hash route: the `#!` prefix.
 export const LEGACY_HASH_PREFIX = '#!';
 
 // The teacher's home, where sign-in lands. A bare `#!` is the empty route,
-// which ngRoute sent to `/` as well.
+// which opened the home too.
 export const HOME_ROUTE = '/';
 
 // The Activities page; its query (`?tab=`, `?status=`, `?q=`) is kept.
@@ -24,7 +25,7 @@ export const LAUNCH_WIZARD_ROUTE = '/activities/new';
 export const LAUNCH_WIZARD_DESIGN_ROUTE = '/activities/new/:designId';
 // The activity dashboard.
 export const ACTIVITY_DASHBOARD_ROUTE = '/activities/:id';
-// An activity's reports page. Its AngularJS route was
+// An activity's reports page. Its old hash route was
 // `/activities/:session_id/reports`; a route matches by its shape, so the
 // entry names the parameter as the React route does.
 export const ACTIVITY_REPORTS_ROUTE = '/activities/:id/reports';
@@ -48,10 +49,8 @@ export const CASE_EDITOR_ROUTE = '/cases/:id/edit';
 export const CASE_VIEW_ROUTE = '/cases/:id';
 
 /**
- * The AngularJS hash routes that became React pages, as
- * `{ hashRoute, reactRoute }`:
- * - `hashRoute`: the route after `#!`, as ngRoute registered it
- *   (`/designs/:id`);
+ * The old hash routes that have a React page, as `{ hashRoute, reactRoute }`:
+ * - `hashRoute`: the route after `#!` (`/designs/:id`);
  * - `reactRoute`: the React route below /teacher/ that replaces it, with the
  *   same named parameters (`/designs/:id`).
  * The first entry that matches wins.
@@ -74,15 +73,14 @@ export const LEGACY_HASH_ROUTES = Object.freeze([
   CASE_VIEW_ROUTE
 ].map((route) => Object.freeze({ hashRoute: route, reactRoute: route })));
 
-// The AngularJS error pages, `/error/:errorCode` and
-// `/error/:errorCode/:backSteps`. The React app has no error route, so they
-// open the home.
+// The old error pages, `/error/:errorCode` and `/error/:errorCode/:backSteps`.
+// The React app has no error route, so they open the home.
 const ERROR_ROUTE = /^\/error(?:\/|$)/;
 
 const PARAMETER = /^:(\w+)$/;
 
 /**
- * The parts of an AngularJS hash route, or null when `hash` is not one:
+ * The parts of an old hash route, or null when `hash` is not one:
  * `#!/cases/7?tab=x#y` → `{ path: '/cases/7', search: '?tab=x', anchor: '#y' }`.
  * The parts stay as the URL has them, percent-encoded.
  * @param {string} hash a location's `hash`
@@ -107,8 +105,8 @@ export function parseLegacyHash(hash) {
 }
 
 // The named parameters of `path` for `route`, as the URL has them, or null
-// when `route` does not match it. One trailing slash is ignored, as ngRoute
-// sent `/cases/` to `/cases`.
+// when `route` does not match it. One trailing slash is ignored, as the old
+// links opened `/cases/` as `/cases`.
 function matchRoute(route, path) {
   const trimmed = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
   const routeSegments = route.split('/');
@@ -142,7 +140,7 @@ function fillRoute(route, params) {
 
 /**
  * The React route, below /teacher/ and with its query and anchor, that an
- * AngularJS hash route names, or null when `hash` is not one.
+ * old hash route names, or null when `hash` is not one.
  * - A route of the table gives its React route, with its parameters.
  * - An error page (`/error/404`) gives the home, without its query.
  * - Any other route keeps its path, so that the router handles it as any
@@ -170,7 +168,7 @@ export function reactRouteForLegacyHash(hash, routes = LEGACY_HASH_ROUTES) {
 }
 
 /**
- * Replaces a URL of the app whose fragment is an AngularJS hash route with the
+ * Replaces a URL of the app whose fragment is an old hash route with the
  * React URL it names, without a new history entry. Call it before the router
  * reads the location.
  * @param {{ location: Location, history: History, basename: string }} browser

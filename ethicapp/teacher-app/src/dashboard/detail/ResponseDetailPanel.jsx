@@ -1,7 +1,6 @@
 // The response detail side panel of the activity dashboard (#1531, epic
-// #1502), frames D to F of docs/design/teacher-activity-dashboard/: the
-// React port of the AngularJS `response-detail-panel`. A row of the response
-// table opens it next to the table, which stays visible and live; it shows
+// #1502), frames D to F of docs/design/teacher-activity-dashboard/. A row of
+// the response table opens it next to the table, which stays visible and live; it shows
 // one participant's answers, or one group's answers and chat.
 import { useEffect, useId, useRef } from 'react';
 import { phaseResponseCounts } from '../state/activityDashboard.js';

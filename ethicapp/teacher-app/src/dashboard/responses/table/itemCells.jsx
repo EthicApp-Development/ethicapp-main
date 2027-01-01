@@ -3,7 +3,7 @@
 // Each item type declares its two cells as `cell` in the dashboard's item
 // view registry (../../itemViews/registry.js, #1532); a type without cells of
 // its own gets the plain value, and a type the dashboard cannot show yet says
-// so, as the AngularJS tables do.
+// so.
 import { itemCells } from '../../itemViews/registry.js';
 
 /** A participant's answer to `item` (a phaseItems() entry) in their row. */

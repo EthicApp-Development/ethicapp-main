@@ -8,8 +8,8 @@ const MODE_KEYS = Object.freeze({
   individual: 'activity_bar_phase_mode_individual'
 });
 
-// The phase's parameters, as the AngularJS activity-design template lists
-// them under "Features". The team rows only in a team phase.
+// The phase's parameters, listed under "Features". The team rows only in a
+// team phase.
 function PhaseParameters({ parameters }) {
   const { t } = useTranslation();
   const rows = [
@@ -46,7 +46,7 @@ function PhaseParameters({ parameters }) {
  * its parameters, its instructions and its items, corrected items marked.
  * `phase` is an entry of activityDesignView's `phases`
  * (dashboard/tabs/activityDesignView.js). Items of a type the dashboard cannot
- * show yet are counted instead, as in the AngularJS tab.
+ * show yet are counted instead.
  *
  * With `actions` (DesignTab), the phase says what it takes while the
  * activity runs, and shows "Edit questions", "Edit" on its instructions and

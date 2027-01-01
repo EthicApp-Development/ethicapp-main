@@ -1,8 +1,6 @@
 // The teacher's activities (#1578, epic #1503): the client the Activities
 // page, the launch wizard, the reports page and the home share, over the
-// teacher app's API client (src/api/apiClient.js). It ports what the
-// AngularJS ActivityCatalogService and ActivityReportsService sent, request
-// for request:
+// teacher app's API client (src/api/apiClient.js). Its requests:
 //
 // - GET /activities, the list (controllers/activities/activities-teacher.js);
 // - POST /sessions then POST /activities, the launch, with the same bodies;
@@ -12,9 +10,8 @@
 //
 // Methods resolve the useful part of the answer. A refused request rejects
 // with the client's ApiError (its `status`, `code` and `kind`); an answer of
-// another shape rejects with an Error. The AngularJS catalog answered an
-// empty list when GET /activities failed; here the page decides what a
-// failure shows.
+// another shape rejects with an Error. A failed GET /activities rejects too,
+// so the page decides what a failure shows.
 import { launchSessionFields } from '../../designs/model/listedDesign.js';
 import { reportItemTypes, reportsUrl } from '../model/activityReportDownloads.js';
 import { teacherApi } from '../../api/teacherApi.js';
@@ -27,12 +24,11 @@ export const LAUNCH_STAGES = Object.freeze({
 });
 
 /**
- * A failed launch (#972), as the AngularJS LaunchActivityError: which
- * request failed (`stage`), its HTTP `status` (null without a response or
- * for an answer of another shape) and the server's error `code`, if any.
- * `sessionId` is the session POST /sessions created when the activity
- * request failed, null otherwise: that session stays behind, as it does
- * today. `cause` is the ApiError or Error the request rejected with.
+ * A failed launch (#972): which request failed (`stage`), its HTTP `status`
+ * (null without a response or for an answer of another shape) and the server's
+ * error `code`, if any. `sessionId` is the session POST /sessions created when
+ * the activity request failed, null otherwise: that session stays behind, as it
+ * does today. `cause` is the ApiError or Error the request rejected with.
  */
 export class LaunchActivityError extends Error {
   constructor(stage, cause, { sessionId = null } = {}) {
@@ -88,11 +84,10 @@ export function createActivitiesApi(api) {
     },
 
     /**
-     * Launches an activity from `design`, a design as GET /designs/:id
-     * answers it, in two requests, as the AngularJS catalog does: POST
-     * /sessions with the design's title and type, `description` as given
-     * (the caller trims it, as the wizard does) and an empty
-     * `additionalConfig`; then POST /activities with the session and the
+     * Launches an activity from `design`, a design as GET /designs/:id answers
+     * it, in two requests: POST /sessions with the design's title and type,
+     * `description` as given (the caller trims it, as the wizard does) and an
+     * empty `additionalConfig`; then POST /activities with the session and the
      * design (activityLaunchBody).
      *
      * Resolves `{ sessionId, activity }`, the activity as POST /activities

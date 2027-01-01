@@ -11,8 +11,7 @@
 // leaves out, and the group has a closed and an open chat room, of which
 // the phases, the descriptor and the group responses name the open one.
 // Each endpoint reads the latest iteration, carries none of the v1 fields
-// the AngularJS dashboard read before #1378 (#1380 removed them), and
-// answers another teacher as an unknown id.
+// that #1380 removed, and answers another teacher as an unknown id.
 //
 // The Redis cache client's get, set and del are replaced by an in-memory map.
 // Run with `npm run test:integration`, setting ETHICAPP_INTEGRATION_DATABASE_URL

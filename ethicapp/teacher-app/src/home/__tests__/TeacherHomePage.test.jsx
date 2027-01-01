@@ -204,8 +204,7 @@ describe('TeacherHomePage', () => {
       .toEqual([' · Finished 3', ' · Finished 2', ' · Finished 1']);
     expect(within(finishedSection()).getByText('activities_showing[3,3]')).toBeInTheDocument();
 
-    // As on the AngularJS home, the restored activity is back in the
-    // finished section, so the notice has no "Ver en Terminadas".
+    // The restored activity is back in the finished section, so the notice has no "Ver en Terminadas".
     fireEvent.click(within(notice()).getByRole('button', { name: 'activities_notice_undo' }));
     await waitFor(() => expect(notice()).toHaveTextContent('activities_notice_restored[Ética · Finished 4]'));
     expect(within(notice()).queryByRole('button', { name: 'activities_notice_show_finished' })).not.toBeInTheDocument();

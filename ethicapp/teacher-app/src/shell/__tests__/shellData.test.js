@@ -69,7 +69,7 @@ describe('createShellDataSource', () => {
 });
 
 describe('displayNameOf', () => {
-  it('prefers the first and last name, as the AngularJS shell does', () => {
+  it('prefers the first and last name', () => {
     expect(displayNameOf({ firstname: 'Ana', lastname: 'Pérez', name: 'apz' })).toBe('Ana Pérez');
     expect(displayNameOf({ firstname: ' ', lastname: '', name: 'apz' })).toBe('apz');
     expect(displayNameOf({ firstname: 'Ana' })).toBe('Ana');

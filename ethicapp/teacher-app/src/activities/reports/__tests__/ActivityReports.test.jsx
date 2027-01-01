@@ -104,7 +104,7 @@ describe('ActivityReports', () => {
     expect(screen.getByText(t('activity_reports_include_superseded_help'))).toBeInTheDocument();
   });
 
-  it('opens the AngularJS page\'s server URLs in a new tab, with what restarts replaced once asked', async () => {
+  it('opens the server URLs in a new tab, with what restarts replaced once asked', async () => {
     const { t } = renderReports();
     const parts = page(t);
     fireEvent.click(parts.consent());
@@ -186,7 +186,7 @@ describe('ActivityReports', () => {
     expect(api.list).not.toHaveBeenCalled();
   });
 
-  it('reads the route id as the AngularJS page did: a positive integer', () => {
+  it('reads the route id as a positive integer', () => {
     expect(reportsSessionId('42')).toBe(42);
     for (const id of ['0', '-1', '1.5', 'abc', '', undefined, '99999999999999999999']) {
       expect(reportsSessionId(id), String(id)).toBeNull();

@@ -1,7 +1,7 @@
 // What the teacher shell reads from the server (#1511, epic #1501):
 //
 // - the profile, `GET /users/profile`: the name, the top bar's avatar and the
-//   preferred locale, as the AngularJS shell's ProfileController reads them;
+//   preferred locale;
 // - the session flags, `GET /users/session`: the role, and whether an
 //   administrator impersonates the teacher.
 //
@@ -71,8 +71,7 @@ export function displayNameOf(profile) {
 
 /**
  * The top bar's avatar, with a token that changes on each page load and on
- * each saved profile, as the AngularJS shell adds one, so that a new picture
- * shows after an upload.
+ * each saved profile, so that a new picture shows after an upload.
  */
 export function topbarAvatarOf(profile, cacheToken) {
   const url = profile?.profile_image_topbar_path || DEFAULT_TOPBAR_AVATAR;

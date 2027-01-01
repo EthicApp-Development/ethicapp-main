@@ -1,8 +1,7 @@
 // The endpoints the dashboard's Caso tab reads (#1530, epic #1502), over the
-// teacher app's API client (src/api/apiClient.js). They replace the
-// AngularJS dashboard's reads through CasesCatalogService.getCaseById and
-// getCaseDocumentProcessing, with the same answers. Protected uploads keep their own authorization: the case's
-// PDF and rendered pages are links the browser follows.
+// teacher app's API client (src/api/apiClient.js): the case and the state of
+// its document's rendering. Protected uploads keep their own authorization:
+// the case's PDF and rendered pages are links the browser follows.
 import { teacherApi } from '../../api/teacherApi.js';
 
 function invalidAnswer(path) {

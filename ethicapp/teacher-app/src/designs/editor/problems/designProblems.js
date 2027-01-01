@@ -5,8 +5,8 @@
 //
 // - Completeness errors (`{ code, path, phaseKey?, itemKey? }`,
 //   backend/helpers/design-validation.js) are placed on the document as it
-//   is now and worded by designErrorView.js (the AngularJS editor's), with
-//   today's translation keys. An error about a phase or a question that is
+//   is now and worded by designErrorView.js, with the catalogs' translation
+//   keys. An error about a phase or a question that is
 //   gone is dropped.
 // - Typing problems (`state.typingProblems`): fields holding a value the
 //   server would refuse, which hold saving (src/designs/README.md, "Typing

@@ -29,9 +29,8 @@ function useLanguages(designsApi, uiLocale) {
 }
 
 /**
- * Creating a design (#1553, epic #1505) at /teacher/designs/new: the React
- * port of the AngularJS page `#!/designs/new` (CreateDesignController,
- * design.new.html). A short form: the title and the language are required,
+ * Creating a design (#1553, epic #1505) at /teacher/designs/new. A short
+ * form: the title and the language are required,
  * the case is optional (decision of 2026-12-29), and tags. `?caseId=`
  * preselects a case (#1019). Creating opens the new design in the editor.
  *

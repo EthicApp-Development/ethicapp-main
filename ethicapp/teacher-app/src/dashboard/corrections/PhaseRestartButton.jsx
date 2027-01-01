@@ -7,11 +7,11 @@ import { correctionsApi } from './correctionsApi.js';
 import PhaseRestartDialog from './PhaseRestartDialog.jsx';
 
 /**
- * "Restart phase" in the activity bar (#1534, epic #1502), the AngularJS
- * `activity-controls` restart: it opens PhaseRestartDialog for the phase in
- * progress, one at a time (the modal dialog makes the page inert, so the
- * button keeps the focus to return to), and says in a toast that the phase restarted, or
- * that it was already restarted. Nothing without a phase in progress.
+ * "Restart phase" in the activity bar (#1534, epic #1502): it opens
+ * PhaseRestartDialog for the phase in progress, one at a time (the modal dialog
+ * makes the page inert, so the button keeps the focus to return to), and says
+ * in a toast that the phase restarted, or that it was already restarted.
+ * Nothing without a phase in progress.
  *
  * `onToast` shows a message in the dashboard's toasts (useDashboardToasts).
  */

@@ -293,8 +293,9 @@ router.post("/activities", async (req, res) => {
 // The latest iteration of each participant's response to each item instance
 // that is not superseded, grouped by phase (#1374):
 // `{ phases: [{ phaseId, phaseNumber, phase_number, responses }] }`, in phase
-// order. helpers/teacher-activity-responses.js documents a response and the
-// v1 fields it keeps for the AngularJS dashboard.
+// order. helpers/teacher-activity-responses.js documents a response.
+// `phase_number` repeats `phaseNumber` for older clients; the teacher app
+// reads `phaseNumber`.
 router.get("/activities/:session_id/responses", async (req, res) => {
     if (!requireRole(req, res, "P")) {
         return;

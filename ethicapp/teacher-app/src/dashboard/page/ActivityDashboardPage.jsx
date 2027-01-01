@@ -41,9 +41,9 @@ function sessionIdOf(param) {
 }
 
 /**
- * The activity dashboard (#1527, epic #1502), route `activities/:id`: the
- * React port of the AngularJS `#!/activities/:id`. It opens the activity's
- * store (src/dashboard/state/) and lays out its parts with DashboardLayout.
+ * The activity dashboard (#1527, epic #1502), route `activities/:id`. It
+ * opens the activity's store (src/dashboard/state/) and lays out its parts
+ * with DashboardLayout.
  */
 export default function ActivityDashboardPage() {
   const { id } = useParams();
@@ -78,7 +78,7 @@ function ActivityDashboard({ sessionId }) {
   // The design's case (07/12): the Caso tab shows it, and is left out without one.
   const activityCase = useActivityCase(store);
 
-  // Another tab closes the panel, as in the AngularJS dashboard.
+  // Another tab closes the panel.
   const { close: closeDetail, closeOnPhaseTransition: closeDetailOnTransition } = detail;
   const selectMainTab = useCallback((tab) => {
     setMainTab(tab);

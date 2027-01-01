@@ -3,12 +3,11 @@
 // messages; the publication dialog; YouTube videos and Google documents
 // through their previews, their order and the limit; the AI analysis
 // options at creation; editing a case, the lock on a case an activity used,
-// and replacing the PDF. Written against the AngularJS forms for epic #1504
-// (#1601), they run against the React pages `/teacher/cases/new` and
-// `/teacher/cases/:id/edit` since #1608, with support/case-form.js changed
-// and with what the prototype's decisions (#1603, docs/design/case-editor/)
-// change: no "includes videos/documents" checkboxes, creating lands on the
-// new case's view, and a case an activity used keeps its sharing editable.
+// and replacing the PDF, on the pages `/teacher/cases/new` and
+// `/teacher/cases/:id/edit` (#1601, #1608), with the prototype's decisions
+// (#1603, docs/design/case-editor/): no "includes videos/documents"
+// checkboxes, creating lands on the new case's view, and a case an activity
+// used keeps its sharing editable.
 //
 // YouTube and Google are never reached: their support, their previews and
 // the saves that carry videos or documents are answered by
@@ -124,8 +123,8 @@ test.describe("creating a case", () => {
         expect(processing.pageCount).toBe(2);
     });
 
-    // AngularJS returned to the Cases page after creating a case; the React
-    // page opens the new case's view (decision of 2026-12-31, #1608).
+    // Creating a case opens the new case's view (decision of 2026-12-31,
+    // #1608).
     test("after creating a case, the teacher lands on its view", async ({
         page, t, teacherApi,
     }, testInfo) => {
@@ -184,9 +183,8 @@ test.describe("creating a case", () => {
         expect(saves).toEqual([]);
     });
 
-    // AngularJS's own email check emptied the model of an address without
-    // "@", so its form called a filled email field missing instead of
-    // invalid (`case-author-editor`). The React form (#1607) calls it invalid.
+    // A filled email field without "@" is invalid, and the form says so
+    // instead of calling the field missing (#1607).
     test("an email without @ is called invalid, not missing", async ({ page, t }) => {
         const form = new TeacherCaseForm(page, t);
         await form.openNew();
@@ -198,9 +196,8 @@ test.describe("creating a case", () => {
             .toHaveCount(0);
     });
 
-    // The AngularJS tag selector showed a search's results only at the next
-    // digest, so the last letters typed showed no suggestion, or an earlier
-    // search's. The React TagSelector (#1607) shows them as they come.
+    // The tag selector shows a search's results as they come, so the last
+    // letters typed get their own suggestions (#1607).
     test("typing a tag's first letters suggests it", async ({
         page, t, appLocale, teacherApi,
     }) => {

@@ -59,10 +59,8 @@ function ActivitiesTabs({ activeTab, counts, loaded }) {
 }
 
 /**
- * The Activities page (#1579, epic #1503) at /teacher/activities: the React
- * port of the AngularJS page `#!/activities` (ActivitiesPageController,
- * activity.index.html, epic #1046), which follows
- * docs/design/activities-index/. Its tabs are "En curso", "Terminadas" and
+ * The Activities page (#1579, epic #1503, epic #1046) at
+ * /teacher/activities, which follows docs/design/activities-index/. Its tabs are "En curso", "Terminadas" and
  * "Archivadas", kept in the URL with the search and the status filter of
  * "En curso" (useActivitiesQuery). Each row has one visible action and a
  * "⋯" menu, whose notices follow (useActivityRowActions). A teacher with no

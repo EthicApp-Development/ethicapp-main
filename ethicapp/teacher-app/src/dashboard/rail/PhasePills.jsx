@@ -6,12 +6,11 @@ import PhaseRowStatus from './PhaseRowStatus.jsx';
 import { isSelectedRow } from './railData.js';
 import './dashboard-rail.scss';
 
-// The phase navigator below 1200 px (#1528, epic #1502), above the main
-// tabs: one pill per phase of the design, the current one with a dot and
-// its answered count, the earlier ones with a check, as the AngularJS
-// phase-pills. The row scrolls sideways when the pills do not fit, and the
-// selected pill is brought into view whenever the selection changes, as when
-// the next phase starts.
+// The phase navigator below 1200 px (#1528, epic #1502), above the main tabs:
+// one pill per phase of the design, the current one with a dot and its answered
+// count, the earlier ones with a check. The row scrolls sideways when the pills
+// do not fit, and the selected pill is brought into view whenever the selection
+// changes, as when the next phase starts.
 export default function PhasePills({ store, selectedPhaseId, onSelectPhase }) {
   const { t } = useTranslation();
   const rows = usePhaseNavigatorRows(store);

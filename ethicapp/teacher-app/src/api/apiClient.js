@@ -1,17 +1,15 @@
 // The teacher app's API client (#1510, epic #1501), on fetch.
 //
-// It calls the ethicapp backend on the same origin, as the AngularJS app's
-// $http does: the session cookie goes with every call (`credentials:
-// 'same-origin'`), with $http's default Accept header and, for a JSON body,
-// its Content-Type. The backend needs no other header: there is no CSRF token
-// and $http sends no X-Requested-With. The NGINX edge tells an API call from
+// It calls the ethicapp backend on the same origin: the session cookie goes
+// with every call (`credentials: 'same-origin'`), with one Accept header
+// (ACCEPT_HEADER) and, for a JSON body, its Content-Type. The backend needs
+// no other header: there is no CSRF token and no X-Requested-With. The NGINX edge tells an API call from
 // a page navigation by Sec-Fetch-Mode, which the browser sets for fetch.
 //
 // A successful call resolves to the parsed body: JSON, text, or null for an
 // empty answer. A failed one rejects with an ApiError (apiError.js). An
 // expired session also calls `onExpired` once per failed call, except for
-// the auth endpoints, which answer their own 401s, as in the AngularJS app's
-// session expiry interceptor.
+// the auth endpoints, which answer their own 401s.
 //
 // `upload` sends a body on XMLHttpRequest instead, because fetch reports no
 // upload progress (the takeout import, #1582). It answers as the other calls
@@ -24,7 +22,7 @@ import {
   readErrorMessage
 } from './apiError.js';
 
-// $http's default Accept header for every method.
+// The Accept header of every call, whatever the method.
 export const ACCEPT_HEADER = 'application/json, text/plain, */*';
 export const JSON_CONTENT_TYPE = 'application/json;charset=utf-8';
 
@@ -52,8 +50,7 @@ function isJson(contentType) {
   return /\bjson\b/i.test(contentType);
 }
 
-// Bodies fetch sends as they are: the browser sets their Content-Type, as
-// $http does for FormData when the caller unsets it.
+// Bodies fetch sends as they are: the browser sets their Content-Type.
 function isRawBody(body) {
   return typeof body === 'string' ||
     body instanceof FormData ||

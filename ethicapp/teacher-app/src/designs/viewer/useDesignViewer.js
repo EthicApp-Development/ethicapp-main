@@ -1,6 +1,5 @@
 // What the design viewer reads (#1554, epic #1505): the design as GET
-// /designs lists it, as the AngularJS viewer finds it (DesignCatalogService
-// .getDesignById), so the summary has its tags, author, lineage and case;
+// /designs lists it, so the summary has its tags, author, lineage and case;
 // the teacher's activities, for "In use · n activities"; the languages, for
 // the language's name; and the design's case on its own, for the videos of
 // the phase texts. Only the design is required: the others leave their part

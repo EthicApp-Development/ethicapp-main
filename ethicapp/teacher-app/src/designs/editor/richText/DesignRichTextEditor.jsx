@@ -15,8 +15,7 @@ import './design-rich-text.scss';
  * the editor is not read-only, the toolbar offers "Insert a case video",
  * which opens CaseVideoPickerDialog; the video cards show each video's
  * duration, and warn about a video the case does not hold or YouTube reports
- * unavailable (`embeddedVideoStatus`), as the AngularJS rich-text-editor
- * component does.
+ * unavailable (`embeddedVideoStatus`).
  *
  * Props: `store` and `state` (the editor's), then RichTextEditor's own:
  * `ref`, `text`, `contentType`, `onChange({ text, contentType })`, `label`,

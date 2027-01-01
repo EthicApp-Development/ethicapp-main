@@ -33,12 +33,11 @@ function ScalePreview({ points }) {
  * the card and what goes in the inspector" of docs/design/design-editor/):
  * what the participant reads. The question, with the design's rich text
  * field; the left and right poles, which wrap; and a preview of the scale,
- * whose points the inspector sets. Empty texts are marked, as the AngularJS
- * editor marks them; whether the question is complete is the server's to
+ * whose points the inspector sets. Empty texts are marked; whether the question is complete is the server's to
  * say: its errors show under each field, which is where "Ir" goes for them
  * (problems/, #1559).
  *
- * The question text is stored as the AngularJS sd-item-editor stores it:
+ * The question text is stored as existing designs hold it:
  * `q_text` with `q_text_content_type` "text/markdown" once edited (#767);
  * the poles trimmed (PoleField). A question just added gets the focus.
  *

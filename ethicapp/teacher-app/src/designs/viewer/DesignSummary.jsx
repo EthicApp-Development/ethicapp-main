@@ -79,9 +79,8 @@ function SummaryActions({ summary, onOpen, onRestore, restoring }) {
 }
 
 /**
- * The design's summary in the viewer (#1554, epic #1505), the port of the
- * AngularJS `design-item` card of the design view: its status, with the
- * sentence that explains it; who wrote another teacher's design; its case,
+ * The design's summary in the viewer (#1554, epic #1505): its status, with
+ * the sentence that explains it; who wrote another teacher's design; its case,
  * language, tags, license, visibility, creation date, phases, planned
  * duration and lineage; and, for the teacher's own design, "Launch
  * activity" and the action the library offers for its state

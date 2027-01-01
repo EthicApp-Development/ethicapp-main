@@ -70,9 +70,8 @@ function useComposingSignal({ chatRoomId, live }) {
 }
 
 /**
- * A group's chat in the response detail panel (#1531), the port of the
- * AngularJS `teacher-group-chat`: the transcript, the replies and, while the
- * teacher can write, the composer. An AI agent's Markdown message renders as
+ * A group's chat in the response detail panel (#1531): the transcript, the
+ * replies and, while the teacher can write, the composer. An AI agent's Markdown message renders as
  * Markdown; every other message is plain text (decision I of #1364).
  * @param {{
  *   messages: Array<object>,

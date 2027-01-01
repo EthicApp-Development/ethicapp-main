@@ -1,12 +1,10 @@
 // The endpoints the dashboard's rail reads (#1528, epic #1502), over the
-// teacher app's API client (src/api/apiClient.js). They are what the
-// AngularJS rail read through ActivityCatalogService.getLaunchNotice,
-// TutorModesService, ExternalServicesCatalogService and
-// CasesCatalogService.getCaseByDesignId, with the same answers.
+// teacher app's API client (src/api/apiClient.js): the launch notice, the
+// tutor modes, the AI services and their instance configurations, and the
+// design's case.
 import { teacherApi } from '../../api/teacherApi.js';
 
-// How long the rail reuses a service's instance configuration, as the
-// AngularJS read-only views do (#757).
+// How long the rail reuses a service's instance configuration (#757).
 export const INSTANCE_CONFIGURATION_TTL_MS = 60 * 1000;
 
 function invalidAnswer(path) {

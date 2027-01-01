@@ -1,8 +1,7 @@
 // A phase's AI services as the "AI services" card lists them (#1528, epic
 // #1502): one entry per enabled service, with its name in the UI language,
-// a one-line digest of its settings and what its details show. The same
-// reading as the AngularJS phase-external-services-summary component, over
-// the helpers of serviceConfigurationSummary.js.
+// a one-line digest of its settings and what its details show, over the
+// helpers of serviceConfigurationSummary.js.
 import {
   compactSettingsLine,
   phaseEnabledServiceIds,

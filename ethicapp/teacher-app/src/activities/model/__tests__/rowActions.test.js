@@ -1,6 +1,5 @@
 // @vitest-environment node
-// What each row action does, as the AngularJS ActivityRowActionsService
-// (#1578).
+// What each row action does (#1578).
 import { describe, expect, it } from 'vitest';
 import { ROW_ACTION_KINDS, activityTables, rowActionPlan, rowActionTarget } from '../index.js';
 import { ARCHIVED, BARE, FINISHED, IN_PROGRESS, TABLE_OPTIONS } from './modelFixtures.js';

@@ -1,6 +1,5 @@
 // "+1 min" of the phase timer (#1115, #1527): the endpoint and what its
-// answer does to the activity store, as the AngularJS
-// ActivityStateService.extendPhaseClock does.
+// answer does to the activity store.
 
 /**
  * Adds one minute to the phase's deadline. `expectedEndsAt` is the kept

@@ -7,7 +7,6 @@ import {
   isPhaseDurationEnabled,
   isValidPhaseDuration,
   phaseDurationErrors,
-  phaseDurationSwitch,
   plannedDesignDuration,
   plannedDesignDurationText,
   plannedDurationListText,
@@ -25,7 +24,7 @@ describe('isValidPhaseDuration (#1107)', () => {
   });
 });
 
-describe('setPhaseDurationEnabled and phaseDurationSwitch (#1107)', () => {
+describe('setPhaseDurationEnabled (#1107)', () => {
   it('turning the duration on sets 10 minutes', () => {
     const phase = { mode: 'individual' };
 
@@ -53,21 +52,9 @@ describe('setPhaseDurationEnabled and phaseDurationSwitch (#1107)', () => {
     assert.equal(JSON.stringify(phase), JSON.stringify({ mode: 'individual' }));
   });
 
-  it('the switch reads and writes the phase as a getter-setter', () => {
-    const phase = {};
-    const durationSwitch = phaseDurationSwitch(phase);
-
-    assert.equal(durationSwitch(), false);
-    assert.equal(durationSwitch(true), true);
-    assert.equal(phase.durationMinutes, 10);
-    assert.equal(durationSwitch(), true);
-    assert.equal(durationSwitch(false), false);
-    assert.equal(Object.hasOwn(phase, 'durationMinutes'), false);
-  });
-
-  it('the switch stays on while the field is empty or invalid', () => {
+  it('a phase stays timed while the field is empty or invalid', () => {
     for (const minutes of [null, undefined, 0]) {
-      assert.equal(phaseDurationSwitch({ durationMinutes: minutes })(), true,
+      assert.equal(isPhaseDurationEnabled({ durationMinutes: minutes }), true,
         JSON.stringify(minutes));
     }
   });

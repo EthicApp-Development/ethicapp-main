@@ -1,8 +1,6 @@
-// The activity dashboard as a teacher sees it: the React page
-// `/teacher/activities/:id` (epic #1502, #1535), which replaced the AngularJS
-// `/home#!/activities/:id`, now a redirect to it. Found by role and
-// accessible name in the project's locale, as the tests were first written
-// against the AngularJS page.
+// The activity dashboard as a teacher sees it: `/teacher/activities/:id`
+// (epic #1502, #1535), which an old `/home#!/activities/:id` link also opens.
+// Elements are found by role and accessible name in the project's locale.
 import { expect } from "@playwright/test";
 
 /** The React dashboard's path for an activity. */

@@ -3,10 +3,9 @@ import { sessionExpiry } from './sessionExpiry.js';
 import { useSessionExpiry } from './useSessionExpiry.js';
 
 /**
- * The notice shown while the redirect to sign-in is pending, with the
- * AngularJS app's keys (`session_expired_notice`,
- * `session_expired_sign_in_now`) and its link to sign in at once. The shell
- * (#1511) renders it once for the page.
+ * The notice shown while the redirect to sign-in is pending
+ * (`session_expired_notice`, `session_expired_sign_in_now`), with a link to
+ * sign in at once. The shell (#1511) renders it once for the page.
  * @param {{ flow?: ReturnType<import('./sessionExpiry.js').createSessionExpiryFlow> }} props
  */
 export default function SessionExpiredNotice({ flow = sessionExpiry }) {

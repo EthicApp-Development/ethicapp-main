@@ -14,7 +14,7 @@ import TableFooter from './TableFooter.jsx';
 import { useDebouncedValue } from './useDebouncedValue.js';
 import { useVisibleCount } from './useVisibleCount.js';
 
-// As the AngularJS page's `ng-model-options="{ debounce: 150 }"`.
+// How long typing pauses before the shared designs' search applies.
 const SHARED_SEARCH_DEBOUNCE_MS = 150;
 
 function ImportAction({ row, busy, onImport }) {

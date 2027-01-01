@@ -1,6 +1,5 @@
-// The design viewer (#1554, epic #1505): the React port of the AngularJS
-// `#!/designs/:id`, its summary and actions, and the design phase by phase
-// with each phase's AI services.
+// The design viewer (#1554, epic #1505): its summary and actions, and the
+// design phase by phase with each phase's AI services.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeApis, renderViewer } from './viewerTestSupport.jsx';

@@ -18,11 +18,10 @@ import { DESIGN_REFUSAL_CODES, isDesignRefusal } from '../api/designRefusals.js'
 import { legacyErrorShape } from './libraryServices.js';
 
 /**
- * The library's data and its row actions (#1553, epic #1505), as the
- * AngularJS DesignsPageController keeps them: the designs (GET /designs) and
- * the teacher's activities (GET /activities), the tables built from them by
- * designsTable.js and designsSharedTable.js, which designs have an action
- * running, and the actions, each of which reports with `showNotice`.
+ * The library's data and its row actions (#1553, epic #1505): the designs (GET
+ * /designs) and the teacher's activities (GET /activities), the tables built
+ * from them by designsTable.js and designsSharedTable.js, which designs have an
+ * action running, and the actions, each of which reports with `showNotice`.
  *
  * @param {object} services - `{ designsApi, activitiesApi }`.
  * @param {(notice: object) => void} showNotice

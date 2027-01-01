@@ -55,8 +55,8 @@ function selectAll(textbox) {
   fireEvent.keyDown(textbox, { key: 'a', ...MOD });
 }
 
-// What the AngularJS editor saves for `text` once a video is inserted at its
-// end: the same helpers, with the video's paragraph after the text.
+// What the shared helpers save for `text` once a video is inserted at its
+// end: the text, then the video's paragraph.
 function savedWithVideoAtEnd(text, contentType) {
   const saved = markdownFromDoc(docFromText(schema, text, contentType));
   const video = videoMarkdown(VIDEO_ID, 'Intro');
@@ -79,7 +79,7 @@ describe('RichTextEditor', () => {
     expect(screen.queryByRole('button', { name: 'Insert a case video' })).toBeNull();
   });
 
-  it('writes bold, italic and cleared text as the AngularJS editor does', () => {
+  it('writes bold, italic and cleared text as Markdown', () => {
     const { textbox, onChange } = renderEditor({ text: 'Hola', contentType: MARKDOWN });
 
     selectAll(textbox);
@@ -112,7 +112,7 @@ describe('RichTextEditor', () => {
     expect(lastChange(onChange).text).toBe('Uno\n\nDos');
   });
 
-  it('loads links as their text and saves them so, as the AngularJS editor does', () => {
+  it('loads links as their text and saves them so', () => {
     const { textbox, onChange } = renderEditor({
       text: 'Lee [el **caso**](https://example.org/caso) antes.',
       contentType: MARKDOWN
@@ -124,7 +124,7 @@ describe('RichTextEditor', () => {
   });
 
   it.each(cases.map((fixture) => [fixture.name, fixture]))(
-    'saves the shared fixture "%s" with a video inserted as the AngularJS editor does',
+    'saves the shared fixture "%s" with a video inserted as the shared helpers do',
     async (_name, fixture) => {
       const pickVideo = vi.fn(async () => ({ videoId: VIDEO_ID, title: 'Intro' }));
       const { onChange } = renderEditor({ text: fixture.input, contentType: fixture.contentType, pickVideo });

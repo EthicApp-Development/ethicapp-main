@@ -49,8 +49,8 @@ describe('ActivityBar', () => {
       number: 2, total: 3, mode: t('activity_bar_phase_mode_team')
     }))).toBeInTheDocument();
     expect(within(bar).getByText('k00211')).toBeInTheDocument();
-    // The label and the code are separate words in the text, as in the
-    // AngularJS bar: "Código k00211", not "Códigok00211".
+    // The label and the code are separate words in the text: "Código
+    // k00211", with a space between them.
     expect(within(bar).getByText('k00211').closest('.activity-bar-code').textContent)
       .toContain(`${t('activity_bar_access_code')} k00211`);
     expect(within(bar).getByRole('button', { name: t('activity_bar_copy_code') })).toBeInTheDocument();

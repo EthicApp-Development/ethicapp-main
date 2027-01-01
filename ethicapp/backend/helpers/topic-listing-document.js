@@ -257,7 +257,7 @@ function assignNewIds(topics, currentDocument) {
  * cannot be stored.
  *
  * - Topics are trimmed and keep only `id`, `topic` and `description`; other
- *   keys of a topic (for example AngularJS's `$$hashKey`) are dropped.
+ *   keys of a topic (for example a client's `$$hashKey`) are dropped.
  * - Ids are kept as sent, in the order sent. Topics without an id are new
  *   and get the next free number (see assignNewIds).
  * - `generation` describes the generated draft, so it comes from the stored

@@ -27,8 +27,8 @@ const STATE_ICONS = Object.freeze({
 });
 
 /**
- * The phase clock and "+1 min" in the activity bar (#1527), a port of the
- * AngularJS `phase-timer` component (#1115) on the store's clock.
+ * The phase clock and "+1 min" in the activity bar (#1115, #1527), on the
+ * store's clock.
  *
  * The time left is always worked out from the deadline and the server's
  * offset (dashboard/bar/phaseTimerView.js); a tick lands just after each shown second

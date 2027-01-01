@@ -9,7 +9,7 @@ let pageRealtime = null;
 
 export function getPageTeacherRealtime() {
   pageRealtime ??= createTeacherRealtime({
-    // Same origin, default path and options, as the AngularJS app's socket.
+    // Same origin, Socket.IO's default path and options.
     connect: () => io(TEACHER_NAMESPACE),
     checkSession: checkTeacherSession
   });

@@ -14,12 +14,12 @@ function shownValue(value) {
 
 /**
  * The minimum justification length of a semantic differential question, in
- * words (#1558). It stores what the AngularJS editor stores:
+ * words (#1558). It stores:
  *
  * - a whole number of at least five words, as it is typed;
  * - anything else is not stored: the field reports a typing problem, so
  *   saving waits (`store.reportTypingProblem`), and when it loses the focus
- *   it becomes five words, as the AngularJS editor's blur does;
+ *   it becomes five words;
  * - a stored value under five words (0, after the minimum is turned on) is
  *   shown as it is and marked; the server reports it as incomplete.
  *

@@ -22,7 +22,8 @@ import { filterRowsByParticipant, participantMatchCount } from '../../state/acti
 
 const locale = name => TEACHER_SOURCE_CATALOGS[name];
 
-// A `translate(key, params)` over a real catalog, as $translate.instant does.
+// A `translate(key, params)` over a real catalog, with its `{{ name }}`
+// placeholders filled.
 function translator(name) {
   const catalog = locale(name);
   return (key, params = {}) => String(catalog[key] ?? key)

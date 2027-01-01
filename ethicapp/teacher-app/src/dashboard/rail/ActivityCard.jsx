@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
+import { Link } from 'react-router';
 import { activityDesignTitle } from '../../activities/model/activitiesTable.js';
 import { createActivityDateFormatter } from '../../activities/model/activityDates.js';
 import { activityTitleParts } from '../../activities/model/activityTitle.js';
 import { useTranslation } from '../../i18n/useTranslation.js';
 import { casePageTarget } from '../../cases/caseLinks.js';
-import { reactHref } from '../../shell/navigation.js';
+import { designViewerTarget } from '../../designs/designLinks.js';
 import { caseLabel } from './railData.js';
 import RailCard from './RailCard.jsx';
 
@@ -23,9 +24,9 @@ function LaunchDate({ time }) {
 
 /**
  * "Activity" (#1528, epic #1502), collapsed until opened: the activity's
- * description, links to its design and its case, and its launch date, as
- * the AngularJS activity-description card. The design is the descriptor's
- * (`designId`, `designTitle`); the case is the design's (`designCase`, from
+ * description, router links to its design's viewer and its case's page, and
+ * its launch date. The design is the descriptor's (`designId`,
+ * `designTitle`); the case is the design's (`designCase`, from
  * GET /designs/:id/case), null while it loads or without one.
  */
 export default function ActivityCard({ descriptor, designCase, open, onToggle }) {
@@ -62,7 +63,7 @@ export default function ActivityCard({ descriptor, designCase, open, onToggle })
               {` ${t('design_used_colon')}`}
             </strong>
             {' '}
-            {designId ? <a href={reactHref(`/designs/${designId}`)}>{designTitle}</a> : designTitle}
+            {designId ? <Link to={designViewerTarget(designId)}>{designTitle}</Link> : designTitle}
           </p>
         )}
         {designCase && (
@@ -72,7 +73,7 @@ export default function ActivityCard({ descriptor, designCase, open, onToggle })
               {` ${t('design_associated_case_label')}:`}
             </strong>
             {' '}
-            <a href={reactHref(casePageTarget(designCase.id))}>{caseLabel(designCase)}</a>
+            <Link to={casePageTarget(designCase.id)}>{caseLabel(designCase)}</Link>
           </p>
         )}
         <p>

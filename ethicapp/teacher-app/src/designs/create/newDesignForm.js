@@ -1,8 +1,8 @@
-// The create page's rules (#1553, epic #1505), from the AngularJS
-// CreateDesignController and LanguageCatalogService.
+// The create page's rules (#1553, epic #1505): the tag limit, the language
+// a new design starts in, and what POST /designs receives.
 import { newSemanticDifferentialDesign } from '@ethicapp/common/design-templates/sd.template.js';
 
-// The tags a design may carry, as the AngularJS tag selector allows.
+// The most tags a design may carry.
 export const MAX_DESIGN_TAGS = 5;
 
 /**

@@ -86,7 +86,8 @@ Where the other areas take their case targets from here:
 - `activities/model/activityLinks.js` takes `casePageTarget` ("Ver caso" of a row);
 - `home/homeCards.js` takes `newCaseTarget` and `casesLibraryTarget` ("Create case", "Search cases");
 - `profile/takeout/summaryLinks.js` takes `casesLibraryTarget`, with `tab: 'archived'` for an archived case;
-- `dashboard/rail/ActivityCard.jsx`, `designs/create/CaseSearchSelector.jsx` and `designs/share/CasePublicationDialog.jsx` draw a plain link with `reactHref(casePageTarget(id))`.
+- `dashboard/rail/ActivityCard.jsx` takes `casePageTarget` for its router link to the activity's case;
+- `designs/create/CaseSearchSelector.jsx` and `designs/share/CasePublicationDialog.jsx` draw a plain link with `reactHref(casePageTarget(id))`.
 
 The shell's navigation (`src/shell/navigation.js`, where Cases has `reactRoute: '/cases'`) links to `/teacher/cases` directly.
 

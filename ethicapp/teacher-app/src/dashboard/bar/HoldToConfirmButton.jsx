@@ -2,15 +2,13 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useDismissibleTip } from './useDismissibleTip.js';
 import { useLatest } from './useLatest.js';
 
-// How long a control must be held, as in the AngularJS dashboard (#893).
+// How long a control must be held (#893).
 export const HOLD_TO_CONFIRM_MS = 2500;
 
 const HOLD_KEYS = new Set([' ', 'Enter']);
 
 /**
- * A button that acts only once held for `holdMs` (#1527, epic #1502), a port
- * of the AngularJS `hold-to-confirm` directive and of the hold buttons of
- * `activity-controls`:
+ * A button that acts only once held for `holdMs` (#1527, epic #1502):
  * - the pointer (mouse, pen or touch) holds it down, and Space or Enter
  *   hold it from the keyboard;
  * - while held, it fills from left to right; releasing it, leaving it or

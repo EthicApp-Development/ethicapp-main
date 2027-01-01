@@ -8,7 +8,7 @@ import {
 import { isCaseReadyForPublicDesign } from '../designPublication.js';
 
 describe('the case sharing form', () => {
-  it('starts from the case, with the AngularJS defaults', () => {
+  it('starts from the case, with the default license and rights', () => {
     expect(initialSharingForm({ visibility: 'private' })).toEqual({
       visibility: 'private',
       licenseCode: 'CC-BY-NC-SA-4.0',

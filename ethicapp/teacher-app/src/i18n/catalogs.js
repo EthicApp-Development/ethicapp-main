@@ -5,8 +5,7 @@
 //
 // Each locale also holds the shared components' texts (`sessionDetail.`,
 // frontend-shared/i18n/componentCatalogs.js), under the teacher keys. A key
-// missing from es_CL shows the en_US text, as angular-translate's
-// fallbackLanguage does.
+// missing from es_CL shows the en_US text.
 import { mergeCatalogs } from '@ethicapp/shared/i18n/catalogs.js';
 import { COMPONENT_CATALOGS } from '@ethicapp/shared/i18n/componentCatalogs.js';
 import { SUPPORTED_LOCALES } from '@ethicapp/shared/i18n/locales.js';

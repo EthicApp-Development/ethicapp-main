@@ -111,8 +111,7 @@ function UnlistedService({ store, state, phase, serviceId }) {
 }
 
 /**
- * "Servicios de IA" in the "Fase" tab (#1557, frame B), as the AngularJS
- * editor shows them: the services usable now that work on responses or
+ * "Servicios de IA" in the "Fase" tab (#1557, frame B): the services usable now that work on responses or
  * chats, each with its switch, its description, the LLM notice, its settings
  * (ServiceSettingsForm) and the case analyses it needs (#1220); then the
  * services the phase enables that this installation does not register

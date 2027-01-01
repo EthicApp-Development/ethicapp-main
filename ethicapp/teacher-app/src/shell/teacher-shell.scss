@@ -1,12 +1,7 @@
-// The teacher shell (#1511, epic #1501): a copy of the AngularJS shell's rules
-// (custom.css and the avatar's .circle_profile in
-// main.css), with the same class names, sizes, colours and breakpoints, so
-// that a teacher moving between the two apps sees one shell. Changes to one
-// should be made to the other while both exist.
-//
-// Differences: keyboard focus shows an outline (the AngularJS rules remove
-// it), and the labels of the icons-only sidebar stay readable by screen
-// readers instead of being removed.
+// The teacher shell (#1511, epic #1501): the top bar, the sidebar and the
+// avatar, with their sizes, colours and breakpoints (useShellViewport.js).
+// Keyboard focus shows an outline, and the labels of the icons-only sidebar
+// stay readable by screen readers.
 
 $sidebar-width: 244px;
 $sidebar-collapsed-width: 76px;
@@ -132,7 +127,7 @@ $focus-ring: 2px solid $link-color;
   margin: 0;
 }
 
-// Bootstrap 3's small button, as in the AngularJS top bar.
+// The size of Bootstrap 3's small button.
 .teacher-admin-return {
   --bs-btn-font-size: 12px;
   --bs-btn-padding-x: 10px;

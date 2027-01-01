@@ -42,7 +42,7 @@ function SectionLink({ section, active, onNavigate }) {
 }
 
 /**
- * The sidebar of the AngularJS shell (home.ejs): the institution's logo and
+ * The shell's sidebar: the institution's logo and
  * the sections of the navigation map (navigation.js). `hidden` takes it out
  * of the keyboard order while it is off screen on narrow viewports.
  */

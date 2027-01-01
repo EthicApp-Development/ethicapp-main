@@ -53,9 +53,8 @@ const STRUCTURE_NOTES = Object.freeze({
 });
 
 /**
- * The "Edit" dialog of one item of a phase (#1534, epic #1502), a port of
- * the AngularJS item-correction-modal (services/item-correction-dialog.service.js):
- * the item's texts, its structural fields with what changing them does, an
+ * The "Edit" dialog of one item of a phase (#1534, epic #1502): the item's
+ * texts, its structural fields with what changing them does, an
  * optional note and "Also apply to the original design".
  *
  * What it sends follows itemCorrections.js: a text change of a

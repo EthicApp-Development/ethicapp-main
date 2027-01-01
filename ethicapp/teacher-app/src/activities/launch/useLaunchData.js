@@ -1,14 +1,12 @@
 // What the launch wizard reads when it opens, and its choice (#1581, epic
 // #1503): the designs (GET /designs) and the teacher's activities (GET
-// /activities), as the AngularJS wizard reads them
-// (DesignCatalogService.getDesigns(true), ActivityCatalogService
-// .loadActivities()), then the design the route names, preselected when it
+// /activities), then the design the route names, preselected when it
 // can be launched, with enough rows shown for its row to be visible.
 //
 // The activities only order the list, date its rows and offer earlier
-// descriptions, so a failed read of them leaves those out, as the AngularJS
-// catalog's empty list did. A failed read of the designs fails the page, with
-// a retry, where the AngularJS wizard showed the "no designs" message.
+// descriptions, so a failed read of them leaves those out. A failed read of
+// the designs fails the page, with a retry, so it is never mistaken for a
+// teacher with no designs.
 import { useCallback, useEffect, useReducer } from 'react';
 import { LAUNCH_LIST_PAGE_SIZE, launchList, routePreselection } from './launchDesigns.js';
 

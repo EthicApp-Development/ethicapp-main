@@ -1,8 +1,8 @@
 // The React teacher shell (#1511, epic #1501), its links and the session
-// expiry, and the old links into the AngularJS app (#1622, epic #1506):
-// `GET /home` redirects to /teacher/, the browser keeps the `#!<route>`
-// fragment, and the React app replaces it with the React route it names
-// before its router starts, without a new history entry.
+// expiry, and old `/home#!` links from the former teacher app (#1622, epic
+// #1506): `GET /home` redirects to /teacher/, the browser keeps the `#!<route>`
+// fragment, and the React app replaces it with the React route it names before
+// its router starts, without a new history entry.
 import { test, expect } from "../support/fixtures.js";
 import * as caseApi from "../support/case-api.js";
 import { uniqueTitle } from "../support/activity-data.js";
@@ -22,15 +22,15 @@ function shownUrl(route, query) {
 }
 
 test.describe("React shell", () => {
-    test("opens on the home from an old AngularJS error page, and its links lead around", async ({
+    test("opens on the home from an old error page link, and its links lead around", async ({
         page, t, teacherApi, consoleErrors,
     }) => {
         const { data: profile } = await (await teacherApi.get("/users/profile")).json();
         const fullName = `${profile.firstname ?? ""} ${profile.lastname ?? ""}`.trim();
         const displayName = fullName || profile.name;
 
-        // The AngularJS error pages are gone: an old link to one opens the
-        // React home (#1622).
+        // The app has no error route: an old link to an error page opens
+        // the home (#1622).
         await page.goto("/home#!/error/404");
 
         await expect(page).toHaveURL(shownUrl("/"));
@@ -71,8 +71,7 @@ test.describe("React shell", () => {
         await expect(main.getByRole("heading", { level: 2, name: t("cases_page_title") }))
             .toBeVisible();
 
-        // And to the profile, from the React top bar: a React page since
-        // #1583, reached through the router.
+        // And to the profile, from the top bar, through the router (#1583).
         await page.goBack();
         await expect(page).toHaveURL(/\/teacher\/$/);
         await page.getByRole("banner").getByRole("link", { name: displayName }).click();

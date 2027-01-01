@@ -1,5 +1,4 @@
-// The rows of the Participantes tab (#1530), as the AngularJS connected-users
-// directive builds and orders them.
+// The rows of the Participantes tab (#1530): how they are built and ordered.
 import { describe, expect, it } from 'vitest';
 import {
   PARTICIPANT_SORT_FIELDS,

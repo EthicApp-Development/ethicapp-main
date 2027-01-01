@@ -5,8 +5,8 @@ import { isSelectedRow } from './railData.js';
 
 // The rail folded into a 48 px strip of phase dots (#1528, epic #1502),
 // while the response detail panel is open at 1366 px: one dot per phase of
-// the design, the current one filled, the selected one ringed, as the
-// AngularJS phase-dots. Started phases can still be selected.
+// the design, the current one filled, the selected one ringed. Started
+// phases can still be selected.
 export default function PhaseDots({ store, selectedPhaseId, onSelectPhase }) {
   const { t } = useTranslation();
   const rows = usePhaseNavigatorRows(store);

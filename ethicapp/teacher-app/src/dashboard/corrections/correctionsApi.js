@@ -1,17 +1,13 @@
 // The routes the dashboard's corrections and phase restart call (#1534, epic
-// #1502), over the teacher app's API client (src/api/apiClient.js). A port of
-// the AngularJS ActivityCorrectionsService
-// (activity-corrections.service.js) and
-// of ActivityStateService.restartPhase's request: the routes of
-// backend/controllers/activities/corrections.js, correction-history.js and
+// #1502), over the teacher app's API client (src/api/apiClient.js): the
+// routes of backend/controllers/activities/corrections.js, correction-history.js and
 // phase-start.js, whose JSDoc documents each body and answer. Only the
 // activity's teacher may call them.
 //
 // Every method resolves `{ ok: true, status, code: null, data }` with the
-// server's answer, or `{ ok: false, status, code, data }` for a refusal
-// (status 0 when the request did not reach the server), as the AngularJS
-// service does, so the shared helpers of correctionOutcomes.js read both.
-// None throws.
+// server's answer, or `{ ok: false, status, code, data }` for a refusal (status
+// 0 when the request did not reach the server), so the shared helpers of
+// correctionOutcomes.js read both. None throws.
 import { requestFailure } from './correctionOutcomes.js';
 import { teacherApi } from '../../api/teacherApi.js';
 
@@ -19,7 +15,7 @@ function phaseReference(phaseRef) {
   return encodeURIComponent(String(phaseRef));
 }
 
-// An ApiError as the shared helper reads an $http rejection.
+// An ApiError in the `{ status, data }` shape requestFailure reads.
 function failureOf(error) {
   return requestFailure({ status: error?.status, data: error?.body });
 }

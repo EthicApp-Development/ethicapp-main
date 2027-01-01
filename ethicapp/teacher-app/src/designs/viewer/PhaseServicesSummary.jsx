@@ -4,9 +4,8 @@ import PhaseServiceList from '../../dashboard/rail/PhaseServiceList.jsx';
 import { useTranslation } from '../../i18n/useTranslation.js';
 
 /**
- * A phase's AI services in the design viewer (#1554, epic #1505), the port
- * of the AngularJS `phase-external-services-summary` the design view shows
- * under each phase: a heading, then each enabled service with its settings,
+ * A phase's AI services in the design viewer (#1554, epic #1505), under
+ * each phase: a heading, then each enabled service with its settings,
  * in the page's language. It reads them with the dashboard's reader
  * (src/dashboard/rail/phaseServices.js) and draws them with its list, the
  * described settings open. A phase without services shows nothing.

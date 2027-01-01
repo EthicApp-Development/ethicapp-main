@@ -1,7 +1,7 @@
-// The restart of the phase in progress (#1534), as the AngularJS restart
-// dialog's tests: the impact the server reports first, the confirmation
-// that names what is lost, the start it sends, the refusals, a restart made
-// elsewhere, and the activity read again with the phase's empty responses.
+// The restart of the phase in progress (#1534): the impact the server reports
+// first, the confirmation that names what is lost, the start it sends, the
+// refusals, a restart made elsewhere, and the activity read again with the
+// phase's empty responses.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { clock } from '../../state/__tests__/activityFixtures.js';

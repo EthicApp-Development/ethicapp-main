@@ -83,9 +83,10 @@ function ownValue(map, key) {
 }
 
 /**
- * A failed request as the services report it: `{ status, code, data }`,
+ * A failed request as the API clients report it: `{ status, code, data }`,
  * `status` 0 when the request did not reach the server.
- * @param {Object} error An $http rejection.
+ * @param {Object} error A failed request, `{ status, data }`; a status that
+ *     is not a positive integer (such as -1) means it did not reach the server.
  * @returns {{ ok: false, status: number, code: string|null, data: Object|null }}
  */
 export function requestFailure(error) {

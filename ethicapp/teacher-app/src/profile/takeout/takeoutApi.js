@@ -2,9 +2,7 @@
 // client (src/api/apiClient.js): the package of the teacher's own cases,
 // designs and activities (epic #1296, backend/controllers/takeout.js) and
 // the import of such a package (epic #1460, controllers/takeout-imports.js).
-// A port of the AngularJS TakeoutService
-// (takeout.service.js), request for
-// request:
+// Its requests:
 //
 // - GET /takeout, the latest request;
 // - POST /takeout, a new request;

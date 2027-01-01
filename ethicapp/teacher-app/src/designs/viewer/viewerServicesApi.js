@@ -3,8 +3,7 @@
 // (src/dashboard/rail/phaseServices.js describePhaseServices): the listing
 // and the instance configurations of src/designs/api/externalServicesApi.js,
 // each read once per language and page, so a design of many phases asks
-// once, as the AngularJS catalog service's cache did. A failed read is not
-// kept: the next phase asks again.
+// once. A failed read is not kept: the next phase asks again.
 import { externalServicesApi as defaultExternalServicesApi } from '../api/externalServicesApi.js';
 
 function remembered(cache, key, read) {

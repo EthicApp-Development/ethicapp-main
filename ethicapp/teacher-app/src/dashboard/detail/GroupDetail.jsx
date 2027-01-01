@@ -71,8 +71,7 @@ function useSplitter({ groupRef, answersRef, splitterRef }) {
 
 /**
  * A group's answers and chat in a phase, in the response detail panel
- * (#1531), the port of the AngularJS `group-response-detail`: each item with
- * every member's answer, then the group's chat.
+ * (#1531): each item with every member's answer, then the group's chat.
  *
  * - With `useTabs`, the answers and the chat are the tabs Respuestas and
  *   Chat: it opens on `initialTab`, the Chat tab counts the messages that

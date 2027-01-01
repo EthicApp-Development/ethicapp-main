@@ -1,8 +1,7 @@
 // The teacher's activities, which the designs library counts by design for
 // its status column and launch order (#1552, epic #1505): GET /activities
 // (ethicapp/backend/controllers/activities/activities-teacher.js). The
-// AngularJS designs page reads them through ActivityCatalogService and passes
-// them to designStatus.js. The library works without them: a
+// library passes them to designStatus.js, and works without them: a
 // design in use is still told by the list's `inUse`.
 import { teacherApi } from '../../api/teacherApi.js';
 import { invalidAnswer } from '../../api/apiAnswers.js';

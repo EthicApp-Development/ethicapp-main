@@ -1,6 +1,4 @@
-// What "Import my data" does (#1582, a port of the AngularJS
-// TakeoutImportSectionController of
-// components/takeout-import-section.component.js, epic #1460). The teacher
+// What "Import my data" does (#1582, epic #1460). The teacher
 // chooses a takeout package, sees its upload progress, then its processing
 // stage and items done, and finally a failure message or the summary of
 // what was imported, what was already there and what was left out, and why.

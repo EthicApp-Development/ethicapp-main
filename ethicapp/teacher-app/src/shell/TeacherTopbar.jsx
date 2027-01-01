@@ -22,7 +22,7 @@ function ProfileLink({ profile, avatarToken }) {
 }
 
 /**
- * The top bar of the AngularJS shell (home.ejs): the navigation toggle, the
+ * The shell's top bar: the navigation toggle, the
  * brand, the "back to management console" form while an administrator
  * impersonates the teacher, the profile link and the logout link.
  */

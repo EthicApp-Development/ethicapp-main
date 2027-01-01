@@ -1,7 +1,7 @@
 // The downloads of the activity reports page (#1375, epic #1364): one
 // responses report per item type present in the activity, and the chat
-// transcript by room. Plain functions, written for the AngularJS reports
-// page; the React page replaced it (#1580), and they moved here in #1585.
+// transcript by room. Plain functions, used by the reports page (#1580) and
+// moved here in #1585.
 //
 // Both leave out what corrections replaced (epic #1414): the answers to item
 // instances a phase restart superseded and the chat rooms it closed. With

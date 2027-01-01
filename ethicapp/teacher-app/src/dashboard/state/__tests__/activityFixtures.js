@@ -1,6 +1,6 @@
-// A fake API client and an activity for the dashboard state tests (#1526).
-// The activity matches the AngularJS dashboard's test of the generic model
-// (dashboard-generic-model.node-test.mjs), plus a third phase to start.
+// A fake API client and an activity for the dashboard state tests (#1526):
+// an individual phase and a team phase on the generic model (#1378), plus a
+// third phase to start.
 import { vi } from 'vitest';
 import { API_ERROR_KINDS, ApiError } from '../../../api/apiError.js';
 import { createFakeSocket } from '../../../realtime/__tests__/fakeSocket.js';

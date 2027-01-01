@@ -66,7 +66,7 @@ For local runtime, install:
 - Docker.
 - Docker Compose, usually available as `docker compose` in current Docker installations.
 
-Root npm dependencies are useful for linting and legacy asset build scripts:
+Root npm dependencies are useful for linting and the schema tests:
 
 ```bash
 npm install
@@ -132,7 +132,7 @@ NGINX exposes the application facade at:
 http://localhost
 ```
 
-The Compose setup starts PostgreSQL, runs Flyway migrations, then starts Redis, NGINX, the legacy EthicApp service, the PDF render worker, the auth service, the student app, and the management console. Production Compose or orchestration templates belong to the deployment repository and should consume this repository's published images plus `deploy/` contract files.
+The Compose setup starts PostgreSQL, runs Flyway migrations, then starts Redis, NGINX, the EthicApp service (its API and the teacher app), the PDF render worker, the auth service, the student app, and the management console. Production Compose or orchestration templates belong to the deployment repository and should consume this repository's published images plus `deploy/` contract files.
 
 ### 5.2. Logs and shell access
 
@@ -277,7 +277,7 @@ The root [`package.json`](./package.json) includes helper scripts for developmen
 
 | Script | Description |
 | --- | --- |
-| `lint-js` | Runs JavaScript lint checks for the legacy app, `e2e/`, the React teacher app and `frontend-shared/`, configured in the root `eslint.config.js`. |
+| `lint-js` | Runs JavaScript lint checks for the `ethicapp` backend and common modules, `e2e/`, the React teacher app and `frontend-shared/`, configured in the root `eslint.config.js`. |
 | `lint-js:react` | Runs the JavaScript and JSX lint checks of the React teacher app and `frontend-shared/` only. |
 | `lint-sql` | Runs SQL lint checks. |
 | `fix-js` | Applies automatic JavaScript lint fixes where supported. |

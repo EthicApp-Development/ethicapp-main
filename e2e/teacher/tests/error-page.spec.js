@@ -1,7 +1,7 @@
-// The backend's error page (#1623, epic #1506): a page of its own, drawn on
-// the server with no script, no AngularJS and no Bootstrap 3, in the
-// language of the signed-in user's stored `preferred_locale`, else of
-// Accept-Language. The backend's node tests
+// The backend's error page (#1623, epic #1506): a page of its own, drawn on the
+// server with no script and no stylesheet framework, in the language of the
+// signed-in user's stored `preferred_locale`, else of Accept-Language. The
+// backend's node tests
 // (ethicapp/backend/middleware/__tests__/error-page.node-test.mjs) cover the
 // 401, 403 and 500 answers; here the page is reached through NGINX.
 import { test, expect } from "../support/fixtures.js";
@@ -11,12 +11,12 @@ import { saveProfileThroughApi } from "../support/profile.js";
 // No route of the backend answers it, and NGINX sends it to the backend.
 const MISSING_URL = "/e2e-no-such-backend-page";
 
-// The AngularJS shell's assets: its bundles and stylesheets (Bootstrap 3
-// among them) under /assets, and anything named after either.
+// Assets the error page must not load: scripts and stylesheets under
+// /assets, and anything named after the former teacher app's frameworks.
 const SHELL_ASSET = /\/assets\/(js|css)\/|angular|bootstrap/i;
 
-// URLs the backend served for the AngularJS app until #1625 deleted it: its
-// bundle, stylesheets, catalogs, Font Awesome copy, avatar and route
+// URLs the backend served for the former teacher app until #1625 deleted
+// it: its bundle, stylesheets, catalogs, Font Awesome copy, avatar and route
 // templates. NGINX sends them to the backend, which no longer mounts them.
 const REMOVED_SHELL_URLS = [
     "/assets/js/dist/teacher-admin.js",
@@ -84,7 +84,7 @@ test.describe("backend error page with a teacher session", () => {
     });
 });
 
-test.describe("the AngularJS app's files", () => {
+test.describe("the former teacher app's files", () => {
     test("are gone: their URLs end on the error page", async ({ teacherApi }) => {
         for (const url of REMOVED_SHELL_URLS) {
             const response = await teacherApi.get(url, { headers: { Accept: "text/html" } });

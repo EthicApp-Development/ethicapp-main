@@ -1,7 +1,7 @@
 // What the profile page (#1583, epic #1503) shows and sends, as plain
 // functions: the form's values, the select options, the picture's checks
-// and the keys of the save's refusals. The rules are the AngularJS
-// ProfileController's, and the server's (backend/controllers/users/user-profile.js).
+// and the keys of the save's refusals. The rules follow the server's
+// (backend/controllers/users/user-profile.js).
 import { resolveSupportedLocale } from '@ethicapp/shared/i18n/locales.js';
 import { API_ERROR_KINDS, isApiError } from '../api/apiError.js';
 // The placeholder when the teacher has no picture (#1621): a file of the app,
@@ -16,7 +16,7 @@ export const AVATAR_ACCEPT = 'image/jpeg,image/png';
 
 export const DEFAULT_PROFILE_AVATAR = defaultProfileAvatar;
 
-// `sex` as the server stores it, with its catalog key, in the AngularJS order.
+// `sex` as the server stores it, with its catalog key, in the select's order.
 export const GENDER_OPTIONS = Object.freeze([
   Object.freeze({ value: 'F', labelKey: 'female' }),
   Object.freeze({ value: 'M', labelKey: 'male' }),
@@ -50,9 +50,8 @@ export function languageOptions(languages) {
 }
 
 /**
- * The language the select shows: the profile's when it is an option, else,
- * as the AngularJS page chose, the page's locale, then the first option.
- * Empty while there are no options.
+ * The language the select shows: the profile's when it is an option, else the
+ * page's locale, then the first option. Empty while there are no options.
  */
 export function selectedLanguage(preferredLocale, options, pageLocale) {
   const codes = options.map((option) => option.value);
@@ -79,7 +78,7 @@ export function avatarFileProblem(file) {
   return null;
 }
 
-// The save's refusals by the server's `error`, as the AngularJS page read them.
+// The save's refusals by the server's `error`.
 const SAVE_ERROR_KEYS = Object.freeze({
   avatar_size_limit_exceeded: 'profile_avatar_size_limit_error',
   invalid_avatar_type: 'profile_avatar_invalid_type_error',

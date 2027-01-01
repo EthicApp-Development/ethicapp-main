@@ -6,8 +6,7 @@ import { designRefusalOf, DESIGN_REFUSAL_CODES } from '../../api/designRefusals.
 import { isApiError } from '../../../api/apiError.js';
 
 // The refusals of POST /designs/:id/analyses/:serviceId/generate, as the
-// outcomes claimTypologyGenerateNotice() reads (the AngularJS
-// DesignAnalysesService.generateAnalysis answers them).
+// outcomes claimTypologyGenerateNotice() reads.
 const GENERATE_OUTCOMES = Object.freeze({
   [DESIGN_REFUSAL_CODES.DESIGN_ANALYSIS_PROCESSING]: 'busy',
   [DESIGN_REFUSAL_CODES.DESIGN_ANALYSIS_NOT_APPLICABLE]: 'not-applicable',
@@ -18,8 +17,7 @@ const GENERATE_OUTCOMES = Object.freeze({
 /**
  * The outcome of a generation request that rejected: "busy",
  * "not-applicable", "changed" or "disabled" for the server's refusals, any
- * other 409 being "busy" and any 503 "disabled", as the AngularJS client
- * reads them; "error" for anything else.
+ * other 409 being "busy" and any 503 "disabled"; "error" for anything else.
  */
 export function generateRefusalOutcome(error) {
   const refusal = designRefusalOf(error);
@@ -54,8 +52,8 @@ function twoDigits(value) {
 }
 
 /**
- * A time as "yyyy-MM-dd HH:mm" in the browser's time zone, as the AngularJS
- * panel writes when the typology was generated; "" for none.
+ * When the typology was generated, as "yyyy-MM-dd HH:mm" in the browser's
+ * time zone; "" for none.
  */
 export function formatGeneratedAt(value) {
   if (!value) {

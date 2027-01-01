@@ -24,9 +24,9 @@ const NO_ACTIVE_BUTTONS = Object.freeze({});
 /**
  * The rich text editor of teacher-written texts (#767, #1550), on the
  * ProseMirror schema, commands and Markdown conversion of rich-text-editor/,
- * which write the Markdown the AngularJS editor wrote for the same edits:
- * bold, italic, bulleted and numbered lists, line breaks (Shift+Enter),
- * clear formatting, and case videos.
+ * which write stored texts' Markdown for each edit: bold, italic, bulleted
+ * and numbered lists, line breaks (Shift+Enter), clear formatting, and case
+ * videos.
  *
  * It loads `text` as `contentType` says, and reports each change as
  * `onChange({ text, contentType: 'text/markdown' })`. The parent stores what

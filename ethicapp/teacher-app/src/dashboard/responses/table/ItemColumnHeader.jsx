@@ -2,10 +2,10 @@ import { useId, useState } from 'react';
 import { useTranslation } from '../../../i18n/useTranslation.js';
 
 /**
- * An item's column header, "I1 (1-5) *", as the AngularJS tables draw it
- * (#895, #956, #1423): the item's text shows on hover and keyboard focus, and
- * Escape hides it until the pointer and the focus leave; the range, the mark
- * of a required justification and the mark of a corrected item follow.
+ * An item's column header, "I1 (1-5) *" (#895, #956, #1423): the item's text
+ * shows on hover and keyboard focus, and Escape hides it until the pointer and
+ * the focus leave; the range, the mark of a required justification and the mark
+ * of a corrected item follow.
  * @param {{ item: object, alignEnd?: boolean }} props - `item` is a
  *     phaseItems() entry; `alignEnd` opens the tip leftwards, for the last
  *     column.

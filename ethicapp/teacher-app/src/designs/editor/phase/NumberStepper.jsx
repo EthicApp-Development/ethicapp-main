@@ -2,8 +2,7 @@ import { useTranslation } from '../../../i18n/useTranslation.js';
 import { isWithin, steppedValue, wholeNumberOf } from './phaseSettings.js';
 
 /**
- * A whole number field with − and + buttons (#1557), the port of the
- * AngularJS `numeric-input-with-spinbutton`, over a draft of
+ * A whole number field with − and + buttons (#1557), over a draft of
  * useWholeNumberDraft. The buttons stay within `limits`; the field takes any
  * text, which the caller marks with `invalid`.
  *

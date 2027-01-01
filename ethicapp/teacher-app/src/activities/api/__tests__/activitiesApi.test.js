@@ -1,7 +1,6 @@
 // @vitest-environment node
-// The activities client (#1578): the requests the AngularJS
-// ActivityCatalogService and ActivityReportsService send, with the same
-// bodies, and the launch's error stages.
+// The activities client (#1578): the requests it sends, with their bodies,
+// and the launch's error stages.
 import { describe, expect, it, vi } from 'vitest';
 import { API_ERROR_KINDS, ApiError } from '../../../api/apiError.js';
 import { createApiClient } from '../../../api/apiClient.js';
@@ -58,7 +57,7 @@ describe('list', () => {
 });
 
 describe('launch', () => {
-  it('creates the session, then the activity, with the AngularJS bodies', async () => {
+  it('creates the session, then the activity, with their bodies', async () => {
     const server = fakeServer(
       [201, { status: 'ok', id: 77 }],
       [200, { status: 'ok', activity: LAUNCHED, servicesNotRunning: [] }]
@@ -196,7 +195,7 @@ describe('archive', () => {
     ]);
   });
 
-  it('sends archived: false for anything but true, as the AngularJS catalog does', async () => {
+  it('sends archived: false for anything but true', async () => {
     const server = fakeServer([200, { status: 'ok', result: { id: 12, archived: false } }]);
 
     await createActivitiesApi(server.client).archive(12, 'yes');

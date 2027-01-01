@@ -200,10 +200,10 @@ describe('the video card (#787)', () => {
   }
 
   it('uses Bootstrap 3 classes unless the editor gives others (#1550)', () => {
-    const { card: angularCard } = cardFor('Intro', { duration: '', warningKey: null });
-    const [angularInput] = findAll(angularCard.dom, byClass('rich-text-editor-video-title'));
-    assert.equal(angularInput.className, `${VIDEO_CARD_CLASSES.titleInput} rich-text-editor-video-title`);
-    assert.equal(findAll(angularCard.dom, byClass('label-default')).length, 1);
+    const { card: defaultCard } = cardFor('Intro', { duration: '', warningKey: null });
+    const [defaultInput] = findAll(defaultCard.dom, byClass('rich-text-editor-video-title'));
+    assert.equal(defaultInput.className, `${VIDEO_CARD_CLASSES.titleInput} rich-text-editor-video-title`);
+    assert.equal(findAll(defaultCard.dom, byClass('label-default')).length, 1);
 
     const { card } = cardFor('Intro', { duration: '', warningKey: null },
       { titleInput: 'form-control form-control-sm', sourceLabel: 'badge text-bg-secondary' });

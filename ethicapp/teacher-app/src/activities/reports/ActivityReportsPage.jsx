@@ -31,8 +31,7 @@ function Checkbox({ checked, onChange, label, help = null }) {
 
 // What follows the consent: the state of the item types' read, "include
 // superseded", one responses download per item type and the chat transcript.
-// As on the AngularJS page, a failed read keeps "include superseded" and the
-// transcript.
+// A failed read still shows "include superseded" and the transcript.
 function ReportDownloads({ sessionId, status, itemTypes }) {
   const { t } = useTranslation();
   const [includeSuperseded, setIncludeSuperseded] = useState(false);
@@ -87,8 +86,7 @@ function ReportDownloads({ sessionId, status, itemTypes }) {
 
 /**
  * The reports page of activity `sessionId` (#1580, epic #1503), null for a
- * route id that is not one: the React port of the AngularJS
- * `#!/activities/:session_id/reports` (#1375). It only opens server URLs:
+ * route id that is not one, at `/activities/:id/reports` (#1375). It only opens server URLs:
  * once the teacher accepts the notice, one responses download per item type
  * of the activity and the chat transcript (model/activityReports.js), with
  * "include superseded". The heading carries the activity's title when GET

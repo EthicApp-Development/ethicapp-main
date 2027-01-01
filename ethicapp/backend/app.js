@@ -48,8 +48,6 @@ import protectedUploads from "./controllers/protected-uploads.js";
 import takeout from "./controllers/takeout.js";
 import takeoutImports from "./controllers/takeout-imports.js";
 
-import fs from "fs";
-
 import path from "path";
 import { fileURLToPath } from "url";
 import { errorPage, notFound } from "./middleware/error-page.js";
@@ -57,7 +55,6 @@ import redisClient from "./db/redis.js"; // Importar el módulo centralizado
 import { ErrorReply } from "redis";
 import {
     hydrateLegacySession,
-    exposeLegacySession,
     requireLegacyAuth,
     requireSameOriginWrites,
 } from "./middleware/index.js";
@@ -67,7 +64,7 @@ app.set("trust proxy", true); // i.e., trust headers from a reverse proxy
 
 app.set("trust proxy", 1);
 
-// This module's folder, for the views and build_hash.json.
+// This module's folder, for the views.
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -103,7 +100,6 @@ app.use(cookieParser());
 app.use(getLegacySessionMiddleware());
 
 app.use(hydrateLegacySession);
-app.use(exposeLegacySession);
 
 app.use("/", externalServices);
 app.use("/", requireLegacyAuth, protectedUploads);
@@ -115,20 +111,6 @@ app.use((req, res, next) => {
     }
     next();
 });
-
-// Load build_hash.json
-const buildHashPath = path.join(__dirname, "build_hash.json");
-let ETHICAPP_BUILD_HASH = "";
-
-try {
-    const buildData = JSON.parse(fs.readFileSync(buildHashPath, "utf8"));
-    ETHICAPP_BUILD_HASH = buildData.build_hash;
-} catch (error) {
-    console.error("Error loading build_hash.json:", error);
-}
-
-// Make ETHICAPP_BUILD_HASH available in the entire application
-app.locals.ETHICAPP_BUILD_HASH = ETHICAPP_BUILD_HASH;
 
 await externalServicesRegistry.initialize();
 

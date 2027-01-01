@@ -1,7 +1,6 @@
 // Characterization tests of the activity dashboard: what a teacher sees and
-// does while an activity runs. Written against the AngularJS dashboard
-// (`/home#!/activities/:id`, epic #1501), they now run against the React page
-// that replaced it (`/teacher/activities/:id`, epic #1502, #1535).
+// does while an activity runs, on `/teacher/activities/:id` (epic #1502,
+// #1535).
 import { test, expect } from "../support/fixtures.js";
 import * as api from "../support/activity-api.js";
 import { TeacherDashboard, dashboardPath, escapeRegExp } from "../support/dashboard.js";
@@ -61,12 +60,12 @@ test.describe("activity dashboard", () => {
             .toContainText(t("start_activity_instructions_text"));
     });
 
-    test("the AngularJS dashboard's URL opens the React dashboard", async ({
+    test("an old /home#! dashboard URL opens the React dashboard", async ({
         page, t, launchActivity,
     }) => {
         const activity = await launchActivity();
 
-        // Bookmarks and links of the AngularJS dashboard keep working. The
+        // Bookmarks and links from the former teacher app keep working. The
         // redirect replaces the history entry, so "Back" returns to the page
         // before it: the Activities page, itself redirected to React (#1579).
         await page.goto("/home#!/activities");

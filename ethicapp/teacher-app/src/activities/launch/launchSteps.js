@@ -1,5 +1,4 @@
-// The launch wizard's two steps in the URL (#1581, epic #1503), as the
-// AngularJS wizard kept them (launch-activity-wizard.controller.js, #971):
+// The launch wizard's two steps in the URL (#1581, epic #1503, #971):
 // `?step=2` for step 2, and `?step=1` for step 1 on the design's route,
 // `/activities/new/:designId`, which opens on step 2. The browser's Back and
 // Forward then move between the steps.

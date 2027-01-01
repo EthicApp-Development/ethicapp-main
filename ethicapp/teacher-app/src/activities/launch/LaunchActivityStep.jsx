@@ -110,8 +110,7 @@ function ActivityCardPreview({ title, description }) {
 }
 
 /**
- * Step 2 (#1581): identify the activity and launch it, as the AngularJS
- * `launch-activity-step` component (#972). It names the chosen design, asks
+ * Step 2 (#1581, #972): identify the activity and launch it. It names the chosen design, asks
  * for the required description with the teacher's earlier ones as chips,
  * shows the AI services card for a design that uses them and the time mode
  * for one with phase durations, previews the activity card, and launches

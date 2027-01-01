@@ -30,8 +30,8 @@ import {
   tabHasStatusFilter
 } from './activitiesFilters.js';
 
-// The footer's hint of "Terminadas" and "Archivadas", as their AngularJS
-// fragments say it; "En curso" follows its status filter (ongoingFooterKeys).
+// The footer's hint of "Terminadas" and "Archivadas"; "En curso" follows its
+// status filter (ongoingFooterKeys).
 const TAB_FOOTER_HINT_KEYS = Object.freeze({
   finished: 'activities_hint_finished',
   archived: 'activities_hint_archived'

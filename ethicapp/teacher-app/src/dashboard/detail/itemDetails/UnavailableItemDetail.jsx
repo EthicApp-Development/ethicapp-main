@@ -1,8 +1,8 @@
 import { useTranslation } from '../../../i18n/useTranslation.js';
 
 /**
- * An item whose type the panel cannot show yet (#1531), the port of
- * item-detail-unavailable.template.html: a note instead of its answers.
+ * An item whose type the panel cannot show yet (#1531): a note instead of
+ * its answers.
  */
 export default function UnavailableItemDetail() {
   const { t } = useTranslation();

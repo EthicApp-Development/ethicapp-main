@@ -1,6 +1,5 @@
 // Tag search for a design's tags (#1552, epic #1505): GET /tags/search
-// (ethicapp/backend/controllers/tags.js), as the AngularJS
-// TagCatalogService calls it.
+// (ethicapp/backend/controllers/tags.js).
 import { teacherApi } from '../../api/teacherApi.js';
 import { okResult } from '../../api/apiAnswers.js';
 

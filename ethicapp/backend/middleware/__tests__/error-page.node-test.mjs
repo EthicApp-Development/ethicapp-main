@@ -86,7 +86,7 @@ function assertStandalonePage({ html, headers }) {
     assert.match(headers.get("content-type"), /^text\/html/u);
     assert.match(html, /^<!DOCTYPE html>/u);
     assert.doesNotMatch(html, /<script/iu, "no script");
-    assert.doesNotMatch(html, /ng-app|ng-controller|ng-cloak|TeacherApp/u, "no AngularJS layout");
+    assert.doesNotMatch(html, /ng-app|ng-controller|ng-cloak|TeacherApp/u, "no client-side app layout");
     assert.doesNotMatch(html, /\{\{/u, "no client-side expression");
     assert.doesNotMatch(html, /bootstrap|assets-bundle|\/assets\/|\/js\/dist\//iu,
         "no Bootstrap 3 or teacher bundle");

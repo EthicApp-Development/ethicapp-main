@@ -34,9 +34,8 @@ function SortableHeader({ field, label, sort, onSort }) {
 
 /**
  * The dashboard's Participantes tab (#1530, epic #1502): the session's
- * users, live from the activity's store, as the AngularJS `connected-users`
- * directive lists them: name, email, role and device, ordered by name or
- * role. A participant who joins shows at once.
+ * users, live from the activity's store: name, email, role and device,
+ * ordered by name or role. A participant who joins shows at once.
  *
  * Names go through the page's hidden names (useHiddenNames, 06/12): while
  * they are hidden, each participant shows their activity-wide number, the

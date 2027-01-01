@@ -1,8 +1,7 @@
-// The rules of the phase's settings in the inspector (#1557, epic #1505),
-// those of the AngularJS editor's components: grouping-mode-selector,
-// numeric-input-with-spinbutton (group size from 2 to 10, duration from 1 to
-// 180 minutes, model/phaseDuration.js) and previous-phases-selector.
-// Plain functions, no React.
+// The rules of the phase's settings in the inspector (#1557, epic #1505): the
+// grouping method, the whole number fields (group size from 2 to 10, duration
+// from 1 to 180 minutes, model/phaseDuration.js) and the previous phases. Plain
+// functions, no React.
 import {
   PHASE_DURATION_MAX_MINUTES,
   PHASE_DURATION_MIN_MINUTES

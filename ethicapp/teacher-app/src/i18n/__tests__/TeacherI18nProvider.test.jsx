@@ -189,7 +189,7 @@ describe('buildTeacherCatalogs', () => {
     es_CL: { sessionDetail: { caseTab: 'Caso' } }
   };
 
-  it('shows the en_US text for a key that es_CL lacks, as angular-translate does', () => {
+  it('shows the en_US text for a key that es_CL lacks', () => {
     const catalogs = buildTeacherCatalogs(sources, components);
 
     expect(catalogs.es_CL.greeting).toBe('Hola {{name}}');

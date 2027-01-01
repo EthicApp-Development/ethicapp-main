@@ -1,6 +1,6 @@
-// The phase's "Edit questions" and "Edit instructions" dialogs (#1534), as
-// the AngularJS dialogs' tests: what each sends, the restart's confirmation,
-// and every refusal correctionOutcomes.js maps, with the AngularJS text.
+// The phase's "Edit questions" and "Edit instructions" dialogs (#1534): what
+// each sends, the restart's confirmation, and every refusal
+// correctionOutcomes.js maps, with its catalog text.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { CORRECTION_ERROR_KEYS } from '../correctionOutcomes.js';
@@ -164,11 +164,11 @@ describe('the instructions dialog', () => {
   });
 
   // Every route-level code (correctionOutcomes.js CORRECTION_ERROR_KEYS)
-  // reaches the teacher with the AngularJS dialogs' text, in both locales.
+  // reaches the teacher with its catalog text, in both locales.
   const serverCodes = Object.keys(CORRECTION_ERROR_KEYS)
     .filter((code) => !['RESTARTED_MEANWHILE', 'RESTARTED_NOT_APPLIED'].includes(code));
 
-  it.each(serverCodes)('says the refusal %s as the AngularJS dashboard does', async (code) => {
+  it.each(serverCodes)('says the refusal %s with its catalog text', async (code) => {
     const setup = await setupCorrections();
     setup.answer('PATCH /activities/10/phases/p2/instructions', refuse(409, code, { phaseNumber: 2 }));
     const { onClose } = await openInstructions({ setup });

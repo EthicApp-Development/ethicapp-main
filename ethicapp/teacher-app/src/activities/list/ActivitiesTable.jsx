@@ -13,8 +13,7 @@ const CAPTION_KEYS = Object.freeze({
 });
 
 /**
- * The table of one tab (#1579, epic #1503), as the AngularJS
- * `activities-table` component draws it: the tab's columns (activitiesTabView's
+ * The table of one tab (#1579, epic #1503): the tab's columns (activitiesTabView's
  * `columns`), a row per activity, and an actions column without a visible
  * header. "Terminadas" and "Archivadas" share one layout, with the end in
  * place of the launch.

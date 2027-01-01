@@ -67,9 +67,8 @@ function ItemsChangeSummary({ change }) {
 }
 
 /**
- * The "Edit questions" dialog of a phase (#1534, epic #1502), a port of the
- * AngularJS phase-items-modal (services/phase-items-dialog.service.js): a
- * structural change of the phase's item list. Questions are added (semantic
+ * The "Edit questions" dialog of a phase (#1534, epic #1502): a structural
+ * change of the phase's item list. Questions are added (semantic
  * differential, the type the design editor adds, up to its limit per
  * phase), removed and reordered; a new question is written here, and an
  * existing one is changed with its own "Edit" dialog.

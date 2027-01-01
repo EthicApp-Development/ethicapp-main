@@ -1,9 +1,8 @@
 // Characterization tests of the Activities page: its tabs, filters and
 // search in the URL, "Mostrar más", each row's action and "⋯" menu, archive
 // and restore with their notices, copying the code, and the empty page.
-// Written against the AngularJS page (`/home#!/activities`, epic #1046) for
-// epic #1503; the React page of sub-issue 03 (#1579) passes them with only
-// support/activities.js changed. The old hash URL redirects to it.
+// The page is `/teacher/activities` (#1579, epic #1503); the old
+// `/home#!/activities` URL opens it.
 //
 // Each test makes its own activities through the API, with a description
 // unique to the run, the project and the test, and finds its rows by it.

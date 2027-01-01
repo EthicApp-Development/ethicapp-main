@@ -3,8 +3,8 @@ import { activityDocumentTitleKeeper } from '../../activities/model/activityTitl
 
 /**
  * Titles the browser tab by the activity while the dashboard is open
- * ("<name> · <description> – EthicApp"), as the AngularJS dashboard does
- * (#973), and puts the page's own title back when it closes.
+ * ("<name> · <description> – EthicApp", #973), and puts the page's own
+ * title back when it closes.
  * @param {object|null} descriptor - The activity descriptor, null while it loads.
  */
 export function useActivityDocumentTitle(descriptor) {

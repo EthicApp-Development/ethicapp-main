@@ -1,7 +1,6 @@
 // What each row action of the Activities page and the home does (#1578,
-// epic #1503), as the AngularJS ActivityRowActionsService does it
-// (services/activity-row-actions.service.js), without the doing: a plain
-// plan the page carries out.
+// epic #1503), without the doing: a plain plan the page carries out
+// (useActivityRowActions.js).
 //
 // - `navigate`: open a page, `target` from activityLinks.js. "Abrir
 //   dashboard", "Ver diseño", "Ver caso", "Reportes" and "Lanzar de nuevo".
@@ -12,9 +11,9 @@
 //   archiveChangeNotice or, on failure, archiveChangeFailure. `title` is the
 //   row's, for the notice.
 //
-// A missing, disabled or unknown entry has no plan (null), as the AngularJS
-// service ignores it. While an action on a row is pending the page keeps a
-// second one from running, as the service's `busy` rows do.
+// A missing, disabled or unknown entry has no plan (null), so nothing
+// happens. While an action on a row is pending the page keeps a second one
+// from running (its `busy` rows).
 import {
   ROW_ACTION_ARCHIVE,
   ROW_ACTION_COPY_CODE,

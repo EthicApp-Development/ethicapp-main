@@ -1,9 +1,7 @@
 // How the design editor edits a semantic differential definition (#1329,
 // #1558): the scale's points, the blank texts it marks, and how the
-// justification settings stay consistent. The AngularJS `sd-item-editor`
-// component and the React design editor (epic #1505) both use these, so the
-// two store the same definition for the same edits
-// (canonical-schemas/items/semantic-differential/definition-v1.schema.json).
+// justification settings stay consistent. The stored definition follows
+// canonical-schemas/items/semantic-differential/definition-v1.schema.json.
 import {
   MIN_JUSTIFICATION_LENGTH,
 } from '@ethicapp/common/design-templates/sd.template.js';

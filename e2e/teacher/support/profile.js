@@ -1,8 +1,7 @@
 // The teacher's profile page as a teacher sees it: the React page
 // `/teacher/profile` (#1583, epic #1503), with the takeout export (epic
-// #1296) and import (epic #1460) sections of #1582. It replaced the
-// AngularJS page `/home#!/profile`, which now redirects to it; the tests
-// written against the AngularJS page kept their assertions.
+// #1296) and import (epic #1460) sections of #1582. An old
+// `/home#!/profile` link opens it.
 import { expect } from "@playwright/test";
 import { escapeRegExp } from "./dashboard.js";
 import { reactUrl } from "./app-routes.js";

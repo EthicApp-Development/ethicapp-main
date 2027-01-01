@@ -2,8 +2,7 @@ import { NOTICE_TIMEOUT_MS } from './designActionFeedback.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
- * One notice at a time (#1553, epic #1505), as the AngularJS designs page
- * shows them: a new one replaces the last, and each goes away after
+ * One notice at a time (#1553, epic #1505): a new one replaces the last, and each goes away after
  * NOTICE_TIMEOUT_MS or when dismissed.
  * @returns {{ notice: object|null, showNotice: (notice: object) => void, dismissNotice: () => void }}
  */

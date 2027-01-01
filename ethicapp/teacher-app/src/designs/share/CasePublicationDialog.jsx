@@ -128,8 +128,7 @@ function SharingForm({ formId, caseItem, licenses, onSubmit }) {
 }
 
 /**
- * The case publication dialog (#1553, epic #1505), a port of the AngularJS
- * one (services/design-publication.service.js, #942, #1009): sharing a
+ * The case publication dialog (#1553, epic #1505, #942, #1009): sharing a
  * design whose case is private first asks to publish the case. It shows
  * which case it is, its visibility, license and rights, and what the Cases
  * page says before a case becomes public (#939, epic #923): teachers who use

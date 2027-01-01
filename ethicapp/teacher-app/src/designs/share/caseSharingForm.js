@@ -1,8 +1,6 @@
 // The case publication dialog's form (#1553, epic #1505): the case's
-// visibility, license and rights, as the AngularJS dialog
-// (services/design-publication.service.js, CasePublicationSettingsModalController)
-// and its rights editor (components/case-rights-editor.component.js) keep
-// them. Plain functions, so the dialog only draws them.
+// visibility, license and rights. Plain functions, so the dialog only draws
+// them.
 
 export const VISIBILITY_OPTIONS = Object.freeze([
   Object.freeze({ value: 'private', labelKey: 'visibility_private' }),

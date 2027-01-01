@@ -1,9 +1,5 @@
-// The teacher's home as a teacher sees it: the React page `/teacher/`
-// (#1584, epic #1503), where sign-in lands, which replaced the AngularJS home
-// `/home#!/` (epic #1093). The characterization tests of #1577 were written
-// against the AngularJS home; the switch changed `homeUrl` and the cards,
-// links where the AngularJS ones were buttons, and the tests kept their
-// assertions. `/home#!/` and a bare `/home` now redirect here.
+// The teacher's home as a teacher sees it: `/teacher/` (#1584, epic #1503),
+// where sign-in lands. An old `/home#!/` link and a bare `/home` open it.
 //
 // The home has six cards, to create and to find cases, designs and
 // activities, then "Actividades en curso" and "Terminadas recientemente" in
@@ -59,8 +55,8 @@ export class TeacherHome {
     /** A card, a link, by the catalog key of its caption ("search_designs"). */
     card(key) {
         const text = escapeRegExp(this.t(key));
-        // The AngularJS card's image and its caption both said it; the
-        // React card's photo has no text of its own.
+        // The link's name is its caption, allowed twice in case the image
+        // also carries it; the card's photo has no text of its own.
         return this.page.getByRole("main")
             .getByRole("link", { name: new RegExp(`^${text}( ${text})?$`) });
     }

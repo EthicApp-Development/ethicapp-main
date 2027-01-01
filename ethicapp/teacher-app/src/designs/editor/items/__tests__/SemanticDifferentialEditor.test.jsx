@@ -6,14 +6,12 @@ import { installMatchMedia } from '../../../../dashboard/page/__tests__/fakeMatc
 import { renderEditor, SPANISH } from '../../__tests__/editorTestSupport.jsx';
 import { findItem } from '../../../model/index.js';
 
-// The semantic differential editor (#1558): what it stores must be what the
-// AngularJS sd-item-editor stores for the same edits. The expected
-// definitions below follow that component: an `<input type="text">` with
-// ng-model (trimmed, no line breaks) for the poles, the minus and plus
-// buttons for the points (2 to 10), and normalizeJustificationSettings
-// after each justification checkbox and on leaving the minimum length
-// field, where a value that is not a whole number of at least five words
-// becomes five.
+// The semantic differential editor (#1558): the definition it stores for each
+// edit, in the shape existing designs hold. The expected definitions below
+// follow these rules: the poles trimmed and without line breaks, the minus and
+// plus buttons for the points (2 to 10), and normalizeJustificationSettings
+// after each justification checkbox and on leaving the minimum length field,
+// where a value that is not a whole number of at least five words becomes five.
 
 const MOD = /Mac|iP(hone|[oa]d)/u.test(globalThis.navigator?.platform ?? '') ? { metaKey: true } : { ctrlKey: true };
 
@@ -42,7 +40,7 @@ describe('semantic differential editor (#1558)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('edits a new question as the AngularJS editor stores it', async () => {
+  it('edits a new question and stores its definition', async () => {
     const user = userEvent.setup();
     const { store, keys } = await renderEditor();
     act(() => store.selectPhase(keys.p2));
@@ -167,7 +165,7 @@ describe('semantic differential editor (#1558)', () => {
     expect(within(card('I1')).getByText('Scale values: 1-10')).toBeInTheDocument();
   });
 
-  it('stores the question as Markdown once edited, as the AngularJS editor does', async () => {
+  it('stores the question as Markdown once edited', async () => {
     const { store, keys } = await renderEditor();
     await openQuestion(store, keys.q1);
     const question = within(card('I1'));

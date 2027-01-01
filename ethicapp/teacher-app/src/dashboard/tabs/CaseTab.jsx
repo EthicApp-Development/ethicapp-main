@@ -8,9 +8,8 @@ import './dashboard-tabs.scss';
 
 /**
  * The dashboard's Caso tab (#1530, epic #1502): the case of the activity's
- * design, as the AngularJS dashboard showed it with `case-document-viewer`
- * and `case-material`, through the shared components of
- * frontend-shared/case-material/ (#1508):
+ * design, through the shared components of frontend-shared/case-material/
+ * (#1508):
  *
  * - the rendered pages once the PDF render worker produced them, else a
  *   notice while it renders or after it failed, and the protected PDF;

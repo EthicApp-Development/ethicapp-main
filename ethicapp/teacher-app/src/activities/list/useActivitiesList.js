@@ -29,9 +29,8 @@ function designCatalogOver(designsApi) {
 /**
  * The Activities page's list (#1579, epic #1503): the teacher's activities
  * from GET /activities, and, for a teacher with none, whether the empty page
- * shows its "Prepara un diseño" step. The AngularJS catalog answered an
- * empty list when the request failed, and the page showed the empty page;
- * here a failed load is its own state, with `retry`.
+ * shows its "Prepara un diseño" step. A failed load is its own state, with
+ * `retry`, so it never shows the empty page.
  *
  * - `state`: LIST_STATES.LOADING, FAILED or READY;
  * - `activities`, `showDesignStep`;

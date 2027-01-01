@@ -12,8 +12,7 @@ import { selectCurrentPhaseId, selectDesign } from '../state/selectors.js';
 import { describePhaseServices } from './phaseServices.js';
 import { isClampedOverflowing } from './railData.js';
 
-// Tutor sessions announced together are read once, as in the AngularJS
-// tutor-mode-warnings component.
+// Tutor sessions announced together are read once.
 export const TUTOR_MODES_RELOAD_DELAY_MS = 300;
 
 // What the rail keeps per open activity, so that a rail mounted again (the

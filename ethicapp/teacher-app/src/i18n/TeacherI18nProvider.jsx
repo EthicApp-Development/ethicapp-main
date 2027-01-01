@@ -7,8 +7,7 @@ import { fetchProfileLocale } from './profileLocale.js';
 
 /**
  * Provides `{ locale, t, setLocale }` to the teacher app (`useTranslation`)
- * and to the shared components (`useI18n`), as the AngularJS app does
- * (`teacher-admin.mjs`):
+ * and to the shared components (`useI18n`):
  *
  * - the first render uses the browser's preference under the canonical rule;
  * - once `loadProfileLocale` answers, the profile's `preferred_locale`

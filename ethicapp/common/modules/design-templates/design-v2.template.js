@@ -1,8 +1,9 @@
 // Builders of `ethicapp-design/v2` documents and phases (epic #1321, #1329),
-// for the AngularJS editor and the create page. The document holds content
-// only (canonical-schemas/design/README.md): no metainfo, no design-level
-// type, no `valid` flag and no row fields. Every phase setting is present,
-// individual phases included, and each phase gets a new stable key.
+// for the design editor, the dashboard and their tests. The document holds
+// content only (canonical-schemas/design/README.md): no metainfo, no
+// design-level type, no `valid` flag and no row fields. Every phase setting
+// is present, individual phases included, and each phase gets a new stable
+// key.
 import { newKey } from "../item-keys.js";
 
 export const DESIGN_V2_SCHEMA_VERSION = "ethicapp-design/v2";

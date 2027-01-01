@@ -5,9 +5,9 @@
 // one at a time for NOTICE_TIMEOUT_MS. The title is a parameter, rendered as
 // text.
 //
-// The helper reads a refusal as `{ status, data: { code } }`, the shape it
-// was written for under AngularJS; archiveChangeFailure reads the React
-// client's ApiError (`status`, `code`) and hands the helper that shape.
+// The helper reads a refusal as `{ status, data: { code } }`;
+// archiveChangeFailure reads the client's ApiError (`status`, `code`) and
+// hands the helper that shape.
 import {
   NOTICE_ACTION_SHOW_ARCHIVED,
   NOTICE_ACTION_SHOW_FINISHED,
@@ -34,7 +34,7 @@ export {
  * The notice after an archive or a restore. Its tab link is left out on the
  * tab it opens: no "Ver Archivadas" on Archivadas, no "Ver en Terminadas" on
  * Terminadas. Without a tab (`currentTab` null) both appear; the home passes
- * Terminadas, as the AngularJS home did (#1584).
+ * Terminadas (#1584).
  */
 export function archiveChangeNotice({ sessionId, title, archived, currentTab = null }) {
   return archived

@@ -1,7 +1,5 @@
-// Sharing a design with other teachers, or stopping (#1553, epic #1505): a
-// port of the AngularJS DesignPublicationService
-// (design-publication.service.js), with
-// the dialog left to the caller.
+// Sharing a design with other teachers, or stopping (#1553, epic #1505),
+// with the dialog left to the caller.
 //
 // PATCH /designs/:id/toggle_public never publishes the design's case: it
 // refuses with CASE_VISIBILITY_REQUIRED while the case is private (#1009).

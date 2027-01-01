@@ -9,9 +9,8 @@ import TeacherShell from '../TeacherShell.jsx';
 import TeacherSidebar from '../TeacherSidebar.jsx';
 import { createShellDataSource } from '../shellData.js';
 
-// The React teacher shell (#1511): the AngularJS shell's top bar, sidebar and
-// impersonation form, drawn from GET /users/profile and GET /users/session
-// through a fake API client.
+// The teacher shell (#1511): its top bar, sidebar and impersonation form, drawn
+// from GET /users/profile and GET /users/session through a fake API client.
 
 const PROFILE = {
   id: 7,

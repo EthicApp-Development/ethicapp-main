@@ -1,6 +1,5 @@
-// The item's "Edit" dialog (#1534), as the AngularJS Correct dialog's tests
-// (services/__tests__/correction-dialogs.service.node-test.mjs): what each
-// change sends, the restart's confirmation with its impact, the refusals it
+// The item's "Edit" dialog (#1534): what each change sends, the restart's
+// confirmation with its impact, the refusals it
 // follows and the ones it says, and what reached the design.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';

@@ -12,14 +12,14 @@ function reportFailure(what) {
   };
 }
 
-// Changes on each page load, as the AngularJS shell's avatar token does.
+// Changes on each page load.
 const PAGE_LOAD_TOKEN = Date.now();
 
 /**
  * `{ profile, session, avatarToken }` for the shell. The profile and the
  * session are null until they load, or when they fail to load: the shell then
- * shows what the AngularJS shell shows before its profile arrives (the
- * "Profile" label, the placeholder avatar) and no impersonation form. A
+ * shows what it shows before its profile arrives (the "Profile" label, the
+ * placeholder avatar) and no impersonation form. A
  * profile the profile page publishes replaces the loaded one and renews
  * `avatarToken`, so a new picture at the same URL shows.
  */

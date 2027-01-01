@@ -3,8 +3,7 @@ import { useEffect, useState } from 'react';
 import { useLatest } from '../../dashboard/bar/useLatest.js';
 import SearchField from './SearchField.jsx';
 
-// How long typing pauses before the search goes into the URL, as the
-// AngularJS page's `ng-model-options="{ debounce: 250 }"`.
+// How long typing pauses before the search goes into the URL.
 export const SEARCH_DEBOUNCE_MS = 250;
 
 /**

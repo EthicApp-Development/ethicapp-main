@@ -1,7 +1,6 @@
 // What the launch wizard's first step shows (#1581, epic #1503): the list of
-// the teacher's launchable designs and the preview of the chosen one, built
-// as the AngularJS wizard built them (launch-activity-wizard.controller.js,
-// #971) from the designs model's plain helpers: launchDesignList.js,
+// the teacher's launchable designs and the preview of the chosen one (#971),
+// built from the designs model's plain helpers: launchDesignList.js,
 // listedDesign.js, phaseDuration.js and serviceConfigurationSummary.js.
 import {
   LAUNCH_LIST_PAGE_SIZE,

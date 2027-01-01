@@ -1,8 +1,6 @@
-// The launch wizard as a teacher sees it: the React wizard
-// `/teacher/activities/new` and `/teacher/activities/new/:designId` (#1581,
-// epic #1503), which replaced the AngularJS wizard `/home#!/activities/new`
-// (epic #965) that the tests were written against. Its AngularJS URLs
-// redirect to it.
+// The launch wizard as a teacher sees it: `/teacher/activities/new` and
+// `/teacher/activities/new/:designId` (#1581, epic #1503). Old
+// `/home#!/activities/new` links open it.
 //
 // Step 1 chooses a design from the teacher's launchable designs, with a
 // search and a preview; step 2 asks for the description and, as the design

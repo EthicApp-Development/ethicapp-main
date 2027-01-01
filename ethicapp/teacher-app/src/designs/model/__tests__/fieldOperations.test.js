@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Field operations of the editor's model (#1552): setting a value by a path
-// that names phases and items by key, and edits through the AngularJS
-// helpers.
+// that names phases and items by key, and edits through the helpers of
+// phaseEditionHelpers.js and phaseDuration.js.
 import { describe, expect, it } from 'vitest';
 import { setPhaseDurationEnabled } from '../phaseDuration.js';
 import { togglePreviousPhase, updatePhaseMode } from '../phaseEditionHelpers.js';
@@ -100,7 +100,7 @@ describe('setField', () => {
 });
 
 describe('editPhase and editItem', () => {
-  it('runs an AngularJS helper on a copy of the phase', () => {
+  it('runs an edit helper on a copy of the phase', () => {
     const { document, keys } = sampleDesign();
 
     const team = editPhase(document, keys.p1, (phase) => {
