@@ -8,8 +8,12 @@
  *
  * The rules:
  *
- * - `instructions` and `instructionsContentType` are text (a missing content
- *   type means text/plain, so writing it out is no change);
+ * - `instructions`, `instructionsContentType` and `hasInstructions` are text
+ *   (a missing content type means text/plain and a missing `hasInstructions`
+ *   means true, #1491, so writing either out is no change). Turning a phase's
+ *   instructions on or off is then a text correction; whether the phase
+ *   stays complete, with written instructions when they are on, is for
+ *   design validation;
  * - items match by key. A matched item whose definition changed is classified
  *   by its type in the item type registry (`classifyDefinitionChange`), so it
  *   is text or structural;
@@ -34,11 +38,33 @@
 import { CORRECTION_ERROR_CODES, ItemTypeRuntimeError, getItemTypeRegistry } from
     "../item-types/index.js";
 import { changedFields, isPlainObject, sameValue } from "../item-types/correction-values.js";
+import { phaseHasInstructions } from "../../../common/modules/phase-instructions.js";
 
 /** The phase fields a teacher may correct without restarting the phase. */
-export const PHASE_TEXT_FIELDS = Object.freeze(["instructions", "instructionsContentType"]);
+export const PHASE_TEXT_FIELDS = Object.freeze([
+    "instructions",
+    "instructionsContentType",
+    "hasInstructions",
+]);
 
-const PHASE_DEFAULTS = Object.freeze({ instructionsContentType: "text/plain" });
+const PHASE_DEFAULTS = Object.freeze({ instructionsContentType: "text/plain", hasInstructions: true });
+
+/**
+ * A phase's instructions as an instructions correction records them before
+ * and after it, and as carrying it to the design compares them: a missing
+ * text is empty, a missing content type is text/plain, and a missing
+ * `hasInstructions` is true (#1491).
+ * @param {Object} phase
+ * @returns {{ instructions: string, instructionsContentType: string,
+ *     hasInstructions: boolean }}
+ */
+export function phaseInstructionsOf(phase) {
+    return {
+        instructions:            typeof phase?.instructions === "string" ? phase.instructions : "",
+        instructionsContentType: phase?.instructionsContentType ?? PHASE_DEFAULTS.instructionsContentType,
+        hasInstructions:         phaseHasInstructions(phase),
+    };
+}
 
 const ITEM_FIELDS = new Set(["key", "type", "definitionSchema", "definition"]);
 

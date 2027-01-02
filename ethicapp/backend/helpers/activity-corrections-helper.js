@@ -32,11 +32,15 @@
  * - an instructions correction must be a string, with a content type the
  *   design schema accepts or none (the phase keeps its own), and a text
  *   change of the phase (services/activity-corrections/phase-corrections.js,
- *   PHASE_TEXT_FIELDS);
+ *   PHASE_TEXT_FIELDS). It may turn the phase's instructions on or off with
+ *   a boolean `hasInstructions` (#1491), or keep the phase's choice without
+ *   one. Turned off, the text is kept in the snapshot and participants get
+ *   no instructions;
  * - the corrected snapshot must pass design validation
  *   (helpers/design-validation.js, validateDesign) without an error the
  *   snapshot before it did not have, so that empty instructions, for
- *   example, are refused;
+ *   example, are refused, and so is turning instructions on with a blank
+ *   text;
  * - nothing is corrected in a finished or archived activity, in a superseded
  *   instance, or in the instructions of a finished phase. An item instance of
  *   an earlier phase may be corrected: participants still see its text among
@@ -72,7 +76,10 @@ import * as rpg2 from "../db/rest-pg-2.js";
 import { getStatusCode } from "../../common/modules/session-status.js";
 import { TEXT_CONTENT_TYPES } from "../../common/modules/text-content-types.js";
 import { getItemTypeRegistry } from "../services/item-types/index.js";
-import { classifyPhaseChange } from "../services/activity-corrections/phase-corrections.js";
+import {
+    classifyPhaseChange,
+    phaseInstructionsOf,
+} from "../services/activity-corrections/phase-corrections.js";
 import { validateDesign } from "./design-validation.js";
 import defaultCorrectionNotifier from "./activity-correction-notifier.js";
 import {
@@ -283,6 +290,23 @@ function changeOf(change) {
 async function defaultAfterCommit(correction) {
     const { afterCorrectionCommit } = await import("./design-correction-carry.js");
     return afterCorrectionCommit(correction);
+}
+
+// The field of an instructions correction that is not valid, or null: the
+// text must be a string, a given content type one the design schema accepts,
+// and a given `hasInstructions` a boolean.
+function instructionsRequestProblem({ instructions, instructionsContentType, hasInstructions }) {
+    if (typeof instructions !== "string") {
+        return "instructions";
+    }
+    if (instructionsContentType !== undefined
+        && !TEXT_CONTENT_TYPES.includes(instructionsContentType)) {
+        return "instructionsContentType";
+    }
+    if (hasInstructions !== undefined && typeof hasInstructions !== "boolean") {
+        return "hasInstructions";
+    }
+    return null;
 }
 
 /** What a carry that failed answers (wave 3 contract 13). */
@@ -773,34 +797,36 @@ export function createActivityCorrector({
      * Corrects the instructions of the phase in progress or of a phase not
      * started yet, in the snapshot. An `instructionsContentType` of undefined
      * keeps the phase's; the caller checks that a given one is a content type
-     * the design schema accepts.
+     * the design schema accepts. A `hasInstructions` of undefined keeps
+     * whether the phase has instructions; a boolean turns them on or off
+     * (#1491), and turning them on with a blank text is refused by the
+     * snapshot check (`empty-text`).
      *
      * @param {{ sessionId: number, phase: { phaseId: number }|{ phaseKey: string },
      *     teacherId: number, instructions: string,
-     *     instructionsContentType?: string }} request
+     *     instructionsContentType?: string, hasInstructions?: boolean }} request
      * @returns {Promise<
      *     { status: "corrected"|"unchanged", sessionId: number, phaseId: number|null,
      *       phaseNumber: number, phaseKey: string|null, instructions: string,
-     *       instructionsContentType: string,
+     *       instructionsContentType: string, hasInstructions: boolean,
      *       change: { kind: "text"|"none", changedFields: string[] },
-     *       before: { instructions: string, instructionsContentType: string }|null }
+     *       before: { instructions: string, instructionsContentType: string,
+     *           hasInstructions: boolean }|null }
      *   | { status: "invalid", errors: Object[] }
      *   | { status: "not_found"|"phase_not_found"|"not_launched"|"finished"|"archived"
      *       |"phase_finished" }>}
      */
     async function correctPhaseInstructions({
-        sessionId, phase, teacherId, instructions, instructionsContentType, applyToDesign = false,
+        sessionId, phase, teacherId, instructions, instructionsContentType, hasInstructions,
+        applyToDesign = false,
     }) {
-        if (typeof instructions !== "string" || (instructionsContentType !== undefined
-            && !TEXT_CONTENT_TYPES.includes(instructionsContentType))) {
+        const invalidField = instructionsRequestProblem({
+            instructions, instructionsContentType, hasInstructions,
+        });
+        if (invalidField) {
             return {
                 status: "invalid",
-                errors: [{
-                    code: "invalid-instructions",
-                    path: typeof instructions === "string"
-                        ? "instructionsContentType"
-                        : "instructions",
-                }],
+                errors: [{ code: "invalid-instructions", path: invalidField }],
             };
         }
         const request = { sessionId: Number(sessionId), teacherId: Number(teacherId) };
@@ -820,19 +846,13 @@ export function createActivityCorrector({
 
             const beforePhase = activity.design.phases[located.index];
             const design = withSnapshotPhaseInstructions(activity.design, located.index,
-                { instructions, instructionsContentType });
+                { instructions, instructionsContentType, hasInstructions });
             const afterPhase = design.phases[located.index];
             const change = classifyPhaseChange(beforePhase, afterPhase, { registry: registry() });
             if (change.kind !== "text" && change.kind !== "none") {
                 return refuse({ status: "invalid", errors: change.refusals });
             }
 
-            const textOf = source => ({
-                instructions: typeof source.instructions === "string"
-                    ? source.instructions
-                    : "",
-                instructionsContentType: source.instructionsContentType ?? "text/plain",
-            });
             const result = {
                 sessionId:   request.sessionId,
                 phaseId:     located.phaseId,
@@ -842,7 +862,7 @@ export function createActivityCorrector({
             };
             if (change.kind === "none") {
                 return refuse({
-                    status: "unchanged", ...result, ...textOf(beforePhase), before: null,
+                    status: "unchanged", ...result, ...phaseInstructionsOf(beforePhase), before: null,
                 });
             }
 
@@ -860,8 +880,8 @@ export function createActivityCorrector({
                 phaseKey:              located.key,
                 items:                 [],
                 instructionsCorrected: true,
-                before:                textOf(beforePhase),
-                after:                 textOf(afterPhase),
+                before:                phaseInstructionsOf(beforePhase),
+                after:                 phaseInstructionsOf(afterPhase),
                 reason:                null,
                 applyToDesign:         applyToDesign === true,
                 startedPhaseIds:       startedPhaseIds(activity),
@@ -870,8 +890,8 @@ export function createActivityCorrector({
                 outcome: {
                     status: "corrected",
                     ...result,
-                    ...textOf(afterPhase),
-                    before: textOf(beforePhase),
+                    ...phaseInstructionsOf(afterPhase),
+                    before: phaseInstructionsOf(beforePhase),
                 },
                 commit: true,
             };

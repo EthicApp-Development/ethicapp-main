@@ -46,8 +46,10 @@
  *   of it applies (`phase-changed`) when the removals would empty the design
  *   phase's `contextItemKeys`, since an empty list means every item; the
  *   activity's correction is refused then too (#1420);
- * - instructions: when the design phase's instructions and content type equal
- *   the activity's before the correction.
+ * - instructions: when the design phase's instructions, content type and
+ *   `hasInstructions` (a missing one is true, #1491) equal the activity's
+ *   before the correction; then all three take the activity's values, so
+ *   turning instructions on or off is carried with the text.
  *
  * What is not applied is reported with its reason: `item-missing`,
  * `item-changed`, `phase-missing` or `phase-changed`. Values are compared as
@@ -61,6 +63,8 @@
 import * as config from "../config/database.config.js";
 import * as rpg2 from "../db/rest-pg-2.js";
 import { sameValue } from "../services/item-types/correction-values.js";
+import { phaseInstructionsOf } from "../services/activity-corrections/phase-corrections.js";
+import { withPhaseHasInstructions } from "../../common/modules/phase-instructions.js";
 import { carryRevisionMatches, designUpdateRefusal } from "./design-update.js";
 import { updateDesign as defaultUpdateDesign, validateDesignForSave } from "./design-save.js";
 import { offerDesignAnalysesAfterCorrection } from "./activity-design-analyses.js";
@@ -114,15 +118,6 @@ function itemsOf(phase) {
 
 function itemKeysOf(phase) {
     return itemsOf(phase).map(item => item?.key);
-}
-
-// The text of a phase's instructions as corrections compare it: a missing
-// text is empty and a missing content type is text/plain.
-function instructionsOf(phase) {
-    return {
-        instructions:            typeof phase?.instructions === "string" ? phase.instructions : "",
-        instructionsContentType: phase?.instructionsContentType ?? "text/plain",
-    };
 }
 
 // The phase with `key` removed from its services' context items.
@@ -183,16 +178,16 @@ function carryItemText(phase, correction, outcome) {
 }
 
 function carryInstructions(phase, correction, outcome) {
-    if (!sameValue(instructionsOf(phase), correction.before)) {
+    if (!sameValue(phaseInstructionsOf(phase), correction.before)) {
         outcome.skipInstructions(REASONS.PHASE_CHANGED);
         return phase;
     }
     outcome.applyInstructions();
-    return {
+    return withPhaseHasInstructions({
         ...phase,
         instructions:            correction.after.instructions,
         instructionsContentType: correction.after.instructionsContentType,
-    };
+    }, correction.after.hasInstructions);
 }
 
 // Puts each kept item that the correction removed and the design still holds

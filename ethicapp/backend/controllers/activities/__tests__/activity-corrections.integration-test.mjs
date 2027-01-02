@@ -487,6 +487,39 @@ describe("text corrections of a running activity (#1418)", { skip: SKIP_REASON }
             ]);
         });
 
+    it("turns the instructions of the current phase off and on, as participants see them (#1491)",
+        async () => {
+            const activity = await fixtures.createActivity(teacher, [student], [{}, {}]);
+            const first = await fixtures.startPhase(activity);
+            const path = `/activities/${activity.sessionId}/phases/${first.id}/instructions`;
+            const statePath = `/activities/${activity.sessionId}/users/${student.uid}/full_state`;
+            const studentInstructions = async () => (await requestRouter(app.studentRouter,
+                { path: statePath, session: student })).body.state.phases[0].instructions;
+            assert.equal(await studentInstructions(), "Phase 1");
+
+            const off = await patch(path, { instructions: "Phase 1", hasInstructions: false }, teacher);
+            assert.equal(off.status, 200);
+            assert.deepEqual([off.body.hasInstructions, off.body.change.changedFields],
+                [false, ["hasInstructions"]]);
+            assert.deepEqual(
+                [(await snapshotOf(activity)).phases[0].hasInstructions,
+                    (await snapshotOf(activity)).phases[0].instructions],
+                [false, "Phase 1"]);
+            assert.equal(await studentInstructions(), "");
+
+            const blank = await patch(path, { instructions: " ", hasInstructions: true }, teacher);
+            assert.deepEqual([blank.status, blank.body.code], [422, "INVALID_CORRECTION"]);
+            assert.deepEqual(blank.body.errors.map(({ code }) => code), ["empty-text"]);
+
+            const on = await patch(path, { instructions: "Read again.", hasInstructions: true }, teacher);
+            assert.equal(on.status, 200);
+            assert.equal(on.body.hasInstructions, true);
+            assert.equal(Object.hasOwn((await snapshotOf(activity)).phases[0], "hasInstructions"), false);
+            assert.equal(await studentInstructions(), "Read again.");
+            assert.equal(events.length, 2);
+            assert.ok(events.every(event => event.instructionsCorrected === true));
+        });
+
     it("corrects an item of a phase not started in the snapshot only, which the start uses",
         async () => {
             const activity = await fixtures.createActivity(teacher, [student], [{}, {}]);

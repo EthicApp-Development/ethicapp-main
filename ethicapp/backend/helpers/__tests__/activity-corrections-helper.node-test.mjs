@@ -396,12 +396,103 @@ describe("correctPhaseInstructions", () => {
         assert.equal(badType.errors[0].path, "instructionsContentType");
     });
 
+    it("turns the instructions off, keeping their text, and tells participants (#1491)", async () => {
+        const db = fakeDatabase();
+        const { corrector: c, effects } = corrector(db);
+
+        const result = await c.correctPhaseInstructions({
+            sessionId:    SESSION_ID, phase:        { phaseId: 102 }, teacherId:    TEACHER_ID,
+            instructions: "Phase 2", hasInstructions: false,
+        });
+
+        assert.equal(result.status, "corrected");
+        assert.deepEqual([result.hasInstructions, result.change.changedFields],
+            [false, ["hasInstructions"]]);
+        const [, written] = db.queries.find(([sql]) => sql === WRITE_ACTIVITY_SNAPSHOT_SQL)[1];
+        assert.deepEqual(JSON.parse(written).phases[1],
+            { ...snapshot().phases[1], hasInstructions: false });
+        assert.deepEqual(effects.notified, [[SESSION_ID, {
+            phaseId: 102, phaseNumber: 2, items: [], instructionsCorrected: true,
+        }]]);
+        assert.deepEqual([effects.committed[0].before, effects.committed[0].after], [
+            { instructions: "Phase 2", instructionsContentType: "text/plain", hasInstructions: true },
+            { instructions: "Phase 2", instructionsContentType: "text/plain", hasInstructions: false },
+        ]);
+    });
+
+    it("turns the instructions of a phase without them on, with text (#1491)", async () => {
+        const design = snapshot();
+        design.phases[1] = { ...design.phases[1], instructions: "", hasInstructions: false };
+        const db = fakeDatabase({ design });
+        const { corrector: c, effects } = corrector(db);
+
+        const result = await c.correctPhaseInstructions({
+            sessionId:    SESSION_ID, phase:        { phaseId: 102 }, teacherId:    TEACHER_ID,
+            instructions: "Discuss in pairs.", hasInstructions: true,
+        });
+
+        assert.equal(result.status, "corrected");
+        assert.deepEqual(result.change.changedFields, ["hasInstructions", "instructions"]);
+        const [, written] = db.queries.find(([sql]) => sql === WRITE_ACTIVITY_SNAPSHOT_SQL)[1];
+        const phase = JSON.parse(written).phases[1];
+        assert.equal(Object.hasOwn(phase, "hasInstructions"), false, "true is written as no field");
+        assert.equal(phase.instructions, "Discuss in pairs.");
+        assert.equal(effects.notified.length, 1);
+    });
+
+    it("refuses turning instructions on with a blank text, writing nothing (#1491)", async () => {
+        const design = snapshot();
+        design.phases[1] = { ...design.phases[1], instructions: "", hasInstructions: false };
+        const db = fakeDatabase({ design });
+        const { corrector: c, effects } = corrector(db);
+
+        const result = await c.correctPhaseInstructions({
+            sessionId:    SESSION_ID, phase:        { phaseId: 102 }, teacherId:    TEACHER_ID,
+            instructions: "  ", hasInstructions: true,
+        });
+
+        assert.equal(result.status, "invalid");
+        assert.deepEqual(result.errors.map(({ code, path }) => [code, path]),
+            [["empty-text", "/phases/1/instructions"]]);
+        assert.equal(db.statements().includes(WRITE_ACTIVITY_SNAPSHOT_SQL), false);
+        assert.deepEqual(effects.notified, []);
+    });
+
+    it("keeps a phase without instructions off while its hidden text changes (#1491)", async () => {
+        const design = snapshot();
+        design.phases[1] = { ...design.phases[1], instructions: "", hasInstructions: false };
+        const db = fakeDatabase({ design });
+
+        const result = await corrector(db).corrector.correctPhaseInstructions({
+            sessionId:    SESSION_ID, phase:        { phaseId: 102 }, teacherId:    TEACHER_ID,
+            instructions: "Draft",
+        });
+
+        assert.deepEqual([result.status, result.hasInstructions], ["corrected", false]);
+    });
+
+    it("refuses a hasInstructions that is not a boolean before any query (#1491)", async () => {
+        const db = fakeDatabase();
+        const result = await corrector(db).corrector.correctPhaseInstructions({
+            sessionId:    SESSION_ID, phase:        { phaseId: 102 }, teacherId:    TEACHER_ID,
+            instructions: "x", hasInstructions: "no",
+        });
+        assert.deepEqual(result,
+            { status: "invalid", errors: [{ code: "invalid-instructions", path: "hasInstructions" }] });
+        assert.deepEqual(db.statements(), []);
+    });
+
     it("answers instructions written out with their default as unchanged", async () => {
         const result = await corrector(fakeDatabase()).corrector.correctPhaseInstructions({
             sessionId:               SESSION_ID, teacherId:               TEACHER_ID, phase:                   { phaseKey: PHASE_KEYS[1] },
             instructions:            "Phase 2", instructionsContentType: "text/plain",
         });
         assert.equal(result.status, "unchanged");
+        const withChoice = await corrector(fakeDatabase()).corrector.correctPhaseInstructions({
+            sessionId:    SESSION_ID, teacherId:    TEACHER_ID, phase:        { phaseKey: PHASE_KEYS[1] },
+            instructions: "Phase 2", hasInstructions: true,
+        });
+        assert.deepEqual([withChoice.status, withChoice.hasInstructions], ["unchanged", true]);
     });
 });
 

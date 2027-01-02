@@ -28,6 +28,7 @@
  *   in the transaction that restarts the phase
  *   (helpers/phase-restart-helper.js).
  */
+import { withPhaseHasInstructions } from "../../common/modules/phase-instructions.js";
 
 // $1 session id. The snapshot of the session's activity, its row locked. A
 // session has at most one activity (V57). Run after the session's lock, in
@@ -151,20 +152,28 @@ export function withSnapshotItemDefinition(design, { phaseIndex, itemKey, defini
 
 /**
  * The document with the instructions of the phase at `phaseIndex` replaced.
- * An `instructionsContentType` of undefined keeps the phase's.
+ * An `instructionsContentType` of undefined keeps the phase's, and so does a
+ * `hasInstructions` of undefined; a boolean one turns the phase's
+ * instructions on or off (#1491), written as
+ * common/modules/phase-instructions.js writes it.
  * @param {Object} design
  * @param {number} phaseIndex
- * @param {{ instructions: string, instructionsContentType?: string }} text
+ * @param {{ instructions: string, instructionsContentType?: string,
+ *     hasInstructions?: boolean }} text
  * @returns {Object} A new document.
  * @throws {SnapshotTargetError} when the snapshot has no such phase.
  */
 export function withSnapshotPhaseInstructions(design, phaseIndex, {
     instructions,
     instructionsContentType,
+    hasInstructions,
 }) {
-    const phase = { ...phaseAt(design, phaseIndex), instructions };
+    let phase = { ...phaseAt(design, phaseIndex), instructions };
     if (instructionsContentType !== undefined) {
         phase.instructionsContentType = instructionsContentType;
+    }
+    if (hasInstructions !== undefined) {
+        phase = withPhaseHasInstructions(phase, hasInstructions);
     }
     return withSnapshotPhase(design, phaseIndex, phase);
 }

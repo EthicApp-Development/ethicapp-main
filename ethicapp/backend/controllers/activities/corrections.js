@@ -482,23 +482,29 @@ export function createCorrectionsRouter({
      *   a phase not started yet (epic #1414, #1418), in the activity's design
      *   snapshot only. A finished phase is refused. After the commit the
      *   students' cached state is dropped and `onItemsCorrected` is sent with
-     *   `items: []` and `instructionsCorrected: true`. `phase_id` is the
+     *   `items: []` and `instructionsCorrected: true`, so participants see
+     *   the instructions change, appear or disappear. `phase_id` is the
      *   `stages` id of a phase that started or the snapshot phase's key.
      *   Only the activity's owner may do it.
      * @body {{ instructions: string, instructionsContentType?: string,
-     *   applyToDesign?: boolean }} A missing content type keeps the phase's;
-     *   a given one must be one the design schema accepts (`text/plain` or
-     *   `text/markdown`). `applyToDesign` carries the correction to the
-     *   library design (see createCorrectionsRouter) when the design phase's
-     *   instructions and content type are still the activity's.
+     *   hasInstructions?: boolean, applyToDesign?: boolean }} A missing
+     *   content type keeps the phase's; a given one must be one the design
+     *   schema accepts (`text/plain` or `text/markdown`). A missing
+     *   `hasInstructions` keeps whether the phase has instructions; `false`
+     *   turns them off, keeping the text in the snapshot, and `true` turns
+     *   them on, which needs a text that is not blank (#1491).
+     *   `applyToDesign` carries the correction to the library design (see
+     *   createCorrectionsRouter) when the design phase's instructions,
+     *   content type and `hasInstructions` are still the activity's.
      * @returns 200 `{ status: "corrected"|"unchanged", sessionId, phaseId,
-     *   phaseNumber, phaseKey, instructions, instructionsContentType, change:
-     *   { kind: "text"|"none", changedFields }, design? }` (`phaseId` null
-     *   for a phase not started); 400 INVALID_REQUEST; 401; 403; 404
-     *   `{ error: "Session not found." }`, ACTIVITY_NOT_FOUND or
-     *   PHASE_NOT_FOUND; 409 ACTIVITY_FINISHED, ACTIVITY_ARCHIVED or
-     *   PHASE_FINISHED; 422 INVALID_CONTENT_TYPE, or INVALID_CORRECTION with
-     *   `errors`.
+     *   phaseNumber, phaseKey, instructions, instructionsContentType,
+     *   hasInstructions, change: { kind: "text"|"none", changedFields },
+     *   design? }` (`phaseId` null for a phase not started); 400
+     *   INVALID_REQUEST; 401; 403; 404 `{ error: "Session not found." }`,
+     *   ACTIVITY_NOT_FOUND or PHASE_NOT_FOUND; 409 ACTIVITY_FINISHED,
+     *   ACTIVITY_ARCHIVED or PHASE_FINISHED; 422 INVALID_CONTENT_TYPE, or
+     *   INVALID_CORRECTION with `errors` (`empty-text` at the phase's
+     *   `instructions` when they are on with a blank text).
      */
     router.patch("/activities/:session_id/phases/:phase_id/instructions", async (req, res) => {
         if (!requireRole(req, res, "P")) {
@@ -511,6 +517,10 @@ export function createCorrectionsRouter({
         const applyToDesign = applyToDesignOf(req.body);
         if (applyToDesign === undefined) {
             return badRequest(res, APPLY_TO_DESIGN_ERROR);
+        }
+        const hasInstructions = req.body?.hasInstructions;
+        if (hasInstructions !== undefined && typeof hasInstructions !== "boolean") {
+            return badRequest(res, "hasInstructions must be a boolean.");
         }
         const instructionsContentType = req.body?.instructionsContentType;
         if (instructionsContentType !== undefined
@@ -537,6 +547,7 @@ export function createCorrectionsRouter({
                 teacherId: req.session.uid,
                 instructions,
                 instructionsContentType,
+                hasInstructions,
                 applyToDesign,
             }));
         } catch (error) {
