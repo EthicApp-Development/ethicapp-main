@@ -60,7 +60,8 @@ test("a phase without instructions completes the design, launches and is correct
     const checkbox = dialog.getByRole("checkbox", { name: t("phase_has_instructions_label") });
     await expect(checkbox).not.toBeChecked();
     await checkbox.check();
-    await dialog.getByLabel(t("phase_instructions_title")).fill("Read the case first.");
+    await dialog.getByRole("textbox", { name: t("phase_instructions_title"), exact: true })
+        .fill("Read the case first.");
     await dialog.getByRole("button", { name: t("corrections_save") }).click();
     await expect(dialog).toBeHidden();
 
