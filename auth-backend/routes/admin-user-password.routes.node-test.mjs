@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { beforeEach, describe, test } from 'node:test';
+import { after, beforeEach, describe, test } from 'node:test';
 import express from 'express';
-import supertest from 'supertest';
+
+import { closeTestServer, requestTo, startTestServer } from '../test-support/http-test-server.mjs';
 
 import { createAdminUserPasswordRouter } from './admin-user-password.routes.js';
 
@@ -59,6 +60,10 @@ function createFakePool({ row = targetRow(), failOn = null } = {}) {
   };
 }
 
+// One server for the file (#1456): `post` points it at the app of the test.
+const server = await startTestServer();
+after(() => closeTestServer(server));
+
 function createLogger() {
   const lines = [];
   return {
@@ -99,7 +104,8 @@ function validBody(overrides = {}) {
 }
 
 function post(app, { token = INTERNAL_TOKEN, userId = ADMIN_ID, role = 'S', target = TARGET_ID, language } = {}) {
-  let request = supertest(app).post(`/admin/users/${target}/password`);
+  server.app = app;
+  let request = requestTo(server).post(`/admin/users/${target}/password`);
   if (token) {
     request = request.set('X-Internal-Service-Token', token);
   }

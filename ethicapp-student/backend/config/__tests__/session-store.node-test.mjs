@@ -313,7 +313,10 @@ async function withSessionApp(innerStore, run, { timeoutMs = 30 } = {}) {
     res.json({ uid: req.session.uid ?? null, role: req.session.role ?? null, visits: req.session.visits });
   });
 
-  const server = app.listen(0);
+  // On 127.0.0.1, where fetch connects: a server on the default host (::) can
+  // share its port number with another process's 127.0.0.1 server, which
+  // would then get the requests (#1660).
+  const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   const { port } = server.address();
 

@@ -22,7 +22,10 @@ async function withApp({ session = { uid: 44, role: 'A' }, joinSession }, run) {
     res.status(500).json({ error: error.message });
   });
 
-  const server = app.listen(0);
+  // On 127.0.0.1, where fetch connects: a server on the default host (::) can
+  // share its port number with another process's 127.0.0.1 server, which
+  // would then get the requests (#1660).
+  const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
 
   try {
