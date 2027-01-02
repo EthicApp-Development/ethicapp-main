@@ -156,6 +156,21 @@ describe('the participant preview at 1920 px', () => {
     expect(store.getState().history).toBe(history);
   });
 
+  it('shows no instructions for a phase without them, and follows the checkbox (#1491)', async () => {
+    const user = userEvent.setup();
+    const { document } = semanticDifferentialDesign();
+    document.phases[0].hasInstructions = false;
+    await renderEditor({ entry: designEntry(document) });
+
+    await user.click(previewButton());
+    expect(participantScreen().querySelector('.phase-instructions')).toBeNull();
+    expect(within(participantScreen()).getByText('Should Sebastián have told the teacher?')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: 'This phase has instructions' }));
+    await waitFor(() => expect(participantScreen().querySelector('.phase-instructions')).not.toBeNull());
+    expect(within(participantScreen()).getByText('on your own').tagName).toBe('STRONG');
+  });
+
   it('shows an item of a type without a participant view as unavailable, as the student app does', async () => {
     const user = userEvent.setup();
     const ranking = {
