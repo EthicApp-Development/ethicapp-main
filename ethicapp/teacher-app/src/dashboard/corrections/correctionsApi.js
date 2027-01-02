@@ -89,15 +89,21 @@ export function createCorrectionsApi(api) {
     /**
      * A correction of a phase's instructions
      * (PATCH /activities/:sid/phases/:phase/instructions). The content type
-     * is not sent, so the server keeps the phase's.
+     * is not sent, so the server keeps the phase's. `hasInstructions` turns
+     * the phase's instructions on or off (#1491); without a boolean it is not
+     * sent, and the server keeps the phase's choice.
      * @param {number} sessionId
      * @param {string} phaseRef - The snapshot phase's key.
-     * @param {{ instructions: string, applyToDesign?: boolean }} body
+     * @param {{ instructions: string, hasInstructions?: boolean, applyToDesign?: boolean }} body
      */
-    correctPhaseInstructions(sessionId, phaseRef, { instructions, applyToDesign = false }) {
+    correctPhaseInstructions(sessionId, phaseRef, { instructions, hasInstructions, applyToDesign = false }) {
+      const body = { instructions, applyToDesign: applyToDesign === true };
+      if (typeof hasInstructions === 'boolean') {
+        body.hasInstructions = hasInstructions;
+      }
       return send(() => api.patch(
         `/activities/${sessionId}/phases/${phaseReference(phaseRef)}/instructions`,
-        { instructions, applyToDesign: applyToDesign === true }
+        body
       ));
     },
 

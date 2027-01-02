@@ -44,6 +44,9 @@ function PhaseParameters({ parameters }) {
  * One phase in the Diseño tab (#1530, epic #1502): its number and mode,
  * where it stands (finished, in progress, not started) when `showStatus`,
  * its parameters, its instructions and its items, corrected items marked.
+ * A phase without instructions (`hasInstructions: false`, #1491) says so
+ * under the heading, where "Edit" still opens the dialog that turns them on,
+ * and shows none of the text its snapshot keeps.
  * `phase` is an entry of activityDesignView's `phases`
  * (dashboard/tabs/activityDesignView.js). Items of a type the dashboard cannot
  * show yet are counted instead.
@@ -69,6 +72,7 @@ export default function DesignPhase({
   const statusClass = showStatus ? ` is-${phase.status}` : '';
   const canEditInstructions = Boolean(actions) && phase.capabilities?.instructions === true;
   const canEditQuestions = Boolean(actions) && phase.capabilities?.questions === true;
+  const hasInstructions = phase.hasInstructions !== false;
 
   return (
     <article className={`card dashboard-design-phase${statusClass}`} aria-labelledby={titleId}>
@@ -104,7 +108,7 @@ export default function DesignPhase({
         <h5 className="dashboard-design-section-title">{t('features_title_text')}</h5>
         <PhaseParameters parameters={phase.parameters} />
 
-        {(phase.instructions || canEditInstructions) && (
+        {(phase.instructions || canEditInstructions || !hasInstructions) && (
           <>
             <div className="dashboard-design-section-heading">
               <h5 className="dashboard-design-section-title">{t('phase_instructions_title')}</h5>
@@ -120,9 +124,15 @@ export default function DesignPhase({
                 </button>
               )}
             </div>
-            <div className="dashboard-design-instructions">
-              <RichText text={phase.instructions} contentType={phase.instructionsContentType} />
-            </div>
+            {hasInstructions ? (
+              <div className="dashboard-design-instructions">
+                <RichText text={phase.instructions} contentType={phase.instructionsContentType} />
+              </div>
+            ) : (
+              <p className="text-body-secondary dashboard-design-no-instructions">
+                {t('design_editor_phase_without_instructions')}
+              </p>
+            )}
           </>
         )}
 

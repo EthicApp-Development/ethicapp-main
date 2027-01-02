@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "ethicapp-design/v2",
+  "title": "Reporting a colleague (optional instructions)",
+  "description": "A first phase whose question says everything participants need, so it has no instructions, then a phase with instructions.",
+  "phases": [
+    {
+      "key": "6a0f3c1e-2b4d-4f6a-8c1e-3d5f7a9b1c2d",
+      "mode": "individual",
+      "chat": false,
+      "anonymous": false,
+      "stdntAmount": 1,
+      "grouping_algorithm": null,
+      "instructions": "Text typed before the designer turned the instructions off. It is kept and not shown.",
+      "instructionsContentType": "text/plain",
+      "hasInstructions": false,
+      "prevPhasesResponse": [],
+      "items": [
+        {
+          "key": "8b2d4f6a-1c3e-4a5b-9d7f-0e2a4c6e8f1a",
+          "type": "semantic-differential",
+          "definitionSchema": "semantic-differential/v1",
+          "definition": {
+            "q_text": "Should Ana report her colleague?",
+            "l_pole": "She must report",
+            "r_pole": "She must not report",
+            "points": 7,
+            "just_required": true,
+            "justification_minimum_length_required": false,
+            "min_just_length": 0
+          }
+        }
+      ]
+    },
+    {
+      "key": "9c3e5a7b-2d4f-4b6c-8e0a-1f3b5d7e9a2c",
+      "mode": "team",
+      "chat": true,
+      "anonymous": true,
+      "stdntAmount": 3,
+      "grouping_algorithm": "random",
+      "instructions": "Discuss your answers with your team.",
+      "instructionsContentType": "text/plain",
+      "hasInstructions": true,
+      "prevPhasesResponse": [
+        "6a0f3c1e-2b4d-4f6a-8c1e-3d5f7a9b1c2d"
+      ],
+      "items": [
+        {
+          "key": "0d4f6b8c-3e5a-4c7d-9f1b-2a4c6e8f0b3d",
+          "type": "semantic-differential",
+          "definitionSchema": "semantic-differential/v1",
+          "definition": {
+            "q_text": "As a team: should Ana report her colleague?",
+            "l_pole": "She must report",
+            "r_pole": "She must not report",
+            "points": 7,
+            "just_required": true,
+            "justification_minimum_length_required": false,
+            "min_just_length": 0
+          }
+        }
+      ]
+    }
+  ]
+}

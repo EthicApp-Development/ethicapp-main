@@ -53,6 +53,56 @@ describe('the phase area\'s instructions and chips', () => {
     expect(screen.getByText(/Participants read these instructions when the phase starts/)).toBeInTheDocument();
   });
 
+  it('starts a phase checked, and unchecking hides the field and keeps the text (#1491)', async () => {
+    const { store, keys } = await renderEditor();
+    const checkbox = screen.getByRole('checkbox', { name: 'This phase has instructions' });
+    expect(checkbox).toBeChecked();
+    expect(Object.hasOwn(phaseOf(store, keys.p1), 'hasInstructions')).toBe(false);
+
+    fireEvent.click(checkbox);
+    expect(phaseOf(store, keys.p1)).toMatchObject({ hasInstructions: false, instructions: 'Read the case.' });
+    expect(screen.queryByRole('textbox', { name: 'Instructions' })).not.toBeInTheDocument();
+    expect(screen.getByText(/This phase has no instructions: participants go straight to its questions/)).toBeInTheDocument();
+    expect(store.getState().history.unsaved.at(-1).change.path.at(-1)).toBe('hasInstructions');
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'This phase has instructions' }));
+    expect(Object.hasOwn(phaseOf(store, keys.p1), 'hasInstructions')).toBe(false);
+    expect(instructionsField()).toHaveTextContent('Read the case.');
+  });
+
+  it('undoes unchecking the box like any other field (#1491)', async () => {
+    const { store, keys } = await renderEditor();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'This phase has instructions' }));
+    expect(phaseOf(store, keys.p1).hasInstructions).toBe(false);
+
+    act(() => {
+      store.undo();
+    });
+    expect(Object.hasOwn(phaseOf(store, keys.p1), 'hasInstructions')).toBe(false);
+    expect(screen.getByRole('checkbox', { name: 'This phase has instructions' })).toBeChecked();
+    expect(instructionsField()).toHaveTextContent('Read the case.');
+  });
+
+  it('does not mark empty instructions in a phase without them (#1491)', async () => {
+    const sample = sampleDesign();
+    Object.assign(sample.document.phases[0], { instructions: '', hasInstructions: false });
+    await renderEditor({ entry: designEntry(sample.document) });
+
+    expect(screen.getByRole('checkbox', { name: 'This phase has instructions' })).not.toBeChecked();
+    expect(screen.queryByRole('textbox', { name: 'Instructions' })).not.toBeInTheDocument();
+  });
+
+  it('says a phase has no instructions in a read-only editor, whatever text it keeps (#1491)', async () => {
+    const sample = sampleDesign();
+    sample.document.phases[0].hasInstructions = false;
+    const { store } = await renderEditor({ entry: designEntry(sample.document) });
+    act(() => store.setReadOnly(true));
+
+    expect(screen.queryByRole('checkbox', { name: 'This phase has instructions' })).not.toBeInTheDocument();
+    expect(screen.getByText('This phase has no instructions.')).toBeInTheDocument();
+    expect(screen.queryByText('Read the case.')).not.toBeInTheDocument();
+  });
+
   it('shows the instructions read-only in a read-only editor', async () => {
     const { store } = await renderEditor();
     act(() => store.setReadOnly(true));

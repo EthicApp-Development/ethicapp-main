@@ -14,7 +14,9 @@
 // - `no-phases`: the design has at least one phase;
 // - `phase-without-items`: each phase has at least one item;
 // - `empty-text` at a phase's `instructions`: the instructions participants
-//   read are written (not only whitespace);
+//   read are written (not only whitespace), in a phase that has instructions.
+//   A phase with `hasInstructions: false` (#1491,
+//   common/modules/phase-instructions.js) has none, whatever text it keeps;
 // - `grouping-algorithm-missing`: a team phase names how its groups form;
 // - `preserve-without-earlier-team-phase`: a team phase that preserves groups
 //   comes after a team phase that forms them (a team phase with a grouping
@@ -44,6 +46,7 @@
 // `item-type-unavailable` adds the item's `type`, and
 // `too-many-items-of-type` the `type` and its `limit`.
 import { countItemsByType } from "../../common/modules/item-type-limits.js";
+import { phaseHasInstructions } from "../../common/modules/phase-instructions.js";
 import { COMPLETENESS_ERROR_CODES } from "../services/item-types/index.js";
 
 export const DESIGN_COMPLETENESS_ERROR_CODES = Object.freeze({
@@ -125,7 +128,7 @@ export function designCompletenessErrors(document, { isAvailable, maxItemsPerPha
     let formsGroupsBefore = false;
     document.phases.forEach((phase, phaseIndex) => {
         const phasePath = `/phases/${phaseIndex}`;
-        if (isBlank(phase.instructions)) {
+        if (phaseHasInstructions(phase) && isBlank(phase.instructions)) {
             errors.push({ code: CODES.EMPTY_TEXT, path: `${phasePath}/instructions` });
         }
         errors.push(...groupingErrors(phase, phasePath, formsGroupsBefore));

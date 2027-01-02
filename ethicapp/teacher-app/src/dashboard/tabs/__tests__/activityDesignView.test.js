@@ -64,6 +64,7 @@ describe('activityDesignView', () => {
     ]);
     assert.equal(phases[1].instructions, '**Discuss**');
     assert.equal(phases[1].instructionsContentType, 'text/markdown');
+    assert.equal(phases[1].hasInstructions, true);
     assert.equal(phases[1].snapshotItems, DESIGN.phases[1].items, "the structural dialogs' form");
     assert.equal(phases[1].designPhase, DESIGN.phases[1], 'for its external services');
     assert.deepEqual(phases[2].items.map(item => [item.key, item.itemInstanceId, item.revision,
@@ -152,5 +153,13 @@ describe('activityDesignView', () => {
   it('is empty without a design', () => {
     assert.deepEqual(activityDesignView(null, descriptor()).phases, []);
     assert.equal(activityDesignView(DESIGN, null).takesChanges, false);
+  });
+
+  it('says a phase has no instructions, keeping the text its snapshot holds (#1491)', () => {
+    const design = structuredClone(DESIGN);
+    design.phases[2].hasInstructions = false;
+    const { phases } = activityDesignView(design, descriptor({ design }));
+    assert.deepEqual([phases[2].hasInstructions, phases[2].instructions], [false, 'Again']);
+    assert.deepEqual(phases[2].capabilities, { instructions: true, questions: true });
   });
 });

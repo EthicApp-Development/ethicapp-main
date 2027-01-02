@@ -6,7 +6,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { CORRECTION_ERROR_KEYS } from '../correctionOutcomes.js';
 import PhaseInstructionsDialog from '../PhaseInstructionsDialog.jsx';
 import PhaseItemsDialog from '../PhaseItemsDialog.jsx';
-import { ENGLISH, SPANISH, designView, refuse, renderIn, setupCorrections } from './correctionsTestSupport.jsx';
+import {
+  ENGLISH,
+  SPANISH,
+  correctionsServer,
+  designView,
+  refuse,
+  renderIn,
+  setupCorrections
+} from './correctionsTestSupport.jsx';
 
 const button = (name) => screen.getByRole('button', { name });
 
@@ -145,7 +153,51 @@ describe('the instructions dialog', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledWith(expect.objectContaining({ savedKey: 'corrections_saved' })));
     expect(sent).toEqual([{
       call: 'PATCH /activities/10/phases/p2/instructions',
-      body: { instructions: 'Discutan en grupo.', applyToDesign: false }
+      body: { instructions: 'Discutan en grupo.', hasInstructions: true, applyToDesign: false }
+    }]);
+  });
+
+  it('turns the instructions off, keeping their text (#1491)', async () => {
+    const setup = await setupCorrections();
+    setup.answer('PATCH /activities/10/phases/p2/instructions', { status: 'corrected', phaseId: 41, phaseNumber: 2 });
+    const { sent, onClose } = await openInstructions({ setup });
+
+    const checkbox = screen.getByRole('checkbox', { name: 'Esta fase tiene instrucciones' });
+    expect(checkbox).toBeChecked();
+    fireEvent.click(checkbox);
+    expect(screen.queryByLabelText('Instrucciones')).not.toBeInTheDocument();
+    expect(screen.getByText(/Los participantes no verán instrucciones en esta fase/)).toBeInTheDocument();
+    fireEvent.click(button('Guardar cambios'));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(sent).toEqual([{
+      call: 'PATCH /activities/10/phases/p2/instructions',
+      body: { instructions: 'Discutan.', hasInstructions: false, applyToDesign: false }
+    }]);
+  });
+
+  it('turns the instructions of a phase without them on, only with text (#1491)', async () => {
+    const server = correctionsServer();
+    Object.assign(server.descriptor.design.phases[1], { instructions: '', hasInstructions: false });
+    const setup = await setupCorrections({ server });
+    setup.answer('PATCH /activities/10/phases/p2/instructions', { status: 'corrected', phaseId: 41, phaseNumber: 2 });
+    const { sent, onClose } = await openInstructions({ setup });
+
+    const checkbox = screen.getByRole('checkbox', { name: 'Esta fase tiene instrucciones' });
+    expect(checkbox).not.toBeChecked();
+    expect(screen.queryByLabelText('Instrucciones')).not.toBeInTheDocument();
+    expect(button('Guardar cambios')).toBeDisabled();
+
+    fireEvent.click(checkbox);
+    expect(screen.getByLabelText('Instrucciones')).toHaveValue('');
+    expect(button('Guardar cambios')).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Instrucciones'), { target: { value: 'Discutan en parejas.' } });
+    fireEvent.click(button('Guardar cambios'));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(sent).toEqual([{
+      call: 'PATCH /activities/10/phases/p2/instructions',
+      body: { instructions: 'Discutan en parejas.', hasInstructions: true, applyToDesign: false }
     }]);
   });
 

@@ -78,8 +78,9 @@ function codesAndPaths(refusals) {
 }
 
 describe("classifyPhaseChange: none and text (#1416)", () => {
-    it("names instructions and their content type as the phase's text fields", () => {
-        assert.deepEqual([...PHASE_TEXT_FIELDS], ["instructions", "instructionsContentType"]);
+    it("names instructions, their content type and whether the phase has them as text fields", () => {
+        assert.deepEqual([...PHASE_TEXT_FIELDS],
+            ["instructions", "instructionsContentType", "hasInstructions"]);
     });
 
     it("classifies the same phase as none, whatever the key order", () => {
@@ -117,6 +118,22 @@ describe("classifyPhaseChange: none and text (#1416)", () => {
         const result = classify(phase({ instructionsContentType: "text/markdown" }));
         assert.equal(result.kind, "text");
         assert.deepEqual(result.changedFields, ["instructionsContentType"]);
+    });
+
+    it("classifies turning the instructions off or on as text (#1491)", () => {
+        const off = classify(phase({ hasInstructions: false }));
+        assert.equal(off.kind, "text");
+        assert.deepEqual(off.changedFields, ["hasInstructions"]);
+        assert.deepEqual(off.refusedFields, []);
+        const on = classifyPhaseChange(phase({ hasInstructions: false }), phase(), { registry });
+        assert.equal(on.kind, "text");
+        assert.deepEqual(on.changedFields, ["hasInstructions"]);
+    });
+
+    it("treats a missing hasInstructions as true (#1491)", () => {
+        assert.equal(classify(phase({ hasInstructions: true })).kind, "none");
+        assert.equal(classifyPhaseChange(phase({ hasInstructions: true }), phase(), { registry }).kind,
+            "none");
     });
 
     it("classifies a text correction of an item as text, through the item's type", () => {

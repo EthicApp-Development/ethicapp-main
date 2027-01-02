@@ -344,6 +344,15 @@ describe("takeout v2 design entries (#1332)", () => {
         assert.deepEqual(result.errors, [{ code: "unknown-type", path: "/phases/0/items/0/type" }]);
     });
 
+    it("exports a phase without instructions as stored, complete (#1491)", () => {
+        const stored = completeDesignV2();
+        stored.phases[0] = { ...stored.phases[0], instructions: "Kept", hasInstructions: false };
+        const result = packageDesignDocument(stored);
+        assert.equal(result.exported, true);
+        assert.deepEqual(result.document, stored);
+        assert.deepEqual(result.completenessErrors, []);
+    });
+
     it("parses a document the database returns as text", () => {
         const result = packageDesignDocument(JSON.stringify(completeDesignV2()));
         assert.equal(result.exported, true);

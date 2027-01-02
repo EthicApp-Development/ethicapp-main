@@ -63,6 +63,12 @@ describe('the rail\'s data', () => {
       .toEqual({ text: 'Read', contentType: 'text/markdown' });
   });
 
+  it('reads no instructions from a phase without them, whatever text it keeps (#1491)', () => {
+    expect(phaseInstructions({ instructions: 'Read', hasInstructions: false })).toBeNull();
+    expect(phaseInstructions({ instructions: 'Read', hasInstructions: true }))
+      .toEqual({ text: 'Read', contentType: null });
+  });
+
   it('gives each item the minimum justification length its design item asks for', () => {
     const items = [
       { number: 1, itemKey: 'k1', justify: true },

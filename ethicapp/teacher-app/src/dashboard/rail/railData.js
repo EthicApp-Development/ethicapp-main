@@ -4,6 +4,7 @@
 // tab's helpers (src/dashboard/tabs/), which the design view also uses.
 import { groupingAlgorithmLabelKey } from '../tabs/phaseLabels.js';
 import { previousPhaseNumbers } from '../tabs/phaseDescriptionView.js';
+import { phaseHasInstructions } from '@ethicapp/common/phase-instructions.js';
 
 /** The rail's layouts: the left column from 1200 px, or sections below it. */
 export const RAIL_LAYOUTS = Object.freeze({ WIDE: 'wide', NARROW: 'narrow' });
@@ -83,9 +84,13 @@ export function phaseChips(design, designPhase) {
   return chips;
 }
 
-/** The phase's instructions, `{ text, contentType }`, or null without any. */
+/**
+ * The phase's instructions, `{ text, contentType }`, or null without any: a
+ * blank text, or a phase without instructions (`hasInstructions: false`,
+ * #1491), whatever text it keeps.
+ */
 export function phaseInstructions(designPhase) {
-  if (!hasText(designPhase?.instructions)) {
+  if (!phaseHasInstructions(designPhase) || !hasText(designPhase?.instructions)) {
     return null;
   }
   return { text: designPhase.instructions, contentType: designPhase.instructionsContentType ?? null };

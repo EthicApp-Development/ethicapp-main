@@ -146,6 +146,13 @@ describe("upgradeDesignV1ToV2 over every fixture", () => {
             assert.doesNotMatch(text, /@/u);
             assert.doesNotMatch(text, /Example (Teacher|Author)|Seed Teacher/u);
         });
+
+        it(`${name} leaves hasInstructions out, so every phase keeps its instructions (#1491)`, () => {
+            const { document } = upgrade(name);
+            for (const phase of document.phases) {
+                assert.equal(Object.hasOwn(phase, "hasInstructions"), false);
+            }
+        });
     }
 });
 

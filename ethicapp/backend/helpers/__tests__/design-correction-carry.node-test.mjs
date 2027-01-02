@@ -105,8 +105,10 @@ describe("applyCorrectionToDesign: instructions", () => {
     const correction = {
         kind:     "phase-instructions",
         phaseKey: PHASE,
-        before:   { instructions: "Answer.", instructionsContentType: "text/plain" },
-        after:    { instructions: "**Answer**.", instructionsContentType: "text/markdown" },
+        before:   { instructions: "Answer.", instructionsContentType: "text/plain", hasInstructions: true },
+        after:    {
+            instructions: "**Answer**.", instructionsContentType: "text/markdown", hasInstructions: true,
+        },
     };
 
     it("applies when the design phase has the activity's instructions and content type", () => {
@@ -125,6 +127,36 @@ describe("applyCorrectionToDesign: instructions", () => {
             [{ phaseKey: PHASE, instructions: true, reason: "phase-changed" }]);
         assert.deepEqual(missing.skipped,
             [{ phaseKey: designKey(99), instructions: true, reason: "phase-missing" }]);
+    });
+
+    it("carries turning the instructions off, keeping their text (#1491)", () => {
+        const off = {
+            ...correction,
+            after: { instructions: "Answer.", instructionsContentType: "text/plain", hasInstructions: false },
+        };
+        const { document, applied } = applyCorrectionToDesign(design(), off);
+        assert.deepEqual(applied, [{ phaseKey: PHASE, instructions: true }]);
+        assert.equal(document.phases[0].hasInstructions, false);
+        assert.equal(document.phases[0].instructions, "Answer.");
+    });
+
+    it("carries turning the instructions on, writing no hasInstructions (#1491)", () => {
+        const on = {
+            ...correction,
+            before: { instructions: "", instructionsContentType: "text/plain", hasInstructions: false },
+            after:  { instructions: "Read.", instructionsContentType: "text/plain", hasInstructions: true },
+        };
+        const { document, applied } = applyCorrectionToDesign(
+            design(undefined, { instructions: "", hasInstructions: false }), on);
+        assert.deepEqual(applied, [{ phaseKey: PHASE, instructions: true }]);
+        assert.equal(Object.hasOwn(document.phases[0], "hasInstructions"), false);
+        assert.equal(document.phases[0].instructions, "Read.");
+    });
+
+    it("skips a design phase whose instructions choice changed since the launch (#1491)", () => {
+        const { skipped } = applyCorrectionToDesign(design(undefined, { hasInstructions: false }),
+            correction);
+        assert.deepEqual(skipped, [{ phaseKey: PHASE, instructions: true, reason: "phase-changed" }]);
     });
 });
 

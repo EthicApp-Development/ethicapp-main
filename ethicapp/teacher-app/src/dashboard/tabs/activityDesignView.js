@@ -27,9 +27,15 @@
 // no instances, so its items are the snapshot's, which the phase will start
 // with. Each phase also keeps the fields the change dialogs take as their
 // context (`number`, `key`, `status`, `stageId`, `instructions`,
-// `instructionsContentType`, `snapshotItems`, and per item `number`, `key`,
-// `type`, `definition`, `itemInstanceId`, `revision`).
+// `instructionsContentType`, `hasInstructions`, `snapshotItems`, and per item
+// `number`, `key`, `type`, `definition`, `itemInstanceId`, `revision`).
+//
+// `hasInstructions` is false for a phase without instructions (#1491,
+// common/modules/phase-instructions.js). Its `instructions` keep the text the
+// snapshot holds, which the instructions dialog starts from when the teacher
+// turns them on again; the tab shows none of it.
 
+import { phaseHasInstructions } from '@ethicapp/common/phase-instructions.js';
 import { itemView } from '../itemViews/dashboardItemViews.js';
 import { toPlainText } from '@ethicapp/shared/rich-text/richText.js';
 import {
@@ -193,6 +199,7 @@ function phaseView(design, descriptor, takesChanges, phase, index) {
     parameters:              phaseParameters(design, phase, mode),
     instructions:            typeof phase?.instructions === 'string' ? phase.instructions : '',
     instructionsContentType: phase?.instructionsContentType ?? null,
+    hasInstructions:         phaseHasInstructions(phase),
     snapshotItems,
     items,
     unavailableItemCount:    items.filter(item => !item.available).length,
@@ -205,7 +212,8 @@ function phaseView(design, descriptor, takesChanges, phase, index) {
  *
  *     { takesChanges, phases: [{ number, key, mode, status, statusKey,
  *       helpKey, stageId, designPhase, parameters, instructions,
- *       instructionsContentType, snapshotItems, items, unavailableItemCount,
+ *       instructionsContentType, hasInstructions, snapshotItems, items,
+ *       unavailableItemCount,
  *       capabilities: { instructions, questions } }] }
  *
  * `status` is "finished", "current" or "pending"; `stageId` the started

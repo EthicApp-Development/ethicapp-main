@@ -14,3 +14,10 @@ test('the legacy question fallback is always text/plain', () => {
     { text: '¿Quién?', contentType: 'text/plain' });
   assert.deepEqual(phaseInstructions(undefined), { text: '', contentType: 'text/plain' });
 });
+
+test('a phase without instructions shows none, whatever text or question it keeps (#1491)', () => {
+  assert.deepEqual(phaseInstructions({ instructions: 'Lee', hasInstructions: false, question: '¿Quién?' }),
+    { text: '', contentType: 'text/plain' });
+  assert.deepEqual(phaseInstructions({ instructions: 'Lee', hasInstructions: true }),
+    { text: 'Lee', contentType: 'text/plain' });
+});
