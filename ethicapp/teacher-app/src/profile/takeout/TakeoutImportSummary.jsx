@@ -12,9 +12,13 @@ function DroppedTags({ tags }) {
   ));
 }
 
-// Codes the server wrote (service ids, finding codes), each after a space.
-function Codes({ codes }) {
-  return codes.map((code, index) => <Fragment key={index}>{' '}<code>{code}</code></Fragment>);
+// Codes the server wrote (service ids, finding codes), separated by a comma and
+// a space, so the values read apart on screen, in copied text and for screen
+// readers. Both locales write the separator the same way.
+function CodeList({ codes }) {
+  return codes.map((code, index) => (
+    <Fragment key={index}>{index > 0 && ', '}<code>{code}</code></Fragment>
+  ));
 }
 
 function Reasons({ reasons }) {
@@ -68,14 +72,13 @@ function DesignRow({ row }) {
           <DroppedTags tags={row.droppedTags} />
           {row.unregisteredServiceIds.length > 0 && (
             <li>
-              {t('takeout_import_unregistered_services')}
-              <Codes codes={row.unregisteredServiceIds} />
+              {t('takeout_import_unregistered_services')} <CodeList codes={row.unregisteredServiceIds} />
             </li>
           )}
           {row.findingsCount > 0 && (
             <li className="text-body-secondary">
               {t('takeout_import_findings', { count: row.findingsCount })}
-              <Codes codes={row.findingCodes} />
+              {row.findingCodes.length > 0 && <> (<CodeList codes={row.findingCodes} />)</>}
             </li>
           )}
         </ul>
