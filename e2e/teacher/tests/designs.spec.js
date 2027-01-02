@@ -438,15 +438,19 @@ test.describe("creating a design", () => {
     });
 
     test("the language follows the chosen case until the teacher picks one", async ({
-        page, t, teacherApi,
+        page, t, teacherApi, appLocale,
     }, testInfo) => {
         const caseTitle = uniqueTitle(testInfo, "english case");
         const caseId = await api.createCase(teacherApi, caseTitle, { languageCode: "en_US" });
         const title = uniqueTitle(testInfo, "create in english");
 
         const designs = new TeacherDesigns(page, t);
+        // openNewDesign waits for the language to settle: read before the
+        // languages list loads, the field could hold a value the page then
+        // replaced (#1654). The suite's profile answer is the project's locale.
         await designs.openNewDesign();
         const profileLanguage = await designs.languageField.inputValue();
+        expect(profileLanguage).toBe(appLocale);
         await designs.chooseCase(caseTitle, caseTitle);
         await expect(designs.languageField).toHaveValue("en_US");
         await expect(page.getByText(t("design_create_language_from_case"), { exact: true }))

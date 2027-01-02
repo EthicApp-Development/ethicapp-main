@@ -13,17 +13,22 @@ export const MAX_DESIGN_TAGS = 5;
 
 /**
  * The language a new design starts in: the UI's when the list has it, else
- * `fallback` when it has that, else the list's first.
+ * `fallback` when it has that, else the list's first. Without a list (not
+ * loaded, or its load failed), the UI's: a language the teacher can read,
+ * and never `fallback` in place of the UI's (#1654).
  */
 export function defaultLanguageCode(languages, uiLocale, fallback = 'en_US') {
   const list = Array.isArray(languages) ? languages : [];
+  if (list.length === 0) {
+    return uiLocale;
+  }
   if (list.some((language) => language.code === uiLocale)) {
     return uiLocale;
   }
   if (list.some((language) => language.code === fallback)) {
     return fallback;
   }
-  return list[0]?.code || fallback || uiLocale;
+  return list[0].code;
 }
 
 // Where a new design's language comes from (#1644, decision 3 of
@@ -34,18 +39,31 @@ export const NEW_DESIGN_LANGUAGE_SOURCES = Object.freeze({
   // The chosen case is in it.
   CASE: 'case',
   // The profile's language (defaultLanguageCode).
-  PROFILE: 'profile'
+  PROFILE: 'profile',
+  // Not known yet: the languages list or the UI locale is still loading, and
+  // the field shows no language the teacher did not choose (#1654).
+  PENDING: 'pending'
 });
 
 /**
  * The language a new design starts in, and where it comes from: the one
  * the teacher picked by hand; else, while a case is chosen, the case's
  * language when the list has it (or while the list has not loaded); else
- * the profile's (defaultLanguageCode). A language picked by hand stays when
- * the case changes or is removed.
+ * the profile's (defaultLanguageCode), once both the languages list
+ * (`languagesLoaded`, true after it answered or failed) and the UI locale
+ * (`localeSettled`, the i18n provider's) are known. Until then it is
+ * pending, with an empty code. A language picked by hand stays when the
+ * case changes or is removed.
  * @returns {{ code: string, source: string }}
  */
-export function newDesignLanguage({ chosenCode = null, caseItem = null, languages, uiLocale }) {
+export function newDesignLanguage({
+  chosenCode = null,
+  caseItem = null,
+  languages,
+  uiLocale,
+  languagesLoaded = true,
+  localeSettled = true
+}) {
   if (chosenCode) {
     return { code: chosenCode, source: NEW_DESIGN_LANGUAGE_SOURCES.CHOSEN };
   }
@@ -53,6 +71,9 @@ export function newDesignLanguage({ chosenCode = null, caseItem = null, language
   const list = Array.isArray(languages) ? languages : [];
   if (caseCode && (list.length === 0 || list.some((language) => language.code === caseCode))) {
     return { code: caseCode, source: NEW_DESIGN_LANGUAGE_SOURCES.CASE };
+  }
+  if (!languagesLoaded || !localeSettled) {
+    return { code: '', source: NEW_DESIGN_LANGUAGE_SOURCES.PENDING };
   }
   return { code: defaultLanguageCode(list, uiLocale), source: NEW_DESIGN_LANGUAGE_SOURCES.PROFILE };
 }

@@ -19,7 +19,26 @@ describe('the language a new design starts in', () => {
     expect(defaultLanguageCode(LANGUAGES, 'es_CL')).toBe('es_CL');
     expect(defaultLanguageCode([{ code: 'pt_BR' }, { code: 'en_US' }], 'es_CL')).toBe('en_US');
     expect(defaultLanguageCode([{ code: 'pt_BR' }], 'es_CL')).toBe('pt_BR');
-    expect(defaultLanguageCode([], 'es_CL')).toBe('en_US');
+  });
+
+  it.each(['es_CL', 'en_US'])('starts in the UI language %s without a list, never in the fallback (#1654)', (uiLocale) => {
+    expect(defaultLanguageCode([], uiLocale)).toBe(uiLocale);
+    expect(defaultLanguageCode(null, uiLocale)).toBe(uiLocale);
+  });
+
+  it.each(['es_CL', 'en_US'])('is pending in %s until the list and the UI locale are known (#1654)', (uiLocale) => {
+    const pending = { code: '', source: NEW_DESIGN_LANGUAGE_SOURCES.PENDING };
+
+    expect(newDesignLanguage({ languages: [], languagesLoaded: false, uiLocale })).toEqual(pending);
+    expect(newDesignLanguage({ languages: LANGUAGES, localeSettled: false, uiLocale })).toEqual(pending);
+    // A failed load leaves no list: the UI's language, once it is settled.
+    expect(newDesignLanguage({ languages: [], languagesLoaded: true, uiLocale }))
+      .toEqual({ code: uiLocale, source: NEW_DESIGN_LANGUAGE_SOURCES.PROFILE });
+    // A chosen case or a language picked by hand needs neither.
+    expect(newDesignLanguage({ caseItem: { languageCode: 'pt_BR' }, languages: [], languagesLoaded: false, localeSettled: false, uiLocale }))
+      .toEqual({ code: 'pt_BR', source: NEW_DESIGN_LANGUAGE_SOURCES.CASE });
+    expect(newDesignLanguage({ chosenCode: 'pt_BR', languages: [], languagesLoaded: false, localeSettled: false, uiLocale }))
+      .toEqual({ code: 'pt_BR', source: NEW_DESIGN_LANGUAGE_SOURCES.CHOSEN });
   });
 
   it('follows the chosen case until the teacher picks one by hand (decision 3)', () => {

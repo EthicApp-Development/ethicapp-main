@@ -42,7 +42,7 @@ const ENGLISH_CASE = Object.freeze({
  * The page at `path` in a data router (CaseLeaveGuard needs one), after the
  * entries of `before`, with the routes it leads to.
  */
-function renderPage({ path = '/designs/new', before = [], handlers = {}, locale = 'es_CL' } = {}) {
+function renderPage({ path = '/designs/new', before = [], handlers = {}, locale = 'es_CL', localeSettled } = {}) {
   const fake = createFakeClient({
     'GET /languages': () => ok(LANGUAGES),
     'POST /designs': () => ({ status: 'ok', id: 77 }),
@@ -59,14 +59,18 @@ function renderPage({ path = '/designs/new', before = [], handlers = {}, locale 
     { path: '/designs/new', element: <><NewDesignPage services={servicesOver(fake.client)} /><LocationProbe /></> },
     { path: '*', element: <LocationProbe /> }
   ], { initialEntries: [...before, path], initialIndex: before.length });
-  const view = render(
-    <I18nContext.Provider value={{ locale, t: testTranslate }}>
+  const tree = (i18n) => (
+    <I18nContext.Provider value={{ t: testTranslate, ...i18n }}>
       <ShellDataContext.Provider value={shellData}>
         <RouterProvider router={router} />
       </ShellDataContext.Provider>
     </I18nContext.Provider>
   );
-  return { ...view, fake, router };
+  const view = render(tree({ locale, localeSettled }));
+  // The i18n provider settling on a locale, as TeacherI18nProvider does once
+  // the profile answers.
+  const settleLocale = (settledLocale) => view.rerender(tree({ locale: settledLocale, localeSettled: true }));
+  return { ...view, fake, router, settleLocale };
 }
 
 const titleField = () => screen.getByRole('textbox', { name: 'design_title_input_label' });
@@ -115,6 +119,51 @@ describe('NewDesignPage', () => {
     expect(within(after).getByRole('link', { name: 'designs_tab_shared' })).toHaveAttribute('href', '/designs?tab=shared');
     // Nothing changed yet: the bar shows no state.
     expect(within(bar()).queryByText('design_editor_save_state_unsaved')).not.toBeInTheDocument();
+  });
+
+  it.each(['es_CL', 'en_US'])('shows no language in %s while the languages load, then the UI\'s (#1654)', async (locale) => {
+    let answer;
+    renderPage({ locale, handlers: { 'GET /languages': () => new Promise((resolve) => { answer = resolve; }) } });
+
+    expect(languageField()).toBeDisabled();
+    expect(languageField()).toHaveValue('');
+    expect(within(languageField()).getAllByRole('option').map((option) => option.textContent)).toEqual(['loading']);
+    expect(createButtons()[0]).toBeDisabled();
+
+    answer(ok(LANGUAGES));
+    await waitFor(() => expect(languageField()).toHaveValue(locale));
+    expect(languageField()).toBeEnabled();
+    expect(createButtons()[0]).toBeEnabled();
+    // The language's default is not a change of the teacher's.
+    expect(within(bar()).queryByText('design_editor_save_state_unsaved')).not.toBeInTheDocument();
+  });
+
+  it.each([['en_US', 'es_CL'], ['es_CL', 'en_US']])(
+    'waits for the profile\'s locale when the browser\'s is %s and the profile\'s %s (#1654)',
+    async (browserLocale, profileLocale) => {
+      const { settleLocale } = renderPage({ locale: browserLocale, localeSettled: false });
+      await waitFor(() => expect(within(languageField()).getAllByRole('option')).toHaveLength(3));
+
+      expect(languageField()).toBeDisabled();
+      expect(languageField()).toHaveValue('');
+      expect(createButtons()[0]).toBeDisabled();
+
+      settleLocale(profileLocale);
+      await waitFor(() => expect(languageField()).toHaveValue(profileLocale));
+      expect(languageField()).toBeEnabled();
+      expect(within(languageField()).getAllByRole('option')).toHaveLength(2);
+    }
+  );
+
+  it.each(['es_CL', 'en_US'])('starts in the UI language %s when the languages cannot be loaded', async (locale) => {
+    const { fake } = renderPage({ locale, handlers: { 'GET /languages': () => { throw refusal(500, null); } } });
+
+    await waitFor(() => expect(languageField()).toBeEnabled());
+    expect(languageField()).toHaveValue(locale);
+    fireEvent.change(titleField(), { target: { value: 'Offline list' } });
+    fireEvent.click(createButtons()[0]);
+    await waitFor(() => expect(fake.callsTo('POST', '/designs')).toHaveLength(1));
+    expect(fake.callsTo('POST', '/designs')[0].body).toMatchObject({ languageCode: locale });
   });
 
   it('lists the missing title before creating, and creates nothing', async () => {
@@ -280,6 +329,7 @@ describe('NewDesignPage', () => {
 
   it('says when the design could not be created', async () => {
     renderPage({ handlers: { 'POST /designs': () => { throw refusal(500, null); } } });
+    await waitFor(() => expect(languageField()).toHaveValue('es_CL'));
 
     fireEvent.change(titleField(), { target: { value: 'Unlucky' } });
     fireEvent.click(createButtons()[0]);

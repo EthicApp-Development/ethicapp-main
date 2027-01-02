@@ -14,7 +14,12 @@ import { DESIGNS_AREA_SERVICES } from '../library/libraryServices.js';
 import AfterCreatingNote from './AfterCreatingNote.jsx';
 import NewDesignCaseSection from './NewDesignCaseSection.jsx';
 import NewDesignDataSection from './NewDesignDataSection.jsx';
-import { NEW_DESIGN_FIELD_IDS, newDesignFields, newDesignLanguage } from './newDesignForm.js';
+import {
+  NEW_DESIGN_FIELD_IDS,
+  NEW_DESIGN_LANGUAGE_SOURCES,
+  newDesignFields,
+  newDesignLanguage
+} from './newDesignForm.js';
 import { useCasePreselection } from './useCasePreselection.js';
 import './new-design-page.scss';
 
@@ -23,8 +28,8 @@ const PROBLEM_HEADING_KEYS = Object.freeze({
   other: 'design_create_problems_heading_other'
 });
 
-// The title is the one field that can be missing: the language always has
-// a value, and the case and the tags are optional.
+// The title is the one field that can be missing: the language has a value
+// once it is no longer pending, and the case and the tags are optional.
 const TITLE_PROBLEM = Object.freeze({
   id: 'title',
   fieldId: NEW_DESIGN_FIELD_IDS.title,
@@ -32,22 +37,27 @@ const TITLE_PROBLEM = Object.freeze({
   messageKey: 'design_title_required_error'
 });
 
+// The languages a design may be written in, and whether their load is over
+// (answered or failed).
 function useLanguages(designsApi) {
-  const [languages, setLanguages] = useState([]);
+  const [state, setState] = useState({ languages: [], loaded: false });
 
   useEffect(() => {
     let active = true;
     designsApi.languages()
       .then((list) => {
-        if (active) setLanguages(list);
+        if (active) setState({ languages: list, loaded: true });
       })
-      .catch((error) => console.error('[NewDesignPage] Could not load the languages.', error));
+      .catch((error) => {
+        console.error('[NewDesignPage] Could not load the languages.', error);
+        if (active) setState({ languages: [], loaded: true });
+      });
     return () => {
       active = false;
     };
   }, [designsApi]);
 
-  return languages;
+  return state;
 }
 
 // The teacher's id, to tell their cases from other teachers'.
@@ -88,7 +98,9 @@ function hasEarlierEntry() {
  * - The case is optional; `?caseId=` preselects one (#1019) and the title
  *   takes the focus once it loads, or a warning says why it was not chosen.
  * - The language follows the chosen case until the teacher picks one by
- *   hand, else the profile's (newDesignLanguage).
+ *   hand, else the profile's (newDesignLanguage). Until the languages list
+ *   and the UI locale are known, the field says it is loading and creating
+ *   waits, so it never shows a language the teacher did not choose (#1654).
  * - "Crear diseño" without a title creates nothing: the problem summary
  *   takes the focus and the bar counts the problems.
  * - Leaving with a case chosen or anything typed asks first
@@ -100,11 +112,11 @@ function hasEarlierEntry() {
  * - `services`: the API modules (library/libraryServices.js), for tests.
  */
 export default function NewDesignPage({ services = DESIGNS_AREA_SERVICES }) {
-  const { t, locale } = useTranslation();
+  const { t, locale, localeSettled } = useTranslation();
   const navigate = useNavigate();
   const { designsApi, casesApi, tagsApi } = services;
   const preselection = useCasePreselection(casesApi);
-  const languages = useLanguages(designsApi);
+  const { languages, loaded: languagesLoaded } = useLanguages(designsApi);
   const teacherId = useTeacherId();
   const allowLeaveRef = useRef(false);
   const summaryRef = useRef(null);
@@ -128,8 +140,13 @@ export default function NewDesignPage({ services = DESIGNS_AREA_SERVICES }) {
     chosenCode: chosenLanguage,
     caseItem: selectedCase,
     languages,
-    uiLocale: locale
+    languagesLoaded,
+    uiLocale: locale,
+    // Undefined outside TeacherI18nProvider, which counts as settled.
+    localeSettled: localeSettled !== false
   });
+  const languagePending = language.source === NEW_DESIGN_LANGUAGE_SOURCES.PENDING;
+  const waiting = preselection.loading || languagePending;
   const problems = title.trim() === '' ? [TITLE_PROBLEM] : [];
   const shownProblems = attempted ? problems : [];
   const caseChanged = caseChoice !== null && (caseChoice.caseItem?.id ?? null) !== (preselection.caseItem?.id ?? null);
@@ -166,7 +183,7 @@ export default function NewDesignPage({ services = DESIGNS_AREA_SERVICES }) {
   };
 
   const submit = async () => {
-    if (preselection.loading || saving) {
+    if (waiting || saving) {
       return;
     }
     if (problems.length > 0) {
@@ -202,7 +219,7 @@ export default function NewDesignPage({ services = DESIGNS_AREA_SERVICES }) {
     mode: CASE_FORM_MODES.CREATE,
     saveKey: 'design_create_submit',
     saving,
-    disabled: preselection.loading,
+    disabled: waiting,
     onSave: submit,
     onCancel: cancel
   };

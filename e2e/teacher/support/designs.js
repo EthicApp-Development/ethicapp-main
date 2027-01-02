@@ -43,10 +43,14 @@ export class TeacherDesigns {
         await this.expectLibraryLoaded();
     }
 
-    /** Opens the create page with `query`, as `{ caseId }`. */
+    /**
+     * Opens the create page with `query`, as `{ caseId }`, once its language
+     * has settled (`expectNewDesignLanguageSettled`).
+     */
     async openNewDesign(query = {}) {
         await this.page.goto(withQuery(`${APP_PATH}/designs/new`, query));
         await expect(this.titleField).toBeVisible();
+        await this.expectNewDesignLanguageSettled();
     }
 
     /** Opens the viewer of design `id`. */
@@ -328,6 +332,17 @@ export class TeacherDesigns {
 
     get languageField() {
         return this.page.getByRole("combobox", { name: this.t("language") });
+    }
+
+    /**
+     * Waits until the create page's language field lists the languages and
+     * holds the language the page starts in. While the list or the
+     * profile's locale loads, the field is disabled and empty (#1654).
+     */
+    async expectNewDesignLanguageSettled() {
+        await expect.poll(() => this.languageField.locator("option").count()).toBeGreaterThan(1);
+        await expect(this.languageField).toBeEnabled();
+        await expect(this.languageField).not.toHaveValue("");
     }
 
     /** The create page's problem summary, before creating. */

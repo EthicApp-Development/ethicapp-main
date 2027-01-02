@@ -12,7 +12,8 @@ const { title: TITLE_ID, language: LANGUAGE_ID } = NEW_DESIGN_FIELD_IDS;
  * docs/design/design-create/), as the case editor's ContentSection: the
  * title and the language side by side, then the tags, each with its help
  * text. The language's help text says when it came from the chosen case
- * (decision 3).
+ * (decision 3). While the language is pending (#1654), the field is
+ * disabled and says it is loading.
  *
  * Props: `{ title, onTitleChange, titleMessages, language, onLanguageChange,
  * languages, tags, onTagsChange, searchTags }`: `language`, newDesignLanguage's
@@ -30,6 +31,7 @@ export default function NewDesignDataSection({
   searchTags
 }) {
   const { t } = useTranslation();
+  const pending = language.source === NEW_DESIGN_LANGUAGE_SOURCES.PENDING;
   const knownLanguage = languages.some((entry) => entry.code === language.code);
   const languageHelpId = `${LANGUAGE_ID}-help`;
 
@@ -56,10 +58,13 @@ export default function NewDesignDataSection({
             className="form-select"
             value={language.code}
             required
+            disabled={pending}
+            aria-busy={pending || undefined}
             aria-describedby={languageHelpId}
             onChange={(event) => onLanguageChange(event.target.value)}
           >
-            {!knownLanguage && <option value={language.code}>{language.code}</option>}
+            {pending && <option value="">{t('loading')}</option>}
+            {!pending && !knownLanguage && <option value={language.code}>{language.code}</option>}
             {languages.map((entry) => (
               <option key={entry.code} value={entry.code}>{entry.native_name}</option>
             ))}
