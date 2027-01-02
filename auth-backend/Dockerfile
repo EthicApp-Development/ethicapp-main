@@ -1,7 +1,8 @@
 # -----------------------------
 # Stage 1: build frontend
 # -----------------------------
-FROM node:26-alpine AS frontend-builder
+# On the builder's own platform (#1664): this stage leaves only static files.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend-builder
 
 WORKDIR /app/frontend
 
@@ -14,7 +15,9 @@ RUN npm run build
 # -----------------------------
 # Stage 2: run backend tests
 # -----------------------------
-FROM node:26-alpine AS backend-test
+# On the builder's own platform (#1664): this stage leaves only a marker file,
+# and emulating the target platform makes its tests time out.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS backend-test
 
 WORKDIR /app
 COPY package*.json ./

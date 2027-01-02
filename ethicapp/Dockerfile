@@ -1,4 +1,6 @@
-FROM node:26 AS backend-test
+# On the builder's own platform (#1664): this stage leaves only a marker file,
+# and emulating the target platform makes its tests time out.
+FROM --platform=$BUILDPLATFORM node:26 AS backend-test
 
 WORKDIR /app/backend
 COPY ethicapp/backend/package*.json ./
@@ -52,7 +54,9 @@ RUN timeout 1800 npm test && touch /tmp/backend-tests-passed
 # (#1512), then its Vite build, which starts from this stage, so a failing
 # test stops the image build. The final image keeps only the build, which the
 # backend serves under /teacher/ (backend/controllers/teacher-app.js).
-FROM node:26 AS teacher-app-test
+# On the builder's own platform (#1664): this stage leaves only static files,
+# and emulating the target platform makes its tests time out.
+FROM --platform=$BUILDPLATFORM node:26 AS teacher-app-test
 
 WORKDIR /app/teacher-app
 COPY ethicapp/teacher-app/package*.json ./
