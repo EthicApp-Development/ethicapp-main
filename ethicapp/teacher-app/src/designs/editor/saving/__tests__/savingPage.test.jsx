@@ -13,7 +13,13 @@ import LeaveGuard from '../LeaveGuard.jsx';
 import { useDesignSaver } from '../useDesignSaver.js';
 import { designEntry, ENGLISH, fakeDesignsApi, sampleDesign, SPANISH } from '../../__tests__/editorTestSupport.jsx';
 
-const SAVING = Object.freeze({ debounceMs: 20, retryDelaysMs: [40] });
+// Saves follow a short debounce. A failed save is retried only by "Retry
+// now": the retry delay outlasts any test (Vitest stops one after 5 s), so
+// the retrying state lasts until the test acts, however slow the machine
+// (#1655). The retry after each delay is covered with fake timers in
+// designSaver.test.js.
+const RETRY_DELAY_LONGER_THAN_ANY_TEST_MS = 10 * 60 * 1000;
+const SAVING = Object.freeze({ debounceMs: 20, retryDelaysMs: [RETRY_DELAY_LONGER_THAN_ANY_TEST_MS] });
 
 function refusal(status, code, body = {}) {
   return new ApiError({ kind: API_ERROR_KINDS.APPLICATION, status, code, body: { code, ...body } });
@@ -150,14 +156,25 @@ describe('saving in the design editor', () => {
   it('says that a failed save is being retried, then that it is saved', async () => {
     const user = userEvent.setup();
     const { api } = pageApi();
-    api.answerWith(new ApiError({ kind: API_ERROR_KINDS.NETWORK }));
+    // The retried save waits, so "Saving…" can be read after "Retry now".
+    const retried = deferred();
+    api.answerWith(new ApiError({ kind: API_ERROR_KINDS.NETWORK }), retried.promise);
     const { container } = await renderPage({ api });
 
     await user.type(await openDesignData(user), '!');
     await waitFor(() => expect(saveState(container)).toHaveTextContent('Could not save. Retrying…'));
-    expect(within(saveState(container)).getByRole('button', { name: 'Retry now' })).toBeInTheDocument();
-    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(api.update).toHaveBeenCalledTimes(1);
+    await user.click(within(saveState(container)).getByRole('button', { name: 'Retry now' }));
+
+    await waitFor(() => expect(saveState(container)).toHaveTextContent('Saving…'));
+    expect(within(saveState(container)).queryByRole('button', { name: 'Retry now' })).not.toBeInTheDocument();
     expect(api.update).toHaveBeenCalledTimes(2);
+    await act(async () => retried.resolve({ contentRevision: 4, warnings: [], caseInputs: null }));
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(api.update.mock.calls[1][1]).toMatchObject({
+      design: { title: 'Reporting a colleague!' },
+      expectedContentRevision: 3
+    });
   });
 
   it('waits while a field holds a value the server would refuse, and names it', async () => {
