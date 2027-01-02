@@ -251,7 +251,8 @@ describe("PATCH /activities/:session_id/phases/:phase_id/instructions", () => {
 
     it("passes hasInstructions on to turn the instructions on or off (#1491)", async () => {
         for (const hasInstructions of [false, true]) {
-            const response = await patch(INSTRUCTIONS_PATH, { instructions: "Read.", hasInstructions });
+            const response = await patch(INSTRUCTIONS_PATH,
+                { instructions: "Read.", hasInstructions });
             assert.equal(response.status, 200);
         }
         assert.deepEqual(calls.map(([, request]) => request.hasInstructions), [false, true]);
@@ -259,7 +260,8 @@ describe("PATCH /activities/:session_id/phases/:phase_id/instructions", () => {
 
     it("refuses a hasInstructions that is not a boolean (#1491)", async () => {
         for (const hasInstructions of ["false", 0, null]) {
-            const response = await patch(INSTRUCTIONS_PATH, { instructions: "Read.", hasInstructions });
+            const response = await patch(INSTRUCTIONS_PATH,
+                { instructions: "Read.", hasInstructions });
             assert.deepEqual([response.status, response.body.code], [400, "INVALID_REQUEST"],
                 JSON.stringify(hasInstructions));
         }
@@ -268,11 +270,15 @@ describe("PATCH /activities/:session_id/phases/:phase_id/instructions", () => {
 
     it("answers the corrected hasInstructions (#1491)", async () => {
         outcome = {
-            status: "corrected", sessionId: SESSION_ID, instructions: "Read.",
-            instructionsContentType: "text/plain", hasInstructions: false,
-            before: { instructions: "Read.", instructionsContentType: "text/plain", hasInstructions: true },
+            status:                  "corrected",
+            sessionId:               SESSION_ID,
+            instructions:            "Read.",
+            instructionsContentType: "text/plain",
+            hasInstructions:         false,
+            before:                  { instructions: "Read.", hasInstructions: true },
         };
-        const response = await patch(INSTRUCTIONS_PATH, { instructions: "Read.", hasInstructions: false });
+        const response = await patch(INSTRUCTIONS_PATH,
+            { instructions: "Read.", hasInstructions: false });
         assert.equal(response.status, 200);
         assert.equal(response.body.hasInstructions, false);
         assert.equal("before" in response.body, false);

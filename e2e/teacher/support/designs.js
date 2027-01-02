@@ -553,6 +553,11 @@ class DesignPhase {
         return this.region.getByRole("textbox", { name: this.t("phase_instructions_title") });
     }
 
+    /** "This phase has instructions" (#1491). */
+    get hasInstructionsCheckbox() {
+        return this.region.getByRole("checkbox", { name: this.t("phase_has_instructions_label") });
+    }
+
     get addQuestionButton() {
         return iconButton(this.region, this.t, "add_question_button_text");
     }

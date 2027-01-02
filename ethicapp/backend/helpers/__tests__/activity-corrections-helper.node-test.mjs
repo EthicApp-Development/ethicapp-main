@@ -401,8 +401,11 @@ describe("correctPhaseInstructions", () => {
         const { corrector: c, effects } = corrector(db);
 
         const result = await c.correctPhaseInstructions({
-            sessionId:    SESSION_ID, phase:        { phaseId: 102 }, teacherId:    TEACHER_ID,
-            instructions: "Phase 2", hasInstructions: false,
+            sessionId:       SESSION_ID,
+            phase:           { phaseId: 102 },
+            teacherId:       TEACHER_ID,
+            instructions:    "Phase 2",
+            hasInstructions: false,
         });
 
         assert.equal(result.status, "corrected");
@@ -427,8 +430,11 @@ describe("correctPhaseInstructions", () => {
         const { corrector: c, effects } = corrector(db);
 
         const result = await c.correctPhaseInstructions({
-            sessionId:    SESSION_ID, phase:        { phaseId: 102 }, teacherId:    TEACHER_ID,
-            instructions: "Discuss in pairs.", hasInstructions: true,
+            sessionId:       SESSION_ID,
+            phase:           { phaseId: 102 },
+            teacherId:       TEACHER_ID,
+            instructions:    "Discuss in pairs.",
+            hasInstructions: true,
         });
 
         assert.equal(result.status, "corrected");
@@ -447,8 +453,11 @@ describe("correctPhaseInstructions", () => {
         const { corrector: c, effects } = corrector(db);
 
         const result = await c.correctPhaseInstructions({
-            sessionId:    SESSION_ID, phase:        { phaseId: 102 }, teacherId:    TEACHER_ID,
-            instructions: "  ", hasInstructions: true,
+            sessionId:       SESSION_ID,
+            phase:           { phaseId: 102 },
+            teacherId:       TEACHER_ID,
+            instructions:    "  ",
+            hasInstructions: true,
         });
 
         assert.equal(result.status, "invalid");
@@ -464,7 +473,9 @@ describe("correctPhaseInstructions", () => {
         const db = fakeDatabase({ design });
 
         const result = await corrector(db).corrector.correctPhaseInstructions({
-            sessionId:    SESSION_ID, phase:        { phaseId: 102 }, teacherId:    TEACHER_ID,
+            sessionId:    SESSION_ID,
+            phase:        { phaseId: 102 },
+            teacherId:    TEACHER_ID,
             instructions: "Draft",
         });
 
@@ -474,8 +485,11 @@ describe("correctPhaseInstructions", () => {
     it("refuses a hasInstructions that is not a boolean before any query (#1491)", async () => {
         const db = fakeDatabase();
         const result = await corrector(db).corrector.correctPhaseInstructions({
-            sessionId:    SESSION_ID, phase:        { phaseId: 102 }, teacherId:    TEACHER_ID,
-            instructions: "x", hasInstructions: "no",
+            sessionId:       SESSION_ID,
+            phase:           { phaseId: 102 },
+            teacherId:       TEACHER_ID,
+            instructions:    "x",
+            hasInstructions: "no",
         });
         assert.deepEqual(result,
             { status: "invalid", errors: [{ code: "invalid-instructions", path: "hasInstructions" }] });
@@ -489,8 +503,11 @@ describe("correctPhaseInstructions", () => {
         });
         assert.equal(result.status, "unchanged");
         const withChoice = await corrector(fakeDatabase()).corrector.correctPhaseInstructions({
-            sessionId:    SESSION_ID, teacherId:    TEACHER_ID, phase:        { phaseKey: PHASE_KEYS[1] },
-            instructions: "Phase 2", hasInstructions: true,
+            sessionId:       SESSION_ID,
+            teacherId:       TEACHER_ID,
+            phase:           { phaseKey: PHASE_KEYS[1] },
+            instructions:    "Phase 2",
+            hasInstructions: true,
         });
         assert.deepEqual([withChoice.status, withChoice.hasInstructions], ["unchanged", true]);
     });
