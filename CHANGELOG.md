@@ -43,11 +43,30 @@ than this file; see their GitHub Releases.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v2027.01.02.1] - 2027-01-02
+
+The React teacher app at /teacher/ replaces the AngularJS teacher pages (epics #1501 to #1506).
+
+Hotfix superseding v2027.01.02, whose images were never published. Partial release: only the `ethicapp`, `auth-backend`, `ethicapp-student`, `management-console` and `nginx` images.
+
+This release carries everything in the `v2027.01.02` entry below, plus one build change.
+
+### Changed
+
+- The image builds run their test and frontend build stages on the builder's platform. Built for `linux/amd64` on an arm64 machine, the teacher app's component tests no longer run under emulation, where they exceeded Vitest's 5 s timeout and stopped the `v2027.01.02` images. The runtime stages keep the target platform (#1664).
+
+### Deployment
+
+- Migrations: none. `db-migrations` stays on `v2026.12.27` (V1 to V63).
+- Environment contract: removes `ETHICAPP_WATCH_FRONTEND` (development only; no target sets it). `ethicapp` no longer reads `RECAPTCHA_ENABLED`, `RECAPTCHA_SECRET_KEY` or `VITE_RECAPTCHA_SITE_KEY` (#1583).
+- Deploy the five images together (#1584). Only targets on the generic model (`v2026.12.22` or later) take them.
+- The other steps of the `v2027.01.02` entry apply.
+
 ## [v2027.01.02] - 2027-01-02
 
 The React teacher app at /teacher/ replaces the AngularJS teacher pages (epics #1501 to #1506).
 
-Partial release: only the `ethicapp`, `auth-backend`, `ethicapp-student`, `management-console` and `nginx` images.
+No images were published under this tag: both publishing runs stopped in the `ethicapp` image's test stage (#1664). `v2027.01.02.1` carries these changes and the images. This release was to publish only the `ethicapp`, `auth-backend`, `ethicapp-student`, `management-console` and `nginx` images.
 
 ### Added
 
@@ -1217,6 +1236,7 @@ Earliest published image set of ethicapp-main in the registry, built from 32b294
 - A GitHub workflow publishes the service images to GHCR, and a canonical environment contract (`config/env.contract.yml`) describes the deployment variables.
 - Production Compose runs separate Redis instances for sessions and for cache, configured with `REDIS_SESSION_*` and `REDIS_CACHE_*` and falling back to `REDIS_*`.
 
+[v2027.01.02.1]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2027.01.02.1
 [v2027.01.02]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2027.01.02
 [v2026.12.27]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.27
 [v2026.12.26]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.26
