@@ -118,6 +118,21 @@ describe('the "This phase" card', () => {
     expect(within(card).queryByRole('button', { name: 'show more' })).toBeNull();
   });
 
+  it('shows no instructions for a phase without them, whatever text it keeps (#1491)', async () => {
+    window.innerWidth = 1920;
+    await renderRail({
+      prepare: (setup) => {
+        prepareSecondPhase(setup);
+        withDesignPhases(setup.server, ([first, second, third]) => [first, { ...second, hasInstructions: false }, third]);
+      }
+    });
+    const card = screen.getByRole('region', { name: 'This phase' });
+
+    expect(within(card).getByRole('button', { name: /Questions only/ })).toBeInTheDocument();
+    expect(within(card).queryByTestId('phase-instructions')).toBeNull();
+    expect(within(card).queryByText(/who/)).toBeNull();
+  });
+
   it('follows the selected phase', async () => {
     const user = userEvent.setup();
     window.innerWidth = 1920;

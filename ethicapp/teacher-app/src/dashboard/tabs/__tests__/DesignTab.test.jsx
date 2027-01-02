@@ -104,6 +104,29 @@ describe('DesignTab', () => {
     expect(within(first).queryByText('Anonimato')).toBeNull();
   });
 
+  it('says a phase has no instructions, showing none of the text it keeps (#1491)', () => {
+    const design = structuredClone(DESIGN);
+    design.phases[0].hasInstructions = false;
+    renderDesign({ design, descriptor: { ...DESCRIPTOR, design } });
+    const [first] = phaseCards();
+
+    expect(within(first).getByText('Esta fase no tiene instrucciones.')).toBeInTheDocument();
+    expect(within(first).queryByText('caso', { selector: 'strong' })).toBeNull();
+  });
+
+  it('keeps "Edit" on a phase without instructions, so the teacher can turn them on (#1491)', () => {
+    const design = structuredClone(DESIGN);
+    design.phases[2].hasInstructions = false;
+    const onEditInstructions = vi.fn();
+    const actions = { onEditInstructions, onEditQuestions: vi.fn(), onEditItem: vi.fn() };
+    renderDesign({ design, descriptor: { ...DESCRIPTOR, design }, actions });
+    const third = phaseCards()[2];
+
+    expect(within(third).getByText('Esta fase no tiene instrucciones.')).toBeInTheDocument();
+    within(third).getByRole('button', { name: 'Editar las instrucciones de la fase 3' }).click();
+    expect(onEditInstructions).toHaveBeenCalledWith(expect.objectContaining({ number: 3, hasInstructions: false }));
+  });
+
   it('shows a started phase\'s items as the activity runs them, corrected items marked', () => {
     renderDesign({ design: DESIGN, descriptor: DESCRIPTOR });
     const [first, second, third] = phaseCards();

@@ -1574,6 +1574,7 @@
 	"corrections_saved_unchanged": "Sin cambios: la actividad ya tenía esto.",
 	"corrections_instructions_dialog_title": "Editar las instrucciones de la fase {{number}}",
 	"corrections_instructions_help": "Los participantes verán las instrucciones nuevas; sus respuestas se conservan.",
+	"corrections_instructions_off_help": "Los participantes no verán instrucciones en esta fase. El texto se conserva, así que puedes volver a activarlas.",
 	"corrections_items_dialog_title": "Editar las preguntas de la fase {{number}}",
 	"corrections_items_help": "Agrega, quita o reordena preguntas. Para cambiar una pregunta existente, usa su botón Editar.",
 	"corrections_items_new": "Pregunta nueva",

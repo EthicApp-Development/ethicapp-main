@@ -1574,6 +1574,7 @@
 	"corrections_saved_unchanged": "No change: the activity already had this.",
 	"corrections_instructions_dialog_title": "Edit the instructions of phase {{number}}",
 	"corrections_instructions_help": "Participants see the new instructions; their answers are kept.",
+	"corrections_instructions_off_help": "Participants will see no instructions in this phase. The text is kept, so you can turn them on again.",
 	"corrections_items_dialog_title": "Edit the questions of phase {{number}}",
 	"corrections_items_help": "Add, remove or reorder questions. To change an existing question, use its Edit button.",
 	"corrections_items_new": "New question",
