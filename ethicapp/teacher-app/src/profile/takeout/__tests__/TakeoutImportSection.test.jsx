@@ -64,6 +64,26 @@ const COMPLETED_SUMMARY = {
   ]
 };
 
+// A design with two unregistered AI services and three findings of two codes.
+const SEPARATED_SUMMARY = {
+  outcomeCounts: { designs: { 'imported-as-copy': 1 } },
+  cases: [],
+  designs: [{
+    uuid: 'design-9',
+    title: 'Diseño con servicios',
+    outcome: 'imported-as-copy',
+    reasons: ['upgrade-warnings'],
+    upgradeWarnings: [{ code: 'field-defaulted' }, { code: 'empty-text' }, { code: 'field-defaulted' }],
+    unregisteredServiceIds: ['mock-ai-response-review', 'mock-chat-agent']
+  }]
+};
+
+// The detail line of a summary row that starts with `key`, whose text content
+// is what a copy of it gives.
+function detail(row, key) {
+  return within(row).getAllByRole('listitem').find((item) => item.textContent.startsWith(key));
+}
+
 function completed(summary = COMPLETED_SUMMARY) {
   return { id: 11, status: 'completed', finishedAt: '2026-12-30T11:00:00Z', summary };
 }
@@ -201,8 +221,9 @@ describe('TakeoutImportSection', () => {
     expect(row('Caso repetido')).toHaveTextContent('takeout_import_outcome_already_present');
     expect(within(row('Diseño activo')).getByRole('link', { name: 'takeout_import_see_designs' })).toHaveAttribute('href', '/designs');
     expect(within(row('Diseño archivado')).getByRole('link', { name: 'takeout_import_see_designs' })).toHaveAttribute('href', '/designs?tab=archived');
-    expect(row('Diseño archivado')).toHaveTextContent('takeout_import_unregistered_services svc-a');
-    expect(row('Diseño archivado')).toHaveTextContent('takeout_import_findings[2] w-1');
+    expect(detail(row('Diseño archivado'), 'takeout_import_unregistered_services').textContent)
+      .toBe('takeout_import_unregistered_services svc-a');
+    expect(detail(row('Diseño archivado'), 'takeout_import_findings').textContent).toBe('takeout_import_findings[2] (w-1)');
     const failedRow = within(summary).getByText('takeout_import_missing_case').closest('li').parentElement.closest('li');
     expect(failedRow).toHaveClass('text-danger');
     expect(failedRow).toHaveTextContent('takeout_import_untitled — takeout_import_outcome_failed');
@@ -233,6 +254,40 @@ describe('TakeoutImportSection', () => {
   it('says when a completed import brought nothing', async () => {
     renderImport({ 'GET /takeout/imports/latest': () => latest(completed({ outcomeCounts: {}, cases: [], designs: [] })) });
     expect(await within(region()).findByText('takeout_import_summary_empty')).toBeInTheDocument();
+  });
+
+  it('separates the AI service ids and the finding codes with a comma', async () => {
+    renderImport({
+      'GET /takeout/imports/latest': () => latest(completed(SEPARATED_SUMMARY)),
+      'GET /cases?scope=archived': () => ({ status: 'ok', result: [] }),
+      'GET /designs': () => ({ status: 'ok', result: [] })
+    });
+    const row = (await within(region()).findByText('Diseño con servicios')).closest('li');
+
+    const services = detail(row, 'takeout_import_unregistered_services');
+    expect(services.textContent).toBe('takeout_import_unregistered_services mock-ai-response-review, mock-chat-agent');
+    expect(within(services).getAllByText(/^mock-/).map((code) => code.tagName)).toEqual(['CODE', 'CODE']);
+    const findings = detail(row, 'takeout_import_findings');
+    expect(findings.textContent).toBe('takeout_import_findings[3] (field-defaulted, empty-text)');
+    expect(within(findings).getByText('field-defaulted').tagName).toBe('CODE');
+  });
+
+  it('reads the separated lists in both locales', async () => {
+    const handlers = {
+      'GET /takeout/imports/latest': () => latest(completed(SEPARATED_SUMMARY)),
+      'GET /cases?scope=archived': () => ({ status: 'ok', result: [] }),
+      'GET /designs': () => ({ status: 'ok', result: [] })
+    };
+    const { unmount } = renderImport(handlers, { catalogs: true, locale: 'en_US' });
+    let row = (await within(region('Import my data')).findByText('Diseño con servicios')).closest('li');
+    expect(detail(row, 'AI services').textContent).toBe('AI services not available here: mock-ai-response-review, mock-chat-agent');
+    expect(detail(row, 'Validation').textContent).toBe('Validation findings: 3 (field-defaulted, empty-text)');
+    unmount();
+
+    renderImport(handlers, { catalogs: true, locale: 'es_CL' });
+    row = (await within(region('Importar mis datos')).findByText('Diseño con servicios')).closest('li');
+    expect(detail(row, 'Servicios').textContent).toBe('Servicios de IA no disponibles aquí: mock-ai-response-review, mock-chat-agent');
+    expect(detail(row, 'Observaciones').textContent).toBe('Observaciones de validación: 3 (field-defaulted, empty-text)');
   });
 
   it('explains a failed import, with the package entry at fault', async () => {
