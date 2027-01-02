@@ -6,12 +6,15 @@ import { TEACHER_CATALOGS } from './catalogs.js';
 import { fetchProfileLocale } from './profileLocale.js';
 
 /**
- * Provides `{ locale, t, setLocale }` to the teacher app (`useTranslation`)
- * and to the shared components (`useI18n`):
+ * Provides `{ locale, localeSettled, t, setLocale }` to the teacher app
+ * (`useTranslation`) and to the shared components (`useI18n`):
  *
  * - the first render uses the browser's preference under the canonical rule;
  * - once `loadProfileLocale` answers, the profile's `preferred_locale`
  *   replaces it; a failed load keeps the browser's choice;
+ * - `localeSettled` is false until then (the profile answered or failed, or
+ *   `setLocale` switched), so a page can wait for the locale the teacher
+ *   will keep before it shows a value that follows it (#1654);
  * - `setLocale(locale)` calls `persistLocale(locale)` first, when given, and
  *   switches only once it resolves, as the profile form switches after a
  *   successful save; without `persistLocale` the switch applies to this page
@@ -36,6 +39,7 @@ export default function TeacherI18nProvider({
 }) {
   const [locale, setCurrentLocale] = useState(() => resolveSupportedLocale(initialLocale()) ?? DEFAULT_LOCALE);
   const loadersRef = useRef({ loadProfileLocale, persistLocale });
+  const [localeSettled, setLocaleSettled] = useState(false);
   const localeChosenRef = useRef(false);
 
   useEffect(() => {
@@ -52,6 +56,11 @@ export default function TeacherI18nProvider({
       })
       .catch((error) => {
         console.error('Could not apply the preferred locale:', error);
+      })
+      .finally(() => {
+        if (active) {
+          setLocaleSettled(true);
+        }
       });
 
     return () => {
@@ -73,14 +82,16 @@ export default function TeacherI18nProvider({
     await loadersRef.current.persistLocale?.(nextLocale);
     localeChosenRef.current = true;
     setCurrentLocale(nextLocale);
+    setLocaleSettled(true);
     return nextLocale;
   }, []);
 
   const value = useMemo(() => ({
     locale,
+    localeSettled,
     t: createCatalogTranslator(catalogs, locale, DEFAULT_LOCALE),
     setLocale
-  }), [catalogs, locale, setLocale]);
+  }), [catalogs, locale, localeSettled, setLocale]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

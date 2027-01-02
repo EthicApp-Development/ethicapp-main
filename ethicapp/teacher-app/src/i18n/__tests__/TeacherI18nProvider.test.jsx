@@ -28,6 +28,7 @@ function Probe({ apiRef, translate = [] }) {
   return (
     <ul>
       <li data-testid="locale">{i18n.locale}</li>
+      <li data-testid="settled">{String(i18n.localeSettled)}</li>
       {translate.map(([key, params]) => <li key={key}>{i18n.t(key, params)}</li>)}
     </ul>
   );
@@ -79,6 +80,33 @@ describe('TeacherI18nProvider', () => {
     renderProbe({ loadProfileLocale: async () => 'es_CL', initialLocale: () => 'en_US' });
 
     await waitFor(() => expect(screen.getByTestId('locale')).toHaveTextContent('es_CL'));
+  });
+
+  it('says the locale is settled once the profile answers (#1654)', async () => {
+    const profile = deferred();
+    renderProbe({ loadProfileLocale: () => profile.promise, initialLocale: () => 'en_US' });
+
+    expect(screen.getByTestId('settled')).toHaveTextContent('false');
+    await act(async () => {
+      profile.resolve('es_CL');
+      await profile.promise;
+    });
+    expect(screen.getByTestId('locale')).toHaveTextContent('es_CL');
+    expect(screen.getByTestId('settled')).toHaveTextContent('true');
+  });
+
+  it('says the locale is settled when the profile fails or a locale is chosen', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderProbe({ loadProfileLocale: async () => { throw new Error('offline'); }, initialLocale: () => 'es_CL' });
+    await waitFor(() => expect(screen.getByTestId('settled')).toHaveTextContent('true'));
+    cleanup();
+
+    const api = renderProbe({ initialLocale: () => 'en_US' });
+    expect(screen.getByTestId('settled')).toHaveTextContent('false');
+    await act(async () => {
+      await api.current.setLocale('es_CL');
+    });
+    expect(screen.getByTestId('settled')).toHaveTextContent('true');
   });
 
   it.each([[null], ['']])('keeps the browser preference when the profile has no locale (%j)', async (preferred) => {
