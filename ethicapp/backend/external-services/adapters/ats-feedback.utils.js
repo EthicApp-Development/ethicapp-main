@@ -1,5 +1,6 @@
 import { activityLocale, DEFAULT_ACTIVITY_LOCALE } from "../../helpers/activity-locale.js";
 import { plainTextOf } from "../../helpers/rich-text-helper.js";
+import { phaseHasInstructions } from "../../../common/modules/phase-instructions.js";
 import { describeError } from "../../helpers/log-safety.js";
 import { ARGUMENTATION_TUTOR_SERVICE_ID } from "../../helpers/tutor-mode.js";
 import {
@@ -973,8 +974,15 @@ export async function buildStudentFeedback(requestPayload, destination, {
     };
 }
 
-/** The phase's instructions as the tutor receives them: plain text (#768). */
+/**
+ * The phase's instructions as the tutor receives them: plain text (#768), or
+ * "" for a phase without instructions (`hasInstructions: false`, #1491),
+ * whatever text it keeps.
+ */
 export function phaseInstructionsText(phaseDesign) {
+    if (!phaseHasInstructions(phaseDesign)) {
+        return "";
+    }
     const { instructions, instructionsContentType } = phaseDesign ?? {};
     return normalizeText(plainTextOf(instructions, instructionsContentType));
 }

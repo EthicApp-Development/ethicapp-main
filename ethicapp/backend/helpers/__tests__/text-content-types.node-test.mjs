@@ -8,6 +8,10 @@ import {
     TEXT_MARKDOWN,
     TEXT_PLAIN,
 } from "../../../common/modules/text-content-types.js";
+import {
+    phaseHasInstructions,
+    withPhaseHasInstructions,
+} from "../../../common/modules/phase-instructions.js";
 
 describe("text content types (#763)", () => {
     it("stores known content types and null for anything else", () => {
@@ -47,5 +51,38 @@ describe("text content types (#763)", () => {
             { instructions: "", instructionsContentType: TEXT_PLAIN });
         assert.deepEqual(phaseInstructions(undefined, 3),
             { instructions: "", instructionsContentType: TEXT_PLAIN });
+    });
+
+    it("gives no instructions for a phase without them, whatever text it keeps (#1491)", () => {
+        assert.deepEqual(
+            phaseInstructions({
+                instructions:            "**Lee**",
+                instructionsContentType: TEXT_MARKDOWN,
+                hasInstructions:         false,
+            }, "¿Quién?"),
+            { instructions: "", instructionsContentType: TEXT_MARKDOWN }
+        );
+        assert.deepEqual(
+            phaseInstructions({ instructions: "Lee", hasInstructions: true }, "q"),
+            { instructions: "Lee", instructionsContentType: TEXT_PLAIN }
+        );
+    });
+});
+
+describe("phase instructions choice (#1491)", () => {
+    it("reads a missing value as a phase with instructions", () => {
+        assert.equal(phaseHasInstructions({ instructions: "" }), true);
+        assert.equal(phaseHasInstructions({ hasInstructions: true }), true);
+        assert.equal(phaseHasInstructions({ hasInstructions: false }), false);
+        assert.equal(phaseHasInstructions(undefined), true);
+        assert.equal(phaseHasInstructions(null), true);
+    });
+
+    it("stores false and removes the field for true, without changing the phase", () => {
+        const phase = { key: "k", instructions: "Lee", hasInstructions: false };
+        assert.deepEqual(withPhaseHasInstructions(phase, true), { key: "k", instructions: "Lee" });
+        assert.deepEqual(withPhaseHasInstructions({ key: "k", instructions: "Lee" }, false),
+            { key: "k", instructions: "Lee", hasInstructions: false });
+        assert.deepEqual(phase, { key: "k", instructions: "Lee", hasInstructions: false });
     });
 });

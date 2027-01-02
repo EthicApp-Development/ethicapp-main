@@ -76,6 +76,10 @@
           "type": "string"
         },
         "instructionsContentType": { "$ref": "#/$defs/textContentType" },
+        "hasInstructions": {
+          "description": "Whether the phase has instructions (#1491). Missing means true. A phase with false has no instructions: completeness does not ask for them, and participants, the dashboard and external services get none, even when instructions still holds text, which is kept so that the designer can turn them on again. Writers store false and leave the key out for true.",
+          "type": "boolean"
+        },
         "durationMinutes": {
           "description": "How long the phase is planned to last, in whole minutes (#1107). A phase without it has no clock; the key is left out rather than stored as null or 0.",
           "type": "integer",

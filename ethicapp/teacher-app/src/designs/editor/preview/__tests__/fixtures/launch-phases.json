@@ -92,6 +92,7 @@
         "stdntAmount": 3,
         "grouping_algorithm": "preserve",
         "instructions": "Cierren con una conclusión.",
+        "hasInstructions": false,
         "prevPhasesResponse": [
           "00000000-0000-4000-8000-000000000002",
           "00000000-0000-4000-8000-000000000001"
@@ -206,7 +207,7 @@
     },
     {
       "number": 3,
-      "instructions": "Cierren con una conclusión.",
+      "instructions": "",
       "instructionsContentType": "text/plain",
       "features": {
         "mode": "team",

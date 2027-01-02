@@ -39,6 +39,15 @@ describe("prepareDesignDocument (#1464)", () => {
         assert.notEqual(prepared.document, document, "a copy, not the reader's object");
     });
 
+    it("keeps a phase without instructions, which leaves the document complete (#1491)", () => {
+        const document = completeDesignV2();
+        document.phases[0] = { ...document.phases[0], instructions: "", hasInstructions: false };
+        const prepared = prepareDesignDocument({ documentFormat: "ethicapp-design/v2", document });
+
+        assert.deepEqual(prepared, { document, upgradeWarnings: [], completenessErrors: [] });
+        assert.equal(prepared.document.phases[0].hasInstructions, false);
+    });
+
     it("keeps the completeness errors of an incomplete v2 document as validateDesign gives them", () => {
         const prepared = prepareDesignDocument({
             documentFormat: "ethicapp-design/v2",

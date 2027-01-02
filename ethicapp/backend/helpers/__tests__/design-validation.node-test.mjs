@@ -146,6 +146,8 @@ describe("the canonical design v2 examples", () => {
             "item-type-unavailable /phases/1/items/0/type",
         ]);
         assert.deepEqual(completeness["no-phases.json"], ["no-phases /phases"]);
+        assert.deepEqual(completeness["optional-instructions.json"], [],
+            "a phase without instructions (#1491) leaves the design complete");
         assert.ok(completeness["empty-draft.json"].length > 0);
         assert.ok(completeness["empty-draft.json"].every(entry => !entry.startsWith("no-phases")));
     });
@@ -337,6 +339,33 @@ describe("validateDesign: completeness", () => {
                 { code: "empty-text", path: "/phases/0/instructions", phaseKey: KEY_1 },
             ]);
         }
+    });
+
+    it("needs written instructions in a phase that says it has them (#1491)", () => {
+        for (const instructions of ["", "  \n "]) {
+            const document = design([phase(KEY_1, {
+                instructions, hasInstructions: true, items: [sdItem(KEY_2)],
+            })]);
+            assert.deepEqual(validateDesign(document).completenessErrors, [
+                { code: "empty-text", path: "/phases/0/instructions", phaseKey: KEY_1 },
+            ]);
+        }
+    });
+
+    it("asks for no instructions in a phase without them, whatever text it keeps (#1491)", () => {
+        for (const instructions of ["", "  \n ", "Kept from before"]) {
+            const document = design([phase(KEY_1, {
+                instructions, hasInstructions: false, items: [sdItem(KEY_2)],
+            })]);
+            assert.deepEqual(validateDesign(document), { shapeErrors: [], completenessErrors: [] });
+        }
+    });
+
+    it("refuses a hasInstructions that is not a boolean (#1491)", () => {
+        const document = design([phase(KEY_1, { hasInstructions: "no", items: [sdItem(KEY_2)] })]);
+        assert.deepEqual(codesAndPaths(validateDesign(document).shapeErrors), [
+            "schema-violation /phases/0/hasInstructions",
+        ]);
     });
 
     it("needs a grouping algorithm in a team phase", () => {

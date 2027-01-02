@@ -15,7 +15,7 @@ import {
     questionTextFromPhaseDesign,
     tutorEvaluationFromExternalResult,
 } from "../ats-feedback.utils.js";
-import { sessionTutorMode } from "../ats-feedback.adapter.js";
+import { composeSessionMetadata, sessionTutorMode } from "../ats-feedback.adapter.js";
 
 // ─── getUiTranslations ────────────────────────────────────────────────────────
 
@@ -592,4 +592,25 @@ test("texts without a Markdown content type reach the tutor as before", () => {
     assert.equal(phaseInstructionsText(null), "");
     assert.equal(questionTextFromPhaseDesign({ items: "invalid" }), "");
     assert.equal(itemQuestionText(undefined), "");
+});
+
+// ─── Phases without instructions (#1491) ────────────────────────────────────
+
+test("the tutor receives no instructions from a phase without them, whatever text it keeps", () => {
+    const phaseDesign = {
+        instructions:    "Kept from before",
+        hasInstructions: false,
+        items:           [{ definition: { q_text: "¿Debe Ana avisar?" } }],
+    };
+
+    assert.equal(phaseInstructionsText(phaseDesign), "");
+    assert.equal(phaseInstructionsText({ ...phaseDesign, hasInstructions: true }), "Kept from before");
+
+    const metadata = composeSessionMetadata({
+        context:        { sessionId: 3, phaseId: 9, phaseNumber: 1 },
+        sessionContext: { design: { phases: [phaseDesign] } },
+        tutorQuestion:  null,
+    });
+    assert.equal(metadata.caseText, "¿Debe Ana avisar?");
+    assert.equal(metadata.question, "¿Debe Ana avisar?");
 });

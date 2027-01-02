@@ -126,10 +126,23 @@ test("an example with mixed item types validates", () => {
     assertValid(validator, design, "mixed-item-types.json");
 });
 
+test("a phase may leave its instructions off, and hasInstructions is optional (#1491)", () => {
+    assert.deepEqual(schema.$defs.phase.properties.hasInstructions, {
+        description: schema.$defs.phase.properties.hasInstructions.description,
+        type:        "boolean",
+    });
+    assert.equal(schema.$defs.phase.required.includes("hasInstructions"), false);
+    const design = example("optional-instructions.json");
+    assert.deepEqual(design.phases.map(phase => phase.hasInstructions), [false, true]);
+    assert.notEqual(design.phases[0].instructions.trim(), "", "the text of a phase without instructions is kept");
+    assertValid(validator, design, "optional-instructions.json");
+});
+
 // Where each invalid-shape example fails. Every file of the directory needs
 // an entry, so that an example cannot fail for a reason nobody intended.
 const SHAPE_FAILURES = Object.freeze({
     "definition-schema-without-version.json": ["#/phases/0/items/0/definitionSchema", "pattern"],
+    "has-instructions-not-boolean.json":      ["#/phases/0/hasInstructions", "type"],
     "item-key-not-uuid-v4.json":              ["#/phases/0/items/0/key", "pattern"],
     "item-type-not-an-id.json":               ["#/phases/0/items/0/type", "pattern"],
     "missing-item-definition.json":           ["#/phases/0/items/0", "required"],
