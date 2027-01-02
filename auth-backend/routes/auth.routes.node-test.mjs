@@ -1,9 +1,10 @@
-import { test, mock, describe, beforeEach, afterEach } from 'node:test';
+import { after, test, mock, describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import express from 'express';
-import supertest from 'supertest';
 import bcrypt from 'bcrypt';
+
+import { closeTestServer, requestTo, startTestServer } from '../test-support/http-test-server.mjs';
 
 const dbMock = { query: mock.fn() };
 // POST /register runs its transaction on a client of the pool; the client's
@@ -102,6 +103,10 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: err.message });
 });
 
+// One server for the file (#1456), closed even when a test fails or times out.
+const server = await startTestServer(app);
+after(() => closeTestServer(server));
+
 function createUser(overrides = {}) {
   return {
     id: 1,
@@ -176,7 +181,7 @@ describe('Auth Routes', () => {
   });
 
   test('POST /login - missing credentials', async () => {
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/login')
       .send({});
 
@@ -238,7 +243,7 @@ describe('Auth Routes', () => {
     mockInstitutionQueries();
 
     await withAnonymizationSchedule(undefined, async () => {
-      const res = await supertest(app)
+      const res = await requestTo(server)
         .get('/institution');
 
       assert.strictEqual(res.status, 200);
@@ -257,7 +262,7 @@ describe('Auth Routes', () => {
     mockInstitutionQueries({ aiConnection: true });
 
     await withAnonymizationSchedule('07-01,01-01', async () => {
-      const res = await supertest(app)
+      const res = await requestTo(server)
         .get('/institution');
 
       assert.strictEqual(res.status, 200);
@@ -270,7 +275,7 @@ describe('Auth Routes', () => {
     mockInstitutionQueries();
 
     await withAnonymizationSchedule('30 June', async () => {
-      const res = await supertest(app)
+      const res = await requestTo(server)
         .get('/institution');
 
       assert.strictEqual(res.status, 200);
@@ -281,7 +286,7 @@ describe('Auth Routes', () => {
   test('POST /login - invalid credentials when user is not found', async () => {
     dbMock.query.mock.mockImplementationOnce(() => Promise.resolve({ rowCount: 0, rows: [] }));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/login')
       .send({ username: 'test@example.com', password: 'password123' });
 
@@ -296,7 +301,7 @@ describe('Auth Routes', () => {
       rows: [createUser({ password_bcrypt: hashedPassword })]
     }));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/login')
       .send({ username: 'test@example.com', password: 'password123' });
 
@@ -314,7 +319,7 @@ describe('Auth Routes', () => {
       })]
     }));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/login')
       .send({ username: 'test@example.com', password: 'password123' });
 
@@ -344,7 +349,7 @@ describe('Auth Routes', () => {
   test('POST /login - signs in by email, ignoring letter case', async () => {
     mockLoginLookup(createUser({ password_bcrypt: await bcrypt.hash('password123', 1) }));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/login')
       .send({ username: 'Test@Example.COM', password: 'password123' });
 
@@ -356,7 +361,7 @@ describe('Auth Routes', () => {
   test('POST /login - a national ID as username gets the wrong-credentials error', async () => {
     mockLoginLookup(createUser({ password_bcrypt: await bcrypt.hash('password123', 1) }));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/login')
       .send({ username: '12345678-9', password: 'password123' });
 
@@ -374,7 +379,7 @@ describe('Auth Routes', () => {
           rows: [createUser({ role, password_bcrypt: hashedPassword })]
         }));
 
-        const res = await supertest(app)
+        const res = await requestTo(server)
           .post('/login')
           .send({ username: 'test@example.com', password: 'password123', returnTo });
 
@@ -385,7 +390,7 @@ describe('Auth Routes', () => {
   }
 
   test('GET /session - reports an anonymous visitor as unauthenticated', async () => {
-    const res = await supertest(app).get('/session');
+    const res = await requestTo(server).get('/session');
 
     assert.strictEqual(res.status, 200);
     assert.deepStrictEqual(res.body, { authenticated: false });
@@ -395,7 +400,7 @@ describe('Auth Routes', () => {
 
   for (const [role, destination] of [['A', '/student'], ['P', '/teacher/'], ['S', '/mng']]) {
     test(`GET /session - sends a signed-in role ${role} to ${destination}, as POST /login does`, async () => {
-      const res = await supertest(app)
+      const res = await requestTo(server)
         .get('/session')
         .set('X-Test-User-Id', '7')
         .set('X-Test-User-Role', role);
@@ -413,7 +418,7 @@ describe('Auth Routes', () => {
 
   for (const role of ['X', 'constructor']) {
     test(`GET /session - gives no destination to a role without a home (${JSON.stringify(role)})`, async () => {
-      const res = await supertest(app)
+      const res = await requestTo(server)
         .get('/session')
         .set('X-Test-User-Id', '7')
         .set('X-Test-User-Role', role);
@@ -425,7 +430,7 @@ describe('Auth Routes', () => {
   }
 
   test('POST /register - missing fields are rejected before reCAPTCHA', async () => {
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/register')
       .send({});
 
@@ -437,7 +442,7 @@ describe('Auth Routes', () => {
   test('POST /register - invalid reCAPTCHA is rejected before database access', async () => {
     recaptchaMock.verifyRecaptchaToken.mock.mockImplementationOnce(() => Promise.resolve(false));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/register')
       .send(validRegistrationPayload());
 
@@ -449,7 +454,7 @@ describe('Auth Routes', () => {
   test('POST /register - weak passwords are rejected before database access', async () => {
     recaptchaMock.verifyRecaptchaToken.mock.mockImplementationOnce(() => Promise.resolve(true));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/register')
       .send(validRegistrationPayload({
         password: 'weak',
@@ -468,7 +473,7 @@ describe('Auth Routes', () => {
       rows: [{ id: 7 }]
     }));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/register')
       .send(validRegistrationPayload());
 
@@ -487,7 +492,7 @@ describe('Auth Routes', () => {
       rows: [{ id: 7 }]
     }));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/register')
       .send(validRegistrationPayload({ email: 'JOHN@example.com' }));
 
@@ -516,7 +521,7 @@ describe('Auth Routes', () => {
         return Promise.resolve({ rowCount: 0, rows: [] });
       });
 
-      const res = await supertest(app)
+      const res = await requestTo(server)
         .post('/register')
         .send(validRegistrationPayload());
 
@@ -545,7 +550,7 @@ describe('Auth Routes', () => {
       return Promise.resolve({ rowCount: 0, rows: [] });
     });
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/register')
       .send(validRegistrationPayload());
 
@@ -566,7 +571,7 @@ describe('Auth Routes', () => {
     });
     mailMock.sendAccountConfirmationEmail.mock.mockImplementationOnce(() => Promise.resolve());
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/register')
       .send(validRegistrationPayload({ dni: '12345678-9' }));
 
@@ -589,7 +594,7 @@ describe('Auth Routes', () => {
     });
     mailMock.sendAccountConfirmationEmail.mock.mockImplementationOnce(() => Promise.resolve());
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/register')
       .send(validRegistrationPayload({ preferred_locale: 'es_AR' }));
 
@@ -637,7 +642,7 @@ describe('Auth Routes', () => {
     });
     mailMock.sendAccountConfirmationEmail.mock.mockImplementationOnce(() => Promise.reject(new Error('smtp down')));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/register')
       .send(validRegistrationPayload());
 
@@ -660,7 +665,7 @@ describe('Auth Routes', () => {
       return Promise.resolve({ rowCount: 0, rows: [] });
     });
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .get('/confirm-account/confirmation-token');
 
     assert.strictEqual(res.status, 302);
@@ -676,7 +681,7 @@ describe('Auth Routes', () => {
   test('GET /confirm-account - keeps query-token links compatible', async () => {
     dbMock.query.mock.mockImplementationOnce(() => Promise.resolve({ rowCount: 0, rows: [] }));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .get('/confirm-account')
       .query({ token: 'old-link-token' });
 
@@ -697,7 +702,7 @@ describe('Auth Routes', () => {
       return Promise.resolve({ rowCount: 0, rows: [] });
     });
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .get('/confirm-account/scanner-opened-token');
 
     assert.strictEqual(res.status, 302);
@@ -711,7 +716,7 @@ describe('Auth Routes', () => {
     recaptchaMock.verifyRecaptchaToken.mock.mockImplementationOnce(() => Promise.resolve(true));
     dbMock.query.mock.mockImplementationOnce(() => Promise.resolve({ rowCount: 0, rows: [] }));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/forgot')
       .send({
         email: 'missing@example.com',
@@ -742,7 +747,7 @@ describe('Auth Routes', () => {
     });
     mailMock.sendPasswordResetEmail.mock.mockImplementationOnce(() => Promise.resolve());
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/forgot')
       .set('Accept-Language', 'es-CL,es;q=0.9')
       .send({
@@ -819,7 +824,7 @@ describe('Auth Routes', () => {
     // teacher's, but only the address's owner gets the link either way.
     for (const role of ['P', 'A', 'S']) {
       test(`role ${role}, without a token, gets the generic answer and the mail`, async () => {
-        const res = await signedIn(supertest(app).post('/forgot'), { role })
+        const res = await signedIn(requestTo(server).post('/forgot'), { role })
           .set('Accept-Language', 'en-US')
           .send({ email: ' teacher@EXAMPLE.com ' });
 
@@ -843,7 +848,7 @@ describe('Auth Routes', () => {
     }
 
     test('another address, without a token, is refused for reCAPTCHA', async () => {
-      const res = await signedIn(supertest(app).post('/forgot'))
+      const res = await signedIn(requestTo(server).post('/forgot'))
         .send({ email: 'someone.else@example.com' });
 
       assertRefusedForRecaptcha(res);
@@ -852,7 +857,7 @@ describe('Auth Routes', () => {
     test('no session, without a token, is refused for reCAPTCHA', async () => {
       // An inactive or unconfirmed account has no signed-in user either:
       // passport's deserializer drops it (app.js).
-      const res = await supertest(app)
+      const res = await requestTo(server)
         .post('/forgot')
         .send({ email: 'teacher@example.com' });
 
@@ -860,7 +865,7 @@ describe('Auth Routes', () => {
     });
 
     test('a session past its idle timeout is refused for reCAPTCHA', async () => {
-      const res = await signedIn(supertest(app).post('/forgot'))
+      const res = await signedIn(requestTo(server).post('/forgot'))
         .set('X-Test-Session-Idle-Ms', String(8 * DAY_MS))
         .send({ email: 'teacher@example.com' });
 
@@ -868,7 +873,7 @@ describe('Auth Routes', () => {
     });
 
     test('a session from before a password change is refused for reCAPTCHA', async () => {
-      const res = await signedIn(supertest(app).post('/forgot'))
+      const res = await signedIn(requestTo(server).post('/forgot'))
         .set('X-Test-Session-Version', '2')
         .send({ email: 'teacher@example.com' });
 
@@ -879,7 +884,7 @@ describe('Auth Routes', () => {
   test('POST /reset-password - rejects invalid or expired tokens', async () => {
     passwordResetMock.findValidTokenMail.mock.mockImplementationOnce(() => Promise.resolve(null));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/reset-password')
       .send({
         token: 'expired-token',
@@ -900,7 +905,7 @@ describe('Auth Routes', () => {
     passwordResetMock.findValidTokenMail.mock.mockImplementationOnce(() => Promise.resolve('person@example.com'));
     passwordResetMock.resetPassword.mock.mockImplementationOnce(() => Promise.resolve(null));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/reset-password')
       .send({
         token: 'valid-token',
@@ -921,7 +926,7 @@ describe('Auth Routes', () => {
     passwordResetMock.findValidTokenMail.mock.mockImplementationOnce(() => Promise.resolve('person@example.com'));
     passwordResetMock.resetPassword.mock.mockImplementationOnce(() => Promise.resolve('invalidOrExpiredToken'));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/reset-password')
       .set('Accept-Language', 'es-CL')
       .send({
@@ -953,7 +958,7 @@ describe('Auth Routes', () => {
       return Promise.resolve({ rowCount: 1, rows: [] });
     });
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/admin/change-password')
       .set('X-Test-User-Id', '7')
       .set('X-Test-User-Role', 'S')
@@ -974,7 +979,7 @@ describe('Auth Routes', () => {
   });
 
   test('POST /admin/change-password - rejects weak new passwords before database access', async () => {
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/admin/change-password')
       .set('X-Test-User-Id', '7')
       .set('X-Test-User-Role', 'S')
@@ -1003,7 +1008,7 @@ describe('Auth Routes', () => {
       }]
     }));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .get('/admin/passkeys')
       .set('X-Test-User-Id', '7')
       .set('X-Test-User-Role', 'S');
@@ -1059,7 +1064,7 @@ describe('Auth Routes', () => {
       }
     }));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/admin/passkeys/registration-options')
       .set('X-Test-User-Id', '7')
       .set('X-Test-User-Role', 'S')
@@ -1098,7 +1103,7 @@ describe('Auth Routes', () => {
       }]
     }));
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/admin/passkeys/authentication-options')
       .set('X-Test-User-Id', '7')
       .set('X-Test-User-Role', 'S')
@@ -1155,7 +1160,7 @@ describe('Legal text acceptance at sign-in and sign-up (#1250)', () => {
       await mockAccount({ role });
       textAcceptanceMock.findPendingTexts.mock.mockImplementation(async () => [{ documentKey: 'privacy' }]);
 
-      const res = await supertest(app)
+      const res = await requestTo(server)
         .post('/login')
         .send({ username: 'test@example.com', password: 'password123' });
 
@@ -1179,7 +1184,7 @@ describe('Legal text acceptance at sign-in and sign-up (#1250)', () => {
   test('POST /login - asks for the texts of the account\'s preferred locale', async () => {
     await mockAccount({ preferred_locale: 'es-AR' });
 
-    await supertest(app)
+    await requestTo(server)
       .post('/login')
       .send({ username: 'test@example.com', password: 'password123' });
 
@@ -1193,7 +1198,7 @@ describe('Legal text acceptance at sign-in and sign-up (#1250)', () => {
   test('POST /login - nothing to accept signs in as before', async () => {
     await mockAccount();
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/login')
       .send({ username: 'test@example.com', password: 'password123' });
 
@@ -1212,7 +1217,7 @@ describe('Legal text acceptance at sign-in and sign-up (#1250)', () => {
       throw new Error('connection lost');
     });
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/login')
       .send({ username: 'test@example.com', password: 'password123' });
 
@@ -1225,7 +1230,7 @@ describe('Legal text acceptance at sign-in and sign-up (#1250)', () => {
   test('POST /login - wrong credentials never reach the texts check', async () => {
     await mockAccount();
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/login')
       .send({ username: 'test@example.com', password: 'wrong-password' });
 
@@ -1260,7 +1265,7 @@ describe('Legal text acceptance at sign-in and sign-up (#1250)', () => {
       recaptchaMock.verifyRecaptchaToken.mock.mockImplementationOnce(() => Promise.resolve(true));
       mockSignUpDatabase();
 
-      const res = await supertest(app)
+      const res = await requestTo(server)
         .post('/register')
         .send(validRegistrationPayload({ accepted_texts: acceptedTextsValue }));
 
@@ -1289,7 +1294,7 @@ describe('Legal text acceptance at sign-in and sign-up (#1250)', () => {
     });
     mailMock.sendAccountConfirmationEmail.mock.mockImplementationOnce(() => Promise.resolve());
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/register')
       .send(validRegistrationPayload());
 
@@ -1321,7 +1326,7 @@ describe('Legal text acceptance at sign-in and sign-up (#1250)', () => {
       return { id: 1 };
     });
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/register')
       .send(validRegistrationPayload());
 
@@ -1344,7 +1349,7 @@ describe('Legal text acceptance at sign-in and sign-up (#1250)', () => {
       throw new Error('bundled file missing');
     });
 
-    const res = await supertest(app)
+    const res = await requestTo(server)
       .post('/register')
       .send(validRegistrationPayload());
 
@@ -1370,7 +1375,7 @@ describe('Password policy (#889)', () => {
   });
 
   test('GET /password-policy - returns the limits the routes enforce', async () => {
-    const res = await supertest(app).get('/password-policy');
+    const res = await requestTo(server).get('/password-policy');
 
     assert.strictEqual(res.status, 200);
     assert.deepStrictEqual(res.body, { minLength: 10, minSymbols: 2 });
@@ -1407,7 +1412,7 @@ describe('Password policy (#889)', () => {
     for (const [label, password] of [['nine characters', 'abcdefg!!'], ['one symbol', 'abcdefghi!']]) {
       for (const [language, message] of [['en-US', WEAK_EN], ['es-CL', WEAK_ES]]) {
         test(`${route.name} - refuses a password with ${label} (${language})`, async () => {
-          let request = supertest(app).post(route.path).set('Accept-Language', language);
+          let request = requestTo(server).post(route.path).set('Accept-Language', language);
           if (route.admin) {
             request = request.set('X-Test-User-Id', '7').set('X-Test-User-Role', 'S');
           }

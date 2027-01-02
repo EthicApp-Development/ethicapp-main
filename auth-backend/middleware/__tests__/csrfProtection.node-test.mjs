@@ -2,24 +2,18 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { describe, it } from 'node:test';
 
+import { closeTestServer, startTestServer } from '../../test-support/http-test-server.mjs';
 import { csrfProtection, csrfTokenHandler } from '../csrfProtection.js';
 
+// A server for one test, closed even when the test fails (#1456).
 async function withServer(app, callback) {
-  const server = app.listen(0, '127.0.0.1');
-
-  await new Promise((resolve, reject) => {
-    server.once('listening', resolve);
-    server.once('error', reject);
-  });
-
+  const server = await startTestServer(app);
   const { port } = server.address();
 
   try {
     return await callback(`http://127.0.0.1:${port}`);
   } finally {
-    await new Promise((resolve, reject) => {
-      server.close((error) => error ? reject(error) : resolve());
-    });
+    await closeTestServer(server);
   }
 }
 
