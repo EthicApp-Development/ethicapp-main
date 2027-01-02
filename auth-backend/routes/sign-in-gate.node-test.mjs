@@ -8,12 +8,13 @@
 // must accept, whatever the frontend does.
 
 import assert from 'node:assert/strict';
-import { beforeEach, describe, mock, test } from 'node:test';
+import { after, beforeEach, describe, mock, test } from 'node:test';
 import bcrypt from 'bcrypt';
 import express from 'express';
 import session from 'express-session';
 import passport from 'passport';
-import supertest from 'supertest';
+
+import { agentTo, closeTestServer, startTestServer } from '../test-support/http-test-server.mjs';
 
 const PASSWORD = 'password123';
 const PASSWORD_HASH = await bcrypt.hash(PASSWORD, 1);
@@ -186,10 +187,14 @@ app.use('/api/auth', createTextAcceptanceRouter({
 }));
 app.use(sessionCheckRoutes);
 
+// One server for the file (#1456), closed even when a test fails or times out.
+const server = await startTestServer(app);
+after(() => closeTestServer(server));
+
 // --- Helpers --------------------------------------------------------------
 
 async function browser() {
-  const agent = supertest.agent(app);
+  const agent = agentTo(server);
   const { body } = await agent.get('/api/auth/csrf-token');
   return {
     agent,
