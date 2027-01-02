@@ -43,6 +43,48 @@ than this file; see their GitHub Releases.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v2027.01.02] - 2027-01-02
+
+The React teacher app at /teacher/ replaces the AngularJS teacher pages (epics #1501 to #1506).
+
+Partial release: only the `ethicapp`, `auth-backend`, `ethicapp-student`, `management-console` and `nginx` images.
+
+### Added
+
+- Every teacher page is now served by the React teacher app under `/teacher/`: a shell with a top bar and sidebar, internationalization, the API and Socket.IO clients, and the session expiry notice (#1507, #1509, #1510, #1511, epic #1501).
+- Sign-in lands on the new teacher home at `/teacher/`. The Activities page, the launch wizard, the reports page and the profile, with its takeout export and import, are React pages (#1579, #1580, #1581, #1582, #1583, #1584, epic #1503).
+- The activity dashboard in React: response table with hidden names, results by item, a response detail panel with the group chat, the Caso, Diseño and Participantes tabs, activity corrections and phase restart (#1526 to #1535, epic #1502).
+- The designs area in React: library, a new create page, viewer, and an editor that saves as the teacher types, lists the problems after each save and previews the participant view (#1553 to #1561, #1644, epic #1505).
+- The cases area in React: library, case view with its analyses and PDF, and the create and edit pages (#1604 to #1608, #1641, epic #1504).
+- A design can leave a phase without instructions, and a correction during the activity can turn a phase's instructions on or off. The design schema gains an optional `hasInstructions` field (#1491).
+
+### Changed
+
+- `/home` redirects teachers to `/teacher/`, and old `/home#!...` links and bookmarks open the matching React page (#1622).
+- The profile no longer asks for reCAPTCHA, and its "Cambiar contraseña" sends the reset email for the signed-in user's own address without reCAPTCHA (#1583, #1593).
+- The backend's error page is rendered on the server, translated in the user's locale (#1623).
+
+### Fixed
+
+- The takeout import summary separates AI service ids and finding codes with commas (#1490).
+
+### Removed
+
+- The AngularJS teacher app and its `ethicapp/frontend` sources (#1625).
+
+### Security
+
+- Dependencies move to patched versions: axios 1.22.0, ws 8.23.4, js-yaml 4.3.3, minimatch 11.0.31 and nodemon 3.1.15 (#1649).
+
+### Deployment
+
+- Migrations: none. `db-migrations` stays on `v2026.12.27` (V1 to V63).
+- Environment contract: removes `ETHICAPP_WATCH_FRONTEND` (development only; no target sets it). `ethicapp` no longer reads `RECAPTCHA_ENABLED`, `RECAPTCHA_SECRET_KEY` or `VITE_RECAPTCHA_SITE_KEY`: targets may stop passing them to that service, and nothing breaks if they keep them (#1583).
+- Deploy the five images together. An older `auth-backend` keeps sending teachers to `/home`, which still works through the redirect (#1584).
+- Only targets on the generic model (`v2026.12.22` or later) take these images. Targets that have not cut over (`v2026.12.20.1` or earlier) stay on their images until their cutover.
+- A teacher with an AngularJS page open at deploy time keeps it until they navigate. Tell teachers that the teacher pages are new.
+- The PostgreSQL 18 upgrade runbook and the backup and restore scripts for it are in `deploy/` and `scripts/` (#1488, #1489). They are separate from the images, and this release needs no database change.
+
 ## [v2026.12.27] - 2026-12-27
 
 Flyway 13 for the database migrations (epic #1485).
@@ -1175,6 +1217,7 @@ Earliest published image set of ethicapp-main in the registry, built from 32b294
 - A GitHub workflow publishes the service images to GHCR, and a canonical environment contract (`config/env.contract.yml`) describes the deployment variables.
 - Production Compose runs separate Redis instances for sessions and for cache, configured with `REDIS_SESSION_*` and `REDIS_CACHE_*` and falling back to `REDIS_*`.
 
+[v2027.01.02]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2027.01.02
 [v2026.12.27]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.27
 [v2026.12.26]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.26
 [v2026.12.22]: https://github.com/EthicApp-Development/ethicapp-main/releases/tag/v2026.12.22
