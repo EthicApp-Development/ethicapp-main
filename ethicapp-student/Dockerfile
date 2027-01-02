@@ -6,7 +6,9 @@
 # -----------------------------
 # Stage 1: run frontend tests
 # -----------------------------
-FROM node:26-alpine AS frontend-test
+# On the builder's own platform (#1664): this stage leaves only static files,
+# and emulating the target platform makes its tests time out.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend-test
 
 # Same layout as the repository, so the frontend finds the shared folders at
 # the same paths relative to itself (vite.config.js, package.json "test").
@@ -39,7 +41,9 @@ RUN npm run build
 # -----------------------------
 # Stage 3: run backend tests
 # -----------------------------
-FROM node:26-alpine AS backend-test
+# On the builder's own platform (#1664): this stage leaves only a marker file,
+# and emulating the target platform makes its tests time out.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS backend-test
 
 WORKDIR /app/backend
 COPY ethicapp-student/backend/package*.json ./
